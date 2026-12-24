@@ -24,7 +24,6 @@ import {
   PROJECT_CYCLE_KINDS,
   QUOTE_ORDER_GROUPS,
 } from '../../screens/contract-values';
-import { formatDate } from '../../screens/format';
 import { one, oneOf, reportAddress, type Chosen, type Query } from '../../screens/report-choices';
 import { reportPath } from '../../screens/report-library';
 import { REPORT_SEGMENTS, type PeriodReportKey } from '../../screens/reports';
@@ -38,6 +37,7 @@ import {
   companySelect,
   periodChoices,
   readAsked,
+  ReportAbout,
   ReportPage,
   type ReportAsked,
 } from './report-page';
@@ -148,15 +148,7 @@ export async function PeriodReportPage({
   return (
     <ReportPage
       title={title}
-      about={
-        days === undefined
-          ? t('aboutCompany', { company: asked.company })
-          : t('about', {
-              company: asked.company,
-              from: formatDate(days.from),
-              to: formatDate(days.to),
-            })
-      }
+      about={<ReportAbout company={asked.company} days={days} />}
       {...(canExport
         ? {
             download: (

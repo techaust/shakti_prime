@@ -49,9 +49,10 @@ export async function JobsReport({
   // The report puts the jobs over budget first.
   const rows = onlyOver ? answer.rows.slice(0, budget.over) : answer.rows;
   const nameOf = (job: JobCostRowDto) => job.customerName ?? t('jobs.nameHidden');
+  const orderOf = (job: JobCostRowDto) => t('jobs.order', { number: job.soNo });
   const underOf = (job: JobCostRowDto) =>
     [
-      t('jobs.order', { number: job.soNo }),
+      orderOf(job),
       ...(job.projectNo === null ? [] : [t('jobs.project', { number: job.projectNo })]),
     ].join(', ');
   const isOver = new Set(answer.rows.slice(0, budget.over).map((job) => job.orderId));
@@ -115,6 +116,7 @@ export async function JobsReport({
     })
     .sort((a, b) => b.used - a.used);
   const drawn = rowsShown(rows, allRows);
+  const noneCompared = budget.withoutFullBudget === budget.jobs;
   return (
     <>
       <ReportAnswer answer={jobsAnswer(report)} />
@@ -146,7 +148,10 @@ export async function JobsReport({
       {budget.jobs === 0 ? null : (
         <Section title={t(onlyOver ? 'jobs.overTitle' : 'jobs.allTitle')}>
           {rows.length === 0 ? (
-            <p className="text-text-muted">{t('jobs.noneOver')}</p>
+            // With no full budget at all the sentence above says that nothing can be compared.
+            noneCompared ? null : (
+              <p className="text-text-muted">{t('jobs.noneOver')}</p>
+            )
           ) : (
             <>
               <div className="max-md:hidden">
@@ -165,18 +170,37 @@ export async function JobsReport({
                         <span className="flex flex-col">
                           <span className="font-semibold">{nameOf(job)}</span>
                           <span className="text-text-muted text-body-dense font-normal">
-                            {underOf(job)}
+                            {orderOf(job)}
+                          </span>
+                          <span className="text-body-dense font-normal">
+                            {isOver.has(job.orderId)
+                              ? t.rich('jobs.overOf', {
+                                  over: formatRupees(job.rollup.variance ?? '0.00'),
+                                  budget: formatRupees(job.rollup.budget ?? '0.00'),
+                                  b: (words) => <strong>{words}</strong>,
+                                })
+                              : overBy(job)}
                           </span>
                         </span>
                       }
-                      count={overBy(job)}
                     >
                       <Facts
-                        items={figures.map(([id, cell]) => ({
-                          id,
-                          label: t(`jobs.columns.${id}`),
-                          value: cell(job),
-                        }))}
+                        items={[
+                          ...(job.projectNo === null
+                            ? []
+                            : [
+                                {
+                                  id: 'project',
+                                  label: t('jobs.columns.project'),
+                                  value: job.projectNo,
+                                },
+                              ]),
+                          ...figures.map(([id, cell]) => ({
+                            id,
+                            label: t(`jobs.columns.${id}`),
+                            value: cell(job),
+                          })),
+                        ]}
                       />
                       <Link
                         href={href(job)}
@@ -191,19 +215,20 @@ export async function JobsReport({
               <RestOfRows count={rows.length} all={allRows} href={allRowsHref} />
             </>
           )}
-          {budget.withoutFullBudget === 0 ? null : (
+          {/* Under All jobs each of them says so in its row. */}
+          {onlyOver && budget.withoutFullBudget > 0 ? (
             <p className="text-text-muted">
-              {t('jobs.noFull', {
-                n: budget.withoutFullBudget,
-                shown: formatCount(budget.withoutFullBudget),
-              })}{' '}
-              {onlyOver ? (
-                <Link href={allJobsHref} className={LINK}>
-                  {t('jobs.seeAll')}
-                </Link>
-              ) : null}
+              {noneCompared
+                ? null
+                : `${t('jobs.noFull', {
+                    n: budget.withoutFullBudget,
+                    shown: formatCount(budget.withoutFullBudget),
+                  })} `}
+              <Link href={allJobsHref} className={LINK}>
+                {t('jobs.seeAll')}
+              </Link>
             </p>
-          )}
+          ) : null}
           {answer.truncated ? (
             <ReportNote>{t('jobs.firstOnly', { count: formatCount(budget.jobs) })}</ReportNote>
           ) : null}

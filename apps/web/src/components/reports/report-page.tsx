@@ -98,7 +98,11 @@ export async function periodChoices({
     daysText:
       days === undefined
         ? t('periods.dates')
-        : t('dates', { from: formatDate(days.from), to: formatDate(days.to) }),
+        : // In a button's own words, so by the hyphen that never breaks.
+          t('dates', { from: formatDate(days.from), to: formatDate(days.to) }).replaceAll(
+            '-',
+            '\u2011',
+          ),
     ...(problem === undefined
       ? {}
       : {
@@ -127,6 +131,28 @@ export const chosenOf = (
   to: asked.to,
 });
 
+/** Whose figures and which days, under the title; a date is never broken at its hyphens. */
+export async function ReportAbout({
+  company,
+  days,
+  jobs = false,
+}: {
+  company: string;
+  /** Undefined while the dates cannot be used. */
+  days: { from: string; to: string } | undefined;
+  /** The days are those the orders were confirmed in. */
+  jobs?: boolean;
+}) {
+  if (days === undefined) return company;
+  const t = await getTranslations('reportPages');
+  return t.rich(jobs ? 'aboutJobs' : 'about', {
+    company,
+    from: formatDate(days.from),
+    to: formatDate(days.to),
+    day: (words) => <span className="whitespace-nowrap">{words}</span>,
+  });
+}
+
 /** A report's page: everything around the figures at once, and the figures as they are read. */
 export async function ReportPage({
   title,
@@ -140,7 +166,7 @@ export async function ReportPage({
 }: {
   title: string;
   /** Whose figures, and which days. */
-  about: string;
+  about: ReactNode;
   download?: ReactNode;
   more?: ReactNode;
   tabs?: ReactNode;
@@ -167,6 +193,7 @@ export async function ReportPage({
           close: t('choices.close'),
           done: t('choices.done'),
           failed: t('choices.failed'),
+          offline: t('choices.offline'),
         }}
       />
       {usable ? (

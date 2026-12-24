@@ -1,7 +1,7 @@
 'use client';
 
 import type { TargetPeriod } from '@shakti/contracts';
-import { Select } from '@shakti/ui';
+import { Select, toast } from '@shakti/ui';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -29,6 +29,11 @@ export function TargetChoices({
   const [shown, setShown] = useOptimistic(chosen);
   const length: TargetPeriod = chosen.period;
   const ask = (change: Partial<TargetsChosen>) => {
+    // With no signal the browser would leave the page for its own error; the grid stays instead.
+    if (!navigator.onLine) {
+      toast.error(t('offline'));
+      return;
+    }
     const next = { ...shown, ...change };
     askBeforeLeaving(() => {
       start(() => {

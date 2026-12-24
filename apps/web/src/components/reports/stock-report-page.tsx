@@ -46,7 +46,7 @@ import { InventoryReportDownload } from '../inventory/reports-download';
 import { InventoryReportGrid } from '../inventory/reports-grid';
 import { reportWords } from '../inventory/reports-words';
 import type { ReportSelect } from './report-choices';
-import { companySelect, daysOf, periodChoices, ReportPage } from './report-page';
+import { companySelect, daysOf, periodChoices, ReportAbout, ReportPage } from './report-page';
 import { ReportNote, ReportOf } from './report-parts';
 
 const LISTED_AS: Record<InventoryReport, LibraryReport> = {
@@ -218,15 +218,11 @@ export async function StockReportPage({
     <ReportPage
       title={title}
       about={
-        !overDays
-          ? t('aboutNow', { company: company.name })
-          : days === undefined
-            ? t('aboutCompany', { company: company.name })
-            : t('about', {
-                company: company.name,
-                from: formatDate(days.from),
-                to: formatDate(days.to),
-              })
+        overDays ? (
+          <ReportAbout company={company.name} days={days} />
+        ) : (
+          t('aboutNow', { company: company.name })
+        )
       }
       {...(mayExport(entityId) && days !== undefined
         ? {

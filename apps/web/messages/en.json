@@ -8824,7 +8824,8 @@
         "day": "Tomorrow",
         "week": "Next week",
         "month": "Next month"
-      }
+      },
+      "offline": "There is no internet connection, so the targets stay as they are. Choose again once you are back online."
     },
     "mark": {
       "working_days": "The mark shows where each should be today, by the working days gone.",
@@ -15242,12 +15243,12 @@
       },
       "done": "Show the figures",
       "close": "Close",
-      "failed": "The choices did not open. Try again."
+      "failed": "The choices did not open. Try again.",
+      "offline": "There is no internet connection, so the figures stay as they are. Choose again once you are back online."
     },
-    "about": "{company}, {from} to {to}",
-    "aboutJobs": "{company}, orders confirmed {from} to {to}",
+    "about": "{company}, <day>{from}</day> to <day>{to}</day>",
+    "aboutJobs": "{company}, orders confirmed <day>{from}</day> to <day>{to}</day>",
     "aboutNow": "{company}, as of now",
-    "aboutCompany": "{company}",
     "waitingDates": "The figures appear here as soon as the dates are right.",
     "reading": "Reading the report",
     "failed": {
@@ -15280,7 +15281,7 @@
       "reading": "Reading the days before",
       "failed": "The days before did not open",
       "nothing": "Nothing in the days before",
-      "noFigure": "Not known for the days before",
+      "noFigure": "Nothing to compare",
       "up": {
         "count": "{by} more",
         "money": "{by} more",
@@ -15472,7 +15473,8 @@
         "other": "Other costs",
         "invoiced": "Invoiced",
         "margin": "Margin",
-        "against": "Material against budget"
+        "against": "Material against budget",
+        "project": "Project"
       },
       "withinBudget": "Within budget",
       "noFullBudget": "No full budget",
@@ -15486,7 +15488,8 @@
       "revenue": "Invoiced is what was invoiced in Tally, without GST, less credit notes. The margin is that less the job's costs.",
       "engineers": "A job counts in full under each engineer who visited it, so these may add up to more than the company's total.",
       "nameHidden": "Name not shown",
-      "open": "Open this job"
+      "open": "Open this job",
+      "overOf": "<b>{over} over</b> its budget of {budget}"
     },
     "more": {
       "label": "More for this report",

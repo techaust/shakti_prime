@@ -76,6 +76,8 @@ async function downloaded(page: Page): Promise<{ name: string; text: string }> {
 }
 
 const PAGE_ROWS = 50;
+/** The name of a report's row of choices, and of the sheet that holds them on a phone. */
+const SHOWN = 'What this report shows';
 const REPORT_EMPTY = 'Nothing matches these filters.';
 
 /** The heading, the table caption and the empty sentence of the lists the figures open. */
@@ -149,7 +151,7 @@ test.describe('the Inventory home', () => {
       }
 
       // The project's own cable is below its level, with what its storage bins hold free.
-      await page.goto('/inventory/reports/stock-on-hand?company=1&belowReorder=1');
+      await page.goto('/reports/stock-on-hand?company=1&belowReorder=1');
       const below = dataGrid(page, 'Stock on hand');
       const cable = rowOf(below, journey().cable.name);
       await expect(cable).toBeVisible();
@@ -202,7 +204,7 @@ test.describe('the Inventory home', () => {
       await expectNoAxeViolations(page);
 
       for (const slug of ['ageing', 'movements', 'purchase-orders']) {
-        await page.goto(`/inventory/reports/${slug}?company=1`);
+        await page.goto(`/reports/${slug}?company=1`);
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
         await expect(page.getByRole('main')).not.toContainText('₹');
         await expect(page.getByRole('columnheader', { name: /^Value/ })).toHaveCount(0);
@@ -218,16 +220,18 @@ test.describe('the Inventory home', () => {
       page,
     }) => {
       const { hub, cable } = journey();
-      await page.goto('/inventory/reports?company=1');
-      await expect(page.getByRole('heading', { name: 'Stock reports', level: 1 })).toBeVisible();
-      await expect(page.getByRole('link', { name: /Stock value/ })).toBeVisible();
-      await snap(page, 'inventory-reports');
-      await expectNoAxeViolations(page);
-
       // Stock on hand at the project's own hub: the seed's rows alone, the same every run.
-      await page.goto('/inventory/reports/stock-on-hand?company=1');
-      await (await hydrated(page.getByLabel('Hub'))).selectOption({ label: hub.name });
-      await page.getByRole('button', { name: 'Show report' }).click();
+      await page.goto('/reports/stock-on-hand?company=1');
+      if (projectName() === 'phone') {
+        // The choices are one line that opens a sheet.
+        await (
+          await hydrated(page.getByRole('group', { name: SHOWN }).getByRole('button').first())
+        ).click();
+        await page.getByRole('dialog', { name: SHOWN }).getByLabel('Hub').selectOption(hub.name);
+        await page.getByRole('button', { name: 'Show the figures' }).click();
+      } else {
+        await (await hydrated(page.getByLabel('Hub'))).selectOption({ label: hub.name });
+      }
       await expect(page).toHaveURL(/hubId=/);
       const onHand = dataGrid(page, 'Stock on hand');
       const row = rowOf(onHand, cable.name);
@@ -240,11 +244,14 @@ test.describe('the Inventory home', () => {
       await snap(page, 'inventory-report-stock-on-hand');
       await expectNoAxeViolations(page);
 
-      // Ageing: the Executive reads costs, so each item held is valued at its moving average,
+      // Stock that has not moved: the Executive reads costs, so each item held is valued at its moving average,
       // on the screen and in the file.
-      await page.goto('/inventory/reports?company=1');
-      await page.getByRole('link', { name: /^Stock ageing/ }).click();
-      await expect(page.getByRole('heading', { name: 'Stock ageing', level: 1 })).toBeVisible();
+      await page.goto('/reports');
+      await (await hydrated(page.getByRole('link', { name: /^Stock that has not moved/ }))).click();
+      await expect(
+        page.getByRole('heading', { name: 'Stock that has not moved', level: 1 }),
+      ).toBeVisible();
+      await page.goto('/reports/ageing?company=1');
       await expect(
         page
           .getByRole('columnheader', { name: 'Value' })
@@ -254,7 +261,7 @@ test.describe('the Inventory home', () => {
       await expect(page.getByRole('main')).toContainText('₹');
       await expectNoAxeViolations(page);
       const file = await downloaded(page);
-      expect(file.name).toMatch(/^Stock ageing \d{2}-\d{2}-\d{4}\.csv$/);
+      expect(file.name).toMatch(/^Stock that has not moved \d{2}-\d{2}-\d{4}\.csv$/);
       const lines = file.text.split('\r\n');
       expect(lines[0]).toBe(
         'Code,Item,Category,Unit,On hand,Hubs,Last movement,Days since,No movement,Value',
@@ -308,7 +315,7 @@ test.describe('the Inventory home', () => {
       await expectNoAxeViolations(page);
 
       // The cable at the hub: 5 metres free and 3 in quarantine; the counted 25 are left out.
-      await page.goto('/inventory/reports/stock-on-hand?company=1&category=cable');
+      await page.goto('/reports/stock-on-hand?company=1&category=cable');
       const onHand = dataGrid(page, 'Stock on hand');
       const row = rowOf(onHand, hub.name).filter({ hasText: cable.name });
       await expect(await cellOf(onHand, row, 'On hand')).toHaveText(

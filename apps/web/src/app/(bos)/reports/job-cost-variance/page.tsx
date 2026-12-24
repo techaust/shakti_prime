@@ -9,11 +9,11 @@ import {
   companySelect,
   periodChoices,
   readAsked,
+  ReportAbout,
   ReportPage,
 } from '../../../../components/reports/report-page';
 import { ReportOf } from '../../../../components/reports/report-parts';
 import { VarianceDownload } from '../../../../components/reports/variance-download';
-import { formatDate } from '../../../../screens/format';
 import { JOB_COST_VARIANCE_PATH, varianceFilters } from '../../../../screens/margins';
 import { one, reportAddress, type Query } from '../../../../screens/report-choices';
 import { opensReport } from '../../../../screens/report-library';
@@ -73,15 +73,7 @@ export default async function JobCostsAgainstBudgetPage({
   return (
     <ReportPage
       title={title}
-      about={
-        days === undefined
-          ? t('aboutCompany', { company: asked.company })
-          : t('aboutJobs', {
-              company: asked.company,
-              from: formatDate(days.from),
-              to: formatDate(days.to),
-            })
-      }
+      about={<ReportAbout company={asked.company} days={days} jobs />}
       tabs={
         <Suspense fallback={<JobTabs tab={tab} chosen={chosen} />}>
           <CountedJobTabs tab={tab} chosen={chosen} reading={reading} />

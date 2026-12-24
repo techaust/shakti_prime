@@ -18,7 +18,7 @@ import type { ActionResult } from '../../actions/result';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: (namespace?: 'reportPages') =>
+  getTranslations: (namespace: 'reportPages') =>
     Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
 }));
 vi.mock('../../actions/reports', () => ({}));

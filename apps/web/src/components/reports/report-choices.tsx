@@ -50,7 +50,7 @@ export interface ReportChoicesProps {
   chosen: Chosen;
   selects: readonly ReportSelect[];
   period?: ReportPeriodChoices | undefined;
-  words: { label: string; close: string; done: string; failed: string };
+  words: { label: string; close: string; done: string; failed: string; offline: string };
 }
 
 const openSheet = () => import('./report-choices-sheet').then((m) => m.ReportChoicesSheet);
@@ -69,6 +69,11 @@ export function ReportChoices(props: ReportChoicesProps) {
   // quick ones never undo each other, and one taken back is taken back.
   const [shown, setShown] = useOptimistic(chosen);
   const ask = (change: Chosen) => {
+    // With no signal the browser would leave the page for its own error; the figures stay instead.
+    if (!navigator.onLine) {
+      toast.error(words.offline);
+      return;
+    }
     const next = { ...shown, ...change };
     start(() => {
       setShown(next);
