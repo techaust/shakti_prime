@@ -235,4 +235,8 @@ The function has no index that starts with the stage, so it costs about 5 ms for
 2. **Words, for the next stage:** the refusals say "archive" where the drawing's button says "remove". I left them, since today's page shows them. The new page should settle on one word.
 3. **`record-place.test.ts`** is outside this slice's files. The commit stands alone, so it can be dropped or taken to `main` sooner: any branch can meet the same failure.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved. 2: the word is *remove* for a stage and *archive* for a pipeline, on the button, in the question and in the refusal. 3: `record-place.test.ts` stays in this branch. The screens follow, on `feat/vs-shell` as it stands on the line, which holds `fix/fu-settings-safety`.
+
 ## Review
