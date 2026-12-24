@@ -227,6 +227,14 @@ export const PrivacyIncidentChangedDto = z
   .strict();
 export type PrivacyIncidentChangedDto = z.infer<typeof PrivacyIncidentChangedDto>;
 
+/** The contact as its form was opened on it; each null while the company has none. */
+export const PrivacyContactAsRead = z.object({
+  name: z.string().nullable(),
+  email: z.string().nullable(),
+  phone: z.string().nullable(),
+});
+export type PrivacyContactAsRead = z.infer<typeof PrivacyContactAsRead>;
+
 /**
  * `privacy.contact.set`: the company's grievance officer, as the client names them; shown on the
  * privacy notice and the landing page once set, and never before.
@@ -237,6 +245,7 @@ export const SetPrivacyContactInput = z
     name: z.string().trim().min(2).max(120),
     email: EmailSchema,
     phone: PhoneInputSchema,
+    seen: PrivacyContactAsRead.strict().optional(),
   })
   .strict();
 export type SetPrivacyContactInput = z.input<typeof SetPrivacyContactInput>;

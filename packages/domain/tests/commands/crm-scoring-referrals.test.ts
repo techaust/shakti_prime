@@ -18,6 +18,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { addNote } from '../../src/commands/crm/customer';
@@ -34,6 +35,7 @@ import {
   listCommissionRules,
   listReferralPartners,
 } from '../../src/queries/crm/pipeline-settings';
+import { expectHeldToPage } from '../held-to-page';
 
 // Score rules are matched to a district of this run only, so rescoring never changes another
 // suite's leads; every rule, partner code and commission rule written here is removed afterwards.
@@ -992,6 +994,48 @@ describe('crm.commission_rule.set', () => {
         }),
       ),
     ).toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('ends the rule the page showed, not one a colleague set since (AGENTS.md §5)', async () => {
+    const { accountId } = await lead('referral_partner');
+    partners.push(accountId);
+    await run(execOne, setReferralPartner, {
+      accountId,
+      code: `C${testTag(7)}`.toUpperCase(),
+      isActive: true,
+    });
+    const other = await createTestPrincipal('executive', [1, 2, 3, 4]);
+    const rule = (amount: string, effectiveFrom: string) => ({
+      partnerId: accountId,
+      basis: 'percent' as const,
+      amount,
+      effectiveFrom,
+    });
+    await run(exec, setCommissionRule, rule('2.00', '2091-04-01'));
+    const { told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const rows = await listCommissionRules(ctx);
+        const open = rows.find((r) => r.partnerId === accountId && r.effectiveTo === null);
+        if (!open) return { openRule: null };
+        const { basis, amount, effectiveFrom } = open;
+        return { openRule: { basis, amount, effectiveFrom } };
+      },
+      first: { by: other, command: setCommissionRule, input: rule('3.00', '2092-04-01') },
+      second: { by: other, command: setCommissionRule, input: rule('4.00', '2093-04-01') },
+      press: (seen) =>
+        executeCommand(exec, {}, setCommissionRule, { ...rule('5.00', '2094-04-01'), seen }),
+      record: () =>
+        asMigrator(
+          (m) => m`select * from commission_rules where partner_id = ${accountId} order by id`,
+        ),
+    });
+    expect(told).toMatchObject({
+      changed: ['openRule'],
+      by: { kind: 'person' },
+      now: { openRule: { basis: 'percent', amount: '3.00', effectiveFrom: '2092-04-01' } },
+    });
+    expect(answer).toMatchObject({ amount: '5.00', effectiveTo: null });
   });
 
   it('is read by those who set rules or pay commission, and by no one else', async () => {

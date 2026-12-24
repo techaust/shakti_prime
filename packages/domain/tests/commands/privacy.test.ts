@@ -19,6 +19,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import { setPrivacyContact } from '../../src/commands/privacy/contact';
@@ -45,6 +46,8 @@ import {
   startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { getPrivacyContact } from '../../src/queries/privacy/privacy';
+import { expectHeldToPage } from '../held-to-page';
 
 afterAll(closeDb);
 
@@ -1126,5 +1129,40 @@ describe('privacy.contact.set', () => {
     await asMigrator(
       (m) => m`delete from privacy_contacts where entity_id = 3 and email = ${input.email}`,
     );
+  });
+
+  it('writes over no contact that a colleague named since the form was opened', async () => {
+    const other = await createTestPrincipal('executive', [3]);
+    const of = { entityId: 3, phone: '+919800000003' };
+    const contact = (name: string) => ({
+      ...of,
+      name,
+      email: `o-${tag.toLowerCase()}@shakti.test`,
+    });
+    await asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const shown = await getPrivacyContact(ctx, { entityId: 3 });
+        return {
+          name: shown?.name ?? null,
+          email: shown?.email ?? null,
+          phone: shown?.phone ?? null,
+        };
+      },
+      first: { by: other, command: setPrivacyContact, input: contact('First officer') },
+      second: { by: other, command: setPrivacyContact, input: contact('Second officer') },
+      press: (shown) =>
+        executeCommand(exec, {}, setPrivacyContact, { ...contact('My officer'), seen: shown }),
+      record: () => asMigrator((m) => m`select * from privacy_contacts where entity_id = 3`),
+    });
+    expect(seen).toEqual({ name: null, email: null, phone: null });
+    expect(told).toMatchObject({
+      changed: ['name', 'email', 'phone'],
+      by: { kind: 'person' },
+      now: { name: 'First officer', phone: '+919800000003' },
+    });
+    expect(answer.name).toBe('My officer');
+    await asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
   });
 });

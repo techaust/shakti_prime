@@ -343,6 +343,21 @@ const Amount = z
 const EffectiveDate = z.iso.date();
 
 /**
+ * The rule that counts for the partner until another is set, as the page showed it to whoever sets
+ * a new one: the live rule with no end. Null when the page showed none.
+ */
+export const OpenCommissionRuleAsRead = z.object({
+  openRule: z
+    .object({
+      basis: CommissionBasisSchema,
+      amount: z.string(),
+      effectiveFrom: z.string(),
+    })
+    .nullable(),
+});
+export type OpenCommissionRuleAsRead = z.infer<typeof OpenCommissionRuleAsRead>;
+
+/**
  * `crm.commission_rule.set` (workshop CRM-5): a partner's rule, or the group default when
  * `partnerId` is null, from a date. The rule that was open-ended until then ends where the new one
  * starts; an overlap with any other period is refused.
@@ -354,6 +369,7 @@ export const SetCommissionRuleInput = z
     amount: Amount,
     effectiveFrom: EffectiveDate,
     effectiveTo: EffectiveDate.optional(),
+    seen: OpenCommissionRuleAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => v.basis !== 'percent' || Number(v.amount) <= 100, {

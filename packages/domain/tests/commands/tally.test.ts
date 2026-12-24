@@ -17,7 +17,7 @@ import {
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import {
   mapTallyCompany,
   registerTallyConnector,
@@ -37,10 +37,13 @@ import { publishTallyRelease } from '../../src/commands/tally/releases';
 import {
   findTallyConnector,
   listHeldTallyVouchers,
+  listTallyConnectors,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey, openConnectorKeys } from '../../src/tally/connector-key';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 /** The local field cipher a developer's machine and CI seal with (a test phrase's bytes). */
 const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
@@ -492,6 +495,45 @@ describe('Admin › Integrations › Tally', () => {
       });
       expect(await stored()).toEqual({ key_hint: shown.keyHint, next_key_hint: 'zzzz' });
     });
+  });
+});
+
+describe('a new key while a colleague types theirs in (AGENTS.md §5)', () => {
+  it('does not take the place of one made since the page was read', async () => {
+    const other = await createTestPrincipal('executive', [1, 2, 3, 4]);
+    const made = () => ({ connectorId: connector.id, key: newConnectorKey().key });
+    const page = async (ctx: Parameters<typeof listTallyConnectors>[0]) => {
+      const shown = (await listTallyConnectors(ctx)).find((x) => x.id === connector.id);
+      if (!shown) throw new Error('the connector is not listed');
+      return { keyHint: shown.keyHint, nextKeyHint: shown.nextKeyHint };
+    };
+    const press = (seen: Awaited<ReturnType<typeof page>>) =>
+      executeCommand(
+        exec,
+        { entityIds: [1, 2, 3, 4] },
+        rotateTallyConnectorKey,
+        { ...made(), seen },
+        sealing,
+      );
+    const seen = await executeQuery(exec, {}, page);
+    // The second person's key is made while the first one's press waits for it.
+    const theirs = made();
+    const making = await heldCommand(other, rotateTallyConnectorKey, theirs, {}, sealing);
+    expect(await meets(making, () => press(seen))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toEqual({
+      changed: ['nextKeyHint'],
+      by: null,
+      at: null,
+      now: { keyHint: seen.keyHint, nextKeyHint: theirs.key.slice(-4) },
+    });
+    expect(await executeQuery(exec, {}, page)).toEqual(told.now);
+    expect((await press({ ...seen, nextKeyHint: theirs.key.slice(-4) })).nextKeyHint).not.toBe(
+      theirs.key.slice(-4),
+    );
   });
 });
 

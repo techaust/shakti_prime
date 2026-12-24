@@ -655,9 +655,9 @@ Opus 5.6 at high. Each row is done with its test on two connections (`tests/held
 | `projects.subsidy.gate.approve` | done | which sending of the papers was read (the load is frozen while they are out) |
 | `documents.request.create` | done | the documents missing, as the page showed them |
 | `crm.score_rule.set`, `crm.disposition.set`, `crm.stage.reorder`, `crm.stage.update`, `crm.source.set`, `crm.referral_partner.set`, `documents.requirement.set`, `projects.template.publish`, `projects.checklist.publish` | mended by the area: `feat/vs-settings-work` | |
-| `crm.commission_rule.set` | to do | |
+| `crm.commission_rule.set` | done | the rule with no end, that the new one ends |
 | `agents.config.set` | mended by the area: `feat/vs-settings-systems` (`agents.settings.save`) | |
-| `tally.connector.rotate`, `privacy.contact.set` | to do | |
+| `tally.connector.rotate`, `privacy.contact.set` | done | the two keys by their last four characters; the contact or none |
 | `hr.incentive.confirm_month`, `hr.salary_sheet.issue` | to do | |
 | `knowledge.playbook.approve`, `.edit`, `.retire`, `knowledge.transcript.correct` | to do | |
 | `notifications.notice.read_all` | to do | |
