@@ -724,3 +724,7 @@ The two forms that can overwrite a newer change (a person's roles, a company's b
 - The security, domain and web suites were not run by me: I judged that probes by role and company would tell more here. CI must run them.
 - The screens by eye, the words, axe, phone width, the JavaScript budget and Lighthouse: seat 12's part, or CI's.
 - The letterhead's upload and the import of leads by role; the server actions through a browser (I called the commands and reads beneath them); the one minute a signed-in person's rights may stay in memory on a second server.
+
+### Check of the fixes (seat 4, lane 1052)
+
+Under way since 24-12-2026, 19:52 UTC, on the code of `d8e46fb0e` (built once at `a223e679b`, whose only differences are in this file). Everything below is added to as it is found; the verdict comes last.
