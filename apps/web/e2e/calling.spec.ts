@@ -14,11 +14,14 @@ import { callingHours, setClocks } from './support/clock';
 import { heldSends } from './support/held-sends';
 import {
   addLead,
+  callFromHere,
   expectOpen,
   heldLine,
   leadHeading,
+  notCalled,
   openLead,
   outcomeButton,
+  saveAnyway,
   searchFor,
   sendHeld,
   unfoldList,
@@ -70,6 +73,7 @@ test.describe('calling as a tele-caller', () => {
     // An outcome of a call made now is refused, after its ten seconds: the line names the customer,
     // and its button opens the lead again, with the reason seen without scrolling.
     await page.keyboard.press('3');
+    await saveAnyway(page);
     await expect(heldLine(page, lead)).toBeVisible();
     await sendHeld(page);
     const refused = page
@@ -118,8 +122,16 @@ test.describe('calling as a tele-caller', () => {
     await expect(page.getByText('You may call until 9 PM.', { exact: false })).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // 3 is Not reachable: the next lead opens at once, and the call is saved ten seconds later.
+    // 3 is Not reachable. Nobody was called from here, so the page asks whether it is meant; then
+    // the next lead opens at once, and the call is saved ten seconds later.
     await page.keyboard.press('3');
+    await expect(notCalled(page).getByRole('button', { name: 'Not now' })).toBeFocused();
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await page.keyboard.press('Escape');
+    await expect(leadHeading(page, unanswered)).toBeVisible();
+    await expect(heldLine(page, unanswered)).toHaveCount(0);
+    await page.keyboard.press('3');
+    await saveAnyway(page);
     await expect(leadHeading(page, unanswered)).toHaveCount(0);
     await expect(heldLine(page, unanswered)).toBeVisible();
     await expect(page.getByText(/^Call saved\. Next try /)).toBeVisible({ timeout: 20_000 });
@@ -148,6 +160,7 @@ test.describe('calling as a tele-caller', () => {
     // 8 is Qualified: the lead moves to the Qualified stage.
     await openLead(page, qualified);
     await page.keyboard.press('8');
+    await saveAnyway(page);
     await expect(heldLine(page, qualified)).toBeVisible();
     await sendHeld(page);
     await expect(page.getByText('Call saved. The lead moved to Qualified.')).toBeVisible();
@@ -189,6 +202,7 @@ test.describe('calling as a tele-caller', () => {
     // Undo opens the lead again with nothing recorded.
     await openLead(page, undone);
     await page.keyboard.press('3');
+    await saveAnyway(page);
     await expect(leadHeading(page, undone)).toHaveCount(0);
     await expect(heldLine(page, undone)).toBeVisible();
     await expectNoAxeViolations(page);
@@ -203,6 +217,7 @@ test.describe('calling as a tele-caller', () => {
     // The person goes to another screen before the ten seconds are over: the call is saved.
     await openLead(page, left);
     await page.keyboard.press('3');
+    await saveAnyway(page);
     await expect(heldLine(page, left)).toBeVisible();
     await page.getByRole('link', { name: 'Leads', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
@@ -217,6 +232,7 @@ test.describe('calling as a tele-caller', () => {
     // Closing the page sends it too, and the browser asks before the answer is lost.
     await openLead(page, closed);
     await page.keyboard.press('3');
+    await saveAnyway(page);
     await expect(heldLine(page, closed)).toBeVisible();
     const asked: string[] = [];
     page.on('dialog', (dialog) => {
@@ -297,6 +313,7 @@ test.describe('calling as a Lead Converter', () => {
     // answer does not bring the second back over it.
     await expect(outcome).toBeEnabled();
     await page.keyboard.press('3');
+    await saveAnyway(page);
     await openLead(page, third);
     sends.holdOutcomes();
     await sendHeld(page);
@@ -339,9 +356,66 @@ test.describe('calling as a Lead Converter', () => {
     await expect(page.getByText('There is no signal', { exact: true })).toHaveCount(1);
     await expectNoAxeViolations(page);
     await page.keyboard.press('3');
+    await saveAnyway(page);
     await expect(heldLine(page, first)).toBeVisible();
     await sendHeld(page);
     await expect.poll(() => sends.outcomes().length).toBe(2);
+  });
+
+  test('saves one call for one press, however long it is held and however soon it comes again', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(240_000);
+    await setClocks(context, callingHours('inside'));
+    const held = await addLead(page, 'Devi Lal Bhil');
+    const twice = await addLead(page, 'Nathu Ram Regar');
+    const last = await addLead(page, 'Gulab Devi Mali');
+    await page.goto('/calling');
+    const sends = await heldSends(page, '/calling');
+    const saved = async (name: string, count: number) => {
+      await expect(heldLine(page, name)).toBeVisible();
+      await sendHeld(page);
+      await expect(page.getByText(/^Call saved\. /)).toBeVisible();
+      expect(sends.outcomes()).toHaveLength(count);
+    };
+
+    if (projectName() !== 'phone') {
+      // A key held for two seconds: the keyboard sends it some thirty times a second.
+      await openLead(page, held);
+      await callFromHere(page);
+      for (let n = 0; n < 60; n += 1) {
+        await page.keyboard.down('3');
+        await page.waitForTimeout(33);
+      }
+      await page.keyboard.up('3');
+      await expect(notCalled(page)).toHaveCount(0);
+      await saved(held, 1);
+    }
+    const before = sends.outcomes().length;
+
+    // Pressed twice: the second lands on the next customer, whom nobody called, and only asks.
+    await openLead(page, twice);
+    await callFromHere(page);
+    const press = () =>
+      projectName() === 'phone' ? outcomeButton(page).tap() : page.keyboard.press('3');
+    await press();
+    await expect(leadHeading(page, twice)).toHaveCount(0);
+    await expect(outcomeButton(page)).toBeEnabled();
+    await press();
+    await expect(notCalled(page)).toBeVisible();
+    await notCalled(page).getByRole('button', { name: 'Not now' }).click();
+    await saved(twice, before + 1);
+
+    // By the pointer too.
+    await openLead(page, last);
+    await callFromHere(page);
+    await outcomeButton(page).dblclick({ delay: 20 });
+    await expect(leadHeading(page, last)).toHaveCount(0);
+    if ((await notCalled(page).count()) > 0) {
+      await notCalled(page).getByRole('button', { name: 'Not now' }).click();
+    }
+    await saved(last, before + 2);
   });
 
   test('names the customer whose call was refused after the next lead opened', async ({
@@ -356,6 +430,7 @@ test.describe('calling as a Lead Converter', () => {
     await openLead(page, refusedLead);
     const sends = await heldSends(page, '/calling');
     await page.keyboard.press('3');
+    await saveAnyway(page);
     // The next lead opens by itself, and folds the list on a phone.
     await expect(leadHeading(page, refusedLead)).toHaveCount(0);
     await openLead(page, other);

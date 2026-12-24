@@ -252,11 +252,11 @@ describe('listChatsAcross', () => {
   it('leaves out a chat the person may read and not answer, in every view and in the count', async () => {
     const reader: Principal = {
       ...caller,
-      permissions: [
-        ...caller.permissions.filter((p) => !/^crm\.(account|lead)\.read:/.test(p)),
-        'crm.account.read:team',
-        'crm.lead.read:team',
-      ],
+      permissions: caller.permissions.map((grant) =>
+        grant.key === 'crm.account.read' || grant.key === 'crm.lead.read'
+          ? { ...grant, scope: 'team' }
+          : grant,
+      ),
     };
     // The colleague's chat opens for them, with no way to answer it.
     const { thread, canSend } = await withRequestContext(reader, { entityIds: [2] }, (ctx) =>

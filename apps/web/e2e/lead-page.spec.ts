@@ -102,12 +102,15 @@ test.describe('a lead’s page as the converter who has it', () => {
 
     await (await hydrated(page.getByRole('button', { name: /^Make a quote/ }))).click();
     const quote = page.getByRole('region', { name: 'Make a quote' });
+    // The button pressed is gone, and the keyboard is on the way back.
+    await expect(quote.getByRole('button', { name: 'Back to the lead' })).toBeFocused();
     await expect(quote.getByLabel('Item or kit')).toBeVisible();
     // One main button at a time: the quote's own.
     await expect(page.getByRole('button', { name: /^Make a quote/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await quote.getByRole('button', { name: 'Back to the lead' }).click();
     await isOpen(page, 'Size');
+    await expect(page.getByRole('button', { name: /^Make a quote/ })).toBeFocused();
 
     // The question opens from More, and the focus comes back to it.
     await more(page, name).click();

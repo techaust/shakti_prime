@@ -105,6 +105,7 @@ vi.mock('../../actions/agents', () => ({
 vi.mock('../../screens/messaging/whatsapp-chats', () => ({ WhatsAppChats: () => null }));
 vi.mock('../leads/qualification-card', () => ({ QualificationCard: () => null }));
 vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => null }));
+vi.mock('../converting/quote-panel', () => ({ QuotePanel: () => null }));
 
 const { CallingScreen } = await import('./calling-screen');
 const { ConvertingScreen } = await import('../converting/converting-screen');
@@ -1000,6 +1001,19 @@ describe('Calling, one call after another', () => {
     );
     await pick();
     expect(text()).toContain(en.calling.done.title);
+  });
+});
+
+describe('Converting, a quote in place', () => {
+  it('keeps the keyboard’s place as the quote opens and closes', async () => {
+    await mount(converting());
+    const make = button(en.leadPage.actions.quote);
+    make.focus();
+    await click(make);
+    const back = button(en.leadPage.closeQuote);
+    expect(document.activeElement).toBe(back);
+    await click(back);
+    expect(document.activeElement).toBe(button(en.leadPage.actions.quote));
   });
 });
 

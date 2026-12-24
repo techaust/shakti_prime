@@ -193,12 +193,12 @@ export function useDialling(
       const { entityId: company, id, customerName: name, opportunityId: of } = call;
       void settle(() => providerCallStatus({ entityId: company, providerCallId: id })).then(
         (answer) => {
-          if (!answer.ok || answer.data.callId !== null) {
-            if (!answerLost(answer)) withoutResult.delete(of);
-          } else if (here) {
+          if (answer.ok && answer.data.callId === null) {
             const waits = { ...answer.data, customerName: name };
-            setHeld((calls) => (calls[of] === undefined ? withPlaced(calls, waits) : calls));
-          }
+            if (here) {
+              setHeld((calls) => (calls[of] === undefined ? withPlaced(calls, waits) : calls));
+            }
+          } else if (answer.ok || !answerLost(answer)) withoutResult.delete(of);
         },
       );
     }

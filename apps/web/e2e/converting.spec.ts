@@ -25,6 +25,7 @@ import {
   leadHeading,
   openLead,
   outcomeButton,
+  saveAnyway,
   ownPhone,
   sendHeld,
   unfoldList,
@@ -294,9 +295,11 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
   }
 
   /** Saves the open lead's call as Not reachable, without waiting out the ten seconds. */
-  async function save(page: Page, lead: string): Promise<void> {
+  async function save(page: Page, lead: string, elsewhere = false): Promise<void> {
     await expect(outcomeButton(page)).toBeEnabled();
     await outcomeButton(page).click();
+    // Called from another phone, so the page asks whether the result is meant.
+    if (elsewhere) await saveAnyway(page);
     await expect(heldLine(page, lead)).toBeVisible();
     await sendHeld(page);
     await expect(heldLine(page, lead)).toHaveCount(0);
@@ -343,7 +346,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await openLead(page, other);
     await expect(ended(page)).toHaveCount(0);
     await openTab(page, 'Calls');
-    await save(page, other);
+    await save(page, other, true);
     await expect(calls(page)).toHaveCount(1);
     const otherCustomer = await customerOf(page);
 
@@ -444,7 +447,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     await sends.drop();
     await expect(outcome).toBeEnabled();
     await expect(leadHeading(page, third)).toBeVisible();
-    await save(page, third);
+    await save(page, third, true);
     await expect(calls(page)).toHaveCount(1);
     await expect(leadHeading(page, third)).toBeVisible();
     expect(sends.outcomes()).toHaveLength(1);

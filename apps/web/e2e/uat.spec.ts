@@ -9,7 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { freshMobile, heldLine, openLead, sendHeld } from './support/lead-work';
+import { freshMobile, heldLine, openLead, saveAnyway, sendHeld } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 import { solidPng } from './support/png';
 import {
@@ -101,6 +101,7 @@ test.describe('UAT: a Cold Caller qualifies a lead and the Lead Converter takes 
     await expect(page.getByRole('button', { name: /^Call( D)?$/ })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.keyboard.press('8');
+    await saveAnyway(page);
     await expect(heldLine(page, name)).toBeVisible();
     await sendHeld(page);
     await expect(page.getByText('Call saved. The lead moved to Qualified.').first()).toBeVisible();

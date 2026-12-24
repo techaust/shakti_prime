@@ -1,4 +1,6 @@
-import type { Locator, Page } from '@playwright/test';
+import type { APIRequestContext, Locator, Page } from '@playwright/test';
+import { JOURNEY_SERVER_ENV } from './setup/server-env';
+import { deliveryFrom, postDelivery, signatureOf } from './support/whatsapp-delivery';
 import { WHATSAPP } from './support/users';
 import {
   expect,
@@ -22,6 +24,19 @@ const listOf = (page: Page, name = 'Chats waiting for a reply') =>
   page.getByRole('region', { name }).or(page.getByRole('list', { name })).first();
 const messagesOf = (page: Page) => page.getByRole('list', { name: 'Messages in this chat' });
 
+/** The project's customer writes, and the open chat shows it by itself, read every 15 seconds. */
+async function writesAgain(
+  request: APIRequestContext,
+  words: string,
+  chat: Locator,
+): Promise<void> {
+  const text = `${words} ${String(Date.now()).slice(-6)}?`;
+  const delivery = deliveryFrom(WHATSAPP.customers[projectName()], text);
+  const signature = signatureOf(delivery, JOURNEY_SERVER_ENV.WHATSAPP_APP_SECRET);
+  expect((await postDelivery(request, delivery, signature)).status()).toBe(200);
+  await expect(chat.getByText(text)).toBeVisible({ timeout: 40_000 });
+}
+
 /** Opens the page of the project's own WhatsApp customer. */
 async function openCustomer(page: Page): Promise<void> {
   const customer = WHATSAPP.customers[projectName()];
@@ -39,8 +54,9 @@ test.describe('as a tele-caller', () => {
 
   test('answers a waiting chat, finds it under Answered today, and goes back to the list', async ({
     page,
+    request,
   }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(150_000);
     const customer = WHATSAPP.customers[projectName()];
     const row = (list: Locator) =>
       list.getByRole('button', { name: new RegExp(customer.name) }).first();
@@ -101,6 +117,11 @@ test.describe('as a tele-caller', () => {
     const answered = listOf(page, 'Chats answered today');
     await expect(row(answered)).toBeVisible();
     await expectNoAxeViolations(page);
+    // What the customer writes next is shown in the open chat, though it left this list with it.
+    await row(answered).click();
+    await expect(messagesOf(page).getByText(reply)).toBeVisible();
+    await writesAgain(request, 'Please bring the pump’s price list too', messagesOf(page));
+    if (phone) await page.getByRole('button', { name: 'Messages', exact: true }).first().click();
     await page.getByRole('link', { name: 'All chats' }).click();
     await expect(row(listOf(page, 'All chats'))).toBeVisible();
     await expectNoAxeViolations(page);
@@ -137,11 +158,16 @@ test.describe('as a tele-caller', () => {
     await expectNoAxeViolations(page);
   });
 
-  test('reads the chat on the customer’s page', async ({ page }) => {
+  test('reads the chat on the customer’s page, and what they write next', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
     await openCustomer(page);
     const section = page.getByRole('region', { name: 'WhatsApp' });
     await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
     await expect(section.getByLabel('Reply', { exact: true })).toBeVisible();
+    await writesAgain(request, 'Is the subsidy still open', messagesOf(page));
     await expectNoAxeViolations(page);
   });
 });

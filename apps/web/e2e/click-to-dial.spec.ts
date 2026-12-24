@@ -10,10 +10,12 @@ import {
 import { callingHours, setClocks } from './support/clock';
 import {
   addLead,
+  expectOpen,
   heldLine,
   openLead,
   outcomeButton,
   ownPhone,
+  saveAnyway,
   sendHeld,
 } from './support/lead-work';
 
@@ -52,10 +54,14 @@ async function openInWorkspace(page: Page, name: string): Promise<void> {
   await openLead(page, name);
 }
 
-/** Saves the open lead's call as Not reachable with its key, without waiting out the ten seconds. */
-async function saveWithKey(page: Page, name: string): Promise<void> {
+/**
+ * Saves the open lead's call as Not reachable with its key, without waiting out the ten seconds.
+ * One called from `elsewhere` is asked about first; one called from the page is not.
+ */
+async function saveWithKey(page: Page, name: string, elsewhere = false): Promise<void> {
   await expect(outcomeButton(page)).toBeEnabled();
   await page.locator('body').press('3');
+  if (elsewhere) await saveAnyway(page);
   await expect(heldLine(page, name)).toBeVisible();
   await sendHeld(page);
   await expect(page.getByText(/^Call saved\. /)).toBeVisible();
@@ -84,10 +90,17 @@ test.describe('click-to-dial as a tele-caller', () => {
     // Another lead's call is saved before this one is.
     await openLead(page, other);
     await expect(ended(page)).toHaveCount(0);
-    await saveWithKey(page, other);
+    // The call left behind is named, with the way back to it, until it has its result.
+    const left = page.getByText(`The call with ${dialledLead} has no result yet.`);
+    await expect(left).toBeVisible();
+    await expectNoAxeViolations(page);
+    await saveWithKey(page, other, true);
 
     // Back on the dialled lead, its call still waits for its outcome, and saves as itself.
-    await openLead(page, dialledLead);
+    await expect(left).toBeVisible();
+    await page.getByRole('button', { name: 'Open the lead' }).click();
+    await expectOpen(page, dialledLead);
+    await expect(left).toHaveCount(0);
     await expect(ended(page)).toBeVisible();
     await saveWithKey(page, dialledLead);
     await openLead(page, dialledLead);
@@ -145,7 +158,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     await expect(status(page)).toHaveCount(0);
     await expect(ended(page)).toHaveCount(0);
     await expect(callButton(page)).toBeEnabled();
-    await saveWithKey(page, lead);
+    await saveWithKey(page, lead, true);
     await expect(page.getByText('This call is saved already.')).toHaveCount(0);
     await openLead(page, lead);
     await expect(calls(page)).toHaveCount(2);
