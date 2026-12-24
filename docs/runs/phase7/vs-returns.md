@@ -232,7 +232,7 @@ They go by `surplus_pool_hub_item_idx`, `surplus_pool_suggest_idx` and `surplus_
 - Journeys: `returns.spec` (8) and `warranty.spec` (5) in each of the three projects, with refusals beside their boxes, a question before unsaved work is lost, a save with no signal, where the keyboard goes after each step, and axe on every page and dialog.
 
 #### Checks
-On 969169e51, each through the lock. After it came one sentence of the form (03cd1b124: too much of a receipt said *went out*, the words of a delivery), with its folder's lint, the web's typecheck, copy-lint, the unit tests beside it, the build and the page weights run again:
+On 969169e51, each through the lock. After it came one sentence of the form (03cd1b124: too much of a receipt said *went out*, the words of a delivery), with its folder's lint, the web's typecheck, copy-lint, the whole web unit suite, the build and the page weights run again. **The security suite did not run again after that sentence**, which touches no domain or database code:
 
 | Check | Result |
 |---|---|
@@ -247,15 +247,16 @@ On 969169e51, each through the lock. After it came one sentence of the form (03c
 
 **The final checks found one fault of mine, now mended:** the event of a product found was sent from a helper, so the catalogue named one command where two send it. Both send it themselves now, and `docs/data/events.md` names both.
 
-**Journeys**, on production builds and this lane's used database, pictures not compared:
+**Journeys**, on the production build of 03cd1b124, the last commit with code. One run per project, each on a newly seeded database of its own, retries off, pictures not compared:
 
-| Specs | Projects | Result |
-|---|---|---|
-| `warranty`, 5 tests | all three | passed, on the build before the last sentence changed (34 with the sign-ins) |
-| `returns`, 8 tests | all three | **not whole.** Over several runs, on earlier builds of this lane for some: 8 of 8 passed on desktop-dark, 7 of 8 on the phone, 4 of 8 on desktop-light. The tests use up their goods, and each waits for the one before. Not yet passed: on the phone *logs leftovers*; on desktop-light *takes back everything*, *cancels the order*, *reaches the oldest return* and *sees returns and leftovers*. The refusal added last, for too much of a receipt, has not run yet in any |
-| `inventory-home`, `dispatch`, `dispatch-gates`, `procurement`, `customers`, `orders`, `labels`, `job-costs` | desktop-light, phone | 135 passed, 2 skipped |
+| Specs | desktop-light | desktop-dark | phone |
+|---|---|---|---|
+| `returns` (8) and `warranty` (5), whole, in one run with the 19 sign-ins | 32 passed | 32 passed | 32 passed |
+| `inventory-home`, `inventory`, `dispatch`, `dispatch-gates`, `procurement`, `customers`, `orders`, `labels`, `job-costs` | passed | 84 passed, 2 skipped | passed |
 
-The whole run in the three projects needs a fresh database, which this lane may not make.
+- **The older specs on desktop-light and phone** ran before that, without `inventory`, on this lane's used database: 135 passed, 2 skipped for the two together.
+- **How each run got its database:** one was migrated and seeded, then copied inside the same Postgres before each run. The copies cannot hold `pg_cron`, which lives in the database `postgres` alone, so there a table and four functions stand in for it, as in the plans' measurements.
+- **No journey needed a second try.** The failures of the runs before were used-up goods: on a new database the same specs passed at the first.
 
 #### Pictures for the lead's prep
 - **New:** `return-form`, `return-to-decide`, `return-send-dialog`, `leftovers-list`, `warranty-start`, `warranty-send-dialog`, `warranty-answer-dialog`.
