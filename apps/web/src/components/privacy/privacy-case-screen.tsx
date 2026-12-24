@@ -148,49 +148,53 @@ export function PrivacyCaseScreen({
           }
         />
       )}
-      <Facts
-        items={[
-          {
-            id: 'person',
-            label: t('case.person'),
-            value: (
-              <>
-                {subjectHref === null ? person : <Link href={subjectHref}>{person}</Link>}
-                <span className="text-text-muted block">{text.subject(request.subject.kind)}</span>
-              </>
-            ),
-          },
-          { id: 'due', label: t('case.due'), value: formatDate(request.dueOn) },
-          {
-            id: 'details',
-            label: t('case.details'),
-            value: <span className="whitespace-pre-line">{request.details}</span>,
-          },
-          {
-            id: 'handledBy',
-            label: t('case.handledBy'),
-            value: request.handledBy ?? t('case.notTaken'),
-          },
-          ...(request.answer === null
-            ? []
-            : [
-                {
-                  id: 'answer',
-                  label: t('case.answerShown'),
-                  value: <span className="whitespace-pre-line">{request.answer}</span>,
-                },
-              ]),
-          ...(request.refusedReason === null
-            ? []
-            : [
-                {
-                  id: 'refused',
-                  label: t('case.refusedReason'),
-                  value: <span className="whitespace-pre-line">{request.refusedReason}</span>,
-                },
-              ]),
-        ]}
-      />
+      <div className="max-w-form">
+        <Facts
+          items={[
+            {
+              id: 'person',
+              label: t('case.person'),
+              value: (
+                <>
+                  {subjectHref === null ? person : <Link href={subjectHref}>{person}</Link>}
+                  <span className="text-text-muted block">
+                    {text.subject(request.subject.kind)}
+                  </span>
+                </>
+              ),
+            },
+            { id: 'due', label: t('case.due'), value: formatDate(request.dueOn) },
+            {
+              id: 'details',
+              label: t('case.details'),
+              value: <span className="whitespace-pre-line">{request.details}</span>,
+            },
+            {
+              id: 'handledBy',
+              label: t('case.handledBy'),
+              value: request.handledBy ?? t('case.notTaken'),
+            },
+            ...(request.answer === null
+              ? []
+              : [
+                  {
+                    id: 'answer',
+                    label: t('case.answerShown'),
+                    value: <span className="whitespace-pre-line">{request.answer}</span>,
+                  },
+                ]),
+            ...(request.refusedReason === null
+              ? []
+              : [
+                  {
+                    id: 'refused',
+                    label: t('case.refusedReason'),
+                    value: <span className="whitespace-pre-line">{request.refusedReason}</span>,
+                  },
+                ]),
+          ]}
+        />
+      </div>
       <p className="text-text-muted">{t('case.dueNote')}</p>
       {request.kind === 'access' ? (
         <Section title={t('copy.title')}>

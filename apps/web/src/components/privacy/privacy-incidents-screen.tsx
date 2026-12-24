@@ -95,12 +95,26 @@ export function PrivacyIncidentsScreen({
     {
       id: 'board',
       header: t('columns.board'),
-      cell: (i) => <ToldWhen told={i.boardNotifiedAt} due={i.boardDueAt} late={i.boardLate} />,
+      cell: (i) => (
+        <ToldWhen
+          told={i.boardNotifiedAt}
+          due={i.boardDueAt}
+          late={i.boardLate}
+          closed={i.closedAt !== null}
+        />
+      ),
     },
     {
       id: 'people',
       header: t('columns.people'),
-      cell: (i) => <ToldWhen told={i.peopleNotifiedAt} due={i.peopleDueAt} late={i.peopleLate} />,
+      cell: (i) => (
+        <ToldWhen
+          told={i.peopleNotifiedAt}
+          due={i.peopleDueAt}
+          late={i.peopleLate}
+          closed={i.closedAt !== null}
+        />
+      ),
     },
     {
       id: 'state',

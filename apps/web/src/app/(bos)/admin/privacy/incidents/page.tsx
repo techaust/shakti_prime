@@ -13,7 +13,7 @@ import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { companyParam } from '../../../../../screens/customers';
-import { privacyIncidentsHref } from '../../../../../screens/privacy';
+import { privacyIncidentsHref, privacyListHref } from '../../../../../screens/privacy';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -41,6 +41,7 @@ export default async function PrivacyIncidentsPage({
   const page = await listPrivacyIncidents({ entityId, limit: 50 });
   return (
     <Page
+      back={{ href: privacyListHref(entityId), label: (await getTranslations('privacy'))('title') }}
       title={t('title')}
       description={t('intro')}
       width="detail"

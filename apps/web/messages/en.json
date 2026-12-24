@@ -14607,6 +14607,7 @@
       },
       "toldAt": "Told {at}",
       "toldBy": "Tell by {at}",
+      "notTold": "Not told",
       "late": "Late",
       "open": "Open",
       "closed": "Closed",

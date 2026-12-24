@@ -25,7 +25,7 @@ function TellButton({
   party: PrivacyIncidentParty;
   main: boolean;
   pending: boolean;
-  onPress: (button: HTMLButtonElement) => void;
+  onPress: (party: PrivacyIncidentParty, button: HTMLElement) => void;
 }) {
   const t = useTranslations('privacy.incidents');
   return (
@@ -33,7 +33,7 @@ function TellButton({
       pending={pending}
       variant={main ? 'primary' : 'secondary'}
       onClick={(event) => {
-        onPress(event.currentTarget);
+        onPress(party, event.currentTarget);
       }}
     >
       {t(party === 'board' ? 'tellBoard' : 'tellPeople')}
@@ -81,19 +81,12 @@ export function PrivacyIncidentScreen({
     setOpen(undefined);
   };
 
-  const tell = (party: PrivacyIncidentParty) => (
-    <TellButton
-      party={party}
-      main={party === next}
-      pending={opening}
-      onPress={(button) => {
-        ask(button, () => {
-          setOpen({ kind: 'told', party, returnFocusTo: () => [button, more.current] });
-        });
-      }}
-    />
-  );
-  /** The button that stays when what was pressed has gone with the menu, or with the close. */
+  /** `more` stays when the button that was pressed has gone with what it did. */
+  function openTold(party: PrivacyIncidentParty, pressed: HTMLElement) {
+    ask(pressed, () => {
+      setOpen({ kind: 'told', party, returnFocusTo: () => [pressed, more.current] });
+    });
+  }
   function openStep(kind: 'note' | 'close', pressed = more.current) {
     ask(pressed, () => {
       setOpen({ kind, returnFocusTo: () => [pressed, more.current] });
@@ -124,10 +117,14 @@ export function PrivacyIncidentScreen({
             {t('close')}
           </Button>
         ) : (
-          tell(next)
+          <TellButton party={next} main pending={opening} onPress={openTold} />
         )
       }
-      secondary={canWrite && live && next === 'board' && !peopleTold ? tell('people') : undefined}
+      secondary={
+        canWrite && live && next === 'board' && !peopleTold ? (
+          <TellButton party="people" main={false} pending={opening} onPress={openTold} />
+        ) : undefined
+      }
       more={
         canWrite && live ? (
           <MoreMenu
@@ -176,42 +173,46 @@ export function PrivacyIncidentScreen({
           }
         />
       )}
-      <Facts
-        items={[
-          {
-            id: 'nature',
-            label: t('fields.nature'),
-            value: <span className="whitespace-pre-line">{incident.nature}</span>,
-          },
-          {
-            id: 'records',
-            label: t('fields.records'),
-            value: formatCount(incident.recordsAffected),
-          },
-          {
-            id: 'board',
-            label: t('fields.board'),
-            value: (
-              <ToldWhen
-                told={incident.boardNotifiedAt}
-                due={incident.boardDueAt}
-                late={incident.boardLate}
-              />
-            ),
-          },
-          {
-            id: 'people',
-            label: t('fields.people'),
-            value: (
-              <ToldWhen
-                told={incident.peopleNotifiedAt}
-                due={incident.peopleDueAt}
-                late={incident.peopleLate}
-              />
-            ),
-          },
-        ]}
-      />
+      <div className="max-w-form">
+        <Facts
+          items={[
+            {
+              id: 'nature',
+              label: t('fields.nature'),
+              value: <span className="whitespace-pre-line">{incident.nature}</span>,
+            },
+            {
+              id: 'records',
+              label: t('fields.records'),
+              value: formatCount(incident.recordsAffected),
+            },
+            {
+              id: 'board',
+              label: t('fields.board'),
+              value: (
+                <ToldWhen
+                  told={incident.boardNotifiedAt}
+                  due={incident.boardDueAt}
+                  late={incident.boardLate}
+                  closed={!live}
+                />
+              ),
+            },
+            {
+              id: 'people',
+              label: t('fields.people'),
+              value: (
+                <ToldWhen
+                  told={incident.peopleNotifiedAt}
+                  due={incident.peopleDueAt}
+                  late={incident.peopleLate}
+                  closed={!live}
+                />
+              ),
+            },
+          ]}
+        />
+      </div>
       <p className="text-text-muted">{t('deadlinesNote')}</p>
       <Section title={t('stepsTitle')}>
         {incident.steps.length === 0 ? (
