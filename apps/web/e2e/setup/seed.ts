@@ -11,6 +11,7 @@ import {
   prepareDatabase,
   principalFor,
   roleId,
+  writeTeamHistory,
 } from '@shakti/db/testing';
 import {
   addKnowledgeFile,
@@ -55,6 +56,7 @@ import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureTallyCheckJourneys } from './tally-checks';
+import { ensureTeamDayJourney, LONG_AGO } from './team-day';
 // HR3 incentives
 import { ensureIncentiveJourneys } from './incentives';
 // FN3 collections
@@ -160,6 +162,7 @@ import {
   WHATSAPP,
   SNAPSHOT_SUGGESTIONS,
   SNAPSHOT_TEAM,
+  TEAM_DAY_JOURNEY,
   SNAPSHOT_PLAYBOOK,
   READER_RECORDING,
   SNAPSHOT_RECORDING,
@@ -223,8 +226,8 @@ async function ensureTeam(entityId: number, name: string): Promise<string> {
 
 /**
  * The person with this email, made when missing; their roles are set to exactly these, each with
- * its team in the same save: the record of who was in which team counts their work from it, and a
- * team given a moment later would leave what they did before it in no team.
+ * its team, which they have been in all along: their work counts for the team they were in when they
+ * did it, and Home would else say that everybody joined on the day of the seed.
  */
 async function ensureUser(
   email: string,
@@ -233,7 +236,7 @@ async function ensureUser(
   entityIds: readonly number[],
   teamIds: Partial<Record<number, string>> = {},
 ): Promise<string> {
-  return asMigrator((m) =>
+  const userId = await asMigrator((m) =>
     m.begin(async (tx) => {
       const [existing] = await tx<{ id: string }[]>`select id from users where email = ${email}`;
       const id = existing?.id ?? newId();
@@ -255,6 +258,12 @@ async function ensureUser(
       return id;
     }),
   );
+  for (const entityId of entityIds) {
+    const teamId = teamIds[entityId];
+    if (teamId !== undefined)
+      await writeTeamHistory(userId, entityId, [{ teamId, from: LONG_AGO }]);
+  }
+  return userId;
 }
 
 /** A set-password link for this person, as the invite mail carries it. */
@@ -785,12 +794,15 @@ progress('the calling team and the snapshot company’s team');
 // caller share one in the snapshot company (users.ts, SNAPSHOT_TEAM).
 const callingTeam = await ensureTeam(1, CALLING_TEAM);
 const snapshotTeam = await ensureTeam(SNAPSHOT_COMPANY.entityId, SNAPSHOT_TEAM.name);
+const { entityId: teamDayCompany } = TEAM_DAY_JOURNEY;
+const teamDayTeam = await ensureTeam(teamDayCompany, TEAM_DAY_JOURNEY.team);
 const TEAMS_OF: Record<string, Partial<Record<number, string>>> = {
   teleCaller: { 1: callingTeam },
   teamLead: { 1: callingTeam },
   converter: { 1: callingTeam },
   snapshotLead: { [SNAPSHOT_COMPANY.entityId]: snapshotTeam },
   snapshotTracker: { [SNAPSHOT_COMPANY.entityId]: snapshotTeam },
+  teamDayLead: { [teamDayCompany]: teamDayTeam },
 };
 
 progress('the people of each role');
@@ -807,6 +819,18 @@ await asMigrator(
   (m) => m`update users set status = 'active'
             where id in (${ids.snapshotLead ?? ''}, ${ids.snapshotTracker ?? ''})`,
 );
+
+progress('the team people joined and left this month');
+await ensureTeamDayJourney({
+  leadId: ids.teamDayLead ?? '',
+  team: teamDayTeam,
+  otherTeam: await ensureTeam(teamDayCompany, TEAM_DAY_JOURNEY.otherTeam),
+  ensurePerson: (key, name, teamId) =>
+    ensureUser(emailFor(`team-day-${key}`), name, 'tele_caller_cc', [teamDayCompany], {
+      ...(teamId === null ? {} : { [teamDayCompany]: teamId }),
+    }),
+  stableId,
+});
 
 progress('the lead converter');
 // Present and taking every language and business line, so a qualified lead of company 1 goes to

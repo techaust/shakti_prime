@@ -17,7 +17,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { TeamQueues } from '../calling/team-queues';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
-import { meterPercent, metricNumber, targetMet } from '../../screens/home';
+import { meterPercent, metricNumber, targetMet, teamStay } from '../../screens/home';
 import { ordersHref } from '../../screens/order-filter';
 import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
 import { ScrollTable } from './scroll-table';
@@ -136,6 +136,9 @@ export async function LeadSection({
             <Company show={showCompany} name={companies[team.entityId]} />
             <div className="bg-surface border-border flex flex-col gap-3 rounded-lg border p-4">
               <h3 className="font-semibold">{t('teamTargets', { team: team.teamName })}</h3>
+              {team.leaderboard.some((row) => teamStay(row) !== null) ? (
+                <p className="text-text-muted text-sm">{t('stayNote')}</p>
+              ) : null}
               {hasTargets(team.team) ? (
                 <ul className="flex flex-col gap-3">
                   {team.team.map((progress) => (
@@ -167,7 +170,24 @@ export async function LeadSection({
   );
 }
 
-/** The callers of a team ranked by one metric, with every metric against the caller's target. */
+/** When somebody came into the team or left it inside the period, under their name. */
+async function StayLine({ row }: { row: TeamProgressDto['leaderboard'][number] }) {
+  const t = await getTranslations('home.lead.stay');
+  const stay = teamStay(row);
+  if (stay === null) return null;
+  return (
+    <span className="text-text-muted block text-sm font-normal">
+      {stay.words === 'between'
+        ? t('between', { from: stay.from, to: stay.to })
+        : t(stay.words, { date: stay.date })}
+    </span>
+  );
+}
+
+/**
+ * Who worked in a team, ranked by one metric: its callers, with every metric against the caller's
+ * target, and whoever else did work in it in the period.
+ */
 async function Leaderboard({ team }: { team: TeamProgressDto }) {
   const t = await getTranslations('home.lead');
   const m = await getTranslations('targets.metric');
@@ -212,7 +232,12 @@ async function Leaderboard({ team }: { team: TeamProgressDto }) {
         label={caption}
         items={team.leaderboard.map((row, index) => ({
           key: row.callerId,
-          title: row.callerName,
+          title: (
+            <>
+              {row.callerName}
+              <StayLine row={row} />
+            </>
+          ),
           fields: [
             { id: 'rank', label: t('rank'), value: index + 1, numeric: true },
             ...row.metrics.map((c) => ({
@@ -273,6 +298,7 @@ async function LeaderboardTable({
               <td className="px-3 py-2 tabular-nums">{index + 1}</td>
               <th scope="row" className="px-3 py-2 text-left font-medium">
                 {row.callerName}
+                <StayLine row={row} />
               </th>
               {row.metrics.map((c) => (
                 <td key={c.metric} className={number}>

@@ -148,6 +148,15 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // The team lead of the journeys' company whose team people joined and left this month
+  // (TEAM_DAY_JOURNEY, targets.spec.ts).
+  {
+    key: 'teamDayLead',
+    name: 'Sunita Rathore',
+    roleKey: 'sales_team_lead',
+    entityIds: [2],
+    twoFactor: false,
+  },
 ] as const;
 export type SignedInRole = (typeof SIGNED_IN_ROLES)[number]['key'];
 
@@ -344,6 +353,26 @@ export const SNAPSHOT_TEAM = {
   name: 'Snapshot calling team',
   dailyCallTarget: 25,
   callsToday: 2,
+} as const;
+
+/**
+ * The team of `teamDayLead` in the journeys' company, written by the seed (`e2e/setup/team-day.ts`):
+ * one caller there all along, and one each who joined, left, came and went, and came back in the
+ * first minutes of this month. Each made one call in every place they were, so all have one call in
+ * the team but who came back, with two.
+ */
+export const TEAM_DAY_JOURNEY = {
+  entityId: 2,
+  team: 'Journey changing team',
+  otherTeam: 'Journey other team',
+  customer: { name: 'Journey changing team customer', phoneEnding: '40771' },
+  people: {
+    here: 'Anita Joshi',
+    joined: 'Bharat Soni',
+    left: 'Chetan Gurjar',
+    passing: 'Divya Meena',
+    back: 'Esha Vyas',
+  },
 } as const;
 
 /** The leads the seed keeps in the snapshot company, all the snapshot caller's. */

@@ -1,4 +1,4 @@
-import type { MyProgressDto } from '@shakti/contracts';
+import type { LeaderboardRowDto, MyProgressDto, TeamProgressDto } from '@shakti/contracts';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -47,5 +47,74 @@ describe('Home of somebody in no team', () => {
     expect(await home(false)).toContain(en.home.caller.targetsNoTeam);
     expect(await home(false)).not.toContain(en.home.caller.targetsEmpty);
     expect(await home(true)).toContain(en.home.caller.targetsEmpty);
+  });
+});
+
+describe('the leaderboard says who came or left in the period', () => {
+  const NOON = (day: string) => `2031-05-${day}T06:30:00.000Z`;
+  const row = (callerName: string, over: Partial<LeaderboardRowDto> = {}): LeaderboardRowDto => ({
+    callerId: callerName,
+    callerName,
+    inTeam: true,
+    joinedAt: null,
+    leftAt: null,
+    metrics: (['calls', 'qualified', 'orders', 'kw'] as const).map((metric) => ({
+      metric,
+      target: null,
+      actual: 1,
+      fraction: null,
+    })),
+    ...over,
+  });
+  const home = (leaderboard: LeaderboardRowDto[]) => {
+    const team: TeamProgressDto = {
+      entityId: 1,
+      teamId: 'team',
+      teamName: 'North team',
+      period: 'month',
+      startsOn: '2031-05-01',
+      endsOn: '2031-05-31',
+      metric: 'calls',
+      team: [],
+      leaderboard,
+    };
+    return render(
+      LeadSection({
+        teams: [team],
+        queues: [],
+        period: 'month',
+        metric: 'calls',
+        companies: COMPANIES,
+      }),
+    );
+  };
+  /** How often a sentence stands on the page: once on the cards and once in the table. */
+  const times = (html: string, words: string) => html.split(words).length - 1;
+
+  it('under each name, on the cards and in the table, with one note for the team', async () => {
+    const html = await home([
+      row('Joined', { joinedAt: NOON('14') }),
+      row('Left', { inTeam: false, leftAt: NOON('15') }),
+      row('Passing', { inTeam: false, joinedAt: NOON('12'), leftAt: NOON('16') }),
+      row('One day', { inTeam: false, joinedAt: NOON('17'), leftAt: '2031-05-17T10:30:00.000Z' }),
+      row('Back', { joinedAt: NOON('19'), leftAt: NOON('18') }),
+    ]);
+    for (const words of [
+      'Joined on 14-05-2031',
+      'Left on 15-05-2031',
+      'In the team from 12-05-2031 to 16-05-2031',
+      'In the team on 17-05-2031',
+      'Came back on 19-05-2031',
+    ]) {
+      expect({ words, times: times(html, words) }).toEqual({ words, times: 2 });
+    }
+    expect(times(html, 'for the time they were in this team.')).toBe(1);
+  });
+
+  it('nothing of who was there throughout, nor of somebody here whose role logs no calls', async () => {
+    const html = await home([row('Here'), row('Storekeeper', { inTeam: false })]);
+    expect(html).toContain('Storekeeper');
+    expect(html).not.toMatch(/Joined on|Left on|In the team|Came back/);
+    expect(html).not.toContain('for the time they were in this team.');
   });
 });

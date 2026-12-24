@@ -1399,6 +1399,14 @@
       "leaderboardCaption": "Callers of your team with their {metric} for {period}, each against their target",
       "rank": "Rank",
       "caller": "Caller",
+      "stayNote": "Each person's figures here are for the time they were in this team.",
+      "stay": {
+        "joined": "Joined on {date}",
+        "left": "Left on {date}",
+        "between": "In the team from {from} to {to}",
+        "oneDay": "In the team on {date}",
+        "cameBack": "Came back on {date}"
+      },
       "queuesHeading": "Queues of your team",
       "rankBy": "Rank by"
     },
