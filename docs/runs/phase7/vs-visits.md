@@ -503,6 +503,26 @@ The seven specs in update mode, in the Linux image, on a new database and the sa
 
 **Scores in dark**, as in light: *Book and move a visit* **9** (the browser's own hour box); *Papers and approvals* **8** (`ListFilters` cuts "Papers, approvals and checks", the shell's); the others 9.
 
+### 24-12-2026, seat 7 (lane 824): the phone on the last merge
+The seven specs in update mode, in the Linux image, on a new database, on the code of `627e75dd2`: **47 passed, none failed or skipped.** Seventeen pictures were written; each was opened beside its old one, and those the prototype draws beside the drawing. `orchestrator-late-notice` was left as it was.
+
+| Pictures | What changed |
+|---|---|
+| `approvals`, `approvals-waiting` | the kit's phone rows: the customer and the time on the first line, a line between the rows, no card and no labels, as drawn. *Check* stands under its row at full width by the kit's rule; the drawing has it small, at the right |
+| `approvals-paper`, `visit-book-free-times`, `schedule-book-clash` | the choices are cards at full width, the chosen one marked, as drawn |
+| `schedule-time-away-line` | the kit's phone row; *Remove* under it at full width, at the right in the drawing |
+| `schedule-time-away`, `schedule-visit-clash`, `visit-assistant-proposal`, `project-papers` | only the page's head, which starts 28 px higher |
+| `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back` | the head; the stray strips over a closed fold are gone; the full sentence under *Record the answer* has its room; *Load increase*, not needed, is not filled |
+| `project-cancel-visits-dialog`, `visit-cancel-customer-told`, `visit-cancel-customer-not-told` | **a fault, mended:** the sentence about the customer stood smaller than the one above it |
+
+**The mend:** `text-sm` came into `components/projects/customer-told.tsx` (vs-projects' file) with #488, and is taken out again: on a phone it is a size below the dialog's own words, on a computer the same size. The three new pictures were not kept: the ones committed before show the sentence at its right size, and the phone's verify run proves the mend against them. In light and dark the same three dialogs hold the sentence, and no picture should change, since none did when the class came in. After it: typecheck, the lint of the folder, 107 unit tests of `projects` and `schedule`, the build and the 151 page weights pass.
+
+**Not this slice's, left as they are:**
+- *Where it goes* on the phone: the project's link stands 5 px below its label. The kit's `Facts` gives a value with a link room above and below, and its label none.
+- `approvals` ends in a strip of the phone's foot bar. That is the picture's, not the screen's: `snap()` measures the page before its masks make it 16 px longer.
+
+**Scores on the phone:** *Papers and approvals* **8** (`ListFilters` cuts the second filter and the words typed in the first; the row's button); *Book and move a visit* **9** (the browser's own hour box); *Time away* **9** (the row's button); the others 9.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.

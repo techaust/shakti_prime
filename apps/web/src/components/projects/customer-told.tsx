@@ -55,7 +55,7 @@ export function CustomerToldLine({
     };
   }, [entityId, projectId, slotId, onAnswer]);
   return (
-    <span role="status" className="block text-sm">
+    <span role="status" className="block">
       <CustomerToldSentence told={told} />
     </span>
   );
