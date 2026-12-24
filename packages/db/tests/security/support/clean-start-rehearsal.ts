@@ -135,7 +135,7 @@ export function rehearsalTools(
       ask: async (question) => {
         await hooks.asked?.(question);
         if (question.includes('project')) return `${host}${pathname}`;
-        if (question.includes('copy')) return spec.copyLine;
+        if (question.includes('Paste')) return spec.copyLine;
         if (question.includes('files are gone')) emptyFolder(spec.files);
         return agree(question);
       },

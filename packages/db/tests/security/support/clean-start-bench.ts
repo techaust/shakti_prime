@@ -442,7 +442,7 @@ export async function openBench(): Promise<Bench> {
     answer: (question) => {
       bench.questions.push(question);
       if (question.includes('project')) return bench.project;
-      if (question.includes('copy')) return bench.copyLine;
+      if (question.includes('Paste')) return bench.copyLine;
       if (question.includes('files are gone')) emptyFolder(files);
       return agree(question);
     },

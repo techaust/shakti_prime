@@ -27,7 +27,7 @@ await cleanStart(
   cleanStartTools(spec, {
     async answer(question) {
       if (question.includes('project')) return project;
-      if (question.includes('copy')) return copyLine;
+      if (question.includes('Paste')) return copyLine;
       if (question.includes('files are gone')) {
         await end('files');
         emptyFolder(spec.files);
