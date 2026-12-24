@@ -21,6 +21,7 @@ import type { ClaimRow, ClaimStanding, OfficeClaim } from './claims';
 /** Where a claim stands: its word, its colour and its icon. */
 const STANDINGS: Record<ClaimStanding, { key: MessageKey; tone: StateTone; icon: IconName }> = {
   onPhone: { key: 'expenses.unsent.onPhone', tone: 'warning', icon: 'needsYou' },
+  toChoose: { key: 'expenses.unsent.toChoose', tone: 'warning', icon: 'needsYou' },
   draft: { key: 'expenses.states.draft', tone: 'warning', icon: 'needsYou' },
   toSend: { key: 'expenses.unsent.toSend', tone: 'info', icon: 'waits' },
   submitted: { key: 'expenses.states.submitted', tone: 'info', icon: 'waits' },
@@ -51,6 +52,7 @@ export function ClaimList({
   empty,
   onNew,
   onOpen,
+  onChoose,
 }: {
   rows: readonly ClaimRow[];
   office: readonly OfficeClaim[];
@@ -62,6 +64,8 @@ export function ClaimList({
   /** Undefined where the person has no company to claim from yet. */
   onNew: (() => void) | undefined;
   onOpen: (id: string) => void;
+  /** Opens where one of two versions of a claim is chosen. */
+  onChoose: () => void;
 }) {
   const several = companies.length > 1;
   return (
@@ -87,7 +91,7 @@ export function ClaimList({
                 company={
                   several ? companies.find((c) => c.entityId === row.entityId)?.name : undefined
                 }
-                onOpen={onOpen}
+                onOpen={row.standing === 'toChoose' ? onChoose : onOpen}
               />
             ))}
           </Rows>
@@ -147,8 +151,13 @@ function Row({
       : row.reason === null
         ? t('expenses.askWhy')
         : t('expenses.turnedDownWhy', { reason: row.reason });
-  const crossed = row.crossed ? t('expenses.typedAfter') : undefined;
-  const opens = isOpen(row.standing) || row.crossed;
+  const choose = row.standing === 'toChoose';
+  const crossed = choose
+    ? t('expenses.twoVersions')
+    : row.crossed
+      ? t('expenses.typedAfter')
+      : undefined;
+  const opens = isOpen(row.standing) || row.crossed || choose;
   const words = [day, spends, total, t(STANDINGS[row.standing].key), why, crossed]
     .filter((v) => v !== undefined)
     .join(', ');

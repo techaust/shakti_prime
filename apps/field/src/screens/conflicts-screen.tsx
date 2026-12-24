@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { buildOnTheirs, isClaimCommand, takeOffClaim } from '../capture/claims';
 import {
   Actions,
   Body,
@@ -126,7 +127,9 @@ export function ConflictsScreen({
         // The office changed one as the button was pressed: the page asks again.
         if (sides.some(([, side]) => side === undefined)) continue;
         const mine = sides.filter(([, side]) => side === 'mine').map(([field]) => field);
+        const { name, recordId, server } = item;
         await engine.resolve(item.id, mine.length === 0 ? 'theirs' : { mine });
+        if (mine.length === 0 && isClaimCommand(name)) buildOnTheirs(engine, recordId, server);
         // Sent again it may come back, over another value: that is a choice of its own.
         setChosen((all) => ({ ...all, [item.id]: undefined }));
       }
@@ -168,7 +171,11 @@ export function ConflictsScreen({
             setChosen((all) => ({ ...all, [item.id]: { ...all[item.id], [row.field]: choice } }));
           }}
           onTakeOff={() => {
-            act(item.id, () => engine.resolve(item.id, 'theirs'));
+            act(item.id, () =>
+              isClaimCommand(item.name)
+                ? takeOffClaim(engine, item)
+                : engine.resolve(item.id, 'theirs'),
+            );
           }}
           onChecklist={onChecklist}
         />

@@ -49,10 +49,13 @@ import { madeAt } from '../sync/uuid';
 export function ExpensesScreen({
   capture = deviceCapture,
   shown = true,
+  onChoose = () => undefined,
 }: {
   capture?: Capture;
   /** The router keeps the screen while another shows: what was typed is handed over then. */
   shown?: boolean;
+  /** Opens Changes to check, where one of two versions of a claim is chosen. */
+  onChoose?: () => void;
 }) {
   const engine = useSyncEngine();
   const records = useCaptureRecords(engine);
@@ -179,6 +182,8 @@ export function ExpensesScreen({
     claimId !== undefined &&
     !sending &&
     !crossed &&
+    // A spend being typed is not taken from under the person: its claim closes as they leave it.
+    !(standing === 'toChoose' && spend !== undefined) &&
     (claim === undefined || (standing !== undefined && !isOpen(standing)))
   ) {
     setClaimId(undefined);
@@ -228,6 +233,7 @@ export function ExpensesScreen({
           setSent(false);
           setClaimId(id);
         }}
+        onChoose={onChoose}
       />
     );
   }
@@ -283,21 +289,26 @@ export function ExpensesScreen({
           const local = await keepReceipt(engine, { entityId, photo, at });
           // An alert may have opened a job meanwhile: the claim is handed over by now, and a spend
           // with nothing in it but this photo was left out of it.
-          await reviseClaim(engine, work ?? { claim, saved: null, localPhotos: [] }, (held) => ({
-            ...held,
-            localPhotos: [...held.localPhotos.filter((p) => p !== replaces), local],
-            claim:
-              held.claim === null
-                ? null
-                : {
-                    ...held.claim,
-                    lines: held.claim.lines.some((l) => l.id === id)
-                      ? held.claim.lines.map((l) =>
-                          l.id === id ? { ...l, receiptFileId: local } : l,
-                        )
-                      : [...held.claim.lines, { ...spend, receiptFileId: local }],
-                  },
-          }));
+          let used = true;
+          await reviseClaim(engine, work ?? { claim, saved: null, localPhotos: [] }, (held) => {
+            if (held.claim === null) return held;
+            const { lines } = held.claim;
+            const there = lines.some((l) => l.id === id);
+            // One with something in it is not there because the person removed it meanwhile.
+            used = there || untouched(spend);
+            if (!used) return held;
+            return {
+              ...held,
+              localPhotos: [...held.localPhotos.filter((p) => p !== replaces), local],
+              claim: {
+                ...held.claim,
+                lines: there
+                  ? lines.map((l) => (l.id === id ? { ...l, receiptFileId: local } : l))
+                  : [...lines, { ...spend, receiptFileId: local }],
+              },
+            };
+          });
+          if (!used) await dropReceipt(engine, local);
           // Taken again: the earlier one goes only once the new one is kept.
           if (replaces !== undefined) await dropReceipt(engine, replaces);
           return local;
@@ -387,9 +398,9 @@ export function ExpensesScreen({
         setFailed(false);
         sendClaim(engine, work)
           .then(
-            () => {
+            (goes) => {
               setClaimId(undefined);
-              setSent(true);
+              setSent(goes);
             },
             () => {
               setFailed(true);

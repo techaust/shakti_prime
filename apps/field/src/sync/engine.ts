@@ -404,7 +404,10 @@ function spendsOf(record: Record<string, unknown>, fileIds: ReadonlyMap<string, 
       ),
   );
 }
-const CLAIM_SAVES = ['finance.expense.claim.create', 'finance.expense.claim.update'];
+const CLAIM_CREATE = 'finance.expense.claim.create';
+const CLAIM_UPDATE = 'finance.expense.claim.update';
+const CLAIM_SUBMIT = 'finance.expense.claim.submit';
+const CLAIM_SAVES = [CLAIM_CREATE, CLAIM_UPDATE];
 
 /** Who marked a step done and who changed an answer, as an office's record names them. */
 const COLLEAGUES = ['doneByName', 'answeredBy'] as const;
@@ -718,41 +721,55 @@ export function createSyncEngine(
    * A change of a claim replaces its spends whole. One the office changed since the person began
    * theirs is not sent: it waits for their choice, the two side by side, as they last had it. What
    * they have done to it on the phone is one change, and its sending for approval waits behind.
+   * What the office has by one of the person's own changes, whose answer was lost, is no other's.
    */
   async function holdCrossedClaims(): Promise<void> {
-    const saves = await outbox
+    const rows = await outbox
       .query(
         mine,
-        Q.where('name', Q.oneOf(CLAIM_SAVES)),
+        Q.where('name', Q.oneOf([...CLAIM_SAVES, CLAIM_SUBMIT])),
         Q.where('status', Q.oneOf(['pending', 'sent'])),
         Q.sortBy('seq', Q.asc),
       )
       .fetch();
     const byClaim = new Map<string, OutboxModel[]>();
-    for (const row of saves) byClaim.set(row.recordId, [...(byClaim.get(row.recordId) ?? []), row]);
-    for (const [first, ...later] of byClaim.values()) {
+    for (const row of rows.filter((r) => r.name !== CLAIM_SUBMIT)) {
+      byClaim.set(row.recordId, [...(byClaim.get(row.recordId) ?? []), row]);
+    }
+    for (const saves of byClaim.values()) {
+      const [first, ...later] = saves;
       // The person's own earlier change is what the office has, or is about to.
-      if (first?.status !== 'pending' || first.server === null) continue;
+      if (first?.status !== 'pending') continue;
       const record = await recordNow(first);
       if (record?.state !== 'draft') continue;
+      const { recordId, server } = first;
+      if (server === null) {
+        // The office has the claim of a first sending whose answer was lost: sent again it changes
+        // nothing there, and only what comes behind it could write over the office's.
+        const behind =
+          later.length > 0 || rows.some((r) => r.name === CLAIM_SUBMIT && r.recordId === recordId);
+        if (first.name !== CLAIM_CREATE || !behind) continue;
+      }
       const last = later.at(-1) ?? first;
-      const photos = await photoTable
-        .query(Q.where('id', Q.oneOf([...new Set([...idsIn(first.server), ...last.photos])])))
-        .fetch();
+      const began = server === null ? [] : [server];
+      const named = [...began.flatMap((r) => idsIn(r)), ...saves.flatMap((r) => r.photos)];
+      const photos = await photoTable.query(Q.where('id', Q.oneOf([...new Set(named)]))).fetch();
       const fileIds = new Map(photos.flatMap((p) => (p.fileId === null ? [] : [[p.id, p.fileId]])));
       const office = spendsOf(record, fileIds);
-      if (office === spendsOf(first.server, fileIds)) continue;
-      if (office === spendsOf(last.input, fileIds)) continue;
-      const { input, photos: named, clientTime } = last;
+      const own = [...began, ...saves.map((r) => r.input)];
+      if (own.some((version) => spendsOf(version, fileIds) === office)) continue;
+      const { input, photos: receipts, clientTime } = last;
       await database.write(() =>
         database.batch(
           first.prepareUpdate((r) => {
+            // The office has the claim: whatever is chosen, it is changed and not made again.
+            r._setRaw('name', CLAIM_UPDATE);
             r._setRaw('status', 'conflict');
             r._setRaw('reason', 'field_newer_on_server');
             r._setRaw('server', JSON.stringify(record));
             r._setRaw('kept', JSON.stringify(['lines']));
             r._setRaw('input', JSON.stringify(input));
-            r._setRaw('photos', JSON.stringify(named));
+            r._setRaw('photos', JSON.stringify(receipts));
             r._setRaw('client_time', clientTime);
           }),
           ...later.map((r) => r.prepareDestroyPermanently()),
@@ -809,12 +826,16 @@ export function createSyncEngine(
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
     let retryLater = false;
     await database.write(async () => {
+      // An engine of before a lock may have settled some of them meanwhile: those have left.
+      const here = new Set(
+        await outbox.query(Q.where('id', Q.oneOf(rows.map((r) => r.id)))).fetchIds(),
+      );
       const carried = new Map<string, Model[]>();
       for (const row of rows) carried.set(row.id, await keptUntilSent(row));
       const operations: Model[] = [];
       for (const result of results) {
         const row = byKey.get(result.idempotencyKey);
-        if (row === undefined) continue;
+        if (row === undefined || !here.has(row.id)) continue;
         if (result.status === 'applied' || result.status === 'replayed') {
           // It stays, as sent, until the pull that brings what the office made of it: on a weak
           // signal that is long after, and what the person did never leaves the page between.

@@ -364,6 +364,215 @@ describe('a claim the office has', () => {
     TEST_MS,
   );
 
+  /** Diesel at the office, Tea added here with no signal and Toll on the website: one to choose. */
+  const twoVersions = async () => {
+    const at = await opened();
+    await beginClaim();
+    await fill('640', 'Diesel for the van');
+    await saveSpend();
+    await waitFor(async () => {
+      await at.phone.wake();
+      expect(claimsAt(at)).toHaveLength(1);
+    });
+    at.office.setOnline(false);
+    await press(t('expenses.addLine'));
+    await fill('90', 'Tea');
+    await saveSpend();
+    await press(t('expenses.backToAll'));
+    onWebsite(at, adding(spend(at, 'Toll', '500.00')));
+    at.office.setOnline(true);
+    await at.phone.wake();
+    await toChoose();
+    return at;
+  };
+  const toChoose = () =>
+    waitFor(() => {
+      expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
+    });
+  /** The claim from My claims: its page where that opens, and what is done there. */
+  const fromMyClaims = async (act: () => Promise<void>) => {
+    await tab('expenses');
+    await press(/₹/);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('button', { name: t('expenses.addLine') }) ??
+          screen.queryByText(t('conflicts.reasons.claim_changed')),
+      ).toBeTruthy();
+    });
+    if (screen.queryByRole('button', { name: t('expenses.addLine') }) !== null) await act();
+  };
+  const choose = async (words: RegExp) => {
+    await tab('conflicts');
+    await pick(words);
+    await press(t('conflicts.send'));
+  };
+  const addParking = async () => {
+    await press(t('expenses.addLine'));
+    await fill('30', 'Parking');
+    await saveSpend();
+    await press(t('expenses.backToAll'));
+  };
+  const atOfficeSoon = (at: Opened, spends: string[]) =>
+    waitFor(async () => {
+      await at.phone.wake();
+      expect(spendsAt(at)).toEqual([spends]);
+      expect(await outbox()).toEqual([]);
+    });
+
+  it(
+    'of two versions is not sent from My claims before the choice, and the one chosen stays',
+    async () => {
+      const at = await twoVersions();
+      await tab('expenses');
+      expect(await screen.findByText(t('expenses.unsent.toChoose'))).toBeTruthy();
+      expect(screen.getByText(t('expenses.twoVersions'))).toBeTruthy();
+      await fromMyClaims(() => press(t('expenses.send')));
+      await choose(/Tea ₹90\.00/);
+      await atOfficeSoon(at, ['Diesel for the van 640.00', 'Tea 90.00']);
+      expect(claimsAt(at)[0]?.record.state).toBe('draft');
+    },
+    TEST_MS,
+  );
+
+  it.each([[false], [true]])(
+    'of two versions takes no spend before the choice, and the next one goes on from it (changed again on the website: %s)',
+    async (twice) => {
+      const at = await twoVersions();
+      await fromMyClaims(addParking);
+      await choose(/Tea ₹90\.00/);
+      if (twice) {
+        onWebsite(at, adding(spend(at, 'Rope', '70.00')));
+        await at.phone.wake();
+        await waitFor(async () => {
+          await at.phone.wake();
+          const left = await outbox();
+          expect(left.length === 0 || left.some((r) => r.status === 'conflict')).toBe(true);
+        });
+        if ((await outbox()).length > 0) await choose(/Tea ₹90\.00/);
+      }
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(spendsAt(at)[0]).toEqual(expect.arrayContaining(['Tea 90.00']));
+        expect(await outbox()).toEqual([]);
+      });
+      await tab('expenses');
+      await press(/₹/);
+      await addParking();
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(spendsAt(at)[0]).toEqual(expect.arrayContaining(['Tea 90.00', 'Parking 30.00']));
+      });
+    },
+    TEST_MS,
+  );
+
+  it.each([['locked'], ['closed']])(
+    'of two versions still waits for the choice in an app %s and opened again',
+    async (how) => {
+      const at = await twoVersions();
+      if (how === 'locked') await at.phone.lockAndOpen();
+      else {
+        await at.phone.app.unmount();
+        closeDrafts(mockPhone.database);
+        at.phone = await openApp();
+      }
+      await toChoose();
+      await fromMyClaims(() => press(t('expenses.send')));
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Toll 500.00']]);
+      await choose(/Tea ₹90\.00/);
+      await atOfficeSoon(at, ['Diesel for the van 640.00', 'Tea 90.00']);
+    },
+    TEST_MS,
+  );
+
+  it.each([['Tea'], ['Toll']])(
+    'whose second version comes as a spend is typed keeps the spend, for the one chosen: %s',
+    async (chosen) => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      at.office.setOnline(false);
+      await press(t('expenses.addLine'));
+      await fill('90', 'Tea');
+      await saveSpend();
+      await at.phone.wake();
+      await press(t('expenses.addLine'));
+      await fill('30', 'Parking');
+      onWebsite(at, adding(spend(at, 'Toll', '500.00')));
+      at.office.setOnline(true);
+      await at.phone.wake();
+      await toChoose();
+      // The spend is still open, as it was typed.
+      expect(screen.getByLabelText(t('expenses.amount')).props.value).toBe('30');
+      await saveSpend();
+      expect(await screen.findByText(t('expenses.twoVersions'))).toBeTruthy();
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Toll 500.00']]);
+      await choose(chosen === 'Tea' ? /Tea ₹90\.00/ : /Toll ₹500\.00/);
+      await tab('expenses');
+      await waitFor(() => {
+        expect(screen.queryByText(t('expenses.twoVersions'))).toBeNull();
+      });
+      await press(/₹/);
+      await press(t('expenses.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([
+        [
+          'Diesel for the van 640.00',
+          chosen === 'Tea' ? 'Tea 90.00' : 'Toll 500.00',
+          'Parking 30.00',
+        ],
+      ]);
+    },
+    TEST_MS,
+  );
+
+  it(
+    'stays without a spend removed while its photo was still being kept',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      await press(t('expenses.addLine'));
+      await fill('90', 'Tea', false);
+      let kept: () => void = () => undefined;
+      mockPhone.keeping = new Promise<void>((resolve) => {
+        kept = resolve;
+      });
+      await press(t('expenses.photograph'));
+      await press('shutter');
+      await at.phone.tapNotice(at.projectId);
+      await screen.findByRole('header', { name: 'Bhanwar Lal' });
+      await tab('expenses');
+      await press(/^(Fuel|Tea|Spend 2).*₹90\.00/);
+      await press(t('expenses.more'));
+      await press(t('expenses.removeLine'));
+      await press(t('expenses.removeYes'));
+      await act(async () => {
+        kept();
+        await Promise.resolve();
+      });
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(spendsAt(at)).toEqual([['Diesel for the van 640.00']]);
+      });
+      expect(screen.queryByText('₹90.00')).toBeNull();
+      await waitFor(async () => {
+        const photos = await mockPhone.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+        expect(photos.filter((p) => p.lastReason === 'photo_missing')).toHaveLength(1);
+      });
+    },
+    TEST_MS,
+  );
+
   it.each([['newClaim'], ['giveUp']])(
     'sent from the website while more is typed here, shows both, and %s loses neither unseen',
     async (what) => {
