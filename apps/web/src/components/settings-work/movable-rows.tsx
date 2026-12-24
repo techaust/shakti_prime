@@ -4,7 +4,8 @@ import { Button, cn } from '@shakti/ui';
 import { CloseIcon } from '@shakti/ui/icons';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useFocusNext } from './use-focus-next';
 
 /** A row's place on the page: its name box, or one of its buttons. */
 type Place = 'box' | 'up' | 'down';
@@ -52,28 +53,22 @@ export function MovableRows<T extends { rowId: string; name: string }>({
 }) {
   const t = useTranslations('settingsWork');
   const [told, setTold] = useState('');
-  const focusNext = useRef<string | undefined>(undefined);
-  // Once the rows stand in their new order: the browser lets the focus go with a row that moved.
-  useEffect(() => {
-    const id = focusNext.current;
-    if (id === undefined) return;
-    focusNext.current = undefined;
-    document.getElementById(id)?.focus();
-  }, [rows]);
+  // The browser lets the focus go with a row that moved.
+  const focusNext = useFocusNext();
 
   const nameOf = (row: T) => (row.name.trim() === '' ? t('thisRow') : row.name.trim());
 
   function move(row: T, index: number, by: -1 | 1) {
     const to = index + by;
     if (to < 0 || to >= rows.length) return;
-    focusNext.current = rowPlace(prefix, row.rowId, by === 1 ? 'down' : 'up');
+    focusNext(rowPlace(prefix, row.rowId, by === 1 ? 'down' : 'up'));
     setTold(t('moved', { name: nameOf(row), position: to + 1, count: rows.length }));
     onMove(index, by);
   }
 
   function remove(row: T, index: number) {
     const next = rows[index + 1] ?? rows[index - 1];
-    focusNext.current = next === undefined ? addId : rowPlace(prefix, next.rowId, 'box');
+    focusNext(next === undefined ? addId : rowPlace(prefix, next.rowId, 'box'));
     setTold(t('takenOut', { name: nameOf(row) }));
     onRemove(index);
   }

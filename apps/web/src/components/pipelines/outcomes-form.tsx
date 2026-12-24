@@ -5,7 +5,7 @@ import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { AddIcon, CloseIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { setDispositions } from '../../actions/crm-settings';
 import { DISPOSITION_NEXT_ACTIONS } from '../../screens/contract-values';
 import {
@@ -22,6 +22,7 @@ import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { PageLink } from '../settings-work/page-link';
+import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -56,6 +57,7 @@ export function OutcomesForm({
     changesOf: rowsChanged,
     back,
   });
+  const focusNext = useFocusNext();
   const save = useCommand(setDispositions);
   const [problems, setProblems] = useState(NONE);
   const [sentRows, setSentRows] = useState<readonly string[]>([]);
@@ -64,13 +66,6 @@ export function OutcomesForm({
     sentRows.map((_, i) => `dispositions.${String(i)}`),
   );
   const free = nextFreeKey(form);
-
-  useEffect(() => {
-    const [first] = problems.keys();
-    if (first === undefined) return;
-    const part = problems.get(first) === 'keyTwice' ? 'key' : 'label';
-    document.getElementById(place(first, part))?.focus();
-  }, [problems]);
 
   const edit = (rowId: string, patch: Partial<OutcomeDraft>) => {
     change((all) => all.map((d) => (d.rowId === rowId ? { ...d, ...patch } : d)));
@@ -85,7 +80,11 @@ export function OutcomesForm({
     }
     const found = outcomeProblems(form);
     setProblems(found);
-    if (found.size > 0) return;
+    const [first] = found;
+    if (first !== undefined) {
+      focusNext(place(first[0], first[1] === 'keyTwice' ? 'key' : 'label'));
+      return;
+    }
     setSentRows(form.map((d) => d.rowId));
     save.run(dispositionsInput(scope, form), ({ dispositions }) => {
       const codes = (rows: OutcomeDraft[]) => withCodes(rows, form, dispositions);
@@ -102,9 +101,7 @@ export function OutcomesForm({
         if (free === undefined) return;
         const rowId = crypto.randomUUID();
         change((all) => [...all, { rowId, key: free, label: '', nextAction: 'callback' }]);
-        setTimeout(() => {
-          document.getElementById(place(rowId, 'label'))?.focus();
-        });
+        focusNext(place(rowId, 'label'));
       }}
     >
       <AddIcon aria-hidden />
@@ -193,11 +190,7 @@ export function OutcomesForm({
                           const next = form[i + 1] ?? form[i - 1];
                           change((all) => all.filter((x) => x.rowId !== d.rowId));
                           // The focus stays in the list, on the row that takes this one's place.
-                          setTimeout(() => {
-                            document
-                              .getElementById(next === undefined ? ADD : place(next.rowId, 'key'))
-                              ?.focus();
-                          });
+                          focusNext(next === undefined ? ADD : place(next.rowId, 'key'));
                         }}
                       >
                         <CloseIcon aria-hidden />

@@ -7135,7 +7135,7 @@
     "keep": "Keep it",
     "keepStage": "Keep {name}",
     "removeTitle": "{count, plural, one {Remove {name}?} other {Remove # stages?}}",
-    "removeBody": "{count, plural, one {{names} leaves the leads board.} other {{names} leave the leads board.}} Leads that passed through keep their history. Your other changes are saved too.",
+    "removeBody": "{count, plural, one {{names} leaves the leads board.} other {{names} leave the leads board.}} Leads that passed through keep their history.",
     "removeConfirm": "Save and remove",
     "nameHelper": "What the leads board and the lead forms call this pipeline.",
     "nameShort": "Use a name of two letters or more.",
@@ -7206,7 +7206,8 @@
     "lostName": "Name of the stage for lost leads",
     "needsShort": "Needs",
     "nextShort": "Next",
-    "paidAs": "Paid as"
+    "paidAs": "Paid as",
+    "removeAlso": "Your other changes are saved too."
   },
   "sizing": {
     "title": "Sizing",

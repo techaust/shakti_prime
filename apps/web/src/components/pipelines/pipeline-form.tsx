@@ -8,7 +8,7 @@ import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { savePipeline } from '../../actions/crm-settings';
 import {
   moveItem,
@@ -31,6 +31,7 @@ import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
 import { PageLink } from '../settings-work/page-link';
+import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -77,6 +78,7 @@ export function PipelineForm({
     changesOf: pipelineFormChanges,
     back,
   });
+  const focusNext = useFocusNext();
   const save = useCommand(savePipeline);
   const [problems, setProblems] = useState(NONE);
   /** The row of each place of the list that was sent, for a refusal about one of them. */
@@ -87,14 +89,6 @@ export function PipelineForm({
   const [needsOf, setNeedsOf] = useState<StageDraft>();
   const buttons = useFocusTargets<string>();
   const newRows = useRef(0);
-
-  // The first box with something wrong, once its sentence stands under it.
-  useEffect(() => {
-    const [first] = problems.keys();
-    if (first === undefined) return;
-    const box = isBox(first) ? boxId(first) : rowPlace('stage', first, 'box');
-    document.getElementById(box)?.focus();
-  }, [problems]);
 
   const wrong = (name: string): ReactNode => {
     const problem = problems.get(name);
@@ -139,7 +133,11 @@ export function PipelineForm({
     }
     const found = pipelineProblems(form);
     setProblems(found);
-    if (found.size > 0) return;
+    const [first] = found.keys();
+    if (first !== undefined) {
+      focusNext(isBox(first) ? boxId(first) : rowPlace('stage', first, 'box'));
+      return;
+    }
     if (form.removed.length > 0) setAsking(true);
     else send();
   }
@@ -240,9 +238,7 @@ export function PipelineForm({
                     { rowId, id: null, key: null, kind: 'open', name: '', requiredFields: [] },
                   ],
                 }));
-                setTimeout(() => {
-                  document.getElementById(rowPlace('stage', rowId, 'box'))?.focus();
-                });
+                focusNext(rowPlace('stage', rowId, 'box'));
               }}
             >
               <AddIcon aria-hidden />
@@ -266,9 +262,7 @@ export function PipelineForm({
                           aria-label={t('keepStage', { name: stage.name })}
                           onClick={() => {
                             change((f) => withStageBack(opened, f, stage.rowId));
-                            setTimeout(() => {
-                              document.getElementById(id)?.focus();
-                            });
+                            focusNext(id);
                           }}
                         >
                           {t('keep')}
@@ -374,10 +368,15 @@ export function PipelineForm({
         open={asking}
         onOpenChange={setAsking}
         title={t('removeTitle', { count: removedNames.length, name: removedNames[0] ?? '' })}
-        detail={t('removeBody', {
-          count: removedNames.length,
-          names: new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(removedNames),
-        })}
+        detail={
+          <>
+            {t('removeBody', {
+              count: removedNames.length,
+              names: new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(removedNames),
+            })}
+            {changes > removedNames.length ? ` ${t('removeAlso')}` : null}
+          </>
+        }
         confirmLabel={t('removeConfirm')}
         keepLabel={shared('keepEditing')}
         serious

@@ -6,7 +6,7 @@ import { AddIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { publishChecklist } from '../../actions/project-qc';
 import { CHECKLIST_ITEM_KINDS, CHECKLIST_ITEMS_MAX_WEB } from '../../screens/contract-values';
 import { moveItem, rowsChanged } from '../../screens/pipeline-settings';
@@ -23,6 +23,7 @@ import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
 import { PageLink } from '../settings-work/page-link';
+import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -64,19 +65,12 @@ export function ChecklistForm({
     changesOf: rowsChanged,
     back,
   });
+  const focusNext = useFocusNext();
   const save = useCommand(publishChecklist);
   const [problems, setProblems] = useState(NONE);
   const [asking, setAsking] = useState(false);
   const newRows = useRef(0);
   const full = form.length >= CHECKLIST_ITEMS_MAX_WEB;
-
-  useEffect(() => {
-    const [first] = problems;
-    if (first === undefined) return;
-    const [rowId, problem] = first;
-    const id = problem === 'boundsWrong' ? lowest(rowId) : rowPlace('item', rowId, 'box');
-    document.getElementById(id)?.focus();
-  }, [problems]);
 
   const edit = (rowId: string, patch: Partial<ItemDraft>) => {
     change((rows) => rows.map((r) => (r.rowId === rowId ? { ...r, ...patch } : r)));
@@ -110,7 +104,12 @@ export function ChecklistForm({
     }
     const found = itemProblems(form);
     setProblems(found);
-    if (found.size > 0) return;
+    const [first] = found;
+    if (first !== undefined) {
+      const [rowId, problem] = first;
+      focusNext(problem === 'boundsWrong' ? lowest(rowId) : rowPlace('item', rowId, 'box'));
+      return;
+    }
     if (form.length === 0) setAsking(true);
     else publish();
   }
@@ -128,9 +127,7 @@ export function ChecklistForm({
           ...rows,
           { rowId, key: undefined, name: '', kind: 'yes_no', min: '', max: '' },
         ]);
-        setTimeout(() => {
-          document.getElementById(rowPlace('item', rowId, 'box'))?.focus();
-        });
+        focusNext(rowPlace('item', rowId, 'box'));
       }}
     >
       <AddIcon aria-hidden />

@@ -31,6 +31,7 @@ import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { PageLink } from '../settings-work/page-link';
+import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -65,6 +66,7 @@ export function ScoreForm({
     changesOf: rowsChanged,
     back,
   });
+  const focusNext = useFocusNext();
   const save = useCommand(setScoreRules);
   const [sentRows, setSentRows] = useState<readonly string[]>([]);
   const { fieldError, formFailure } = useFieldFailure(
@@ -92,9 +94,7 @@ export function ScoreForm({
       onClick={() => {
         const rowId = crypto.randomUUID();
         change((all) => [...all, emptyRule(rowId)]);
-        setTimeout(() => {
-          document.getElementById(place(rowId, 'factor'))?.focus();
-        });
+        focusNext(place(rowId, 'factor'));
       }}
     >
       <AddIcon aria-hidden />
@@ -142,11 +142,7 @@ export function ScoreForm({
                     onRemove={() => {
                       const next = form[i + 1] ?? form[i - 1];
                       change((all) => all.filter((x) => x.rowId !== d.rowId));
-                      setTimeout(() => {
-                        document
-                          .getElementById(next === undefined ? ADD : place(next.rowId, 'factor'))
-                          ?.focus();
-                      });
+                      focusNext(next === undefined ? ADD : place(next.rowId, 'factor'));
                     }}
                   />
                 </li>

@@ -6,7 +6,7 @@ import { AddIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { publishProjectTemplate } from '../../actions/projects';
 import { moveItem, rowsChanged } from '../../screens/pipeline-settings';
 import { keysOnto, stepDrafts, withKeys, type StepDraft } from '../../screens/project-steps';
@@ -14,6 +14,7 @@ import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
 import { PageLink } from '../settings-work/page-link';
+import { useFocusNext } from '../settings-work/use-focus-next';
 import { useSettingForm } from '../settings-work/use-setting-form';
 import { FormPage } from '../shell/form-page';
 
@@ -53,16 +54,12 @@ export function StepsForm({
     changesOf: rowsChanged,
     back,
   });
+  const focusNext = useFocusNext();
   const save = useCommand(publishProjectTemplate);
   const [unnamed, setUnnamed] = useState<ReadonlySet<string>>(new Set());
   const [tooFew, setTooFew] = useState(false);
   const [asking, setAsking] = useState(false);
   const newRows = useRef(0);
-
-  useEffect(() => {
-    const [first] = unnamed;
-    if (first !== undefined) document.getElementById(rowPlace('step', first, 'box'))?.focus();
-  }, [unnamed]);
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -74,7 +71,9 @@ export function StepsForm({
     const missing = form.filter((r) => r.name.trim() === '').map((r) => r.rowId);
     setUnnamed(new Set(missing));
     setTooFew(form.length === 0);
-    if (missing.length === 0 && form.length > 0) setAsking(true);
+    const [first] = missing;
+    if (first !== undefined) focusNext(rowPlace('step', first, 'box'));
+    else if (form.length > 0) setAsking(true);
   }
 
   function publish() {
@@ -165,9 +164,7 @@ export function StepsForm({
               const rowId = `new-${String(newRows.current)}`;
               setTooFew(false);
               change((rows) => [...rows, { rowId, key: undefined, name: '', requires: [] }]);
-              setTimeout(() => {
-                document.getElementById(rowPlace('step', rowId, 'box'))?.focus();
-              });
+              focusNext(rowPlace('step', rowId, 'box'));
             }}
           >
             <AddIcon aria-hidden />
