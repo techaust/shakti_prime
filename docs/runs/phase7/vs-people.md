@@ -240,4 +240,17 @@ What keeps each from 10: the calendar and the strip are drawn here and not in th
 
 Well built, and rightly stopped where the brief says to cut. Points 18 to 20 go on as `feat/vs-people-hr` with another seat. This slice is points 12 to 17 and counts as done; it goes to its review now. The incentive journey that looks for a person on the first page of 50 is mended there, by finding people by name; CI has an empty database, where it holds.
 
+### 24-12-2026, the lead: two for the fix round
+
+From `feat/vs-settings-people`: `recordPlace.title.checkIn` fails `copy-lint` (more than 24 characters under a button's key), and `help/hr-people.md` says "leave types" where the page says *Kinds of leave*. The staff list opens on *people without a shift* by its address, so that Shifts can lead there (`feat/vs-people-hr` builds that list: tell it).
+
 ## Review
+
+### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
+Openness: this seat built `fix/fu-leave-cancel`, which is merged here; the reviewer did not work on it.
+
+**Under way.** Proven on Postgres (a throwaway test, clock given to the queries); the app itself is still to be looked at:
+- Today, a person on leave, on a holiday or on their day off is told "You have not checked in yet." and counts for their manager as not checked in yet. On leave, Tuesday 10-11-2026: `{away: 0, not_in: 3}` on the day itself, `{away: 1, not_in: 2}` read a day later. Sunday: `not_in: 3` on the day, `day_off: 2, away: 1` after. `classifyAttendanceDay()` answers `not_due` for an open day with no check-in before it looks at leave and days off (`packages/domain/src/hr/attendance-day.ts`), and `attendancePresence()` turns that into `not_in`.
+- "Working days" of a month counts the Sundays and holidays inside a leave (`workingDaysIn()`): leave from 26-10 to 10-11-2026 is 13 days on the leave page and 16 days "On leave" over the two months, and November up to the 18th has 18 working days for that person and 15 for a colleague of the same shift.
+- A day corrected twice: the first correction (came in 09:30) is accepted; a second that gives only the time left is refused `regularisation_needs_check_in`, though the dialog says "You came in at 09:30" and asks for either time.
+- My work's Overview, for a person on the staff of two companies, shows the first company's month and days alone and does not say so.
