@@ -1,6 +1,6 @@
 seat: 12
 max_agents: 2
-updated: 24-12-2026 09:30 UTC
+updated: 24-12-2026 11:05 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 908
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/vs-kit-rows.md
 wait_for: none
 done_when: report: vs-kit-rows done
 note: The settings of the work are built with great care, thank you. Your list of what the kit lacks, with those of nine other areas, is this slice: mended once for all. Short, and before the areas merge, so begin at once.
+
+lane: 936
+role: review
+branch: fix/fu-small-ones
+run_file: docs/runs/phase7/fu-small-ones.md
+wait_for: none
+done_when: review: fu-small-ones done
+note: Beside the shared parts, short and light: ten small mends, each on its own. Does each do what it says and nothing else; is a word of an approver anywhere still in the trail; who is given a number of leads and who is told that there is none; the visit's own person; the tests that were loosened by a word.
