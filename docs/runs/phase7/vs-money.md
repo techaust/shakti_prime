@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write. It becomes A if the lead keeps a read across companies (point 21) (lead to confirm). The marks (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money` |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; the reads built by seat 17 (lane 706) and the screens in a cloud session of the push, both Opus 5.6 at high |
-| State | built and reported `done` on 24-12-2026; waits for its review |
-| Next step | a review by another seat; five pictures of `shell.spec.ts` come from seat 18; the pull request needs the owner's `checks-ok` |
+| State | the fixes after the review are built; the full security suite is still to run |
+| Next step | the same reviewer looks again; then the prep, with `main` and the pictures; five pictures of `shell.spec.ts` come from seat 18; the pull request needs the owner's `checks-ok` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the drawing's lane `money`, and Staff and Incentives of its lane `rest`. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); the drawing's `money.js`, `rest.js` (Staff, Incentives) and their reports (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`, "money" and "rest"); the audit [finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md), whose numbers stand in brackets below; [phase 5's design](../../03-roadmap-appendix/phase5.md) §4 to §8 for what each figure means.
@@ -387,6 +387,94 @@ A thorough piece, pictures and all. The shared files you changed are confirmed (
 8. **A test for each** in which the sum, the version or the step changes between the page and the press, on two connections.
 
 Then `report: vs-money fixes` with your scores; the same reviewer looks again. A screen below 9 says what it still lacks.
+
+### 24-12-2026, seat 3 (lane 926), in the cloud: the fixes after the review
+All sixteen findings and points 1 to 3 of the lead's first answer are mended. Point 4 comes with `feat/vs-shell`. **No migration, permission, policy or package changed.** The rule is in every command here: what is paid, matched, decided, marked or recorded is what stood on the page, or nothing happens and the person is told what changed.
+
+**How it works.** The command reads the rows under their locks and compares them with what the page sent; the client's figures only decide a refusal. The refusal carries typed facts (`MoneyChangeDto`) and the page makes the sentence. After such a refusal the question has one act, *See it now*. Paths without a folder are under `apps/web/src`.
+
+| Finding | What was done | Main files | Seen to fail without it |
+|---|---|---|---|
+| 1 | *Pay a month* sends the claims' fingerprint, count and total. Refused: "1 claim of ₹5,000.50 was paid by <name>. Nothing was paid now." The list before paying and the paid month's file carry the same mark in their names. The audit row of the run keeps it, so no column was needed; a run from before has none, and its mark is worked out from its claims, which never change. The word after it says the sum | `domain/src/finance/claims-fingerprint.ts`, `commands/finance/expense-reimburse.ts`, `components/finance/month-payments.tsx` | `expense-approval.test.ts` on two connections; the fingerprint, the count and the total each alone; the journey through the screen, in which a colleague pays an earlier month |
+| 2 | The match sends the record's version and sum, and what the order still owes | `commands/finance/reconciliation.ts`, `tally-record-questions.tsx` | `reconciliation.test.ts` on two connections; version, sum and order each alone; the journey through the screen |
+| 3 | "Over" adds up only jobs with a whole budget; the others stand beside it by number | `domain/src/finance/job-cost.ts`, `job-totals.tsx` | `job-cost.test.ts`, two ways |
+| 4 | The margin beside what was billed is that of the billed jobs | the same, and the Job costs page | `job-cost.test.ts`, the page's test |
+| 5 | The second to decide is told the claim's new state, by `conflict`; the audit holds no denied call. A real denied call is still audited | `commands/finance/expense-approval.ts` | `expense-approval.test.ts` on two connections |
+| 6 | The question says what is then left to pay | `tally-record.tsx` | the page's test |
+| 7 | The book furthest behind is named with its time, or as never read | `queries/finance/tally-work.ts` | `reconciliation.test.ts`, the page's test |
+| 8 | "On the orders you see" for a reader who is narrowed | the customer's page, `payments-due-list.tsx` | the page's test |
+| 9 | The step the person saw is sent; a claim that moved on is not decided and is shown as it is now | `expense-approval.ts`, `claim-questions.tsx` | `expense-approval.test.ts` on two connections |
+| 10, 11 | "No reminder went"; "Nothing is owed on it any more." | the customer's page, `tally-record.tsx` | the pages' tests |
+| 12 | A row without Call says why: no number, or asked not to be called | `queries/finance/payments-due.ts`, `payments-due-list.tsx` | `payments-due.test.ts`, the page's test |
+| 13 | A date with its time stays on one line in a sentence; in the month-end table the time may go below its date | `components/date-time.tsx`, `month-stock.tsx` | `whole-sentences.test.tsx`, `sizing.test.tsx`, the stock page's test |
+| 14 | A paid month says its claims and sum under the title | the page of the payments | the page's test |
+| 15 | "Download the full list" | `payments-due-download.tsx` | words only |
+| 16 | "its screens to follow" is out | `phase5.md` | words only |
+
+**The lead's points**
+1. **Searches:** jobs by customer or order number, claims by person, Tally records by name or number, waiting and matched. Each is a read under the caller's own rights, paged, its pattern escaped; the tabs' counts follow the search. Seen to fail in the suites and on the pages.
+2. **Month-end stock:** the form is there at once and says the value is being added up; a failure has its own words and a second try. The value shown is sent, and a month is not recorded beside another value.
+3. **The list before the month is paid:** *Download the list*, for who may pay and download. It is refused, with the same sentence, when the claims moved. Another company's Accounts get neither the list nor a figure (seen to fail without the company check).
+
+By the same rule, a held daily check sends the number of records and payments its question named, and is refused when they differ.
+
+**Where the job costs' total is shown** (`rollupJobCosts`, all looked at): Job costs (its title sentence, *By business line*, *By engineer*, by company); the Executive's home, Margins (`components/home/margins.tsx`); the report Job cost variance (tiles, table, totals, file). No agent and no answer of Ask the Business reads it, so no agent file changed.
+
+**Volume** (100 runs, worst p95 of both logins, Accounts and the Executive; the whole table is in [finance.md](../../04-architecture-appendix/finance.md)): jobs in a month 61.4 ms, in a year 99.3; over budget in a month 78.8, in a year 150.2; claims 70.2, a Sales Lead of ten people 32.0; the counts 59.3 and 27.9; Tally records waiting 75.3, matched 154.2; the last read 6.6. All under 300 ms, so no index was added.
+
+**Mended after looking at 1280, 400 and 320 px, light and dark:** the budget's bar left its card at 320 px; "1 of 105 jobs are billed"; three search hints were cut; a date broke over two lines. Then each page with a time that no longer breaks was measured at seven widths from 320 to 1280 px, against the same page with the class off: the month-end table was pushed into a sideways scroll at 768 px, which is mended, and nothing else moved. **Not this slice's:** `/admin/integrations` is wider than its window at 320 px (by 13 px) and at 768 px (by 65 px), and shows no such time.
+
+**My own scores**
+
+| Screen | Computer | Phone | What it still lacks |
+|---|---|---|---|
+| Payments due | 9 | 8 | On a phone the first customer stands below the first screen, and the hint of the search loses its last word: the width is the shell's `ListFilters` |
+| One customer's dues | 9 | 9 | At 320 px the "…" button takes a row of its own |
+| Expense claims | 9 | 9 | |
+| One claim | 9 | 8 | The viewer's buttons take two rows (the shared viewer); no real receipt was seen in it |
+| Pay a month | 9 | 9 | At 320 px each of the two buttons has its words on two lines |
+| To match | 9 | 9 | |
+| Matched | 9 | 9 | |
+| Find the order | 9 | 9 | |
+| Daily check, one check | 9 | 9 | The sums taken back are not shown, by the borders page |
+| Month-end stock, its form | 9 | 9 | |
+| Job costs: over budget, all jobs | 9 | 9 | On a phone the filters run sideways (the shell's) |
+| Job costs: by line, engineer, company | 9 | 8 | On a phone a card is long: six facts for each line |
+| One job | 9 | 9 | Long where there are many costs |
+
+By keyboard: every control is reached in order with its ring seen, the search keeps the focus as it filters, a question opens on Not now and Escape gives the button back. After *See it now* the focus is on the record's button, or on the page when the button has gone.
+
+**Pictures for the prep:** `payments-due`, `payments-due-customer`, `expense-claims-waiting`, `expense-payments`, `tally-to-match`, `tally-match-question`, `tally-daily-check`, `tally-checks-empty`, `stock-valuation-record`, `stock-valuation-month`, `job-costs-over-budget`, `job-costs-list`, `job-costs-by-engineer`, `job-cost-variance`, and those of the Executive's home. The pay journey now pays two months, so *Months paid* in `expense-payments` on desktop-light has two rows more.
+
+**Where it meets `main`** (no change of `main` in `commands/finance`, `queries/finance` or `components/finance`)
+- `actions/result.ts`, its test and `use-command.ts`: `main` added `conflicts` as this adds `changed`. Keep both.
+- `e2e/reconciliation.spec.ts`: `main` waits for the saved messages to go before a picture (6c1708547). Keep that wait.
+- **`feat/vs-home-work`** changes the same line of `components/date-time.tsx`: its `momentValues` gives `DateTime`, so the time may always go below its date. If that one is kept, `inCell` in `month-stock.tsx` goes, and the two tests that hold the class change with it.
+- Both sides added to `screens/audit.ts`, `en.json`, `phase5.md`, `db/src/testing/phase5.ts`, `domain/src/index.ts`, the registry, `tests/commands/incentives.test.ts`, `command-inputs.ts`, `phase5-isolation.test.ts` and `e2e/support/users.ts`.
+
+**Checks, on 0bad19c4c**
+
+| Check | Result |
+|---|---|
+| Typecheck of contracts, db, domain and web; ESLint on the folders touched; `format:check`; `copy-lint` | passed |
+| Unit tests | contracts 382, db 242, domain 4,445, web 3,343 and 1 skipped |
+| `pnpm build` and `js-budget` | passed, all 143 pages within budget |
+| Journeys, eight specs | desktop-dark 62 and phone 62 passed, 1 skipped each (only desktop-light pays); desktop-light 60, then the pay file again whole after its mend, 26 with the sign-ins; month-end stock again on all three after the last change |
+| `db:docs`, `machines:docs`, `db:generate` | no change |
+| `check-doc-links.py` | one bad link, in `fu-label-files.md`, not this slice's |
+| `pnpm test:security` | SUITE |
+
+**Assumed**
+- The fingerprint is twelve letters from a to p, not digits, so that no part of it is taken for an identity number and masked in the audit.
+- The colleague is named in the refusal only when one person paid; otherwise "a colleague".
+- The search in claims looks at the person's name only.
+
+**The journeys' first run, explained.** On desktop-light 60 passed, 1 failed and 1 was called flaky.
+- *Accounts pay last month and download a paid month's file* failed by its own fault: it looked for a button "Download the list", and the name of the button of an earlier month, "Download the list for October 2026", holds the same words. It now asks for the exact name.
+- *The manager approves the claim waiting for him* had passed. The specs of this file run one after the other, so the failure above made the whole file start again, and the claim was already approved. Nothing in the product was unsteady: the file passed whole on its next run, with no second try allowed.
+- That journey was also too weak: the colleague paid the same month, which the old code refused as well. It now does what the review did.
+
+**Not run:** pictures (the prep's), Lighthouse, a receipt from the hosted file store. No skill was loaded: the brief names none.
 
 ## Review
 
