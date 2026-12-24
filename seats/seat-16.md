@@ -1,15 +1,7 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 18:24 UTC
+updated: 24-12-2026 19:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1039
-role: review
-branch: feat/vs-money
-run_file: docs/runs/phase7/vs-money.md
-wait_for: none
-done_when: review: vs-money check
-note: Start now; the reviews you follow stand in the run file with their scenarios, take each one again as it was found. Moved here from seat 5. Your sixteen findings by the ways you found them, your 719 sums again, then every command of the area with something changed between the page and the press, the three searches by each role, and your scores. An outstanding review.
 
 lane: 944
 role: fix

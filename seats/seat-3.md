@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 24-12-2026 19:36 UTC
+updated: 24-12-2026 19:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1043
@@ -19,10 +19,10 @@ wait_for: report: fu-phone-empty done
 done_when: review: fu-phone-empty done
 note: Beside the small ones, opens when it is reported done. As somebody whose phone is lost, one who stole it, an engineer whose phone comes back after a week, an Executive told of it: what the phone still holds and shows at each moment, what the office is told and when, a notice twice or never, a phone of another company.
 
-lane: 988
+lane: 1050
 role: fix
 branch: feat/vs-people
 run_file: docs/runs/phase7/vs-people.md
 wait_for: none
-done_when: report: vs-people last mends
-note: Start now, short: A to D of seat 19's check, A first. The lead's word stands at the end of the reports. The people settings wait for this branch.
+done_when: report: vs-people money points
+note: Your two slices are one branch now, on main (5dec6e61b, joined by the lead): pull first. What is left of the last mends counts as reported. Money's last points on top, as the lead's word at the end of the run file says; then the pull request opens.
