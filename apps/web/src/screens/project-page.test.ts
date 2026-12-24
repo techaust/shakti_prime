@@ -1,6 +1,6 @@
 import { hasGrant, type PermissionKey, type Scope } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { projectMove, projectRights, stageDay, stageState } from './project-page';
+import { projectMove, projectRights, stageDay, stageState, tabWaits } from './project-page';
 
 const ME = '01990000-0000-7000-8000-000000000001';
 const OTHER = '01990000-0000-7000-8000-000000000002';
@@ -110,5 +110,49 @@ describe('a rooftop’s line of stages', () => {
     expect(stageDay('feasibility', flow, null)).toBe('2026-12-09T06:00:00.000Z');
     expect(stageDay('installation', flow, null)).toBeNull();
     expect(stageDay('dbt_tracking', flow, null)).toBeNull();
+  });
+});
+
+describe('what waits behind a tab', () => {
+  const need = (requirementKey: 'electricity_bill' | 'site_photos') => ({
+    requirementKey,
+    stepKey: 'survey',
+  });
+  const papers = (over: Partial<Parameters<typeof tabWaits>[0]> = {}) => ({
+    neededNow: [need('electricity_bill'), need('site_photos')],
+    toFile: 1,
+    mayFile: false,
+    ...over,
+  });
+
+  it('counts the papers for everybody, and calls whoever files them or may ask for them', () => {
+    expect(tabWaits(papers({ mayFile: true }), undefined, { writes: false }).papers).toEqual({
+      count: 3,
+      mine: true,
+    });
+    expect(tabWaits(papers(), undefined, { writes: true }).papers.mine).toBe(true);
+    // Nothing to ask the customer for, and not theirs to file.
+    const photos = papers({ neededNow: [need('site_photos')] });
+    expect(tabWaits(photos, undefined, { writes: true }).papers).toEqual({ count: 2, mine: false });
+    expect(tabWaits(papers(), undefined, { writes: false }).papers).toEqual({
+      count: 3,
+      mine: false,
+    });
+    expect(tabWaits(undefined, undefined, { writes: true }).papers.count).toBe(0);
+  });
+
+  it('counts a check for everybody, and calls only whoever acts on it', () => {
+    const row = (action: 'sign_off' | null) => ({
+      waiting: { kind: 'check_to_sign' as const, action },
+    });
+    expect(tabWaits(undefined, row('sign_off'), { writes: false }).checks).toEqual({
+      count: 1,
+      mine: true,
+    });
+    expect(tabWaits(undefined, row(null), { writes: true }).checks).toEqual({
+      count: 1,
+      mine: false,
+    });
+    expect(tabWaits(undefined, null, { writes: true }).checks).toEqual({ count: 0, mine: false });
   });
 });

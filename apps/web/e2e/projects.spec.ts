@@ -263,6 +263,40 @@ test.describe('as the Executive, By step', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'projects-steps', { mask: [views(page).locator('span')] });
   });
+
+  test('keeps its words whole at twice the text, the lanes and a project alike', async ({
+    page,
+  }) => {
+    const larger = () => page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const widthOf = async (part: Locator) => (await part.boundingBox())?.width ?? 0;
+    await page.goto(`/projects?view=steps&q=${encodeURIComponent(PHASE6_REPORTS.projectNo)}`);
+    await larger();
+    // The columns follow the room there is in the reader's own text size: one beside the other
+    // would leave a letter a line.
+    const pumps = page.getByRole('region', { name: 'Pumps and other projects' });
+    const rooftops = page.getByRole('region', { name: 'PM Surya Ghar rooftops' });
+    await expect
+      .poll(async () => {
+        const [above, below] = [await rooftops.boundingBox(), await pumps.boundingBox()];
+        return above !== null && below !== null && above.y + above.height <= below.y;
+      })
+      .toBe(true);
+    await expectNoAxeViolations(page);
+
+    const id = PROJECT_JOURNEY.ids.managed[projectName()];
+    await page.goto(projectHref(company, id));
+    await larger();
+    const tabs = tabsOf(page);
+    const people = page.getByRole('region', { name: 'People' });
+    // The tabs have the page's whole width, as what stands below them.
+    await expect.poll(async () => (await widthOf(tabs)) >= (await widthOf(people)) - 1).toBe(true);
+    await expectNoAxeViolations(page);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  });
 });
 
 test.describe('as the Project Manager, the views of the list', () => {

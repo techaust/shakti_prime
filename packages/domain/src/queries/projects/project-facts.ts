@@ -57,6 +57,8 @@ export interface ProjectFactsRow {
   position: number;
   /** The reader runs the project or is on it. */
   mine: boolean;
+  /** The reader is the customer's owner in the company. */
+  ownCustomer: boolean;
   /** Its people by id only, until they are named. */
   facts: ProjectFacts;
   raw: RawFacts;
@@ -96,7 +98,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
   return sql`
     with p as materialized (
       select p.id, p.entity_id, p.project_no, p.segment, p.scheme, p.flow, p.state, p.hold_reason,
-             p.owner_id, p.created_at, p.state_changed_at
+             p.owner_id, p.created_at, p.state_changed_at, p.account_id
         from projects p
        where ${projectScopeSql(scope)} and p.state in ('active', 'on_hold')
     ),
@@ -117,7 +119,7 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
        order by s.project_id, s.position
     ),
     apps as materialized (
-      select a.id, a.project_id, a.state, a.state_changed_at
+      select a.id, a.project_id, a.state, a.state_changed_at, a.sanctioned_load_kw
         from subsidy_applications a
        where a.project_id in (select p.id from p where p.flow = 'surya_ghar')
     ),
@@ -125,8 +127,10 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
       select s.project_id,
              json_agg(json_build_array(
                s.id, s.milestone_id, s.subsidy_stage, s.state, s.starts_at, s.ends_at,
-               coalesce(s.engineer_id, s.crew_id))) as rows
+               coalesce(s.engineer_id, s.crew_id),
+               coalesce(st.state <> 'open', false))) as rows
         from schedule_slots s
+        left join steps st on st.id = s.milestone_id
        where s.project_id in (select p.id from p) and s.state <> 'cancelled'
          -- Those to come, and those of the step or stage the project stands at.
          and (s.ends_at > now()
@@ -184,10 +188,14 @@ export function projectFactsQuery(scope: ProjectScope, viewerId: string): SQL {
            (p.owner_id is not distinct from ${viewerId}::uuid or p.id in (
              select pa.project_id from project_assignments pa
               where pa.person_id = ${viewerId}::uuid)) as mine,
+           (p.entity_id, p.account_id) in (
+             select ae.entity_id, ae.account_id from account_entities ae
+              where ae.owner_id = ${viewerId}::uuid) as own_customer,
            n.total, n.closed, n.last_done_at,
            h.id::text as step_id, h.key as step_key, h.title as step_title,
            h.position as step_position,
            a.state as stage, a.state_changed_at as stage_changed_at,
+           (a.state = 'feasibility' and a.sanctioned_load_kw is null) as load_missing,
            g.state as gate_state, g.state_changed_at as gate_changed_at, g.submitted_at,
            g.submitted_by::text as submitted_by, g.handed_in_on::text as handed_in_on,
            g.rejection_reason,
@@ -230,6 +238,7 @@ interface RawFacts {
   state_changed_at: Time;
   owner_id: string | null;
   mine: boolean;
+  own_customer: boolean;
   total: number | null;
   closed: number | null;
   last_done_at: Time | null;
@@ -239,6 +248,7 @@ interface RawFacts {
   step_position: number | null;
   stage: SubsidyStage | null;
   stage_changed_at: Time | null;
+  load_missing: boolean | null;
   gate_state: SubsidyGateState | null;
   gate_changed_at: Time | null;
   submitted_at: Time | null;
@@ -257,7 +267,7 @@ interface RawFacts {
   send_outcome: DocumentRequestSendOutcome | null;
   missing: DocumentRequirementKey[] | null;
   goods: ProjectGoods | null;
-  /** Id, step, stage, state, start, end, and the engineer or the crew. */
+  /** Id, step, stage, state, start, end, the engineer or the crew, and whether its step is closed. */
   visits:
     | [
         string,
@@ -267,6 +277,7 @@ interface RawFacts {
         string,
         string,
         string,
+        boolean,
       ][]
     | null;
 }
@@ -296,6 +307,12 @@ function placeOf(row: RawFacts): { place: ProjectStepPlaceDto; position: number 
 }
 
 type Names = ReadonlyMap<string, string>;
+
+/** Whether a rooftop's stage is behind the one it stands at. */
+const stagePassed = (stage: string | null, here: SubsidyStage | null): boolean =>
+  stage !== null &&
+  here !== null &&
+  (ROOFTOP_STAGES as string[]).indexOf(stage) < (ROOFTOP_STAGES as string[]).indexOf(here);
 
 function toFacts(row: RawFacts, names: Names): ProjectFacts {
   const nameOf = (id: string | null) => (id === null ? null : (names.get(id) ?? null));
@@ -345,14 +362,18 @@ function toFacts(row: RawFacts, names: Names): ProjectFacts {
         : { count: row.to_file, since: at(row.to_file_since) },
     missingPapers: row.missing ?? [],
     askedToday: row.asked_at === null ? null : { at: at(row.asked_at), outcome: row.send_outcome },
-    visits: (row.visits ?? []).map(([id, milestone, stage, state, startsAt, endsAt, who]) => ({
-      id,
-      who: nameOf(who),
-      startsAt: at(startsAt),
-      endsAt: at(endsAt),
-      state,
-      forStep: milestone === null ? stage === row.stage : milestone === row.step_id,
-    })),
+    loadMissing: row.load_missing === true,
+    visits: (row.visits ?? []).map(
+      ([id, milestone, stage, state, startsAt, endsAt, who, closed]) => ({
+        id,
+        who: nameOf(who),
+        startsAt: at(startsAt),
+        endsAt: at(endsAt),
+        state,
+        forStep: milestone === null ? stage === row.stage : milestone === row.step_id,
+        stepOver: milestone === null ? stagePassed(stage, row.stage) : closed,
+      }),
+    ),
     goods: row.goods,
   };
 }
@@ -370,6 +391,7 @@ function toRow(raw: RawFacts, names: Names): ProjectFactsRow {
     ownerName: raw.owner_id === null ? null : (names.get(raw.owner_id) ?? null),
     ...placeOf(raw),
     mine: raw.mine,
+    ownCustomer: raw.own_customer,
     facts: toFacts(raw, names),
     raw,
   };
@@ -416,7 +438,10 @@ export async function nameProjectFacts(
 }
 
 /** What the caller may do in a project they run or are on (`mine`), or in one they only read. */
-export function waitingViewer(ctx: FactsContext, mine: boolean): WaitingViewer {
+export function waitingViewer(
+  ctx: FactsContext,
+  { mine, ownCustomer }: Pick<ProjectFactsRow, 'mine' | 'ownCustomer'>,
+): WaitingViewer {
   const { permissions, id } = ctx.principal;
   const holds = (permission: Parameters<typeof hasGrant>[1]) =>
     hasGrant(permissions, permission, mine ? 'own' : 'entity');
@@ -426,7 +451,8 @@ export function waitingViewer(ctx: FactsContext, mine: boolean): WaitingViewer {
     id,
     write: holds('projects.write'),
     writeCompany: company('projects.write'),
-    filePapers: holds('documents.write'),
+    // An `own` grant over papers follows the customer, not the project (`documents.document.file`).
+    filePapers: hasGrant(permissions, 'documents.write', ownCustomer ? 'own' : 'entity'),
     approve: company('projects.gate.approve'),
     signOff: company('projects.qc.signoff'),
     schedule: company('projects.schedule.write'),

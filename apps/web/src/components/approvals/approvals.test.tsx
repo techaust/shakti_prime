@@ -159,6 +159,7 @@ describe('a row of the queue', () => {
       stepKey: 'survey',
       stepTitle: null,
       papers: ['property_papers', 'electricity_bill'],
+      leftOut: ['site_photos'],
     } as const satisfies ApprovalsRowDto;
     const html = list(asked);
     expect(read(html)).toContain(

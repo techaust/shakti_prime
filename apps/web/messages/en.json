@@ -192,6 +192,7 @@
     "dcr_serials_unvalidated": "Some panel serial numbers are not checked yet. Check every serial before the material goes out.",
     "arrival_photo_missing": "Add a photo of the material at the site to confirm it arrived.",
     "milestone_out_of_order": "Finish the earlier steps of this project first.",
+    "milestone_already_done": "Somebody has already marked this step done. Load the page again to see where the project stands now.",
     "documents_missing": "Some required documents are missing. Collect them, then try again.",
     "milestones_open": "Some project steps are not finished yet. Finish them before closing the project.",
     "load_enhancement_not_needed": "The survey shows the current load is enough, so no load increase is needed.",
@@ -708,6 +709,8 @@
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
     "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
+    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
+    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
     "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
@@ -789,6 +792,8 @@
     "sanctioned_load_locked": "The sanctioned load was fixed when feasibility was approved, so it can no longer change.",
     "sanctioned_load_under_review": "The feasibility approval is waiting for its decision, so the sanctioned load can't change now. Record the return first if it must change.",
     "subsidy_date_in_future": "This date can't be later than today.",
+    "subsidy_date_too_early": "This date can't be before 13-02-2024, the day the PM Surya Ghar scheme began. Check the year.",
+    "subsidy_answer_before_sent": "The answer can't be dated before the day the papers were handed in. Check the day.",
     "subsidy_load_decided": "Whether the load must be increased is decided during the survey. It can no longer change.",
     "subsidy_modules_missing": "This order has no solar panels, so the material can't be marked as delivered. Check the order.",
     "subsidy_modules_not_dcr": "Some solar panels on this order are not made-in-India (DCR) panels, so the subsidy material can't be marked as delivered. Check the order's panels.",
@@ -885,6 +890,7 @@
     "document_sender_not_customer": "This file came from a number that is not the customer's. Check it before you file it.",
     "document_request_project_closed": "This project is finished or cancelled, so you cannot ask for its documents.",
     "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
+    "document_request_not_customers": "None of the papers this step still needs comes from the customer, so nothing was sent. File them on the project instead.",
     "document_request_nothing_missing": "Every document this step needs is already filed.",
     "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
     "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › Message templates.",
@@ -11320,6 +11326,7 @@
         "preparing": "The kit is being prepared. This takes a minute.",
         "preparingAgain": "A new kit is being prepared. You can open the earlier one until it is ready.",
         "slow": "The kit is taking longer than usual. Prepare it again, or come back later.",
+        "slowReader": "The kit is taking longer than usual. Come back later.",
         "open": "Open the kit",
         "prepareAgain": "Prepare the kit again",
         "asked": "The kit is being prepared again. The customer is not sent it again."
@@ -11351,6 +11358,8 @@
         "years": "{count, plural, one {# year} other {# years}}"
       },
       "signedTitle": "Signed by the customer",
+      "notSigned": "The customer has not signed for this handover.",
+      "signatureUnread": "The customer's signature could not be read just now. Load the page again.",
       "notYetTitle": "Not handed over yet"
     },
     "cmc": {
@@ -11484,6 +11493,17 @@
       "noSignal": "There is no signal, so nothing was saved. What you typed is still here. Press the button again once the signal is back.",
       "noAnswer": "No answer came back, so this may not be saved. Check your connection, then press the button again. It is never done twice."
     },
+    "meanwhile": {
+      "by": "{names} changed this while you had it open.",
+      "byYourself": "You changed this on another page while you had it open here.",
+      "bySomeone": "Someone else changed this while you had it open.",
+      "changed": "Changed: {names}.",
+      "added": "Added: {names}.",
+      "removed": "Taken off: {names}.",
+      "aPerson": "a person",
+      "notSaved": "Nothing of yours is saved yet. See how it is now, then make your change again.",
+      "showNow": "Show how it is now"
+    },
     "waiting": {
       "badge": {
         "on_hold": "On hold",
@@ -11493,6 +11513,7 @@
         "check_to_sign": "Sign-off",
         "papers_to_file": "Papers came in",
         "papers_missing": "Papers",
+        "load_missing": "The load",
         "approval_to_send": "Ready to send",
         "visit_to_confirm": "Visit to confirm",
         "visit_to_book": "A visit",
@@ -11512,6 +11533,7 @@
         "check_to_sign_own": "Someone else signs off your check",
         "papers_to_file": "{count, plural, one {# paper to check} other {# papers to check}}",
         "papers_missing": "Not filed: {papers}",
+        "load_missing": "Not entered yet",
         "approval_to_send": "{gate}",
         "visit_kept": "{day}, {from}",
         "visit_kept_who": "{day}, {from}, {who}",
@@ -11534,6 +11556,7 @@
         "check_to_sign": "The check waits for its sign-off",
         "papers_to_file": "{count, plural, one {A paper came in and waits to be checked} other {# papers came in and wait to be checked}}",
         "papers_missing": "This step still needs papers",
+        "load_missing": "The sanctioned load is not entered yet",
         "approval_to_send": "The papers for {gate} can be sent",
         "visit_to_confirm": "A visit is kept, but not confirmed",
         "visit_to_book": "{step} needs a visit, and none is booked",
@@ -11557,6 +11580,7 @@
         "check_to_sign_own": "You filled it in on {date}, so someone else signs it off.",
         "papers_to_file": "The customer sent them on WhatsApp.",
         "papers_missing": "Not filed yet: {papers}.",
+        "load_missing": "The papers for the feasibility go with it, and the answer fixes it. Enter it before they are sent.",
         "approval_to_send": "Every paper of this step is filed.",
         "visit_kept": "{day}, {from} to {to}.",
         "visit_kept_who": "{day}, {from} to {to}, with {who}.",
@@ -11589,6 +11613,8 @@
         "sign_off": "Check",
         "file_papers": "Check",
         "ask": "Ask on WhatsApp",
+        "file_missing": "File it",
+        "enter_load": "Enter the load",
         "send": "Send for approval",
         "confirm_visit": "Confirm",
         "book_visit": "Book a visit",
@@ -11607,6 +11633,7 @@
     "ask": {
       "title": "Ask {name} for papers?",
       "detail": "{name} gets one WhatsApp message now, for: {papers}. You can ask again tomorrow.",
+      "notAsked": "The message leaves these out, since they do not come from the customer: {papers}.",
       "confirm": "Ask on WhatsApp",
       "done": "The message is on its way.",
       "customer": "the customer"
@@ -11783,8 +11810,10 @@
       "giver": {
         "customer": "The customer gives it.",
         "engineer": "The engineer adds it from the site.",
-        "company": "It comes from the electricity company."
+        "team": "Our own team gives it.",
+        "authority": "It comes from the electricity company."
       },
+      "managerFiles": "A project manager files it.",
       "laterFrom": "{step}. {who}",
       "file": "File it",
       "fileNamed": "File it: {paper}",
@@ -11827,6 +11856,9 @@
       "question": "What did the electricity company answer?",
       "questionPortal": "What did the subsidy portal answer?",
       "approved": "Approved",
+      "approvedLoadless": "Not before the papers are sent again with the sanctioned load.",
+      "loadless": "These papers were sent without the sanctioned load",
+      "loadlessDetail": "An approval fixes the load they were sent with. Record that they came back, enter the load under Portal and bill, then send them again.",
       "approvedOwn": "You sent these papers, so someone else records an approval.",
       "returned": "Sent back",
       "returnedDetail": "The papers are put right and sent again.",
@@ -11838,7 +11870,6 @@
       "day": "Approved on",
       "dayHelper": "The day on their letter, as DD-MM-YYYY.",
       "load": "Load they allow (kW)",
-      "loadHelper": "It is fixed once you record the approval.",
       "loadSentWith": "The papers were sent with {load} kW. It is fixed once you record the approval.",
       "reason": "What did they say?",
       "reasonHelper": "Their words, so that the papers can be put right. Between 3 and 300 characters.",
@@ -11868,7 +11899,7 @@
       "notFiled": "Not filed yet",
       "openPapers": "Open the papers",
       "part": {
-        "papers": "The papers are complete",
+        "papers": "The papers this approval needs",
         "pack": "Look at the pack",
         "day": "Hand it in, then record the day",
         "dayPortal": "Enter it on the portal, then record the day"
@@ -11878,6 +11909,9 @@
       "dayPortal": "Entered on",
       "dayHelper": "As DD-MM-YYYY. Someone other than you records the answer when it comes.",
       "papersFirst": "{count, plural, one {# paper is not filed yet. File it first, then send.} other {# papers are not filed yet. File them first, then send.}}",
+      "loadMissing": "The sanctioned load is not entered yet",
+      "loadMissingDetail": "The answer fixes the load these papers were sent with. Enter it first, then send them.",
+      "enterLoad": "Enter the load",
       "save": "Send for approval",
       "saveAgain": "Send again",
       "done": "Recorded as sent. The answer is recorded when it comes.",
@@ -15444,6 +15478,7 @@
     "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, <time>{date}</time>",
     "preparing": "Being prepared",
     "slow": "This pack is taking longer than usual. Prepare it again, or check back later.",
+    "slowReader": "This pack is taking longer than usual. Check back later.",
     "prepared": "The pack is being prepared.",
     "preparePack": "Prepare the pack",
     "openPack": "Open the pack",

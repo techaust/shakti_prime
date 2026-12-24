@@ -441,7 +441,7 @@ export {
   rejectDocumentIntake,
   viewDocumentIntake,
 } from './commands/documents/queue';
-export { readDocumentSettings, readProjectDocumentAsks } from './queries/documents/queue';
+export { readDocumentSettings } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
@@ -1548,12 +1548,9 @@ export { publishProjectTemplate } from './commands/projects/publish-template';
 export {
   accountProjects,
   getProject,
-  listProjectFilters,
   listProjectPeople,
-  listProjects,
   listProjectTemplates,
   orderProject,
-  projectListQuery,
 } from './queries/projects/list-projects';
 // What a project waits for, and the project screens' reads across companies.
 export {
@@ -1787,9 +1784,7 @@ export { CMC_REMIND_BATCH, remindCmc } from './commands/projects/cmc-remind';
 export { loadHandoverKitForPrint } from './queries/projects/handover-kit-print';
 export {
   cmcNextReminderOn,
-  cmcRegisterCounts,
   getProjectHandover,
-  listCmcRegister,
   listProjectMilestoneSends,
 } from './queries/projects/handover';
 export { cmcMachine } from './state-machines/machines/cmc';

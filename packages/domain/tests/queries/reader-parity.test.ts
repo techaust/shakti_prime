@@ -137,7 +137,7 @@ import {
   readDocument,
 } from '../../src/queries/documents/documents';
 // J7 document collection on WhatsApp.
-import { readDocumentSettings, readProjectDocumentAsks } from '../../src/queries/documents/queue';
+import { readDocumentSettings } from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -383,12 +383,7 @@ import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
 import { recordIsHere } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
-import {
-  cmcRegisterCounts,
-  getProjectHandover,
-  listCmcRegister,
-  listProjectMilestoneSends,
-} from '../../src/queries/projects/handover';
+import { getProjectHandover, listProjectMilestoneSends } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
@@ -445,9 +440,7 @@ import { readScreenPop } from '../../src/queries/calls/screen-pop';
 import {
   accountProjects,
   getProject,
-  listProjectFilters,
   listProjectPeople,
-  listProjects,
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
@@ -611,9 +604,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
-  // J7: a project's asks for papers.
-  readProjectDocumentAsks: (ctx) =>
-    readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
@@ -1011,8 +1001,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
   listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
   // J1 projects
-  listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
-  listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
@@ -1033,7 +1021,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
   getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
   listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
-  listCmcRegister: (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'due' }),
   // J10: a project's packs for the electricity company, and the render worker's print loader.
   listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
   loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
@@ -1073,8 +1060,6 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
-  // J11: the CMC register's counts by state.
-  cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
   resolveDispatchScan: (ctx) =>
     resolveDispatchScan(ctx, {

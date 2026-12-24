@@ -265,6 +265,8 @@ function useGateTicks(
       <Link href={projectFormHref(project.entityId, project.id, form, from)}>{label}</Link>
     </Button>
   );
+  // The papers are sent by whoever writes the project; somebody else reads where they stand.
+  const send = rights.writes ? { action: link('send', t('openSend')) } : {};
   const answer: Tick = {
     id: 'answer',
     state: 'waits',
@@ -277,7 +279,7 @@ function useGateTicks(
         id: 'sent',
         state: 'waits',
         title: t(portal ? 'portalToSend' : 'companyToSend'),
-        action: link('send', t('openSend')),
+        ...send,
       },
       answer,
     ];
@@ -289,7 +291,7 @@ function useGateTicks(
         state: 'needs',
         title: t(portal ? 'portalReturned' : 'companyReturned'),
         detail: gate.rejectionReason,
-        action: link('send', t('openSend')),
+        ...send,
       },
       answer,
     ];

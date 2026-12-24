@@ -45,6 +45,7 @@ const MADE: WaitingVisit = {
   endsAt: hoursAgo(46),
   state: 'done',
   forStep: true,
+  stepOver: false,
 };
 const visit = (state: 'proposed' | 'confirmed', from: number, forStep = true): WaitingVisit => ({
   id: `${state}${String(from)}`,
@@ -53,6 +54,7 @@ const visit = (state: 'proposed' | 'confirmed', from: number, forStep = true): W
   endsAt: new Date(NOW.getTime() + (from + 2) * 3_600_000),
   state,
   forStep,
+  stepOver: false,
 });
 
 /** A pump project at its installation, three days in, the visit made and nothing owed. */
@@ -67,6 +69,7 @@ function pump(over: Partial<ProjectFacts> = {}): ProjectFacts {
     step: { id: 'step', key: 'install', position: 3 },
     lastStepDoneAt: daysAgo(3),
     gate: null,
+    loadMissing: false,
     check: null,
     checkOwed: false,
     toFile: null,
@@ -209,6 +212,52 @@ describe('what a project waits for: every row of the table, for a pump and for a
     });
   });
 
+  it('the customer is asked for the customer’s papers only; with none of those, they are filed', () => {
+    expect(wait(pump({ missingPapers: MISSING })).waiting).toMatchObject({
+      action: 'ask',
+      papers: MISSING,
+      fromCustomer: ['electricity_bill'],
+    });
+    const ours = pump({ missingPapers: ['site_photos', 'commissioning_report'] });
+    for (const facts of [ours, { ...ours, askedToday: ASKED }]) {
+      expect(wait(facts).waiting).toMatchObject({
+        kind: 'papers_missing',
+        turn: 'ours',
+        action: 'file_missing',
+        papers: ['site_photos', 'commissioning_report'],
+        fromCustomer: [],
+      });
+    }
+    expect(answer(ours, { ...ENGINEER, filePapers: false })).toMatchObject({
+      kind: 'papers_missing',
+      action: null,
+    });
+    expect(answer(ours, READER).action).toBeNull();
+  });
+
+  it('the load is entered before the feasibility’s papers are sent, and after they are filed', () => {
+    const facts = rooftop('feasibility', { gate: gate('pending'), loadMissing: true });
+    expect(answer(facts)).toEqual({ kind: 'load_missing', turn: 'ours', action: 'enter_load' });
+    expect(answer(facts, READER).action).toBeNull();
+    expect(answer({ ...facts, missingPapers: ['sanctioned_load_letter'] })).toEqual({
+      kind: 'papers_missing',
+      turn: 'ours',
+      action: 'file_missing',
+    });
+    expect(answer({ ...facts, loadMissing: false }).kind).toBe('approval_to_send');
+    expect(answer({ ...facts, gate: gate('submitted') }).kind).toBe('with_authority');
+  });
+
+  it('a visit kept for a step that is over asks nothing', () => {
+    const over = { ...visit('proposed', 24, false), stepOver: true };
+    expect(answer(pump({ visits: [MADE, over] })).kind).toBe('step_ready');
+    expect(answer(rooftop('installation', { visits: [MADE, over] })).kind).toBe('step_ready');
+    // One for a step still to come is confirmed, as one for this step is.
+    expect(answer(pump({ visits: [MADE, { ...over, stepOver: false }] })).kind).toBe(
+      'visit_to_confirm',
+    );
+  });
+
   it.each([
     ['pump', pump({ visits: [visit('proposed', 24)] })] as const,
     ['rooftop', rooftop('installation', { visits: [visit('proposed', 24)] })] as const,
@@ -290,7 +339,8 @@ describe('what a project waits for: every row of the table, for a pump and for a
       kind: 'customer_asked',
       turn: 'others',
       action: null,
-      papers: MISSING,
+      // Only what was asked of the customer: the photos are ours.
+      papers: ['electricity_bill'],
       since: ASKED.at.toISOString(),
     });
   });

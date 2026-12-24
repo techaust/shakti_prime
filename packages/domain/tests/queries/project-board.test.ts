@@ -25,6 +25,7 @@ import {
   listProjectBoardPeople,
   readProjectWait,
 } from '../../src/queries/projects/project-board';
+import { missingDocuments } from '../../src/queries/documents/documents';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
 import { listProjectStaff } from '../../src/queries/projects/project-staff';
 
@@ -66,6 +67,8 @@ interface Spec {
   age?: number;
   since?: number;
   owner?: string;
+  /** The customer's owner, when it is not the project's. */
+  customer?: string;
   on?: string[];
   stage?: string;
   gate?: { key: string; state: string; submittedBy?: string; reason?: string; handedInOn?: string };
@@ -100,7 +103,7 @@ async function project(spec: Spec = {}): Promise<Made> {
       await tx`insert into accounts (id, type, name, created_by)
         values (${account}, 'farm', ${`Board customer ${testTag(6)}`}, ${manager.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
-        values (${newId()}, ${account}, ${entityId}, ${owner}, ${manager.id})`;
+        values (${newId()}, ${account}, ${entityId}, ${spec.customer ?? owner}, ${manager.id})`;
       await tx`insert into customer_sites (id, account_id, type, village, created_by)
         values (${site}, ${account}, 'borewell', ${VILLAGE}, ${manager.id})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
@@ -723,7 +726,7 @@ describe('a project’s papers', () => {
       sensitive: true,
       lastFour: [{ kind: 'aadhaar', lastFour: '4321' }],
     });
-    expect(read).toMatchObject({ filedUnseen: [], askedAt: null, askedToday: false, toFile: 0 });
+    expect(read).toMatchObject({ filedUnseen: [], asks: {}, toFile: 0 });
   });
 
   it('an identity paper is said to be filed, and no more, without documents.sensitive.read', async () => {
@@ -753,8 +756,19 @@ describe('a project’s papers', () => {
   it('today’s ask and what waits to be filed; nothing is needed once a project has ended', async () => {
     expect(await papers(manager, ours.asked)).toMatchObject({
       stepKey: 'agreement',
-      askedToday: true,
-      askOutcome: 'queued',
+      asks: { agreement: { askedToday: true, outcome: 'queued' } },
+    });
+    // An ask for the papers of a step to come is kept beside that step, one for a step without
+    // missing papers is not.
+    const early = await project({ flow: 'surya_ghar', stage: 'survey', since: 4 });
+    await askFor(early, 'agreement', ['agreement'], 'no_consent');
+    await askFor(early, 'load_enhancement', ['agreement'], 'queued');
+    expect((await papers(manager, early)).asks).toEqual({
+      agreement: {
+        askedAt: expect.any(String) as string,
+        askedToday: true,
+        outcome: 'no_consent',
+      },
     });
     expect((await papers(manager, ours.toFile)).toFile).toBe(2);
     expect(await papers(manager, cancelled)).toMatchObject({
@@ -772,11 +786,186 @@ describe('a project’s papers', () => {
   });
 });
 
+describe('who files a project’s papers', () => {
+  let theirs: Made;
+  let own: Made;
+
+  beforeAll(async () => {
+    theirs = await project({ flow: 'surya_ghar', stage: 'survey', on: [engineer.id] });
+    own = await project({
+      flow: 'surya_ghar',
+      stage: 'survey',
+      on: [engineer.id],
+      customer: engineer.id,
+    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const p of [theirs, own]) {
+          await tx`insert into document_intakes (id, entity_id, request_id, project_id, account_id, thread_id,
+                     message_id, source_file_id, state, sender_is_customer, masked_file_id, classified_at, created_by)
+            values (${newId()}, ${E}, ${newId()}, ${p.id}, ${p.account}, ${newId()}, ${newId()},
+                    ${newId()}, 'masked', true, ${newId()}, now(), ${manager.id})`;
+        }
+      }),
+    );
+  });
+
+  it('says so to whoever the filing’s own read answers, and to nobody else', async () => {
+    for (const [who, p, may] of [
+      [manager, theirs, true],
+      [gm, theirs, true],
+      [accounts, theirs, true],
+      [engineer, theirs, false],
+      [engineer, own, true],
+    ] as const) {
+      const read = await asPrincipal(who, (ctx) =>
+        readProjectPapers(ctx, { entityId: E, projectId: p.id }),
+      );
+      expect(read.mayFile, `${who.roleKey} ${String(may)}`).toBe(may);
+      const filing = asPrincipal(who, (ctx) =>
+        missingDocuments(ctx.tx, {
+          entityId: E,
+          accountId: p.account,
+          projectId: null,
+          flow: 'surya_ghar',
+          stepKey: 'survey',
+        }),
+      );
+      if (may) await expect(filing).resolves.toContain('site_photos');
+      else await expect(filing).rejects.toThrow();
+    }
+  });
+
+  it('offers the papers that came in to the customer’s owner, not to whoever is on the project', async () => {
+    const said = async (who: Principal, p: Made) => {
+      const row = await waitOf(who, p);
+      return [row?.waiting.kind, row?.waiting.action];
+    };
+    expect(await said(engineer, theirs)).toEqual(['papers_to_file', null]);
+    expect(await said(engineer, own)).toEqual(['papers_to_file', 'file_papers']);
+    expect(await said(manager, theirs)).toEqual(['papers_to_file', 'file_papers']);
+    const rows = (await board(engineer)).rows;
+    expect(rows.find((r) => r.id === theirs.id)?.waiting.action).toBeNull();
+    expect(rows.find((r) => r.id === own.id)?.waiting.action).toBe('file_papers');
+  });
+
+  it('site photos may come with the survey until it is sent in, or the project stops', async () => {
+    const open = async (p: Made) =>
+      (
+        await asPrincipal(engineer, (ctx) =>
+          readProjectPapers(ctx, { entityId: E, projectId: p.id }),
+        )
+      ).surveyOpen;
+    expect(await open(theirs)).toBe(true);
+    expect(await open(cancelled)).toBe(false);
+    const survey = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into surveys (id, entity_id, project_id, kind, answers_json, state, engineer_id,
+                   submitted_at, submitted_by, created_by)
+          values (${survey}, ${E}, ${theirs.id}, 'rooftop', '{}'::jsonb, 'submitted', ${engineer.id}, now(),
+                  ${engineer.id}, ${engineer.id})`;
+      }),
+    );
+    try {
+      expect(await open(theirs)).toBe(false);
+    } finally {
+      await asMigrator((m) => m`delete from surveys where id = ${survey}`);
+    }
+  });
+});
+
+describe('what is over asks nothing, and what is not here is not said to be', () => {
+  it('a visit kept for a step done or a stage passed; one for a step to come still asks', async () => {
+    const pump = await project({ steps: ['survey', 'install', 'handover'], done: 1 });
+    await visitTo(pump, daysAgo(1), 'done');
+    const survey = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from project_milestones where project_id = ${pump.id} and state = 'done'`,
+    );
+    await visitTo({ ...pump, step: survey[0]?.id }, inDays(2), 'proposed');
+    const rooftop = await project({ flow: 'surya_ghar', stage: 'installation', since: 3 });
+    await paper(rooftop, 'commissioning_report');
+    await visitTo(rooftop, daysAgo(1), 'done', 'installation');
+    await visitTo(rooftop, inDays(2), 'proposed', 'survey');
+    for (const p of [pump, rooftop]) {
+      const row = await waitOf(manager, p);
+      expect(row?.waiting.kind).toBe('step_ready');
+      // The visit itself is not hidden.
+      expect(row?.nextVisit).toMatchObject({ state: 'proposed' });
+    }
+    await visitTo(rooftop, inDays(3), 'proposed', 'net_metering');
+    expect((await waitOf(manager, rooftop))?.waiting.kind).toBe('visit_to_confirm');
+    await visitTo({ ...pump, step: pump.step }, inDays(3), 'proposed');
+    expect((await waitOf(manager, pump))?.waiting.kind).toBe('visit_to_confirm');
+  });
+
+  it('an order partly delivered still waits for its goods; the whole of it has arrived', async () => {
+    const p = await project({ steps: ['dispatch', 'install'] });
+    const dispatch = newId();
+    const orderIs = (state: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update sales_orders set state = ${state} where id = ${p.order}`;
+        }),
+      );
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into dispatches (id, entity_id, from_warehouse_id, dispatch_no, kind, sales_order_id, state,
+                   consignment_value, departed_at, delivered_at, arrival_photo_file_id, created_by)
+          values (${dispatch}, ${E}, ${newId()}, 990100, 'delivery', ${p.order}, 'delivered', 1,
+                  now(), now(), ${newId()}, ${manager.id})`;
+      }),
+    );
+    try {
+      await orderIs('partially_dispatched');
+      expect((await waitOf(manager, p))?.waiting).toMatchObject({
+        kind: 'goods',
+        goods: 'waiting',
+      });
+      await orderIs('dispatched');
+      expect((await waitOf(manager, p))?.waiting.kind).not.toBe('goods');
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from dispatches where id = ${dispatch}`;
+        }),
+      );
+    }
+  });
+
+  it('the feasibility asks for the load before its papers are sent', async () => {
+    const p = await project({ flow: 'surya_ghar', stage: 'feasibility', since: 3 });
+    expect((await waitOf(manager, p))?.waiting).toMatchObject({
+      kind: 'papers_missing',
+      action: 'file_missing',
+      fromCustomer: [],
+    });
+    await paper(p, 'sanctioned_load_letter');
+    expect((await waitOf(manager, p))?.waiting).toMatchObject({
+      kind: 'load_missing',
+      action: 'enter_load',
+    });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update subsidy_applications set sanctioned_load_kw = 5 where project_id = ${p.id}`;
+      }),
+    );
+    expect((await waitOf(manager, p))?.waiting.kind).toBe('approval_to_send');
+  });
+});
+
 describe('the people a project can be given to', () => {
   const staff = (who: Principal, p: Made, input: Record<string, unknown> = {}, entityId = E) =>
     asPrincipal(who, (ctx) => listProjectStaff(ctx, { entityId, projectId: p.id, ...input }));
 
-  it('engineers first, then by name, each with the active projects they run or are on', async () => {
+  it('engineers first, then by name, each with the other active projects they run or are on', async () => {
     const read = await staff(manager, ours.late, { q: 'board ' });
     const roles = read.people.map((x) => x.roleKey === 'field_engineer');
     expect(roles).toEqual([...roles].sort((a, b) => Number(b) - Number(a)));
@@ -784,7 +973,7 @@ describe('the people a project can be given to', () => {
       const [row] = await asMigrator(
         (m) => m<{ n: number }[]>`
           select count(*)::int as n from projects p
-           where p.entity_id = ${E} and p.state = 'active'
+           where p.entity_id = ${E} and p.state = 'active' and p.id <> ${ours.late.id}
              and (p.owner_id = ${id} or exists (select 1 from project_assignments a
                                                   where a.project_id = p.id and a.person_id = ${id}))`,
       );
@@ -793,6 +982,11 @@ describe('the people a project can be given to', () => {
     for (const who of [engineer, manager, converter, strangerEngineer]) {
       expect(read.people.find((x) => x.id === who.id)?.projects).toBe(await count(who.id));
     }
+    // The engineer is on this one, which is not one of their others.
+    const elsewhere = await staff(manager, ours.fill, { q: 'board ' });
+    const other = await staff(manager, ours.booked, { q: 'board ' });
+    const of = (from: typeof read) => from.people.find((x) => x.id === engineer.id)?.projects ?? 0;
+    expect(of(other)).toBe(of(elsewhere) + 1);
     expect(read.people.some((x) => x.id === otherManager.id)).toBe(false);
     expect(read.visitDay).toBeNull();
     expect(read.people.every((x) => x.away === null)).toBe(true);

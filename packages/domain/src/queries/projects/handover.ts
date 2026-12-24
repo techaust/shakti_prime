@@ -1,12 +1,10 @@
 import {
   CmcRegisterCountsDto,
-  CmcRegisterCountsInput,
   CmcRegisterPageDto,
   CMC_STATES,
   DomainError,
   GetProjectInput,
   HandoverMilestoneSchema,
-  ListCmcRegisterInput,
   ProjectHandoverDto,
   ProjectMilestoneSendDto,
   WhatsAppMessageStatusSchema,
@@ -169,26 +167,6 @@ export function cmcNextReminderOn(term: {
 const CmcCursor = z.object({ endsOn: z.iso.date(), id: z.uuid() }).strict();
 
 /**
- * `/projects/cmc` (point 10): one company's terms in one state, the soonest end first, keyset on
- * `(ends_on, id)` within the state (`cmc_register_entity_state_ends_idx`), under the register's
- * row security; with each project's number, customer and village.
- */
-export async function listCmcRegister(
-  ctx: ReadContext,
-  rawInput: unknown,
-): Promise<CmcRegisterPageDto> {
-  const input = parseQueryInput(ListCmcRegisterInput, rawInput, 'projects.cmc.list');
-  checkPermission(ctx.principal, 'projects.read', 'own');
-  requireCompany(ctx, input.entityId);
-  return cmcRegisterPage(ctx.tx, {
-    entityIds: [input.entityId],
-    states: [input.state],
-    cursor: input.cursor,
-    limit: input.limit,
-  });
-}
-
-/**
  * A page of the register over several companies and states, the soonest end first. Each company and
  * state is a read of its own on the register's index, and the page is the first of them all, so the
  * order and the cursor are those of one list.
@@ -284,17 +262,6 @@ export function cmcRegisterRows(
     )
     .orderBy(asc(c.endsOn), asc(c.id))
     .limit(limit);
-}
-
-/** The register's counts by state for one company, under the register's row security. */
-export async function cmcRegisterCounts(
-  ctx: ReadContext,
-  rawInput: unknown,
-): Promise<CmcRegisterCountsDto> {
-  const input = parseQueryInput(CmcRegisterCountsInput, rawInput, 'projects.cmc.counts');
-  checkPermission(ctx.principal, 'projects.read', 'own');
-  requireCompany(ctx, input.entityId);
-  return cmcRegisterCountsAcross(ctx.tx, [input.entityId]);
 }
 
 /** The register's counts by state over several companies, under the register's row security. */

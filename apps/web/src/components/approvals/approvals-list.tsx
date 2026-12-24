@@ -61,6 +61,7 @@ export function ApprovalsList({
 }) {
   const t = useTranslations('approvals');
   const asks = useTranslations('projects.waiting.button');
+  const documents = useTranslations('documents.requirement');
   const wordsOf = useRowWords();
   const nameOf = useProjectName();
   const list = useMoreRows({ rows: first, cursor }, async (after) => {
@@ -137,6 +138,7 @@ export function ApprovalsList({
             stepKey: row.stepKey,
             customer: row.customerName,
             papers: what,
+            notAsked: row.leftOut.map((key) => documents(key)).join(', '),
           }}
         />
       );

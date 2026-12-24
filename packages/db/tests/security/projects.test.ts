@@ -673,11 +673,12 @@ describe('the set reads of the project lists: missing papers and goods of many p
 
   it('goods: waiting until a dispatch leaves, on the way, arrived once every one is delivered', async () => {
     const manager = actingAs('project_manager', 1, MANAGER);
-    const goodsAfter = async (states: string[]) => {
+    const goodsAfter = async (states: string[], order = 'dispatched') => {
       try {
         await asMigrator((m) =>
           m.begin(async (tx) => {
             await tx`set local session_replication_role = replica`;
+            await tx`update sales_orders set state = ${order}, cancel_reason = null where id = ${cancelledOrder(1)}`;
             const [from] = await tx<{ id: string }[]>`
               select id from dispatches where entity_id = 1 and kind = 'delivery'
                  and sales_order_id is not null order by id limit 1`;
@@ -711,6 +712,7 @@ describe('the set reads of the project lists: missing papers and goods of many p
           m.begin(async (tx) => {
             await tx`set local session_replication_role = replica`;
             await tx`delete from dispatches where id::text like ${qlike}`;
+            await tx`update sales_orders set state = 'cancelled', cancel_reason = 'projects suite' where id = ${cancelledOrder(1)}`;
           }),
         );
       }
@@ -720,6 +722,83 @@ describe('the set reads of the project lists: missing papers and goods of many p
     expect(await goodsAfter(['delivered', 'ready'])).toBe('waiting');
     expect(await goodsAfter(['delivered', 'in_transit'])).toBe('on_the_way');
     expect(await goodsAfter(['delivered', 'cancelled'])).toBe('arrived');
+    // Lines are still to be sent, though every dispatch made so far is delivered; and after the
+    // customer sent everything back.
+    expect(await goodsAfter(['delivered'], 'partially_dispatched')).toBe('waiting');
+    expect(await goodsAfter(['delivered', 'in_transit'], 'partially_dispatched')).toBe(
+      'on_the_way',
+    );
+    expect(await goodsAfter(['delivered'], 'confirmed')).toBe('waiting');
+    expect(await goodsAfter(['delivered'], 'invoiced')).toBe('arrived');
+  });
+
+  it('who changed a project: for whoever writes it, the last person of each field, no more', async () => {
+    const asked = (
+      who: Principal,
+      { project = projectA(1), what = 'people', fields = 'ownerId,assigneeIds' } = {},
+    ) =>
+      withRequestContext(who, {}, async ({ tx }) =>
+        (
+          (await tx.execute(sql`select person::text as id from app.project_changed_by(
+            ${project}::uuid, ${what}, ${`{${fields}}`}::text[]) as c(person) order by 1`)) as unknown as {
+            id: string;
+          }[]
+        ).map((r) => r.id),
+      );
+    const rows: [string, string, unknown, unknown, string, string][] = [
+      // The older change of the owner is not the last one; a hold is no change of people.
+      [CONVERTER, 'ok', { ownerId: null }, { ownerId: MANAGER }, '3 days', 'project'],
+      [
+        MANAGER,
+        'ok',
+        { ownerId: MANAGER, assigneeIds: [] },
+        { ownerId: null, assigneeIds: [] },
+        '2 days',
+        'project',
+      ],
+      [CONVERTER, 'ok', { state: 'active' }, { state: 'on_hold' }, '1 day', 'project'],
+      [CONVERTER, 'ok', null, { ownerId: MANAGER }, '1 hour', 'project'],
+      [CONVERTER, 'denied', { ownerId: null }, { ownerId: MANAGER }, '1 hour', 'project'],
+      [CONVERTER, 'ok', { assigneeIds: [] }, { assigneeIds: [MANAGER] }, '40 days', 'project'],
+      [CONVERTER, 'ok', { ownerId: null }, { ownerId: MANAGER }, '1 minute', 'quote'],
+    ];
+    try {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          for (const [n, [by, outcome, before, after, ago, type]] of rows.entries()) {
+            await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
+                       aggregate_type, aggregate_id, outcome, before_json, after_json, created_at)
+              values (${qid(0x0700 | n)}, 1, ${by}, 'user', 'projects.project.assign', ${type},
+                      ${projectA(1)}, ${outcome}, ${JSON.stringify(before)}::text::jsonb,
+                      ${JSON.stringify(after)}::text::jsonb, now() - ${ago}::interval)`;
+          }
+        }),
+      );
+      const manager = actingAs('project_manager', 1, MANAGER);
+      expect(await asked(manager)).toEqual([MANAGER]);
+      expect(await asked(manager, { fields: 'assigneeIds' })).toEqual([]);
+      // Only the fields of the two forms, only the project's own rows, only a project they write.
+      expect(await asked(manager, { fields: 'state' })).toEqual([]);
+      expect(await asked(manager, { project: projectB(1) })).toEqual([]);
+      expect(await asked(manager, { what: 'details' })).toEqual([]);
+      expect(await asked(actingAs('project_manager', 2, MANAGER))).toEqual([]);
+      const refused = await attempt(
+        manager,
+        sql`select * from app.project_changed_by(${projectA(1)}::uuid, 'money', '{ownerId}')`,
+      );
+      expect(codeOf(refused)).toBe('22023');
+      for (const role of ['accounts', 'tele_caller_cc', 'system:workers'] as const) {
+        await expect(asked(actingAs(role, 1)), role).rejects.toThrow();
+      }
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from audit_logs where id::text like ${qlike}`;
+        }),
+      );
+    }
   });
 
   it('papers: what app.project_missing_documents() answers for the current step of each', async () => {

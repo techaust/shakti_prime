@@ -265,6 +265,22 @@ Read, and very good. **The load:** as built, an approval takes a load only when 
 
 Part one is a careful piece; the differences from the drawing stand, each for its reason. With the review's findings, the fix round takes out the five reads that only their tests still call (`listCmcRegister`, `cmcRegisterCounts`, `listProjects`, `listProjectFilters`, `readProjectDocumentAsks`): what their tests prove about who sees what is asked of the reads in their place, and nothing of it is lost (`feat/vs-returns`, lane 886, is the pattern). What you saw in the shell and the kit is given to `feat/vs-kit-rows` and `feat/vs-shell-panels`.
 
+### 24-12-2026, the lead: both reviews, one round
+
+Two reviews that fit together: the data and the rights hold, 8,157 comparisons without a difference, and what is wrong is what a person meets. **All of S1 to S17 and D1 to D9 are mended in one round,** S1 and S2 first (the lead's earlier word on the five unused reads stands too):
+
+1. **S1:** the box shows the day that is stored, always. A test of the switch, and one that no other form of the slice holds a value its box does not show.
+2. **S2, D5:** who may file stays as the rights have it: over the company, or the customer's owner. An engineer on the project reads what is missing and that the Project Manager files it; what they add on the site comes by their survey, checks and signature. The line "The engineer adds it from the site" stands only where that is so.
+3. **D1, D2, S8:** the rule of `feat/vs-money`: what is written is what the page showed, or nothing. The gate's answer writes its own fields under the application's lock; *Portal details* and the project's people send what they were opened on and are refused when it changed, with who changed what.
+4. **D3, D4** with the two tests of D9: a visit whose step is done asks nothing; an order with goods still to send is not "arrived".
+5. **D6:** the load is asked for before feasibility's papers are sent; the answer page says so where there is none.
+6. **S3:** the command asks a customer only for papers a customer gives, and says what it left out; with none of those missing the button is *File it*.
+7. **S6:** the red count and "need you" only for who can act. **S7:** columns follow their own width, in rem.
+8. **S9** and the 4 px beside the bell come with `feat/vs-kit-rows` and `feat/vs-shell-panels`; take the first in when it is reported.
+9. **S12:** a reason of its own; **S17:** a mark of its own for a step not needed, from the kit's line of steps.
+
+Then `report: vs-projects fixes` with your scores and the list of pictures; seat 2 looks again, and seat 7 at D1 to D6.
+
 ## Review
 
 ### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
@@ -429,13 +445,82 @@ The full security suite passed on `30e430d13`, in one unbroken run through the l
 | Unit tests of every workspace, forced, on `063bc9a19` | contracts 382, ui 253, tokens 218, copy-lint 20, db 242, tally-connector 148 and 1 skipped, voice 51, voice-agent 71, domain 4,477, web 3,247 and 1 skipped: all passed |
 | `format:check`; `copy-lint`; `db:generate`; `db:docs`; `machines:docs`, on `063bc9a19` | clean; clean; nothing to change; both leave the tree as it is |
 | `build`; `js-budget`, on `063bc9a19` | passed; 143 pages within budget |
-| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names `docs/status-23-12` |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a branch, `status-23-12`, by a path |
 
 After the journeys, which ran on `104b3c023`, only words and one test changed: two sentences of the help page of Subsidy approvals, one error sentence, documents, and the sweep's argument above.
 
 **The 3 skipped tests of web** need the English OCR model, whose folder `OCR_LANG_PATH` names; it is empty in this VM's `.env`, and CI sets it, so they are left to run there. None is this slice's:
 - `phase4-identity.test.ts`: "reads no eight digits of the number off a kept copy, a picture the model saw or a page printed";
 - `customer-documents.test.ts`: "keeps a photo of an identity paper only masked, with its last four digits" and "keeps a scanned PDF of an identity paper only as its masked pages".
+
+### First review, the screens (seat 2)
+24-12-2026 (UTC), lane 905. **Two high findings block the merge; seven medium and eight low do not.** The code judged is `cb4996161`, the slice's own changes against `feat/vs-shell`.
+
+**Who looked at what.** Seat 2 (another agent, not me) built this slice's early check on 23-12 (lane 732: the migrations, the commands and the reads), and seat 15 built the screens. I judged both alike. Data, rights and volume are seat 7's review.
+
+**How.** The production build on port 3032 against this slot's own database, signed in through the journeys' own set-up, with 31 made-up projects beside the seed's. Customers, orders, projects and filed papers were written as the table owner, as the journeys' seeds do; steps, visits, holds, endings and approvals went through the real commands. "Seen" means done in the browser.
+
+| # | Severity | Where | What is wrong, and the case that shows it | Fix | How I know |
+|---|---|---|---|---|---|
+| S1 | **High** | `apps/web/src/components/projects/answer-form.tsx:192` | *Record the answer* can store another day than the one on the screen. A General Manager types 15-12-2026, presses *Sent back*, then *Approved* again: the box is drawn afresh with today, 24-12-2026, while the form still holds 15-12-2026. *Record the approval* stored 15-12-2026 | Start the box from the form's own value (`values.day`), or set the day back to today when the answer changes; a test of the switch | Confirmed, seen, and read back from the table |
+| S2 | **High** | `apps/web/src/screens/project-page.ts:65`, `components/projects/papers-tab.tsx` (`fileButton`) | A Field Engineer on a project who presses *File it* or *File another paper* gets "Something went wrong on our side", with a reference, every time, and the server logs an error. The line above the button says "The engineer adds it from the site". Same cause as D5 of seat 7's review, which ranks it medium; I rank it higher for what the engineer meets on every project | Offer filing only to `documents.write` over the company or to the customer's owner. Whether an engineer should file from here is the lead's to say | Confirmed, seen as the engineer; the server's error is 42501 from `documents_missing` |
+| S3 | Medium | `papers-tab.tsx:40` (`GIVERS`) and `:92` (`ask`), `project-band.tsx:101`, `row-action.tsx:62`; the list comes from `commands/documents/request.ts:92` | The customer is asked on WhatsApp for papers the customer does not give. At *Feasibility* the page's main button says "Vimla Devi gets one WhatsApp message now, for: Sanctioned load letter", a paper the tab itself says "comes from the electricity company". The same at *Commissioning* (the report) and for site photos | Ask only for the customer's papers; where none of them is missing, lead to *File it*. It changes the command's list, so the lead decides | Confirmed, seen up to the question; the command's list is read |
+| S4 | Medium | `papers-tab.tsx` (later steps), `packages/domain/src/queries/projects/project-papers.ts:193` | An ask for a later step leaves no trace. After asking for the commissioning report the tab shows no day and no outcome, and the button stays; the second press is refused with "You already asked". The old Documents tab showed each step's last ask | Give each later step its last ask, as the current step has | Confirmed, seen; the old tab read on `feat/vs-shell` |
+| S5 | Medium | `papers-tab.tsx:146` | "2 papers of this project wait to be checked", with *Check*, is shown to everybody. Accounts press it and get "We couldn't find this screen". The band above it does it right: "A project manager does this" | The button only for who may open the queue | Confirmed, seen |
+| S6 | Medium | `components/projects/view-tabs.tsx:10` | Accounts, who can do nothing here, see a red 72 on *Needs attention*, read out as "72 need you" | The plain count for who only reads | Confirmed, seen |
+| S7 | Medium | `app/(bos)/projects/[entityId]/[projectId]/page.tsx:210`, `lanes.tsx:33` and `:79` | With text at twice its size at 1280 px, the project page's first column is so narrow that words stand one letter a line and buttons run into the column beside it; *By step* does the same at 1280 and 1440 px. The breakpoints are in pixels, so the browser's own text size does it too. Zooming the page is a way round. The report above says this was looked at | Let the columns follow their own width (`@container`), as the line of steps does | Confirmed, seen both ways |
+| S8 | Medium, older than this slice | `people-form.tsx`, with `projects.project.assign` | Two people on one project's people: the General Manager adds Ravi and saves; the Project Manager, whose page was open before, adds another and saves. Both are told it is saved, and Ravi is off the project. *Portal details* does the same: a new portal number went back to the old one (D2 of seat 7's review) | Send what the person saw, and refuse when it has changed, as `seenVisits` does | Confirmed, seen for both |
+| S9 | Medium | `project-name.tsx:53` | On a phone the only way from a line to its project, where the line's button is another act, is a name 22 px high; the house rule is 44 px. The lines of Orders have the same fault (19 px) | Make the name's place 44 px high, best in the shared part | Confirmed, measured |
+| S10 | Low | `steps-tab.tsx:280` and `:292` | *Open the papers* is offered to who only reads; Accounts land on *What was sent*, where that approval is not | No button for who may not send | Confirmed, seen |
+| S11 | Low | `use-waiting-words.ts:138` and `:199` | The reason and the next sentence run together: "... the name on the application It has waited for 24 days." | End the reason with a full stop when it has none | Confirmed, seen |
+| S12 | Low | `state-machines/machines/project-standard.ts:53`, `en.json:189` | Two people mark one step done at once: the second is told "Finish the earlier steps of this project first", though the step is done. Nothing is written twice | A reason of its own for a step already done | Confirmed, seen |
+| S13 | Low | `people-form.tsx:114`, `queries/projects/project-staff.ts:57` | "On 1 project" counts this project, while the others read "on no other project" | Leave this project out of the count | Confirmed, seen |
+| S14 | Low | `handover-tab.tsx:108` | A finished project whose customer has not signed says nothing of it, and a signature that could not be read looks the same | One line for "not signed", another for "could not be read" | Not signed: confirmed, seen. The failed read: read only |
+| S15 | Low | `gate-pack.tsx:131`, `en.json:11800` | A reader is told to "Prepare it again" with no button for it; "1. The papers are complete" stands above "0 of 1 filed" | Words for who only reads; a heading that is true in both cases | Confirmed, seen |
+| S16 | Low | `use-more-rows.ts:25` | After an act on a line the list starts again at its first page, and the person loses their place | Keep as many lines as were shown | Read only |
+| S17 | Low | the line of steps of a rooftop | *Load increase*, not needed, carries the same tick as a step that was done; the drawing gives it a broken ring. The table of differences does not name it | A mark of its own in the kit, or name the difference | Confirmed, seen |
+
+**Not this slice's:**
+- At 400 px with twice the text every page looked at is 4 px too wide: the count on the bell, the shell's.
+- With no signal, a press on a tab ends on the browser's own error page. That is how the app's links behave; other areas were not tried.
+- A person who manages one company and is an engineer in another sees, under *All companies*, only their own projects, and *By step* is gone, with no word why. The grants are read that way for the whole app.
+
+#### Checked and found right
+- **What is stored is what is shown.** 25 project pages against the tables and the commands that wrote them: the state, each step and its day, what it waits for, the days waited, the visits, the days handed in, the load and the papers. The tabs' counts against the tables for company 1. A visit whose time has passed, confirmed or not, is said in words.
+- **Order.** Only the first open step can be marked done. With a paper missing it is refused in the question, and nothing is written.
+- **On hold, cancelled, finished, nobody named, no phone, the longest number, a load increase:** each says what it is, with its reason and the right button. A manager with an old page is refused after somebody else put the project on hold.
+- **What the browser is sent**, every answer of the pages opened searched for marked values, for Executive, General Manager, Project Manager, Accounts and Field Engineer: a charge only to Executive and Accounts, and only on *Costs*; the last four digits of an identity paper only to Executive, Accounts and Project Manager, and only on *Papers*; the phone number to none of Accounts and the engineer.
+- **Roles.** *Costs* by its address, another company's project, and an engineer's or a converter's reach outside their own are all "not here". A Team Lead has no Projects at all.
+- **Keyboard:** a sensible order, a ring on every stop, focus into each question and back to its button.
+- **No signal:** the question stays open, nothing is saved, the typed words stay; *Load more* says why and works again afterwards. *Load more* held back while a filter was changed mixed nothing.
+- **axe** on 18 pages as General Manager, at 400 px light and dark and at 1440 px dark: nothing. No page wider than the screen at 320 or 400 px at normal text size.
+- **Run by me:** 76 unit tests (`components/projects`, the two screens' tests, `waiting.test.ts`) and the page budgets, all passing. `/projects` stands at 191.5 of 192 kB.
+
+#### Not checked
+- **No journey was run,** and no picture compared. I read the changed lines of `projects`, `project-handover`, `qc-costs` and `subsidy`; not those of `discom-packs`, `project-visits`, `job-costs`, `document-collection`, `dispatch-gates`, `field-jobs` and `field-notices`.
+- **A loan that waits:** these screens say nothing of a loan, and I made no such case.
+- A survey with photos, a check's photos, a signature and a kit's file were not opened on screen. My rooftops went no further than *Material*; the later stages were seen only as lines of the lists.
+- No screen reader, no real phone, no Lighthouse; no lint, typecheck or security suite. The help pages were not read.
+
+#### Scores, on the ten points
+
+| Point | The five lists | A project and its tabs | The four form pages |
+|---|---|---|---|
+| 1 Tokens and parts | 10 | 9 | 10 |
+| 2 The one layout | 9 | 8 | 10 |
+| 3 One place for actions | 9 | 7 | 9 |
+| 4 The way in and back | 8 | 8 | 10 |
+| 5 Words and states | 8 | 7 | 7 |
+| 6 Accessibility | 7 | 7 | 9 |
+| 7 Weight | 8 | 9 | 9 |
+| 8 Journeys and pictures (read, not run) | 9 | 8 | 8 |
+| 9 The drawing | 9 | 9 | 9 |
+| 10 The eye | 9 | 9 | 9 |
+
+What keeps the lowest from 10: S2, S3 and S5 (actions and words of a project), S1 (the forms), S7 and S9 (accessibility). At normal text size the pages look right in light, dark and on a phone.
+
+#### Verdict
+**Not yet.** Mend S1 and S2, both small, and look at them again. S3 to S7 are best taken in the same round; the rest can follow.
 
 ### Second review, data and rights (seat 7)
 24-12-2026 (UTC), lane 918, by data and not by eye. **No critical or high finding. Six medium and four low.** The code tested is `8c8cdcc08`; what I took in from seat 2 while I worked was documents only.

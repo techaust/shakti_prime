@@ -151,9 +151,13 @@ export const SUBSIDY_CONSTRAINT_REASONS = {
   subsidy_modules_not_dcr: 'subsidy_modules_not_dcr',
 } as const;
 
+/** The day PM Surya Ghar began: nothing of its flow was handed in, answered or paid before it. */
+export const SURYA_GHAR_BEGAN = '2024-02-13';
+
 /**
- * Refuses a day after today in India (`subsidy_date_in_future`), named by the field it was typed
- * in, as `crm.consent.record` refuses a consent given in the future.
+ * Refuses a day after today in India (`subsidy_date_in_future`), or before the scheme began
+ * (`subsidy_date_too_early`, a year mistyped), named by the field it was typed in, as
+ * `crm.consent.record` refuses a consent given in the future.
  */
 export function requirePastDay(
   ctx: CommandContext,
@@ -165,6 +169,12 @@ export function requirePastDay(
       throw new DomainError('validation_failed', 'a subsidy date is after today', {
         reason: 'subsidy_date_in_future',
         issues: [{ path: field, message: 'after today' }],
+      });
+    }
+    if (day !== null && day !== undefined && day < SURYA_GHAR_BEGAN) {
+      throw new DomainError('validation_failed', 'a subsidy date is before the scheme began', {
+        reason: 'subsidy_date_too_early',
+        issues: [{ path: field, message: 'before the scheme began' }],
       });
     }
   }

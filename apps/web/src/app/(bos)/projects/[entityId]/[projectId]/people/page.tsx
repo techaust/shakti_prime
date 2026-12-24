@@ -42,6 +42,8 @@ export default async function PeoplePage({ params, searchParams }: Props) {
   const onIt = new Set([project.ownerId, ...project.assigneeIds]);
   return (
     <PeopleForm
+      // Asked for again once somebody else changed them, it starts from the people as they are.
+      key={[project.ownerId, ...project.assigneeIds.toSorted()].join(' ')}
       project={{
         entityId: ids.entityId,
         id: ids.projectId,

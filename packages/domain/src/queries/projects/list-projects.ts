@@ -2,50 +2,24 @@ import {
   AccountProjectsInput,
   GetProjectInput,
   hasGrant,
-  ListProjectsInput,
   OrderProjectDto,
   OrderProjectInput,
-  ProjectFiltersDto,
-  ProjectFiltersInput,
-  ProjectPageDto,
   ProjectPeopleDto,
   ProjectPeopleInput,
   ProjectRowDto,
-  ProjectStepsSchema,
   ProjectTemplatesDto,
   ProjectTemplatesInput,
   ProjectSegmentSchema,
   ProjectViewDto,
   DomainError,
-  type ProjectSegment,
-  type ProjectState,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, count, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { checkPermission, isPerson } from '../../command/run-command';
-import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
-import {
-  afterCursor,
-  keysetOrder,
-  nextCursor,
-  orderTerms,
-  sortText,
-  type SortKeys,
-} from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
 import { readProject } from './project-dto';
 
 type ProjectReadContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** `/projects` reads the newest change first by `(updated_at, id)`. */
-const PROJECT_SORT_KEYS: SortKeys<'updated'> = {
-  updated: { expr: schema.projects.updatedAt, type: 'timestamptz', nullable: false },
-};
-const projectOrder = () =>
-  keysetOrder(PROJECT_SORT_KEYS, schema.projects.id, undefined, {
-    column: 'updated',
-    direction: 'desc',
-  });
 
 function requireCompany(ctx: ProjectReadContext, entityId: number): void {
   if (!ctx.entityIds.includes(entityId)) {
@@ -152,38 +126,6 @@ async function toRows(ctx: ProjectReadContext, rows: readonly ListedRow[]) {
 }
 
 /**
- * `/projects` (docs/03-roadmap-appendix/phase4.md §6.1): one company's projects the caller reads,
- * newest change first, by state, owner, segment and current step, a keyset page at a time on
- * `projects_entity_state_updated_idx`. A caller reading at `own` scope only (a Field Engineer, a
- * Lead Converter) is led by their own projects, found first (`ownProjectIds()`) and named by id in
- * the list's query: an index condition runs ahead of the row policy, whose `own` predicate
- * (`app.project_is_mine()`, once per row) then runs for those rows only, not for every project of
- * the company (tests/spike/projects-explain.ts).
- */
-export async function listProjects(
-  ctx: ProjectReadContext,
-  rawInput: unknown,
-): Promise<ProjectPageDto> {
-  const input = parseQueryInput(ListProjectsInput, rawInput, 'projects.project.list');
-  const only = hasGrant(ctx.principal.permissions, 'projects.read', 'entity')
-    ? undefined
-    : await ownProjectIds(ctx, input.entityId);
-  const rows = (await projectListQuery(ctx, { ...input, only })) as ListedRow[];
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
-  return ProjectPageDto.parse({
-    items: await toRows(ctx, page),
-    nextCursor: nextCursor(
-      projectOrder(),
-      rows.length > input.limit,
-      last === undefined
-        ? undefined
-        : { value: (last as ListedRow & { sortValue: string }).sortValue, id: last.id },
-    ),
-  });
-}
-
-/**
  * The projects of a company a caller owns or is on (`projects_owner_idx`,
  * `project_assignments_person_idx`), each read under the policies; at most 1,000, those still open
  * (in progress or on hold) first, then the newest change, so a person on many finished projects
@@ -196,7 +138,7 @@ export async function ownProjectIds(ctx: ProjectReadContext, entityId: number): 
 
 /**
  * The query `ownProjectIds` runs, unexecuted, so its plan can be read
- * (`tests/spike/projects-explain.ts`). Checks the permission and the company first.
+ * (`tests/spike/project-board-explain.ts`). Checks the permission and the company first.
  */
 export function ownProjectIdsQuery(ctx: ProjectReadContext, entityId: number) {
   checkProjectRead(ctx);
@@ -220,119 +162,6 @@ export function ownProjectIdsQuery(ctx: ProjectReadContext, entityId: number) {
     .where(and(eq(p.entityId, entityId), inArray(p.id, mine)))
     .orderBy(sql`${p.state} in ('completed', 'cancelled')`, desc(p.updatedAt), desc(p.id))
     .limit(1000);
-}
-
-/**
- * The query `listProjects` runs, unexecuted, so its plan can be read
- * (`tests/spike/projects-explain.ts`). Checks the permission and the company first.
- */
-export function projectListQuery(
-  ctx: ProjectReadContext,
-  input: {
-    entityId: number;
-    state?: ProjectState | undefined;
-    segment?: ProjectSegment | undefined;
-    ownerId?: string | undefined;
-    step?: string | undefined;
-    cursor?: string | undefined;
-    limit: number;
-    /** A caller reading at `own` scope only: their own projects' ids (`ownProjectIds()`). */
-    only?: readonly string[] | undefined;
-  },
-) {
-  checkProjectRead(ctx);
-  requireCompany(ctx, input.entityId);
-  const p = schema.projects;
-  const order = projectOrder();
-  return ctx.tx
-    .select({ ...ROW_COLUMNS, sortValue: sortText(order) })
-    .from(p)
-    .where(
-      and(
-        eq(p.entityId, input.entityId),
-        input.state === undefined ? undefined : eq(p.state, input.state),
-        input.segment === undefined ? undefined : eq(p.segment, input.segment),
-        input.ownerId === undefined ? undefined : eq(p.ownerId, input.ownerId),
-        input.step === undefined
-          ? undefined
-          : sql`(${currentStep(p.id)}) ->> 'key' = ${input.step}`,
-        input.only === undefined
-          ? undefined
-          : sql`${p.id} = any(${`{${input.only.join(',')}}`}::uuid[])`,
-        afterCursor(order, input.cursor),
-      ),
-    )
-    .orderBy(...orderTerms(order))
-    .limit(input.limit + 1);
-}
-
-/**
- * The list's filter choices: the people who own a project the caller reads in the company, and
- * the keys of the steps the company's projects have, the default steps first, each with the
- * newest title the Executive published for it. A caller reading at `own` scope only is led by
- * their own projects (`ownProjectIds()`), named by id, as the list is, so the row policy's `own`
- * predicate runs for those rows only.
- */
-export async function listProjectFilters(
-  ctx: ProjectReadContext,
-  rawInput: unknown,
-): Promise<ProjectFiltersDto> {
-  const input = parseQueryInput(ProjectFiltersInput, rawInput, 'projects.filters');
-  checkProjectRead(ctx);
-  requireCompany(ctx, input.entityId);
-  const only = hasGrant(ctx.principal.permissions, 'projects.read', 'entity')
-    ? undefined
-    : await ownProjectIds(ctx, input.entityId);
-  const owners = only?.length === 0 ? [] : await projectOwnersQuery(ctx, input.entityId, only);
-  const t = schema.projectFlowTemplates;
-  const templates = await ctx.tx
-    .select({ steps: t.stepsJson })
-    .from(t)
-    .where(eq(t.entityId, input.entityId))
-    .orderBy(desc(t.publishedAt), desc(t.id));
-  const titles = new Map<string, string | null>(
-    WORKSHOP_DEFAULTS.projects.standardSteps.map((key) => [key, null]),
-  );
-  const named = new Set<string>();
-  // Newest version first: a key takes the first title it is published with.
-  for (const row of templates) {
-    const parsed = ProjectStepsSchema.safeParse(row.steps);
-    if (!parsed.success) continue;
-    for (const step of parsed.data) {
-      if (named.has(step.key)) continue;
-      named.add(step.key);
-      titles.set(step.key, step.title);
-    }
-  }
-  return ProjectFiltersDto.parse({
-    owners,
-    steps: [...titles].map(([key, title]) => ({ key, title })),
-  });
-}
-
-/**
- * The people who own a project of the company the caller reads, by name; for a caller reading at
- * `own` scope only, of their own projects (`only`), named by id. Unexecuted, so its plan can be
- * read (`tests/spike/projects-explain.ts`).
- */
-export function projectOwnersQuery(
-  ctx: ProjectReadContext,
-  entityId: number,
-  only: readonly string[] | undefined,
-) {
-  const p = schema.projects;
-  return ctx.tx
-    .selectDistinct({ id: schema.principals.id, name: schema.principals.displayName })
-    .from(p)
-    .innerJoin(schema.principals, eq(schema.principals.id, p.ownerId))
-    .where(
-      and(
-        eq(p.entityId, entityId),
-        only === undefined ? undefined : sql`${p.id} = any(${`{${only.join(',')}}`}::uuid[])`,
-      ),
-    )
-    .orderBy(asc(schema.principals.displayName), asc(schema.principals.id))
-    .limit(200);
 }
 
 /**

@@ -1,24 +1,13 @@
-import {
-  DOCUMENT_STEP_KEYS,
-  DocumentRequirementKeySchema,
-  DomainError,
-  ProjectDocumentAsksDto,
-  type DocumentFlow,
-  type ProjectDocumentAsksInput,
-} from '@shakti/contracts';
+import { DomainError } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { toDocumentRequestDto } from '../../commands/documents/request';
+import { and, eq } from 'drizzle-orm';
 
 /*
- * J7 A document waiting for a person and a project's asks (docs/03-roadmap-appendix/phase4.md §7.5
+ * J7 A document waiting for a person (docs/03-roadmap-appendix/phase4.md §7.5
  * points 1 and 5), read under row security: a document taken in and an ask are read with their
  * project (`projects.read` per scope); the masked copy of an identity paper opens only with
  * `documents.sensitive.read`.
  */
-
-type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
 
 /** A document waiting for a person, as the caller reads it, with what its filing is checked on. */
 export interface WaitingIntake {
@@ -82,74 +71,6 @@ export async function readWaitingIntake(
     masked_account_id: row.masked_file_id === null ? null : row.intake_account_id,
     project_account_id: row.project_account_id,
   };
-}
-
-/**
- * A project's Documents tab (point 1): for each step of its flow that asks for papers, the
- * mandatory ones not yet filed (`app.project_missing_documents()`, which counts papers the caller
- * may not read) and the step's latest ask, with how many of its documents wait for a person.
- */
-export async function readProjectDocumentAsks(
-  ctx: Ctx,
-  input: ProjectDocumentAsksInput,
-): Promise<ProjectDocumentAsksDto> {
-  const p = schema.projects;
-  const [project] = await ctx.tx
-    .select({ id: p.id, entityId: p.entityId, accountId: p.accountId, flow: p.flow })
-    .from(p)
-    .where(and(eq(p.id, input.projectId), eq(p.entityId, input.entityId)))
-    .limit(1);
-  if (!project)
-    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
-  const q = schema.documentRequirements;
-  const withRequirements = new Set(
-    (
-      await ctx.tx
-        .selectDistinct({ stepKey: q.stepKey })
-        .from(q)
-        .where(
-          and(
-            eq(q.entityId, input.entityId),
-            eq(q.flow, project.flow),
-            eq(q.active, true),
-            eq(q.mandatory, true),
-          ),
-        )
-    ).map((row) => row.stepKey),
-  );
-  const r = schema.documentRequests;
-  const asks = await ctx.tx
-    .select()
-    .from(r)
-    .where(eq(r.projectId, project.id))
-    .orderBy(desc(r.requestedAt), desc(r.id));
-  const steps = [];
-  for (const stepKey of DOCUMENT_STEP_KEYS[project.flow as DocumentFlow]) {
-    if (!withRequirements.has(stepKey)) continue;
-    const missing = z
-      .array(DocumentRequirementKeySchema)
-      .parse(
-        (
-          (await ctx.tx.execute(
-            sql`select k from app.project_missing_documents(${project.id}::uuid, ${stepKey}) k`,
-          )) as unknown as { k: string }[]
-        ).map((row) => row.k),
-      );
-    const last = asks.find((ask) => ask.stepKey === stepKey);
-    steps.push({ stepKey, missing, lastAsk: last ? toDocumentRequestDto(last) : null });
-  }
-  const i = schema.documentIntakes;
-  const [waiting] = await ctx.tx
-    .select({ n: sql<number>`count(*)::int` })
-    .from(i)
-    .where(and(eq(i.projectId, project.id), eq(i.state, 'masked'), isNotNull(i.classifiedAt)));
-  return ProjectDocumentAsksDto.parse({
-    entityId: project.entityId,
-    projectId: project.id,
-    accountId: project.accountId,
-    steps,
-    waiting: waiting?.n ?? 0,
-  });
 }
 
 /** A company's document settings (phase4 §2 question 9): in the trial while it has no row. */

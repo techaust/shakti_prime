@@ -10,7 +10,7 @@ import type {
   SubsidyGateState,
   SubsidyStage,
 } from '@shakti/contracts';
-import { SUBSIDY_VISIT_STAGES } from '@shakti/contracts';
+import { PAPER_GIVERS, SUBSIDY_VISIT_STAGES } from '@shakti/contracts';
 import { istDaysBetween, stepClock, type StepClock } from './sla';
 
 /**
@@ -39,6 +39,8 @@ export interface WaitingVisit {
   state: 'proposed' | 'confirmed' | 'done';
   /** The visit is for the project's current step or stage. */
   forStep: boolean;
+  /** Its step is done or not needed, or its stage is behind the project. */
+  stepOver: boolean;
 }
 
 /** What the records say of a project in progress or on hold. */
@@ -65,6 +67,8 @@ export interface ProjectFacts {
     handedInOn: string | null;
     rejectionReason: string | null;
   } | null;
+  /** The load the feasibility is sent with is not entered on the application. */
+  loadMissing: boolean;
   /** The newest check of an open step that was sent back or waits for its sign-off. */
   check: {
     state: 'submitted' | 'rejected';
@@ -94,7 +98,7 @@ export interface WaitingViewer {
   write: boolean;
   /** `projects.write` for the company. */
   writeCompany: boolean;
-  /** `documents.write` for the company, or for their own projects when this is one. */
+  /** `documents.write` for the company, or for their own customers when this is one. */
   filePapers: boolean;
   approve: boolean;
   signOff: boolean;
@@ -234,18 +238,30 @@ function firstMatch(facts: ProjectFacts, viewer: WaitingViewer, now: Date): Foun
   const papers = [...facts.missingPapers];
   const asked = facts.askedToday;
   const askWaits = asked !== null && (asked.outcome === null || asked.outcome === 'queued');
+  // The customer is asked for the customer's papers only; the others are ours to file.
+  const fromCustomer = papers.filter((key) => PAPER_GIVERS[key] === 'customer');
+  if (papers.length > 0 && fromCustomer.length === 0) {
+    return found('papers_missing', 'ours', viewer.write && viewer.filePapers && 'file_missing', {
+      papers,
+    });
+  }
   // One ask a step a day: an ask that did not go out leaves the papers ours, with no second ask.
   if (papers.length > 0 && !askWaits) {
     return found('papers_missing', 'ours', viewer.write && asked === null && 'ask', {
       papers,
+      fromCustomer,
       askOutcome: asked?.outcome ?? null,
     });
   }
   if (gate?.state === 'pending' && papers.length === 0) {
-    return found('approval_to_send', 'ours', viewer.write && 'send', gateFacts);
+    // The answer to the feasibility fixes the load its papers were sent with, so it goes first.
+    return facts.loadMissing
+      ? found('load_missing', 'ours', viewer.write && 'enter_load')
+      : found('approval_to_send', 'ours', viewer.write && 'send', gateFacts);
   }
   const kept = nextVisit(
-    facts.visits.filter((v) => v.state === 'proposed'),
+    // One kept for a step that is over asks nothing: nobody has to go for it.
+    facts.visits.filter((v) => v.state === 'proposed' && !v.stepOver),
     now,
   );
   if (kept !== undefined) {
@@ -296,7 +312,8 @@ function firstMatch(facts: ProjectFacts, viewer: WaitingViewer, now: Date): Foun
   if (papers.length > 0) {
     return found('customer_asked', 'others', false, {
       since: asked?.at.toISOString() ?? null,
-      papers,
+      papers: fromCustomer,
+      fromCustomer,
       askOutcome: asked?.outcome ?? null,
     });
   }
@@ -330,6 +347,7 @@ export function projectWaiting(
       gate: null,
       handedInOn: null,
       papers: [],
+      fromCustomer: [],
       askOutcome: null,
       toFile: 0,
       visit: null,
