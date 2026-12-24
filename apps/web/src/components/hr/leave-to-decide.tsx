@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { dayWithName } from '../../screens/calendar-days';
 import { leaveRequestHref } from '../../screens/leave';
-import { LeaveDays } from '../my-work/my-leave';
+import { LeaveDays } from './leave-days';
 import { ApproveLeave } from './leave-questions';
 
 /** The days of leave as one phrase: "Mon 21-12-2026 to Tue 22-12-2026". */

@@ -6,8 +6,8 @@ import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { istDate } from '../../screens/attendance';
-import { dayWithName } from '../../screens/calendar-days';
 import { formatDate } from '../../screens/format';
+import { LeaveDays } from '../hr/leave-days';
 import { TakeBackLeave } from './take-back';
 
 const STATE_TONE = {
@@ -119,17 +119,6 @@ async function AskedFor({ rows }: { rows: readonly LeaveRequestRowDto[] }) {
         : {})}
     />
   );
-}
-
-/** The days of leave, each with its weekday and never broken over two lines. */
-export async function LeaveDays({ from, to }: { from: string; to: string }) {
-  const t = await getTranslations('myWork.leave.asked');
-  const day = (value: string) => (
-    <time dateTime={value} className="whitespace-nowrap">
-      {dayWithName(value)}
-    </time>
-  );
-  return from === to ? day(from) : t.rich('spanDays', { a: () => day(from), b: () => day(to) });
 }
 
 /** What was answered and when, or why the leave ended early or was cancelled. */
