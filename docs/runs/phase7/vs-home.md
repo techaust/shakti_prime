@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | Part A's five roles are built and reported `done`; their journeys pass on an empty database; GitHub's run 51548976912 on `f4764f414` runs the full suites |
-| Next step | the review, what GitHub's run finds, and the Linux pictures the report names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | Part A's five roles are built and reported `done`; what GitHub's run 51548976912 found of this branch is mended, and no whole suite has run since |
+| Next step | a new run on GitHub, the review, and the Linux pictures the report names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -284,7 +284,18 @@ Opus 5.6 at high. Reads, counts and their tests only: no screen, no message, no 
 **Left for the screens:** the table of kinds with their sentences and addresses (`screens/home-waiting.ts`; the brief puts it in the early check, the lane's note leaves out everything of a screen), the actions that ask company by company, `/home?list=`, the frame with the cold caller's home, the copy, why a dispatch cannot leave (`readDispatchHolds`), the journeys and the pictures.
 
 ### 24-12-2026, seat 6: done
-**The full security suite has not run here on this branch.** The lead asked for `done` without it: GitHub's run 51548976912 on `f4764f414` runs it on an empty database, and had not finished when this was written. The commits after `f4764f414` change this file only.
+**GitHub's run 51548976912 on `f4764f414` is finished and red.** What it found that was this branch's is mended and pushed (`3df7f8b09`, `11ce940f1`); neither commit changes the app, only the seed of Home's day, one journey's word and a test's list. No whole suite has run since those two commits.
+
+| What failed on GitHub | Cause | Now |
+|---|---|---|
+| Domain suite, 1 of 3,543: `several-company-reads.test.ts` | the nine reads of Home's day were not in its list | listed as "always one company", which each is (`inEach`); 10 of 10 here |
+| `visits.spec`, its two tests, in every project | the seed's unreadable chat, made so for "a part that does not answer", broke the Messages page of every Executive of the company | the chat is unreadable to Home alone; passes here on desktop-dark and phone |
+| Picture `hr-shifts` | the seed's shift stood in the company's list of shifts | the shift and the leave type are archived; `hr.spec` passes here, the picture is not compared |
+| Pictures `procurement-vendors`, and on the phone `procurement-vendor-sheet-no-rates` | the seed's supplier answered that journey's search | it has another name; `procurement.spec` passes here, the pictures are not compared |
+| Pictures of Home, `chief-briefing-card`, `inventory-home-gm-view`, `notification-centre` | Home is new, and stands behind the notifications | for the prep, below |
+| `dispatch`, `dispatch-gates`, `expense-approval`, `orchestrator`, `returns`, `salary-sheet`, `stock-counts`, `schedule`, and the other pictures | they fail on `feat/vs-shell`'s own runs too, by name, and all pictures but `notification-centre` by nearly the same count of points | the line's |
+
+The db suite, the web suite, Lighthouse, the load harness, the build, the unit tests, lint and typecheck passed there. The pictures GitHub made could not be opened from this session (their host is not allowed), so the causes above were found by reading, and by repeating `visits.spec` here.
 
 Opus 5.6 at high. The seats before built the reads (above) and most of the screens (23 and 24-12-2026, `7f7fa922b` to `9c2bba84f`); this seat took the frame in, found why the journeys failed, held every figure against its list, looked at every screen beside the drawing and mended what follows. Skill loaded: `vercel-react-best-practices`.
 
@@ -347,7 +358,7 @@ No table, policy, definer, command or migration. **The branch stands on `feat/vs
 | | Caller | Converter | Team lead | GM | Executive | List |
 |---|---|---|---|---|---|---|
 | 1 to 6, 9 | yes | yes | yes | yes | yes | yes |
-| 7 weight | 183.3 of 185 kB; Lighthouse not run | same | same | same | same | same |
+| 7 weight | 183.3 of 185 kB; Lighthouse passed on GitHub | same | same | same | same | same |
 | 8 journey and pictures | yes; Linux pictures to make | same | same | same | same | same |
 | 10 critique | 9 | 9 | 8 | 9 | 9 | 9 |
 
@@ -361,7 +372,8 @@ What keeps each from 10: the **caller** and the **converter**, on the phone the 
 
 **For the prep, on Linux, each project on a fresh database**
 - New: `home.spec.ts` `home-caller`, `home-list`, `home-converter`, `home-lead`, `home-quiet`.
-- To make again: `targets.spec.ts` `home-team-lead`, `home-caller-with-target`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`, `home-general-manager`, `home-executive`; `chief-briefing.spec.ts` `chief-briefing-card`; `inventory-home.spec.ts` `inventory-home`, `inventory-home-section`, `inventory-home-gm-view`; `teams.spec.ts` `teams`, since the seed adds two teams in RCREF.
+- To make again: `targets.spec.ts` `home-team-lead`, `home-caller-with-target`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`, `home-general-manager`, `home-executive`; `chief-briefing.spec.ts` `chief-briefing-card`; `inventory-home.spec.ts` `inventory-home`, `inventory-home-section`, `inventory-home-gm-view`; `notifications.spec.ts` `notification-centre`; `teams.spec.ts` `teams`, since the seed adds two teams in RCREF.
+- Not to make again for this branch: `hr-shifts`, `procurement-vendors`, and on the phone `procurement-vendor-sheet-no-rates` (on the computer it fails on `feat/vs-shell` too). If one still differs, the seed is at fault.
 
 **Plans of the lines added after the early check**
 `home-explain.ts --plans`, 24-12-2026, the same rows as before with 40 late purchase orders, 30 requests for leave and 2,000 claims a company more; as `app_user`, one company, all from memory; every volume row taken away after.
@@ -390,7 +402,9 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 | `pnpm build`; `js-budget` | passed; `/home` 183.3 of 185 kB, `/leads` 189.8 of 194 kB, no limit raised |
 | `home.spec.ts` with `inventory-home.spec.ts`, pictures not compared | 40 of 40 in each of the three projects, on `3ff3913fe` |
 | `home`, `inventory-home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`: the build of `f4764f414`, an empty database seeded once, pictures not compared | 84 of 84 in each of desktop-light, desktop-dark and phone, the 26 of the sign-in set-up included; no retry |
-| `pnpm test:security` in full | **not run here on this branch**; GitHub's run 51548976912 decides |
+| `home`, `hr`, `inventory-home` on `3df7f8b09`; `home`, `visits`, `messages`, `procurement` on `11ce940f1`; the same database seeded again, pictures not compared | 45 of 45 on desktop-light and phone; 56 of 56 on desktop-dark and phone |
+| `web` and `@shakti/domain` typecheck, lint of the files changed, on those two commits | passed |
+| `pnpm test:security` in full | **not run here.** GitHub on `f4764f414`: db and web passed; domain 3,542 of 3,543, the one mended since |
 
 **The journeys that failed earlier in the day,** `chief-briefing`'s notice and `orchestrator`'s visit to approve, did so on a database that several runs had used. The code between that run and this one differs only by the line's field app and phone sign-in, so the used database is the cause: the visit's suggestion can be approved once, and the notice gives way to newer ones.
 
@@ -401,7 +415,7 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 - The leave screen shows at most 100 rows, so a longer list is cut there.
 
 **Not done**
-- The full security suite, here (above, under Checks), and Lighthouse.
+- The full security suite on the last two commits, and every journey together: the line's own failures hide what comes after them in the same test, so the next run on GitHub is to be read again.
 - A person of two companies was not held against the lists marked "one company only".
 - `check-doc-links.py` names one broken link, in `fu-label-files.md`, which came with the line.
 
