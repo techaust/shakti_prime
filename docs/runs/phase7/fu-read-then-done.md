@@ -714,4 +714,7 @@ None of these is refused now where it was right before; the suites of the sync, 
 - **Seen to fail:** with the check made to pass everything, all that rest on it failed (22, and the confirmation); the notices' with its condition taken out; the three with a turn of their own with the turn taken out. For that the helper's last press now goes by what was told and not by a page read anew.
 
 #### Checks
-CHECKS_HERE
+| Check | On | Result |
+|---|---|---|
+| `pnpm test:security`, on 54336, empty before | `8fce2ddc2` | db 3,970 passed; domain 3,702 passed; web WEB_HERE |
+REST_HERE
