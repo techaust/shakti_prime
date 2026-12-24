@@ -77,8 +77,6 @@ Sign-in, sign-out, the lock and the emptying of a phone (`auth/`; fu-phone-signo
 
 **A claim the office refused must be able to be put right.** When its first sending is refused (the person was taken off the job of a spend, a receipt is on another claim) and its page was left, My claims says "No claims yet", and To check offers only to take it off the list, which loses its spends and receipts. It belongs with this slice, which keeps what a person entered: the claim stays in My claims, "Not accepted" with the reason, opens with everything in it, can be changed and sent again, and is only ever given up by the person's own choice, with the question that says what goes. After a refused first sending no second refusal follows for the sending for approval. L3 (a spend added on the website before "theirs" goes for approval is shown first) and L5 in the same round.
 
-## Review
-
 ### 24-12-2026, seat 13: early check (lane 838)
 Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phone-keeps` (Postgres 54331; the full suite on 54334). `feat/vs-field-2` is taken in, with its fix round; `main` is not: the branch's tip has `main` in it since the prep, so I took it up to `49597bedd`.
 
@@ -117,3 +115,5 @@ They hold: each purpose with and without a record, a day before and after the li
 | One whole step of the pass (`app.unused_files_retire()`) | | 389 to 475 ms |
 | The refused files due | `Index Scan` on `files_unused_kept_idx` | 1.0 ms; the definer 45 ms |
 | 1,000 keys against the rows (`app.printed_keys_unnamed()`) | | 101 ms |
+
+## Review
