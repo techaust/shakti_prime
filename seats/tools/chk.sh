@@ -1,0 +1,2 @@
+# chk.sh <branch> <slug> <lane> [width] [lines]: the section of the run file whose heading names the lane, whole
+cd D:/shakti-wt/docs-push; git fetch -q 2>/dev/null; F=docs/runs/phase7/$2.md; git show origin/$1:$F > /tmp/push/cf.md; n=$(grep -nE "^#+ .*(lane )?$3" /tmp/push/cf.md | tail -1 | cut -d: -f1); [ -n "$n" ] || { echo "no heading names $3"; grep -n "^## \|^### " /tmp/push/cf.md | tail -8; exit; }; sed -n "$n,\$p" /tmp/push/cf.md | grep -v '^$' | cut -c1-${4:-560} | head -${5:-40}
