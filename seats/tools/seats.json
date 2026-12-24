@@ -1,15 +1,6 @@
 {
  "1": [
   {
-   "lane": 879,
-   "role": "review",
-   "branch": "feat/vs-prices",
-   "run_file": "docs/runs/phase7/vs-prices.md",
-   "done_when": "review: vs-prices check",
-   "note": "Excellent: exactly the faults that cost money. Opens when seat 9 has reported the fixes. The check of them, by the ways you found them, above all 1 to 4.",
-   "wait_for": "report: vs-prices fixes"
-  },
-  {
    "lane": 880,
    "role": "review",
    "branch": "feat/vs-sales",
@@ -19,23 +10,23 @@
    "wait_for": "report: vs-sales done"
   },
   {
-   "lane": 881,
+   "lane": 921,
+   "role": "fix",
+   "branch": "feat/vs-settings-people",
+   "run_file": "docs/runs/phase7/vs-settings-people.md",
+   "done_when": "report: vs-settings-people fixes",
+   "note": "Beside the homes of the work: start now. Another seat built it and is busy with something else; the review and the lead's ruling stand in the run file. Findings 1 to 3 first."
+  },
+  {
+   "lane": 952,
    "role": "build",
    "branch": "feat/vs-home-work",
    "run_file": "docs/runs/phase7/vs-home-work.md",
-   "done_when": "report: vs-home-work early check",
-   "note": "Until your two reviews open; then they come first. Home of the six roles whose work is stock, visits, money and people. The early check alone: the reads that are missing, with their tests by role and company and their plans at volume, and a table of every line of the six homes with the read it takes and the list it opens, whose number must be the same. Before you write a read, look whether the area has it: feat/vs-stock, feat/vs-buying, feat/vs-money, feat/vs-projects, feat/vs-visits, feat/vs-people, feat/vs-prices each brought their own, all approved; take in the ones you need, one after another. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. No screen yet."
+   "done_when": "report: vs-home-work done",
+   "note": "The early check is approved; the screens of the six homes are open. The lead's answers stand at the end of the report."
   }
  ],
  "2": [
-  {
-   "lane": 885,
-   "role": "review",
-   "branch": "feat/vs-returns",
-   "run_file": "docs/runs/phase7/vs-returns.md",
-   "done_when": "review: vs-returns done",
-   "note": "Beside the lost phone. Tier A in its two commands. By data: a claim ended with the product that came (another vendor's, one already used, one received before the claim, one since returned or scrapped, twice at once, a receipt taken back afterwards), a claim started on a product out of warranty, the leftovers' bin hidden from whoever counts it, by every read; every role and company. Then in the browser as each role that opens returns, leftovers and claims: beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, by keyboard, with no signal, with your own scores; every figure against the list it counts."
-  },
   {
    "lane": 887,
    "role": "build",
@@ -43,81 +34,170 @@
    "run_file": "docs/runs/phase7/fu-phone-empty.md",
    "done_when": "report: fu-phone-empty done",
    "note": "Continue: the lead's answers stand at the end of the report."
+  },
+  {
+   "lane": 904,
+   "role": "review",
+   "branch": "feat/vs-returns",
+   "run_file": "docs/runs/phase7/vs-returns.md",
+   "done_when": "review: vs-returns check",
+   "note": "Your fifteen findings by the ways you found them, the search over the lists, the product's place under the lock with two people at once, two roles in two companies, and the owner's 15 days. Then what the fixes brought with them. A fine review; the same eye again.",
+   "wait_for": "report: vs-returns fixes"
+  },
+  {
+   "lane": 930,
+   "role": "review",
+   "branch": "feat/vs-settings-work",
+   "run_file": "docs/runs/phase7/vs-settings-work.md",
+   "done_when": "review: vs-settings-work check",
+   "note": "Your fourteen findings by the ways you found them, two people on each of the five forms, the website's key once more, then what the fixes brought with them, and your scores. An excellent review.",
+   "wait_for": "report: vs-settings-work fixes"
+  },
+  {
+   "lane": 939,
+   "role": "review",
+   "branch": "feat/vs-projects",
+   "run_file": "docs/runs/phase7/vs-projects.md",
+   "done_when": "review: vs-projects check",
+   "note": "S1 to S17 by the ways you found them, D1 to D6 of seat 7 with two people at once, then what the fixes brought with them, and your scores. An excellent review.",
+   "wait_for": "report: vs-projects fixes"
+  },
+  {
+   "lane": 953,
+   "role": "review",
+   "branch": "feat/vs-home-work",
+   "run_file": "docs/runs/phase7/vs-home-work.md",
+   "done_when": "review: vs-home-work done",
+   "note": "Opens when the six homes are reported done. As a Store Manager at nine in the morning, an Inventory Manager, a Project Manager, a Field Engineer on a bad line, Accounts and HR, each on a busy, a quiet and a first day, of one company and two: is the first thing on the page the first thing to do; every number against its list, by a script of your own; what each may not see. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.",
+   "wait_for": "report: vs-home-work done"
+  },
+  {
+   "lane": 956,
+   "role": "build",
+   "branch": "fix/fu-told-whatsapp",
+   "run_file": "docs/runs/phase7/fu-told-whatsapp.md",
+   "done_when": "report: fu-told-whatsapp done",
+   "note": "Beside the lost phone. Small gaps, each the customer whom nobody tells. Tests first, each seen to fail."
   }
  ],
  "3": [
   {
-   "lane": 874,
-   "role": "build",
+   "lane": 906,
+   "role": "review",
+   "branch": "fix/fu-phone-empty",
+   "run_file": "docs/runs/phase7/fu-phone-empty.md",
+   "done_when": "review: fu-phone-empty done",
+   "note": "Beside the small ones, opens when it is reported done. As somebody whose phone is lost, one who stole it, an engineer whose phone comes back after a week, an Executive told of it: what the phone still holds and shows at each moment, what the office is told and when, a notice twice or never, a phone of another company.",
+   "wait_for": "report: fu-phone-empty done"
+  },
+  {
+   "lane": 926,
+   "role": "fix",
+   "branch": "feat/vs-money",
+   "run_file": "docs/runs/phase7/vs-money.md",
+   "done_when": "report: vs-money fixes",
+   "note": "Beside the small ones, and first when both need the machine. Its builder has two other pieces under way, so this round is yours: the brief, the report and the review whole, then findings 1 to 3 first: a sum paid, matched or shown that is not the one the person read. The reviews that wait for you come after it."
+  },
+  {
+   "lane": 935,
+   "role": "fix",
    "branch": "fix/fu-small-ones",
    "run_file": "docs/runs/phase7/fu-small-ones.md",
-   "done_when": "report: fu-small-ones done",
-   "note": "A thorough check: thank you, and your findings 1 and 2 are in here. Eight small ones; what waits for another branch goes last."
+   "done_when": "report: fu-small-ones last points",
+   "note": "Short, before or beside the money area's fixes: what waited for the joined customers is on main now."
   }
  ],
  "4": [
   {
-   "lane": 889,
-   "role": "build",
-   "branch": "fix/fu-joined-retention",
-   "run_file": "docs/runs/phase7/fu-joined-retention.md",
-   "done_when": "report: fu-joined-retention early check",
-   "note": "Beside the last fixes of cancelled leave: push those now, whatever their suites say, with what still runs. Then this: joined customers in the clean-up after 24 months. The owner said yes on the night of 23-12-2026 (the files a person sent on WhatsApp are asked separately: build it so that the choice is one named default, and take 'they go with the customer'). Take in origin/main (#483) and origin/fix/fu-erase-own, whose fixes seat 8 is making: take its pushes in; number migrations after the erasure's. Every mark (lead to confirm) stands as recommended. The early check as the brief has it, then stop."
-  },
-  {
-   "lane": 899,
+   "lane": 925,
    "role": "review",
    "branch": "feat/vs-leads",
    "run_file": "docs/runs/phase7/vs-leads.md",
-   "done_when": "review: vs-leads done",
-   "note": "Beside the joined customers. The area most people sit in all day. As a cold caller, a lead converter, a team lead of one and of two companies, a Store Manager and an Executive: fifty calls in a row by keyboard and by thumb, a call that rings meanwhile, an outcome taken back, no signal, a lead that somebody else takes, two tabs; is what stands on the screen what is stored, at every moment; who sees a number, a chat, a colleague's lead, in every answer the browser gets; consent, do-not-disturb and calling hours, by every way to a call. Then beside the approved drawing and the 10/10 checklist, screen by screen, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with your own scores."
+   "done_when": "review: vs-leads check",
+   "note": "Your fourteen findings by the ways you found them, fifty calls in a row again by keyboard and by thumb, then what the fixes brought with them, and your scores. An excellent review.",
+   "wait_for": "report: vs-leads fixes"
+  },
+  {
+   "lane": 948,
+   "role": "review",
+   "branch": "feat/vs-buying",
+   "run_file": "docs/runs/phase7/vs-buying.md",
+   "done_when": "review: vs-buying done",
+   "note": "Moved here from seat 3, which began the slice: start now. As an Inventory Manager who orders for four hubs, a Store Manager, Accounts, an Executive: an order sent and changed, received in parts, too much, too little, broken, a vendor's price that changed, a vendor archived; who may see a rate, in every answer, file and letter. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.",
+   "wait_for": null
+  },
+  {
+   "lane": 959,
+   "role": "fix",
+   "branch": "fix/fu-joined-retention",
+   "run_file": "docs/runs/phase7/fu-joined-retention.md",
+   "done_when": "report: fu-joined-retention fixes",
+   "note": "Beside the review of Buying. R1 first: a paper that came today does not count as contact, and the clean-up now takes papers. The lead's rulings stand at the end of the report."
   }
  ],
  "5": [
   {
-   "lane": 875,
-   "role": "build",
-   "branch": "feat/vs-settings-people",
-   "run_file": "docs/runs/phase7/vs-settings-people.md",
-   "done_when": "report: vs-settings-people done",
-   "note": "Continue: the lead's answers stand at the end of the report. Shifts, kinds of leave, holidays, offices and incentive rules, each as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form is the frame's FormPage and asks before unsaved work is lost. Change nothing under components/shell or components of the kit: what is missing you report. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+   "lane": 914,
+   "role": "fix",
+   "branch": "fix/fu-chance-tests",
+   "run_file": "docs/runs/phase7/fu-chance-tests.md",
+   "done_when": "report: fu-chance-tests done",
+   "note": "The settings of people are built with a careful hand, thank you; their review opens. Now what costs the whole line most: tests that fail by chance. The review of the money area stays yours and opens when it is reported done."
   },
   {
-   "lane": 876,
+   "lane": 927,
    "role": "review",
    "branch": "feat/vs-money",
    "run_file": "docs/runs/phase7/vs-money.md",
-   "done_when": "review: vs-money done",
-   "note": "Beside your screens, which come first for the machine. Opens when vs-money is reported done. Tier A in what it shows of money: every figure against the records by a script of your own, for each role; what Accounts, a team lead, a caller and a Store Manager see of payments, credit and claims, in every answer the browser gets; two people on one claim or one Tally record; nothing decided on a figure that has changed. Then in the browser beside the approved drawing and the 10/10 checklist, screen by screen, computer, 400 and 320 px, light and dark, by keyboard, with your own scores.",
-   "wait_for": "report: vs-money done"
+   "done_when": "review: vs-money check",
+   "note": "Your sixteen findings by the ways you found them, your 719 sums again, then every command of the area with something changed between the page and the press, the three searches by each role, and your scores. An outstanding review.",
+   "wait_for": "report: vs-money fixes"
+  },
+  {
+   "lane": 950,
+   "role": "build",
+   "branch": "feat/vs-assistants",
+   "run_file": "docs/runs/phase7/vs-assistants.md",
+   "done_when": "report: vs-assistants done",
+   "note": "Beside the tests that fail by chance: start now, it has waited long enough. The Agent Inbox, Ask, Talk to Shakti, Files and the Playbook. The early check is seat 14's and excellent; the lead's word at the end of the report opens the screens."
   }
  ],
  "6": [
   {
-   "lane": 847,
+   "lane": 900,
    "role": "build",
-   "branch": "feat/vs-home",
-   "run_file": "docs/runs/phase7/vs-home.md",
-   "done_when": "report: vs-home done",
-   "note": "Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. Home first of all: it is what the owner looks at first. The note it had: Home, the first area on the new frame, and the one the owner looks at first. Your reads are approved. Take in origin/feat/vs-shell (its report is in: menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main. Seat 18 mends its reviews' findings meanwhile (the form's header, the filters): take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. Now the screens, each role's Home as the approved drawing has it, on the computer and the phone, light and dark, with much, little and nothing on it, and with a part that does not answer. Every figure opens the list it counts, and the list shows the same number. Then the journeys, the pictures looked at one by one beside the drawing, your scores against the 10/10 checklist with what keeps each from 10. Push every ten minutes."
+   "branch": "feat/vs-people-hr",
+   "run_file": "docs/runs/phase7/vs-people-hr.md",
+   "done_when": "report: vs-people-hr done",
+   "note": "Home is well built, thank you; its review has opened. This is the last part of My people: Staff, Incentives and Salary sheets, on reads that stand already with their tests. Read vs-people.md beside the brief."
   },
   {
-   "lane": 890,
+   "lane": 907,
    "role": "review",
-   "branch": "fix/fu-leave-cancel",
-   "run_file": "docs/runs/phase7/fu-leave-cancel.md",
-   "done_when": "review: fu-leave-cancel last check",
-   "note": "Short: your N1, N2, N6 and N7 by the ways you found them. Verdict: may it merge."
+   "branch": "feat/vs-visits",
+   "run_file": "docs/runs/phase7/vs-visits.md",
+   "done_when": "review: vs-visits done",
+   "note": "Beside the last part of My people, opens when Visits is reported done. As a Project Manager who books forty visits a week, an engineer, a crew of three, a scheduler of two companies: a clash, leave under way, a visit moved twice, cancelled with the customer told or not, the same visit moved by two people, midnight and a holiday; is the board, the visit's page, the phone and the customer's message one truth. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.",
+   "wait_for": "report: vs-visits done"
+  },
+  {
+   "lane": 922,
+   "role": "fix",
+   "branch": "feat/vs-home",
+   "run_file": "docs/runs/phase7/vs-home.md",
+   "done_when": "report: vs-home fixes",
+   "note": "Beside Staff and pay, and before it when both need the machine: Home merges first. The review and the lead's rulings stand in the run file."
   }
  ],
  "7": [
   {
-   "lane": 813,
-   "role": "build",
-   "branch": "feat/vs-money",
-   "run_file": "docs/runs/phase7/vs-money.md",
-   "done_when": "report: vs-money done",
-   "note": "Beside the visits' early check. An area's screens: payments due, dealer credit, expense claims, Tally work. Its early check (seat 5) is approved, the lead's answers stand in the run file. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475). Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost (useLeaveGuard). Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+   "lane": 964,
+   "role": "review",
+   "branch": "feat/vs-kit-rows",
+   "run_file": "docs/runs/phase7/vs-kit-rows.md",
+   "done_when": "review: vs-kit-rows done",
+   "note": "Moved here from seat 15, whose account rests: start now, before everything else, since every area waits for it. The shared parts are reported done, and the menu is taken in. every page that uses a changed part, not only /design. Is anything lost that a card showed; the keyboard, a screen reader's words, twice the text, 320 px, a list of three hundred rows, one that is loading or empty. Findings the same hour, please.",
+   "wait_for": null
   },
   {
    "lane": 824,
@@ -126,6 +206,33 @@
    "run_file": "docs/runs/phase7/vs-visits.md",
    "done_when": "report: vs-visits done",
    "note": "Continue: the lead's answers stand at the end of the report. Beside vs-money where the machine allows, after it where not. Take in origin/feat/vs-shell and origin/main (#475); feat/vs-projects (seat 15) draws the projects' pages meanwhile: agree with its names, and take its pushes in. The screens: the visit schedule with its board, day and week, on the computer by mouse and by keyboard, on the phone without dragging; a drop asks before it moves; Papers and approvals; one visit; crews and time away. Each as the approved drawing has it, light and dark, with much, little and nothing on it, with no signal. The same rules as lane 813."
+  },
+  {
+   "lane": 917,
+   "role": "review",
+   "branch": "feat/vs-settings-systems",
+   "run_file": "docs/runs/phase7/vs-settings-systems.md",
+   "done_when": "review: vs-settings-systems done",
+   "note": "Beside the visits, opens when it is reported done. The settings an Executive opens when something does not work: does each page say plainly what is wrong, since when, whom it touches and what to do; a system that is off, slow, half connected; a key turned off; what is written down. No code, no secret, no inner name in any answer the browser gets. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.",
+   "wait_for": "report: vs-settings-systems done"
+  },
+  {
+   "lane": 951,
+   "role": "review",
+   "branch": "feat/vs-assistants",
+   "run_file": "docs/runs/phase7/vs-assistants.md",
+   "done_when": "review: vs-assistants done",
+   "note": "Opens when the assistants' screens are reported done. As a person who decides forty suggestions in a morning, one whose rights end at their own customers, an Executive, somebody who cannot hear and somebody who cannot see: does anything run before its ten seconds, twice, or after Undo; who sees what in Decided, in a file's text, in an answer of Ask; a customer's and a file's words as text alone; a talk refused by the browser, broken off, without signal. By data and rights first, then screen by screen beside the approved drawing and the 10/10 checklist, with your own scores.",
+   "wait_for": "report: vs-assistants done"
+  },
+  {
+   "lane": 960,
+   "role": "review",
+   "branch": "fix/fu-joined-retention",
+   "run_file": "docs/runs/phase7/fu-joined-retention.md",
+   "done_when": "review: fu-joined-retention check",
+   "note": "R1 to R6 by the ways you found them, the search of every column again, then what the fixes brought with them. The finest kind of review: it found what nobody had asked.",
+   "wait_for": "report: fu-joined-retention fixes"
   }
  ],
  "8": [
@@ -138,23 +245,15 @@
    "note": "Before the customers' early check. The erasure's second review is in (origin/review/fu-erase-own-2, take it in): H1 to H3, M1 to M8 and its low ones, each with a test seen to fail. The lead's answers: H1, a number two people have proves nothing by the chat's lead either: it is asked about, and the asker's copy hands over none of it. H2, the last question carries what it counted, and the command refuses when a choice has changed since, as Approve does elsewhere. H3, as proposed: an order under way keeps its buyer until it is closed. M1 to M7 as proposed; M3 names by kind what goes without being asked, with a way to look at it. M8, a case for each of the 17 faults that passed, those that protect the other person first. The first review comes beside this from seat 20: its findings belong to this lane too. fix/fu-leave-cancel adds three keys to app.privacy_export_records(): whoever merges second joins the two."
   },
   {
-   "lane": 898,
+   "lane": 954,
    "role": "build",
    "branch": "fix/fu-early-press",
    "run_file": "docs/runs/phase7/fu-early-press.md",
-   "done_when": "report: fu-early-press early check",
-   "note": "The leads area is a fine piece, and your second question is a true find: it is this slice. Beside the erasure's fixes, which come first for the machine. The early check: the trial of point 1 with what you saw, the rule chosen, the source test with its list; then go straight on to done."
+   "done_when": "report: fu-early-press done",
+   "note": "The early check is approved; the lead's word stands at the end of the report. Beside the erasure's round, which comes first for the machine."
   }
  ],
  "9": [
-  {
-   "lane": 878,
-   "role": "fix",
-   "branch": "feat/vs-prices",
-   "run_file": "docs/runs/phase7/vs-prices.md",
-   "done_when": "report: vs-prices fixes",
-   "note": "Beside the review of the stock area. Seat 1's review stands in the run file, 12 findings: a list typed down must never show as saved what the database does not hold. All of them, each with a test seen to fail. The lead's answers: 1 and 2, after a lost answer the row asks the database what stands there before it says anything, and one key goes with the last price sent. 3, what is being saved counts as unsaved everywhere. 4, a list that is no longer a draft stops being typed on, says who approved it and when, and a price on a list in use is changed by Set a price with its question alone. 6, every read of a price asks app.require_price_reader(). 7, a change names its version and the day it counts from; a draft's is no change yet. 8, a draft whose day has passed is left out and says so on its list. 5 and 9 to 12 as proposed. Then seat 1 checks."
-  },
   {
    "lane": 894,
    "role": "review",
@@ -163,6 +262,22 @@
    "done_when": "review: vs-stock check",
    "note": "A review that sets the measure: thank you. Opens when seat 10 has reported the fixes. The check of them by the ways you found them, picking first, and your scores again.",
    "wait_for": "report: vs-stock fixes"
+  },
+  {
+   "lane": 940,
+   "role": "build",
+   "branch": "fix/fu-read-then-done",
+   "run_file": "docs/runs/phase7/fu-read-then-done.md",
+   "done_when": "report: fu-read-then-done helper",
+   "note": "A superb list. The lead's answers stand at the end of the report: the helper first, short and soon, since six areas wait for it."
+  },
+  {
+   "lane": 961,
+   "role": "fix",
+   "branch": "feat/vs-prices",
+   "run_file": "docs/runs/phase7/vs-prices.md",
+   "done_when": "report: vs-prices last",
+   "note": "After the helper, which six areas wait for. The check found it good; the last mends and the wiring of what a person read. The lead's word stands at the end of the reports."
   }
  ],
  "10": [
@@ -184,41 +299,58 @@
    "wait_for": "report: vs-field-2 fixes"
   },
   {
-   "lane": 886,
-   "role": "build",
+   "lane": 903,
+   "role": "fix",
    "branch": "feat/vs-returns",
    "run_file": "docs/runs/phase7/vs-returns.md",
-   "done_when": "report: vs-returns reads gone",
-   "note": "A fine area, and thank you for the four finds. Short: the lead's answers stand at the end of the report (the reads with no screen go, the helpers shared). Then the check of the field app's second part when it opens."
+   "done_when": "report: vs-returns fixes",
+   "note": "Beside the stock area's fixes, whose files it stands on. The review stands in the run file, the lead's rulings at the end of the report. Finding 1 first: a product we no longer have ends a claim. With the owner's 15 days."
   }
  ],
  "11": [
   {
-   "lane": 863,
-   "role": "build",
-   "branch": "feat/vs-settings",
-   "run_file": "docs/runs/phase7/vs-settings.md",
-   "done_when": "report: vs-settings done",
-   "note": "Welcome back: your account had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to rescue/seat-11-<slug> and say so in this lane's first commit. Next: the companies, prices and people of the settings. Continue: the lead's answers stand at the end of the report. Take in origin/feat/vs-shell. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form is the frame's FormPage and asks before unsaved work is lost. Change nothing under components/shell or components of the kit: what is missing you report. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+   "lane": 924,
+   "role": "fix",
+   "branch": "feat/vs-leads",
+   "run_file": "docs/runs/phase7/vs-leads.md",
+   "done_when": "report: vs-leads fixes",
+   "note": "Beside the settings, and first when both need the machine. The area's builder has two other pieces under way, so this round is yours: read the brief, the report and the review whole before the first change. Finding 1 first: a result saved on customers nobody called."
   },
   {
-   "lane": 892,
-   "role": "review",
-   "branch": "fix/fu-visit-cancelled",
-   "run_file": "docs/runs/phase7/fu-visit-cancelled.md",
-   "done_when": "review: fu-visit-cancelled check",
-   "note": "Fine work: every one of them would have reached a customer. Opens when seat 16 has reported the fixes; the check of them, short.",
-   "wait_for": "report: fu-visit-cancelled fixes"
+   "lane": 941,
+   "role": "fix",
+   "branch": "feat/vs-print",
+   "run_file": "docs/runs/phase7/vs-print.md",
+   "done_when": "report: vs-print last three",
+   "note": "Beside the leads, short: findings A, B and C of seat 5's check, at the end of the run file. B is old and medium: a first print that ends late replaces a cancelled proforma's marked one, so the attach takes the version and refuses the older; the same for any other paper that has versions. C: the heading is 'Our UPI ID' when nothing is due. It merges right behind the menu, so today please."
   }
  ],
  "12": [
   {
-   "lane": 864,
+   "lane": 945,
+   "role": "review",
+   "branch": "feat/vs-settings",
+   "run_file": "docs/runs/phase7/vs-settings.md",
+   "done_when": "review: vs-settings check",
+   "note": "Your findings by the ways you found them, H1 through the engine on the day itself, then what the fixes brought with them, and your scores. An excellent review.",
+   "wait_for": "report: vs-settings fixes"
+  },
+  {
+   "lane": 955,
+   "role": "review",
+   "branch": "fix/fu-early-press",
+   "run_file": "docs/runs/phase7/fu-early-press.md",
+   "done_when": "review: fu-early-press done",
+   "note": "Opens when it is reported done. One small script stands in every staff page and holds presses: can it ever send something twice, send another form's press, send after the person went away or changed their mind, or hold a button for good; what does it do with a password, a code, a file, a search, two forms on a page, a form in a dialog; the page's policy and nonce; a slow phone, no signal, scripts blocked. Then the one way to open a question, and what every address and log holds afterwards.",
+   "wait_for": "report: fu-early-press done"
+  },
+  {
+   "lane": 962,
    "role": "build",
-   "branch": "feat/vs-settings-work",
-   "run_file": "docs/runs/phase7/vs-settings-work.md",
-   "done_when": "report: vs-settings-work done",
-   "note": "Welcome back: your account had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to rescue/seat-12-<slug> and say so in this lane's first commit. Next: the settings of the work. Continue: the lead's answers stand at the end of the report. Take in origin/feat/vs-shell. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form is the frame's FormPage and asks before unsaved work is lost. Change nothing under components/shell or components of the kit: what is missing you report. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+   "branch": "feat/production-only",
+   "run_file": "docs/runs/phase7/production-only.md",
+   "done_when": "report: production-only early check",
+   "note": "The shared parts are a gift to ten areas, thank you. Now the one tool that may empty the group's database, and everything that must stop it: start with the refusals and their tests. The lead's last word stands at the end of the report section; the owner's decisions of 24-12-2026 above it."
   }
  ],
  "13": [
@@ -255,80 +387,90 @@
    "run_file": "docs/runs/phase7/vs-shell-panels.md",
    "done_when": "report: vs-shell-panels done",
    "note": "Go straight on: read and approved, unless an answer of the lead stands at the end of the run file. The parts of the drawing next: search, notices, notification settings, Help, the person's page, not found and failed; computer and phone, light and dark, higher contrast, by keyboard, with no signal and a slow network, with much, little and nothing in each. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+  },
+  {
+   "lane": 909,
+   "role": "review",
+   "branch": "feat/vs-customers",
+   "run_file": "docs/runs/phase7/vs-customers.md",
+   "done_when": "review: vs-customers done",
+   "note": "Beside the frame's panels, opens when Customers is reported done. As a caller who looks a customer up with the phone at the ear, a Store Manager, a Team Lead, Accounts, of one company and two: a customer of two companies, two customers with one name, one merged, one erased, one who asked not to be called; who sees a number, a chat, a price, a colleague's customer, in every answer. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.",
+   "wait_for": "report: vs-customers done"
+  },
+  {
+   "lane": 929,
+   "role": "fix",
+   "branch": "feat/vs-settings-work",
+   "run_file": "docs/runs/phase7/vs-settings-work.md",
+   "done_when": "report: vs-settings-work fixes",
+   "note": "Beside the frame's panels. Its builder mends the shared parts now, so this round is yours: the report and the review whole, then finding 1 first."
   }
  ],
  "15": [
   {
-   "lane": 812,
-   "role": "build",
-   "branch": "feat/vs-projects",
-   "run_file": "docs/runs/phase7/vs-projects.md",
-   "done_when": "report: vs-projects done",
-   "note": "Excellent work on the stock lists: seat 9 reviews them. Next, an area's screens: projects, their steps, papers and approvals. Its early check (seat 2) is approved, the lead's answers stand in the run file. vs-visits (seat 7) draws the visit schedule. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475). Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost (useLeaveGuard). Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+   "lane": 916,
+   "role": "review",
+   "branch": "feat/vs-insight",
+   "run_file": "docs/runs/phase7/vs-insight.md",
+   "done_when": "review: vs-insight done",
+   "note": "Opens when Reports is reported done. As an Executive before a meeting, a General Manager, Accounts, a Team Lead: is each figure the one the page it leads to shows, for the same days and companies; what a person may not see, by its absence too; a month not closed, a company with nothing, midnight. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.",
+   "wait_for": "report: vs-insight done"
   },
   {
-   "lane": 853,
+   "lane": 938,
    "role": "fix",
-   "branch": "feat/vs-print",
-   "run_file": "docs/runs/phase7/vs-print.md",
-   "done_when": "report: vs-print fixes",
-   "note": "Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. Before the projects where both need the machine, since it is short. The note it had: Beside Home. Seat 9's review stands in the run file: all six, each with its test seen to fail, and the lead's answers to the five questions (the day on a cancelled challan and purchase order). 1, every page of a cancelled paper says so. 2, a dispatch cancelled after its challan was printed gets a second, marked challan: the worker prints it once the cancel is written, both files are kept, and Open challan opens the marked one, saying that an earlier one was printed; the definer lets the second in for a cancelled dispatch alone, once. 3, a payment that waits for the loan says so and names no amount to pay now. 4, one line: the rest is not asked for. 5 and 6 as proposed. Then origin/main (#475) and the migrations after the last of origin/fix/fu-stock-lists (0460), and with e2e:snap in the Linux image on a fresh database the pictures your report lists, in the projects they stand in, each opened."
+   "branch": "feat/vs-projects",
+   "run_file": "docs/runs/phase7/vs-projects.md",
+   "done_when": "report: vs-projects fixes",
+   "note": "Beside the review of the leads. Your own area, with two reviews in hand and the lead's rulings at the end of the reports. S1 and S2 first."
+  },
+  {
+   "lane": 957,
+   "role": "review",
+   "branch": "feat/vs-buying",
+   "run_file": "docs/runs/phase7/vs-buying.md",
+   "done_when": "review: vs-buying data and rights done",
+   "note": "Beside the fixes of Projects: start now. The second review of a Tier A slice, by data and not by eye: seat 4 looks at the screens, so write under a heading of your own. Who gets a rate, a value or a margin, in every read, file, letter and trail, by each of the eleven roles, of one company, another and both; orders received in parts, too much, too little, taken back, by two people at once; stock and value against the receipts, by your own sums; vendors shared by the companies, archived, brought in, undone; an import between its check and its adding, with somebody else adding the same; the definers and the two migrations. Then the plans, once."
   }
  ],
  "16": [
   {
-   "lane": 891,
-   "role": "fix",
-   "branch": "fix/fu-visit-cancelled",
-   "run_file": "docs/runs/phase7/fu-visit-cancelled.md",
-   "done_when": "report: fu-visit-cancelled fixes",
-   "note": "First in line. Seat 11's review stands in the run file: M1 to M4 and L1 to L7, each with a test seen to fail. The lead's answers: M1, the message names the day the customer was told; when a move was not told yet, neither the move nor its new day is spoken of. M2, nothing is sent once the time the customer was told has passed: the office gets the notice to call. M3, a chat of a number out of use is no chat: the question says so before the press. M4, a refusal at once tells the office as a later one does. L2, the thread of the booking. L3, the project's people when whoever cancelled may get no notice. L4, no notice for an erased customer. L5 stays. Then origin/main (#483 and after), migrations after the last of origin/fix/fu-missing-papers (0465)."
-  },
-  {
-   "lane": 869,
+   "lane": 943,
    "role": "build",
    "branch": "fix/fu-lead-asker",
    "run_file": "docs/runs/phase7/fu-lead-asker.md",
-   "done_when": "report: fu-lead-asker early check",
-   "note": "Briefed and confirmed: a lead names the person who asked. Take in origin/fix/fu-erase-own (its fixes come from seat 8 meanwhile: take its pushes in) and origin/fix/fu-stock-lists (the line with the teams); number migrations after the erasure's. The early check as the brief has it, then stop."
+   "done_when": "report: fu-lead-asker done",
+   "note": "The early check is approved; the lead's word stands at the end of the report. Go on to done."
+  },
+  {
+   "lane": 944,
+   "role": "fix",
+   "branch": "feat/vs-settings",
+   "run_file": "docs/runs/phase7/vs-settings.md",
+   "done_when": "report: vs-settings fixes",
+   "note": "The cancelled visit is mended with great care, thank you. This beside the person who asked, and first when both need the machine. Its builder has two other pieces under way: the brief, the report and the review whole, then H1 first: the last day of a GST rate is taxed at another."
   }
  ],
  "17": [
   {
-   "lane": 897,
-   "role": "fix",
-   "branch": "fix/fu-missing-papers",
-   "run_file": "docs/runs/phase7/fu-calls-lists.md",
-   "done_when": "report: fu-calls-lists on the line",
-   "note": "First in line, short: this branch is pull request 485 (files brought in, the missing papers, the aged suites, on today's main), and GitHub's domain suite fails twice, both from files brought in, which you checked. 1, customer-merge-coverage.test.ts: two new ids with no foreign key are not decided in KEYLESS_IDS (say for each whether it can name a customer; if it can, a join must carry it). 2, lead-guard.test.ts, 'two jobs whose rows share new numbers in opposite orders both commit at once': since a batch looks its rows up again, one job comes back with rows held back. Decide by reading which is right for a person, and change the test only if the new behaviour is what the brief asks; say so. Then the domain suite whole on a fresh database, and push once."
-  },
-  {
-   "lane": 831,
-   "role": "build",
-   "branch": "feat/vs-buying",
-   "run_file": "docs/runs/phase7/vs-buying.md",
-   "done_when": "report: vs-buying done",
-   "note": "Continue: the lead's answers stand at the end of the report. After the stock area's screens where both need the machine. Take in origin/feat/vs-shell, whose fixes are done, and origin/main (#475), and change nothing under components/shell or components of the kit: what is missing you report. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost; a failure's sentence comes from useSayError() and useErrorWords() once #480 is on main. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
-  },
-  {
-   "lane": 877,
+   "lane": 923,
    "role": "review",
    "branch": "feat/vs-home",
    "run_file": "docs/runs/phase7/vs-home.md",
-   "done_when": "review: vs-home done",
-   "note": "Beside the buying screens. Opens when Home is reported done. The page the owner looks at first, and every person every morning. As each of the eleven roles, with one company and four, on a busy day, a quiet one and the first day of all: does it say what to do now, in the order that matters to that person; does every figure open a list that shows the same number, checked by a script of your own; is anything told that the role must not know; what stands there when a part does not answer. Then beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with your own scores; and its speed with the volume of the spike.",
-   "wait_for": "report: vs-home done"
+   "done_when": "review: vs-home check",
+   "note": "Your nineteen findings by the ways you found them, your script of figures against lists run again, a person with two roles in two companies, the team lead's first screen on a phone at the brief's volume. Then what the fixes brought with them, and your scores. A very fine review.",
+   "wait_for": "report: vs-home fixes"
+  },
+  {
+   "lane": 933,
+   "role": "fix",
+   "branch": "feat/vs-people",
+   "run_file": "docs/runs/phase7/vs-people.md",
+   "done_when": "report: vs-people fixes",
+   "note": "Beside the buying area. Its builder has two other pieces under way, so this round is yours: the report and the review whole, then finding 1 first: a person on leave is told they have not checked in."
   }
  ],
  "18": [
-  {
-   "lane": 896,
-   "role": "prep",
-   "branch": "feat/vs-shell",
-   "run_file": "docs/runs/phase7/vs-shell.md",
-   "done_when": "report: vs-shell pictures",
-   "note": "First in line, short: the lead's last note in the run file, 13 pictures and two that do not stand still. Push once, when all are looked at."
-  },
   {
    "lane": 856,
    "role": "build",
@@ -356,30 +498,40 @@
    "note": "Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. The note it had: The second area, beside the first where the machine allows, after it where not: reports and Ask. Its early check (seat 12) is approved, the lead's answers stand in the run file. The same frame, the same rules as lane 804."
   },
   {
-   "lane": 858,
+   "lane": 902,
    "role": "build",
    "branch": "fix/fu-two-tabs",
    "run_file": "docs/runs/phase7/fu-two-tabs.md",
-   "done_when": "report: fu-two-tabs early check",
-   "note": "Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. feat/vs-shell may be taken in now. The note it had: Both your reviews were first rate, and this comes out of them. The early check: the table of point 1, each write tried on real Postgres, and points 4 and 5 done. Then go straight on as far as it needs nothing of the frame; the lead says when feat/vs-shell may be taken in."
+   "done_when": "report: fu-two-tabs done",
+   "note": "After the reports, beside the review: the early check is approved and the lead's answers stand at the end of the report. Now the frame's part, with two finds of yours taken in."
+  },
+  {
+   "lane": 934,
+   "role": "review",
+   "branch": "feat/vs-people",
+   "run_file": "docs/runs/phase7/vs-people.md",
+   "done_when": "review: vs-people check",
+   "note": "Your fifteen findings by the ways you found them, the day of somebody with two companies, on leave in one and at work in the other, the numbers of the Overview against the team's day, Home and the staff list; then what the fixes brought with them, and your scores. A very good review.",
+   "wait_for": "report: vs-people fixes"
   }
  ],
  "20": [
   {
-   "lane": 846,
+   "lane": 920,
    "role": "build",
-   "branch": "feat/vs-people",
-   "run_file": "docs/runs/phase7/vs-people.md",
-   "done_when": "report: vs-people done",
-   "note": "Continue, after the review of the team figures: the lead's answers stand at the end of the report. Take in origin/feat/vs-shell (its line with the teams and the error sentences comes with it) and vs-money's newest state. The screens: my work (leave, attendance, my figures), attendance, leave to decide, staff and one person, incentives, salary sheets, each as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost. Change nothing under components/shell or components of the kit: what is missing you report. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+   "branch": "fix/fu-person-leaves",
+   "run_file": "docs/runs/phase7/fu-person-leaves.md",
+   "done_when": "report: fu-person-leaves early check",
+   "note": "Your own find of part 2, and a good one. Beside the review of the erasure. The early check: the commands, the notice and the count of Executives with their tests, before any screen."
   },
   {
-   "lane": 852,
+   "lane": 949,
    "role": "review",
    "branch": "fix/fu-erase-own",
    "run_file": "docs/runs/phase7/fu-erase-own.md",
-   "done_when": "review: fu-erase-own first review done",
-   "note": "Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. fu-erase-own is reported done; seat 15's review is on review/fu-erase-own-2, do not read it. The note it had: The papers are with seat 9: thank you. Opens when fu-erase-own is reported done; until then Home has the whole machine. Tier A, the first of two; do not read the other's. By data: a customer that three people share, leads made before and after a join, papers, chats, calls, notes, products, claims and payments: after an erasure of one of them, is anything of that person left that a role, an agent, an export, a search or an older join's undo can reach; is anything of the other two gone or changed; is each record that could not be told apart asked about, once, and answered by a person who may. The same person asking twice, asked for in another company, an order under way, a request closed meanwhile, two handlers at once. The definers against null, an agent, another company. What the asker is told equals what was done."
+   "done_when": "review: fu-erase-own check",
+   "note": "Your findings by the ways you found them, the whole database before and after once more, and what was written while an order was waited for. Then the words of the case and of the answer against what the database holds. A review one can build on.",
+   "wait_for": "report: fu-erase-own fixes"
   }
  ]
 }

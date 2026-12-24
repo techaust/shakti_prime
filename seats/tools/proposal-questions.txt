@@ -110,3 +110,9 @@ LABEL later: vs-returns (js-budget: one new line).
 OWNER 24-12 14:40: O1 decided: one production, ONE database, no second project; test there, then clean out all made-up data (in place: whole database rebuilt once, guarded by the mark). Others O2-O12 still open.
 
 OWNER 24-12 14:50: ALL AS ADVISED (1-4, 6-12). Rows written.
+
+TO ASK (24-12 15:50): when HR marks a person as left, should their sign-in close by itself on the day after the last day (advice: yes), or only tell the Executives? Slice fu-person-leaves builds both; default tell.
+
+FOLLOW-UP: payment reminders and document requests choose a chat of their own and can pick one on a number out of use (fu-visit-cancelled report). -> fu-told-whatsapp
+
+FOLLOW-UP fu-visit-cancelled N1-N5 (low): booked again for its own time then cancelled again is silent; two chats of one customer; number out of use while waiting; the day judged once; another visit at the same time.  -> given to fu-told-whatsapp (seat 2)

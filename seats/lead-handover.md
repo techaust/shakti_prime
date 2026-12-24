@@ -233,3 +233,15 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **The owner decided twelve questions on 24-12-2026** (DECISIONS on `docs/status-23-12`): one production with one database, cleaned out once before the start.
 - **Still to write at the day's end** (`end-session`, on `docs/status-23-12`): CHANGELOG for #478, #480, #481, #483, #479 and what merges after; STATUS; the run files' list; `CLAUDE.md` line "the trial first", accounts line 50, the design's §5.
 - **Labels to ask for next:** the menu; later vs-prices, vs-returns, vs-leads (`js-budget`, and one name in `ci.yml`'s `LOAD_PATHS`).
+
+## 24-12-2026, 19:22: the menu is on main
+**Start again:** `bash seats/tools/restore.sh`; under Monitor `python -u seats/watch.py` and `bash /tmp/push/queue.sh <pull requests>`; **`bash /tmp/push/health.sh` every half hour**: it shows each account's five sessions, since an account at its usage limit stops all five at once (seats 11 to 15 stood still 18:30 to 19:17; the owner types "continue"). Next free lane: **965**.
+- **On `main` today:** #475, #478, #480 (with #476), #481, #483, #479, #482, #485 (with #484, #477), #486, #487 (the menu). Last migration 0471. CHANGELOG on `docs/status-23-12` holds them up to #486.
+- **#488** (the cancelled visit 0472 and 0473, camera and microphone): its last round, no label; pictures all in.
+- **Next, stacked in this order:** `feat/vs-kit-rows` (the shared phone rows; pictures in, blanks for `design-rows`; GitHub's second round 51597767417, fetched by `round.sh`; review by seat 7, lane 964), `feat/vs-print` (seat 11's last three, lane 941), `fix/fu-small-ones` (seat 3's last points, lane 935), then `feat/vs-prices` (seat 9's last mends, label), Home, and the areas as their checks pass.
+- **`fix/fu-read-then-done`** (seat 9): the helper first, six areas wait for it; 75 commands.
+- **To open as soon as `fix/fu-joined-retention` reports its fixes:** `fix/fu-erase-assistants` (briefed, answered, two reviews), on that branch; it takes R5 of seat 7's review.
+- **Pictures:** `pics.sh <branch>` tells pictures from real failures and fetches them; `putpics.py <run>` puts them in; `newpics.py <logs>` makes blanks for new ones; `sheet.py`, `sheet2.py` lay old beside new; `covers.py origin/main` finds covers whose width follows the text. A journey notes every changed picture since #486. CI runs without a pull request by `gh workflow run ci.yml --ref <branch>`.
+- **After every join:** `after.sh <base>`; numbers with `renum.py` BEFORE `pnpm db:docs`; `json3.py` joins `en.json` by key; `keys.py` compares two catalogues.
+- **Waiting on the owner:** whether a leaver's sign-in closes by itself (advice: yes; default tells the Executives); a security auditor for about 19 January, or a brief to send. **For the client:** calling teams and leaders; unpaid leave; their files; testers per role from about 6 January.
+- **Told the owner:** building done about 2 January (tight); the site online with made-up data 5 to 6 January; real use in the first half of February, at best about 1 February.
