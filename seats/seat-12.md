@@ -1,6 +1,6 @@
 seat: 12
 max_agents: 2
-updated: 24-12-2026 14:25 UTC
+updated: 24-12-2026 15:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 945
@@ -19,14 +19,6 @@ wait_for: report: fu-early-press done
 done_when: review: fu-early-press done
 note: Opens when it is reported done. One small script stands in every staff page and holds presses: can it ever send something twice, send another form's press, send after the person went away or changed their mind, or hold a button for good; what does it do with a password, a code, a file, a search, two forms on a page, a form in a dialog; the page's policy and nonce; a slow phone, no signal, scripts blocked. Then the one way to open a question, and what every address and log holds afterwards.
 
-lane: 962
-role: build
-branch: feat/production-only
-run_file: docs/runs/phase7/production-only.md
-wait_for: none
-done_when: report: production-only early check
-note: The shared parts are a gift to ten areas, thank you. Now the one tool that may empty the group's database, and everything that must stop it: start with the refusals and their tests. The lead's last word stands at the end of the report section; the owner's decisions of 24-12-2026 above it.
-
 lane: 969
 role: build
 branch: fix/fu-field-server
@@ -34,3 +26,11 @@ run_file: docs/runs/phase7/fu-field-server.md
 wait_for: none
 done_when: report: fu-field-server done
 note: Beside the clean start. Four times the phone sends the truth and the office refuses it. Small, exact, tests first.
+
+lane: 991
+role: build
+branch: feat/production-only
+run_file: docs/runs/phase7/production-only.md
+wait_for: none
+done_when: report: production-only part one
+note: Go on with the next stage; the lead's four answers stand at the end of the reports (a look-only run is new). What empties is written last, after seat 18's findings are in.

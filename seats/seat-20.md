@@ -1,6 +1,6 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 15:25 UTC
+updated: 24-12-2026 15:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 949
@@ -24,5 +24,5 @@ role: review
 branch: feat/vs-sales
 run_file: docs/runs/phase7/vs-sales.md
 wait_for: none
-done_when: review: vs-sales data
+done_when: review: vs-sales data verdict
 note: The second look at sales, for the data alone, beside seat 1 which has the screens: who sees which order, price, total and credit figure, role by role and company by company, on Postgres; the Inventory Manager's views through the dispatcher's definers with no total anywhere, in an answer, a count, an export or a history; what the two migrations redefine against main's latest; and two people acting on one order or quote in the same moment. Findings ranked, under Review.
