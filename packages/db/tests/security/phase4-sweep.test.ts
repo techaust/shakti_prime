@@ -757,8 +757,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
     of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
     people: true,
-    voice:
-      'it asks for the two grants alone, as docs/05-database.md §4.1 gives it; no voice route undoes an import',
     control: { by: 'owner:executive' },
     args: () => ({
       1: uuid(SWEEP_RECORDS.vendorsImport),

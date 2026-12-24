@@ -22,7 +22,14 @@ export function AddMessages({
 }) {
   const parent = useMessages();
   const locale = useLocale();
-  const merged = useMemo(() => ({ ...parent, ...messages }), [parent, messages]);
+  const merged = useMemo(() => {
+    const all: AbstractIntlMessages = { ...parent, ...messages };
+    // A page's own error sentences join the short set above them (`PageErrorSentences`).
+    if (typeof parent.errors === 'object' && typeof messages.errors === 'object') {
+      all.errors = { ...parent.errors, ...messages.errors };
+    }
+    return all;
+  }, [parent, messages]);
   return (
     <NextIntlClientProvider locale={locale} messages={merged}>
       {children}

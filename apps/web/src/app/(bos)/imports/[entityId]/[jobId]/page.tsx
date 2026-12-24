@@ -21,6 +21,7 @@ import { addedScreen } from '../../../../../screens/import-added';
 import { initialRowView, rowFilterOf, screenKind } from '../../../../../screens/import-wizard';
 import { pipelinesFor } from '../../../../../screens/lead-form';
 import { firstFailure } from '../../../../../screens/result';
+import { PageErrorSentences } from '../../../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -90,24 +91,25 @@ export default async function ImportJobPage({ params }: { params: Promise<Params
   return (
     <Page title={t('job.title', { file: job.file.name })} actions={back} width="detail">
       {templates.ok && top.ok && options.ok && rows.ok && reconciliation.ok ? (
-        <JobScreen
-          // A fresh page for each change of the job, so every step starts from what was read.
-          key={`${job.state}-${job.updatedAt}`}
-          job={job}
-          company={companyNames(access)[job.entityId] ?? ''}
-          templates={templates.data}
-          topRow={top.data.rows[0]?.raw ?? {}}
-          pipelines={pipelinesFor(options.data.pipelines, job.entityId).map((p) => ({
-            key: p.key,
-            name: p.name,
-          }))}
-          sources={options.data.sources}
-          initialRows={rows.data}
-          initialView={view}
-          batchSize={IMPORT_LIMITS.batchSize}
-          reconciliation={reconciliation.data}
-          seeAdded={addedScreen(screenKind(job.kind), job.entityId, can)}
-        />
+        <PageErrorSentences keys={job.validRows === job.committedRows ? ['import_nothing_to_commit'] : []}>
+          <JobScreen
+            key={job.id}
+            job={job}
+            company={companyNames(access)[job.entityId] ?? ''}
+            templates={templates.data}
+            topRow={top.data.rows[0]?.raw ?? {}}
+            pipelines={pipelinesFor(options.data.pipelines, job.entityId).map((p) => ({
+              key: p.key,
+              name: p.name,
+            }))}
+            sources={options.data.sources}
+            initialRows={rows.data}
+            initialView={view}
+            batchSize={IMPORT_LIMITS.batchSize}
+            reconciliation={reconciliation.data}
+            seeAdded={addedScreen(screenKind(job.kind), job.entityId, can)}
+          />
+        </PageErrorSentences>
       ) : (
         <FailureMessage failure={firstFailure(templates, top, options, rows, reconciliation)} />
       )}

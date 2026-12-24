@@ -13,13 +13,15 @@ import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
-import { inLetters } from './tag';
+import { inLetters, testTag } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
+export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';
 // J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
 export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';
 export type { DcrDispatchFixture, DcrDispatchSpec, DcrModuleSpec } from './dcr-fixture';
@@ -231,11 +233,15 @@ export function principalFor(
   };
 }
 
-/** A team row for team-scope tests, written with the migrator connection. */
+/**
+ * A team row for team-scope tests, written with the migrator connection. A tag follows the name,
+ * since two live teams of a company never share one and a local database keeps the last run's.
+ */
 export async function createTestTeam(entityId: number | null, name = 'team'): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${name})`,
+    (m) =>
+      m`insert into teams (id, entity_id, name) values (${id}, ${entityId}, ${`${name} ${testTag(8)}`})`,
   );
   return id;
 }

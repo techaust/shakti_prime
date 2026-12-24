@@ -17,9 +17,15 @@ const FIELDS = ['version', 'url', 'sha256', 'signature'] as const;
  * connector versions published, newest first, and the form an Executive publishes a new one with,
  * from the four values on its GitHub release page, its Publish button under the fields. Each
  * office computer installs it within a day, and only when its signature checks out against the key
- * the connector was built with.
+ * the connector was built with. While only some companies are shown the versions are read only,
+ * and the note at the top of the page says why.
  */
-export function TallyReleases() {
+export function TallyReleases({
+  canPublish,
+}: {
+  /** Whether the request is for every company, which a version serves (ADR 0016). */
+  canPublish: boolean;
+}) {
   const t = useTranslations('tallyReleases');
   const id = useId();
   const { load, failure } = useQuery<TallyReleaseDto[]>();
@@ -97,39 +103,41 @@ export function TallyReleases() {
           ))}
         </ul>
       )}
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3">
-        <h3 className="text-h3">{t('newHeading')}</h3>
-        <p className="text-text-muted text-sm">{t('newIntro')}</p>
-        <Field
-          id={`${id}-version`}
-          label={t('versionLabel')}
-          helper={t('versionHelper')}
-          error={failures.fieldError('version')}
-        >
-          <Input name="version" required maxLength={20} autoComplete="off" inputMode="decimal" />
-        </Field>
-        <Field id={`${id}-url`} label={t('url')} error={failures.fieldError('url')}>
-          <Input name="url" type="url" required maxLength={300} autoComplete="off" />
-        </Field>
-        <Field id={`${id}-sha256`} label={t('sha256')} error={failures.fieldError('sha256')}>
-          <Input name="sha256" required maxLength={64} autoComplete="off" spellCheck={false} />
-        </Field>
-        <Field
-          id={`${id}-signature`}
-          label={t('signature')}
-          helper={t('signatureHelper')}
-          error={failures.fieldError('signature')}
-        >
-          <Input name="signature" required maxLength={88} autoComplete="off" spellCheck={false} />
-        </Field>
-        {/* The whole form's action, in its own row under the fields (design system §6). */}
-        <div>
-          <Button type="submit" pending={publish.pending}>
-            {t('publish')}
-          </Button>
-        </div>
-        <FailureMessage failure={failures.formFailure} />
-      </form>
+      {canPublish ? (
+        <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+          <h3 className="text-h3">{t('newHeading')}</h3>
+          <p className="text-text-muted text-sm">{t('newIntro')}</p>
+          <Field
+            id={`${id}-version`}
+            label={t('versionLabel')}
+            helper={t('versionHelper')}
+            error={failures.fieldError('version')}
+          >
+            <Input name="version" required maxLength={20} autoComplete="off" inputMode="decimal" />
+          </Field>
+          <Field id={`${id}-url`} label={t('url')} error={failures.fieldError('url')}>
+            <Input name="url" type="url" required maxLength={300} autoComplete="off" />
+          </Field>
+          <Field id={`${id}-sha256`} label={t('sha256')} error={failures.fieldError('sha256')}>
+            <Input name="sha256" required maxLength={64} autoComplete="off" spellCheck={false} />
+          </Field>
+          <Field
+            id={`${id}-signature`}
+            label={t('signature')}
+            helper={t('signatureHelper')}
+            error={failures.fieldError('signature')}
+          >
+            <Input name="signature" required maxLength={88} autoComplete="off" spellCheck={false} />
+          </Field>
+          {/* The whole form's action, in its own row under the fields (design system §6). */}
+          <div>
+            <Button type="submit" pending={publish.pending}>
+              {t('publish')}
+            </Button>
+          </div>
+          <FailureMessage failure={failures.formFailure} />
+        </form>
+      ) : null}
     </section>
   );
 }
