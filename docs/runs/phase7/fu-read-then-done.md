@@ -624,3 +624,7 @@ The 15 more, all caught: in the hook, a second refusal not taken; in the kit, th
 
 #### Run, and not run
 Green, each through the lock: the helper, the runner and the redaction (135), `tests/commands/as-read.test.ts` on a fresh database (15). The hook, `use-command` and `result` (27), the kit's choices (27) and the contract (9). **Not run:** the `/design` journeys and any other (nobody to sign in with), the pictures, the build, lint, typecheck, and the whole `pnpm test:security`, which is GitHub's; no finding hangs on them.
+
+### 24-12-2026, the lead: the six points of the last look, mended
+
+N1 in the recipe (a question, as a form, keeps the facts it was opened with). N2 in `use-as-read.ts`: what the notice could show at the refusal is kept with it. N3 in `checkedInput()`: facts of another form answer `conflict`, with the sentence that asks to refresh. N4, N5 and N6 in AGENTS §5 and DATABASE. Both code changes have a test seen to fail on the code before. The gallery's button wraps at 320 px with large text.

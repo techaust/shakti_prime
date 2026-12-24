@@ -868,6 +868,18 @@ describe('a command that is sent what its page showed (AGENTS.md §5)', () => {
     await expect(run(pay(true), { seen: { qty: '10.0' } })).resolves.toEqual({ value: 'paid' });
   });
 
+  it('asks to refresh where the facts have another form, and names the box where one is wrong', async () => {
+    for (const seen of [{}, { qty: 10 }]) {
+      await expect(run(pay(true), { seen })).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'conflict' },
+      });
+    }
+    await expect(run(pay(true), { seen: {}, note: 'x' })).rejects.toMatchObject({
+      code: 'validation_failed',
+    });
+  });
+
   it('asks nothing of a press that sent none', async () => {
     for (const input of [{}, { seen: null }]) {
       await expect(run(pay(false), input)).resolves.toEqual({ value: 'paid' });

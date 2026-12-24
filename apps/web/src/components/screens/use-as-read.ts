@@ -27,6 +27,8 @@ interface Told<F> {
   /** What the person had read before it, and what they have read with it. */
   was: F;
   seen: F;
+  /** The facts it could show then, whose values now are in `seen`; the others are only named. */
+  shown: readonly string[];
   asRead: AsReadChange;
 }
 
@@ -76,12 +78,12 @@ export function useAsRead<F extends object>(
     const shown = asRead.changed.filter((name) => wordsOf(name)?.show !== undefined);
     // The command read these through the page's own DTO, so they are of the page's own types.
     const now = Object.fromEntries(shown.map((name) => [name, asRead.now[name]])) as Partial<F>;
-    last = { attempt, page: pageNow, was, seen: { ...was, ...now }, asRead };
+    last = { attempt, page: pageNow, was, seen: { ...was, ...now }, shown, asRead };
     setTold(last);
   }
   const standing = last?.page === pageNow ? last : undefined;
 
-  function notice({ attempt, was, seen, asRead }: Told<F>): ChangedFactsProps {
+  function notice({ attempt, was, seen, shown, asRead }: Told<F>): ChangedFactsProps {
     const { by, at, changed } = asRead;
     const who = by === null ? undefined : by.kind === 'person' ? by.name : t(by.kind);
     const when = at === null ? undefined : formatDateTime(at);
@@ -91,7 +93,7 @@ export function useAsRead<F extends object>(
           ? []
           : [t('lastBy', { who })]
         : [who === undefined ? t('lastAt', { when }) : t('lastAtBy', { when, who })];
-    const unread = changed.some((name) => wordsOf(name)?.show === undefined);
+    const unread = changed.some((name) => !shown.includes(name));
     const value = (show: (value: F[keyof F]) => ReactNode, fact: F[keyof F]) =>
       fact === null || fact === undefined ? notSet : show(fact);
     return {
@@ -103,7 +105,8 @@ export function useAsRead<F extends object>(
       facts: changed.flatMap((id) => {
         const fact = wordsOf(id);
         if (fact === undefined) return [];
-        const { label, show } = fact;
+        const { label } = fact;
+        const show = shown.includes(id) ? fact.show : undefined;
         const name = id as keyof F;
         return {
           id,

@@ -336,6 +336,17 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
 ): z.output<I> {
   const parsed = command.input.safeParse(rawInput);
   if (!parsed.success) {
+    // Nothing typed is wrong: the page is of an older version of the app, or of a person who may read
+    // more or less by now. The sentence of `conflict` asks to refresh, as `assertAsRead()` does.
+    if (parsed.error.issues.every((i) => i.path[0] === 'seen')) {
+      throw tag(
+        new DomainError('conflict', `${command.name} was sent facts of another form`, {
+          reason: 'conflict',
+        }),
+        'input',
+        undefined,
+      );
+    }
     throw tag(
       new DomainError('validation_failed', `invalid input for ${command.name}`, {
         issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
