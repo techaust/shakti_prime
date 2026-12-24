@@ -709,7 +709,7 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - Six journeys behind the one that failed on the broken build did not run there, so the key's break was met by the rest only.
 - Pictures against the baselines prove nothing here: the fonts differ, and the baselines are the old screens'.
 
-### 24-12-2026, seat 9 (lane 894), in the cloud: the check of the fixes (wip)
+### 24-12-2026, seat 9 (lane 894), in the cloud: the check of the fixes
 
 **0479, the blind count by company** (on Postgres, in copies of the seeded database).
 - **Who reads what:** every pair of the seven staff roles that read stock, one in each of two companies, with a live count of a whole hub in both; under either company alone and under *All companies*; the rows of balances, movements, serial numbers and holds; both pools; then the same with the policies of `main` put back. Of 147 readers none is told what a live count hides where their role counts blind; with `main`'s policies 18 answers told it. Nobody reads fewer rows than before who should not. The two pools never differ.
@@ -728,7 +728,7 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - **8 in part, low:** at 200 % text the card fits, but the sheet still moves sideways, 18 px at 400 px and 98 px at 320 px: the buttons *Add an unlisted item* and *Save and go to the next* do not wrap.
 - **Low, new: "Ready to leave" counts what cannot leave.** The overview's *Ready to leave 1* and the filter of that name hold a dispatch whose row and page say "Cannot leave yet". Call the figure by its state ("Picked"), or count only what nothing holds.
 
-**Rules taken out one at a time** (24, each put back; the database's on a copy, the code's under the lock; the tests are green before and after):
+**Rules taken out one at a time** (24, each put back; the database's on a copy, the code's under the lock; the tests are green before and after, but for the chance failure above):
 
 | Taken out | Who notices |
 |---|---|
@@ -805,6 +805,6 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - **7:** *Running low* as a Store Manager over all companies; counting has 0.1 kB left by the report.
 - **8:** the baselines are still to be made on Linux.
 
-**What ran:** the slot's own build; the ways of the first review again by hand (picking, adjusting, moving, counting, a held dispatch, two people on a count); 64 addresses with downloads and search as a person of two roles; axe and widths of the slice's pages as two roles; 24 breaks; the reads at a million balances. The journeys on a phone are running.
+**What ran:** the slot's own build; the ways of the first review again by hand (picking, adjusting, moving, counting, a held dispatch, two people on a count); 64 addresses with downloads and search as a person of two roles; axe and widths of the slice's pages as two roles; 24 breaks; the reads at a million balances. The journeys `inventory`, `inventory-home`, `stock-counts`, `dispatch` and `dispatch-gates` on a phone, pictures not compared: 55 passed, 20 of them sign-ins.
 
 **Not run:** the whole security suite and the page weights (seat 10's runs stand, on the same code), the pictures against their baselines, desktop projects of the journeys, a panel's certificate by hand, an assistant's answers in conversation (its tools were read: none reads stock), a screen reader, a real phone. What a page does with something read before is another branch's and left out here.
