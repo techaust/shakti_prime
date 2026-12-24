@@ -5,9 +5,9 @@
 | Branch | `feat/vs-sales` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), Opus 5.6 at high |
-| State | early check reported 23-12-2026 (seat 9, lane 749) |
-| Next step | the review of the early check; then `main` and `fu-orders-without-prices` taken in on a fresh database, the migration moved after their last, and the Inventory Manager's reads; the screens wait for `vs-shell` |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), both Opus 5.6 at high |
+| State | the early check passed; the screens are built, and their checks run (seat 18, lane 856) |
+| Next step | the journeys and the pictures, then the report and the review |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -353,5 +353,10 @@ Read before anything was changed: every commit between the early check and `d709
 ### 24-12-2026, the owner: mark 15 is yes
 
 Whoever may make a dealer's order (`sales.order.create`) sees that dealer's credit limit and what they owe before making it, for that dealer and on that page; nothing else of the money area opens to them. SECURITY says so, and a test by role holds it.
+
+### 24-12-2026, seat 18, lane 856: where it stands at 09:30 UTC
+- `vs-shell` is taken in; the two migrations stand at 0461 and 0462 on a fresh database.
+- The whole security suite runs on it now, before any journey has used it. The journeys in the three projects follow on a database of their own.
+- Mended since the first look: an order's Payments view opened as an error; a link inside a sentence had no underline; on a phone the lists and the items are short rows with the amount at the right.
 
 ## Review
