@@ -641,7 +641,7 @@ Beside the drawing, also not named by the builder: late callbacks are one line (
 **Not checked:** Lighthouse; a real screen reader (names and roles only, by axe and by reading); the Linux pictures; the whole-repository lint, typecheck and unit tests, which I did not run again; query plans, taken from the builder's report, since the pages' times gave no cause to doubt them. Roles for four companies, mixed roles, the first day, a first-call limit, the group's price list and the weekly targets were set by hand in copies of the database, all dropped since.
 
 ### 24-12-2026, seat 20 (lane 1057): the check after the fix round
-Opus 5.6 at high, on `44c33bafd`'s code. **Under way: everything that needs no browser is done; what needs Chromium waits for the machine's one browser. So far: no, not to integration yet (N1).**
+Opus 5.6 at high, on the code of `9a8c88322` (`acfa13d01` after it changes journeys and pictures alone). **Under way: everything that needs no browser is done; what needs Chromium waits for the machine's one browser. So far: no, not to integration yet (N1).**
 
 **What it ran on.** The production build of this worktree (`/home` 183.6 of 185 kB), on a database with a world of my own beside the journeys': 94 people, among them all 20 pairs of two different day roles in two companies; four companies with 8 callers and 2 converters each.
 
