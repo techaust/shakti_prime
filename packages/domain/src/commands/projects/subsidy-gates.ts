@@ -30,9 +30,14 @@ import {
   approveSubsidyFeasibility,
   approveSubsidyRegistration,
   installSubsidyNetMeter,
-  updateSubsidyApplication,
 } from './subsidy-flow';
-import { requirePastDay, SUBSIDY_CONSTRAINT_REASONS } from './subsidy-shared';
+import {
+  lockFlow,
+  requirePastDay,
+  requireRunning,
+  sameLoad,
+  SUBSIDY_CONSTRAINT_REASONS,
+} from './subsidy-shared';
 
 /*
  * J4 subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02, PRJ-03): the portal
@@ -49,6 +54,13 @@ const GATE_AUDIT_FIELDS = [
   'subsidyGateState',
   'rejectionReason',
   'handedInOn',
+] as const;
+
+/** What an approval writes on the application, beside the gate itself. */
+const ANSWER_AUDIT_FIELDS = [
+  'registeredOn',
+  'feasibilityApprovedOn',
+  'netMeterInstalledOn',
 ] as const;
 
 /** The day on the application that a gate's approval is dated by. */
@@ -168,8 +180,9 @@ async function moveGate(
 }
 
 /**
- * Writes the day of an approval, and the load a feasibility answer allows, on the gate's
- * application through `projects.subsidy.application.update`, everything else on it as it stands.
+ * Writes the day of an approval on the gate's application and nothing else of it, under the
+ * application's lock: whatever somebody saved on it meanwhile stands. The load a feasibility answer
+ * allows is the one the papers were sent with, frozen since then, so another is refused.
  */
 async function recordAnswer(
   ctx: CommandContext,
@@ -184,25 +197,35 @@ async function recordAnswer(
   }
   if (answer.answeredOn === undefined && answer.sanctionedLoadKw === undefined) return;
   requirePastDay(ctx, { answeredOn: answer.answeredOn });
-  const app = await readApplication(ctx.tx, row.entityId, row.projectId);
-  if (!app) {
+  const { application: app } = await lockFlow(ctx, row.entityId, row.projectId);
+  requireRunning(app);
+  if (
+    answer.sanctionedLoadKw !== undefined &&
+    !sameLoad(app.sanctionedLoadKw, answer.sanctionedLoadKw)
+  ) {
+    throw new DomainError('conflict', 'the load is not the one the papers were sent with', {
+      reason: 'sanctioned_load_under_review',
+    });
+  }
+  const key = ANSWER_DAY[gate];
+  if (answer.answeredOn === undefined || app[key] === answer.answeredOn) return;
+  const a = schema.subsidyApplications;
+  const written = await ctx.tx
+    .update(a)
+    .set({ [key]: answer.answeredOn, updatedBy: ctx.principal.id })
+    .where(eq(a.id, app.id))
+    .returning({ id: a.id });
+  if (written.length !== 1) {
     throw new DomainError('not_found', 'the subsidy flow is not open', {
       reason: 'subsidy_flow_missing',
     });
   }
-  await ctx.run(updateSubsidyApplication, {
+  ctx.audit({
+    aggregateType: 'subsidy_application',
+    aggregateId: app.id,
     entityId: app.entityId,
-    projectId: app.projectId,
-    portalApplicationNo: app.portalApplicationNo,
-    consumerNo: app.consumerNo,
-    discom: app.discom,
-    sanctionedLoadKw: answer.sanctionedLoadKw ?? app.sanctionedLoadKw,
-    loadEnhancementRequired: app.loadEnhancementRequired,
-    registeredOn: app.registeredOn,
-    feasibilityApprovedOn: app.feasibilityApprovedOn,
-    netMeterInstalledOn: app.netMeterInstalledOn,
-    inspectedOn: app.inspectedOn,
-    ...(answer.answeredOn === undefined ? {} : { [ANSWER_DAY[gate]]: answer.answeredOn }),
+    before: { [key]: app[key] },
+    after: { [key]: answer.answeredOn },
   });
 }
 
@@ -275,10 +298,10 @@ export const resubmitSubsidyGate = defineCommand({
  * `projects.gate.approve` who did not submit the gate (`subsidy_gate_own_submission`). The project
  * moves past the gated stage in the same change, by the stage's own command (registration,
  * feasibility, which locks the sanctioned load, or the net meter); if that move is refused (the
- * sanctioned load not recorded), nothing is approved. The day of the answer and the load it allows,
- * when they are given, are written on the application first, by its own command and with its own
- * audit row; the load is frozen while the gate waits, so another one than the gate was sent with is
- * refused (`sanctioned_load_under_review`).
+ * sanctioned load not recorded), nothing is approved. The day of the answer, when it is given, is
+ * written on the application first, that one field with its own audit row; the load, when it is
+ * given, is held against the one the gate was sent with, frozen since then
+ * (`sanctioned_load_under_review`).
  */
 export const approveSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.approve',
@@ -287,7 +310,7 @@ export const approveSubsidyGate = defineCommand({
   peopleOnly: true,
   input: ApproveSubsidyGateInput,
   output: SubsidyFlowDto,
-  auditFields: [...GATE_AUDIT_FIELDS],
+  auditFields: [...GATE_AUDIT_FIELDS, ...ANSWER_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const moved = await moveGate(ctx, input, 'approve');

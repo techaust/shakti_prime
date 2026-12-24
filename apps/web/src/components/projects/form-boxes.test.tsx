@@ -15,6 +15,7 @@ import { SendForm } from './send-form';
 // S1): a box drawn afresh, or one with no choice for the value it holds, may never say another
 // thing than the form sends.
 
+const refresh = vi.hoisted(() => vi.fn());
 const actions = vi.hoisted(() => ({
   approveSubsidyGate: vi.fn(),
   rejectSubsidyGate: vi.fn(),
@@ -38,7 +39,7 @@ vi.mock('../shell/form-page', () => ({
   ),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
   usePathname: () => '/projects',
 }));
 
@@ -46,6 +47,25 @@ const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12,
 const project = { entityId: 1, id: id(1) };
 const back = { href: '/projects' as Route, label: 'Suresh Jat, Chomu' };
 const TODAY = '2026-12-24';
+const FLOW = {
+  portalApplicationNo: 'NP-1',
+  consumerNo: 'C/22',
+  discom: 'JVVNL',
+  sanctionedLoadKw: '5.00',
+  sanctionedLoadLockedAt: null,
+  loadEnhancementRequired: false,
+  registeredOn: '2026-11-02',
+  feasibilityApprovedOn: null,
+  netMeterInstalledOn: null,
+  inspectedOn: null,
+  stage: 'portal_registration',
+  gates: [],
+} as unknown as SubsidyFlowDto;
+const STAFF: ProjectStaffDto = {
+  people: [{ id: id(8), name: 'Asha', roleKey: 'field_engineer', projects: 0, away: null }],
+  more: false,
+  visitDay: null,
+};
 
 const box = (label: string): HTMLInputElement | HTMLSelectElement => {
   const found = [...document.querySelectorAll('label')].find((l) => l.textContent === label);
@@ -85,6 +105,7 @@ const sent = (action: ReturnType<typeof vi.fn>) => action.mock.calls.at(-1)?.[0]
 Element.prototype.scrollIntoView = () => undefined;
 
 beforeEach(() => {
+  refresh.mockReset();
   for (const action of [...Object.values(actions), assignProject, addCostLine]) {
     action.mockReset().mockResolvedValue({ ok: false, error: 'conflict' });
   }
@@ -101,7 +122,7 @@ describe('what a form of a project saves is what its boxes show', () => {
         gate={{ id: id(2), gate: 'portal_registration' }}
         own={own}
         load={null}
-        papers={{ missing: '', href: '/projects' as Route }}
+        papers={{ missing: '', href: '/projects' }}
         sent=""
         today={TODAY}
         back={back}
@@ -142,7 +163,7 @@ describe('what a form of a project saves is what its boxes show', () => {
           state: 'pending',
           rejectionReason: null,
         }}
-        papers={{ list: [], href: '/projects' as Route }}
+        papers={{ list: [], href: '/projects' }}
         connection=""
         subtitle=""
         today={TODAY}
@@ -156,21 +177,7 @@ describe('what a form of a project saves is what its boxes show', () => {
   });
 
   it('every portal and bill detail', async () => {
-    const flow = {
-      portalApplicationNo: 'NP-1',
-      consumerNo: 'C/22',
-      discom: 'JVVNL',
-      sanctionedLoadKw: '5.00',
-      sanctionedLoadLockedAt: null,
-      loadEnhancementRequired: false,
-      registeredOn: '2026-11-02',
-      feasibilityApprovedOn: null,
-      netMeterInstalledOn: null,
-      inspectedOn: null,
-      stage: 'portal_registration',
-      gates: [],
-    } as unknown as SubsidyFlowDto;
-    await mount(<DetailsForm project={project} flow={flow} back={back} />);
+    await mount(<DetailsForm project={project} flow={FLOW} back={back} />);
     const details = en.subsidy.details;
     expect(shows(details.registeredOn)).toBe('02-11-2026');
     expect(shows(details.feasibilityApprovedOn)).toBe('');
@@ -190,15 +197,10 @@ describe('what a form of a project saves is what its boxes show', () => {
   });
 
   it('a manager whose name could not be read is not shown as nobody', async () => {
-    const staff: ProjectStaffDto = {
-      people: [{ id: id(8), name: 'Asha', roleKey: 'field_engineer', projects: 0, away: null }],
-      more: false,
-      visitDay: null,
-    };
     await mount(
       <PeopleForm
         project={{ ...project, ownerId: id(9), assigneeIds: [id(8)] }}
-        staff={staff}
+        staff={STAFF}
         chosen={[]}
         roles={{ field_engineer: 'Field Engineer' }}
         name="Suresh Jat, Chomu"
@@ -235,5 +237,63 @@ describe('what a form of a project saves is what its boxes show', () => {
     await click(button(costs.saveCharge));
     await settled();
     expect(sent(addCostLine)).toMatchObject({ kind: 'contractor', vendorId: id(5) });
+  });
+});
+
+describe('a form saved as a whole sends what it was opened on', () => {
+  const { meanwhile, people } = en.projects;
+
+  it('the details, and says who changed which of them, with the way to see them now', async () => {
+    actions.updateSubsidyApplication.mockResolvedValue({
+      ok: false,
+      error: 'subsidy_details_changed',
+      changed: { by: ['Ravi'], self: false, things: [{ how: 'changed', field: 'consumerNo' }] },
+    });
+    await mount(<DetailsForm project={project} flow={FLOW} back={back} />);
+    await click(button(en.subsidy.details.save));
+    await settled();
+    const { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn } = FLOW;
+    expect(sent(actions.updateSubsidyApplication)).toMatchObject({
+      shown: { portalApplicationNo, consumerNo, discom, sanctionedLoadKw, registeredOn },
+    });
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      `Ravi changed this while you had it open. Changed: ${en.subsidy.details.consumerNo}. ${meanwhile.notSaved}`,
+    );
+    await click(button(meanwhile.showNow));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('the people, and says who was added and who was taken off', async () => {
+    assignProject.mockResolvedValue({
+      ok: false,
+      error: 'project_people_changed',
+      changed: {
+        by: [],
+        self: true,
+        things: [
+          { how: 'changed', field: 'ownerId' },
+          { how: 'added', name: 'Mohan' },
+          { how: 'removed' },
+        ],
+      },
+    });
+    await mount(
+      <PeopleForm
+        project={{ ...project, ownerId: id(8), assigneeIds: [id(8)] }}
+        staff={STAFF}
+        chosen={[]}
+        roles={{ field_engineer: 'Field Engineer' }}
+        name="Suresh Jat, Chomu"
+        back={back}
+      />,
+    );
+    await click(button(people.save));
+    await settled();
+    expect(sent(assignProject)).toMatchObject({
+      shown: { ownerId: id(8), assigneeIds: [id(8)] },
+    });
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(
+      `${meanwhile.byYourself} Changed: ${people.manager}. Added: Mohan. Taken off: ${meanwhile.aPerson}. ${meanwhile.notSaved}`,
+    );
   });
 });

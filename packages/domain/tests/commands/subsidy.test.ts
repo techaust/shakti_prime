@@ -61,6 +61,7 @@ import {
   submitSubsidyGate,
 } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { heldCommand, meets } from '../held-command';
 import { readProject } from '../../src/queries/projects/project-dto';
 import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
@@ -263,13 +264,24 @@ async function failure(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
-): Promise<{ code?: string | undefined; reason?: unknown; stage?: string | undefined }> {
+): Promise<{
+  code?: string | undefined;
+  reason?: unknown;
+  changed?: unknown;
+  stage?: string | undefined;
+}> {
   const error: unknown = await run(principal, command, input).then(
     () => undefined,
     (e: unknown) => e,
   );
-  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
-  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+  const e = error as
+    { code?: string; details?: { reason?: unknown; changed?: unknown } } | undefined;
+  return {
+    code: e?.code,
+    reason: e?.details?.reason,
+    changed: e?.details?.changed,
+    stage: failureOf(error)?.stage,
+  };
 }
 
 /** The platform drafts the order's project; its id. */
@@ -800,11 +812,97 @@ describe('the day the papers went in, and the answer in one change', () => {
     expect((await auditOf(flow.id)).map((a) => [a.command, a.after])).toEqual(
       expect.arrayContaining([
         [
-          'projects.subsidy.application.update',
-          expect.objectContaining({ registeredOn: '2026-04-05' }),
+          // Its own field alone, by the approval itself.
+          'projects.subsidy.gate.approve',
+          { registeredOn: '2026-04-05' },
         ],
       ]),
     );
+  });
+
+  it('an approval waits for a save of the details at the same moment and puts nothing back', async () => {
+    const other = await makeOrder();
+    const id = await drafted(other);
+    const here = { entityId: E, projectId: id };
+    await fileSurvey(other);
+    await run(manager, updateSubsidyApplication, { ...here, ...APPLICATION });
+    await run(manager, completeSubsidySurvey, here);
+    const gate = (await flowOf(manager, id)).gates.find((g) => g.gate === 'portal_registration');
+    const registration = { entityId: E, gateId: gate?.id ?? '' };
+    await run(manager, submitSubsidyGate, registration);
+    const save = await heldCommand<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+      ...here,
+      ...APPLICATION,
+      consumerNo: 'C/NEW',
+    });
+    // The approval starts while the save is not finished, and has to wait for it.
+    const met = await meets(save, () =>
+      run<SubsidyFlowDto>(gm, approveSubsidyGate, { ...registration, answeredOn: '2026-04-05' }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect(met.other).toMatchObject({
+      stage: 'feasibility',
+      registeredOn: '2026-04-05',
+      consumerNo: 'C/NEW',
+    });
+  });
+
+  it('refuses details whose form shows something else by now, with who changed what', async () => {
+    const shownNow = async () => {
+      const f = await flowOf(manager, projectId);
+      return {
+        portalApplicationNo: f.portalApplicationNo,
+        consumerNo: f.consumerNo,
+        discom: f.discom,
+        sanctionedLoadKw: f.sanctionedLoadKw,
+        loadEnhancementRequired: f.loadEnhancementRequired,
+        registeredOn: f.registeredOn,
+        feasibilityApprovedOn: f.feasibilityApprovedOn,
+        netMeterInstalledOn: f.netMeterInstalledOn,
+        inspectedOn: f.inspectedOn,
+      };
+    };
+    const shown = await shownNow();
+    await run(gm, updateSubsidyApplication, {
+      ...ref(),
+      ...shown,
+      consumerNo: 'C/99',
+      discom: 'AVVNL',
+      shown,
+    });
+    const late = await failure(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...shown,
+      portalApplicationNo: 'NP-77',
+      shown,
+    });
+    expect(late).toMatchObject({
+      code: 'conflict',
+      reason: 'subsidy_details_changed',
+      changed: {
+        by: ['subsidy general_manager'],
+        self: false,
+        things: [
+          { how: 'changed', field: 'consumerNo' },
+          { how: 'changed', field: 'discom' },
+        ],
+      },
+    });
+    // The person's own save on another page is said to be theirs.
+    expect(
+      await failure(gm, updateSubsidyApplication, { ...ref(), ...shown, shown }),
+    ).toMatchObject({ changed: { by: [], self: true } });
+    const now = await shownNow();
+    expect(now).toEqual({ ...shown, consumerNo: 'C/99', discom: 'AVVNL' });
+    // Opened again it saves; the same load written another way is no change.
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...now,
+      consumerNo: APPLICATION.consumerNo,
+      discom: APPLICATION.discom,
+      shown: { ...now, sanctionedLoadKw: now.sanctionedLoadKw === null ? null : '5' },
+    });
+    expect((await flowOf(manager, projectId)).consumerNo).toBe(APPLICATION.consumerNo);
   });
 
   it('a feasibility answer carries the load the gate was sent with, and no other', async () => {

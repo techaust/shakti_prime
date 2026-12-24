@@ -1,6 +1,6 @@
 import { DomainError, ProjectStateSchema } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import type { Actor } from '../../state-machines/define-machine';
 import type {
@@ -90,4 +90,21 @@ export async function writeProject(
   if (done.length !== 1) {
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
   }
+}
+
+/**
+ * Who last changed these fields of a project's people or of its portal and bill details
+ * (`app.project_changed_by()`, since a Project Manager does not read the audit trail).
+ */
+export async function projectChangedBy(
+  ctx: CommandContext,
+  projectId: string,
+  what: 'people' | 'details',
+  fields: readonly string[],
+): Promise<string[]> {
+  const rows = (await ctx.tx.execute(
+    sql`select person from app.project_changed_by(
+          ${projectId}::uuid, ${what}, ${`{${fields.join(',')}}`}::text[]) as c(person)`,
+  )) as unknown as { person: string }[];
+  return rows.map((row) => row.person);
 }

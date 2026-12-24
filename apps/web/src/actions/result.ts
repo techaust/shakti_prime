@@ -1,4 +1,4 @@
-import { DomainError } from '@shakti/contracts';
+import { ChangedMeanwhile, DomainError } from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -8,12 +8,20 @@ import { reportUnexpected } from '../log';
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
+ * (`details.inTheWay`), who changed a setting and what since the form was opened
+ * (`details.changed`), and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11).
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: ErrorKey; reference?: string; field?: string; count?: number };
+  | {
+      ok: false;
+      error: ErrorKey;
+      reference?: string;
+      field?: string;
+      count?: number;
+      changed?: ChangedMeanwhile;
+    };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
 function firstIssuePath(
@@ -72,11 +80,13 @@ export function actionFailure(
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
   const inTheWay = domain.details?.inTheWay;
+  const changed = ChangedMeanwhile.safeParse(domain.details?.changed);
   return {
     ok: false,
     error,
     ...(field === undefined ? {} : { field }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
+    ...(changed.success ? { changed: changed.data } : {}),
   };
 }
 

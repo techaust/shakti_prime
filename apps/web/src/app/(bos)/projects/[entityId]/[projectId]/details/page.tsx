@@ -40,6 +40,22 @@ export default async function DetailsPage({ params, searchParams }: Props) {
     return <FormUnavailable title={t('title')} back={back} why={flow ? 'ended' : 'noApprovals'} />;
   }
   return (
-    <DetailsForm project={{ entityId: ids.entityId, id: ids.projectId }} flow={flow} back={back} />
+    <DetailsForm
+      // Asked for again once somebody else changed them, it starts from the details as they are.
+      key={JSON.stringify([
+        flow.portalApplicationNo,
+        flow.consumerNo,
+        flow.discom,
+        flow.sanctionedLoadKw,
+        flow.loadEnhancementRequired,
+        flow.registeredOn,
+        flow.feasibilityApprovedOn,
+        flow.netMeterInstalledOn,
+        flow.inspectedOn,
+      ])}
+      project={{ entityId: ids.entityId, id: ids.projectId }}
+      flow={flow}
+      back={back}
+    />
   );
 }

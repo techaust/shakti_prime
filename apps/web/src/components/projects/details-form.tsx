@@ -10,7 +10,7 @@ import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
-import { ActFailure } from './act-failure';
+import { FormRefusal } from './changed-meanwhile';
 import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
@@ -23,6 +23,14 @@ const DATES = [
   'inspectedOn',
 ] as const;
 type DateKey = (typeof DATES)[number];
+/** What the form holds, each with its label under the same key. */
+type DetailKey =
+  | DateKey
+  | 'portalApplicationNo'
+  | 'consumerNo'
+  | 'discom'
+  | 'sanctionedLoadKw'
+  | 'loadEnhancementRequired';
 /** What stands for a date typed and not a real one, until it is put right. */
 const NOT_A_DATE = 'wrong';
 
@@ -98,6 +106,18 @@ export function DetailsForm({
         feasibilityApprovedOn: orNull(values.feasibilityApprovedOn),
         netMeterInstalledOn: orNull(values.netMeterInstalledOn),
         inspectedOn: orNull(values.inspectedOn),
+        // Refused when any of it is another by now, with who changed what.
+        shown: {
+          portalApplicationNo: flow.portalApplicationNo,
+          consumerNo: flow.consumerNo,
+          discom: flow.discom,
+          sanctionedLoadKw: flow.sanctionedLoadKw,
+          loadEnhancementRequired: flow.loadEnhancementRequired,
+          registeredOn: flow.registeredOn,
+          feasibilityApprovedOn: flow.feasibilityApprovedOn,
+          netMeterInstalledOn: flow.netMeterInstalledOn,
+          inspectedOn: flow.inspectedOn,
+        },
       },
       () => {
         toast.success(words('done'));
@@ -204,7 +224,7 @@ export function DetailsForm({
           />
         ) : null}
         <div className="grid gap-5 sm:grid-cols-2">{DATES.map(day)}</div>
-        <ActFailure failure={formFailure} underForm />
+        <FormRefusal failure={formFailure} fieldName={(field) => t(field as DetailKey)} />
       </form>
       {form.question}
     </FormPage>

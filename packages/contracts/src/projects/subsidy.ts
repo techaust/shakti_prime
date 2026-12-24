@@ -106,6 +106,25 @@ export const CreditSubsidyInput = z
 export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
 
 /**
+ * What the portal and bill details said when their form was opened: the save is refused when any of
+ * them is another by now (`subsidy_details_changed`).
+ */
+export const SubsidyDetailsShown = z
+  .object({
+    portalApplicationNo: z.string().nullable(),
+    consumerNo: z.string().nullable(),
+    discom: z.string().nullable(),
+    sanctionedLoadKw: z.string().nullable(),
+    loadEnhancementRequired: z.boolean(),
+    registeredOn: z.iso.date().nullable(),
+    feasibilityApprovedOn: z.iso.date().nullable(),
+    netMeterInstalledOn: z.iso.date().nullable(),
+    inspectedOn: z.iso.date().nullable(),
+  })
+  .strict();
+export type SubsidyDetailsShown = z.infer<typeof SubsidyDetailsShown>;
+
+/**
  * `projects.subsidy.application.update`: what the portal, the bill and the DISCOM say, as typed
  * by hand; every field is written as given (null clears it). The load increase is decided at the
  * survey; the sanctioned load cannot change once feasibility is approved.
@@ -123,6 +142,7 @@ export const UpdateSubsidyApplicationInput = z
     feasibilityApprovedOn: z.iso.date().nullable(),
     netMeterInstalledOn: z.iso.date().nullable(),
     inspectedOn: z.iso.date().nullable(),
+    shown: SubsidyDetailsShown.optional(),
   })
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;

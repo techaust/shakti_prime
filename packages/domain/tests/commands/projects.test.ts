@@ -39,6 +39,7 @@ import {
 } from '../../src/commands/projects/move-project';
 import { publishProjectTemplate } from '../../src/commands/projects/publish-template';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { heldCommand, meets } from '../held-command';
 import {
   accountProjects,
   getProject,
@@ -197,13 +198,24 @@ async function failure(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
-): Promise<{ code?: string | undefined; reason?: unknown; stage?: string | undefined }> {
+): Promise<{
+  code?: string | undefined;
+  reason?: unknown;
+  changed?: unknown;
+  stage?: string | undefined;
+}> {
   const error: unknown = await run(principal, command, input).then(
     () => undefined,
     (e: unknown) => e,
   );
-  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
-  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+  const e = error as
+    { code?: string; details?: { reason?: unknown; changed?: unknown } } | undefined;
+  return {
+    code: e?.code,
+    reason: e?.details?.reason,
+    changed: e?.details?.changed,
+    stage: failureOf(error)?.stage,
+  };
 }
 
 const draft = (orderId: string, who: Principal = workers()) =>
@@ -503,6 +515,51 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
     expect(assigned).toMatchObject({ ownerId: manager.id, assigneeIds: [engineer.id] });
     expect((await read(engineer, projectId)).id).toBe(projectId);
     await expect(read(strangerEngineer, projectId)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('people another manager changed meanwhile are never put back: who, and whom, is said', async () => {
+    const shown = { ownerId: manager.id, assigneeIds: [engineer.id] };
+    await run(gm, assignProject, {
+      ...ref(),
+      ownerId: null,
+      assigneeIds: [strangerEngineer.id],
+      shown,
+    });
+    expect(
+      await failure(manager, assignProject, {
+        ...ref(),
+        ownerId: manager.id,
+        assigneeIds: [engineer.id, manager.id],
+        shown,
+      }),
+    ).toMatchObject({
+      code: 'conflict',
+      reason: 'project_people_changed',
+      changed: {
+        by: ['projects general_manager'],
+        self: false,
+        things: [
+          { how: 'changed', field: 'ownerId' },
+          { how: 'added', name: 'projects field_engineer' },
+          { how: 'removed', name: 'projects field_engineer' },
+        ],
+      },
+    });
+    expect(await read(manager, projectId)).toMatchObject({
+      ownerId: null,
+      assigneeIds: [strangerEngineer.id],
+    });
+    // Two who save what they were both shown: the second waits, and is told.
+    const now = { ownerId: null, assigneeIds: [strangerEngineer.id] };
+    const first = await heldCommand<ProjectDto>(manager, assignProject, {
+      ...ref(),
+      ...shown,
+      shown: now,
+    });
+    expect(
+      await meets(first, () => run(gm, assignProject, { ...ref(), ...now, shown: now })),
+    ).toMatchObject({ waited: true, refused: 'project_people_changed' });
+    expect(await read(manager, projectId)).toMatchObject(shown);
   });
 
   it('a step is done only in order, by a manager or the engineer on the project', async () => {
