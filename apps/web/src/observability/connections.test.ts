@@ -1,193 +1,575 @@
 import {
+  DATABASE_JOBS,
   INTEGRATION_HEALTH_STORE_PARTS,
+  SCHEDULED_JOB_STATES,
   type IntegrationHealthResponse,
   type ScheduledJobState,
+  type WebhookFailureCause,
   type WebhookProvider,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { connectionsVerdict, type Connection, type ConnectionTask } from './connections';
+import {
+  CONNECTIONS,
+  connectionsVerdict,
+  PROOFS,
+  type Connection,
+  type ConnectionState,
+  type ConnectionTask,
+} from './connections';
 import { COMPUTER, HEALTHY, minutesAgo, NOW } from './connections.fixture';
 
 type Health = IntegrationHealthResponse;
+type Provider = Health['webhooks']['providers'][number];
+
+const HOUR = 60;
+const DAY = 24 * HOUR;
 
 const computer = (change: Partial<Health['connectors'][number]>): Partial<Health> => ({
   connectors: HEALTHY.connectors.map((c) => ({ ...c, ...change })),
 });
-const provider = (
-  name: WebhookProvider,
-  change: Partial<Health['webhooks']['providers'][number]>,
+const providers = (
+  names: readonly WebhookProvider[],
+  change: Partial<Provider>,
 ): Partial<Health> => ({
   webhooks: {
     ...HEALTHY.webhooks,
     providers: HEALTHY.webhooks.providers.map((p) =>
-      p.provider === name ? { ...p, ...change } : p,
+      names.includes(p.provider) ? { ...p, ...change } : p,
     ),
   },
 });
-const failed = (
-  name: WebhookProvider,
-  errorCode: string,
-  canProcessAgain = true,
-): Partial<Health> => ({
-  webhooks: {
-    providers: HEALTHY.webhooks.providers,
-    failed: {
-      total: 1,
-      items: [
-        {
-          inboxId: '0197a000-0000-7000-8000-000000000003',
-          provider: name,
-          errorCode,
-          attempts: 1,
-          receivedAt: minutesAgo(50),
-          failedAt: minutesAgo(40),
-          canProcessAgain,
-        },
-      ],
-    },
-  },
+const failed = (cause: WebhookFailureCause, again: string[] = ['id']): Partial<Provider> => ({
+  failures: [{ cause, count: 2, oldestAt: minutesAgo(3 * DAY), again }],
 });
+const turnedAway = [minutesAgo(1), minutesAgo(5), minutesAgo(9)];
+/** Nothing in the last day; the last message came, and was handled, `minutes` ago. */
+const lastCame = (minutes: number): Partial<Provider> => ({
+  received24h: 0,
+  processed24h: 0,
+  lastReceivedAt: minutesAgo(minutes),
+  lastProcessedAt: minutesAgo(minutes),
+  refusedAt: [],
+});
+const neverCame: Partial<Provider> = {
+  received24h: 0,
+  processed24h: 0,
+  lastReceivedAt: null,
+  lastProcessedAt: null,
+  refusedAt: [],
+};
 const job = (state: ScheduledJobState): Partial<Health> => ({
   jobs: HEALTHY.jobs.map((j, i) => (i === 0 ? { ...j, state } : j)),
+});
+const everyJob = (state: ScheduledJobState): Partial<Health> => ({
+  jobs: DATABASE_JOBS.map((name) => ({
+    job: name,
+    state,
+    lastRunAt: null,
+    lastFinishedAt: null,
+    everyHours: 24,
+  })),
 });
 const budget = (change: Partial<Health['whatsappBudget']>): Partial<Health> => ({
   whatsappBudget: { ...HEALTHY.whatsappBudget, ...change },
 });
+const round = (change: Partial<NonNullable<Health['outbox']['lastPublisherRun']>>) => ({
+  outbox: {
+    byType: [],
+    lastPublisherRun: {
+      at: minutesAgo(1),
+      claimed: 4,
+      published: 4,
+      skipped: 0,
+      failed: 0,
+      deadLettered: 0,
+      ...change,
+    },
+  },
+});
 const verdict = (change: Partial<Health> = {}) => connectionsVerdict({ ...HEALTHY, ...change });
-const stateOf = (v: ReturnType<typeof verdict>, connection: Connection) =>
-  v.rows.find((r) => r.connection === connection)?.state;
+const rowOf = (v: ReturnType<typeof verdict>, connection: Connection) => {
+  const row = v.rows.find((r) => r.connection === connection);
+  if (row === undefined) throw new Error(`no row for ${connection}`);
+  return row;
+};
+
+const SENDERS = {
+  whatsapp: ['meta_whatsapp'],
+  facebook_forms: ['meta_leadgen'],
+  google_forms: ['google_leadform'],
+  calls: ['exotel_status', 'exotel_incoming'],
+  voice: ['livekit'],
+} as const satisfies Partial<Record<Connection, readonly WebhookProvider[]>>;
+type Sender = keyof typeof SENDERS;
+const SENDER_NAMES = Object.keys(SENDERS) as Sender[];
+
+/** One line of the table's test: the state of the world, and what may be said of it. */
+interface Line {
+  name: string;
+  change: Partial<Health>;
+  at?: string | null;
+  task?: Partial<ConnectionTask>;
+}
+type Lines = Partial<Record<string, readonly Line[]>>;
+
+/** What holds for every system that is sent messages; a system adds its own lines to these. */
+function messageLines(connection: Sender): Lines {
+  const names = SENDERS[connection];
+  const all = (change: Partial<Provider>) => providers(names, change);
+  const one = (change: Partial<Provider>) => providers([names[0]], change);
+  const since = minutesAgo(3 * DAY);
+  return {
+    turned_away: [
+      {
+        name: 'three turned away and none let in since',
+        change: one({ ...lastCame(2 * DAY), refusedAt: turnedAway, refused24h: 40 }),
+        task: { problem: 'turned_away', since: minutesAgo(9) },
+      },
+      {
+        name: 'every one ever sent turned away',
+        change: one({ ...neverCame, refusedAt: turnedAway }),
+        task: { problem: 'turned_away' },
+      },
+    ],
+    not_handled: [
+      {
+        name: 'failed long ago, and nothing else wrong',
+        change: one({ failures: [{ cause: 'other', count: 70, oldestAt: since, again: ['a'] }] }),
+        task: { problem: 'not_handled', count: 70, since, again: ['a'], canAct: true },
+      },
+      {
+        name: 'failed for another company',
+        change: one(failed('other', [])),
+        task: { problem: 'not_handled', count: 2, canAct: false },
+      },
+    ],
+    waited_too_long: [
+      {
+        name: 'waiting half an hour',
+        change: one({ waiting: 4, oldestWaitingAt: minutesAgo(30) }),
+        task: { problem: 'waited_too_long', count: 4, since: minutesAgo(30) },
+      },
+    ],
+    store_unread: [
+      { name: 'who was turned away could not be read', change: { unread: ['refused'] }, at: null },
+    ],
+    message_handled: [
+      { name: 'one went through today', change: {}, at: minutesAgo(19) },
+      {
+        name: 'one went through, and two strangers knocked since',
+        change: one({ refusedAt: turnedAway.slice(0, 2) }),
+        at: minutesAgo(19),
+      },
+      {
+        name: 'one was let in after three were turned away',
+        change: one({ refusedAt: [minutesAgo(21), minutesAgo(22), minutesAgo(23)] }),
+        at: minutesAgo(19),
+      },
+    ],
+    // 1: "Quiet" for a system that has never been heard from.
+    never_heard: [{ name: 'set up, and never heard from', change: all(neverCame), at: null }],
+    not_handled_yet: [
+      {
+        name: 'came in, and not one was handled',
+        change: all({
+          received24h: 3,
+          processed24h: 0,
+          waiting: 3,
+          oldestWaitingAt: minutesAgo(4),
+          lastReceivedAt: minutesAgo(2),
+          lastProcessedAt: null,
+        }),
+        at: minutesAgo(2),
+      },
+    ],
+    silent_too_long: [
+      { name: 'silent for a month', change: all(lastCame(30 * DAY)), at: minutesAgo(30 * DAY) },
+    ],
+    quiet_lately: [
+      {
+        name: 'silent since two days ago',
+        change: all(lastCame(2 * DAY)),
+        at: minutesAgo(2 * DAY),
+      },
+    ],
+    no_settings: [
+      {
+        name: 'the server holds no settings for it',
+        change: all({ ...neverCame, configured: false }),
+        at: null,
+      },
+    ],
+  };
+}
+
+function formLines(connection: 'facebook_forms' | 'google_forms'): Lines {
+  const [name] = SENDERS[connection];
+  const source = (cause: WebhookFailureCause, problem: ConnectionTask['problem']): Line => ({
+    name: `set aside for ${cause}`,
+    change: providers([name], failed(cause)),
+    task: { problem, count: 2, since: minutesAgo(3 * DAY) },
+  });
+  return {
+    ...messageLines(connection),
+    form_not_connected: [source('form_not_connected', 'form_not_connected')],
+    form_not_matched: [source('form_not_matched', 'form_not_matched')],
+    page_access: [source('page_access', 'page_access')],
+    no_form: [
+      {
+        name: 'no form is connected',
+        change: providers([name], { ...neverCame, forms: 0 }),
+        at: null,
+      },
+    ],
+  };
+}
+
+/**
+ * Every line of the table, walked: per system, per rule, the states it must answer to. A rule with no
+ * line here fails, and so does a line whose rule is gone.
+ */
+const LINES: Record<Connection, Lines> = {
+  whatsapp: {
+    ...messageLines('whatsapp'),
+    number_quality_low: [
+      {
+        name: 'Meta rates a number Low',
+        change: { whatsapp: HEALTHY.whatsapp.map((n) => ({ ...n, quality: 'red' as const })) },
+        task: { problem: 'number_quality_low', entityId: 1 },
+      },
+    ],
+    budget_nearly_full: [
+      {
+        name: 'the day’s chats used up',
+        change: budget({ used: 1_000 }),
+        task: { problem: 'budget_nearly_full' },
+      },
+    ],
+    messages_failed: [
+      {
+        name: 'messages that reached nobody',
+        change: budget({ failed: 3 }),
+        task: { problem: 'messages_failed', count: 3 },
+      },
+    ],
+    no_number: [
+      {
+        name: 'no number, and nothing ever came',
+        change: { whatsapp: [], ...providers(['meta_whatsapp'], neverCame) },
+        at: null,
+      },
+    ],
+    store_unread: [
+      ...(messageLines('whatsapp').store_unread ?? []),
+      { name: 'Meta’s rating could not be read', change: { unread: ['messaging'] }, at: null },
+    ],
+  },
+  facebook_forms: formLines('facebook_forms'),
+  google_forms: formLines('google_forms'),
+  calls: messageLines('calls'),
+  voice: {
+    ...messageLines('voice'),
+    stopped_by_person: [
+      {
+        name: 'a person stopped it',
+        change: { voiceStoppedAt: minutesAgo(90), ...providers(['livekit'], neverCame) },
+        at: minutesAgo(90),
+      },
+    ],
+    talks_unheard: [
+      {
+        name: 'people talked today and nothing was heard of it',
+        change: {
+          ...providers(['livekit'], lastCame(2 * DAY)),
+          aiSpend: {
+            ...HEALTHY.aiSpend,
+            voice: { today: '4.00', monthToDate: '4.00', talksToday: 2, talksMonthToDate: 2 },
+          },
+        },
+        at: minutesAgo(2 * DAY),
+      },
+    ],
+  },
+  tally: {
+    computer_silent: [
+      {
+        name: 'a computer that stopped answering',
+        change: computer({ health: 'silent', silent: true, lastHeartbeatAt: minutesAgo(90) }),
+        task: {
+          problem: 'computer_silent',
+          computer: { id: COMPUTER, name: 'Accounts computer' },
+          companies: [1],
+          since: minutesAgo(90),
+        },
+      },
+    ],
+    computer_never_heard: [
+      {
+        name: 'a linked computer that never answered',
+        change: computer({ health: 'never_seen', lastHeartbeatAt: null, reachable: null }),
+        task: { problem: 'computer_never_heard' },
+      },
+      // 9: a computer added and never answered, invisible because no company is linked to it.
+      {
+        name: 'a computer that never answered and reads no company',
+        change: {
+          unlinkedConnectors: [
+            {
+              connectorId: 'new',
+              name: 'Shop computer',
+              lastHeartbeatAt: null,
+              health: 'never_seen',
+            },
+          ],
+        },
+        task: {
+          problem: 'computer_never_heard',
+          computer: { id: 'new', name: 'Shop computer' },
+        },
+      },
+    ],
+    computer_not_linked: [
+      {
+        name: 'a computer that answers and reads no company',
+        change: {
+          connectors: [],
+          unlinkedConnectors: [
+            { connectorId: 'new', name: 'Shop', lastHeartbeatAt: minutesAgo(2), health: 'ok' },
+          ],
+        },
+        task: { problem: 'computer_not_linked' },
+      },
+    ],
+    company_problem: [
+      {
+        name: 'a company it does not read as it should',
+        change: computer({ problem: 'tally_behind_bos' }),
+        task: { problem: 'company_problem', entityId: 1 },
+      },
+    ],
+    tally_closed_long: [
+      {
+        name: 'Tally closed there for a day',
+        change: computer({ reachable: false, unreachableSince: minutesAgo(DAY) }),
+        task: { problem: 'tally_closed_long', since: minutesAgo(DAY), companies: [1] },
+      },
+    ],
+    records_set_aside: [
+      {
+        name: 'records it set aside',
+        change: computer({ heldRows: 7 }),
+        task: { problem: 'records_set_aside', count: 7 },
+      },
+    ],
+    computer_backlog: [
+      {
+        name: 'as much waiting as the alert allows',
+        change: computer({ queueDepth: 100 }),
+        task: { problem: 'computer_backlog', count: 100 },
+      },
+    ],
+    update_failed: [
+      {
+        name: 'a new version it could not take',
+        change: computer({
+          updateFailed: { version: '1.3.0', problem: 'download_failed', reportedAt: NOW },
+        }),
+        task: { problem: 'update_failed', since: NOW },
+      },
+    ],
+    no_computer: [{ name: 'no computer', change: { connectors: [] }, at: null }],
+    computer_late: [
+      {
+        name: 'one or two signs late',
+        change: computer({ health: 'late', lastHeartbeatAt: minutesAgo(12) }),
+        at: minutesAgo(12),
+      },
+    ],
+    tally_not_known: [
+      {
+        name: 'it answers, and has not said whether Tally is open',
+        change: computer({ reachable: null }),
+        at: minutesAgo(3),
+      },
+    ],
+    // 2: a computer that answers while Tally is closed on it is not "Working".
+    tally_closed: [
+      {
+        name: 'Tally closed there since last night',
+        change: computer({ reachable: false, unreachableSince: minutesAgo(10 * HOUR) }),
+        at: minutesAgo(10 * HOUR),
+      },
+    ],
+    computer_answers: [{ name: 'every computer answers', change: {}, at: minutesAgo(3) }],
+  },
+  updates: {
+    updates_held: [
+      {
+        name: 'some held back',
+        change: { deadLetters: { total: 2, items: [], nextCursor: null } },
+        task: { problem: 'updates_held', count: 2 },
+      },
+    ],
+    updates_stuck: [
+      {
+        name: 'some waiting an hour while the rounds go on',
+        change: {
+          outbox: {
+            ...round({}).outbox,
+            byType: [
+              {
+                type: 'crm.lead.created',
+                pending: 9,
+                due: 9,
+                deadLettered: 0,
+                oldestPendingAt: minutesAgo(60),
+              },
+            ],
+          },
+        },
+        task: { problem: 'updates_stuck', count: 9, since: minutesAgo(60) },
+      },
+    ],
+    store_unread: [
+      { name: 'the last round could not be read', change: { unread: ['publisher_run'] } },
+      { name: 'the last check could not be read', change: { unread: ['delivery_check'] } },
+    ],
+    no_round: [
+      {
+        name: 'no round ever',
+        change: { outbox: { byType: [], lastPublisherRun: null } },
+        at: null,
+      },
+      {
+        name: 'no round for a quarter of an hour',
+        change: round({ at: minutesAgo(16) }),
+        at: minutesAgo(16),
+      },
+    ],
+    round_sent_nothing: [
+      {
+        name: 'the last round sent none of what it took',
+        change: round({ published: 0, failed: 4 }),
+        at: minutesAgo(1),
+      },
+    ],
+    round_done: [
+      { name: 'a round a minute ago', change: {}, at: minutesAgo(1) },
+      { name: 'one of its updates did not go', change: round({ failed: 1 }), at: minutesAgo(1) },
+    ],
+  },
+  upkeep: {
+    task_not_run: (['missing', 'paused', 'failed', 'stuck', 'late'] as const).map((state) => ({
+      name: `a task that is ${state}`,
+      change: job(state),
+      task: { problem: 'task_not_run', count: 1 },
+    })),
+    no_result: [
+      { name: 'no task is listed at all', change: { jobs: [] }, at: null },
+      { name: 'the first ever is still running', change: everyJob('running'), at: null },
+    ],
+    not_due_yet: [{ name: 'none is due yet', change: everyJob('waiting'), at: null }],
+    tasks_done: [
+      { name: 'all have run', change: {}, at: minutesAgo(600) },
+      { name: 'one is running now', change: job('running'), at: minutesAgo(601) },
+      { name: 'one is not due yet', change: job('waiting'), at: minutesAgo(601) },
+    ],
+  },
+};
+
+describe('the table of what proves each answer', () => {
+  it.each(CONNECTIONS)('has a line here for every rule of %s, and no other', (connection) => {
+    expect(Object.keys(LINES[connection]).sort()).toEqual(
+      PROOFS[connection].map((rule) => rule.id).sort(),
+    );
+  });
+
+  const walked = CONNECTIONS.flatMap((connection) =>
+    PROOFS[connection].flatMap((rule) =>
+      (LINES[connection][rule.id] ?? []).map(
+        (line) => [connection, rule.answer, line.name, rule.id, line] as const,
+      ),
+    ),
+  );
+  it.each(walked)('%s: %s when %s', (connection, answer, _name, reason, line) => {
+    const v = verdict(line.change);
+    const row = rowOf(v, connection);
+    expect(row).toMatchObject({ state: answer, reason });
+    if (line.at !== undefined) expect(row.at).toBe(line.at);
+    const own = v.tasks.filter((t) => t.connection === connection);
+    if (answer === 'needs_person') {
+      expect(own).toEqual([expect.objectContaining({ connection, ...line.task })]);
+    } else expect(own).toEqual([]);
+    // Yes only where the system works or is rightly quiet, or is not set up and not counted.
+    const others = v.rows.filter((r) => r.connection !== connection);
+    const fine = (state: ConnectionState) => ['works', 'quiet', 'not_set_up'].includes(state);
+    if (others.every((r) => fine(r.state))) {
+      expect(v.answer === 'yes').toBe(fine(answer));
+    }
+    if (!fine(answer)) expect(v.answer).not.toBe('yes');
+  });
+
+  it('knows every state a nightly task can be in', () => {
+    // A state added to the health check without a line above fails here.
+    const lines = LINES.upkeep;
+    const seen = Object.values(lines).flatMap((l) =>
+      (l ?? []).flatMap(({ change }) => (change.jobs ?? HEALTHY.jobs).map((j) => j.state)),
+    );
+    expect(new Set(seen)).toEqual(new Set(SCHEDULED_JOB_STATES));
+  });
+
+  it('says nothing works that nothing shows to work', () => {
+    // A server on its first day: everything has its settings, and nothing has happened.
+    const v = verdict({
+      ...providers(Object.values(SENDERS).flat(), neverCame),
+      ...everyJob('waiting'),
+      outbox: { byType: [], lastPublisherRun: null },
+      connectors: [],
+    });
+    expect(v.rows.filter((r) => r.state === 'works')).toEqual([]);
+    expect(v.answer).toBe('unknown');
+  });
+});
 
 describe('connectionsVerdict', () => {
   it('says yes when every connection works, with the time it was checked', () => {
     const v = verdict();
-    expect(v).toMatchObject({
-      answer: 'yes',
-      checkedAt: NOW,
-      needPerson: 0,
-      unread: 0,
-      total: 8,
-      tasks: [],
+    expect(v).toMatchObject({ answer: 'yes', checkedAt: NOW, total: 8, tasks: [] });
+    expect(v.named).toEqual({
+      works: [...CONNECTIONS],
+      needs_person: [],
+      quiet: [],
+      cannot_tell: [],
+      not_set_up: [],
     });
-    expect(v.rows.map((r) => r.state)).toEqual(Array(8).fill('working'));
   });
 
-  // Each state that needs a person: the connection, its problem, and what the row carries.
-  type Broken = [string, Partial<Health>, Partial<ConnectionTask> & { connection: Connection }];
-  const BROKEN: Broken[] = [
-    [
-      'a silent Tally computer',
-      computer({ health: 'silent', silent: true }),
-      {
-        connection: 'tally',
-        problem: 'computer_silent',
-        computer: { id: COMPUTER, name: 'Accounts computer' },
-      },
-    ],
-    [
-      'a Tally computer never heard from',
-      computer({ health: 'never_seen', lastHeartbeatAt: null }),
-      { connection: 'tally', problem: 'computer_never_heard' },
-    ],
-    [
-      'a company Tally does not read as it should',
-      computer({ problem: 'tally_behind_bos' }),
-      { connection: 'tally', problem: 'company_problem', entityId: 1 },
-    ],
-    [
-      'a Tally computer that could not take its new version',
-      computer({
-        updateFailed: { version: '1.3.0', problem: 'download_failed', reportedAt: NOW },
-      }),
-      { connection: 'tally', problem: 'update_failed' },
-    ],
-    [
-      'a Tally computer with as much waiting as the alert allows',
-      computer({ queueDepth: 100 }),
-      { connection: 'tally', problem: 'computer_backlog', count: 100 },
-    ],
-    ...(
-      ['form_unmapped', 'form_map_incomplete', 'page_token_missing', 'page_token_refused'] as const
-    ).map((code): Broken => [
-      `a Facebook form set aside for ${code}`,
-      failed('meta_leadgen', code),
-      { connection: 'facebook_forms', problem: 'source_unfinished', count: null },
-    ]),
-    [
-      'a Google form nobody connected',
-      failed('google_leadform', 'form_unmapped'),
-      { connection: 'google_forms', problem: 'source_unfinished' },
-    ],
-    [
-      'a failed message this request may process again',
-      failed('exotel_incoming', 'handler_failed'),
-      { connection: 'calls', problem: 'deliveries_failed', count: 1, canAct: true },
-    ],
-    [
-      'a failed message of another company',
-      failed('meta_whatsapp', 'handler_failed', false),
-      { connection: 'whatsapp', problem: 'deliveries_failed', count: 1, canAct: false },
-    ],
-    [
-      'messages that failed today past the end of the list',
-      provider('livekit', { failed24h: 7 }),
-      { connection: 'voice', problem: 'deliveries_failed', count: 7, canAct: false },
-    ],
-    [
-      'messages that waited half an hour',
-      provider('exotel_status', { waiting: 4, oldestWaitingAt: minutesAgo(30) }),
-      { connection: 'calls', problem: 'deliveries_stuck', count: 4 },
-    ],
-    [
-      'a number Meta rates Low',
-      { whatsapp: HEALTHY.whatsapp.map((n) => ({ ...n, quality: 'red' as const })) },
-      { connection: 'whatsapp', problem: 'number_quality_low', entityId: 1 },
-    ],
-    [
-      'the day’s conversations used up',
-      budget({ used: 1_000 }),
-      { connection: 'whatsapp', problem: 'budget_nearly_full' },
-    ],
-    [
-      'WhatsApp messages that did not go out',
-      budget({ failed: 3 }),
-      { connection: 'whatsapp', problem: 'messages_failed', count: 3 },
-    ],
-    [
-      'updates held back',
-      { deadLetters: { total: 2, items: [], nextCursor: null } },
-      { connection: 'updates', problem: 'updates_held', count: 2 },
-    ],
-    ...(['missing', 'paused', 'failed', 'stuck', 'late'] as const).map((state): Broken => [
-      `a scheduled task that is ${state}`,
-      job(state),
-      { connection: 'upkeep', problem: 'task_not_run', count: 1 },
-    ]),
-  ];
-  it.each(BROKEN)('says no for %s, with one thing to do', (_name, change, task) => {
-    const v = verdict(change);
-    expect(v.tasks).toEqual([expect.objectContaining(task)]);
-    expect(v).toMatchObject({ answer: 'no', needPerson: 1, unread: 0, total: 8 });
-    expect(stateOf(v, task.connection)).toBe('needs_person');
-    expect(v.rows.filter((r) => r.state !== 'working')).toHaveLength(1);
+  it('names what needs a person and what nobody can tell, whichever way the answer falls', () => {
+    const v = verdict({
+      ...providers(['google_leadform'], neverCame),
+      ...computer({ health: 'silent' }),
+    });
+    expect(v).toMatchObject({ answer: 'no', total: 8 });
+    expect(v.named).toMatchObject({ needs_person: ['tally'], cannot_tell: ['google_forms'] });
+    const only = verdict(providers(['google_leadform'], neverCame));
+    expect(only).toMatchObject({ answer: 'unknown', tasks: [] });
+    expect(only.named.cannot_tell).toEqual(['google_forms']);
   });
 
-  const FINE: [string, Partial<Health>][] = [
-    ['a Tally computer one or two signs late', computer({ health: 'late' })],
-    ['a little waiting on the Tally computer', computer({ queueDepth: 99 })],
-    [
-      'messages waiting under half an hour',
-      provider('meta_leadgen', { waiting: 9, oldestWaitingAt: minutesAgo(29) }),
-    ],
-    [
-      'a number Meta rates Medium',
-      { whatsapp: HEALTHY.whatsapp.map((n) => ({ ...n, quality: 'yellow' as const })) },
-    ],
-    ['a limit nobody has reported and nobody has used', budget({ limit: 0, used: 0 })],
-    ['a task running now', job('running')],
-    ['a task not due yet', job('waiting')],
-  ];
-  it.each(FINE)('stays at yes for %s', (_name, change) => {
-    expect(verdict(change)).toMatchObject({ answer: 'yes', tasks: [] });
+  it('stays at yes for what is rightly quiet, and names it', () => {
+    const v = verdict(providers(['livekit'], lastCame(3 * DAY)));
+    expect(v).toMatchObject({ answer: 'yes', total: 8 });
+    expect(v.named.quiet).toEqual(['voice']);
+  });
+
+  it('is never a yes when nothing is connected', () => {
+    // 10: a server with no key is not set up, and is not counted as working.
+    const v = verdict({
+      ...providers(Object.values(SENDERS).flat(), { ...neverCame, configured: false }),
+      connectors: [],
+    });
+    expect(v).toMatchObject({ answer: 'none', total: 2 });
+    expect(v.named.not_set_up).toHaveLength(6);
   });
 
   it('counts connections, not problems, and says a computer’s silence once for its companies', () => {
@@ -197,13 +579,12 @@ describe('connectionsVerdict', () => {
       connectors: [1, 2, 3].map((entityId) => ({ ...one, entityId, health: 'silent' as const })),
       ...budget({ failed: 1, used: 1_000 }),
     });
-    expect(v).toMatchObject({ answer: 'no', needPerson: 2, total: 8 });
+    expect(v.named.needs_person).toEqual(['whatsapp', 'tally']);
     expect(v.tasks.map((t) => t.problem)).toEqual([
       'computer_silent',
       'budget_nearly_full',
       'messages_failed',
     ]);
-    // For whom: every company the silent computer reads, and since when.
     expect(v.tasks[0]).toMatchObject({ companies: [1, 2, 3], since: one.lastHeartbeatAt });
   });
 
@@ -219,22 +600,11 @@ describe('connectionsVerdict', () => {
     expect(v.tasks.map((t) => t.problem)).toEqual(['computer_silent', 'computer_never_heard']);
   });
 
-  it('is never a yes when a read failed: the part’s connections could not be checked', () => {
-    const states: Record<(typeof INTEGRATION_HEALTH_STORE_PARTS)[number], Connection[]> = {
-      messaging: ['whatsapp'],
-      refused: ['whatsapp', 'facebook_forms', 'google_forms', 'calls', 'voice'],
-      publisher_run: ['updates'],
-      delivery_check: ['updates'],
-    };
+  it('is never a yes when a read failed, whichever part it was', () => {
     for (const part of INTEGRATION_HEALTH_STORE_PARTS) {
-      const v = verdict({ unread: [part] });
-      expect(v).toMatchObject({ answer: 'unread', needPerson: 0, tasks: [] });
-      expect(v.rows.filter((r) => r.state === 'unread').map((r) => r.connection)).toEqual(
-        states[part],
-      );
-      expect(v.unread).toBe(states[part].length);
+      expect(verdict({ unread: [part] })).toMatchObject({ answer: 'unknown', tasks: [] });
     }
-    expect(verdict({ unread: ['refused'] }).rows[0]?.last24h).toEqual({
+    expect(rowOf(verdict({ unread: ['refused'] }), 'whatsapp').last24h).toEqual({
       received: 5,
       failed: 0,
       refused: null,
@@ -243,36 +613,21 @@ describe('connectionsVerdict', () => {
 
   it('is not checked at all when the whole read failed', () => {
     const v = connectionsVerdict(null);
-    expect(v).toMatchObject({ answer: 'unread', checkedAt: null, unread: 8, total: 8, tasks: [] });
+    expect(v).toMatchObject({ answer: 'unknown', checkedAt: null, total: 8, tasks: [] });
+    expect(v.named.cannot_tell).toEqual([...CONNECTIONS]);
+    expect(v.rows.every((r) => r.reason === 'not_read')).toBe(true);
   });
 
   it('keeps a known problem in sight beside a read that failed', () => {
-    const v = verdict({ unread: ['messaging'], ...computer({ health: 'silent' }) });
-    expect(v).toMatchObject({ answer: 'no', needPerson: 1, unread: 1 });
+    const v = verdict({ unread: ['messaging'], ...budget({ failed: 1 }) });
     // Failed messages come from the database, so WhatsApp still needs a person without the store.
-    const both = verdict({ unread: ['messaging'], ...budget({ failed: 1 }) });
-    expect(both).toMatchObject({ answer: 'no', needPerson: 1, unread: 0 });
+    expect(v).toMatchObject({ answer: 'no' });
+    expect(v.named).toMatchObject({ needs_person: ['whatsapp'], cannot_tell: [] });
   });
 
-  it('leaves out of the count what is not set up, and calls a silent day quiet, not wrong', () => {
-    const v = verdict({
-      connectors: [],
-      whatsapp: [],
-      ...provider('livekit', { received24h: 0 }),
-    });
-    expect(v).toMatchObject({ answer: 'yes', total: 6 });
-    expect(stateOf(v, 'tally')).toBe('not_set_up');
-    expect(stateOf(v, 'whatsapp')).toBe('not_set_up');
-    expect(stateOf(v, 'voice')).toBe('quiet');
-  });
-
-  it('shows the last 24 hours and when each was last heard from, where that is recorded', () => {
-    const rows = Object.fromEntries(verdict().rows.map((r) => [r.connection, r]));
-    // The two call systems are one connection.
-    expect(rows.calls?.last24h).toEqual({ received: 10, failed: 0, refused: 2 });
-    expect(rows.tally).toMatchObject({ last24h: null, lastAt: minutesAgo(3) });
-    expect(rows.updates?.lastAt).toBe(minutesAgo(1));
-    expect(rows.upkeep?.lastAt).toBe(minutesAgo(600));
-    expect(rows.whatsapp?.lastAt).toBeNull();
+  it('shows the last 24 hours where they are counted, two call systems as one', () => {
+    const v = verdict();
+    expect(rowOf(v, 'calls').last24h).toEqual({ received: 10, failed: 0, refused: 2 });
+    expect(rowOf(v, 'tally').last24h).toBeNull();
   });
 });

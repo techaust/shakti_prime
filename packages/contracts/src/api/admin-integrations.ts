@@ -47,9 +47,43 @@ export const WebhookErrorCodeSchema = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/)
 export type WebhookErrorCode = z.infer<typeof WebhookErrorCodeSchema>;
 
 /**
+ * What holds a failed delivery up, from its code: `form_not_connected` (no company has connected its
+ * lead form), `form_not_matched` (its questions are not matched), `page_access` (Facebook turned the
+ * page's access down, or none is kept), or `other`, which Process again may mend by itself.
+ */
+export const WEBHOOK_FAILURE_CAUSES = [
+  'form_not_connected',
+  'form_not_matched',
+  'page_access',
+  'other',
+] as const;
+export const WebhookFailureCauseSchema = z.enum(WEBHOOK_FAILURE_CAUSES);
+export type WebhookFailureCause = z.infer<typeof WebhookFailureCauseSchema>;
+
+/** How many of a cause's failed rows an answer names for Process again, newest first. */
+export const FAILED_WEBHOOKS_AGAIN = 50;
+
+/** Every failed delivery of one provider and one cause, whatever its age. */
+export const WebhookFailures = z
+  .object({
+    cause: WebhookFailureCauseSchema,
+    count: Count,
+    oldestAt: Instant,
+    /** The newest that this request may put back (`FailedWebhook.canProcessAgain`'s rule). */
+    again: z.array(IdSchema).max(FAILED_WEBHOOKS_AGAIN),
+  })
+  .strict();
+export type WebhookFailures = z.infer<typeof WebhookFailures>;
+
+/** How many of a provider's last refusals are kept with their times. */
+export const REFUSALS_KEPT = 3;
+
+/**
  * One provider's deliveries over the last 24 hours (`app.webhook_health()` and, for `refused24h`,
  * the key-value store's hourly counts of deliveries that failed their check and were never
- * stored), and what still waits: `waiting` rows are neither processed nor failed.
+ * stored), and what still waits: `waiting` rows are neither processed nor failed. With what shows
+ * whether it works at all: whether this server holds what its check needs, when a delivery last
+ * arrived and was last handled, when the last ones were refused, and every failure by its cause.
  */
 export const WebhookProviderHealth = z
   .object({
@@ -60,6 +94,16 @@ export const WebhookProviderHealth = z
     refused24h: Count,
     waiting: Count,
     oldestWaitingAt: Instant.nullable(),
+    /** The server holds this provider's secrets; without them its route turns everything away. */
+    configured: z.boolean(),
+    lastReceivedAt: Instant.nullable(),
+    /** The last one a handler took; one that no handler or no company wanted is not one. */
+    lastProcessedAt: Instant.nullable(),
+    /** The last refusals of the past 30 days, newest first (from the store, as `refused24h`). */
+    refusedAt: z.array(Instant).max(REFUSALS_KEPT),
+    /** How many lead forms are connected; null for a provider that has none. */
+    forms: Count.nullable(),
+    failures: z.array(WebhookFailures).max(WEBHOOK_FAILURE_CAUSES.length),
   })
   .strict();
 export type WebhookProviderHealth = z.infer<typeof WebhookProviderHealth>;
@@ -158,12 +202,26 @@ export const ConnectorHealth = z
     health: z.enum(['ok', 'late', 'silent', 'never_seen']),
     silent: z.boolean(),
     reachable: z.boolean().nullable(),
+    /** Since when Tally is closed on the computer, while `reachable` is false. */
+    unreachableSince: Instant.nullable(),
     /** Tally's last AlterID less the BOS's cursor; null until the heartbeat reports Tally's. */
     lag: Count.nullable(),
     problem: TallyCompanyProblemSchema.nullable(),
   })
   .strict();
 export type ConnectorHealth = z.infer<typeof ConnectorHealth>;
+
+/**
+ * A live connector that is linked to no company yet, so it reads nothing. Named only to a request
+ * for every company: a narrower one does not see what a connector is linked to elsewhere.
+ */
+export const UnlinkedConnector = ConnectorHealth.pick({
+  connectorId: true,
+  name: true,
+  lastHeartbeatAt: true,
+  health: true,
+}).strict();
+export type UnlinkedConnector = z.infer<typeof UnlinkedConnector>;
 
 /** Meta's quality rating and messaging limit for one company's WhatsApp number. */
 export const WhatsAppNumberHealth = z
@@ -386,6 +444,9 @@ export const IntegrationHealthResponse = z
       })
       .strict(),
     connectors: z.array(ConnectorHealth),
+    unlinkedConnectors: z.array(UnlinkedConnector),
+    /** Since when Talk to Shakti is stopped by a person, null while it may start. */
+    voiceStoppedAt: Instant.nullable(),
     whatsapp: z.array(WhatsAppNumberHealth),
     whatsappBudget: WhatsAppBudgetHealth,
     /** The database's scheduled jobs, each with its state and last run (audit 2026-10, DATA-3). */

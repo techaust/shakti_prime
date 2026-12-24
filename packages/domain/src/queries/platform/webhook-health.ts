@@ -1,9 +1,10 @@
 import {
   FAILED_WEBHOOKS_SHOWN,
   FailedWebhook,
+  WebhookFailures,
   WebhookProviderSchema,
   type FailedWebhook as Failed,
-  type WebhookProvider,
+  type WebhookProviderHealth,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -21,6 +22,19 @@ const Answer = z.object({
       failed24h: z.number(),
       waiting: z.number(),
       oldestWaitingAt: Instant.nullable(),
+      lastReceivedAt: Instant.nullable(),
+      lastProcessedAt: Instant.nullable(),
+      forms: z.number().nullable(),
+      failures: z.array(
+        z
+          .object({
+            cause: z.string(),
+            count: z.number(),
+            oldestAt: Instant,
+            again: z.array(z.string()),
+          })
+          .transform((f) => WebhookFailures.parse(f)),
+      ),
     }),
   ),
   failed: z.object({
@@ -39,22 +53,16 @@ const Answer = z.object({
   }),
 });
 
-/** The stored part of Integration Health › Webhooks: everything but the refused counts. */
+/** The stored part of Integration Health › Webhooks: all but what the server and the store know. */
 export interface StoredWebhookHealth {
-  providers: {
-    provider: WebhookProvider;
-    received24h: number;
-    processed24h: number;
-    failed24h: number;
-    waiting: number;
-    oldestWaitingAt: string | null;
-  }[];
+  providers: Omit<WebhookProviderHealth, 'refused24h' | 'refusedAt' | 'configured'>[];
   failed: { total: number; items: Failed[] };
 }
 
 /**
  * Integration Health › Webhooks (docs/03-roadmap-appendix/phase2.md §5.1): per provider the last
- * day's deliveries received, processed and failed, those waiting and the oldest, and the failed
+ * day's deliveries received, processed and failed, those waiting and the oldest, when one last
+ * arrived and was last handled, the lead forms connected, every failure by its cause, and the failed
  * rows newest first. No request role reads `webhook_inbox`, so this goes through the definer
  * `app.webhook_health()`, which checks `admin.integrations.write:all` itself and answers ids,
  * times, attempts, codes and whether this request may process the row again, never a payload. The deliveries refused at their check were never

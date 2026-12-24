@@ -1,12 +1,35 @@
-import type { IntegrationHealthResponse, WebhookProvider } from '@shakti/contracts';
+import type {
+  IntegrationHealthResponse,
+  WebhookFailureCause,
+  WebhookProvider,
+  WebhookProviderHealth,
+} from '@shakti/contracts';
 import { PHASE2_ALERT_THRESHOLDS } from '../workers/phase2-alerts';
 import { PHASE5_ALERT_THRESHOLDS } from '../workers/phase5-alerts';
 
-// "Is everything working?" (docs/runs/phase7/vs-settings-systems.md point 1): the one answer, the
-// list of what to do and the state of each connection, worked out from Integration health's own
-// read. Pure, and with no limit of its own: a scheduled task's state and a Tally computer's health
-// are the health check's, and the others are the owner's alerts' (`PHASE2_ALERT_THRESHOLDS`,
-// `PHASE5_ALERT_THRESHOLDS`).
+// "Is everything working?" (docs/runs/phase7/vs-settings-systems.md point 1 and its fix round): the
+// one answer, the list of what to do and how each connection stands, worked out from Integration
+// health's own read. Yes is earned: `PROOFS` says per system what shows each answer, and a system
+// that shows none of them cannot be told. Pure; the health check's own states and the owner's alert
+// limits (`PHASE2_ALERT_THRESHOLDS`, `PHASE5_ALERT_THRESHOLDS`) are used as they are, and the limits
+// that are this page's own stand in `LIMITS`.
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** The page's own limits, each an assumption until the owner has seen it at work. */
+export const LIMITS = {
+  /** Messages turned away one after another, with none let in between: a wrong secret. */
+  turnedAwayInARow: 3,
+  /** How long each system may be silent and still be quiet rather than unknown. */
+  quietFor: { whatsapp: 3 * DAY, calls: 3 * DAY, forms: 14 * DAY, voice: 14 * DAY },
+  /** A shop closes Tally at night; closed for longer, somebody has to look. */
+  tallyClosedFor: DAY,
+  /** A sending round runs every minute; the publisher tries an update again within the hour. */
+  roundEvery: 15 * MINUTE,
+  updateWaits: HOUR,
+} as const;
 
 /** The connections the page lists, in its order. */
 export const CONNECTIONS = [
@@ -23,6 +46,9 @@ export const CONNECTIONS = [
 ] as const;
 export type Connection = (typeof CONNECTIONS)[number];
 
+/** The two that are the system's own: with only these there is nothing connected to speak of. */
+const OWN: ReadonlySet<Connection> = new Set(['updates', 'upkeep']);
+
 /** The systems that send each connection its messages. */
 export const PROVIDERS_OF: Readonly<Partial<Record<Connection, readonly WebhookProvider[]>>> = {
   whatsapp: ['meta_whatsapp'],
@@ -32,41 +58,73 @@ export const PROVIDERS_OF: Readonly<Partial<Record<Connection, readonly WebhookP
   voice: ['livekit'],
 };
 
-/** Why a lead form's message was set aside until its source is finished on Lead sources. */
-export const SOURCE_UNFINISHED: ReadonlySet<string> = new Set([
-  'form_unmapped',
-  'form_map_incomplete',
-  'page_token_missing',
-  'page_token_refused',
-]);
-
 /** What needs a person, by the key of its sentence and its button. */
 export type ConnectionProblem =
-  /** A lead source is not finished: messages wait until it is. */
-  | 'source_unfinished'
+  /** Its last messages were turned away at their check: the secret does not match. */
+  | 'turned_away'
+  /** Leads wait: nobody connected their form, its questions are not matched, or Facebook refuses. */
+  | 'form_not_connected'
+  | 'form_not_matched'
+  | 'page_access'
   /** Messages from the other system failed: Process again. */
-  | 'deliveries_failed'
+  | 'not_handled'
   /** Its messages have waited longer than the owner's alert allows. */
-  | 'deliveries_stuck'
+  | 'waited_too_long'
   /** Meta rates a company's number Low. */
   | 'number_quality_low'
   /** The day's WhatsApp conversations are near Meta's limit. */
   | 'budget_nearly_full'
   /** WhatsApp messages did not reach their customers in the last day. */
   | 'messages_failed'
-  /** A Tally computer has stopped answering, or has never answered. */
+  /** A Tally computer has stopped answering, has never answered, or reads no company. */
   | 'computer_silent'
   | 'computer_never_heard'
+  | 'computer_not_linked'
   /** The computer answers but does not read a company as it should. */
   | 'company_problem'
-  /** Its last change to a newer version failed. */
-  | 'update_failed'
+  /** Tally itself has been closed there for a day. */
+  | 'tally_closed_long'
+  /** Records the computer could not send and set aside. */
+  | 'records_set_aside'
   /** Too much waits on the computer to be sent. */
   | 'computer_backlog'
+  /** Its last change to a newer version failed. */
+  | 'update_failed'
   /** Updates were held back after their tries: Send again. */
   | 'updates_held'
+  /** Updates have waited an hour, though a round runs every minute. */
+  | 'updates_stuck'
   /** A scheduled task failed, is stuck, is late, is switched off or is missing. */
   | 'task_not_run';
+
+/** What shows that a connection works, is rightly quiet, cannot be told or is not set up. */
+export type Standing =
+  | 'no_settings'
+  | 'no_number'
+  | 'no_form'
+  | 'no_computer'
+  | 'store_unread'
+  | 'never_heard'
+  | 'not_handled_yet'
+  | 'silent_too_long'
+  | 'talks_unheard'
+  | 'computer_late'
+  | 'tally_not_known'
+  | 'no_round'
+  | 'round_sent_nothing'
+  | 'no_result'
+  | 'message_handled'
+  | 'computer_answers'
+  | 'round_done'
+  | 'tasks_done'
+  | 'quiet_lately'
+  | 'stopped_by_person'
+  | 'tally_closed'
+  | 'not_due_yet'
+  /** The health check itself did not answer. */
+  | 'not_read'
+  /** Nothing in the table shows anything: never a Yes. */
+  | 'no_proof';
 
 /** One line of "What to do". */
 export interface ConnectionTask {
@@ -78,49 +136,74 @@ export interface ConnectionTask {
   entityId: number | null;
   /** The Tally computer it is about. */
   computer: { id: string; name: string } | null;
-  /** The companies a silent computer reads, whose records do not come in. */
+  /** The companies whose records do not come in. */
   companies: number[];
-  /** When a silent computer was last heard from. */
+  /** Since when, where the read knows. */
   since: string | null;
-  /** False when this request may not act on any of them (`canProcessAgain`): the note stands there. */
+  /** The messages Process again may put back, of those this request may act on. */
+  again: string[];
+  /** False when this request may not act on any of them: the note stands there. */
   canAct: boolean;
 }
 
-/**
- * Where a connection stands: `needs_person` before `unread`, since what is known to be wrong stays
- * wrong; `quiet` when it works as far as anyone can tell but nothing came in the last 24 hours;
- * `not_set_up` when no number or no computer is there, which the answer does not count.
- */
-export type ConnectionState = 'working' | 'quiet' | 'needs_person' | 'unread' | 'not_set_up';
+/** How a connection stands. What is not set up is not counted. */
+export type ConnectionState = 'works' | 'needs_person' | 'quiet' | 'cannot_tell' | 'not_set_up';
 
 export interface ConnectionRow {
   connection: Connection;
   state: ConnectionState;
+  /** What shows it. */
+  reason: ConnectionProblem | Standing;
+  /** When: the last thing that went through, or since when it is as it is; null when not known. */
+  at: string | null;
   /** The last 24 hours as counted; null where nothing is counted, or it could not be read. */
   last24h: { received: number; failed: number; refused: number | null } | null;
-  /** When it was last heard from; null when not recorded. */
-  lastAt: string | null;
 }
 
 export interface ConnectionsVerdict {
-  /** `no` when a person is needed, `unread` when a read failed: a failed read is never a `yes`. */
-  answer: 'yes' | 'no' | 'unread';
+  /**
+   * `yes` when every connection that is set up works or is rightly quiet; `no` when a person is
+   * needed; `unknown` when it cannot be told of one; `none` when no other system is connected.
+   */
+  answer: 'yes' | 'no' | 'unknown' | 'none';
   checkedAt: string | null;
-  needPerson: number;
-  unread: number;
-  /** The connections set up, which the counts are out of. */
+  /** The connections set up, which the answer is out of. */
   total: number;
+  /** The connections by how they stand, for the answer to name. */
+  named: Record<ConnectionState, Connection[]>;
   tasks: ConnectionTask[];
   rows: ConnectionRow[];
 }
 
 type Health = IntegrationHealthResponse;
+type Connector = Health['connectors'][number];
 
-const latest = (times: readonly (string | null)[]): string | null =>
-  times.reduce<string | null>(
-    (last, t) => (t !== null && (last === null || Date.parse(t) > Date.parse(last)) ? t : last),
-    null,
-  );
+/** What the rules read: the health check's answer and its moment. */
+interface World {
+  health: Health;
+  now: number;
+}
+
+/** A rule that asks a person to act, with everything it asks. */
+interface NeedsPerson {
+  answer: 'needs_person';
+  id: ConnectionProblem;
+  tasks: (world: World) => ConnectionTask[];
+}
+/** A rule that shows one of the other answers, with when; undefined where it shows nothing. */
+interface Shows {
+  answer: Exclude<ConnectionState, 'needs_person'>;
+  id: Standing;
+  shows: (world: World) => { at: string | null } | undefined;
+}
+export type Rule = NeedsPerson | Shows;
+
+const age = (world: World, at: string) => world.now - Date.parse(at);
+const byTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
+const known = (times: readonly (string | null)[]) => times.filter((t) => t !== null).sort(byTime);
+const latest = (times: readonly (string | null)[]) => known(times).at(-1) ?? null;
+const earliest = (times: readonly (string | null)[]) => known(times)[0] ?? null;
+const when = (holds: boolean, at: string | null) => (holds ? { at } : undefined);
 
 const task = (
   connection: Connection,
@@ -134,163 +217,555 @@ const task = (
   computer: null,
   companies: [],
   since: null,
+  again: [],
   canAct: true,
   ...more,
 });
 
-/** What the messages of a connection's senders ask of a person. */
-function deliveryTasks(health: Health, connection: Connection): ConnectionTask[] {
-  const providers = PROVIDERS_OF[connection] ?? [];
-  const counted = health.webhooks.providers.filter((p) => providers.includes(p.provider));
-  const listed = health.webhooks.failed.items.filter((i) => providers.includes(i.provider));
-  const unfinished = listed.filter((i) => SOURCE_UNFINISHED.has(i.errorCode));
-  const failed = listed.filter((i) => !SOURCE_UNFINISHED.has(i.errorCode));
-  // The list holds the newest only, so the day's own count can be the larger.
-  const failedCount = Math.max(
-    failed.length,
-    counted.reduce((n, p) => n + p.failed24h, 0) - unfinished.length,
-  );
-  const now = Date.parse(health.generatedAt);
-  const waitedTooLong = counted.filter(
-    (p) =>
-      p.oldestWaitingAt !== null &&
-      now - Date.parse(p.oldestWaitingAt) >=
-        PHASE2_ALERT_THRESHOLDS.webhookOldestWaitingMinutes * 60_000,
-  );
-  return [
-    // No number: the messages are counted, not the leads in them.
-    ...(unfinished.length > 0 ? [task(connection, 'source_unfinished')] : []),
-    ...(failedCount > 0
-      ? [
-          task(connection, 'deliveries_failed', {
-            count: failedCount,
-            canAct: failed.some((i) => i.canProcessAgain),
-          }),
-        ]
-      : []),
-    ...(waitedTooLong.length > 0
-      ? [
-          task(connection, 'deliveries_stuck', {
-            count: waitedTooLong.reduce((n, p) => n + p.waiting, 0),
-          }),
-        ]
-      : []),
-  ];
-}
+// The systems that send messages -----------------------------------------------------------------
 
-function whatsappTasks(health: Health): ConnectionTask[] {
-  const { used, limit, failed } = health.whatsappBudget;
-  return [
-    ...health.whatsapp
-      .filter((n) => n.quality === PHASE2_ALERT_THRESHOLDS.whatsappQualityLow)
-      .map((n) => task('whatsapp', 'number_quality_low', { entityId: n.entityId })),
-    ...(limit > 0 && used >= limit * PHASE2_ALERT_THRESHOLDS.whatsappBudgetShare
-      ? [task('whatsapp', 'budget_nearly_full')]
-      : []),
-    ...(failed > 0 ? [task('whatsapp', 'messages_failed', { count: failed })] : []),
-  ];
-}
+const senders = (world: World, connection: Connection): WebhookProviderHealth[] =>
+  world.health.webhooks.providers.filter((p) => PROVIDERS_OF[connection]?.includes(p.provider));
+/** Those this server can hear: a sender without its settings is not expected to be heard. */
+const heard = (world: World, connection: Connection) =>
+  senders(world, connection).filter((p) => p.configured);
 
-/** A computer serves several companies and has one row for each: what is its own is said once. */
-function tallyTasks(health: Health): ConnectionTask[] {
-  const seen = new Set<string>();
-  return health.connectors.flatMap((c) => {
-    const computer = { id: c.connectorId, name: c.name };
-    const first = !seen.has(c.connectorId);
-    seen.add(c.connectorId);
-    if (c.health === 'silent') {
-      if (!first) return [];
-      const read = health.connectors.filter((other) => other.connectorId === c.connectorId);
+const within = (world: World, at: string | null, limit: number) =>
+  at !== null && age(world, at) < limit;
+
+/** The messages turned away since the last one was let in. */
+const turnedAway = (p: WebhookProviderHealth) => {
+  const letIn = p.lastReceivedAt;
+  return p.refusedAt.filter((t) => letIn === null || byTime(t, letIn) > 0);
+};
+
+/** The failed messages of one cause, whatever their age. */
+function failedFor(
+  connection: Connection,
+  id: ConnectionProblem,
+  cause: WebhookFailureCause,
+): NeedsPerson {
+  return {
+    answer: 'needs_person',
+    id,
+    tasks: (world) => {
+      const failures = senders(world, connection).flatMap((p) =>
+        p.failures.filter((f) => f.cause === cause),
+      );
+      if (failures.length === 0) return [];
+      const again = failures.flatMap((f) => f.again);
       return [
-        task('tally', 'computer_silent', {
-          computer,
-          companies: [...new Set(read.map((r) => r.entityId))],
-          since: c.lastHeartbeatAt,
+        task(connection, id, {
+          count: failures.reduce((n, f) => n + f.count, 0),
+          since: earliest(failures.map((f) => f.oldestAt)),
+          again,
+          canAct: again.length > 0,
         }),
       ];
-    }
-    if (c.health === 'never_seen') {
-      return first ? [task('tally', 'computer_never_heard', { computer })] : [];
-    }
-    return [
-      ...(c.problem === null
+    },
+  };
+}
+
+/** What asks for a person at every system that sends messages. */
+const messagesAsk = (connection: Connection): Rule[] => [
+  {
+    answer: 'needs_person',
+    id: 'turned_away',
+    tasks: (world) => {
+      const runs = heard(world, connection)
+        .map(turnedAway)
+        .filter((run) => run.length >= LIMITS.turnedAwayInARow);
+      return runs.length === 0
         ? []
-        : [task('tally', 'company_problem', { computer, entityId: c.entityId })]),
-      ...(first && c.updateFailed !== null ? [task('tally', 'update_failed', { computer })] : []),
-      ...(first && c.queueDepth >= PHASE5_ALERT_THRESHOLDS.connectorBacklogRows
-        ? [task('tally', 'computer_backlog', { computer, count: c.queueDepth })]
-        : []),
-    ];
-  });
-}
+        : [task(connection, 'turned_away', { since: earliest(runs.flat()) })];
+    },
+  },
+  failedFor(connection, 'not_handled', 'other'),
+  {
+    answer: 'needs_person',
+    id: 'waited_too_long',
+    tasks: (world) => {
+      const late = senders(world, connection).filter(
+        (p) =>
+          p.oldestWaitingAt !== null &&
+          age(world, p.oldestWaitingAt) >=
+            PHASE2_ALERT_THRESHOLDS.webhookOldestWaitingMinutes * MINUTE,
+      );
+      return late.length === 0
+        ? []
+        : [
+            task(connection, 'waited_too_long', {
+              count: late.reduce((n, p) => n + p.waiting, 0),
+              since: earliest(late.map((p) => p.oldestWaitingAt)),
+            }),
+          ];
+    },
+  },
+];
 
-function tasksOf(health: Health): ConnectionTask[] {
-  const held = health.deadLetters.total;
-  // The states the hourly jobs check tells the owner of (`runJobsCheck`).
-  const jobs = health.jobs.filter((j) => !['ok', 'running', 'waiting'].includes(j.state)).length;
-  // What has stopped comes before what was never set to work.
-  const tally = tallyTasks(health);
-  const silent = (t: ConnectionTask) => t.problem === 'computer_silent';
-  return [
-    ...tally.filter(silent),
-    ...tally.filter((t) => !silent(t)),
-    ...CONNECTIONS.flatMap((c) => deliveryTasks(health, c)),
-    ...whatsappTasks(health),
-    ...(held > 0 ? [task('updates', 'updates_held', { count: held })] : []),
-    ...(jobs > 0 ? [task('upkeep', 'task_not_run', { count: jobs })] : []),
-  ];
-}
+const noSettings = (connection: Connection): Shows => ({
+  answer: 'not_set_up',
+  id: 'no_settings',
+  shows: (world) => when(heard(world, connection).length === 0, null),
+});
 
-/** Whether a part of the store that did not answer is one this connection is judged or shown by. */
-function isUnread(health: Health, connection: Connection): boolean {
-  return health.unread.some((part) => {
-    switch (part) {
-      case 'messaging':
-        return connection === 'whatsapp';
-      case 'refused':
-        return PROVIDERS_OF[connection] !== undefined;
-      case 'publisher_run':
-      case 'delivery_check':
-        return connection === 'updates';
-    }
-  });
-}
-
-function rowOf(
-  health: Health,
+/**
+ * What the messages themselves show. A connection with two senders (the calls made and the calls
+ * coming in) works only as far as both are heard from, so one that was never heard is not hidden
+ * behind the other.
+ */
+const messagesShow = (
   connection: Connection,
-  tasks: readonly ConnectionTask[],
-): ConnectionRow {
-  const providers = PROVIDERS_OF[connection];
-  const counted = health.webhooks.providers.filter((p) => providers?.includes(p.provider));
-  const sum = (of: (p: (typeof counted)[number]) => number) =>
-    counted.reduce((n, p) => n + of(p), 0);
-  const last24h =
-    providers === undefined
-      ? null
-      : {
-          received: sum((p) => p.received24h),
-          failed: sum((p) => p.failed24h),
-          refused: health.unread.includes('refused') ? null : sum((p) => p.refused24h),
-        };
-  const lastAt = {
-    tally: latest(health.connectors.map((c) => c.lastHeartbeatAt)),
-    updates: health.outbox.lastPublisherRun?.at ?? null,
-    upkeep: latest(health.jobs.map((j) => j.lastRunAt)),
-  };
-  const state = (): ConnectionState => {
-    if (tasks.some((t) => t.connection === connection)) return 'needs_person';
-    if (connection === 'whatsapp' && health.whatsapp.length === 0) return 'not_set_up';
-    if (connection === 'tally' && health.connectors.length === 0) return 'not_set_up';
-    if (isUnread(health, connection)) return 'unread';
-    return last24h?.received === 0 ? 'quiet' : 'working';
-  };
+  quietFor: number,
+  first: readonly Rule[] = [],
+): Rule[] => [
+  {
+    answer: 'cannot_tell',
+    id: 'store_unread',
+    shows: ({ health }) =>
+      when(
+        health.unread.includes('refused') ||
+          (connection === 'whatsapp' && health.unread.includes('messaging')),
+        null,
+      ),
+  },
+  ...first,
+  {
+    answer: 'cannot_tell',
+    id: 'never_heard',
+    shows: (world) =>
+      when(
+        heard(world, connection).some((p) => p.lastReceivedAt === null),
+        null,
+      ),
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'not_handled_yet',
+    shows: (world) => {
+      const open = heard(world, connection).filter(
+        (p) =>
+          p.lastProcessedAt === null ||
+          (within(world, p.lastReceivedAt, DAY) && !within(world, p.lastProcessedAt, DAY)),
+      );
+      return when(open.length > 0, latest(open.map((p) => p.lastReceivedAt)));
+    },
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'silent_too_long',
+    shows: (world) => {
+      const silent = heard(world, connection).filter(
+        (p) => !within(world, p.lastReceivedAt, quietFor),
+      );
+      return when(silent.length > 0, earliest(silent.map((p) => p.lastReceivedAt)));
+    },
+  },
+  {
+    answer: 'works',
+    id: 'message_handled',
+    shows: (world) => {
+      const last = latest(heard(world, connection).map((p) => p.lastProcessedAt));
+      return when(within(world, last, DAY), last);
+    },
+  },
+  {
+    answer: 'quiet',
+    id: 'quiet_lately',
+    shows: (world) => {
+      const last = latest(heard(world, connection).map((p) => p.lastReceivedAt));
+      return when(within(world, last, quietFor), last);
+    },
+  },
+];
+
+const noForm = (connection: Connection): Shows => ({
+  answer: 'not_set_up',
+  id: 'no_form',
+  shows: (world) =>
+    when(
+      senders(world, connection).every((p) => p.forms === 0 && p.waiting === 0),
+      null,
+    ),
+});
+
+const formRules = (connection: 'facebook_forms' | 'google_forms'): Rule[] => [
+  failedFor(connection, 'form_not_connected', 'form_not_connected'),
+  failedFor(connection, 'form_not_matched', 'form_not_matched'),
+  failedFor(connection, 'page_access', 'page_access'),
+  ...messagesAsk(connection),
+  noSettings(connection),
+  noForm(connection),
+  ...messagesShow(connection, LIMITS.quietFor.forms),
+];
+
+// Tally ------------------------------------------------------------------------------------------
+
+/** One Tally computer with every company it reads: a connector has one row for each. */
+interface Computer {
+  id: string;
+  name: string;
+  health: Connector['health'];
+  lastHeartbeatAt: string | null;
+  rows: Connector[];
+}
+
+function computers({ health }: World): Computer[] {
+  const linked = [...new Set(health.connectors.map((c) => c.connectorId))].flatMap((id) => {
+    const rows = health.connectors.filter((c) => c.connectorId === id);
+    const [own] = rows;
+    return own === undefined
+      ? []
+      : [{ id, name: own.name, health: own.health, lastHeartbeatAt: own.lastHeartbeatAt, rows }];
+  });
+  const unlinked = health.unlinkedConnectors.map((c) => ({
+    id: c.connectorId,
+    name: c.name,
+    health: c.health,
+    lastHeartbeatAt: c.lastHeartbeatAt,
+    rows: [],
+  }));
+  return [...linked, ...unlinked];
+}
+
+const answers = (c: Computer) => c.health === 'ok' || c.health === 'late';
+const companiesOf = (rows: readonly Connector[]) => [...new Set(rows.map((r) => r.entityId))];
+
+/** A rule over each computer; what a silent one last said of itself is no longer asked. */
+const perComputer = (
+  id: ConnectionProblem,
+  of: (c: Computer, world: World) => Partial<ConnectionTask> | undefined,
+): NeedsPerson => ({
+  answer: 'needs_person',
+  id,
+  tasks: (world) =>
+    computers(world).flatMap((c) => {
+      const more = of(c, world);
+      return more === undefined
+        ? []
+        : [task('tally', id, { computer: { id: c.id, name: c.name }, ...more })];
+    }),
+});
+
+const TALLY: Rule[] = [
+  perComputer('computer_silent', (c) =>
+    c.health === 'silent'
+      ? { companies: companiesOf(c.rows), since: c.lastHeartbeatAt }
+      : undefined,
+  ),
+  perComputer('computer_never_heard', (c) => (c.health === 'never_seen' ? {} : undefined)),
+  perComputer('computer_not_linked', (c) => (answers(c) && c.rows.length === 0 ? {} : undefined)),
+  {
+    answer: 'needs_person',
+    id: 'company_problem',
+    tasks: (world) =>
+      computers(world)
+        .filter(answers)
+        .flatMap((c) =>
+          c.rows
+            .filter((r) => r.problem !== null)
+            .map((r) =>
+              task('tally', 'company_problem', {
+                computer: { id: c.id, name: c.name },
+                entityId: r.entityId,
+              }),
+            ),
+        ),
+  },
+  perComputer('tally_closed_long', (c, world) => {
+    const closed = c.rows.filter(
+      (r) => r.unreachableSince !== null && age(world, r.unreachableSince) >= LIMITS.tallyClosedFor,
+    );
+    return answers(c) && closed.length > 0
+      ? {
+          companies: companiesOf(closed),
+          since: earliest(closed.map((r) => r.unreachableSince)),
+        }
+      : undefined;
+  }),
+  perComputer('records_set_aside', (c) => {
+    const held = c.rows[0]?.heldRows ?? 0;
+    return answers(c) && held > 0 ? { count: held } : undefined;
+  }),
+  perComputer('computer_backlog', (c) => {
+    const waits = c.rows[0]?.queueDepth ?? 0;
+    return answers(c) && waits >= PHASE5_ALERT_THRESHOLDS.connectorBacklogRows
+      ? { count: waits }
+      : undefined;
+  }),
+  perComputer('update_failed', (c) => {
+    const failed = c.rows[0]?.updateFailed ?? null;
+    return answers(c) && failed !== null ? { since: failed.reportedAt } : undefined;
+  }),
+  {
+    answer: 'not_set_up',
+    id: 'no_computer',
+    shows: (world) => when(computers(world).length === 0, null),
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'computer_late',
+    shows: (world) => {
+      const late = computers(world).filter((c) => c.health === 'late');
+      return when(late.length > 0, earliest(late.map((c) => c.lastHeartbeatAt)));
+    },
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'tally_not_known',
+    shows: ({ health }) => {
+      const unsaid = health.connectors.filter((c) => c.reachable === null);
+      return when(unsaid.length > 0, latest(unsaid.map((c) => c.lastHeartbeatAt)));
+    },
+  },
+  {
+    answer: 'quiet',
+    id: 'tally_closed',
+    shows: ({ health }) => {
+      const closed = health.connectors.filter((c) => c.reachable === false);
+      return when(closed.length > 0, earliest(closed.map((c) => c.unreachableSince)));
+    },
+  },
+  {
+    answer: 'works',
+    id: 'computer_answers',
+    shows: ({ health }) =>
+      when(
+        health.connectors.length > 0 &&
+          health.connectors.every((c) => c.health === 'ok' && c.reachable === true),
+        latest(health.connectors.map((c) => c.lastHeartbeatAt)),
+      ),
+  },
+];
+
+// The system's own -------------------------------------------------------------------------------
+
+const UPDATES: Rule[] = [
+  {
+    answer: 'needs_person',
+    id: 'updates_held',
+    tasks: ({ health }) => {
+      const { total, items } = health.deadLetters;
+      return total === 0
+        ? []
+        : [
+            task('updates', 'updates_held', {
+              count: total,
+              // The list holds the newest only: with more behind it, the oldest is not known.
+              since: items.length < total ? null : earliest(items.map((i) => i.deadLetteredAt)),
+            }),
+          ];
+    },
+  },
+  {
+    answer: 'needs_person',
+    id: 'updates_stuck',
+    tasks: (world) => {
+      const stuck = world.health.outbox.byType.filter(
+        (t) => t.oldestPendingAt !== null && age(world, t.oldestPendingAt) >= LIMITS.updateWaits,
+      );
+      return stuck.length === 0
+        ? []
+        : [
+            task('updates', 'updates_stuck', {
+              count: stuck.reduce((n, t) => n + t.pending, 0),
+              since: earliest(stuck.map((t) => t.oldestPendingAt)),
+            }),
+          ];
+    },
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'store_unread',
+    shows: ({ health }) =>
+      when(
+        health.unread.includes('publisher_run') || health.unread.includes('delivery_check'),
+        null,
+      ),
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'no_round',
+    shows: (world) => {
+      const at = world.health.outbox.lastPublisherRun?.at ?? null;
+      return when(at === null || age(world, at) > LIMITS.roundEvery, at);
+    },
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'round_sent_nothing',
+    shows: ({ health }) => {
+      const run = health.outbox.lastPublisherRun;
+      return run !== null && run.published === 0 && run.failed + run.deadLettered > 0
+        ? { at: run.at }
+        : undefined;
+    },
+  },
+  {
+    answer: 'works',
+    id: 'round_done',
+    shows: ({ health }) => {
+      const at = health.outbox.lastPublisherRun?.at ?? null;
+      return when(at !== null, at);
+    },
+  },
+];
+
+const FINE_JOBS: ReadonlySet<string> = new Set(['ok', 'running', 'waiting']);
+
+const UPKEEP: Rule[] = [
+  {
+    answer: 'needs_person',
+    id: 'task_not_run',
+    tasks: ({ health }) => {
+      // The states the hourly jobs check tells the owner of (`runJobsCheck`).
+      const bad = health.jobs.filter((j) => !FINE_JOBS.has(j.state));
+      return bad.length === 0
+        ? []
+        : [
+            task('upkeep', 'task_not_run', {
+              count: bad.length,
+              since: earliest(bad.map((j) => j.lastRunAt)),
+            }),
+          ];
+    },
+  },
+  {
+    answer: 'cannot_tell',
+    id: 'no_result',
+    shows: ({ health }) =>
+      when(
+        !health.jobs.some((j) => j.state === 'ok') &&
+          !(health.jobs.length > 0 && health.jobs.every((j) => j.state === 'waiting')),
+        null,
+      ),
+  },
+  {
+    answer: 'quiet',
+    id: 'not_due_yet',
+    shows: ({ health }) =>
+      when(
+        health.jobs.every((j) => j.state === 'waiting'),
+        null,
+      ),
+  },
+  {
+    answer: 'works',
+    id: 'tasks_done',
+    shows: ({ health }) => {
+      const done = health.jobs.filter((j) => j.state === 'ok');
+      return when(done.length > 0, latest(done.map((j) => j.lastFinishedAt)));
+    },
+  },
+];
+
+/**
+ * What proves each answer, per system. The first rule that holds is the row's; every rule that asks
+ * for a person puts its line on the list. Where none holds the answer is `cannot_tell`
+ * (`no_proof`), so a state nobody thought of is never a Yes. `connections.test.ts` walks every rule.
+ */
+export const PROOFS: Readonly<Record<Connection, readonly Rule[]>> = {
+  whatsapp: [
+    ...messagesAsk('whatsapp'),
+    {
+      answer: 'needs_person',
+      id: 'number_quality_low',
+      tasks: ({ health }) =>
+        health.whatsapp
+          .filter((n) => n.quality === PHASE2_ALERT_THRESHOLDS.whatsappQualityLow)
+          .map((n) =>
+            task('whatsapp', 'number_quality_low', { entityId: n.entityId, since: n.updatedAt }),
+          ),
+    },
+    {
+      answer: 'needs_person',
+      id: 'budget_nearly_full',
+      tasks: ({ health: { whatsappBudget: b } }) =>
+        b.limit > 0 && b.used >= b.limit * PHASE2_ALERT_THRESHOLDS.whatsappBudgetShare
+          ? [task('whatsapp', 'budget_nearly_full')]
+          : [],
+    },
+    {
+      answer: 'needs_person',
+      id: 'messages_failed',
+      tasks: ({ health: { whatsappBudget: b } }) =>
+        b.failed > 0 ? [task('whatsapp', 'messages_failed', { count: b.failed })] : [],
+    },
+    {
+      answer: 'not_set_up',
+      id: 'no_number',
+      shows: ({ health }) => when(health.whatsapp.length === 0, null),
+    },
+    noSettings('whatsapp'),
+    ...messagesShow('whatsapp', LIMITS.quietFor.whatsapp),
+  ],
+  facebook_forms: formRules('facebook_forms'),
+  google_forms: formRules('google_forms'),
+  calls: [
+    ...messagesAsk('calls'),
+    noSettings('calls'),
+    ...messagesShow('calls', LIMITS.quietFor.calls),
+  ],
+  voice: [
+    ...messagesAsk('voice'),
+    noSettings('voice'),
+    {
+      answer: 'quiet',
+      id: 'stopped_by_person',
+      shows: ({ health }) => when(health.voiceStoppedAt !== null, health.voiceStoppedAt),
+    },
+    ...messagesShow('voice', LIMITS.quietFor.voice, [
+      {
+        answer: 'cannot_tell',
+        id: 'talks_unheard',
+        shows: (world) => {
+          const last = latest(heard(world, 'voice').map((p) => p.lastReceivedAt));
+          return when(world.health.aiSpend.voice.talksToday > 0 && !within(world, last, DAY), last);
+        },
+      },
+    ]),
+  ],
+  tally: TALLY,
+  updates: UPDATES,
+  upkeep: UPKEEP,
+};
+
+/** The last day's counts of a system that sends messages; the others are not counted by the day. */
+function lastDayOf(world: World, connection: Connection): ConnectionRow['last24h'] {
+  if (PROVIDERS_OF[connection] === undefined) return null;
+  const counted = senders(world, connection);
+  const sum = (of: (p: WebhookProviderHealth) => number) => counted.reduce((n, p) => n + of(p), 0);
   return {
-    connection,
-    state: state(),
-    last24h,
-    // The health check keeps no time for a message from another system.
-    lastAt: connection in lastAt ? lastAt[connection as keyof typeof lastAt] : null,
+    received: sum((p) => p.received24h),
+    failed: sum((p) => p.failed24h),
+    refused: world.health.unread.includes('refused') ? null : sum((p) => p.refused24h),
+  };
+}
+
+/** How one connection stands, by the first of its rules that holds, with everything it asks. */
+function judge(
+  world: World,
+  connection: Connection,
+): { row: ConnectionRow; tasks: ConnectionTask[] } {
+  const last24h = lastDayOf(world, connection);
+  const rules = PROOFS[connection];
+  const tasks = rules.flatMap((r) => (r.answer === 'needs_person' ? r.tasks(world) : []));
+  const [first] = tasks;
+  if (first !== undefined) {
+    const { problem: reason, since: at } = first;
+    return { row: { connection, state: 'needs_person', reason, at, last24h }, tasks };
+  }
+  for (const rule of rules) {
+    if (rule.answer === 'needs_person') continue;
+    const shown = rule.shows(world);
+    if (shown !== undefined) {
+      const row = { connection, state: rule.answer, reason: rule.id, at: shown.at, last24h };
+      return { row, tasks };
+    }
+  }
+  return {
+    row: { connection, state: 'cannot_tell', reason: 'no_proof', at: null, last24h },
+    tasks,
   };
 }
 
@@ -299,22 +774,51 @@ function rowOf(
  * nothing is known of any connection).
  */
 export function connectionsVerdict(health: Health | null): ConnectionsVerdict {
-  const tasks = health === null ? [] : tasksOf(health);
-  const rows = CONNECTIONS.map((connection): ConnectionRow =>
+  const judged = CONNECTIONS.map((connection) =>
     health === null
-      ? { connection, state: 'unread', last24h: null, lastAt: null }
-      : rowOf(health, connection, tasks),
+      ? {
+          row: {
+            connection,
+            state: 'cannot_tell',
+            reason: 'not_read',
+            at: null,
+            last24h: null,
+          } satisfies ConnectionRow,
+          tasks: [],
+        }
+      : judge({ health, now: Date.parse(health.generatedAt) }, connection),
   );
-  const count = (state: ConnectionState) => rows.filter((r) => r.state === state).length;
-  const needPerson = count('needs_person');
-  const unread = count('unread');
+  const rows: ConnectionRow[] = judged.map((j) => j.row);
+  const of = (state: ConnectionState) =>
+    rows.filter((r) => r.state === state).map((r) => r.connection);
+  const named = {
+    works: of('works'),
+    needs_person: of('needs_person'),
+    quiet: of('quiet'),
+    cannot_tell: of('cannot_tell'),
+    not_set_up: of('not_set_up'),
+  };
+  // What has stopped comes before what was never set to work.
+  const all = judged.flatMap((j) => j.tasks);
+  const tally = all.filter((t) => t.connection === 'tally');
+  const silent = (t: ConnectionTask) => t.problem === 'computer_silent';
   return {
-    answer: needPerson > 0 ? 'no' : unread > 0 ? 'unread' : 'yes',
+    answer:
+      named.needs_person.length > 0
+        ? 'no'
+        : named.cannot_tell.length > 0
+          ? 'unknown'
+          : [...named.works, ...named.quiet].every((c) => OWN.has(c))
+            ? 'none'
+            : 'yes',
     checkedAt: health?.generatedAt ?? null,
-    needPerson,
-    unread,
-    total: rows.length - count('not_set_up'),
-    tasks,
+    total: rows.length - named.not_set_up.length,
+    named,
+    tasks: [
+      ...tally.filter(silent),
+      ...tally.filter((t) => !silent(t)),
+      ...all.filter((t) => t.connection !== 'tally'),
+    ],
     rows,
   };
 }

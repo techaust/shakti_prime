@@ -511,7 +511,7 @@ export {
   startVoiceSession,
 } from './commands/voice/sessions';
 export { setVoiceStop } from './commands/voice/stop';
-export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceStopped, readVoiceStoppedAt } from './queries/voice/stop';
 export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
@@ -1364,6 +1364,7 @@ export {
   listTallyConnectors,
   readTallyConnectorAlerts,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
   readTallyCursor,
   shouldAlertHeldRows,
   type TallyConnectorAlertFacts,

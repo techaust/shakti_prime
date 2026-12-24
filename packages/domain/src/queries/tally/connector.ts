@@ -10,6 +10,7 @@ import {
   TallyCursorDto,
   type TallyConnectorDto,
   type TallyCursorQuery,
+  type UnlinkedConnector,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -163,7 +164,8 @@ function isOlder(running: string | null, latest: string | null): boolean {
 export async function readTallyConnectorHealth(ctx: Ctx, now: Date): Promise<ConnectorHealth[]> {
   const rows = (await ctx.tx.execute(sql`
     select c.id as connector_id, c.name, c.connector_version, c.last_heartbeat_at, c.queue_depth,
-           c.held_rows, m.entity_id, m.tally_company, m.reachable, m.tally_last_alter_id,
+           c.held_rows, m.entity_id, m.tally_company, m.reachable,
+           m.unreachable_since, m.tally_last_alter_id,
            m.problem, cur.last_alter_id, cur.updated_at as last_batch_at,
            latest.version as latest_version, u.version as failed_version,
            u.problem as failed_problem, u.reported_at as failed_at
@@ -188,6 +190,7 @@ export async function readTallyConnectorHealth(ctx: Ctx, now: Date): Promise<Con
     entity_id: number;
     tally_company: string;
     reachable: boolean | null;
+    unreachable_since: string | Date | null;
     tally_last_alter_id: string | number | null;
     problem: string | null;
     last_alter_id: string | number | null;
@@ -224,10 +227,43 @@ export async function readTallyConnectorHealth(ctx: Ctx, now: Date): Promise<Con
       health,
       silent: health === 'silent',
       reachable: r.reachable,
+      unreachableSince: dateOrUndefined(r.unreachable_since)?.toISOString() ?? null,
       lag:
         r.tally_last_alter_id === null ? null : Math.max(0, Number(r.tally_last_alter_id) - cursor),
       problem: r.problem,
     });
+  });
+}
+
+/**
+ * The live connectors linked to no company, which read nothing until they are, for Integration
+ * health (`admin.integrations.write`). Only a request for every company can tell: a narrower one
+ * reads the links of its own companies alone, so to it a connector of another company would look
+ * unlinked, and it answers none.
+ */
+export async function readUnlinkedTallyConnectors(
+  ctx: Ctx,
+  now: Date,
+): Promise<UnlinkedConnector[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select c.id, c.name, c.last_heartbeat_at
+      from tally_connectors c
+     where c.revoked_at is null and (select app.request_covers_group())
+       and not exists (select 1 from tally_connector_companies m where m.connector_id = c.id)
+     order by c.name, c.id
+     limit 50`)) as unknown as {
+    id: string;
+    name: string;
+    last_heartbeat_at: string | Date | null;
+  }[];
+  return rows.map((r) => {
+    const heartbeat = dateOrUndefined(r.last_heartbeat_at);
+    return {
+      connectorId: r.id,
+      name: r.name,
+      lastHeartbeatAt: heartbeat?.toISOString() ?? null,
+      health: connectorHealth(heartbeat, now),
+    };
   });
 }
 

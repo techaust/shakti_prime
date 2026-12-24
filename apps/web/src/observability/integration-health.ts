@@ -17,6 +17,8 @@ import {
   readOutboxHealth,
   readScheduledJobs,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
+  readVoiceStoppedAt,
   readWebhookHealth,
   runDeliveryProbe,
   type ExecuteOptions,
@@ -24,7 +26,8 @@ import {
 } from '@shakti/domain';
 import { logger } from '../log';
 import { readDeliveryCheck, rememberProbe } from '../workers/events/probe';
-import { refusedLastDay } from '../webhooks/refusals';
+import { takesWebhooks } from '../webhooks/providers';
+import { lastRefusals, refusedLastDay } from '../webhooks/refusals';
 import { lastPublisherRun } from '../workers/outbox';
 
 /**
@@ -87,7 +90,11 @@ export async function readIntegrationHealth(
   const connectors = await executeQuery(
     principal,
     { requestId },
-    (context) => readTallyConnectorHealth(context, now),
+    async (context) => ({
+      linked: await readTallyConnectorHealth(context, now),
+      unlinked: await readUnlinkedTallyConnectors(context, now),
+      voiceStoppedAt: await readVoiceStoppedAt(context),
+    }),
     { name: 'readTallyConnectorHealth' },
   );
   const aiSpend = await executeQuery(
@@ -116,7 +123,12 @@ export async function readIntegrationHealth(
     store.read('publisher_run', () => lastPublisherRun(keyValue)),
     store.read('delivery_check', () => readDeliveryCheck(keyValue, now)),
     store.read('refused', () =>
-      Promise.all(WEBHOOK_PROVIDERS.map((p) => refusedLastDay(keyValue, p, now))),
+      Promise.all(
+        WEBHOOK_PROVIDERS.map(async (p) => ({
+          lastDay: await refusedLastDay(keyValue, p, now),
+          at: await lastRefusals(keyValue, p),
+        })),
+      ),
     ),
   ]);
   return IntegrationHealthResponse.parse({
@@ -125,14 +137,21 @@ export async function readIntegrationHealth(
     outbox: { byType: outbox.byType, lastPublisherRun: lastRun ?? null },
     deliveryCheck: check ?? null,
     webhooks: {
-      providers: stored.providers.map((p) => ({
-        ...p,
-        refused24h: refused?.[WEBHOOK_PROVIDERS.indexOf(p.provider)] ?? 0,
-      })),
+      providers: stored.providers.map((p) => {
+        const turnedAway = refused?.[WEBHOOK_PROVIDERS.indexOf(p.provider)];
+        return {
+          ...p,
+          configured: takesWebhooks(p.provider),
+          refused24h: turnedAway?.lastDay ?? 0,
+          refusedAt: turnedAway?.at ?? [],
+        };
+      }),
       failed: stored.failed,
     },
     deadLetters: outbox.deadLetters,
-    connectors,
+    connectors: connectors.linked,
+    unlinkedConnectors: connectors.unlinked,
+    voiceStoppedAt: connectors.voiceStoppedAt,
     whatsapp: whatsapp.numbers.map((n) => {
       const quality = messaging?.quality.find((q) => q.entityId === n.entityId);
       return {
