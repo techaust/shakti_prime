@@ -166,10 +166,7 @@ describe('Cancel the visit, on its page', () => {
 describe('the end of a project', () => {
   const FINISH = en.projects.moves.finish.confirm;
   const CANCEL = en.projects.dialogs.cancelSubmit;
-  async function ask(
-    press: typeof FINISH | typeof CANCEL,
-    seen: ActionResult<VisitsToComeDto>,
-  ): Promise<void> {
+  async function ask(press: string, seen: ActionResult<VisitsToComeDto>): Promise<void> {
     actions.visitsToCome.mockResolvedValue(seen);
     await mount(
       <ProjectMore

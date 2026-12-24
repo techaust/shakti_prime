@@ -27,6 +27,7 @@ import {
 } from '../../src/queries/projects/approvals-queue';
 import {
   crewNextVisitsQuery,
+  findVisitProjects,
   listCrews,
   listUnavailability,
   oneVisitQuery,
@@ -37,6 +38,7 @@ import {
   scheduleQueueQuery,
   scheduleVisit,
   suggestScheduleSlots,
+  visitProjectsQuery,
 } from '../../src/queries/projects/schedule-board';
 import { addDays, istDay } from '../../src/projects/schedule';
 
@@ -187,8 +189,8 @@ async function main(): Promise<void> {
     }
   });
   const [sample] = await asMigrator(
-    (m) => m<{ paper: string; village: string }[]>`
-      select i.id::text as paper, s.village from document_intakes i
+    (m) => m<{ paper: string; village: string; no: string }[]>`
+      select i.id::text as paper, s.village, p.project_no as no from document_intakes i
         join projects p on p.id = i.project_id join customer_sites s on s.id = p.site_id
        where p.project_no like ${PREFIX} and p.entity_id = 1 and i.state = 'masked' and not i.sensitive
        order by i.created_at limit 1`,
@@ -237,6 +239,17 @@ async function main(): Promise<void> {
   await explain('what waits, four companies', executive, () => scheduleCountsQuery(ALL_ENTITY_IDS));
   await explain('what waits, two companies', two, () => scheduleCountsQuery([1, 2]));
   await explain('Waiting for a visit, one company', manager, () => scheduleQueueQuery(1));
+  for (const [how, q] of [
+    ['a village', sample.village],
+    ['its number', sample.no],
+  ] as const) {
+    await explain(`whom to visit, by ${how}`, manager, () => visitProjectsQuery(1, q));
+  }
+  await explain(
+    'leave under way',
+    manager,
+    () => sql`select * from app.leave_under_way(1::smallint)`,
+  );
   await explain('one visit', manager, (ctx) => oneVisitQuery(ctx, 1, busy.visit).getSQL());
   await explain('the crews’ next visits', manager, async (ctx) =>
     crewNextVisitsQuery(
@@ -257,6 +270,9 @@ async function main(): Promise<void> {
   );
   await time('the schedule’s counts, four companies', executive, (ctx) => scheduleCounts(ctx));
   await time('Waiting for a visit', manager, (ctx) => scheduleQueue(ctx, { entityId: 1 }));
+  await time('whom to visit, by a village', manager, (ctx) =>
+    findVisitProjects(ctx, { entityId: 1, q: sample.village }),
+  );
   await time('one visit of a crew, clashing', manager, (ctx) =>
     scheduleVisit(ctx, { entityId: 1, slotId: busy.visit }),
   );
