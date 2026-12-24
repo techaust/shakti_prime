@@ -664,3 +664,21 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 | No. | Weight | Where | What happens |
 |---|---|---|---|
 | N1 | Low, confirmed, older than this round | `components/calling/use-lead-call.ts:37` (`way`, `reading`) | Where the company's line is set up, `D` or Call pressed in the first moment after Calling opens shows the number to dial by hand and does not place the call: Call can be pressed once the rules are read, and whether there is a line is asked after that. The call then goes from the caller's own number. Smallest fix: `reading` waits for that answer too |
+| N2 | **Medium**, confirmed: finding 4 is closed in part | `screens/messaging/whatsapp-thread.tsx:129` (`reads`), `reply-box.tsx:109` (`done`) | The assistant writes its draft some seconds after the customer's message. Where the open chat was read in between, the page does not know of the draft: it is not shown (not in 34 seconds). The person answers in their own words, the reply is stored, the chat is read again, and the draft fills the emptied box: one more press sends the customer a second answer. The comment that says a chat with nothing new has no other draft is untrue. Seen with a draft filed 1.5 seconds after the message stood in the open chat: reply sent, box "Thank you for writing to us. How deep is the bore…", its inbox item still open. Smallest fix: read the draft with each read of the chat, and after an own reply set aside whatever draft the next read brings that is older than the reply |
+
+### The first review's findings, taken again as they were found
+
+| # | Now | How it was taken again |
+|---|---|---|
+| 1 | **Closed** | On Calling, by the rows of `calls`: `3` held 1.8 seconds and `8` held 1.5 seconds, 1 call on 1 customer each; `3` held with nobody called, the question and no call; Enter and Space held on an outcome's button, 1 on 1; two presses 120, 200, 300, 450, 700 and 1,000 ms apart by key and by mouse, 1 on 1 each time, and by thumb at 150, 350 and 600 ms |
+| 2 | **Closed** | On a lead's page a customer rang with the call on the line, with it ended and no outcome given, with a question open and a time typed, and with an outcome held: the page stayed each time, the card names who rings with Open customer |
+| 3 | **Closed** | Answered today: shown after 30 seconds (the list's 15 and then the chat's own 15, so not "within 15"). A lead's Messages: 13 seconds, the half typed reply kept |
+| 4 | **In part** | As it was found, with a draft that comes together with a message while the person writes: the words stay, the draft is set aside, the box stays empty. With a draft that comes after that read: N2 |
+| 5 | **Closed** | Scripts 9 seconds late, Save pressed: `POST /leads/new` and `POST /leads/walk-in`, nothing in an address. What was typed is lost, as said |
+| 6 | **Closed** | A lead given to a colleague: after 60 seconds the page says it could not be found and may have moved; `D` shows no number. At 21:00 "You may call" and Call go by themselves, at 9:00 in the morning they come; an outcome after nine is refused with the reason and not stored |
+| 7 | **Closed** | More open on Calling, Converting and a lead's page: `N`, `3`, `D`, `Q`, `J` do nothing under it |
+| 8 | **Closed** | Enter on Make a quote: the keyboard is on Back to the lead; Enter there: on Make a quote. By `Q` it stays on the customer's name |
+| 9 | **Closed** | axe finds nothing on Size at 1280, 400 and 320 px, pump and rooftop, nor in Converting; Pump and Rooftop solar are 44 px high on a phone; no box's text is cut at any of the widths |
+| 10 | **Closed** here | Letters twice their size at 400 and 360 px: the badge wraps, neither team's page moves sideways, no outcome's name breaks. Calling still moves sideways by 33 to 47 px, by the bell's "99+" alone: the shell's, and more than the 3 to 9 px the report gives |
+| 11 | **Closed** | The team lead's Calling: those on time first, then the four away |
+| 13 | **Closed** | The computer's clock 120 minutes slow, 120 fast and 3 slow: the call is stored 2 seconds before the server's now each time |
