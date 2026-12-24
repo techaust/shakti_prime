@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | the last round is built (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights. It waits for the mended helper of `fix/fu-read-then-done`, and for the suite and the journeys on fresh databases after it |
-| Next step | the mended helper is merged here, the last checks run once on the final code, then `report: vs-prices last`; after it the prep with the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | the last round is built on the mended helper (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights; every check but the journeys has run |
+| Next step | the journeys on a fresh database, then `report: vs-prices last`; after it the prep with the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -513,6 +513,24 @@ The press is refused, nothing is saved, the form or the question stays open with
 
 **Known and left:** counts of a page whose reading began before a save was committed can be one behind until the next save.
 
+**Found by the last checks and the last look, and mended**
+- The list of reads of several companies (`several-company-reads.ts`, new from `main`) did not know this area's reads. Prices stand under the group's own rows; the two of Dealer credit under *only a grant over whole companies opens them*, since `sales.credit.write` is asked for a whole company.
+- A code in `seen` (`sku`, `barcode`) took any text, and those fields are left whole by the masking of Aadhaar numbers. They now take only what a code may hold.
+- A refusal wrote a curve's points and a purchase unit's figure as they are stored (40.00) beside what the page had (40), so a point nobody changed looked changed. Both are written as the page does.
+
+**Checks on the final code** (the suite whole on `13dcf0bea`, which holds the helper at `799e91bde`)
+| Check | Result |
+|---|---|
+| `pnpm test:security` on a fresh database with nothing run before it | `db` 124 files, 3,982 passed; `domain` 221 files of 222, 3,766 passed and 1 failed, the list above; `web`, started by itself after that, 81 files, 975 passed and 3 skipped. The list mended: its file passes, 10 |
+| Changed since, and run again by their own files on the same database | the codes' form and the figures of a refusal: `as-read-prices`, `as-read`, the catalogue's and the orders' files, 113 passed; the last mend, 29 passed |
+| Unit tests, every package, forced | green: `web` 3,618 and 1 skipped, `domain` 4,535, `contracts` 391, `db` 249, `ui` 274. The last mend came after them |
+| Lint of the whole repository; `format:check`; `copy-lint` | clean; the files changed since linted again |
+| Typecheck of the 12 packages | clean; `contracts`, `domain` and `web` again after the codes, `domain` after the last mend |
+| `pnpm build`, `js-budget` | passes; all 155 pages within their limits, none raised |
+| The journeys | not run yet: they wait for a fresh database |
+
+**The look** at 1280, 400 and 320 px, in light and dark though not each in all six: the lists, one item, the draft and the list in use, Dealer credit, one dealer, and every notice: the approval with one price and with more than it can show, the withdrawal, an item, a kit, a curve, a dealer's terms.
+
 **Pictures for the prep,** each in `desktop-light`, `desktop-dark` and `phone`. None of this VM's is in a commit.
 - **To make:** `price-master-{executive,read-only,item,kits-empty}`, `price-list-{in-use,typed-down,approve}` (`price-master.spec.ts`); `catalogue-{items,item,add-item}`, `imports-new-items`, `tax-rates`, `tax-rates-one-company` (`catalogue.spec.ts`); `dealer-credit`, `dealer-credit-{dealer,nobody,attention,held,no-limit}` (`dealer-credit.spec.ts`); `order-without-prices`.
 - **To delete:** nothing more; the 12 no journey takes were deleted in the earlier round.
@@ -523,6 +541,7 @@ The press is refused, nothing is saved, the form or the question stays open with
 - `main` stands at `50bb35da5` and holds migrations up to 0476; what is taken in here is `63a819c69`, through the helper. So our three (0474 to 0476 here) move after its last one, with later journal times. None of `main`'s 0472 to 0476 touches a function they define.
 - `feat/vs-kit-rows` is held at `786c191b8`. There a badge breaks over two lines on a computer, as the Status of Items and Kits shows; its later commits `86346fe80` and `19c033ca7` mend it and come with that branch, so the desktop pictures are made after it.
 - `js-budget.json` still needs the owner's `checks-ok`.
+- **Once `fix/fu-read-then-done` is in at `8c9acf4d9` or later,** `tooMany` in `pricing/sheet-actions.tsx` can go: the hook then remembers itself what the notice could show. What stays is `asked`, the facts the question was opened with, which is now the rule for every question, and `failureSince()`. That branch also holds `feat/vs-kit-rows`, and with it the badge.
 - `fix/fu-read-then-done` goes on after `799e91bde` in files this branch changes too: `sales/confirm-order.ts`, `sales/dealer-credit.ts`, `sales/order-shared.ts` (the lock of a dealer's credit moved there) and the contracts of the orders. Whichever merges second joins them by hand.
 
 ## Review
