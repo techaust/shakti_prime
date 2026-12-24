@@ -315,3 +315,12 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 - The language a lead is handed over by, the payment reminder, the papers asked for and the visit's number stay the customer's, as the brief says.
 
 ## Review
+
+### Data and rights, seat 11, lane 979
+
+24-12-2026, Opus 5.6 at high, on `b1055122a`, `main` at `63a819c69` and `fix/fu-erase-own` at `c022296fd`. Written as it is found; the verdict comes last. *Slice* is what this branch adds, *before* what was so without it.
+
+#### Findings
+| # | Severity | Where | What is wrong, and what it does | Fix |
+|---|---|---|---|---|
+| 1 | **High**, for the prep (confirmed by the texts) | `0475_fu_lead_asker_rls.sql`, `app.privacy_shared_records()` and `app.erase_privacy_subject()` | **Both are written on an old text of the erasure.** The report says that the erasure's later commits touch "its run file only". They do not any more: against the text taken in here, its migration now changes `erase_privacy_subject()` by +191 −50 lines and `privacy_shared_records()` by +60 −48, changes nine more functions and adds seven. Merged with the files as they stand, this slice's later migration (a) puts the old erasure back, without looking again once an order has closed, the claims and the counts, and (b) makes a second `privacy_shared_records(uuid[], uuid[])` beside the erasure's new one with three arguments, the last with a default: Postgres then refuses each call with two arguments as "not unique", so every copy fails | Make the two again from the erasure's latest text, by hand, with only this slice's lines (listed below), then run this slice's and the erasure's suites on the result |
