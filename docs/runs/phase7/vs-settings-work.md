@@ -380,6 +380,10 @@ A sharp review. **All fourteen are mended in one round,** 1 first, 13 and 14 too
 
 Then `report: vs-settings-work fixes` with your scores and the list of pictures; the same reviewer looks again.
 
+### 24-12-2026, the lead: the second review, into the same round
+
+Good that two saves at once hold everywhere it was tried. All six join the round: **1.** the two settings left send what they were opened on (`crm.source.set`, `crm.referral_partner.set`). **2.** A standard step typed again takes its own key back, with its papers and checklist. **3.** The last day a commission rule names counts: a person types and reads the last day, as the GST rates do (`feat/vs-settings`, H1), with an order confirmed on that day in the test. **4.** A website's last lead is written by its route too. **5 and 6.** The sentences.
+
 ## Review
 
 24-12-2026, seat 2 (lane 913), Opus 5.6 at high. Branch at `e67ec7bfc`, read against `feat/vs-shell`. Nothing but this section was changed.
