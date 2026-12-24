@@ -11,11 +11,10 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
-import { dispatchOrders } from './returns';
+import { assertStockReader, dispatchOrders } from './returns';
 import { companiesOf, companyArray, countsBlind, hiddenHubsOf, idArray } from './work-scope';
 
 /**
@@ -110,8 +109,7 @@ async function usesOf(ctx: Ctx, lots: readonly LotRow[]): Promise<Map<string, Us
 export async function listLeftovers(ctx: Ctx, rawInput: unknown): Promise<LeftoverPageDto> {
   const input = parseQueryInput(ListLeftoversInput, rawInput, 'inventory.leftover.list');
   const companies = companiesOf(ctx, input.entityId);
-  checkPerson(ctx.principal, 'inventory.leftover.list');
-  checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
+  assertStockReader(ctx, 'inventory.leftover.list');
   const after = input.cursor === undefined ? undefined : decodeCursor(TimeCursor, input.cursor);
   const rows = (await ctx.tx.execute(sql`
     with page as materialized (

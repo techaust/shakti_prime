@@ -19,11 +19,11 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
+import { checkPermission } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { dispatchOrders } from './returns';
+import { assertStockReader, dispatchOrders } from './returns';
 import { companiesOf, companyArray } from './work-scope';
 
 /**
@@ -36,11 +36,6 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TimeCursor = z.tuple([CursorTimeSchema, z.uuid()]);
-
-function assertClaimReader(ctx: Pick<Ctx, 'principal'>, query: string): void {
-  checkPerson(ctx.principal, query);
-  checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
-}
 
 const WAITS: Readonly<Record<WarrantyClaimState, ClaimWait | null>> = {
   raised: 'product',
@@ -82,7 +77,7 @@ export async function listClaimWork(
 ): Promise<ClaimWorkPageDto> {
   const input = parseQueryInput(ListClaimWorkInput, rawInput, 'inventory.warranty.work');
   const companies = companiesOf(ctx, input.entityId);
-  assertClaimReader(ctx, 'inventory.warranty.work');
+  assertStockReader(ctx, 'inventory.warranty.work');
   const finished = input.view === 'finished';
   const at = input.view === 'with_us' ? sql`c.created_at` : sql`c.state_changed_at`;
   const states: readonly WarrantyClaimState[] =
@@ -147,7 +142,7 @@ export async function listClaimWork(
 export async function readClaimTabs(ctx: Ctx, rawInput: unknown): Promise<ClaimTabsDto> {
   const input = parseQueryInput(ReadClaimTabsInput, rawInput, 'inventory.warranty.tabs');
   const companies = companiesOf(ctx, input.entityId);
-  assertClaimReader(ctx, 'inventory.warranty.tabs');
+  assertStockReader(ctx, 'inventory.warranty.tabs');
   const counted = (states: readonly WarrantyClaimState[]): SQL => sql`(
       select count(*)::int from (
         select 1 from warranty_claims c
@@ -178,7 +173,7 @@ export async function listCustomerProducts(
 ): Promise<CustomerProductsDto> {
   const input = parseQueryInput(ListCustomerProductsInput, rawInput, 'inventory.warranty.products');
   const companies = companyArray(companiesOf(ctx, input.entityId));
-  assertClaimReader(ctx, 'inventory.warranty.products');
+  assertStockReader(ctx, 'inventory.warranty.products');
   checkPermission(ctx.principal, 'inventory.warranty.write', 'entity');
   const today = istCalendarDate(now);
   // The customer as the raise command reads them: with a company of the request.
@@ -246,7 +241,7 @@ const MOVED = {
 export async function readClaimLog(ctx: Ctx, rawInput: unknown): Promise<ClaimLogDto> {
   const input = parseQueryInput(ReadClaimLogInput, rawInput, 'inventory.warranty.log');
   companiesOf(ctx, input.entityId);
-  assertClaimReader(ctx, 'inventory.warranty.log');
+  assertStockReader(ctx, 'inventory.warranty.log');
   const [claim] = (await ctx.tx.execute(sql`
     select c.state, c.serial_id as "serialId", c.created_at as "createdAt",
            c.state_changed_at as "stateChangedAt"
@@ -273,10 +268,11 @@ export async function readClaimLog(ctx: Ctx, rawInput: unknown): Promise<ClaimLo
       : ((await ctx.tx.execute(sql`
           select d.id as "dispatchId", d.dispatch_no as "dispatchNo",
                  d.sales_order_id as "salesOrderId", d.delivered_at as "deliveredAt"
-            from dispatch_serials ds join dispatches d on d.id = ds.dispatch_id
-           where ds.serial_id = ${claim.serialId} and d.entity_id = ${input.entityId}
-             and d.state = 'delivered' and d.kind in ('delivery', 'collect')
-             and d.delivered_at <= ${new Date(claim.createdAt).toISOString()}::timestamptz + interval '1 millisecond'
+            from warranty_claims c
+            join dispatch_serials ds on ds.serial_id = c.serial_id
+            join dispatches d on d.id = ds.dispatch_id and d.entity_id = c.entity_id
+           where c.id = ${input.claimId} and d.state = 'delivered'
+             and d.kind in ('delivery', 'collect') and d.delivered_at <= c.created_at
            order by d.delivered_at desc, d.id desc
            limit 1`)) as unknown as {
           dispatchId: string;

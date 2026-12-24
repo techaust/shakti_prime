@@ -16,7 +16,7 @@ import {
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { isPerson } from '../../command/run-command';
+import { checkPermission, checkPerson, isPerson } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
 // G3: the lists' cursors keep the time to the microsecond (g3-phase3-exit point 7).
 import { microsecondText } from '../cursor-time';
@@ -142,6 +142,12 @@ export async function listReturns(ctx: Ctx, rawInput: unknown): Promise<ReturnLi
         : null,
     waiting,
   });
+}
+
+/** Refuses anyone who opens none of these screens: an agent, or who reads no company's stock. */
+export function assertStockReader(ctx: Pick<Ctx, 'principal'>, query: string): void {
+  checkPerson(ctx.principal, query);
+  checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
 }
 
 /** Whether the reader is a person who may read a dispatch's customer (D2's rule). */

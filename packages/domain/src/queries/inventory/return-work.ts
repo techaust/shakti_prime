@@ -10,7 +10,6 @@ import {
   ReturnWaitersDto,
   ReturnWorkPageDto,
   TAB_COUNT_LIMIT,
-  type Principal,
   type ReturnKind,
   type ReturnSourceRowDto,
   type ReturnState,
@@ -20,7 +19,7 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
+import { checkPermission } from '../../command/run-command';
 import { RETURN_GRANT } from '../../commands/inventory/returns-shared';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { NAME_SIMILARITY } from '../name-match';
@@ -29,6 +28,7 @@ import { seesOrdersWithoutPrices } from '../sales/orders-without-prices';
 import { containsPattern, dispatchNumber, matchesBySimilarity } from '../search-text';
 import { leftoversSeen } from './leftovers';
 import {
+  assertStockReader,
   DISPATCH_LINE_LEFT,
   dispatchOrders,
   RECEIPT_LINE_LEFT,
@@ -45,12 +45,6 @@ import { companiesOf, companyArray } from './work-scope';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 const TimeCursor = z.tuple([CursorTimeSchema, z.uuid()]);
-
-/** Refuses anyone who opens no returns page: an agent, or a person who reads no company's stock. */
-export function assertStockReader(principal: Principal, query: string): void {
-  checkPerson(principal, query);
-  checkPermission(principal, 'inventory.stock.read', 'entity');
-}
 
 const stateList = (list: readonly ReturnState[]): SQL =>
   sql.join(
@@ -93,7 +87,7 @@ interface WorkRow {
 export async function listReturnWork(ctx: Ctx, rawInput: unknown): Promise<ReturnWorkPageDto> {
   const input = parseQueryInput(ListReturnWorkInput, rawInput, 'inventory.return.work');
   const companies = companiesOf(ctx, input.entityId);
-  assertStockReader(ctx.principal, 'inventory.return.work');
+  assertStockReader(ctx, 'inventory.return.work');
   const work = input.view === 'to_do';
   const at = work ? sql`r.created_at` : sql`r.state_changed_at`;
   const states: readonly ReturnState[] =
@@ -176,7 +170,7 @@ export async function listReturnWork(ctx: Ctx, rawInput: unknown): Promise<Retur
 export async function readReturnTabs(ctx: Ctx, rawInput: unknown): Promise<ReturnTabsDto> {
   const input = parseQueryInput(ReadReturnTabsInput, rawInput, 'inventory.return.tabs');
   const companies = companyArray(companiesOf(ctx, input.entityId));
-  assertStockReader(ctx.principal, 'inventory.return.tabs');
+  assertStockReader(ctx, 'inventory.return.tabs');
   const returns = (states: readonly ReturnState[]): SQL => sql`(
       select count(*)::int from (
         select 1 from stock_returns r
@@ -331,7 +325,7 @@ async function ordersTakingReturns(
 export async function listReturnSources(ctx: Ctx, rawInput: unknown): Promise<ReturnSourcePageDto> {
   const input = parseQueryInput(ListReturnSourcesInput, rawInput, 'inventory.return.sources');
   const companies = companiesOf(ctx, input.entityId);
-  assertStockReader(ctx.principal, 'inventory.return.sources');
+  assertStockReader(ctx, 'inventory.return.sources');
   checkPermission(ctx.principal, RETURN_GRANT[input.kind].permission, 'entity');
   const customer = input.kind === 'customer';
   const rows = (await ctx.tx.execute(
@@ -387,7 +381,7 @@ export async function listReturnSources(ctx: Ctx, rawInput: unknown): Promise<Re
 export async function readReturnWaiters(ctx: Ctx, rawInput: unknown): Promise<ReturnWaitersDto> {
   const input = parseQueryInput(ReadReturnWaitersInput, rawInput, 'inventory.return.waiters');
   companiesOf(ctx, input.entityId);
-  assertStockReader(ctx.principal, 'inventory.return.waiters');
+  assertStockReader(ctx, 'inventory.return.waiters');
   const [found] = (await ctx.tx.execute(sql`
     select d.sales_order_id as "orderId" from stock_returns r
       left join dispatches d on d.id = r.dispatch_id
