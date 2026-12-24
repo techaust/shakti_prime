@@ -359,6 +359,27 @@ describe('/voice during a talk', () => {
     expect(room.sent.at(-1)).toEqual({ type: 'push_to_talk', held: false });
   });
 
+  it('never opens the microphone for a page that was left while the room was opening', async () => {
+    const fake = room();
+    const connect = window.shaktiVoiceRoom;
+    if (connect === undefined) throw new Error('no room');
+    let opens = () => undefined as void;
+    const gate = new Promise<void>((resolve) => {
+      opens = resolve;
+    });
+    window.shaktiVoiceRoom = async (session) => {
+      await gate;
+      return connect(session);
+    };
+    await show();
+    await startTalk();
+    await unmount();
+    opens();
+    await settled();
+    expect(fake.microphone).toEqual([]);
+    expect(fake.left).toBe(1);
+  });
+
   it('leaves the room when the page is left', async () => {
     const room = fakeRoom();
     await show();

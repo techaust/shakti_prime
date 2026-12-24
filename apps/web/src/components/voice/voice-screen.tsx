@@ -300,6 +300,11 @@ export function VoiceScreen({
         void refreshToday();
         return;
       }
+      if (!here.current) {
+        // The person left the page while the room was opening: nobody would be there to end it.
+        void room.leave();
+        return;
+      }
       roomRef.current = room;
       holding.current = false;
       setLeft(session.limits.minutesRemainingToday);
