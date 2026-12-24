@@ -78,7 +78,7 @@ export interface QuotePrint {
 const css = `
 .closing{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-top:10px;}
 .terms{display:flex;gap:12px;}
-.terms .label{line-height:18px;}
+.terms .label{line-height:18px;flex:none;}
 .terms ol{margin:0;padding-left:18px;}
 .qr{text-align:center;}
 .qr svg{width:24mm;height:24mm;display:block;margin:0 auto;}

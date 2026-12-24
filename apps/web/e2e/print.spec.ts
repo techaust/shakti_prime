@@ -43,6 +43,8 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await show(tab, printPage('quote'), A4);
     await expect(tab.getByRole('heading', { name: 'Agro Solar Hub', level: 1 })).toBeVisible();
     await expect(tab.getByText('Bank account for payment')).toBeVisible();
+    // Beside several terms and the code to scan, the label keeps to its one line of 18 px.
+    expect((await tab.getByText('Terms', { exact: true }).boundingBox())?.height).toBe(18);
     await snap(tab, 'print-quote');
   });
 
