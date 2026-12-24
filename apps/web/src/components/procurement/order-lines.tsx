@@ -111,9 +111,9 @@ function OrderLines({
         return (
           <li
             key={line.itemId}
-            className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto]"
+            className="relative grid gap-x-4 gap-y-3 py-4 sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.3fr)] sm:pr-14"
           >
-            <div className="min-w-0">
+            <div className="min-w-0 max-sm:pr-14">
               <p className="font-medium break-words">{line.name}</p>
               <p className="text-text-muted break-words">{line.sku}</p>
             </div>
@@ -121,7 +121,7 @@ function OrderLines({
               id={`line-remove-${line.itemId}`}
               variant="ghost"
               size="icon"
-              className="sm:order-last"
+              className="absolute top-4 right-0"
               aria-label={t('removeLine', { item: line.name })}
               onClick={() => {
                 onRemove(line.itemId);
@@ -131,7 +131,6 @@ function OrderLines({
             </Button>
             <Field
               id={lineBox('qty', line.itemId)}
-              className="max-sm:col-span-2"
               label={t('qty')}
               error={wrongIn(lineBox('qty', line.itemId))}
               actions={<span className="text-text-muted">{many(line.unit)}</span>}
@@ -148,7 +147,6 @@ function OrderLines({
             {canRate ? (
               <Field
                 id={lineBox('rate', line.itemId)}
-                className="max-sm:col-span-2"
                 label={t('rate')}
                 error={wrongIn(lineBox('rate', line.itemId))}
                 helper={

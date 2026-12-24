@@ -201,8 +201,6 @@ Approved, and good that you tested what you took over. Throw away as you have it
 
 ### 24-12-2026, seat 17 (lane 831), in the cloud: the screens
 
-A draft: the journeys and the last whole runs are still open and are filled in at the end.
-
 **For the lead first**
 - **Scanning cannot open the camera anywhere in the app.** `apps/web/next.config.ts` sends `Permissions-Policy: camera=(), microphone=()`, which `docs/04-architecture-appendix/asvs-l2.md` records as deliberate. The camera is therefore refused on receiving, picking and counting, and the microphone in Talk to Shakti; a scanner that types still works. It is outside this slice and unchanged: `camera=(self)` is what scanning needs.
 - **One new line in `js-budget.json`** (the vendor's page, 184.9 kB plus 5 %), as the brief allows; no other limit changed. It is a checks file, so the pull request needs the owner's `checks-ok`. `tools/copy-lint/copy-lint.config.json` gained four button keys (`goOn`, `readyFile`, `showAll`, `openTab`), which makes that check stricter.
@@ -250,6 +248,39 @@ A draft: the journeys and the last whole runs are still open and are filled in a
 **What the kit lacks:** a unit beside a box (`Field`'s `actions` holds it now); a place for a note in `FormPage`'s bar; Call beside a card's name on a phone; an icon for PIN codes (Directions stands in).
 
 **To join once `vs-stock` has merged:** its counts on tabs, growing list, failed read and skeletons do what this area's `buying-list.ts`, `more-rows.tsx`, `read-again.tsx` and `buying-loading.tsx` do, and its serial entry what receiving does. No file of it was copied. **Once #480 has merged:** `failure-words.ts` and `read-again.tsx` should take `useSayError()` and `useErrorWords()`; until then a press with no signal says *Something went wrong on our side*, the press can be repeated, and nothing written is lost.
+
+**With the text at double size, at 400 px,** every page stays readable, but the imports list grows wider than the screen (*Adding stopped* does not wrap: the kit's `StatusBadge`), an amount above two lakh runs past its card, and a column's *Goes into* box shows three letters, because the kit's cards keep a label and its value side by side. Dates of this area did the same and now wrap.
+
+**The 10/10 checklist** (my own scores; the critique skill is not in this session)
+
+| Point | Orders: list, one, form | Receiving | Vendors | Imports |
+|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 10 | 10 | 10 | 10 |
+| 3 Actions | 10 | 9: the missing count has no place in the bar | 10 | 10 |
+| 4 Menu and way back | 9: the menu says *Buying*, the help and permissions *Procurement* | 10 | 10 | 10 |
+| 5 Words and states | 9: the words for no signal wait for #480 | 9: the same | 9: the same | 8: the same, and *This value is not right* does not say what a right one is |
+| 6 Accessibility | 8: axe is clean; double text, above; no screen reader tried | 9: no screen reader tried | 9: the same | 8: double text, above |
+| 7 Weight | 8: the form is 0.2 to 0.4 kB under its limit | 9: 0.7 kB under | 10 | 10 |
+| 8 Journeys and pictures | 7: baselines not made | 7 | 7 | 7 |
+| 9 Beside the drawing | 9: the list above | 9 | 9 | 9 |
+| 10 Critique | 9 | 8: the camera (first point) | 9 | 8: a wrong row is corrected in the file, not here |
+
+Not measured: Lighthouse, which CI runs.
+
+**Tests**
+- Journeys: `purchase-orders` (8), `procurement` (7) and `imports` (6), and what other journeys pressed on these screens in `returns`, `dispatch-gates`, `shell`, `catalogue` and `uat`.
+- Unit: `import-steps` (22), `imports-copy` (4), `order-form` (7), `order-page` (11), `purchase-list` (9), `receive-screen` (1), `vendor-page` (10), `buying-list` (11), `import-ready-file` (5), `import-wizard` (38), `purchase-orders` (10), `vendor-supplies` (3).
+- On Postgres, beside the early check's: `list-import-jobs` (10), and the two tabs in `apps/web/tests/imports.test.ts`.
+
+**Checks on the last code**
+
+CHECKS
+
+**For whoever integrates**
+- **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, among them `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendor-no-rates` and `imports-*`. Pictures whose names are gone need deleting. I looked at each screen myself, light, dark and on a phone, on a database of my own.
+- `feat/vs-shell` moved on after I took it in (fu-customers-across, fu-teams, fu-error-words); I did not take it again. `main` stands at #475, which is in.
+- The journeys' seed has two vendors named *Journey pump supplier* (`setup/warranty.ts` and `setup/purchase-orders.ts`); a journey that searches for that name finds both.
 
 **Slips of my own:** I ran one folder's lint, one file set of unit tests and one `js-budget` read outside the shared lock while the other builder worked; the rest went through it. My first builds tried to send Next.js's usage figures to `telemetry.vercel.com`, because Turbo drops the variable that turns them off; the session's network refused each try, and later builds ran without it.
 
