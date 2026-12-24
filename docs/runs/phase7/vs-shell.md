@@ -605,7 +605,23 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 
 `/leads` for a tele-caller, compressed, limit 55 kB: **20.3 kB** on the fresh seed with 16 leads, **29.0 kB** with a full page of 50. The open point of lanes 692 and 798 is closed.
 
-**Checks so far.** Typecheck of the 12 tasks and the whole lint clean; format and copy lint clean; all unit tests pass (12 tasks, none from the cache; web 3,160 and 1 skipped).
+**What the journeys showed,** which no conflict did:
+- A press whose answer got lost reads "The answer did not arrive" since fu-error-words, also from the shell: three journeys waited for the older words.
+- The list of the settings has 22 lines for the Executive.
+- `purchase-orders.spec.ts` changes the company of an order not saved, and then the top bar's. The shell asks about unsaved work before a change of company, so the journey now answers it. The page does as before.
+
+**Checks,** on `7a9ccdd53` and later commits, which change journeys and this file only:
+
+| Check | Result |
+|---|---|
+| Typecheck, the whole lint, `format:check`, copy lint | clean |
+| Unit tests | run again at the end |
+| `several-company-reads`, `reader-parity`, `own-presences` on Postgres | run again at the end |
+| Build and `js-budget` | 139 pages within their limits |
+| Journeys, `desktop-light`, fresh database | the whole suite, not only the seven asked for: 644 passed, 12 skipped, 5 failed for the three reasons above; the five pass since |
+| Document links | one false alarm, theirs: `fu-label-files.md` names a branch, `docs/status-23-12` |
+
+**Pictures.** In hand.
 
 ## Review
 
