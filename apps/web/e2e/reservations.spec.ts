@@ -112,7 +112,7 @@ test.describe('as a Lead Converter, an order’s availability', () => {
     );
     const lines = dataGrid(page, LINES);
     await expect(rowOf(lines, item.name)).toContainText('In stock');
-    await expect(rowOf(lines, item.name)).not.toContainText(/free|held|waiting|dispatched/);
+    await expect(rowOf(lines, item.name)).not.toContainText(/free|held|waiting|sent|dispatched/);
     await expect(page.getByRole('heading', { name: HOLDS })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'reservations-converter-lines', { element: lines });

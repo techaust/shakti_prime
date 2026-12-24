@@ -11,6 +11,7 @@ import { quoteNeed } from '../../screens/quote-list';
 import { quoteHref } from '../../screens/quotes';
 import { Day, dayValues } from '../sales-lists/day';
 import { PagedRows } from '../sales-lists/paged-rows';
+import { ShortRows } from '../sales-lists/short-rows';
 
 /**
  * The quotes of one view of `/quotes`: whose each is and what for, what it needs, until when it
@@ -34,6 +35,38 @@ export function QuotesList({
   showMaker: boolean;
 }) {
   const t = useTranslations('quotes');
+  const name = (r: QuoteViewRowDto) => (
+    <Link
+      data-opens-row
+      href={quoteHref(r.entityId, r.id)}
+      className="hover:text-accent-text max-md:min-h-control-phone max-md:-my-2 inline-flex items-center font-semibold underline-offset-4 hover:underline"
+    >
+      {r.customerName}
+    </Link>
+  );
+  const what = (r: QuoteViewRowDto) => (
+    <span className="text-text-muted text-body-dense block font-normal">
+      <span className="tabular-nums">{r.quoteNo}</span>
+      {r.firstItem === null
+        ? null
+        : `, ${t('list.what', { item: r.firstItem, more: r.moreItems })}`}
+      {companies === undefined ? null : <span className="block">{companies[r.entityId]}</span>}
+    </span>
+  );
+  const needs = (r: QuoteViewRowDto) => {
+    const { tone, badge, line } = quoteNeed(r, now);
+    const at = line === 'sendIt' ? r.createdAt : (r.sentAt ?? r.createdAt);
+    return (
+      <>
+        <StatusBadge tone={tone}>
+          {badge === 'state' ? t(`state.${r.state}`) : t(`list.needs.${badge}`)}
+        </StatusBadge>
+        <span className="text-text-muted text-body-dense block pt-0.5">
+          {t.rich(`list.needs.${line}`, dayValues(at))}
+        </span>
+      </>
+    );
+  };
   const columns: PlainTableColumn<QuoteViewRowDto>[] = [
     {
       id: 'customer',
@@ -41,43 +74,12 @@ export function QuotesList({
       primary: true,
       cell: (r) => (
         <>
-          <Link
-            data-opens-row
-            href={quoteHref(r.entityId, r.id)}
-            className="hover:text-accent-text max-md:min-h-control-phone max-md:-my-2 inline-flex items-center font-semibold underline-offset-4 hover:underline"
-          >
-            {r.customerName}
-          </Link>
-          <span className="text-text-muted text-body-dense block font-normal">
-            <span className="tabular-nums">{r.quoteNo}</span>
-            {r.firstItem === null
-              ? null
-              : `, ${t('list.what', { item: r.firstItem, more: r.moreItems })}`}
-            {companies === undefined ? null : (
-              <span className="block">{companies[r.entityId]}</span>
-            )}
-          </span>
+          {name(r)}
+          {what(r)}
         </>
       ),
     },
-    {
-      id: 'needs',
-      header: t('list.columns.needs'),
-      cell: (r) => {
-        const { tone, badge, line } = quoteNeed(r, now);
-        const at = line === 'sendIt' ? r.createdAt : (r.sentAt ?? r.createdAt);
-        return (
-          <>
-            <StatusBadge tone={tone}>
-              {badge === 'state' ? t(`state.${r.state}`) : t(`list.needs.${badge}`)}
-            </StatusBadge>
-            <span className="text-text-muted text-body-dense block pt-0.5">
-              {t.rich(`list.needs.${line}`, dayValues(at))}
-            </span>
-          </>
-        );
-      },
-    },
+    { id: 'needs', header: t('list.columns.needs'), cell: needs },
     {
       id: 'validUntil',
       header: t('list.columns.validUntil'),
@@ -104,7 +106,32 @@ export function QuotesList({
   return (
     <PagedRows first={first} more={(cursor) => listQuoteView({ ...input, cursor })}>
       {(rows) => (
-        <PlainTable caption={t('list.title')} columns={columns} rows={rows} rowKey={(r) => r.id} />
+        <ShortRows
+          label={t('list.title')}
+          rows={rows}
+          rowKey={(r) => r.id}
+          name={name}
+          amount={(r) => formatRupees(r.grandTotal)}
+          under={(r) => (
+            <>
+              {what(r)}
+              {needs(r)}
+              <span>
+                {t.rich('list.validTo', dayValues(r.validUntil))}
+                {showMaker && r.madeByName !== null
+                  ? `, ${t('list.madeBy', { name: r.madeByName })}`
+                  : null}
+              </span>
+            </>
+          )}
+        >
+          <PlainTable
+            caption={t('list.title')}
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.id}
+          />
+        </ShortRows>
       )}
     </PagedRows>
   );

@@ -7670,6 +7670,7 @@
       "amount": "Amount",
       "hsn": "HSN",
       "gst": "GST",
+      "atRate": "{quantity} at {rate}",
       "withGst": "With GST",
       "quantities": {
         "nos": "{count, number}",
@@ -7719,6 +7720,8 @@
       },
       "what": "{more, plural, =0 {{item}} other {{item} and # more}}",
       "noMaker": "Not known",
+      "validTo": "Valid until <time>{day}</time>",
+      "madeBy": "made by {name}",
       "needs": {
         "runsOutToday": "Runs out today",
         "runsOutTomorrow": "Runs out tomorrow",
@@ -9158,6 +9161,9 @@
       },
       "days": "{days, plural, =0 {Today} one {# day} other {# days}}",
       "confirmedOn": "Confirmed on {day}",
+      "confirmedRow": "Confirmed on <time>{day}</time>",
+      "waitsRow": "Waiting since <time>{day}</time>",
+      "madeRow": "Made on <time>{day}</time>",
       "empty": {
         "attention": {
           "title": "No order needs attention",

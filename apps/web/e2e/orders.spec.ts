@@ -207,6 +207,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     // Confirming again would only hold it again, so it is not offered until the hold is released.
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await expect(page.getByText(/^Order .+ made\.$/)).toBeHidden({ timeout: 30_000 });
     await snap(page, 'order-page-held', { mask: [recordNumbers(page)] });
 
     // The list of held orders holds it, and no order that is not held.

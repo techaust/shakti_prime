@@ -5,6 +5,7 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { AvailabilityValue, availabilityByPosition } from '../inventory/availability';
+import { ShortRows } from '../sales-lists/short-rows';
 
 /** The items and quantities to pack, each with its stock; nothing here has a price to show. */
 export function ItemsToPack({
@@ -19,6 +20,8 @@ export function ItemsToPack({
   const page = useTranslations('orders.page');
   const stock = useTranslations('holds.availability');
   const byPosition = availabilityByPosition(availability);
+  const quantity = (line: OrderLineWithoutPricesDto) =>
+    t(`quantities.${line.unit}`, { count: Number(line.qty) });
   const columns: PlainTableColumn<OrderLineWithoutPricesDto>[] = [
     {
       id: 'item',
@@ -36,7 +39,7 @@ export function ItemsToPack({
       header: t('quantity'),
       align: 'end',
       numeric: true,
-      cell: (line) => t(`quantities.${line.unit}`, { count: Number(line.qty) }),
+      cell: quantity,
     },
     ...(availability === undefined
       ? []
@@ -52,12 +55,28 @@ export function ItemsToPack({
   ];
   return (
     <Section title={page('items')}>
-      <PlainTable
-        caption={page('items')}
-        columns={columns}
+      <ShortRows
+        label={page('items')}
         rows={lines}
         rowKey={(line) => line.id}
-      />
+        name={(line) => line.description}
+        amount={quantity}
+        under={(line) => (
+          <>
+            {line.sku}
+            {availability === undefined ? null : (
+              <AvailabilityValue line={byPosition.get(line.position)} />
+            )}
+          </>
+        )}
+      >
+        <PlainTable
+          caption={page('items')}
+          columns={columns}
+          rows={lines}
+          rowKey={(line) => line.id}
+        />
+      </ShortRows>
     </Section>
   );
 }

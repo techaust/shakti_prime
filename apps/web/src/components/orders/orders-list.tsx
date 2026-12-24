@@ -15,8 +15,9 @@ import { listOrderView, listOrderViewWithoutPrices } from '../../actions/orders'
 import { formatDate, formatRupees } from '../../screens/format';
 import { orderBadge, waitedFor } from '../../screens/order-list';
 import { orderHref } from '../../screens/orders';
-import { Day } from '../sales-lists/day';
+import { Day, dayValues } from '../sales-lists/day';
 import { PagedRows } from '../sales-lists/paged-rows';
+import { ShortRows } from '../sales-lists/short-rows';
 
 /** A row as the list was read: in full, or as whoever sends the goods reads it. */
 type Row = OrderViewRowWithoutPricesDto & Partial<Pick<OrderViewRowDto, 'grandTotal'>>;
@@ -45,6 +46,50 @@ export function OrdersList({
 }) {
   const t = useTranslations('orders.list');
   const waiting = input.view === 'attention';
+  const name = (r: Row) => (
+    <Link
+      data-opens-row
+      href={orderHref(r.entityId, r.id)}
+      className="hover:text-accent-text max-md:min-h-control-phone max-md:-my-2 inline-flex items-center font-semibold underline-offset-4 hover:underline"
+    >
+      {r.customerName}
+    </Link>
+  );
+  const which = (r: Row) => (
+    <span className="text-text-muted text-body-dense block font-normal">
+      <span className="tabular-nums">{r.soNo}</span>
+      {companies === undefined ? null : <span className="block">{companies[r.entityId]}</span>}
+    </span>
+  );
+  const stands = (r: Row) => {
+    const { tone, key } = orderBadge(r);
+    return (
+      <>
+        <StatusBadge tone={tone}>{t(`${key}.badge`)}</StatusBadge>
+        <span className="text-text-muted text-body-dense block pt-0.5">{t(`${key}.who`)}</span>
+      </>
+    );
+  };
+  const since = (r: Row) => {
+    const waited = waiting ? waitedFor(r, now) : undefined;
+    if (waited === undefined) return <Day at={r.createdAt} />;
+    const day = formatDate(waited.since);
+    return (
+      <time dateTime={waited.since} className="tabular-nums">
+        {t('days', { days: waited.days })}
+        <span className="text-text-muted text-body-dense block">
+          {waited.confirmed ? t('confirmedOn', { day }) : day}
+        </span>
+      </time>
+    );
+  };
+  /** The same in one line, on a phone. */
+  const sinceRow = (r: Row) => {
+    const waited = waiting ? waitedFor(r, now) : undefined;
+    if (waited === undefined) return t.rich('madeRow', dayValues(r.createdAt));
+    return t.rich(waited.confirmed ? 'confirmedRow' : 'waitsRow', dayValues(waited.since));
+  };
+  const total = (r: Row) => (r.grandTotal === undefined ? '' : formatRupees(r.grandTotal));
   const columns: PlainTableColumn<Row>[] = [
     {
       id: 'customer',
@@ -52,54 +97,13 @@ export function OrdersList({
       primary: true,
       cell: (r) => (
         <>
-          <Link
-            data-opens-row
-            href={orderHref(r.entityId, r.id)}
-            className="hover:text-accent-text max-md:min-h-control-phone max-md:-my-2 inline-flex items-center font-semibold underline-offset-4 hover:underline"
-          >
-            {r.customerName}
-          </Link>
-          <span className="text-text-muted text-body-dense block font-normal">
-            <span className="tabular-nums">{r.soNo}</span>
-            {companies === undefined ? null : (
-              <span className="block">{companies[r.entityId]}</span>
-            )}
-          </span>
+          {name(r)}
+          {which(r)}
         </>
       ),
     },
-    {
-      id: 'waits',
-      header: t(waiting ? 'columns.waits' : 'columns.stands'),
-      cell: (r) => {
-        const { tone, key } = orderBadge(r);
-        return (
-          <>
-            <StatusBadge tone={tone}>{t(`${key}.badge`)}</StatusBadge>
-            <span className="text-text-muted text-body-dense block pt-0.5">{t(`${key}.who`)}</span>
-          </>
-        );
-      },
-    },
-    {
-      id: 'since',
-      header: t(waiting ? 'columns.since' : 'columns.made'),
-      cell: (r) => {
-        const waited = waiting ? waitedFor(r, now) : undefined;
-        if (waited === undefined) {
-          return <Day at={r.createdAt} />;
-        }
-        const day = formatDate(waited.since);
-        return (
-          <time dateTime={waited.since} className="tabular-nums">
-            {t('days', { days: waited.days })}
-            <span className="text-text-muted text-body-dense block">
-              {waited.confirmed ? t('confirmedOn', { day }) : day}
-            </span>
-          </time>
-        );
-      },
-    },
+    { id: 'waits', header: t(waiting ? 'columns.waits' : 'columns.stands'), cell: stands },
+    { id: 'since', header: t(waiting ? 'columns.since' : 'columns.made'), cell: since },
     ...(withoutPrices
       ? []
       : [
@@ -108,7 +112,7 @@ export function OrdersList({
             header: t('columns.total'),
             align: 'end' as const,
             numeric: true,
-            cell: (r: Row) => (r.grandTotal === undefined ? '' : formatRupees(r.grandTotal)),
+            cell: total,
           },
         ]),
   ];
@@ -122,7 +126,22 @@ export function OrdersList({
       }
     >
       {(rows) => (
-        <PlainTable caption={t('title')} columns={columns} rows={rows} rowKey={(r) => r.id} />
+        <ShortRows
+          label={t('title')}
+          rows={rows}
+          rowKey={(r) => r.id}
+          name={name}
+          amount={withoutPrices ? undefined : total}
+          under={(r) => (
+            <>
+              {which(r)}
+              {stands(r)}
+              <span>{sinceRow(r)}</span>
+            </>
+          )}
+        >
+          <PlainTable caption={t('title')} columns={columns} rows={rows} rowKey={(r) => r.id} />
+        </ShortRows>
       )}
     </PagedRows>
   );

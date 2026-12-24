@@ -182,7 +182,8 @@ export function QuoteScreen({
               pdf.open(pdfFileId);
             }}
           >
-            <QuotesIcon aria-hidden />
+            {/* A phone's bar has room for the words of both buttons, not for a picture too. */}
+            <QuotesIcon aria-hidden className="max-md:hidden" />
             {t('page.open')}
           </Button>
         )

@@ -11,6 +11,7 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import { formatRupees } from '../../screens/format';
 import { AvailabilityValue, availabilityByPosition } from '../inventory/availability';
+import { ShortRows } from '../sales-lists/short-rows';
 import { SalesTotals } from './totals';
 
 /**
@@ -30,6 +31,21 @@ export function SalesLines({
 }) {
   const t = useTranslations('quotes.lines');
   const stock = availabilityByPosition(availability);
+  const what = (line: QuoteLineDto) => (
+    <>
+      <span className="text-text-muted text-body-dense block font-normal">
+        {line.sku}
+        {line.worksContract ? `, ${t('asOneJob')}` : null}
+      </span>
+      {availability === undefined ? null : (
+        <span className="block pt-1 font-normal">
+          <AvailabilityValue line={stock.get(line.position)} />
+        </span>
+      )}
+    </>
+  );
+  const quantity = (line: QuoteLineDto) =>
+    t(`quantities.${line.unit}`, { count: Number(line.qty) });
   const columns: PlainTableColumn<QuoteLineDto>[] = [
     {
       id: 'item',
@@ -38,25 +54,11 @@ export function SalesLines({
       cell: (line) => (
         <>
           <span className="block font-semibold">{line.description}</span>
-          <span className="text-text-muted text-body-dense block font-normal">
-            {line.sku}
-            {line.worksContract ? `, ${t('asOneJob')}` : null}
-          </span>
-          {availability === undefined ? null : (
-            <span className="block pt-1 font-normal">
-              <AvailabilityValue line={stock.get(line.position)} />
-            </span>
-          )}
+          {what(line)}
         </>
       ),
     },
-    {
-      id: 'quantity',
-      header: t('quantity'),
-      align: 'end',
-      numeric: true,
-      cell: (line) => t(`quantities.${line.unit}`, { count: Number(line.qty) }),
-    },
+    { id: 'quantity', header: t('quantity'), align: 'end', numeric: true, cell: quantity },
     {
       id: 'rate',
       header: t('rate'),
@@ -73,12 +75,28 @@ export function SalesLines({
     },
   ];
   return (
-    <PlainTable
-      caption={caption}
-      columns={columns}
+    <ShortRows
+      label={caption}
       rows={lines}
       rowKey={(line) => String(line.position)}
-    />
+      name={(line) => line.description}
+      amount={(line) => formatRupees(line.taxableValue)}
+      under={(line) => (
+        <>
+          <span className="tabular-nums">
+            {t('atRate', { quantity: quantity(line), rate: formatRupees(line.unitPrice) })}
+          </span>
+          {what(line)}
+        </>
+      )}
+    >
+      <PlainTable
+        caption={caption}
+        columns={columns}
+        rows={lines}
+        rowKey={(line) => String(line.position)}
+      />
+    </ShortRows>
   );
 }
 
