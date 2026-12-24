@@ -12657,7 +12657,8 @@
     "cameraDenied": "The camera could not be opened. Allow the camera for this site, or use a handheld scanner.",
     "cameraNone": "This device has no camera the browser can use. Use a handheld scanner, or type the code.",
     "closeCamera": "Done",
-    "unchecked": "{code} was not checked. Check the signal, then scan it again."
+    "unchecked": "{code} was not checked. Check the signal, then scan it again.",
+    "cameraNotOpened": "The camera did not open. Check your connection, then try again."
   },
   "schedule": {
     "title": "Visit schedule",

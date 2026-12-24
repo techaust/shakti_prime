@@ -55,6 +55,15 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
     await typed.fill('NOT-THIS-ONE');
     await typed.press('Enter');
     await expect(card(name).getByText('NOT-THIS-ONE is not known here')).toBeVisible();
+    // The camera opens on its button and gives the focus back to it.
+    const camera = page.getByRole('button', { name: 'Scan a serial number' });
+    await camera.click();
+    const reader = page.getByRole('dialog', { name: 'Scan with the camera' });
+    await expect(reader).toBeVisible();
+    await expectNoAxeViolations(page, DIALOG_ONLY);
+    await reader.getByRole('button', { name: 'Done' }).click();
+    await expect(reader).toBeHidden();
+    await expect(camera).toBeFocused();
     await typed.fill(serial);
     await typed.press('Enter');
     await expect(
