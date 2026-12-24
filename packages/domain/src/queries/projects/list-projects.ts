@@ -354,6 +354,12 @@ export async function getProject(
     .from(schema.salesOrders)
     .where(eq(schema.salesOrders.id, project.salesOrderId))
     .limit(1);
+  // The place as whoever reads the project has it (`app.sync_project_sites()`), never its address.
+  const [site] = (await ctx.tx.execute(
+    sql`select lat::float8 as lat, lng::float8 as lng
+          from app.sync_project_sites(array[${project.id}]::uuid[])
+         where lat is not null and lng is not null`,
+  )) as unknown as { lat: number; lng: number }[];
   const ids = [
     ...new Set(
       [project.ownerId, ...project.assigneeIds, ...project.milestones.map((m) => m.doneBy)].filter(
@@ -374,6 +380,7 @@ export async function getProject(
     customerName: customer?.accountName ?? null,
     village: customer?.village ?? null,
     district: customer?.district ?? null,
+    mapPoint: site === undefined ? null : { lat: site.lat, lng: site.lng },
     people,
   });
 }

@@ -98,3 +98,9 @@ export function stepKeyFrom(title: string, taken: ReadonlySet<string>): string {
   for (let n = 2; taken.has(key); n += 1) key = `${base}_${String(n)}`;
   return key;
 }
+
+/** A map in a new tab, told the site's point and nothing else. */
+export function mapHref(point: { lat: number; lng: number }): string {
+  const query = `${point.lat.toFixed(6)},${point.lng.toFixed(6)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}

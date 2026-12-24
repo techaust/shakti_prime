@@ -10900,7 +10900,13 @@
       "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
       "visitEnded": "{count, plural, one {This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.} other {This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.}}",
       "visitNone": "No visit is booked.",
-      "visitSomeone": "someone"
+      "visitSomeone": "someone",
+      "loading": "This part of the project is loading.",
+      "openOrder": "Open the order",
+      "more": "More for {name}",
+      "projectNo": "project {projectNo}",
+      "orderNo": "order {soNo}",
+      "messageCustomer": "Message the customer"
     },
     "tabs": {
       "label": "Project sections",
@@ -10910,7 +10916,12 @@
       "costs": "Costs",
       "documents": "Documents",
       "survey": "Survey",
-      "handover": "Handover"
+      "handover": "Handover",
+      "steps": "Steps",
+      "papers": "Papers",
+      "checks": "Checks",
+      "papersWait": "{count, plural, one {# paper to see to} other {# papers to see to}}",
+      "checksWait": "{count, plural, one {# check to see to} other {# checks to see to}}"
     },
     "milestones": {
       "intro": "Each step is marked done in order.",
@@ -10921,7 +10932,7 @@
       "next": "Next step",
       "markDone": "Mark done",
       "markedDone": "Step marked done.",
-      "doneTitle": "Mark {step} as done",
+      "doneTitle": "Mark {step} as done?",
       "doneIntro": "It is recorded as done today, under your name. It can't be opened again. A visit still booked for this step stays booked.",
       "doneTellsCustomer": "The customer is then told on WhatsApp, if that message is set up.",
       "empty": "This project has no steps.",
@@ -10931,7 +10942,7 @@
       "hold": "Put on hold",
       "resume": "Resume",
       "complete": "Complete project",
-      "cancel": "Cancel project",
+      "cancel": "Cancel the project",
       "assign": "Change people",
       "resumed": "Project resumed.",
       "held": "Project put on hold.",
@@ -10940,15 +10951,15 @@
       "assigned": "People saved."
     },
     "dialogs": {
-      "holdTitle": "Put {projectNo} on hold",
-      "holdIntro": "Say why the work is waiting. Everyone on the project sees it. The project keeps its visits while it is on hold.",
+      "holdTitle": "Put the project of {name} on hold?",
+      "holdIntro": "No step moves on until you resume it. Everyone on the project sees your reason. Its visits stay booked.",
       "reason": "Reason",
       "reasonHelper": "Up to 300 characters.",
       "reasonMissing": "Write the reason.",
       "holdSubmit": "Put on hold",
-      "cancelTitle": "Cancel {projectNo}",
+      "cancelTitle": "Cancel the project of {name}?",
       "cancelIntro": "A cancelled project can't be opened again. Its order can get a new project, unless the order is cancelled too.",
-      "cancelSubmit": "Cancel project",
+      "cancelSubmit": "Cancel the project",
       "completeTitle": "Complete {projectNo}",
       "completeIntro": "Every step is done. Completing the project closes it.",
       "completeSubmit": "Complete project",
@@ -10958,7 +10969,11 @@
       "ownerNone": "Nobody yet",
       "people": "People on the project",
       "assignSubmit": "Save people",
-      "keep": "Keep the project"
+      "keep": "Keep the project",
+      "holdReason": "Why does the work wait?",
+      "cancelSubsidyIntro": "The whole project ends with its subsidy steps. A cancelled project can't be opened again.",
+      "cancelReason": "Why is it cancelled?",
+      "cancelReasonHelper": "Between 3 and 300 characters. Everyone on the project sees it."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -11439,7 +11454,161 @@
     },
     "searchFor": "Customer, village or number",
     "loading": "The projects are loading.",
-    "goBack": "Go back"
+    "goBack": "Go back",
+    "gateIn": {
+      "portal_registration": "the portal registration",
+      "feasibility": "the feasibility approval",
+      "net_metering": "the net meter"
+    },
+    "ended": {
+      "completed": "This project is finished",
+      "cancelled": "This project was cancelled",
+      "on": "On {date}."
+    },
+    "line": {
+      "label": "Steps of this project",
+      "done": "Done",
+      "now": "Now",
+      "next": "To come",
+      "skipped": "Not needed",
+      "progress": "Step {number} of {total}: {step}",
+      "following": "Next: {step}",
+      "all": "See every step",
+      "allDone": "All {total} steps are done",
+      "notStarted": "None of the {total} steps has started"
+    },
+    "ticks": {
+      "done": "Done",
+      "waits": "Waiting",
+      "needs": "To do"
+    },
+    "beside": {
+      "label": "Visit, customer and people",
+      "visit": "Next visit",
+      "visitUnread": "The visits could not be read. Open the page again.",
+      "customer": "Customer",
+      "openCustomer": "Open customer",
+      "people": "People",
+      "change": "Change",
+      "changePeople": "Change the people",
+      "onIt": "On the project",
+      "call": "Call",
+      "callName": "Call {name}",
+      "directions": "Directions",
+      "directionsTo": "Directions to {name}",
+      "noPhone": "No phone number is saved.",
+      "noCalls": "{phone} asked not to be called.",
+      "when": "{day}, {from}",
+      "visitBy": "{step}, by {who}",
+      "notConfirmed": "Not confirmed yet",
+      "seeSchedule": "See the schedule"
+    },
+    "steps": {
+      "place": "Step {number} of {total}",
+      "needs": "What {step} needs",
+      "papersDone": "No paper is missing for this step",
+      "papersMissing": "Papers are still needed",
+      "seePapers": "See the papers",
+      "someone": "someone",
+      "visitKept": "A visit is kept, but not confirmed",
+      "visitBooked": "A visit is booked",
+      "visitMade": "The visit was made",
+      "visitWhen": "{day}, {from}, {who}",
+      "visitNone": "A visit has to be booked",
+      "goods": "The goods reach the site",
+      "goodsOnTheWay": "They are on the way",
+      "goodsWaiting": "They have not left yet",
+      "checkToFill": "The check is filled in",
+      "checkFilled": "The check is filled in",
+      "checkToSign": "The check is signed off",
+      "checkOther": "By someone who did not fill it in",
+      "checkSigned": "The check is signed off",
+      "checkReturned": "The check was sent back",
+      "byOn": "{name}, {date}",
+      "open": "Open",
+      "openTheCheck": "Open the check",
+      "portalToSend": "The papers go to the subsidy portal",
+      "companyToSend": "The papers go to the electricity company",
+      "portalSent": "The papers went to the subsidy portal",
+      "companySent": "The papers went to the electricity company",
+      "portalReturned": "The subsidy portal sent the papers back",
+      "companyReturned": "The electricity company sent the papers back",
+      "portalAnswers": "The subsidy portal answers",
+      "companyAnswers": "The electricity company answers",
+      "answer": {
+        "portal_registration": "The project then moves on to the feasibility.",
+        "feasibility": "The allowed load is fixed with their approval, and the project moves on to the agreement.",
+        "net_metering": "The project is then handed over, and waits for the subsidy."
+      },
+      "handedIn": "Handed in on {date}",
+      "sentOn": "Sent on {date}",
+      "openSend": "Open the papers",
+      "openPack": "Open the pack",
+      "sentBack": "Record what came back",
+      "portal": "On the portal and the bill",
+      "change": "Change",
+      "changePortal": "Change the portal details",
+      "kw": "{load} kW",
+      "loadIncrease": "Load must be increased first",
+      "later": "What the next steps need",
+      "at": "Step {number}: {step}",
+      "visitFor": "A visit: {step}",
+      "closeAnyway": "If the work of this step is done, close it here."
+    },
+    "happened": {
+      "title": "What has happened",
+      "started": "Project started",
+      "stepDone": "{step} done",
+      "submit": "Papers sent for {gate}",
+      "resubmit": "Papers sent again for {gate}",
+      "approve": "Answer recorded for {gate}: approved",
+      "reject": "Papers sent back for {gate}",
+      "credited": "The subsidy reached the customer",
+      "surveyed": "Survey sent in",
+      "visited": "Visit made: {step}",
+      "held": "Put on hold",
+      "completed": "Project finished",
+      "cancelled": "Project cancelled"
+    },
+    "moves": {
+      "start": {
+        "title": "Start the subsidy steps?",
+        "detail": "The project then begins at the survey, and goes step by step to the subsidy."
+      },
+      "finish": {
+        "title": "Complete the project of {name}?",
+        "detail": "The project closes and cannot be opened again. The warranties start and the handover kit is prepared.",
+        "confirm": "Complete the project"
+      },
+      "surveyDone": {
+        "title": "Is the survey done?",
+        "detail": "The project moves on to the portal registration. It does not come back to this step."
+      },
+      "startLoadIncrease": {
+        "title": "Start the load increase?",
+        "detail": "The load of the connection is increased first, then the project goes to the portal."
+      },
+      "loadSanctioned": {
+        "title": "Is the higher load allowed?",
+        "detail": "The project moves on to the portal registration. It does not come back to this step."
+      },
+      "agreementSigned": {
+        "title": "Is the agreement signed?",
+        "detail": "The project moves on to the material. It does not come back to this step."
+      },
+      "materialDelivered": {
+        "title": "Has the material arrived?",
+        "detail": "The project moves on to the installation. It does not come back to this step."
+      },
+      "installationDone": {
+        "title": "Is the installation finished?",
+        "detail": "The project moves on to its quality check. The customer is then told on WhatsApp, if that message is set up."
+      },
+      "signOffQc": {
+        "title": "Sign off the quality check?",
+        "detail": "It is recorded under your name, and the project moves on to the net meter."
+      }
+    }
   },
   "projectSteps": {
     "title": "Project steps",
