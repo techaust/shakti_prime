@@ -417,7 +417,33 @@ Both files and `approvals-queue.test.ts` then passed on the used database, 94 of
 
 **Other checks on this tree:** typecheck (web, domain), lint of the folders changed, format, build, and 3,585 web unit tests passed, 1 skipped. Every page is within its weight. The other workspaces' unit tests, the copy lint and the document checks ran on `6b6756e5a`, before the last changes to web and to two tests.
 
-**Still to take in:** `main` with #488 (`63a819c69`), which holds fu-visit-cancelled finished under 0472 and 0473, and the end of `feat/vs-projects`, whose report is not there yet.
+### 24-12-2026, seat 7 (lane 824): the last merge, `feat/vs-projects` at `8fdf9e859`
+It holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. The merge is `e818dbf57`. **What seat 15 pushes after `8fdf9e859` is not here:** it goes to the fix round or the prep.
+
+- **Migrations:** this slice has none of its own. Every one it held came with fu-visit-cancelled or vs-projects, so the folder is now exactly `feat/vs-projects`': `main`'s to 0473, then `vs_projects_handed_in`, `vs_projects_reads` and `vs_projects_fix_round`, 0474 to 0476. No function, check or policy that 0472 and 0473 write is written again by the three after them.
+- **Weight:** `step-key.ts` is seat 15's; the function in it was the same word for word. His mend (the band's sentences apart) and mine (the addresses apart) both stand, since they cut different things.
+- **Pictures of cancelled visits:** this slice's, since the question stands on the visit's page now. They are made again with the others.
+
+#### #488, point by point
+| What #488 gave | Where it stands now |
+|---|---|
+| M1 to M4, L1 to L4: the day told, nothing after its time, a number out of use, a message that fails, equal starts, the chat of the booking, who is told, an erased customer | in the commands, the workers and the migrations, `main`'s own files without a change; their tests `apps/web/tests/visit-cancelled.test.ts`, `handover-milestones`, `whatsapp-quotes`, `dispatch`, `field-alert-counts` with them |
+| *Cancel visit* says whether the customer is told | *Cancel the visit*, under More on the visit's page (`visit-acts.tsx`). `customer-told.test.tsx`, "Cancel the visit, on its page" |
+| It asks about that visit alone (`slotId`) | the same, asserted in the same test |
+| `not_due`, "the time we gave them has passed" | the same sentence, in the list of answers of the test |
+| The owner's word: a customer who asked not to be called may be called once, about this visit only | in the question, under "Please call them.", with their number: "{phone} asked not to be called. You may call once, about this visit only." The old dialog had the number among its details; on the page those stand behind the question. Never a link to dial. Three tests: such a customer, WhatsApp tells them or could not be asked, a customer who may be called |
+| Nothing is said once the question is taken back | the answer goes with the question |
+| The end of a project says it of its confirmed visits | seat 15's `VisitsToComeLine`, in the project's questions |
+| The help | `projects-schedule.md` has the three sentences; the one of *Subsidy approvals* is gone with its page, and `projects.md` says it |
+| The journeys: told, not told, the notice to call | `visits.spec.ts`, `project-visits.spec.ts`, on the visit's page |
+
+**One thing is different on purpose.** A visit that had begun said "The customer is not told by itself, so call them." Since #488 that can be untrue: a customer who was told a later day still waits and does get the message. The question now asks the server for a begun visit too, and says its answer.
+
+#### The kit's new parts
+- **The free times and the kinds of a paper are cards** (`RadioField`, `look="cards"`), as drawn: the first line of "Missing in the kit" falls away.
+- **A phone's rows** (`PhoneRow`): Papers and approvals has the days at the right of the name, and what it is in a line of its own; Time away has its kind at the right and the days under the name. The line about table rows falls away. One difference stays, by the kit's rule (design system, section 6): a row with something at its right has its button under it at full width, where the drawing has it at the right.
+- **A date is held together** by the kit's `keepDates()`, in place of this slice's own.
+- **Still wanted of the shell:** `ListFilters` wide enough for its words.
 
 ### 24-12-2026, the lead: what a person read is what happens
 
