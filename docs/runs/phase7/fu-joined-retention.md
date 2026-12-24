@@ -216,4 +216,8 @@ The db unit test also failed once: `docs/05-database.md` named 0459 for `privacy
 
 **Not run:** 0464's last text from empty; `pnpm build`; the secret scan; any journey (no screen changed); every check against `main` after #483.
 
+### 24-12-2026, the lead: the early check is approved, go on to done
+
+A model of an early check: every rule taken out once and missed. The papers' rule standing twice with a test that compares both is right, since a job's definer never asks for a person's right. The batch of 250 is right. Take in `main` when it holds #486 (leave taken back brings three keys to `app.privacy_export_records()`), and `fix/fu-erase-own` as it stands then; run 0464's last text once from empty; then point 9 and the documents, and `report: fu-joined-retention done`.
+
 ## Review
