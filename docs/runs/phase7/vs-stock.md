@@ -321,14 +321,14 @@ Approved: the reads, the definer and the three indexes stand.
 - **`main` has moved (#475):** the Inventory Manager now opens every order of their companies, without prices. So an order's number and customer are no longer empty for them, also where it came from a lead; no line's value and no loan's amount is told. Your tests say so.
 
 ### 24-12-2026, seat 17 (lane 806), in the cloud: done
-The screens of stock, dispatch, counts and hubs, with their journeys, on the reads of the early check. `origin/main` (4ca005c5c) and `origin/feat/vs-shell` up to its second fixes (b53d380c0) are merged in, each by a merge commit; the two migrations are now 0455 and 0456. No command, permission, policy or package changed, and no limit was raised.
+The screens of stock, dispatch, counts and hubs, with their journeys, on the reads of the early check. `origin/main` (4ca005c5c) and `origin/feat/vs-shell` up to its second fixes (b53d380c0) are merged in, each by a merge commit; the two migrations are now 0455 and 0456. No command, permission, policy or dependency changed, and no limit was raised.
 
 **For the lead first**
 1. **The camera cannot open on any screen.** `apps/web/next.config.ts` sends `Permissions-Policy: camera=(), microphone=()`, so the browser refuses both, whatever the person allows. The phase 3 design (question 8a) counts on the camera. With the header taken off in a throwaway browser script, a code held before the phone's camera was read, added, and the camera closed. It is a security header and not this slice's, so I did not touch it: it needs `camera=(self)`. The voice room asks for the microphone, so look at that part too. **Until then only a handheld scanner and typing work.**
 2. **One unit test fails on this branch, and will on every branch that has both vs-shell and #475:** `page-actions.test.ts` finds `components/orders/order-without-prices-screen.tsx` still handing its Back button over as `actions`. The screen is vs-sales'. I neither edited it nor added it to the test's exceptions. Either is one line.
 3. **The whole security suite is clean** on the final code and on a database that held nothing but the migrations.
 4. **The pictures (`e2e:snap`) need the Linux image, so they are the preparation's.** The journeys here ran with the comparison off, and I looked at pictures of my own instead. The baselines on the branch are the old screens'.
-5. **vs-shell's pushes after b53d380c0 are not taken in.** They carry `fix/fu-customers-across` and `fix/fu-teams`, which are not on `main`: 877 files and migrations 0455 to 0458, whose first two numbers are this slice's. Taking them would tie this slice to theirs. Git finds conflicts in 17 files; the ones that need thought are `counts/[id]/review/page.tsx`, `dispatch-actions.tsx`, `home-stock-health.tsx`, `nav.ts` and `en.json`, and `counts/review-screen.tsx`, which is gone here. Best done once those slices are on `main`; if you want it sooner, say so.
+5. **vs-shell's pushes after b53d380c0 are not taken in.** They carry `fix/fu-customers-across` and `fix/fu-teams`, which are not on `main`: 877 files and migrations 0455 to 0458, whose first two numbers are this slice's. Taking them would tie this slice to theirs. Git finds conflicts in 16 files; the ones that need thought are `counts/[id]/review/page.tsx`, `dispatch-actions.tsx`, `home-stock-health.tsx`, `nav.ts` and `en.json`, and `counts/review-screen.tsx`, which is gone here. Best done once those slices are on `main`; if you want it sooner, say so.
 6. **My journeys on the development server, up to 00:41 UTC, did not go through the heavy lock.** My script lacked it, and vs-buying's suite ran beside them. It is mended, and everything after went through the lock. If a test of vs-buying ran out of time before 00:41, run it again before believing it.
 
 **Your two answers**
@@ -352,7 +352,7 @@ The screens of stock, dispatch, counts and hubs, with their journeys, on the rea
 
 The old addresses of Dispatch and of Stock counts lead on. The six help pages, the as-built lines of the phase 3 design, two sections of INCIDENTS and the stock audit pack name the new screens.
 
-**Seen with my own eyes** (development server, seeded and journey rows): every screen above in light at 1280 and 400 px and most in dark, picking, counting, Dispatch and the lists at 320 px. Much (the 40 items of the seed), little, a filter that finds nothing, and a company with nothing. A list of 600 made for the purpose: it grows to 300 by *Load more*, then says to search or filter. The stronger contrast, light and dark, on Stock, an item, Dispatch, hubs and counts. A read that fails (the right to read was taken off in my own database): a sentence, a reference and *Try again*. Text at double size. Not seen: a real phone, its keyboard, a screen reader.
+**Seen with my own eyes** (development server, seeded and journey rows): every screen above in light at 1280 and 400 px and most in dark, picking, counting, Dispatch and the lists at 320 px. Much (the 40 items of the seed), little, a filter that finds nothing, and a company with nothing. A list of 600 made for the purpose: it grows to 300 by *Load more*, then says to search or filter. The stronger contrast, light and dark, on Stock, an item, Dispatch, hubs and counts. (The last two on the production build.) A read that fails (the right to read was taken off in my own database): a sentence, a reference and *Try again*. Text at double size. Not seen: a real phone, its keyboard, a screen reader.
 - **With no signal:** what was scanned stays, and the screen now says "The answer did not arrive. Check your connection, then try again. Nothing is saved twice." It used to say that something went wrong on our side. The dispatch journey does this in each project. The sentence is on the saving forms of this area only; `use-command.ts`, which 174 files use, is unchanged and other areas still blame us for a lost signal.
 
 **Beside the drawing**
@@ -410,8 +410,8 @@ On b0fc45c88, the last commit with code, each through the lock:
 | `pnpm format:check`, `pnpm copy-lint` | passed |
 | `pnpm db:generate` | nothing to migrate |
 | Unit tests | contracts 382, db 240, domain 4,423, ui 253, tokens 218, copy-lint 20 passed; web 2,929 passed, 1 skipped, **1 failed** (point 2) |
-| `pnpm test:security`, whole, on `postgres` | db 3,904 in 120 files, domain 3,371 in 205 files, web 873 passed | 3 skipped in 80 files; none failed |
-| Document links | one finding, `main`'s own: `fu-label-files.md` names `docs/status-23-12` |
+| `pnpm test:security`, whole, on `postgres` | db 3,904 in 120 files, domain 3,371 in 205 files, web 873 (3 skipped) in 80 files; none failed |
+| Document links | one finding, `main`'s own, in `fu-label-files.md` |
 
 **Journeys** on the production build, pictures not compared:
 
