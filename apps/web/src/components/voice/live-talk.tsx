@@ -231,7 +231,6 @@ function HoldToTalk({ onHold }: { onHold: (held: boolean) => void }) {
 
   return (
     <Button
-      size="lg"
       className="touch-none select-none max-md:w-full md:self-start"
       onPointerDown={(event) => {
         if (event.button === 0) hold(true);
@@ -251,7 +250,7 @@ function HoldToTalk({ onHold }: { onHold: (held: boolean) => void }) {
         if (isPress(event.key)) letGo();
       }}
     >
-      <TalkIcon aria-hidden className={ICON_SIZE.menu} />
+      <TalkIcon aria-hidden className={ICON_SIZE.inline} />
       {t(held ? 'holding' : 'holdToTalk')}
     </Button>
   );

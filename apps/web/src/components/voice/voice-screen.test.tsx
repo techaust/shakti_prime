@@ -5,7 +5,7 @@ import type {
   VoicePageMessage,
   VoiceRoomMessage,
 } from '@shakti/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
 import type { VoiceConnection, VoiceRoom } from './room';
@@ -145,6 +145,17 @@ beforeEach(() => {
     ),
   );
 });
+
+// The parts of the page that load when used are there at once.
+beforeAll(() =>
+  Promise.all([
+    import('./live-talk'),
+    import('./talk-drafts'),
+    import('./talk-ended'),
+    import('./typed-question'),
+    import('./voice-commands'),
+  ]),
+);
 
 afterEach(async () => {
   await unmount();

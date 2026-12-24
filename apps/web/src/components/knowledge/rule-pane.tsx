@@ -23,7 +23,9 @@ import { PageMore } from '../shell/page-more';
 
 /** What the rule's buttons ask for. */
 export type RuleAct =
-  | { kind: 'approve' | 'edit' | 'retire' }
+  | { kind: 'approve' }
+  | { kind: 'edit' }
+  | { kind: 'retire' }
   | { kind: 'settle'; checkId: string; otherTitle: string; resolution: PlaybookResolution };
 
 /**

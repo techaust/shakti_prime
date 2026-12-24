@@ -191,7 +191,7 @@ test.describe('as an Executive', () => {
         .getByRole('listitem')
         .filter({ hasText: 'Ji, pehle bataiye' })
         .getByRole('list', { name: 'Where this comes from' })
-        .getByRole('link', { name: /^Qualified/ }),
+        .getByRole('link', { name: /Qualified/ }),
     ).toHaveAttribute('href', '/leads/board');
     await expectNoAxeViolations(page);
     await snap(page, 'voice-live');

@@ -318,7 +318,7 @@ function Box({
     const label =
       field.name === 'startsAt' ? t('start') : field.name === 'endsAt' ? t('end') : t('when');
     return (
-      <Field id={id} label={label} helper={t('timeHelper')} error={error} className="max-w-[18rem]">
+      <Field id={id} label={label} helper={t('timeHelper')} error={error} className="max-w-2xs">
         <Input
           type="datetime-local"
           value={value}

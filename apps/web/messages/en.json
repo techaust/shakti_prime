@@ -8405,7 +8405,6 @@
       "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
       "liveQuote": "This lead already has a quote.",
       "linesCaption": "Suggested lines at the customer's prices",
-      "openBuilder": "Open in quote builder",
       "change": "Change"
     },
     "runs": {
@@ -8572,7 +8571,6 @@
       "about": "About this file",
       "kind": "Kind",
       "addedBy": "Added by",
-      "addedByGone": "No longer known",
       "correctedOn": "Words corrected",
       "waiting": {
         "title": "The file is being read",
@@ -8634,7 +8632,6 @@
     "close": "Close",
     "quoteLine": "Quote {quoteNo}",
     "orderLine": "Order {orderNo}",
-    "companyLine": "In {company}",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
@@ -10043,7 +10040,6 @@
       "typeRequestHint": "Nothing is done until you tap Confirm.",
       "send": "Send",
       "makeDrafts": "Make drafts",
-      "makeDraftsHint": "Shakti writes the rules it has heard so far. The talk goes on.",
       "end": "End the talk",
       "cards": "Where this comes from",
       "reconnecting": {

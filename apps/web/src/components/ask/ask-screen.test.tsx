@@ -267,7 +267,7 @@ describe('a conversation of Ask deleted', () => {
     expect(address()).toBe(`/ask?conversation=${B}`);
     expect(listed()).not.toContain('Leads');
     // Named, so nobody reads it as the one on the screen, whose own question still stands.
-    expect(document.body.textContent).toContain('The conversation “Leads” is deleted.');
+    expect(document.body.textContent).toContain('The question “Leads” is deleted.');
     expect(document.body.textContent).toContain(en.ask.delete.title);
   });
 

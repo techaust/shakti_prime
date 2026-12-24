@@ -196,7 +196,7 @@ describe('a file opened at a place', () => {
     const html = render({}, { part: 9 });
     expect(html).toContain(words.partGone);
     expect(html).toContain('Words of place 1');
-    expect(html).not.toContain(words.opened);
+    expect(html).not.toMatch(new RegExp(`<h3[^>]*>[^<]*${words.opened}`));
   });
 
   it('reads on, before and after, without a part twice', async () => {

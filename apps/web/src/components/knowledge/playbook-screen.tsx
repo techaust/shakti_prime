@@ -56,9 +56,7 @@ const RECHECK_FOR_MS = 60_000;
 const NOTE_MAX = 300;
 
 /** What is being asked, about the rule it was asked for. */
-type Asked<Act = Exclude<RuleAct, { kind: 'edit' }>> = Act extends RuleAct
-  ? Act & { rule: PlaybookDirectiveDto }
-  : never;
+type Asked = Exclude<RuleAct, { kind: 'edit' }> & { rule: PlaybookDirectiveDto };
 
 /**
  * `/knowledge/playbook` (docs/03-roadmap-appendix/phase2.md §5.4): the rules of one state beside
@@ -337,7 +335,9 @@ export function PlaybookScreen({
       failed: t('questionFailed'),
       // Opened from More, whose item has gone by then: the rule itself takes the focus.
       returnFocusTo: () => [
-        document.querySelector<HTMLElement>(`section[aria-label="${CSS.escape(what.rule.title)}"]`),
+        [...document.querySelectorAll<HTMLElement>('section[aria-label]')].find(
+          (section) => section.getAttribute('aria-label') === what.rule.title,
+        ) ?? null,
       ],
     };
     const { rule: about } = what;
