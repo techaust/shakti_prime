@@ -1506,6 +1506,74 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     expect(await Promise.all(leaves.map(awayRows))).toEqual([0, 0]);
   });
 
+  it('the end of a project takes its people’s leave off by itself, but not for a visit gone by, one of another company or a second end', async () => {
+    const [gone, past, busy] = [
+      await person('accounts'),
+      await person('accounts'),
+      await person('accounts', [E, OTHER]),
+    ];
+    const project = await makeProject();
+    const elsewhere = await makeProject(HERE, OTHER);
+    await run(manager, proposeSlot, visit(project, { engineerId: gone.id }, '10:00', '11:00'));
+    const over = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: past.id }, '12:00', '13:00'),
+    );
+    await run(manager, proposeSlot, visit(project, { engineerId: busy.id }, '14:00', '15:00'));
+    await run(
+      otherManager,
+      proposeSlot,
+      visit(elsewhere, { engineerId: busy.id }, '17:00', '18:00'),
+    );
+    const people = [gone, past, busy];
+    const leaves: string[] = [];
+    for (const who of people) {
+      leaves.push(await approvedLeave(who, '2097-03-10', '2097-03-11'));
+      await followPerson(who);
+    }
+    const rows = () => Promise.all(leaves.map(awayRows));
+    const told = () => Promise.all(people.map(toldOf));
+    expect(await rows()).toEqual([1, 1, 1]);
+    // Its time comes and goes, and the daily run has not been since.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots
+                    set starts_at = now() - interval '2 hours', ends_at = now() - interval '1 hour'
+                  where id = ${over.id}`;
+      }),
+    );
+    const before = await told();
+    const end = (toCome: number) => ({
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite',
+      seenVisits: { toCome, told: 0 },
+    });
+    /** The worker, for each person an event since `from` names, and never the daily run. */
+    const work = async (from: number[]) => {
+      const now = await told();
+      for (const [i, who] of people.entries()) {
+        if (now[i] !== from[i]) await followPerson(who);
+      }
+    };
+
+    await run(manager, cancelProject, end(2));
+    expect(await told()).toEqual(before.map((n, i) => (i === 1 ? n : n + 1)));
+    await work(before);
+    // The visit gone by was not cancelled, and the other company's still holds the leave.
+    expect(await rows()).toEqual([0, 1, 1]);
+
+    const after = await told();
+    // Refused as a project already ended, not for the visits the question named.
+    const again = await failure(manager, cancelProject, end(0));
+    expect(again.code).toBe('conflict');
+    expect(again.reason).not.toBe('project_visits_changed');
+    expect(await told()).toEqual(after);
+    expect(await rows()).toEqual([0, 1, 1]);
+  });
+
   it('leave of a company the person goes on no visits for is named where they do go on them', async () => {
     // On the staff of company 1 with an Accounts role there, and a Field Engineer in company 2.
     const user = await createTestUser(
