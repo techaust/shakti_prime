@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 24-12-2026 07:49 UTC
+updated: 24-12-2026 10:17 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 879
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-home-work.md
 wait_for: none
 done_when: report: vs-home-work early check
 note: Until your two reviews open; then they come first. Home of the six roles whose work is stock, visits, money and people. The early check alone: the reads that are missing, with their tests by role and company and their plans at volume, and a table of every line of the six homes with the read it takes and the list it opens, whose number must be the same. Before you write a read, look whether the area has it: feat/vs-stock, feat/vs-buying, feat/vs-money, feat/vs-projects, feat/vs-visits, feat/vs-people, feat/vs-prices each brought their own, all approved; take in the ones you need, one after another. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. No screen yet.
+
+lane: 921
+role: fix
+branch: feat/vs-settings-people
+run_file: docs/runs/phase7/vs-settings-people.md
+wait_for: none
+done_when: report: vs-settings-people fixes
+note: Beside the homes of the work: start now. Another seat built it and is busy with something else; the review and the lead's ruling stand in the run file. Findings 1 to 3 first.
