@@ -1466,6 +1466,7 @@ export {
   type AttendanceDayInput,
   type AttendanceShift,
   type AttendanceTotals,
+  workingDaysIn,
 } from './hr/attendance-day';
 export {
   createExpenseClaim,

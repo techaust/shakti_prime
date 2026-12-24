@@ -1590,7 +1590,17 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     requires: [g('finance.cost.read', 'entity'), g('finance.read', 'entity')],
   },
   'hr/people': { slice: 'HR1', nav: 'hr-people', requires: [g('hr.leave.approve', 'team')] },
+  'hr/people/new': {
+    slice: 'HR1',
+    nav: 'hr-people',
+    requires: [g('hr.leave.approve', 'team'), g('hr.employee.write', 'all')],
+  },
   'hr/people/[id]': { slice: 'HR1', nav: 'my-leave', requires: [g('hr.leave.request', 'own')] },
+  'hr/people/[id]/edit': {
+    slice: 'HR1',
+    nav: 'hr-people',
+    requires: [g('hr.leave.approve', 'team'), g('hr.employee.write', 'all')],
+  },
   'hr/leave': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.approve', 'team')] },
   'hr/leave/[id]': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.approve', 'team')] },
   'hr/shifts': { slice: 'HR1', nav: 'hr-shifts', requires: [g('hr.employee.write', 'all')] },

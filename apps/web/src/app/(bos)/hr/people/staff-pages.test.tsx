@@ -1,0 +1,446 @@
+import {
+  newId,
+  type EmployeeSheetDto,
+  type LeaveRequestRowDto,
+  type PermissionGrant,
+  type PersonFiguresDto,
+  type StaffPageDto,
+  type StaffRowDto,
+} from '@shakti/contracts';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pageMarkup } from '../../../../screens/render-page';
+
+// The staff list, one person and their form, drawn from stand-in answers: what each says with much,
+// little and nothing on it, who may do what, and that nothing stands where the read left a part
+// out. The reads are proved on the database (`staff-reads.test.ts`, `who-sees-pay.test.ts`).
+
+const caller = vi.hoisted((): { principal: unknown } => ({ principal: undefined }));
+const actions = vi.hoisted(() => ({
+  listStaff: vi.fn(),
+  getEmployee: vi.fn(),
+  readPersonFigures: vi.fn(),
+  getHrChoices: vi.fn(),
+  listAttendanceSites: vi.fn(),
+  createEmployee: vi.fn(),
+  updateEmployee: vi.fn(),
+  deactivateEmployee: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  notFound: () => {
+    throw new Error('not found');
+  },
+  redirect: (to: string) => {
+    throw new Error(`to ${to}`);
+  },
+  usePathname: () => '/hr/people',
+  useRouter: () => ({}),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock(
+  'next-intl/server',
+  async () => (await import('../../../../screens/render-page')).serverWords,
+);
+vi.mock('../../../../auth/current-principal', () => ({
+  currentSession: () =>
+    Promise.resolve({
+      principal: caller.principal,
+      access: {
+        entities: [
+          { entityId: 1, entityName: 'Shakti Supreme' },
+          { entityId: 3, entityName: 'Agro Solar Hub' },
+        ],
+      },
+    }),
+}));
+vi.mock('../../../../actions/hr', () => actions);
+vi.mock('../../../../actions/attendance', () => ({
+  listAttendanceSites: actions.listAttendanceSites,
+}));
+
+const { default: StaffPage } = await import('./page');
+const { default: PersonPage } = await import('./[id]/page');
+const { default: NewPersonPage } = await import('./new/page');
+const { default: EditPersonPage } = await import('./[id]/edit/page');
+
+vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23T06:00:00.000Z') });
+afterAll(() => {
+  vi.useRealTimers();
+});
+
+const ME = newId();
+function as(permissions: PermissionGrant[], entityIds = [1, 3]): void {
+  caller.principal = { id: ME, kind: 'user', entityIds, permissions };
+}
+const OWN: PermissionGrant[] = [{ key: 'hr.leave.request', scope: 'own' }];
+const LEAD: PermissionGrant[] = [...OWN, { key: 'hr.leave.approve', scope: 'team' }];
+const HR: PermissionGrant[] = [
+  ...OWN,
+  { key: 'hr.leave.approve', scope: 'entity' },
+  { key: 'hr.employee.write', scope: 'all' },
+  { key: 'hr.incentive.manage', scope: 'all' },
+];
+const ok = <T,>(data: T) => Promise.resolve({ ok: true, data });
+const refused = (error = 'internal') => Promise.resolve({ ok: false, error });
+
+const row = (over: Partial<StaffRowDto>): StaffRowDto => ({
+  id: newId(),
+  entityId: 1,
+  name: 'Mohan Lal',
+  office: 'Head office',
+  managerName: 'Meena Joshi',
+  shiftName: 'Office',
+  joinedOn: '2025-04-01',
+  leftOn: null,
+  signsIn: true,
+  ...over,
+});
+const found = (
+  rows: StaffRowDto[],
+  counts: StaffPageDto['counts'] = {
+    here: 30,
+    left: 4,
+    missing: { any: 3, shift: 1, manager: 1, leave: 2 },
+  },
+  nextCursor: string | null = null,
+) => ok<StaffPageDto>({ counts, rows, nextCursor });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  as(HR);
+});
+
+describe('Staff', () => {
+  const page = async (query: Record<string, string> = {}) =>
+    pageMarkup(await StaffPage({ searchParams: Promise.resolve(query) }));
+
+  it('opens for HR on what is missing, with what it does and the button that settles it', async () => {
+    const noShift = row({ name: 'Sunil Kumawat', missing: ['shift', 'leave'] });
+    const noManager = row({ name: 'Rekha Bhati', entityId: 3, missing: ['manager'] });
+    const noLeave = row({ name: 'Dinesh Gurjar', missing: ['leave'] });
+    actions.listStaff.mockReturnValue(found([noShift, noManager, noLeave]));
+    const html = await page();
+    expect(actions.listStaff).toHaveBeenCalledWith({ view: 'missing', limit: 50 });
+    expect(html).toContain(`href="/hr/people/${noShift.id}/edit?for=shift"`);
+    expect(html).toContain('Set the shift of Sunil Kumawat');
+    expect(html).toContain('No leave given');
+    expect(html).toContain('Choose a manager for Rekha Bhati');
+    expect(html).toContain('Head office, Agro Solar Hub');
+    expect(html).toContain('Give leave to Dinesh Gurjar');
+    expect(html).toContain('No leave given (2)');
+    expect(html).toContain('href="/hr/people/new"');
+  });
+
+  it('opens on who works here when nothing is missing, and when a name is looked for', async () => {
+    const counts = { here: 1, left: 0, missing: { any: 0, shift: 0, manager: 0, leave: 0 } };
+    actions.listStaff.mockImplementation(({ view }: { view: string }) =>
+      found(view === 'here' ? [row({ today: 'late' })] : [], counts),
+    );
+    const html = await page();
+    expect(html).toContain('In, late');
+    expect(html).toContain('01-04-2025');
+    actions.listStaff.mockClear();
+    await page({ q: ' mohan ' });
+    expect(actions.listStaff).toHaveBeenCalledTimes(1);
+    expect(actions.listStaff).toHaveBeenCalledWith({ view: 'here', q: 'mohan', limit: 50 });
+  });
+
+  it('keeps the view, the search and what is missing as the list grows', async () => {
+    actions.listStaff.mockReturnValue(found([row({ missing: ['shift'] })], undefined, 'next'));
+    const html = await page({ view: 'missing', lacks: 'shift', q: 'mo', show: '6' });
+    expect(actions.listStaff).toHaveBeenCalledWith(
+      expect.objectContaining({ view: 'missing', lacks: 'shift', q: 'mo' }),
+    );
+    expect(html).toContain('The first');
+    expect(await page({ view: 'here', q: 'mo' })).toContain(
+      'href="/hr/people?view=here&q=mo&show=2"',
+    );
+  });
+
+  it('has nothing of what is missing, nor Add a person, for a team lead', async () => {
+    as(LEAD);
+    actions.listStaff.mockReturnValue(found([row({})], { here: 1, left: 0 }));
+    const html = await page({ view: 'missing', lacks: 'shift' });
+    expect(actions.listStaff).toHaveBeenCalledWith({ view: 'here', limit: 50 });
+    expect(html).not.toContain('Something missing');
+    expect(html).not.toContain('Add a person');
+    // Nobody's attendance came with the read, so no column says where anybody is.
+    expect(html).not.toContain('Today');
+  });
+
+  it('says of who left their last day, and says so of nobody and of a failure', async () => {
+    actions.listStaff.mockReturnValue(found([row({ leftOn: '2026-11-30' })]));
+    expect(await page({ view: 'left' })).toContain('30-11-2026');
+    actions.listStaff.mockReturnValue(found([]));
+    expect(await page({ view: 'left' })).toContain('Nobody has left');
+    expect(await page({ view: 'left', q: 'zz' })).toContain('Nobody by that name here');
+    actions.listStaff.mockReturnValue(refused());
+    expect(await page()).toContain('The staff list did not load');
+  });
+
+  it('is not there for whoever approves no leave', async () => {
+    as(OWN);
+    await expect(StaffPage({ searchParams: Promise.resolve({}) })).rejects.toThrow('not found');
+  });
+});
+
+const CASUAL = { id: newId(), name: 'Casual' };
+const PERSON = newId();
+const sheet = (over: Partial<EmployeeSheetDto['employee']> = {}): EmployeeSheetDto => ({
+  employee: {
+    id: PERSON,
+    entityId: 1,
+    userId: null,
+    name: 'Mohan Lal',
+    phone: null,
+    managerId: null,
+    shiftId: null,
+    office: null,
+    joinedOn: '2025-04-01',
+    active: true,
+    leftOn: null,
+    ...over,
+  },
+  phoneShown: false,
+  managerName: null,
+  shift: null,
+  leaveTypes: [CASUAL],
+  balances: [{ leaveTypeId: CASUAL.id, leaveTypeName: 'Casual', days: 4.5 }],
+  requests: [],
+  movements: [],
+});
+const totals = {
+  daysPresent: 16.5,
+  present: 16,
+  late: 1,
+  halfDays: 1,
+  absent: 1,
+  onLeave: 1,
+  holidays: 0,
+  weeklyOff: 4,
+  waitingReview: 0,
+};
+
+const one = async (read: EmployeeSheetDto, figures: PersonFiguresDto = {}) => {
+  actions.getEmployee.mockReturnValue(ok(read));
+  actions.readPersonFigures.mockReturnValue(ok(figures));
+  return pageMarkup(await PersonPage({ params: Promise.resolve({ id: PERSON }) }));
+};
+
+describe('one person', () => {
+  it('shows HR what is missing, the month at work and the incentives, with the way to each', async () => {
+    const user = newId();
+    const html = await one(
+      { ...sheet({ userId: user, phone: '+919800000001' }), phoneShown: true },
+      {
+        missing: ['shift'],
+        attendance: { month: '2026-12', totals },
+        incentives: {
+          month: '2026-11',
+          confirmed: false,
+          totals: { earned: '5020.00', released: '0.00', waiting: '5020.00', withdrawn: '0.00' },
+        },
+      },
+    );
+    expect(html).toContain('No shift is set for Mohan Lal');
+    expect(html).toContain(`href="/hr/people/${PERSON}/edit?for=shift"`);
+    expect(html).toContain('16.5 of 19 days');
+    expect(html).toContain('1 late, 1 half day, 1 on leave, 1 absent');
+    expect(html).toContain('Earned in November 2026');
+    expect(html).toContain('₹5,020');
+    expect(html).toContain(`href="/hr/incentives?company=1&month=2026-11&payee=person:${user}"`);
+    expect(html).toContain('98000 00001');
+    expect(html).toContain('More about Mohan Lal');
+  });
+
+  it('lists several things that are missing, each with its button', async () => {
+    const html = await one(sheet(), { missing: ['shift', 'manager', 'leave'] });
+    expect(html).toContain('What is missing');
+    expect(html).toContain('Set the shift of Mohan Lal');
+    expect(html).toContain('Choose a manager for Mohan Lal');
+    expect(html).toContain('Give leave to Mohan Lal');
+  });
+
+  it('has no word of what the read left out, and nothing to change, for a team lead', async () => {
+    as(LEAD);
+    const html = await one(sheet({ userId: newId() }));
+    for (const word of ['At work in', 'Earned in', 'Phone number', 'Change details', 'More about'])
+      expect(html, word).not.toContain(word);
+    expect(html).toContain('4.5 days');
+    expect(html).toContain('href="/hr/people"');
+  });
+
+  it('leads a person from their own record to their own pages', async () => {
+    as(OWN);
+    const html = await one(sheet({ userId: ME }), { attendance: { month: '2026-12', totals } });
+    expect(html).toContain('href="/my-work/attendance?company=1"');
+    expect(html).toContain('href="/my-work/leave"');
+    expect(html).not.toContain('href="/hr/people"');
+  });
+
+  it('keeps the record of who left, with nothing to change', async () => {
+    const html = await one(sheet({ active: false, leftOn: '2026-11-30' }));
+    expect(html).toContain('Left on 30-11-2026');
+    expect(html).not.toContain('Change details');
+    expect(html).not.toContain('More about');
+  });
+
+  it('is not there when it is not the reader’s to see, and says so when it did not load', async () => {
+    actions.readPersonFigures.mockReturnValue(refused('employee_missing'));
+    actions.getEmployee.mockReturnValue(refused('employee_missing'));
+    const open = (id = PERSON) => PersonPage({ params: Promise.resolve({ id }) });
+    await expect(open()).rejects.toThrow('not found');
+    await expect(open('not-an-id')).rejects.toThrow('not found');
+    actions.getEmployee.mockReturnValue(refused());
+    expect(await pageMarkup(await open())).toContain("This person's record did not load");
+    actions.getEmployee.mockReturnValue(ok(sheet()));
+    actions.readPersonFigures.mockReturnValue(refused());
+    const html = await pageMarkup(await open());
+    expect(html).toContain('The month at work and the incentives did not load');
+    expect(html).toContain('Leave asked for');
+  });
+});
+
+const leave = (over: Partial<LeaveRequestRowDto>): LeaveRequestRowDto => ({
+  id: newId(),
+  entityId: 1,
+  employeeId: PERSON,
+  employeeName: 'Mohan Lal',
+  leaveTypeId: CASUAL.id,
+  leaveTypeName: 'Casual',
+  fromDate: '2026-12-07',
+  toDate: '2026-12-09',
+  days: 3,
+  note: 'A wedding',
+  state: 'approved',
+  decidedAt: '2026-12-01T06:00:00.000Z',
+  decisionNote: 'Fine',
+  withdrawnAt: null,
+  withdrawReason: null,
+  approvedToDate: null,
+  canTakeBack: false,
+  canCancel: false,
+  ...over,
+});
+const CANCEL = /<button[^>]*aria-label="Cancel leave from 07-12-2026"/;
+const TAKE_BACK = /<button[^>]*aria-label="Take back the leave from 07-12-2026"/;
+
+describe("a leave on a person's page", () => {
+  const withLeave = (over: Partial<LeaveRequestRowDto>, active = true) =>
+    one({ ...sheet({ active }), requests: [leave(over)] });
+
+  it('offers Cancel leave where the read says so, for a person who has left too', async () => {
+    for (const active of [true, false]) {
+      const html = await withLeave({ canCancel: true }, active);
+      expect(html).toMatch(CANCEL);
+      expect(html).not.toMatch(TAKE_BACK);
+    }
+  });
+
+  it('offers Take back on a waiting one where the read says so', async () => {
+    const html = await withLeave({ state: 'requested', canTakeBack: true });
+    expect(html).toMatch(TAKE_BACK);
+    expect(html).not.toMatch(CANCEL);
+  });
+
+  it('offers neither, and no column for them, to anyone else', async () => {
+    const html = await withLeave({});
+    expect(html).not.toMatch(CANCEL);
+    expect(html).not.toMatch(TAKE_BACK);
+    expect(html).not.toContain('What you can do');
+  });
+
+  it('tells leave taken back while it waited from approved leave that was cancelled', async () => {
+    expect(await withLeave({ state: 'cancelled' })).toContain('Taken back');
+    const cancelled = await withLeave({
+      state: 'cancelled',
+      withdrawnAt: '2026-12-05T06:00:00.000Z',
+      withdrawReason: 'The wedding moved',
+      approvedToDate: '2026-12-09',
+    });
+    expect(cancelled).toContain('Cancelled');
+    expect(cancelled).not.toContain('Taken back');
+    expect(cancelled).toContain('05-12-2026. “The wedding moved”');
+  });
+
+  it('says of leave cut short to when it was, and why', async () => {
+    expect(
+      await withLeave({
+        toDate: '2026-12-07',
+        days: 1,
+        withdrawnAt: '2026-12-05T06:00:00.000Z',
+        withdrawReason: 'Back at work',
+        approvedToDate: '2026-12-09',
+      }),
+    ).toContain('Ended early, it was to 09-12-2026. 05-12-2026. “Back at work”');
+  });
+});
+
+describe('the form of a person', () => {
+  const choices = {
+    shifts: [{ id: newId(), name: 'Office' }],
+    managers: [{ id: newId(), name: 'Meena Joshi' }],
+    people: [],
+  };
+  const site = (name: string, archivedAt: string | null = null) => ({ name, archivedAt });
+  beforeEach(() => {
+    actions.getHrChoices.mockReturnValue(ok(choices));
+    actions.listAttendanceSites.mockReturnValue(
+      ok({ sites: [site('Head office'), site('Old store', '2026-01-01T00:00:00.000Z')] }),
+    );
+  });
+  const edit = async (read: EmployeeSheetDto) => {
+    actions.getEmployee.mockReturnValue(ok(read));
+    return pageMarkup(
+      await EditPersonPage({
+        params: Promise.resolve({ id: PERSON }),
+        searchParams: Promise.resolve({ for: 'shift' }),
+      }),
+    );
+  };
+
+  it('asks of somebody new who they work under, their shift and where they check in', async () => {
+    const html = await pageMarkup(await NewPersonPage());
+    expect(html).toContain('Add a person to the staff');
+    expect(html).toContain('Choose a manager');
+    expect(html).toContain('Choose a shift');
+    expect(html).toContain('>Head office</option>');
+    expect(html).not.toContain('Old store');
+    expect(html).toContain('>Agro Solar Hub</option>');
+  });
+
+  it('keeps a shift since archived, a manager who left and an office written before', async () => {
+    const html = await edit({
+      ...sheet({ managerId: newId(), shiftId: newId(), office: 'Sikar road' }),
+      managerName: 'Suresh Verma',
+      shift: {
+        id: newId(),
+        entityId: 1,
+        name: 'Night',
+        startTime: '20:00',
+        endTime: '04:00',
+        lunchMinutes: 30,
+        graceMinutes: 10,
+        weeklyOffDays: [7],
+        archivedAt: '2026-01-01T00:00:00.000Z',
+      } as unknown as EmployeeSheetDto['shift'],
+    });
+    expect(html).toMatch(/selected="">Suresh Verma \(has left\)/);
+    expect(html).toMatch(/selected="">Night \(archived\)/);
+    expect(html).toMatch(/selected="">Sikar road \(as written before\)/);
+  });
+
+  it('is HR’s alone, and of nobody who has left', async () => {
+    await expect(edit(sheet({ active: false }))).rejects.toThrow('not found');
+    as(LEAD);
+    await expect(NewPersonPage()).rejects.toThrow('not found');
+    await expect(edit(sheet())).rejects.toThrow('not found');
+  });
+
+  it('says so when what it offers did not load', async () => {
+    actions.getHrChoices.mockReturnValue(refused());
+    expect(await pageMarkup(await NewPersonPage())).toContain(
+      'The managers, shifts and offices of this company did not load.',
+    );
+  });
+});

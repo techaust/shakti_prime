@@ -2,6 +2,7 @@
 // address. Pure, so the pages and their tests share them.
 
 import type { IncentivePayeeKind } from '@shakti/contracts';
+import type { Route } from 'next';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -33,10 +34,10 @@ export function incentivesHref(
   entityId: number,
   month: string,
   extra: { payee?: { kind: IncentivePayeeKind; id: string }; cursor?: string } = {},
-): string {
+): Route {
   const payee = extra.payee === undefined ? '' : `&payee=${extra.payee.kind}:${extra.payee.id}`;
   const cursor = extra.cursor === undefined ? '' : `&cursor=${extra.cursor}`;
-  return `/hr/incentives?company=${String(entityId)}&month=${month}${payee}${cursor}`;
+  return `/hr/incentives?company=${String(entityId)}&month=${month}${payee}${cursor}` as Route;
 }
 
 /** A number of units as people read it: `3`, `2.5`, `12.275`. */
