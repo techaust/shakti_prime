@@ -16,6 +16,8 @@ const light = [
 const PRINT_CSS = `@media print {
   @page { size: A4; margin: 15mm; }
   html body { background: ${colors.bg.light}; }
+  /* The paper's edge takes its colour from the root, not from the sheet. */
+  :root:root:root:root { color-scheme: light; }
   body * { visibility: hidden; }
   .print-sheet, .print-sheet * { visibility: visible; }
   .print-sheet { ${light} position: absolute; top: 0; left: 0; width: 100%; background: var(--bg); color: var(--text); }

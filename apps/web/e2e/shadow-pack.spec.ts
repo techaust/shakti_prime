@@ -91,6 +91,10 @@ test.describe('the suggestions to review, as an Executive', () => {
     await expect
       .poll(() => printed.evaluate((el) => getComputedStyle(el).backgroundColor))
       .toBe('rgb(255, 255, 255)');
+    // The paper's edge too, which the browser paints in the root's own colours (black in dark).
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).colorScheme))
+      .toBe('light');
     await expect(page.getByRole('navigation', { name: 'Main menu' })).toBeHidden();
     await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
     await expect(items.nth(0)).toBeVisible();

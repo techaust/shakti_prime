@@ -119,6 +119,17 @@ describe('signInPath', () => {
     );
   });
 
+  it("brings a salary sheet's download back to its month, not to a file it can no longer name", () => {
+    // The company and the version are in the query, which no way back carries: an empty page.
+    expect(signInPath('/hr/salary-sheets/2026-09/file')).toBe(
+      '/sign-in?returnTo=%2Fhr%2Fsalary-sheets%2F2026-09',
+    );
+    // An order's PDF is named by its path alone, so it opens after signing in.
+    expect(signInPath('/procurement/orders/abc/pdf')).toBe(
+      '/sign-in?returnTo=%2Fprocurement%2Forders%2Fabc%2Fpdf',
+    );
+  });
+
   it('never returns to another site or a public page', () => {
     expect(signInPath('/home')).toBe('/sign-in');
     expect(signInPath('//evil.example/home')).toBe('/sign-in');
