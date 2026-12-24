@@ -561,6 +561,12 @@ Seven findings, most already mended on `6e31b4c81`: quick work. Still in this ro
 
 `fix/fu-lead-asker` is built and in review: a lead knows which person of the customer asked (`askedBy`, `PERSON_TO_ASK_FOR`), else nobody is said and the main contact stands. When it is on `main`: **the name beside every number and Call says whom one calls** ("Ramesh, who asked" or "Sita, main contact"), on the list, the lead's page, the call bar and the window of a call; a quote sent to another person's chat says whose chat it is, before it is sent; "no phone number" names the person who has none. This area's own copy of the bar's read, where there is one (`leadCustomer()` in `queries/crm/lead-parts.ts`), takes `PERSON_TO_ASK_FOR`. If the round is over before it is on `main`, name it in the report: the lead takes it to the join.
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+A hundred calls in a row, none lost, none twice, none on the wrong customer: the heart of this product holds. **N1 and N2 now, and the other new points of the check that are a line or two;** what is not taken is named with its reason. For N1 the draft is read with every read of the chat, and one that is older than the reply just sent is set aside, not offered.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #490, the shared rows, and #491 if it is there by then) taken in by a merge commit, each conflict read on both sides; the migration after `main`'s last, its journal time too, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check it redefines compared with `main`'s latest text (slice-integration §10); the phone's rows where cards still stand; typecheck, lint, unit tests, build and page sizes. The suites and journeys run on GitHub: no database is waited for. In `.github/workflows/ci.yml` the time limit of the step *Build* goes from 8 to 12 minutes in the same change as the name in `LOAD_PATHS`: a slow machine of GitHub ran past it twice on 24-12-2026, and no check changes. The report lists the pictures that are new or changed. `report: vs-leads ready`.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
