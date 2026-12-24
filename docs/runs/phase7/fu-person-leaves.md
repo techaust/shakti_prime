@@ -188,6 +188,17 @@ Skills loaded: `add-command`, `vercel-react-best-practices`, `vercel-composition
 
 Not to be waited for: every suite and every journey runs on GitHub for this commit, each on an empty database of its own; the lead writes here what it finds beside pictures. `main` has moved to #491: take it in when the rest is done, finish what needs no database, and report `fu-person-leaves done` with the list of pictures.
 
+### 24-12-2026, seat 7 (lane 1024): the full suite is green
+
+At `d2df0cc0e`, on an empty database, in one run (`pnpm exec turbo run test:security --concurrency=1 --continue=always`): 4 successful, 4 total. `@shakti/db` 123 files, 3,989 passed; `@shakti/domain` 217 files, 3,743 passed; `web` 85 files, 1,010 passed and 3 skipped. The migrator applied `0478` itself, so what was done by hand before proves nothing any more and is not needed. `fail-closed.test.ts` passed: the agent rows were a leftover of the used database.
+
+GitHub's run of the same commit (51669415537): every check but the second part of the journeys passed, in each project. Two journeys failed there, the same two in all three:
+
+- `notifications.spec.ts`, the picture `notification-settings` alone: every person's list of notices names one more, "Someone who left can still sign in". It is this slice's change, so its baseline is made again here.
+- `person-leaves.spec.ts`: its pictures have no baseline yet, and its axe check of *Suspend* ran before the question was fetched. The journey now waits for the question.
+
+**Pictures to make, and no others:** `mark-as-left`, `home-left-sign-in`, `put-back` and `notification-settings`, in desktop-light, desktop-dark and phone, from `e2e/person-leaves.spec.ts` and `e2e/notifications.spec.ts`. Not run yet.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)

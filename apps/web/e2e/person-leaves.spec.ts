@@ -141,6 +141,8 @@ test.describe('HR and an Executive', () => {
     await snap(exec, 'home-left-sign-in', { element: line, mask: [line.getByRole('link')] });
     await (await hydrated(line.getByRole('button', { name: `Suspend ${name}` }))).click();
     const close = question(exec, `Suspend ${name}`);
+    // The question is fetched when it is asked.
+    await expect(close).toBeVisible();
     await expectNoAxeViolations(exec, { include: '[role="alertdialog"], [role="dialog"]' });
     await close.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(exec.getByText(`${name} is suspended.`)).toBeVisible();
