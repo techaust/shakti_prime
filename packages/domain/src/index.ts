@@ -136,7 +136,12 @@ export { assignOpportunity } from './commands/crm/assign-opportunity';
 export { setCallerProfile, setDialPhone, setPresence } from './commands/crm/caller-profiles';
 export { handOverLead } from './commands/crm/hand-over-lead';
 export { reassignAllLeads, REASSIGN_ALL_LIMIT } from './commands/crm/reassign-all';
-export { listCallerProfiles, loadOwnPresence } from './queries/crm/caller-profiles';
+export {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+  type OwnPresence,
+} from './queries/crm/caller-profiles';
 export { pickCaller, pickConverter, qualifiesAsConverter } from './crm/handover';
 export type { CallerCandidate, ConverterCandidate, HandoverLead } from './crm/handover';
 export { nurtureOpportunity } from './commands/crm/nurture-opportunity';
@@ -1274,6 +1279,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,
   type StatusLine,
@@ -1634,6 +1640,7 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitCancelCheck,
   visitContact,
   visitsToCome,
 } from './queries/projects/project-visits';
@@ -1751,7 +1758,10 @@ export { istDay } from './projects/schedule';
 export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
+  cancelledVisitWords,
+  distinctTimes,
   pickVisitOffers,
+  visitMessageRefusal,
   visitMilestoneValues,
   visitOfferLine,
   visitTimeWords,

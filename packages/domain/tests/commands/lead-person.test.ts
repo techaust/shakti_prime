@@ -6,6 +6,7 @@ import {
   auditOf,
   forKnown,
   known,
+  namesGiven,
   nameOf,
   number,
   personOf,
@@ -327,6 +328,13 @@ describe('a repeat enquiry', () => {
       k.people[1],
       undefined,
     ]);
+    expect((await said(lead, 'enquiry_repeated')).map((p) => p.asker)).toEqual([
+      undefined,
+      undefined,
+      'unknown',
+      undefined,
+      'unknown',
+    ]);
     expect(await consentOn(k.people, text.textVersion)).toEqual([k.people[1]]);
     expect(await reasonOf(forKnown(k.account, { contactId: newId() }))).toBe('contact_missing');
   });
@@ -340,10 +348,11 @@ describe('a repeat enquiry', () => {
     ]);
     const lead = (await forKnown(k.account, { contactId: k.people[0] })).id;
     const text = `sita-${newId().slice(-12)}`;
+    const stranger = nameOf('Mohan');
     for (const [channel, name, more] of [
       ['website', ramesh, {}],
       ['meta_ads', sita, { consent: consent(text) }],
-      ['google_ads', nameOf('Mohan'), {}],
+      ['google_ads', stranger, {}],
       ['whatsapp', sita, {}],
       ['missed_call', undefined, {}],
     ] as const) {
@@ -359,6 +368,65 @@ describe('a repeat enquiry', () => {
       undefined,
     ]);
     expect(await consentOn(k.people, text)).toEqual([k.people[1]]);
+    // The third name is nobody's of this number: the entry says so and the name is kept, as a note.
+    // The chat and the call bring nothing of their own to the lead.
+    expect((await said(lead, 'enquiry_repeated')).map((p) => p.asker)).toEqual([
+      undefined,
+      undefined,
+      'other',
+      undefined,
+      undefined,
+    ]);
+    expect(await namesGiven(lead)).toEqual([stranger]);
+  });
+
+  it.each(FORMS)('%s, under a name nobody there has, says so and keeps the name', async (way) => {
+    const phone = number();
+    const [father, son] = [nameOf('Gopal'), nameOf('Vikas')];
+    const k = await known([{ name: father, phone }]);
+    const [held] = await asMigrator(
+      (m) =>
+        m<{ id: string }[]>`select id from contact_phones where contact_id = ${k.people[0] ?? ''}`,
+    );
+    const lead = (await forKnown(k.account)).id;
+    const again = await arrives(way, { name: son, phone }, { message: 'For my own roof' });
+    expect(again).toMatchObject({ leadId: lead, outcome: 'attached' });
+    expect(await personOf(lead)).toBe(k.people[0]);
+    expect(await said(lead, 'enquiry_repeated')).toMatchObject([
+      { asker: 'other', askedOn: held?.id },
+    ]);
+    expect(await namesGiven(lead)).toEqual([son]);
+    // The same of a lead made new, which names nobody.
+    const made = await arrives(way, { name: son, phone }, ROOFTOP);
+    expect(made.outcome).toBe('created');
+    expect(await personOf(made.leadId)).toBeNull();
+    expect(await said(made.leadId, 'lead_created')).toMatchObject([
+      { asker: 'other', askedOn: held?.id },
+    ]);
+    expect(await namesGiven(made.leadId)).toEqual([son]);
+    // Nor is the name anywhere but in that note, which an erasure or the time a note is kept takes.
+    const [kept] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select (select count(*) from activities where payload_json::text like ${`%${son}%`})::int
+             + (select count(*) from audit_logs where concat_ws(' ', input_json, before_json, after_json)
+                                                         like ${`%${son}%`})::int
+             + (select count(*) from outbox_events where payload_json::text like ${`%${son}%`})::int as n`,
+    );
+    expect(kept?.n).toBe(0);
+  });
+
+  it('that several with the number could have made says so when it brings something', async () => {
+    const phone = number();
+    const k = await known([
+      { name: nameOf('Ramesh'), phone },
+      { name: nameOf('Sita'), phone },
+    ]);
+    const lead = (await forKnown(k.account, { contactId: k.people[0] })).id;
+    await arrives('whatsapp', { phone }, { message: 'What does a pump cost?' });
+    expect(await said(lead, 'enquiry_repeated')).toMatchObject([{ asker: 'unknown' }]);
+    expect(await namesGiven(lead)).toEqual([]);
+    const made = await arrives('missed_call', { phone }, ROOFTOP);
+    expect(await said(made.leadId, 'lead_created')).toMatchObject([{ asker: 'unknown' }]);
   });
 
   it('never fills a lead that names nobody', async () => {

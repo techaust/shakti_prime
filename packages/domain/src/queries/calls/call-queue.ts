@@ -260,6 +260,7 @@ export async function listCallQueue(
           entityId: r.entity_id,
           accountId: r.account_id,
           customerName: customer.name,
+          askedBy: customer.askedBy,
           village: customer.village,
           phoneLast4: customer.last4,
           segment: SegmentSchema.parse(r.segment),
@@ -304,11 +305,18 @@ export async function listCallQueue(
 async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
   const out = new Map<
     string,
-    { name: string; village: string | null; last4: string | null; withdrawn: boolean }
+    {
+      name: string;
+      askedBy: string | null;
+      village: string | null;
+      last4: string | null;
+      withdrawn: boolean;
+    }
   >();
   if (opportunityIds.length === 0) return out;
   const rows = (await ctx.tx.execute(sql`
-    select o.id, a.name, s.village, right(person_phone.e164, 4) as last4,
+    select o.id, a.name, case when person.id = o.contact_id then nullif(person.name, '') end as asked_by,
+           s.village, right(person_phone.e164, 4) as last4,
            ${callOptOutSql(sql`a.id`)} as withdrawn
       from opportunities o
       join accounts a on a.id = o.account_id
@@ -317,14 +325,42 @@ async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
      where o.id = any(${`{${opportunityIds.join(',')}}`}::uuid[])`)) as unknown as {
     id: string;
     name: string;
+    asked_by: string | null;
     village: string | null;
     last4: string | null;
     withdrawn: boolean;
   }[];
   for (const r of rows) {
-    out.set(r.id, { name: r.name, village: r.village, last4: r.last4, withdrawn: r.withdrawn });
+    out.set(r.id, {
+      name: r.name,
+      askedBy: r.asked_by,
+      village: r.village,
+      last4: r.last4,
+      withdrawn: r.withdrawn,
+    });
   }
   return out;
+}
+
+/**
+ * Whether the lead's last enquiry came under a name that is nobody's of the customer (the intake's
+ * `asker`), and the name: a note written in the enquiry's own step, which the erasure and the
+ * retention of notes take.
+ */
+async function anotherAsked(
+  ctx: Ctx,
+  opportunityId: string,
+): Promise<{ name: string | null } | null> {
+  const [last] = (await ctx.tx.execute(sql`
+    select e.payload_json ->> 'asker' as asker,
+           (select n.body from activities n
+             where n.opportunity_id = e.opportunity_id and n.type = 'note' and n.created_at = e.created_at
+               and n.payload_json ->> 'nameGiven' = 'true' limit 1) as name
+      from activities e
+     where e.opportunity_id = ${opportunityId}::uuid and e.type in ('lead_created', 'enquiry_repeated')
+     order by e.created_at desc, e.id desc
+     limit 1`)) as unknown as { asker: string | null; name: string | null }[];
+  return last?.asker === 'other' ? { name: last.name } : null;
 }
 
 /** The lead, its pipeline and stage, its site and its customer's owner contact, under RLS. */
@@ -456,6 +492,7 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
       customer.asked === true && customer.contact_id !== null && customer.contact_name !== null
         ? { id: customer.contact_id, name: customer.contact_name }
         : null,
+    anotherAsked: await anotherAsked(ctx, lead.id),
     language: CustomerLanguageSchema.catch('hinglish').parse(customer.preferred_language),
     segment,
     pipelineName: where.pipelineName,

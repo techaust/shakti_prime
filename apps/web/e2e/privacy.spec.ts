@@ -6,6 +6,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   signedOut,
   snap,
@@ -102,6 +103,8 @@ test.describe('as the Executive, privacy cases', () => {
     const j = privacyJourneyOf(projectName());
     await logCase(page, 'Erase their records', j.erasePerson, 'Asked on the phone to be forgotten');
     await page.getByRole('button', { name: 'Start work' }).click();
+    await expect(page.getByRole('button', { name: 'Start work' })).toHaveCount(0);
+    await savedMessagesGone(page);
     await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
     const erase = page.getByRole('dialog', { name: "Erase this person's records" });
     await expect(erase.getByText("This can't be undone.")).toBeVisible();
@@ -344,7 +347,7 @@ test.describe('as the Executive, privacy cases', () => {
     await dialog.getByLabel('What they asked').fill('Asked by letter to be forgotten');
     await dialog.getByRole('button', { name: 'Log case' }).click();
     await expect(
-      dialog.getByText('Log the erasure for the person who asked, not for the lead.', {
+      dialog.getByText('Log the case for the person who asked, not for the lead.', {
         exact: false,
       }),
     ).toBeVisible();

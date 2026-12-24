@@ -59,6 +59,45 @@ export function Key({ children }: { children: ReactNode }) {
   );
 }
 
+/** The customer of a lead with who asked, when that is another name than the customer's. */
+export function customerAndAsker(lead: { customerName: string; askedBy: string | null }): string {
+  return lead.askedBy === null || lead.askedBy === lead.customerName
+    ? lead.customerName
+    : `${lead.customerName} · ${lead.askedBy}`;
+}
+
+/**
+ * Whom to ask for on the lead's number, under the customer's name, which may be another's: the
+ * person who asked, or that it is not known and whose number it then is.
+ */
+export function WhoAsked({ lead }: { lead: CallLeadDto }) {
+  const t = useTranslations('calling.lead');
+  const { askedBy, anotherAsked, contactName } = lead;
+  const whose =
+    askedBy !== null || !contactName || lead.phoneLast4 === null
+      ? undefined
+      : t('whoseNumber', { name: contactName });
+  return (
+    <p className="break-words">
+      {[
+        askedBy === null
+          ? anotherAsked === null
+            ? t('askerUnknown')
+            : undefined
+          : t('askFor', { name: askedBy.name }),
+        anotherAsked === null
+          ? undefined
+          : anotherAsked.name === null
+            ? t('anotherAsked')
+            : t('anotherAskedNamed', { name: anotherAsked.name }),
+        whose,
+      ]
+        .filter((words) => words !== undefined)
+        .join(' ')}
+    </p>
+  );
+}
+
 /** The lead's number in full, asked for with `D`, or why it cannot be shown now. */
 export function DialNumber({
   lead,
@@ -290,7 +329,9 @@ export function Search({
       ) : (
         <ul aria-label={t('results')} className="flex flex-col gap-1">
           {hits.map((hit) => {
-            const words = [hit.customerName, hit.village].filter((v) => v !== null).join(' · ');
+            const words = [customerAndAsker(hit), hit.village]
+              .filter((v) => v !== null)
+              .join(' · ');
             return (
               <li key={hit.id}>
                 <Button

@@ -31,6 +31,8 @@ import {
   Panel,
   Search,
   UnsavedCalls,
+  WhoAsked,
+  customerAndAsker,
 } from './calling-parts';
 import { useCallLogging } from './use-call-logging';
 import { useOpenLead } from './use-open-lead';
@@ -110,7 +112,7 @@ function Queue({
                   )}
                 >
                   <span className="flex min-w-0 items-center justify-between gap-2">
-                    <span className="truncate font-medium">{item.customerName}</span>
+                    <span className="truncate font-medium">{customerAndAsker(item)}</span>
                     <span className={cn(muted, 'shrink-0 text-xs tabular-nums')}>
                       {t('score', { score: item.score })}
                     </span>
@@ -326,6 +328,7 @@ export function CallingScreen({
                   >
                     {lead.customerName}
                   </h2>
+                  <WhoAsked lead={lead} />
                   <LeadCompany companies={companies} entityId={lead.entityId} />
                   <p className="text-text-muted text-sm">
                     {t('lead.stage', { pipeline: lead.pipelineName, stage: lead.stageName })}

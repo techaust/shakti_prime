@@ -49,6 +49,7 @@ const NOTE: PrivacyItemDto = {
   customer: null,
   owner: null,
   namesAsker: false,
+  enquiry: null,
   order: null,
   choice: 'erase',
 };

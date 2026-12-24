@@ -7,6 +7,7 @@ import type { RefObject } from 'react';
 import { formatCount } from '../../screens/format';
 import { groupByStage, leadKey } from '../../screens/converting';
 import { QUOTE_STATE_TONE } from '../../screens/quotes';
+import { customerAndAsker } from '../calling/calling-parts';
 import { DateTime, momentValues } from '../date-time';
 
 /** A lead's size in words: a pump's horsepower or a rooftop system's kilowatts. */
@@ -51,7 +52,7 @@ export function NextActions({
                   onOpen(action);
                 }}
               >
-                <span className="w-full truncate font-medium">{action.customerName}</span>
+                <span className="w-full truncate font-medium">{customerAndAsker(action)}</span>
                 <span className="text-text-muted w-full text-sm font-normal whitespace-normal">
                   {t(`rule.${action.rule}`)}
                   {action.at === null ? null : (
@@ -111,7 +112,7 @@ function LeadCard({
         selected ? 'border-accent bg-accent-soft' : 'border-transparent',
       )}
     >
-      <span className="truncate font-medium">{lead.customerName}</span>
+      <span className="truncate font-medium">{customerAndAsker(lead)}</span>
       <span className={cn(muted, 'truncate text-sm')}>
         {[lead.village, lead.pipelineName].filter((v) => v !== null).join(' · ')}
       </span>

@@ -17,6 +17,7 @@ import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
+import { FormPreview } from '../../../components/design/form-preview';
 import { MoreView } from '../../../components/design/more-gallery';
 import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
@@ -25,7 +26,6 @@ import { shellNav } from '../../../components/shell/nav-entries';
 import type { ShellNavEntry } from '../../../components/shell/nav-entry';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
-import { navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../../print/label-template';
@@ -35,7 +35,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('design');
-  return screenTitle(navRequires('design'), t('title'));
+  return screenTitle(undefined, t('title'));
 }
 
 const TYPE_ROLES = [
@@ -43,6 +43,7 @@ const TYPE_ROLES = [
   'figure',
   'h1',
   'h2',
+  'question',
   'h3',
   'body',
   'body-dense',
@@ -75,19 +76,19 @@ const MOTIONS = Object.entries(scale.motion);
  * contrast on a card, the status scales, type sizes, spacing, corners, shadows, motion and focus,
  * the §2.5 contrast pairs, the kanban column and card, and the print preview, which is light only.
  * `?view=parts` and `?view=more` show the shared parts of §6 instead (`parts-view.tsx`,
- * `more-gallery.tsx`).
+ * `more-gallery.tsx`), and `?view=form` the page of a form (`form-preview.tsx`).
  */
 export default async function DesignPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal } = await screenAccess(navRequires('design'));
+  const { principal } = await screenAccess();
   const t = await getTranslations('design');
   const copy: DesignCopy = (await getMessages()).design;
   const { view, reply, sort } = await searchParams;
   const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
-  const shown = view === 'parts' || view === 'more' ? view : 'tokens';
+  const shown = view === 'parts' || view === 'more' || view === 'form' ? view : 'tokens';
   const screens = shellNav(principal.permissions);
   const tabs = (
     <PageTabs label={t('views')}>
@@ -100,8 +101,12 @@ export default async function DesignPage({
       <PageTab current={shown === 'more'} asChild>
         <Link href="/design?view=more">{t('viewMore')}</Link>
       </PageTab>
+      <PageTab current={shown === 'form'} asChild>
+        <Link href="/design?view=form">{t('viewForm')}</Link>
+      </PageTab>
     </PageTabs>
   );
+  if (shown === 'form') return <FormPreview tabs={tabs} />;
   if (shown !== 'tokens') {
     return (
       <Page title={t('title')} description={t('parts.intro')}>

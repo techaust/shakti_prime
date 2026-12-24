@@ -45,6 +45,7 @@ type Facts = Pick<
   | 'opportunityId'
   | 'entityId'
   | 'customerName'
+  | 'askedBy'
   | 'segment'
   | 'state'
   | 'needsQuote'
@@ -118,6 +119,7 @@ export function nextBestActions(leads: readonly Facts[], now: Date): NextActionD
     opportunityId: lead.opportunityId,
     entityId: lead.entityId,
     customerName: lead.customerName,
+    askedBy: lead.askedBy,
     rule,
     panel: RULE_PANEL[rule],
     at: rule === 'sizing_missing' ? null : new Date(when(lead, rule) ?? 0).toISOString(),

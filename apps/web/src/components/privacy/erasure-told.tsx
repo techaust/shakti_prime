@@ -7,7 +7,7 @@ import { PRIVACY_ERASED_RECORDS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { privacyCaseHref, privacyItemGroups, privacyItemKey } from '../../screens/privacy';
-import { ItemAbout, ItemWords } from './item-parts';
+import { ItemAbout, ItemEnquiry, ItemWords } from './item-parts';
 import { usePrivacyText } from './use-privacy-text';
 
 // What an erasure case only tells, drawn on the server so that the page ships no script for it.
@@ -41,7 +41,10 @@ function Theirs({
     <li className="border-border flex flex-col gap-1 border-b py-2 last:border-b-0">
       <ItemAbout item={item} entityId={entityId} companies={companies} />
       {item.closed === null ? (
-        <ItemWords item={item} />
+        <>
+          <ItemWords item={item} />
+          <ItemEnquiry item={item} />
+        </>
       ) : (
         <p className="text-text-muted text-sm">{t('theirsHidden')}</p>
       )}

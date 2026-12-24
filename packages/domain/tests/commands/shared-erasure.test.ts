@@ -843,8 +843,20 @@ describe('an erasure asked for by lead', () => {
       await rowsOf('contacts', 'id', added.person),
       await rowsOf('opportunities', 'id', first.lead),
     ]).toEqual(before);
-    // Their copy, a correction or a grievance may still be about the lead.
-    expect(await inHand('access', lead1(first.lead))).toBeDefined();
+    // A correction or a grievance may still be about the lead.
+    expect(await inHand('correction', lead1(first.lead))).toBeDefined();
+  });
+
+  it('is no more a copy: that would hand one of them the other’s', async () => {
+    const first = await customer();
+    const requestId = await inHand('access', lead1(first.lead));
+    const added = await addPerson(first.account);
+    const several = 'privacy_lead_several_people';
+    expect(await reasonOf(run(exec, exportPrivacyRequest, { entityId: 1, requestId }))).toBe(
+      several,
+    );
+    expect(await reasonOf(inHand('access', lead1(first.lead)))).toBe(several);
+    expect(await inHand('access', contact(added.person))).toBeDefined();
   });
 
   it('is refused on a customer whose other person came by a join', async () => {

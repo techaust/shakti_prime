@@ -832,6 +832,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
   },
+  'app.notice_visit_cancel_people(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject), 2: sql`null::uuid` }),
+  },
   'app.notice_sla_people(smallint,uuid)': {
     of: 'AG2, the notify worker',
     control: { by: 'system:workers' },
@@ -1060,6 +1065,19 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
   },
+  'app.visit_cancel_check(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
+  'app.visit_messages_told(smallint,uuid,uuid[])': {
+    of: 'fu-visit-cancelled, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.project),
+      2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
+    }),
+  },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
     control: {
@@ -1144,8 +1162,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 0: uuid(SWEEP_RECORDS.video) }),
   },
-  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
+  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text,timestamp with time zone[])':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
+  'app.whatsapp_send_extras(uuid)': {
+    of: 'S3, and the visit a message is about (fu-visit-cancelled)',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.outboundMessage) }),
+  },
 };
 
 /** The arguments a definer is called with: company 1's records of one of its projects. */

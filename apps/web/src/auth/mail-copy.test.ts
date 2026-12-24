@@ -271,7 +271,7 @@ If it was not you
 Change your password now, and tell your manager today.
 
 To find the box yourself
-Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then open the menu of your account and choose "${en.shell.changePassword}".
+Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then press your name at the foot of the menu and choose "${en.shell.person.password}".
 
 ${FOOT}`);
     expectSameLetter(mail, button);

@@ -86,7 +86,11 @@ import {
   listNotices,
   listNoticesAcross,
 } from '../../src/queries/notifications/notices';
-import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
+import {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+} from '../../src/queries/crm/caller-profiles';
 import {
   loadNotificationSettings,
   loadPushBrowser,
@@ -438,6 +442,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
@@ -456,6 +461,7 @@ import {
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
 // J5 scheduling board
+import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
   listCrews,
@@ -711,6 +717,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     loadPushBrowser(ctx, { endpoint: 'https://fcm.googleapis.com/fcm/send/reader-parity' }),
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
   loadOwnPresence: (ctx) => loadOwnPresence(ctx, { entityId: 1 }),
+  loadOwnPresences: (ctx) => loadOwnPresences(ctx),
   loadAgentSettings: (ctx) => loadAgentSettings(ctx, { now: new Date(NOW) }),
   // AG3: the morning card under the viewer, and the Chief of Staff's facts of one company.
   readBriefingCard: (ctx) => readBriefingCard(ctx, new Date(NOW)),
@@ -900,6 +907,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       subjectId: newId(),
       threadId: null,
     }),
+  readVisitsTold: (ctx) =>
+    readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),
@@ -1165,6 +1174,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       startsAt: '2099-01-05T04:00:00.000Z',
       endsAt: '2099-01-05T05:00:00.000Z',
     }),
+  // Asked by people alone; its answers to them are compared in visit-cancelled.test.ts.
+  visitCancelCheck: (ctx) => visitCancelCheck(ctx, { entityId: 1, projectId: newId() }),
   suggestScheduleSlots: (ctx) =>
     suggestScheduleSlots(
       ctx,

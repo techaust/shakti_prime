@@ -56,9 +56,24 @@ export function ItemAbout({
               })}
         </span>
       )}
-      {item.namesAsker ? <StatusBadge tone="neutral">{t('named')}</StatusBadge> : null}
+      {item.namesAsker && item.enquiry === null ? (
+        <StatusBadge tone="neutral">{t('named')}</StatusBadge>
+      ) : null}
     </p>
   );
+}
+
+/** What is known of who asked on an enquiry, which nothing in its own words says. */
+export function ItemEnquiry({ item }: { item: PrivacyItemDto }) {
+  const t = useTranslations('privacy.choices.enquiry');
+  if (item.enquiry === null) return null;
+  const { theirs, names, again, unnamed } = item.enquiry;
+  const said = [
+    theirs ? t('theirs') : names === null ? undefined : t('names', { name: names }),
+    again === null ? undefined : t('again', { name: again }),
+    unnamed ? t('unnamed') : undefined,
+  ].filter((words) => words !== undefined);
+  return said.length === 0 ? null : <p className="break-words">{said.join(' ')}</p>;
 }
 
 /** A record's own words, long ones behind one press. */

@@ -151,7 +151,6 @@ import {
   INVENTORY_REPORTS,
   PURCHASE_ORDER_REPORT_VIEWS,
 } from '../../screens/contract-values';
-import { helpNavItem } from '../../help/registry';
 // J3 customer documents and requirements
 import {
   DOCUMENT_KINDS,
@@ -172,6 +171,13 @@ import { useCatalogueText } from '../catalogue/use-spec-text';
 import { useDeviceName } from '../users/sessions-sheet';
 import { OUTCOME_TONE } from './outcome';
 
+/** The names the page brings, so that a value reads as words. */
+interface Names {
+  companies: Record<number, string>;
+  /** Every screen's name by its id, for feedback about one. */
+  screenNames: Record<string, string>;
+}
+
 /**
  * The Activity log's detail sheet for one row, loaded on demand by the log screen and shown while
  * it is mounted; closing it calls `onClose`.
@@ -179,17 +185,17 @@ import { OUTCOME_TONE } from './outcome';
 export function ActivityDetailsSheet({
   row,
   companies,
+  screenNames,
   closeLabel,
   returnFocusTo,
   onClose,
 }: {
   row: AuditLogDto;
-  companies: Record<number, string>;
   closeLabel: string;
   /** Where focus goes when the sheet closes: the row's View button. */
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
-}) {
+} & Names) {
   return (
     <Sheet
       open
@@ -198,7 +204,7 @@ export function ActivityDetailsSheet({
       }}
     >
       <SheetContent closeLabel={closeLabel} returnFocusTo={returnFocusTo}>
-        <ActivityDetails row={row} companies={companies} />
+        <ActivityDetails row={row} companies={companies} screenNames={screenNames} />
       </SheetContent>
     </Sheet>
   );
@@ -208,13 +214,7 @@ export function ActivityDetailsSheet({
  * One recorded action in a side sheet: who, when, where from, the result and, field by field,
  * what changed. Values read as words, amounts and dates; ids and raw data are never shown.
  */
-export function ActivityDetails({
-  row,
-  companies,
-}: {
-  row: AuditLogDto;
-  companies: Record<number, string>;
-}) {
+export function ActivityDetails({ row, companies, screenNames }: { row: AuditLogDto } & Names) {
   const t = useTranslations('activity');
   const errorWords = useErrorWords(row.errorCode ?? undefined);
   const deviceName = useDeviceName();
@@ -277,12 +277,12 @@ export function ActivityDetails({
         {named.length === 0 && other.length === 0 ? (
           <p className="text-text-muted">{t('sheet.noChanges')}</p>
         ) : (
-          <ChangeList rows={named} companies={companies} />
+          <ChangeList rows={named} companies={companies} screenNames={screenNames} />
         )}
         {other.length === 0 ? null : (
           <>
             <h4 className="font-semibold">{t('sheet.other')}</h4>
-            <ChangeList rows={other} companies={companies} />
+            <ChangeList rows={other} companies={companies} screenNames={screenNames} />
           </>
         )}
       </section>
@@ -290,7 +290,7 @@ export function ActivityDetails({
   );
 }
 
-function ChangeList({ rows, companies }: { rows: ChangeRow[]; companies: Record<number, string> }) {
+function ChangeList({ rows, companies, screenNames }: { rows: ChangeRow[] } & Names) {
   const t = useTranslations('activity');
   if (rows.length === 0) return null;
   return (
@@ -305,9 +305,9 @@ function ChangeList({ rows, companies }: { rows: ChangeRow[]; companies: Record<
           </span>
           <span className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-2">
             <span className="text-text-muted">{t('sheet.before')}</span>
-            <Value value={c.before} companies={companies} />
+            <Value value={c.before} companies={companies} screenNames={screenNames} />
             <span className="text-text-muted">{t('sheet.after')}</span>
-            <Value value={c.after} companies={companies} />
+            <Value value={c.after} companies={companies} screenNames={screenNames} />
           </span>
         </li>
       ))}
@@ -315,14 +315,14 @@ function ChangeList({ rows, companies }: { rows: ChangeRow[]; companies: Record<
   );
 }
 
-function Value({ value, companies }: { value: ChangeValue; companies: Record<number, string> }) {
+function Value({ value, companies, screenNames }: { value: ChangeValue } & Names) {
   const t = useTranslations('activity');
   const common = useTranslations('common');
   const users = useTranslations('users');
   const roles = useTranslations('roles');
   const roleEditor = useTranslations('adminRoles');
   const theme = useTranslations('theme');
-  const code = useCodeText();
+  const code = useCodeText(screenNames);
   const leadField = useLeadFieldName();
   const settings = useTranslations('pipelineSettings');
   const catalogue = useCatalogueText();
@@ -468,7 +468,9 @@ function useLeadFieldName(): (field: string) => string {
  * A coded value in words, from the catalogue that names it on its own screen; a code no
  * catalogue names yet reads in plain words rather than as raw data.
  */
-function useCodeText(): (group: CodeGroup, value: string) => string {
+function useCodeText(
+  screenNames: Names['screenNames'],
+): (group: CodeGroup, value: string) => string {
   const t = useTranslations('activity');
   const leads = useTranslations('leads');
   const imports = useTranslations('imports');
@@ -488,7 +490,6 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
   const playbook = useTranslations('playbook');
   const targets = useTranslations('targets');
   const integrations = useTranslations('integrations');
-  const nav = useTranslations('nav');
   const documents = useTranslations('documents');
   return (group, value) => {
     switch (group) {
@@ -660,10 +661,8 @@ function useCodeText(): (group: CodeGroup, value: string) => string {
       case 'screen':
         return oneOf(SAVED_VIEW_SCREENS, value) ? t(`values.screen.${value}`) : wordsOf(value);
       // HP1: the screen feedback was about, by its name in the menu.
-      case 'helpScreen': {
-        const item = helpNavItem(value);
-        return item === undefined ? t('values.helpScreen.general') : nav(item.label);
-      }
+      case 'helpScreen':
+        return screenNames[value] ?? t('values.helpScreen.general');
       case 'nextAction':
         return oneOf(DISPOSITION_NEXT_ACTIONS, value)
           ? settings(`nextAction.${value}`)

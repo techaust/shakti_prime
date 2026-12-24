@@ -217,10 +217,11 @@ async function assertSubject(
 }
 
 /**
- * An erasure names the person who asked. A lead names no one, so on a customer with several people
- * it would take them all; `app.erase_privacy_subject()` refuses it too, for people added since.
+ * An erasure and a copy are for the person who asked. By lead, either is about its customer, so on
+ * one with several people it would take, or hand over, what is another's; for people added since,
+ * `app.erase_privacy_subject()` and `privacy.request.export` refuse it too.
  */
-async function assertErasureNamesOne(
+async function assertNamesOne(
   ctx: CommandContext,
   entityId: number,
   subject: PrivacySubject,
@@ -268,7 +269,9 @@ export const logPrivacyRequest = defineCommand({
       });
     }
     await assertSubject(ctx, input.entityId, input.subject);
-    if (input.kind === 'erasure') await assertErasureNamesOne(ctx, input.entityId, input.subject);
+    if (input.kind === 'erasure' || input.kind === 'access') {
+      await assertNamesOne(ctx, input.entityId, input.subject);
+    }
     const state = fire(
       ctx,
       { state: null, kind: input.kind, exportRecorded: false, erased: false, waiting: false },
@@ -426,6 +429,9 @@ export const exportPrivacyRequest = defineCommand({
       });
     }
     assertInProgress(row);
+    if (row.opportunityId !== null) {
+      await assertNamesOne(ctx, row.entityId, { kind: 'lead', id: row.opportunityId });
+    }
     const fileId = newId();
     await writeStep(ctx, row, { exportRequestedAt: ctx.now, exportRequestedFileId: fileId });
     ctx.audit({

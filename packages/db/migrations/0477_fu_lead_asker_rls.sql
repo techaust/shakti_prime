@@ -125,6 +125,9 @@ declare
   v_unnamed text[] := array(select app.person_name_key(n)
                               from jsonb_array_elements_text(coalesce(p -> 'unnamedNames', '[]'::jsonb)) n);
   v_person uuid;
+  -- Of an enquiry nobody can be named for: `other` when the name given is nobody's of the customer
+  -- with the number, `unknown` when several people have it and none was told.
+  v_asker text;
 begin
   perform app.require_ingest(p_entity);
   if v_mode is null or v_mode not in ('attach', 'create') then
@@ -281,7 +284,17 @@ begin
             updated_by = excluded.updated_by;
   end if;
 
-  -- The timeline: the lead made or the enquiry repeated, each consent, and the form's message.
+  -- What an enquiry on a known number brings when nobody can be named says so on its entry, with the
+  -- number it came on: it is not the lead's person's (app.privacy_asked_since()). A call or a chat
+  -- that adds nothing of its own to a lead there says nothing.
+  v_asker := case when v_person is not null then null
+                  when v_named <> '' then 'other'
+                  when v_mode = 'create' or p ->> 'message' is not null
+                       or (jsonb_typeof(v_q) = 'object' and v_q <> '{}'::jsonb)
+                       or pg_catalog.cardinality(v_consents) > 0 then 'unknown' end;
+
+  -- The timeline: the lead made or the enquiry repeated, each consent, the name given when it is
+  -- nobody's here, and the form's message.
   insert into public.activities (id, entity_id, opportunity_id, account_id, type,
                                  actor_principal_id, payload_json)
     values (app.new_uuid7(), p_entity, v_lead, v_account,
@@ -295,7 +308,9 @@ begin
               else pg_catalog.jsonb_build_object(
                 'pipelineKey', v_pipeline_key, 'sourceCode', v_source_code,
                 'existingAccount', v_existing)
-            end);
+            end
+            || case when v_asker is null then '{}'::jsonb
+                    else pg_catalog.jsonb_build_object('asker', v_asker, 'askedOn', v_phone_id) end);
   insert into public.activities (id, entity_id, opportunity_id, account_id, type,
                                  actor_principal_id, payload_json)
     select app.new_uuid7(), p_entity, null, v_account, 'consent_recorded', v_actor,
@@ -303,6 +318,13 @@ begin
                                          'purpose', c.purpose, 'source', c.source)
       from public.consents c
      where c.id = any (v_consents);
+  -- A note, so it goes as every note does: with its lead, its customer or an erasure.
+  if v_asker = 'other' then
+    insert into public.activities (id, entity_id, opportunity_id, account_id, type,
+                                   actor_principal_id, payload_json, body)
+      values (app.new_uuid7(), p_entity, v_lead, v_account, 'note', v_actor,
+              '{"nameGiven": true}'::jsonb, p #>> '{contact,name}');
+  end if;
   if p ->> 'message' is not null then
     insert into public.activities (id, entity_id, opportunity_id, account_id, type,
                                    actor_principal_id, body)
@@ -752,7 +774,80 @@ end
 $$;
 --> statement-breakpoint
 
--- 4. Whose each record of a customer with several people is, and the erasure of one of them.
+-- 4. Whose each record of a customer with several people is, the erasure of one of them and their
+--    copy: the erasure's own text of each function, with the lines about who asked. A record of an
+--    enquiry from after another person asked on it, or somebody nobody can name, is `asked`: left out
+--    of a copy, and asked about at an erasure, on a customer that is one person's alone too.
+-- What this person, or somebody on a number of theirs whom nobody could name, asked on an enquiry of
+-- a customer they are not on: one a join brought them to and its undoing took them from again, or
+-- one whose person has the same number. The enquiry and the words written on it since are asked about
+-- as they stand, in the shape of app.privacy_erasure_items(). p_accounts: the customers looked at
+-- already (app.privacy_shared_records()).
+create or replace function app.privacy_asked_elsewhere(p_accounts uuid[], p_people uuid[])
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean)
+  language plpgsql stable set search_path = '' as $$
+#variable_conflict use_column
+declare
+  t record;
+  v_held uuid[];
+  v_near uuid[];
+begin
+  v_held := array(select p.id from public.contact_phones p
+                   where p.e164 in (select m.e164 from public.contact_phones m where m.contact_id = any (p_people)));
+  v_near := array(
+    with recursive parted(id) as (
+      select a from pg_catalog.unnest(p_accounts) a
+      union select ac.account_id from public.account_contacts ac where ac.contact_id = any (p_people)
+      union
+      select case when cm.kept_account_id = x.id then cm.merged_account_id else cm.kept_account_id end
+        from parted x
+        join public.customer_merges cm
+          on x.id in (cm.kept_account_id, cm.merged_account_id) and cm.undone_at is not null)
+    select x.id from parted x
+    union
+    select ac.account_id from public.contact_phones p
+      join public.account_contacts ac on ac.contact_id = p.contact_id where p.id = any (v_held));
+  v_near := array(select n from pg_catalog.unnest(v_near) n where not (n = any (p_accounts)));
+  if pg_catalog.cardinality(v_near) = 0 then
+    return;
+  end if;
+  select * into t from app.privacy_telling(v_near, p_people);
+  return query
+  with asked as materialized (
+    select a.opportunity_id as id, pg_catalog.min(a.created_at) as since
+      from public.activities a
+     where a.account_id = any (v_near) and a.type in ('lead_created', 'enquiry_repeated')
+       and ((a.payload_json ->> 'askedOn')::uuid = any (v_held)
+            or (a.payload_json ->> 'contactId')::uuid = any (p_people))
+     group by a.opportunity_id)
+  select 'lead'::text, o.id, o.entity_id, o.created_at, false
+    from asked x join public.opportunities o on o.id = x.id
+   where o.anonymised_at is null and not coalesce(o.contact_id = any (p_people), false)
+  union all
+  select 'note', a.id, a.entity_id, a.created_at,
+         app.privacy_words_name(a.body, t.asker_names, t.asker_numbers, t.other_names)
+    from asked x join public.activities a on a.opportunity_id = x.id and a.type = 'note' and a.created_at >= x.since
+  union all
+  select 'task', k.id, k.entity_id, k.created_at,
+         app.privacy_words_name(k.title, t.asker_names, t.asker_numbers, t.other_names)
+    from asked x join public.tasks k on k.opportunity_id = x.id and k.title is not null and k.created_at >= x.since;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_asked_elsewhere(uuid[], uuid[])
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
+-- Whether a record of an enquiry is from after somebody else asked on it (p_since: the time by the
+-- enquiry's id, as app.privacy_shared_records() tells it).
+create or replace function app.privacy_asked_then(p_since jsonb, p_lead uuid, p_at timestamptz)
+  returns boolean
+  language sql stable set search_path = '' as $$
+  select coalesce(p_at >= (p_since ->> p_lead::text)::timestamptz, false)
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_asked_then(jsonb, uuid, timestamptz)
+  from public, readonly_reporter, app_user;
+--> statement-breakpoint
 create or replace function app.privacy_shared_records(p_accounts uuid[], p_people uuid[])
   returns table (kind text, record_id uuid, entity_id smallint, account_id uuid, at timestamptz,
                  whose text, names_asker boolean)
@@ -793,9 +888,7 @@ begin
       from public.provider_calls pc join public.opportunities o on o.id = pc.opportunity_id
      where o.account_id = any (p_accounts)),
   -- An enquiry: of the person it names, and where it names none, of the customer it was made for,
-  -- then of the person saved in the same step. One that names none and that a chat or a call of
-  -- someone else is on since is no longer shown to be anyone's alone: a chat goes on the customer's
-  -- newest enquiry, whoever wrote it, so it says nothing against a name.
+  -- then of the person saved in the same step.
   lead_shown as materialized (
     select o.id, o.entity_id, o.account_id, o.created_at, o.contact_id,
            coalesce(
@@ -806,27 +899,36 @@ begin
                select ac.contact_id from public.account_contacts ac
                 where ac.account_id = any (p_accounts) and ac.created_at = o.created_at), p_people)) as w
       from public.opportunities o where o.account_id = any (p_accounts)),
-  -- Who asked again on an enquiry, where that is known. Read once for all the customer's.
-  asked_again as materialized (
-    select a.opportunity_id,
+  -- Who asked on an enquiry, where its entry says so, or that it could not be told (`asker`): it was
+  -- the person who has the number and nobody they named. Read once for all the customer's.
+  asked as materialized (
+    select a.opportunity_id, a.created_at, a.payload_json ? 'asker' as unnamed,
            app.privacy_whose(array[(a.payload_json ->> 'contactId')::uuid], p_people) as w
       from public.activities a
-     where a.account_id = any (p_accounts) and a.type = 'enquiry_repeated'
-       and a.payload_json ->> 'contactId' is not null),
-  lead as materialized (
-    select l.id, l.entity_id, l.account_id, l.created_at,
-           case when exists (
-                  select 1 from asked_again x where x.opportunity_id = l.id
-                     and x.w = case l.w when 'asker' then 'other' when 'other' then 'asker' end)
-                then null
-                when l.contact_id is null and exists (
+     where a.account_id = any (p_accounts) and a.type in ('lead_created', 'enquiry_repeated')
+       and a.payload_json ?| array['contactId', 'asker']),
+  -- One that names none and that a chat or a call of someone else is on since is no longer shown to
+  -- be anyone's alone: a chat goes on the customer's newest enquiry, whoever wrote it, so it says
+  -- nothing against a name (before). One that another person asked again on, or somebody nobody can
+  -- name, whether or not they are on the customer now, is asked about from then on (since).
+  lead_told as materialized (
+    select l.*,
+           case when l.contact_id is null and exists (
                   select 1 from chat x where x.opportunity_id = l.id
                      and x.by_phone = case l.w when 'asker' then 'other' when 'other' then 'asker' end
                   union all
                   select 1 from call x where x.opportunity_id = l.id
                      and x.by_phone = case l.w when 'asker' then 'other' when 'other' then 'asker' end)
-                then null else l.w end as w
+                then null else l.w end as before,
+           (select pg_catalog.min(x.created_at) from asked x
+             where x.opportunity_id = l.id
+               and (x.unnamed
+                    or x.w = case l.w when 'asker' then 'other' when 'other' then 'asker' end)) as since
       from lead_shown l),
+  lead as materialized (
+    select l.id, l.entity_id, l.account_id, l.created_at, l.before, l.since,
+           case when l.since is null then l.before end as w
+      from lead_told l),
   thread as materialized (
     select c.*, coalesce(c.by_phone,
              app.privacy_whose(app.privacy_people_on(
@@ -836,7 +938,8 @@ begin
   -- An order goes with its enquiry, else with the customer it was made for.
   so as materialized (
     select o.id, o.entity_id, o.account_id, o.site_id, o.state, o.created_at,
-           coalesce((select l.w from lead l where l.id = o.opportunity_id),
+           coalesce((select case when o.created_at >= l.since then 'asked' else l.before end
+                       from lead l where l.id = o.opportunity_id),
              app.privacy_whose(app.privacy_people_on(
                app.customer_of_record(o.account_id, 'allOrders', o.id), o.created_at), p_people)) as w
       from public.sales_orders o where o.account_id = any (p_accounts)),
@@ -873,25 +976,30 @@ begin
             or s.lat is not null or s.technical_json <> '{}'::jsonb)),
   found as (
     -- One erased before holds nothing to ask about, and is still nobody else's.
-    select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at, l.w, null::text as words
+    select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at,
+           case when l.since is not null then 'asked' else l.w end as w, null::text as words
       from lead l
       join public.opportunities o on o.id = l.id where o.anonymised_at is null or l.w = 'other'
     union all
     select 'site', s.id, null, s.account_id, s.created_at,
-           case when s.w = 'other' then 'other' when s.held then 'held'
+           case when exists (select 1 from public.opportunities x join lead l on l.id = x.id
+                              where x.site_id = s.id and s.created_at >= l.since) then 'asked'
+                when s.w = 'other' then 'other' when s.held then 'held'
                 when s.w = 'asker' and s.others_lead then null else s.w end, s.words
       from site s
     union all
     select 'note', a.id, a.entity_id, a.account_id, a.created_at,
-           coalesce(app.privacy_whose(app.privacy_people_on(
+           case when a.created_at >= (select l.since from lead l where l.id = a.opportunity_id)
+                then 'asked' else coalesce(app.privacy_whose(app.privacy_people_on(
                       app.customer_of_record(a.account_id, 'activities', a.id), a.created_at), p_people),
-                    (select l.w from lead l where l.id = a.opportunity_id)), a.body
+                    (select l.before from lead l where l.id = a.opportunity_id)) end, a.body
       from public.activities a where a.account_id = any (p_accounts) and a.type = 'note'
     union all
     select 'task', k.id, k.entity_id, k.account_id, k.created_at,
-           coalesce(app.privacy_whose(app.privacy_people_on(
+           case when k.created_at >= (select l.since from lead l where l.id = k.opportunity_id)
+                then 'asked' else coalesce(app.privacy_whose(app.privacy_people_on(
                       app.customer_of_record(k.account_id, 'tasks', k.id), k.created_at), p_people),
-                    (select l.w from lead l where l.id = k.opportunity_id)), k.title
+                    (select l.before from lead l where l.id = k.opportunity_id)) end, k.title
       from public.tasks k where k.account_id = any (p_accounts) and k.title is not null
     union all
     -- A paper of a project stays with the project, for the reason the answer gives.
@@ -926,8 +1034,8 @@ begin
       from call c
     union all
     select 'enquiry_note', i.id, i.entity_id, coalesce(l.account_id, i.subject_id), i.created_at,
-           coalesce(l.w, app.privacy_whose(app.privacy_people_on(
-             app.customer_of_record(i.subject_id, 'inboxItems', i.id), i.created_at), p_people)), i.note
+           case when i.created_at >= l.since then 'asked' else coalesce(l.before, app.privacy_whose(app.privacy_people_on(
+             app.customer_of_record(i.subject_id, 'inboxItems', i.id), i.created_at), p_people)) end, i.note
       from public.inbox_items i left join lead l on l.id = i.subject_id
      where i.note is not null
        and (l.id is not null or (i.subject_type = 'account' and i.subject_id = any (p_accounts)))
@@ -960,6 +1068,10 @@ begin
          r.asker_named
     from read r
   union all
+  -- From when what stands on an enquiry is asked about, for the copy.
+  select 'asked_since', l.id, l.entity_id, l.account_id, l.since, 'asked', false
+    from lead l where l.since is not null
+  union all
   -- The name of a customer that stays for its other people: asked about when it is the asker's
   -- name, or when the customer was theirs alone before another was joined into it, unless the law
   -- keeps it. A joined one that was theirs alone is theirs (app.joined_customers_of_person()).
@@ -973,6 +1085,119 @@ begin
                   where ac.account_id = any (p_accounts) and c.name <> '' and not (c.id = any (p_people)))
      and (app.privacy_words_name(a.name, t.asker_names, '{}', t.other_names)
           or app.privacy_whose(app.privacy_people_on(a.id, '-infinity'), p_people) = 'asker');
+end
+$$;
+--> statement-breakpoint
+create or replace function app.privacy_erasure_items(p_entity smallint, p_request uuid)
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
+                 choice text, uploaded_by uuid, joined_into uuid, whose text, order_id uuid,
+                 order_no text, version text)
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  r public.privacy_requests%rowtype;
+  v record;
+  v_phones uuid[];
+  v_open uuid[];
+begin
+  if app.user_id() is null or not app.has_perm('privacy.write:entity') then
+    raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  select * into r from public.privacy_requests pr where pr.id = p_request and pr.entity_id = p_entity;
+  if not found or r.kind <> 'erasure' or r.state <> 'in_progress' or r.subject_kind = 'employee'
+     or r.erased_at is not null then
+    return;
+  end if;
+  select * into v from app.privacy_erasure_reach(p_entity, r.subject_kind, r.opportunity_id, r.contact_id);
+  if r.subject_kind = 'lead' and app.privacy_several_people(v.full_accounts) then
+    return;
+  end if;
+  v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v.people));
+  v_open := app.privacy_open_orders(v.full_accounts || v.person_accounts);
+  return query
+    with shown as (
+      -- On the customers others share, by whose each is.
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
+             case s.whose when 'asked' then 'unclear' else s.whose end
+        from app.privacy_shared_records(v.person_accounts, v.people) s
+       where s.whose in ('unclear', 'asker', 'asked')
+      union all
+      -- On a customer that is theirs alone, everything, but what somebody else asked there.
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
+             case when s.whose = 'asked' and s.kind = any (app.privacy_asked_kinds()) then 'unclear'
+                  else 'asker' end
+        from app.privacy_shared_records(v.full_accounts, v.people) s
+       where s.kind <> 'customer'
+         and (s.kind <> 'lead' or exists (select 1 from public.opportunities o
+                                           where o.id = s.record_id and o.anonymised_at is null))
+      union all
+      select 'customer', a.id, null, a.created_at, false, 'asker'
+        from public.accounts a where a.id = any (v.full_accounts) and a.name <> ''
+      union all
+      -- On any other, what they or somebody on a number of theirs asked there.
+      select e.kind, e.record_id, e.entity_id, e.at, e.names_asker, 'unclear'
+        from app.privacy_asked_elsewhere(v.full_accounts || v.person_accounts, v.people) e
+      union all
+      -- On any other, by a number that is theirs alone.
+      select 'chat', h.id, h.entity_id, coalesce(h.last_inbound_at, h.created_at), false, 'asker'
+        from public.whatsapp_threads h
+       where h.contact_phone_id = any (v_phones) and h.wa_id is not null
+         and not (coalesce(h.account_id = any (v.full_accounts || v.person_accounts), false))
+         and app.privacy_number_of(h.contact_phone_id, h.wa_id, v.people)
+      union all
+      select 'call', pc.id, pc.entity_id, pc.started_at, false, 'asker'
+        from public.provider_calls pc join public.opportunities o on o.id = pc.opportunity_id
+       where pc.contact_phone_id = any (v_phones)
+         and not (o.account_id = any (v.full_accounts || v.person_accounts))
+         and app.privacy_number_of(pc.contact_phone_id, null, v.people)),
+    listed as (
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose, n.id as order_id
+        from shown s
+        left join lateral (
+          select so.id from public.sales_orders so
+           where s.kind in ('customer', 'lead', 'order') and so.id = any (v_open)
+             and case s.kind when 'order' then so.id = s.record_id
+                             when 'lead' then so.opportunity_id = s.record_id
+                             when 'customer' then s.record_id
+                               in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
+                             else false end
+           order by so.created_at, so.id limit 1) n on true
+       where (s.kind = any (app.privacy_asked_kinds())
+              and (s.kind <> 'call' or app.privacy_call_holds(s.record_id)))
+          or (s.kind = 'order' and s.whose = 'asker' and n.id is not null)
+      union all
+      select 'person', c.id, null, c.created_at, false,
+             case when c.id = any (v.people) then 'asker' else 'other' end, null
+        from public.contacts c
+       where c.name <> ''
+         and (c.id = any (v.people)
+              or exists (select 1 from public.account_contacts ac
+                          where ac.contact_id = c.id and ac.account_id = any (v.person_accounts))))
+    select l.kind, l.record_id, l.entity_id, l.at,
+           -- An enquiry's words name nobody: it says whose it is itself.
+           l.names_asker or (l.kind = 'lead' and exists (
+             select 1 from public.opportunities o where o.id = l.record_id and o.contact_id = any (v.people))),
+           i.choice,
+           case l.kind when 'upload' then (select f.created_by from public.files f where f.id = l.record_id) end,
+           case l.kind when 'customer' then
+             (select a from pg_catalog.unnest(v.person_accounts) a
+               where l.record_id = any (app.joined_customers(array[a]))
+                 and not exists (select 1 from public.customer_merges cm
+                                  where cm.merged_account_id = a and cm.undone_at is null)
+               order by a limit 1) end,
+           l.whose, l.order_id, so.so_no,
+           pg_catalog.md5(pg_catalog.string_agg(
+             pg_catalog.concat_ws(':', l.kind, l.record_id, l.whose, l.order_id), ' ')
+             over (order by l.kind, l.record_id, l.whose
+                   rows between unbounded preceding and unbounded following))
+      from listed l
+      left join public.sales_orders so on so.id = l.order_id
+      left join public.privacy_request_items i
+        on l.whose = 'unclear' and i.request_id = p_request and i.kind = l.kind and i.record_id = l.record_id
+     order by pg_catalog.array_position(app.privacy_asked_kinds(), l.kind), l.at, l.record_id;
 end
 $$;
 --> statement-breakpoint
@@ -1016,6 +1241,8 @@ declare
   v_told_all jsonb;
   v_seen jsonb;
   v_missing integer;
+  -- The customers whose audit rows and imports go by their words, not whole.
+  v_by_words uuid[];
   v_full_leads uuid[];
   v_shared record;
   v_sites uuid[];
@@ -1114,6 +1341,10 @@ begin
   v_kept_by_choice := array(select (x.value ->> 'record_id')::uuid
                               from pg_catalog.jsonb_array_elements(v_told_all) x
                              where x.value ->> 'choice' = 'keep');
+  -- On a customer of their own, what somebody else asked and was chosen to stay does.
+  v_full_leads := array(select l from pg_catalog.unnest(v_full_leads) l where not (l = any (v_kept_by_choice)));
+  v_by_words := v_person_only || array(select o.account_id from public.opportunities o
+                                        where o.id = any (v_kept_by_choice) and o.account_id = any (v_full));
   -- What this erasure goes by, read once no join, order or choice can change it: the command
   -- compares it with what the last question showed, and takes all of it back when they differ.
   v_seen := pg_catalog.jsonb_build_object(
@@ -1128,7 +1359,11 @@ begin
       from app.privacy_shared_records(v_person_only, v_contacts) s
       left join public.privacy_request_items i
         on i.request_id = p_request and i.kind = s.kind and i.record_id = s.record_id
-     where s.whose = 'asker' or (s.whose = 'unclear' and i.choice = 'erase'))
+     where s.whose = 'asker' or (s.whose = 'unclear' and i.choice = 'erase')
+    -- What somebody else asked, on a customer of theirs or on another's.
+    union select x.value ->> 'kind', (x.value ->> 'record_id')::uuid, null::uuid
+      from pg_catalog.jsonb_array_elements(v_told_all) x
+     where x.value ->> 'choice' = 'erase' and x.value ->> 'kind' <> 'customer')
   select coalesce(pg_catalog.array_agg(o.record_id) filter (where o.kind = 'customer'), '{}'::uuid[]) as customers,
          coalesce(pg_catalog.array_agg(o.record_id) filter (where o.kind = 'lead'), '{}'::uuid[]) as leads,
          coalesce(pg_catalog.array_agg(o.record_id) filter (where o.kind = 'site'), '{}'::uuid[]) as sites,
@@ -1147,7 +1382,7 @@ begin
     into v_shared from own o;
   perform 1 from public.opportunities o
    where o.id = any (v_shared.leads)
-      or (o.account_id = any (v_person_only) and o.contact_id = any (v_contacts))
+      or (o.account_id = any (v_full || v_person_only) and o.contact_id = any (v_contacts))
    order by o.id for update;
   v_leads := v_full_leads || v_shared.leads;
   v_renamed := v_shared.customers;
@@ -1217,6 +1452,7 @@ begin
      where (w.account_id = any (v_full) or w.id = any (v_shared.claims)) and w.site_id is not null);
   v_sites := array(select s.id from public.customer_sites s
                     where (s.account_id = any (v_full) or s.id = any (v_shared.sites))
+                      and not (s.id = any (v_kept_by_choice))
                       and not (s.id = any (v_kept_sites)));
 
   -- What an order under way stands on waits for it to close (point 3): the name and GSTIN of the
@@ -1344,9 +1580,9 @@ begin
   -- that hold the person's name or number, or the GSTIN erased with them (finding 3), where the
   -- name or number is theirs alone, and those that wrote a note erased here.
   select * into v_told from app.privacy_telling(v_person_only, v_contacts);
-  if pg_catalog.cardinality(v_person_only) > 0 then
+  if pg_catalog.cardinality(v_by_words) > 0 then
     v_audit_rows := array(
-      select x.id from app.privacy_customer_audit(v_person_only, null) x
+      select x.id from app.privacy_customer_audit(v_by_words, null) x
        where (app.privacy_words_name(
                 pg_catalog.concat_ws(' ', x.input_json::text, x.before_json::text, x.after_json::text),
                 v_told.asker_names, v_told.asker_numbers, v_told.other_names)
@@ -1356,6 +1592,14 @@ begin
               or exists (select 1 from public.activities n
                           where n.id = any (v_shared.notes) and n.body = x.input_json ->> 'body')));
   end if;
+  -- A row crm.enquiry.take wrote before it stopped keeping the name and number names no lead: it
+  -- is told by the row of crm.lead.create, written with it in one step of one request.
+  v_audit_rows := v_audit_rows || array(
+    select x.id from public.audit_logs y
+      join public.audit_logs x on x.request_id = y.request_id and x.created_at = y.created_at
+       and x.command = 'crm.enquiry.take'
+     where y.aggregate_type = 'opportunity' and y.command = 'crm.lead.create'
+       and y.aggregate_id = any (array(select l::text from pg_catalog.unnest(v_leads) l)));
 
   -- Name every subject for the append-only triggers' one exception, as the retention job does. A
   -- customer others share, and their enquiries, are never named: naming one drops the traces and
@@ -1377,7 +1621,8 @@ begin
   select v_tx, s from pg_catalog.unnest(v_subjects) s;
 
   delete from public.activities x
-   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes));
+   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes))
+     and not (x.id = any (v_kept_by_choice));
   get diagnostics v_n = row_count;
   v_counts := v_counts || pg_catalog.jsonb_build_object('notes', v_n);
 
@@ -1397,12 +1642,14 @@ begin
      set note = null, updated_by = v_actor
    where (x.subject_id = any (v_full_leads) or x.subject_id = any (v_full)
           or x.id = any (v_shared.enquiry_notes))
+     and not (x.id = any (v_kept_by_choice))
      and x.note is not null;
 
   update public.tasks x
      set title = null, updated_by = v_actor
    where (x.opportunity_id = any (v_full_leads) or x.account_id = any (v_full)
           or x.id = any (v_shared.tasks))
+     and not (x.id = any (v_kept_by_choice))
      and x.title is not null;
 
   -- The qualification answers (the electricity consumer number and the bill) and the sizings'
@@ -1500,12 +1747,12 @@ begin
          contact_id = case when x.contact_id = any (v_contacts) then x.contact_id end
    where x.id = any (v_leads);
   get diagnostics v_n = row_count;
+  v_counts := v_counts || pg_catalog.jsonb_build_object('leads', v_n);
   -- And one of theirs that stays, chosen to be kept, no longer says it was theirs.
   update public.opportunities x
      set contact_id = null, updated_by = v_actor
-   where x.account_id = any (v_person_only) and x.contact_id = any (v_contacts)
+   where x.account_id = any (v_full || v_person_only) and x.contact_id = any (v_contacts)
      and not (x.id = any (v_leads)) and x.anonymised_at is null;
-  v_counts := v_counts || pg_catalog.jsonb_build_object('leads', v_n);
 
   -- The import rows that made the leads or the customers erased; for one person of a customer
   -- with others, that customer's rows that hold their name or number (finding 3).
@@ -1515,10 +1762,10 @@ begin
            updated_by = v_actor
      where (ir.created_type = 'opportunity' and ir.created_id = any (v_leads))
         or (ir.created_type in ('account', 'account_link') and ir.created_id = any (v_full || v_own))
-        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_person_only))
+        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_by_words))
              or (ir.created_type = 'opportunity'
                  and ir.created_id in (select o.id from public.opportunities o
-                                         where o.account_id = any (v_person_only))))
+                                         where o.account_id = any (v_by_words))))
             and (app.privacy_words_name(ir.raw_json::text, v_told.asker_names, v_told.asker_numbers,
                                         v_told.other_names)
                  or exists (select 1 from pg_catalog.unnest(v_renamed_gstins) g
@@ -1671,5 +1918,835 @@ begin
      set erased_at = v_now, erasure_json = v_result - array['files', 'seen']
    where id = p_request;
   return v_result;
+end
+$$;
+--> statement-breakpoint
+create or replace function app.privacy_export_records(p_entity smallint, p_request uuid, p_file uuid)
+  returns jsonb
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  r public.privacy_requests%rowtype;
+  v_accounts uuid[];
+  v_people uuid[];
+  -- The customers whose own record the copy lists: v_accounts with the joined ones that were theirs.
+  v_records uuid[];
+  v_contacts uuid[];
+  v_phones uuid[];
+  v_leads uuid[];
+  v_orders uuid[];
+  v_threads uuid[];
+  v_sites uuid[];
+  v_calls uuid[];
+  v_customer_wide boolean;
+  v_projects uuid[];
+  v_user uuid;
+  -- What is shown to be another person's.
+  v_others uuid[] := '{}';
+  -- On a customer others share: what is shown to be the person's own, and what is not shown to be.
+  -- With the second, on any customer, a chat or a call of a number somebody else has too.
+  v_own uuid[] := '{}';
+  v_unshown uuid[] := '{}';
+  v_own_orders uuid[] := '{}';
+  v_own_names text[] := '{}';
+  -- From when somebody else has asked on an enquiry: what stands on it since is not in the copy.
+  v_since jsonb := '{}';
+begin
+  perform app.require_privacy_export_build(p_entity);
+  select * into r from public.privacy_requests pr
+   where pr.id = p_request and pr.entity_id = p_entity;
+  if not found or r.kind <> 'access' or r.state <> 'in_progress'
+     or r.export_requested_file_id is distinct from p_file then
+    return null;
+  end if;
+  if r.subject_kind = 'employee' then
+    select e.user_id into v_user from public.employees e
+     where e.id = r.employee_id and e.entity_id = p_entity;
+    return jsonb_build_object(
+      'employee', (select coalesce(jsonb_agg(jsonb_build_object(
+                     'name', e.name, 'phone', e.phone, 'office', e.office,
+                     'joinedOn', e.joined_on, 'leftOn', e.left_on)), '[]'::jsonb)
+                     from public.employees e
+                    where e.id = r.employee_id and e.entity_id = p_entity),
+      'leave', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'type', lt.name, 'fromDate', l.from_date, 'toDate', l.to_date, 'days', l.days,
+                  'state', l.state, 'note', l.note, 'decisionNote', l.decision_note,
+                  'askedAt', l.created_at, 'approvedToDate', l.approved_to_date,
+                  'cancelledAt', l.withdrawn_at, 'cancelReason', l.withdraw_reason) order by l.from_date, l.id), '[]'::jsonb)
+                  from public.leave_requests l
+                  join public.leave_types lt on lt.id = l.leave_type_id
+                 where l.employee_id = r.employee_id and l.entity_id = p_entity),
+      -- DP1b: their own check-ins (never the selfie), the corrections they asked for, the
+      -- decisions on their check-ins (without the reviewer's note) and their time away.
+      'attendance', (select coalesce(jsonb_agg(jsonb_build_object(
+                       'entry', 'check_in', 'type', a.type, 'at', a.occurred_at, 'latitude', a.lat,
+                       'longitude', a.lng, 'accuracyM', a.accuracy_m,
+                       'withinSite', a.within_geofence) order by a.occurred_at, a.id), '[]'::jsonb)
+                       from public.attendance_events a
+                      where a.employee_id = r.employee_id and a.entity_id = p_entity)
+                 || (select coalesce(jsonb_agg(jsonb_build_object(
+                       'entry', 'correction', 'onDate', g.on_date, 'checkIn', g.check_in_at,
+                       'checkOut', g.check_out_at, 'reason', g.reason, 'state', g.state,
+                       'at', g.created_at) order by g.on_date, g.id), '[]'::jsonb)
+                       from public.regularisations g
+                      where g.employee_id = r.employee_id and g.entity_id = p_entity)
+                 || (select coalesce(jsonb_agg(jsonb_build_object(
+                       'entry', 'review', 'state', v.decision, 'at', v.decided_at)
+                       order by v.decided_at, v.id), '[]'::jsonb)
+                       from public.attendance_event_reviews v
+                       join public.attendance_events a on a.id = v.event_id and a.entity_id = v.entity_id
+                      where a.employee_id = r.employee_id and v.entity_id = p_entity)
+                 || (select coalesce(jsonb_agg(jsonb_build_object(
+                       'entry', 'time_away', 'type', u.kind, 'at', u.starts_at, 'until', u.ends_at)
+                       order by u.starts_at, u.id), '[]'::jsonb)
+                       from public.unavailability u
+                      where v_user is not null and u.person_id = v_user and u.entity_id = p_entity),
+      -- Their expense claims and each line, never the receipt or the policy's limit.
+      'expenses', (select coalesce(jsonb_agg(jsonb_build_object(
+                     'entry', 'claim', 'state', c.state, 'total', c.total,
+                     'submittedAt', c.submitted_at, 'approvedAt', c.approved_at,
+                     'reimbursedAt', c.reimbursed_at) order by c.created_at, c.id), '[]'::jsonb)
+                     from public.expense_claims c
+                    where c.employee_id = r.employee_id and c.entity_id = p_entity)
+               || (select coalesce(jsonb_agg(jsonb_build_object(
+                     'entry', 'line', 'category', l.category, 'spentOn', l.spent_on,
+                     'amount', l.amount, 'description', l.description)
+                     order by c.created_at, l.spent_on, l.id), '[]'::jsonb)
+                     from public.expense_lines l
+                     join public.expense_claims c on c.id = l.claim_id and c.entity_id = l.entity_id
+                    where c.employee_id = r.employee_id and c.entity_id = p_entity),
+      -- Their own incentive movements, never another person's.
+      'incentives', (select coalesce(jsonb_agg(jsonb_build_object(
+                       'month', x.month, 'kind', x.kind, 'state', x.state, 'amount', x.amount)
+                       order by x.month, x.seq, x.id), '[]'::jsonb)
+                       from public.incentive_accruals x
+                      where v_user is not null and x.user_id = v_user and x.entity_id = p_entity),
+      -- HP1: their own words about a help page, never another person's.
+      'feedback', (select coalesce(jsonb_agg(jsonb_build_object(
+                     'screen', f.screen, 'words', f.body, 'at', f.created_at)
+                     order by f.created_at, f.id), '[]'::jsonb)
+                     from public.help_feedback f
+                    where v_user is not null and f.author_id = v_user and f.entity_id = p_entity));
+  end if;
+  if r.subject_kind = 'lead' then
+    v_accounts := array(select o.account_id from public.opportunities o
+                         where o.id = r.opportunity_id and o.entity_id = p_entity);
+    v_leads := array[r.opportunity_id];
+    -- The customer's person, when it has only one, by one record or several (app.same_person()).
+    v_people := array(select ac.contact_id from public.account_contacts ac
+                       where ac.account_id = any (v_accounts) order by 1);
+    v_contacts := case when v_people <@ app.same_person(v_people[1], p_entity)
+                       then v_people else '{}'::uuid[] end;
+    v_records := v_accounts || app.joined_customers_of_person(v_accounts, v_contacts);
+    v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v_contacts));
+    v_sites := array(select o.site_id from public.opportunities o
+                      where o.id = r.opportunity_id and o.site_id is not null);
+    -- The lead's chats with its person, or with no one named; never another person's.
+    v_threads := array(select th.id from public.whatsapp_threads th
+                        where th.entity_id = p_entity and th.opportunity_id = r.opportunity_id
+                          and (th.contact_phone_id is null or th.contact_phone_id = any (v_phones)));
+    v_customer_wide := false;
+  else
+    v_contacts := app.same_person(r.contact_id, p_entity);
+    v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v_contacts));
+    -- The customers of the company the person is the only person of.
+    v_accounts := array(select distinct ac.account_id from public.account_contacts ac
+                          join public.account_entities ae
+                            on ae.account_id = ac.account_id and ae.entity_id = p_entity
+                         where ac.contact_id = any (v_contacts)
+                           and not exists (select 1 from public.account_contacts x
+                                            where x.account_id = ac.account_id
+                                              and not (x.contact_id = any (v_contacts))));
+    -- With them the customers that were the person's own before they were joined, into one of these
+    -- or into a customer with other people; never one that was someone else's, kept for tax with
+    -- its name when that person was erased.
+    v_people := array(select distinct ac.account_id from public.account_contacts ac
+                       where ac.contact_id = any (v_contacts));
+    v_records := v_accounts || app.joined_customers_of_person(v_people, v_contacts);
+    v_leads := array(select o.id from public.opportunities o
+                      where o.entity_id = p_entity and o.account_id = any (v_accounts));
+    v_sites := array(select s.id from public.customer_sites s where s.account_id = any (v_accounts));
+    v_threads := array(select th.id from public.whatsapp_threads th
+                        where th.entity_id = p_entity
+                          and (th.contact_phone_id = any (v_phones) or th.account_id = any (v_accounts)));
+    v_customer_wide := true;
+  end if;
+  -- Whose each record is, by the data (PRIVACY_SHARED, packages/contracts/src/privacy/shared.ts).
+  -- Nothing shown to be somebody else's is in the copy, on a customer of theirs alone too: what was
+  -- another's before it was joined into this one. On a customer others share, only what is shown to
+  -- be the person's own is, never what may be. For a lead whose customer has several people no one
+  -- is named, so nothing is shown either way.
+  if v_customer_wide then
+    select coalesce(pg_catalog.array_agg(s.record_id) filter (where s.whose = 'other'), '{}'::uuid[]),
+           coalesce(pg_catalog.array_agg(s.record_id) filter (where s.shared and s.whose = 'asker'), '{}'::uuid[]),
+           coalesce(pg_catalog.array_agg(s.record_id)
+                      filter (where (s.shared and s.whose in ('unclear', 'held'))
+                                or (s.kind in ('chat', 'call') and s.whose = 'unclear')
+                                or s.whose = 'asked'), '{}'::uuid[]),
+           coalesce(pg_catalog.array_agg(s.record_id)
+                      filter (where s.shared and s.whose = 'asker' and s.kind = 'order'), '{}'::uuid[]),
+           coalesce(pg_catalog.jsonb_object_agg(s.record_id, s.at)
+                      filter (where s.kind = 'asked_since'), '{}'::jsonb)
+      into v_others, v_own, v_unshown, v_own_orders, v_since
+      from (select x.kind, x.record_id, x.at, x.whose, not (x.account_id = any (v_accounts)) as shared
+              from app.privacy_shared_records(
+                     array(select distinct a from pg_catalog.unnest(v_accounts || v_people) a), v_contacts) x) s;
+    -- The names that tell the person from the customers' other people.
+    v_own_names := (select n.asker_names from app.privacy_telling(v_people, v_contacts) n);
+  else
+    select coalesce(pg_catalog.array_agg(s.record_id) filter (where s.whose = 'other'), '{}'::uuid[]),
+           coalesce(pg_catalog.array_agg(s.record_id)
+                      filter (where s.whose = 'asked' or (s.kind in ('chat', 'call') and s.whose = 'unclear')),
+                    '{}'::uuid[]),
+           coalesce(pg_catalog.jsonb_object_agg(s.record_id, s.at)
+                      filter (where s.kind = 'asked_since'), '{}'::jsonb)
+      into v_others, v_unshown, v_since
+      from app.privacy_shared_records(v_accounts, v_contacts) s;
+  end if;
+  -- A paper a chat brought is no more shown to be theirs than the chat.
+  v_unshown := v_unshown || array(select i.document_id from public.document_intakes i
+                                   where i.thread_id = any (v_unshown) and i.document_id is not null);
+  -- An enquiry that names the person is theirs, whoever asked on it since; one that somebody nobody
+  -- can name made is not.
+  v_leads := array(select o.id from public.opportunities o
+                    where o.id = any (v_leads) and not (o.id = any (v_others))
+                      and not app.privacy_asked_then(v_since, o.id, o.created_at)
+                   union
+                   select o.id from public.opportunities o
+                    where o.contact_id = any (v_contacts) and o.entity_id = p_entity
+                      and v_since ? o.id::text
+                   union
+                   select o.id from public.opportunities o where o.id = any (v_own) and o.entity_id = p_entity);
+  -- A site is of no company itself: of the customers that deal with this one.
+  v_sites := array(select x from pg_catalog.unnest(v_sites) x where not (x = any (v_others || v_unshown))
+                   union
+                   select c.id from public.customer_sites c
+                     join public.account_entities ae
+                       on ae.account_id = c.account_id and ae.entity_id = p_entity
+                    where c.id = any (v_own));
+  -- A chat by the person's number, unless somebody else has the number too.
+  v_threads := array(select h.id from public.whatsapp_threads h
+                      where h.entity_id = p_entity
+                        and ((h.id = any (v_threads) and not (h.id = any (v_others || v_unshown))
+                              and (not v_customer_wide or h.account_id = any (v_accounts || v_people)
+                                   or app.privacy_number_of(h.contact_phone_id, h.wa_id, v_contacts)))
+                             or h.id = any (v_own)));
+  -- A customer joined into another is listed only when it dealt with this company itself.
+  v_records := array(
+    select distinct a from pg_catalog.unnest(v_records) a
+     where a = any (v_accounts)
+        or exists (select 1 from public.account_entities ae
+                    where ae.account_id = a and ae.entity_id = p_entity)
+        or exists (select 1 from public.customer_merges cm
+                     join public.account_entities ae
+                       on ae.id = any (app.merge_moved_ids(cm.moved_json, 'relationships'))
+                    where cm.merged_account_id = a and cm.undone_at is null and ae.entity_id = p_entity));
+  v_orders := array(select so.id from public.sales_orders so
+                     where so.entity_id = p_entity
+                       and (so.opportunity_id = any (v_leads) or so.id = any (v_own))
+                       and not (so.id = any (v_others || v_unshown)));
+  v_projects := array(select pj.id from public.projects pj
+                       where pj.entity_id = p_entity and pj.sales_order_id = any (v_orders));
+  -- The calls: those of the leads but to another person's number, and those to the person's.
+  v_calls := array(select k.id from public.calls k
+                    where k.entity_id = p_entity and k.opportunity_id = any (v_leads)
+                      and not app.privacy_asked_then(v_since, k.opportunity_id, k.started_at)
+                      and not exists (select 1 from public.provider_calls pc
+                                       where pc.call_id = k.id and pc.contact_phone_id is not null
+                                         and not (pc.contact_phone_id = any (v_phones)))
+                      and not exists (select 1 from public.provider_calls pc
+                                       where pc.call_id = k.id and pc.id = any (v_others || v_unshown))
+                   union
+                   select pc.call_id from public.provider_calls pc
+                     left join public.opportunities o on o.id = pc.opportunity_id
+                    where pc.entity_id = p_entity and pc.call_id is not null
+                      and pc.contact_phone_id = any (v_phones)
+                      and not (pc.id = any (v_others || v_unshown))
+                      and (o.account_id = any (v_accounts || v_people)
+                           or app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
+  return jsonb_build_object(
+    'people', (select coalesce(jsonb_agg(jsonb_build_object(
+                 'name', c.name, 'email', c.email, 'language', c.preferred_language,
+                 'addedAt', c.created_at) order by c.created_at, c.id), '[]'::jsonb)
+                 from public.contacts c where c.id = any (v_contacts)),
+    'phones', (select coalesce(jsonb_agg(jsonb_build_object(
+                 'person', c.name, 'phone', p.e164, 'primary', p.is_primary,
+                 'whatsapp', p.is_whatsapp, 'dnd', p.is_dnd) order by p.created_at, p.id), '[]'::jsonb)
+                 from public.contact_phones p join public.contacts c on c.id = p.contact_id
+                where p.id = any (v_phones)),
+    'customers', (select coalesce(jsonb_agg(jsonb_build_object(
+                    'name', a.name, 'type', a.type, 'gstin', a.gstin, 'addedAt', a.created_at)
+                    order by a.created_at, a.id), '[]'::jsonb)
+                    from public.accounts a where a.id = any (v_records) and a.name <> ''),
+    'sites', (select coalesce(jsonb_agg(jsonb_build_object(
+                'type', s.type, 'address', s.address, 'village', s.village, 'tehsil', s.tehsil,
+                'district', s.district, 'stateCode', s.state_code, 'pin', s.pin,
+                'latitude', s.lat, 'longitude', s.lng) order by s.created_at, s.id), '[]'::jsonb)
+                from public.customer_sites s where s.id = any (v_sites)),
+    'consents', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'person', c.name, 'channel', k.channel, 'purpose', k.purpose,
+                   'source', k.source, 'textVersion', k.text_version, 'givenAt', k.given_at,
+                   'withdrawnAt', k.withdrawn_at) order by k.created_at, k.id), '[]'::jsonb)
+                   from public.consents k join public.contacts c on c.id = k.contact_id
+                  where k.contact_id = any (v_contacts)),
+    'leads', (select coalesce(jsonb_agg(jsonb_build_object(
+                'stage', st.name, 'state', o.state, 'source', ls.name,
+                'createdAt', o.created_at, 'qualifiedAt', o.qualified_at,
+                'anonymisedAt', o.anonymised_at) order by o.created_at, o.id), '[]'::jsonb)
+                from public.opportunities o
+                join public.pipeline_stages st on st.id = o.stage_id
+                left join public.lead_sources ls on ls.id = o.source_id
+               where o.id = any (v_leads)),
+    'qualifications', (select coalesce(jsonb_agg(jsonb_build_object(
+                         'pumpDepthFt', q.pump_depth_ft, 'requiredHp', q.required_hp,
+                         'monthlyBill', q.monthly_bill_rupees, 'roofAreaSqFt', q.roof_area_sq_ft,
+                         'sanctionedLoadKw', q.sanctioned_load_kw,
+                         'consumerNo', q.discom_consumer_no) order by q.created_at), '[]'::jsonb)
+                         from public.lead_qualifications q
+                        where q.entity_id = p_entity and q.opportunity_id = any (v_leads)
+                          and not app.privacy_asked_then(v_since, q.opportunity_id, q.updated_at)),
+    'sizings', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'kind', z.kind, 'inputs', z.inputs_json::text, 'withinLimits', z.in_bounds,
+                  'at', z.created_at) order by z.created_at, z.id), '[]'::jsonb)
+                  from public.sizings z
+                 where z.entity_id = p_entity and z.opportunity_id = any (v_leads)
+                   and not app.privacy_asked_then(v_since, z.opportunity_id, z.created_at)),
+    'timeline', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'type', t.type, 'note', t.body, 'at', t.created_at)
+                   order by t.created_at, t.id), '[]'::jsonb)
+                   from public.activities t
+                  where t.entity_id = p_entity and not (t.id = any (v_others || v_unshown))
+                    and (t.opportunity_id is null or not (t.opportunity_id = any (v_others)))
+                    and (t.opportunity_id = any (v_leads) or t.id = any (v_own)
+                         or (v_customer_wide and t.account_id = any (v_accounts))
+                         or t.payload_json ->> 'contactId'
+                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))
+                    -- Since somebody else asked on an enquiry, only an entry naming the person.
+                    and (not app.privacy_asked_then(v_since, t.opportunity_id, t.created_at)
+                         or t.id = any (v_own)
+                         or t.payload_json ->> 'contactId'
+                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))
+                    -- An entry naming another person is theirs.
+                    and (t.payload_json ->> 'contactId' is null
+                         or t.payload_json ->> 'contactId'
+                            = any (array(select c::text from pg_catalog.unnest(v_contacts) c)))),
+    'calls', (select coalesce(jsonb_agg(jsonb_build_object(
+                'direction', k.direction, 'outcome', d.label, 'startedAt', k.started_at,
+                'seconds', k.duration_s) order by k.started_at, k.id), '[]'::jsonb)
+                from public.calls k
+                left join public.call_dispositions d on d.id = k.disposition_id
+               where k.id = any (v_calls)),
+    'tasks', (select coalesce(jsonb_agg(jsonb_build_object(
+                'kind', t.kind, 'title', t.title, 'dueAt', t.due_at, 'state', t.state)
+                order by t.created_at, t.id), '[]'::jsonb)
+                from public.tasks t
+               where t.entity_id = p_entity and not (t.id = any (v_others || v_unshown))
+                 and not app.privacy_asked_then(v_since, t.opportunity_id, t.created_at)
+                 and (t.opportunity_id is null or not (t.opportunity_id = any (v_others)))
+                 and (t.opportunity_id = any (v_leads) or t.id = any (v_own)
+                      or (v_customer_wide and t.account_id = any (v_accounts)))),
+    'quotes', (select coalesce(jsonb_agg(jsonb_build_object(
+                 'number', q.quote_no, 'state', q.state, 'total', q.grand_total,
+                 'createdAt', q.created_at, 'validUntil', q.valid_until)
+                 order by q.created_at, q.id), '[]'::jsonb)
+                 from public.quotes q
+                where q.entity_id = p_entity and q.opportunity_id = any (v_leads)
+                  and not app.privacy_asked_then(v_since, q.opportunity_id, q.created_at)),
+    'orders', (select coalesce(jsonb_agg(jsonb_build_object(
+                 'number', so.so_no, 'state', so.state, 'total', so.grand_total,
+                 'createdAt', so.created_at) order by so.created_at, so.id), '[]'::jsonb)
+                 from public.sales_orders so where so.id = any (v_orders)),
+    'payments', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'order', so.so_no, 'label', pm.label, 'amount', pm.amount,
+                   'paid', pm.paid_amount, 'state', pm.state, 'dueOn', pm.due_on)
+                   order by so.created_at, pm.seq), '[]'::jsonb)
+                   from public.payment_milestones pm
+                   join public.sales_orders so on so.id = pm.sales_order_id
+                  where pm.sales_order_id = any (v_orders))
+                -- DP1b: each payment received, and each reminder sent.
+                || (select coalesce(jsonb_agg(jsonb_build_object(
+                      'order', so.so_no, 'amount', p.amount, 'paidOn', p.paid_on, 'source', p.source)
+                      order by p.paid_on, p.id), '[]'::jsonb)
+                      from public.payments p join public.sales_orders so on so.id = p.sales_order_id
+                     where p.entity_id = p_entity and p.sales_order_id = any (v_orders))
+                || (select coalesce(jsonb_agg(jsonb_build_object(
+                      'order', so.so_no, 'amount', rm.amount_due, 'remindedOn', rm.reminded_on)
+                      order by rm.reminded_on, rm.id), '[]'::jsonb)
+                      from public.payment_reminders rm
+                      join public.sales_orders so on so.id = rm.sales_order_id
+                     where rm.entity_id = p_entity and rm.sales_order_id = any (v_orders)),
+    'loans', (select coalesce(jsonb_agg(jsonb_build_object(
+                'lender', cl.lender_name, 'amount', cl.amount, 'state', cl.state,
+                'sanctioned', cl.sanctioned_amount, 'createdAt', cl.created_at)
+                order by cl.created_at, cl.id), '[]'::jsonb)
+                from public.customer_loans cl
+               where cl.entity_id = p_entity and cl.sales_order_id = any (v_orders)),
+    'messages', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'direction', m.direction, 'kind', m.kind, 'text', m.body_masked,
+                   'at', m.created_at) order by m.created_at, m.id), '[]'::jsonb)
+                   from public.whatsapp_messages m
+                  where m.thread_id = any (v_threads) and m.entity_id = p_entity),
+    'media', (select coalesce(jsonb_agg(jsonb_build_object(
+                'at', m.created_at, 'key', f.key, 'contentType', f.content_type)
+                order by m.created_at, m.id), '[]'::jsonb)
+                from public.whatsapp_messages m
+                join public.files f on f.id = m.file_id and f.entity_id = m.entity_id
+               where m.thread_id = any (v_threads) and m.entity_id = p_entity
+                 and m.direction = 'inbound' and f.status = 'ready' and f.deleted_at is null),
+    'warranty_claims', (select coalesce(jsonb_agg(jsonb_build_object(
+                          'number', w.claim_no, 'state', w.state, 'fault', w.reported_fault,
+                          'createdAt', w.created_at) order by w.created_at, w.id), '[]'::jsonb)
+                          from public.warranty_claims w
+                         where v_customer_wide and w.entity_id = p_entity
+                           and (w.account_id = any (v_accounts) or w.id = any (v_own))
+                           and not (w.id = any (v_others))),
+    'serials', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'product', i.name, 'serialNo', s.serial_no, 'deliveredAt', s.delivered_at,
+                  'warrantyUntil', s.warranty_until) order by s.delivered_at, s.id), '[]'::jsonb)
+                  from public.serials s join public.items i on i.id = s.item_id
+                 where v_customer_wide and s.entity_id = p_entity
+                   and (s.account_id = any (v_accounts) or s.id = any (v_own))
+                   and not (s.id = any (v_others))),
+    'projects', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'number', pj.project_no, 'state', pj.state, 'segment', pj.segment,
+                   'createdAt', pj.created_at, 'handedOverAt', pj.handed_over_at)
+                   order by pj.created_at, pj.id), '[]'::jsonb)
+                   from public.projects pj
+                  where pj.entity_id = p_entity and pj.sales_order_id = any (v_orders)),
+    -- DP1b: the records of the projects of the person's orders, and their dispatches.
+    'surveys', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'kind', s.kind, 'state', s.state, 'submittedAt', s.submitted_at,
+                  'answers', s.answers_json::text) order by s.created_at, s.id), '[]'::jsonb)
+                  from public.surveys s
+                 where s.entity_id = p_entity and s.project_id = any (v_projects)),
+    -- Each photo with the place it was taken, never the image.
+    'site_photos', (select coalesce(jsonb_agg(jsonb_build_object(
+                      'requirement', sp.requirement_code, 'addedAt', sp.added_at,
+                      'takenAt', f.captured_at, 'latitude', f.captured_lat,
+                      'longitude', f.captured_lng) order by sp.added_at, sp.id), '[]'::jsonb)
+                      from public.survey_photos sp
+                      join public.files f on f.id = sp.file_id and f.entity_id = sp.entity_id
+                     where sp.entity_id = p_entity and sp.project_id = any (v_projects)),
+    -- The signer's name and the day, never the image; for a lead, only when its customer has the
+    -- one person (review 3: a signer may be another person of the customer), and on a customer
+    -- others share, only one that bears the person's name and nobody else's there.
+    'signatures', (select coalesce(jsonb_agg(jsonb_build_object(
+                     'signer', g.signer_name, 'at', g.created_at) order by g.created_at, g.id),
+                     '[]'::jsonb)
+                     from public.project_signatures g
+                    where g.entity_id = p_entity and g.project_id = any (v_projects)
+                      and (v_customer_wide or pg_catalog.cardinality(v_contacts) > 0)
+                      and (app.person_name_key(g.signer_name) = any (v_own_names)
+                           or not exists (select 1 from public.projects pj
+                                           where pj.id = g.project_id
+                                             and pj.sales_order_id = any (v_own_orders)))),
+    -- Each paper asked for, each paper the person sent on their chats, each paper filed, and an
+    -- identity paper by its kind and last four digits (for a lead, only when its customer has the
+    -- one person). On a customer others share a project's identity paper may be anyone's, so only
+    -- one filed for the customer itself and shown to be the person's is told. Never a file, and
+    -- never a bank detail.
+    'documents', (select coalesce(jsonb_agg(jsonb_build_object(
+                    'entry', 'request', 'step', q.step_key, 'at', q.requested_at,
+                    'sent', q.sent_at is not null) order by q.requested_at, q.id), '[]'::jsonb)
+                    from public.document_requests q
+                   where q.entity_id = p_entity and q.project_id = any (v_projects))
+              || (select coalesce(jsonb_agg(jsonb_build_object(
+                    'entry', 'paper_sent', 'kind', i.suggested_kind, 'at', i.created_at,
+                    'state', case i.state when 'ready' then 'filed'
+                                          when 'rejected' then 'not_used' else 'received' end)
+                    order by i.created_at, i.id), '[]'::jsonb)
+                    from public.document_intakes i
+                   where i.entity_id = p_entity and i.thread_id = any (v_threads))
+              || (select coalesce(jsonb_agg(jsonb_build_object(
+                    'entry', 'paper_filed', 'kind', d.kind, 'step', d.requirement_key,
+                    'at', d.filed_at) order by d.filed_at, d.id), '[]'::jsonb)
+                    from public.documents d
+                   where d.entity_id = p_entity and d.unfiled_at is null
+                     and not (d.id = any (v_others || v_unshown))
+                     and (d.project_id = any (v_projects) or d.id = any (v_own)
+                          or (v_customer_wide and d.account_id = any (v_accounts))))
+              || (select coalesce(jsonb_agg(jsonb_build_object(
+                    'entry', 'identity_paper',
+                    'kind', case x.kind when 'pan' then 'PAN' else x.kind end, 'lastFour', x.last4,
+                    'at', x.created_at) order by x.created_at, x.id), '[]'::jsonb)
+                    from public.identity_documents x
+                    join public.documents d on d.id = x.document_id and d.entity_id = x.entity_id
+                   where x.entity_id = p_entity and x.kind <> 'bank_proof' and d.unfiled_at is null
+                     and not (d.id = any (v_unshown))
+                     and (v_customer_wide or pg_catalog.cardinality(v_contacts) > 0)
+                     and not (d.id = any (v_others))
+                     and ((d.project_id = any (v_projects)
+                           and not exists (select 1 from public.projects pj
+                                            where pj.id = d.project_id
+                                              and pj.sales_order_id = any (v_own_orders)))
+                          or d.id = any (v_own)
+                          or (v_customer_wide and d.account_id = any (v_accounts)))),
+    -- The visit times offered on the person's chats, and the project's visits.
+    'visits', (select coalesce(jsonb_agg(jsonb_build_object(
+                 'entry', 'offered', 'startsAt', v.starts_at, 'endsAt', v.ends_at,
+                 'chosen', v.chosen_at is not null) order by v.starts_at, v.id), '[]'::jsonb)
+                 from public.visit_offers v
+                where v.entity_id = p_entity and v.thread_id = any (v_threads))
+           || (select coalesce(jsonb_agg(jsonb_build_object(
+                 'entry', 'visit', 'startsAt', s.starts_at, 'endsAt', s.ends_at, 'state', s.state)
+                 order by s.starts_at, s.id), '[]'::jsonb)
+                 from public.schedule_slots s
+                where s.entity_id = p_entity and s.project_id = any (v_projects)),
+    -- The subsidy application, each gate's state and days, and each DISCOM pack's day, without
+    -- the staff's reasons; the numbers by their last four.
+    'subsidy', (select coalesce(jsonb_agg(jsonb_build_object(
+                  'entry', 'application', 'state', a.state, 'discom', a.discom,
+                  'consumerNo', a.consumer_no, 'portalNo', a.portal_application_no,
+                  'sanctionedLoadKw', a.sanctioned_load_kw, 'at', a.created_at)
+                  order by a.created_at, a.id), '[]'::jsonb)
+                  from public.subsidy_applications a
+                 where a.entity_id = p_entity and a.project_id = any (v_projects))
+            || (select coalesce(jsonb_agg(jsonb_build_object(
+                  'entry', 'gate', 'gate', g.gate, 'state', g.state, 'at', g.submitted_at,
+                  'decidedAt', g.decided_at) order by g.position, g.id), '[]'::jsonb)
+                  from public.subsidy_gates g
+                 where g.entity_id = p_entity and g.project_id = any (v_projects))
+            || (select coalesce(jsonb_agg(jsonb_build_object(
+                  'entry', 'pack', 'gate', k.gate, 'state', k.state, 'at', k.ready_at)
+                  order by k.requested_at, k.id), '[]'::jsonb)
+                  from public.discom_packs k
+                 where k.entity_id = p_entity and k.project_id = any (v_projects)),
+    -- The dispatches of the person's orders; no driver, vehicle or photo.
+    'dispatches', (select coalesce(jsonb_agg(jsonb_build_object(
+                     'number', d.dispatch_no, 'state', d.state, 'departedAt', d.departed_at,
+                     'deliveredAt', d.delivered_at) order by d.created_at, d.id), '[]'::jsonb)
+                     from public.dispatches d
+                    where d.entity_id = p_entity and d.sales_order_id = any (v_orders)),
+    -- J11: the project's handover (the kit by its day, never the PDF) and each maintenance
+    -- contract term's dates and state.
+    'handover', (select coalesce(jsonb_agg(jsonb_build_object(
+                   'entry', 'handover', 'at', h.handed_over_at, 'warrantyBasis', h.warranty_basis,
+                   'kitReadyAt', h.kit_ready_at) order by h.handed_over_at, h.id), '[]'::jsonb)
+                   from public.project_handovers h
+                  where h.entity_id = p_entity and h.project_id = any (v_projects))
+             || (select coalesce(jsonb_agg(jsonb_build_object(
+                   'entry', 'maintenance', 'startsOn', c.starts_on, 'endsOn', c.ends_on,
+                   'termYears', c.term_years, 'state', c.state) order by c.starts_on, c.id),
+                   '[]'::jsonb)
+                   from public.cmc_register c
+                  where c.entity_id = p_entity and c.project_id = any (v_projects)));
+end
+$$;
+--> statement-breakpoint
+
+-- 5. One lead, one person told: the chat of a milestone is on a number of the person the work's lead
+--    names, before the customer's newest. The queue and a person's check before they cancel a visit
+--    both give the lead, so the two cannot differ. Every other line stays.
+--    The customer's chat in the company: `p_thread` when it is theirs, else one on a number of the
+--    person `p_lead` names, else the one with the latest message, unless its number stopped messages
+--    (`opted_out`) or no person with that number at the customer agreed to WhatsApp (`no_consent`):
+--    the message then goes to nobody else instead. A chat on a number the company no longer uses is
+--    none. `queued` when a message may go. `p_lock` holds the chat for the message about to be queued.
+drop function if exists app.whatsapp_customer_chat(smallint, uuid, uuid, boolean);
+--> statement-breakpoint
+create or replace function app.whatsapp_customer_chat(p_entity smallint, p_account uuid, p_thread uuid,
+                                                      p_lead uuid, p_lock boolean)
+  returns table (outcome text, thread_id uuid)
+  language plpgsql volatile set search_path = '' as $$
+declare
+  v_thread public.whatsapp_threads;
+  -- The numbers of the person the lead names.
+  v_theirs text[] := array(
+    select pg_catalog.substr(n.e164, 2) from public.opportunities o
+      join public.contact_phones n on n.contact_id = o.contact_id where o.id = p_lead);
+begin
+  if p_lock then
+    select * into v_thread from public.whatsapp_threads t
+     where t.entity_id = p_entity and t.account_id = p_account and t.wa_id is not null
+       and exists (select 1 from public.entity_channels ec where ec.id = t.channel_id and ec.is_active)
+     order by (t.id = p_thread) desc, (t.wa_id = any (v_theirs)) desc,
+              t.last_inbound_at desc nulls last, t.id desc
+     limit 1
+       for update;
+  else
+    select * into v_thread from public.whatsapp_threads t
+     where t.entity_id = p_entity and t.account_id = p_account and t.wa_id is not null
+       and exists (select 1 from public.entity_channels ec where ec.id = t.channel_id and ec.is_active)
+     order by (t.id = p_thread) desc, (t.wa_id = any (v_theirs)) desc,
+              t.last_inbound_at desc nulls last, t.id desc
+     limit 1;
+  end if;
+  if v_thread.id is null then
+    return query select 'no_chat'::text, null::uuid;
+  elsif app.whatsapp_number_opted_out('+' || v_thread.wa_id, v_thread.opted_out_at) then
+    return query select 'opted_out'::text, v_thread.id;
+  elsif not exists (select 1 from public.contact_phones cp
+                      join public.account_contacts ac on ac.contact_id = cp.contact_id
+                      join public.consents g on g.contact_id = cp.contact_id
+                     where cp.e164 = '+' || v_thread.wa_id and ac.account_id = p_account
+                       and g.channel = 'whatsapp' and g.withdrawn_at is null) then
+    return query select 'no_consent'::text, v_thread.id;
+  else
+    return query select 'queued'::text, v_thread.id;
+  end if;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.whatsapp_customer_chat(smallint, uuid, uuid, uuid, boolean)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+create or replace function app.whatsapp_queue_milestone(
+  p_entity smallint,
+  p_milestone text,
+  p_subject_kind text,
+  p_subject_id uuid,
+  p_thread uuid,
+  p_params jsonb,
+  p_requested_by uuid default null,
+  p_slot uuid default null,
+  p_visit_at timestamptz default null,
+  p_visit_who text default null,
+  p_visit_times timestamptz[] default null
+) returns table (outcome text, message_id uuid, thread_id uuid)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := app.user_id();
+  v_template public.whatsapp_templates;
+  v_account uuid;
+  v_lead uuid;
+  v_state text;
+  v_file uuid;
+  v_project_state text;
+  v_starts timestamptz;
+  v_who text;
+  v_occasion text := '';
+  v_times timestamptz[];
+  v_told timestamptz;
+  v_reach text;
+  v_thread uuid;
+  v_send uuid := app.uuid_v7();
+  v_message uuid := app.uuid_v7();
+  v_recorded uuid;
+begin
+  if v_actor is null or not app.has_perm('messaging.process:entity') then
+    raise exception 'messaging.process is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  if (p_slot is not null and p_subject_kind <> 'project')
+     or (p_subject_kind = 'project'
+         and (p_slot is null) <> (p_milestone in ('installed', 'handover_kit'))) then
+    raise exception 'a visit is named for a project''s visit milestone only' using errcode = 'check_violation';
+  end if;
+  select * into v_template from app.whatsapp_milestone_template(p_entity, p_milestone);
+  if v_template.id is null then
+    return query select 'not_mapped'::text, null::uuid, null::uuid;
+    return;
+  end if;
+  if p_subject_kind = 'quote' then
+    select q.account_id, q.opportunity_id, q.state, q.pdf_file_id into v_account, v_lead, v_state, v_file
+      from public.quotes q where q.id = p_subject_id and q.entity_id = p_entity;
+  elsif p_subject_kind = 'sales_order' then
+    select so.account_id, so.opportunity_id, case when so.confirmed_at is null then 'draft' else 'confirmed' end
+      into v_account, v_lead, v_state
+      from public.sales_orders so where so.id = p_subject_id and so.entity_id = p_entity;
+  elsif p_subject_kind = 'dispatch' then
+    select so.account_id, so.opportunity_id, case when d.kind <> 'delivery' then 'not_delivery' else d.state end
+      into v_account, v_lead, v_state
+      from public.dispatches d
+      join public.sales_orders so on so.id = d.sales_order_id
+     where d.id = p_subject_id and d.entity_id = p_entity;
+  elsif p_subject_kind = 'project' and p_slot is null then
+    -- J11: installed once its install step is done or its PM Surya Ghar stage is past the
+    -- installation; the handover kit once its PDF is attached and ready, carried as the file.
+    select p.account_id, p.state,
+           case when p_milestone = 'installed'
+                 and ((p.flow = 'standard'
+                       and exists (select 1 from public.project_milestones m
+                                    where m.project_id = p.id and m.entity_id = p.entity_id
+                                      and m.key = 'install' and m.state = 'done'))
+                      or (p.flow = 'surya_ghar'
+                          and exists (select 1 from public.subsidy_applications a
+                                       where a.project_id = p.id and a.entity_id = p.entity_id
+                                         and a.state in ('qc', 'net_metering', 'dbt_tracking',
+                                                         'completed'))))
+                then 'installed' end,
+           (select f.id from public.project_handovers h
+              join public.files f on f.id = h.kit_file_id and f.entity_id = h.entity_id
+             where p_milestone = 'handover_kit' and h.project_id = p.id
+               and h.entity_id = p.entity_id and f.status = 'ready')
+      into v_account, v_project_state, v_state, v_file
+      from public.projects p
+     where p.id = p_subject_id and p.entity_id = p_entity;
+  elsif p_subject_kind = 'project' then
+    select p.account_id, p.state, s.state, s.starts_at,
+           coalesce('e:' || s.engineer_id::text, 'c:' || s.crew_id::text)
+      into v_account, v_project_state, v_state, v_starts, v_who
+      from public.projects p
+      join public.schedule_slots s on s.project_id = p.id and s.entity_id = p.entity_id
+     where p.id = p_subject_id and p.entity_id = p_entity and s.id = p_slot
+       for share of s;
+    v_occasion := case when p_milestone = 'visit_booked'
+                       then app.visit_booked_occasion(p_subject_id, p_slot, v_starts, v_who)
+                       else app.visit_milestone_occasion(p_milestone, p_slot, v_starts) end;
+    if p_milestone = 'visit_cancelled' then
+      v_times := array(select distinct t from pg_catalog.unnest(p_visit_times) t order by t);
+      select coalesce(t.told_at, v_starts) into v_told
+        from app.visits_told(p_subject_id, array[p_slot]) t;
+    else
+      v_times := array[v_starts];
+    end if;
+  else
+    raise exception 'a milestone is of a quote, an order, a dispatch or a project' using errcode = 'check_violation';
+  end if;
+  if p_subject_kind = 'project' then
+    v_lead := (select so.opportunity_id from public.projects p
+                 join public.sales_orders so on so.id = p.sales_order_id where p.id = p_subject_id);
+  end if;
+  if v_account is null then
+    raise exception 'the subject is not of the company' using errcode = '42501';
+  end if;
+  if (p_milestone = 'quote_sent' and (p_subject_kind <> 'quote' or v_state <> 'sent'))
+     or (p_milestone = 'order_confirmed'
+         and (p_subject_kind <> 'sales_order' or v_state <> 'confirmed'))
+     or (p_milestone = 'dispatched'
+         and (p_subject_kind <> 'dispatch' or v_state not in ('in_transit', 'delivered')))
+     or (p_milestone = 'visit_booked'
+         and (p_subject_kind <> 'project' or v_project_state <> 'active'
+              or v_state <> 'confirmed' or v_starts <= pg_catalog.now()
+              or p_visit_at is null or v_starts <> p_visit_at
+              or p_visit_who is distinct from v_who))
+     or (p_milestone = 'visit_reminder'
+         and (p_subject_kind <> 'project' or v_project_state <> 'active'
+              or v_state <> 'confirmed' or p_visit_at is null or v_starts <> p_visit_at
+              or p_visit_who is distinct from v_who
+              or (v_starts at time zone 'Asia/Kolkata')::date
+                 <> (pg_catalog.now() at time zone 'Asia/Kolkata')::date + 1))
+     or (p_milestone = 'visit_cancelled'
+         and (p_subject_kind <> 'project' or p_slot is null
+              or v_state <> 'cancelled' or v_times[1] is null
+              or v_times[1] <= pg_catalog.now()
+              or (v_told > pg_catalog.now() and v_told <> all (v_times))
+              or exists (select 1 from pg_catalog.unnest(v_times) t
+                          where app.visit_time_taken(p_subject_id, p_slot, t))))
+     or (p_milestone = 'installed'
+         and (p_subject_kind <> 'project' or p_slot is not null
+              or v_project_state = 'cancelled' or v_state is distinct from 'installed'))
+     or (p_milestone = 'handover_kit'
+         and (p_subject_kind <> 'project' or p_slot is not null or v_file is null))
+     or p_milestone not in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked',
+                             'visit_reminder', 'visit_cancelled', 'installed',
+                             'handover_kit') then
+    return query select 'not_due'::text, null::uuid, null::uuid;
+    return;
+  end if;
+  if v_occasion is null
+     or exists (select 1 from public.whatsapp_milestone_sends s
+                 where s.milestone = p_milestone and s.subject_kind = p_subject_kind
+                   and s.subject_id = p_subject_id and s.occasion = v_occasion) then
+    return query select app.whatsapp_milestone_repeat(p_milestone, p_subject_kind, p_subject_id, v_occasion),
+                        null::uuid, null::uuid;
+    return;
+  end if;
+  if v_template.status <> 'approved' then
+    insert into public.whatsapp_milestone_sends (id, entity_id, milestone, subject_kind, subject_id,
+                                                 occasion, outcome, requested_by, created_by)
+    values (v_send, p_entity, p_milestone, p_subject_kind, p_subject_id, v_occasion, 'held',
+            p_requested_by, v_actor)
+    on conflict on constraint whatsapp_milestone_sends_subject_unique do nothing
+    returning id into v_recorded;
+    return query select case when v_recorded is null
+                             then app.whatsapp_milestone_repeat(p_milestone, p_subject_kind,
+                                                                p_subject_id, v_occasion)
+                             else 'held' end,
+                        null::uuid, null::uuid;
+    return;
+  end if;
+  if p_params is null or pg_catalog.jsonb_typeof(p_params) <> 'array'
+     or pg_catalog.jsonb_array_length(p_params) <> pg_catalog.jsonb_array_length(v_template.params) then
+    raise exception 'the milestone takes as many values as its template' using errcode = 'check_violation';
+  end if;
+  select r.outcome, r.thread_id into v_reach, v_thread
+    from app.whatsapp_customer_chat(p_entity, v_account, p_thread, v_lead, true) r;
+  if v_reach <> 'queued' then
+    return query select v_reach, null::uuid, v_thread;
+    return;
+  end if;
+  -- Asked with the chat held, so of two visits cancelled for one time only the first is told.
+  if p_milestone = 'visit_cancelled'
+     and app.visit_times_called_off(p_subject_id, v_thread, v_times) then
+    return query select 'already'::text, null::uuid, null::uuid;
+    return;
+  end if;
+  insert into public.whatsapp_milestone_sends (id, entity_id, milestone, subject_kind, subject_id,
+                                               occasion, visit_times, thread_id, message_id, outcome,
+                                               requested_by, created_by)
+  values (v_send, p_entity, p_milestone, p_subject_kind, p_subject_id, v_occasion, v_times, v_thread,
+          v_message, 'queued', p_requested_by, v_actor)
+  on conflict on constraint whatsapp_milestone_sends_subject_unique do nothing
+  returning id into v_recorded;
+  if v_recorded is null then
+    return query select app.whatsapp_milestone_repeat(p_milestone, p_subject_kind, p_subject_id, v_occasion),
+                        null::uuid, null::uuid;
+    return;
+  end if;
+  insert into public.whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
+                                        template_params, file_id, status, sent_by, created_at)
+  values (v_message, p_entity, v_thread, 'outbound', 'template', v_template.name, p_params,
+          case when p_subject_kind = 'quote' or p_milestone = 'handover_kit' then v_file end,
+          'queued', v_actor, pg_catalog.now());
+  return query select 'queued'::text, v_message, v_thread;
+end
+$$;
+--> statement-breakpoint
+create or replace function app.visit_cancel_check(p_entity smallint, p_project uuid,
+                                                   p_visit uuid default null)
+  returns text
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_account uuid;
+  v_lead uuid;
+  v_visits uuid[];
+  v_thread uuid;
+  v_ahead boolean;
+  v_template public.whatsapp_templates;
+  v_outcome text;
+begin
+  if app.user_id() is null or not app.request_is_person()
+     or not (app.has_perm('projects.schedule.write:entity')
+             or app.has_perm('projects.write:entity')) then
+    raise exception 'projects.schedule.write or projects.write for the company, by a person, is required'
+      using errcode = '42501';
+  end if;
+  select p.account_id, so.opportunity_id into v_account, v_lead
+    from public.projects p
+    left join public.sales_orders so on so.id = p.sales_order_id
+   where p.id = p_project and p.entity_id = p_entity
+     and p.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+  if v_account is null then
+    return null;
+  end if;
+  v_visits := array(select s.id from public.schedule_slots s
+                     where s.project_id = p_project and s.entity_id = p_entity
+                       and s.state = 'confirmed'
+                       and case when p_visit is null then s.starts_at > pg_catalog.now()
+                                else s.id = p_visit end);
+  with visit as (
+    select t.thread_id, t.sent_at, coalesce(t.told_at, s.starts_at) > pg_catalog.now() as ahead
+      from app.visits_told(p_project, v_visits) t
+      join public.schedule_slots s on s.id = t.visit_id)
+  select coalesce(pg_catalog.bool_or(v.ahead), true),
+         (select l.thread_id from visit l where l.ahead and l.thread_id is not null
+           order by l.sent_at desc limit 1)
+    into v_ahead, v_thread
+    from visit v;
+  if not v_ahead then
+    return 'not_due';
+  end if;
+  select * into v_template from app.whatsapp_milestone_template(p_entity, 'visit_cancelled');
+  if v_template.id is null then
+    return 'not_mapped';
+  end if;
+  if v_template.status <> 'approved' then
+    return 'held';
+  end if;
+  select r.outcome into v_outcome
+    from app.whatsapp_customer_chat(p_entity, v_account, v_thread, v_lead, false) r;
+  return v_outcome;
 end
 $$;

@@ -243,7 +243,7 @@ export function signInAttemptsMail(user: Person, at: Date, site: string): MailMe
         answer: t('signInAttempts.findHow', {
           site: url.host,
           signIn: en.app.staffSignIn,
-          change: en.shell.changePassword,
+          change: en.shell.person.password,
         }),
       },
     ],

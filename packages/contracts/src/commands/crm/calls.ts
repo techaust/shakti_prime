@@ -132,6 +132,8 @@ export const CallQueueItemDto = z
     entityId: EntityIdSchema,
     accountId: IdSchema,
     customerName: z.string(),
+    /** Who asked, when the lead names them; null when it is not known. */
+    askedBy: z.string().nullable(),
     village: z.string().nullable(),
     phoneLast4: z.string().nullable(),
     segment: SegmentSchema,
@@ -181,6 +183,11 @@ export const CallLeadDto = z
     contactName: z.string().nullable(),
     /** Who asked, when the lead names them; null while the Owner only stands in. */
     askedBy: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
+    /**
+     * The last enquiry came from the person's number under a name that is nobody's of the customer:
+     * the name it gave, while that is kept. Null when it was not so.
+     */
+    anotherAsked: z.object({ name: z.string().nullable() }).strict().nullable(),
     /** The script variant that person's calls use (ADR 0014). */
     language: CustomerLanguageSchema,
     segment: SegmentSchema,

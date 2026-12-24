@@ -162,6 +162,7 @@ async function readLeads(ctx: LeadContext, options: ListLeadsOptions): Promise<L
     return LeadListItemDto.parse({
       ...toLeadDto(lead, customer.account, customer.contact, customer.phone),
       scoreChangedBy: by === null ? null : (changers.get(by) ?? null),
+      contactAsked: customer.contactAsked,
       phoneIsDnd: customer.phoneIsDnd,
       callConsentWithdrawn: customer.callConsentWithdrawn,
     });
@@ -211,6 +212,7 @@ async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
     {
       account: { id: string; type: string; name: string };
       contact: { id: string; name: string } | null;
+      contactAsked: boolean;
       phone: string | null;
       phoneIsDnd: boolean;
       callConsentWithdrawn: boolean;
@@ -219,7 +221,7 @@ async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
   if (leadIds.length === 0) return out;
   const rows = (await ctx.tx.execute(sql`
     select o.id as lead_id, a.id, a.type, a.name, person.id as contact_id,
-           person.name as contact_name, person_phone.e164 as phone, person_phone.is_dnd,
+           person.name as contact_name, person.id = o.contact_id as asked, person_phone.e164 as phone, person_phone.is_dnd,
            ${callOptOutSql(sql`a.id`)} as withdrawn
       from opportunities o
       join accounts a on a.id = o.account_id
@@ -231,6 +233,7 @@ async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
     name: string;
     contact_id: string | null;
     contact_name: string | null;
+    asked: boolean | null;
     phone: string | null;
     is_dnd: boolean | null;
     withdrawn: boolean;
@@ -242,6 +245,7 @@ async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
         row.contact_id === null || row.contact_name === null
           ? null
           : { id: row.contact_id, name: row.contact_name },
+      contactAsked: row.asked === true,
       phone: row.phone,
       phoneIsDnd: row.is_dnd === true,
       callConsentWithdrawn: row.withdrawn,

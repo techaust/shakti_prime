@@ -51,6 +51,10 @@ function staticBlock(indent: string): string {
   lines.push(`${indent}--sidebar-width: ${rem(scale.shell.sidebar)};`);
   lines.push(`${indent}--sidebar-collapsed: ${rem(scale.shell.sidebarCollapsed)};`);
   lines.push(`${indent}--topbar-height: ${rem(scale.shell.topbar)};`);
+  // Its words stop growing where a fifth of the smallest phone is full, and so does the bar.
+  lines.push(
+    `${indent}--phone-bar-height: min(${rem(scale.shell.phoneBar)}, ${String((scale.shell.phoneBar / 320) * 100)}vw);`,
+  );
   lines.push(`${indent}--content-form: ${rem(scale.content.form)};`);
   lines.push(`${indent}--content-detail: ${rem(scale.content.detail)};`);
   return lines.join('\n');
@@ -70,6 +74,16 @@ export function renderTokensCss(): string {
     ':root {',
     themeBlock('light', '  '),
     staticBlock('  '),
+    '}',
+    '',
+    '/* Phone layouts (docs/08-design-system.md §3): a smaller page title, larger body text. */',
+    `@media (max-width: ${String(scale.breakpoint.md - 0.02)}px) {`,
+    '  :root {',
+    ...Object.entries(scale.fontPhone).flatMap(([role, font]) => [
+      `    --font-${role}-size: ${rem(font.size)};`,
+      `    --font-${role}-line: ${rem(font.line)};`,
+    ]),
+    '  }',
     '}',
     '',
     '@media (prefers-color-scheme: dark) {',
@@ -170,6 +184,10 @@ export function renderTailwindCss(): string {
   lines.push('  --spacing-sidebar: var(--sidebar-width);');
   lines.push('  --spacing-sidebar-collapsed: var(--sidebar-collapsed);');
   lines.push('  --spacing-topbar: var(--topbar-height);');
+  // With the part of the screen a phone keeps for its own gestures.
+  lines.push(
+    '  --spacing-phone-bar: calc(var(--phone-bar-height) + env(safe-area-inset-bottom, 0px));',
+  );
   lines.push('  --spacing-control: var(--control-desktop);');
   lines.push('  --spacing-control-phone: var(--control-phone);');
   lines.push('  --spacing-row: var(--row-comfortable);');

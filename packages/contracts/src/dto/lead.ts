@@ -72,6 +72,8 @@ export type ScoreChanger = z.infer<typeof ScoreChangerSchema>;
 /** A lead in the leads list: the lead, and who last changed its score (null when no one has). */
 export const LeadListItemDto = LeadDto.extend({
   scoreChangedBy: ScoreChangerSchema.nullable(),
+  /** The contact is who asked; false while the customer's Owner only stands in. */
+  contactAsked: z.boolean(),
   /** The contact's number is on the do-not-disturb list, so the list offers no call link. */
   phoneIsDnd: z.boolean(),
   /**

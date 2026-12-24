@@ -178,6 +178,17 @@ export async function said(lead: string, type: string): Promise<Record<string, u
   return rows.map((r) => r.payload);
 }
 
+/** The names kept on the lead of people who asked and are nobody's of the customer, oldest first. */
+export async function namesGiven(lead: string): Promise<string[]> {
+  const rows = await asMigrator(
+    (m) => m<{ body: string }[]>`
+      select body from activities
+       where opportunity_id = ${lead} and type = 'note' and payload_json @> '{"nameGiven": true}'
+       order by created_at, id`,
+  );
+  return rows.map((r) => r.body);
+}
+
 /** What the audit trail keeps of the last command run on the lead. */
 export async function auditOf(
   lead: string,

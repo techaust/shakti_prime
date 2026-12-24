@@ -118,6 +118,20 @@ export const PrivacyItemDto = z
     owner: z.string().nullable(),
     /** The asker's name or number stands in its words: a sign, never a proof. */
     namesAsker: z.boolean(),
+    /** Of an enquiry the viewer may open: whom it names, and who has asked on it besides. */
+    enquiry: z
+      .object({
+        /** It names the person the case is about. */
+        theirs: z.boolean(),
+        /** Whom it names; null for nobody, or a person the viewer may not read. */
+        names: z.string().nullable(),
+        /** The last other person who asked again on it. */
+        again: z.string().nullable(),
+        /** Somebody nobody can name asked on it. */
+        unnamed: z.boolean(),
+      })
+      .strict()
+      .nullable(),
     /** The order under way it waits for when it is erased: a customer's name stays until then. */
     order: PrivacyOpenOrderSchema.nullable(),
     choice: PrivacyItemChoiceSchema.nullable(),

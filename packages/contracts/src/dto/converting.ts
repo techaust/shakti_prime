@@ -59,6 +59,8 @@ export const ConvertingLeadDto = z
     entityId: EntityIdSchema,
     accountId: IdSchema,
     customerName: z.string(),
+    /** Who asked, when the lead names them; null when it is not known. */
+    askedBy: z.string().nullable(),
     village: z.string().nullable(),
     segment: SegmentSchema,
     pipelineName: z.string(),
@@ -105,6 +107,8 @@ export const NextActionDto = z
     opportunityId: IdSchema,
     entityId: EntityIdSchema,
     customerName: z.string(),
+    /** Who asked, when the lead names them; null when it is not known. */
+    askedBy: z.string().nullable(),
     rule: NextActionRuleSchema,
     panel: ConvertingPanelSchema,
     /** The callback's due time, the quote's last day or the hold's time; null for a missing sizing. */

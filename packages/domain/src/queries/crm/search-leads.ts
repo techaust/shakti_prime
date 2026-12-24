@@ -47,7 +47,11 @@ export async function searchLeads(ctx: SearchContext, rawInput: unknown): Promis
   const { query } = await leadSearchQuery(ctx, rawInput);
   const rows = await query;
   return rows.map((r) =>
-    LeadSearchHitDto.parse({ ...r, state: OpportunityStateSchema.parse(r.state) }),
+    LeadSearchHitDto.parse({
+      ...r,
+      askedBy: r.askedBy === '' ? null : r.askedBy,
+      state: OpportunityStateSchema.parse(r.state),
+    }),
   );
 }
 
@@ -87,6 +91,7 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const a = schema.accounts;
   const cs = schema.customerSites;
   const pl = schema.pipelines;
+  const asker = schema.contacts;
 
   // The lookup's leads with their place in the search's order (`n`).
   const phoneReversed = digits === undefined ? null : reversedDigits(digits);
@@ -99,6 +104,7 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
       state: o.state,
       pipelineKey: pl.key,
       customerName: a.name,
+      askedBy: asker.name,
       village: cs.village,
     })
     .from(candidate)
@@ -107,6 +113,7 @@ export async function leadSearchQuery(ctx: SearchContext, rawInput: unknown) {
     .innerJoin(a, eq(a.id, o.accountId))
     .innerJoin(pl, eq(pl.id, o.pipelineId))
     .leftJoin(cs, eq(cs.id, o.siteId))
+    .leftJoin(asker, eq(asker.id, o.contactId))
     .where(and(isNull(o.archivedAt), inArray(o.entityId, [...ctx.entityIds]), scopeFilter(ctx)))
     .orderBy(sql`candidate.n`)
     .limit(input.limit);

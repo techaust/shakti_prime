@@ -6,7 +6,11 @@ import { dialNumber, listCallQueue, loadCallLead } from '../../src/queries/calls
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import { PERSON_TO_ASK_FOR } from '../../src/queries/crm/lead-person';
 import { listLeads } from '../../src/queries/crm/list-leads';
+import { listTimeline } from '../../src/queries/crm/customers';
+import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
+import { searchLeads } from '../../src/queries/crm/search-leads';
 import {
+  arrives,
   ENTITY,
   forKnown,
   known,
@@ -147,6 +151,83 @@ describe('whom to ask for on a lead', () => {
       name: f.son.name,
       phone: null,
     });
+  });
+});
+
+describe('who asked, told on every list and beside the number', () => {
+  /** What each list says of one lead, for one who works leads and calls. */
+  const told = (id: string, search: string) =>
+    asPrincipal(caller, async (ctx) => {
+      const queue = await listCallQueue(ctx, { limit: 100 }, AT);
+      const board = await loadConvertingBoard(ctx, {}, AT);
+      const hits = await searchLeads(ctx, { q: search });
+      const list = await listLeads(ctx, { limit: 200 });
+      return {
+        queue: queue.items.find((q) => q.opportunityId === id)?.askedBy,
+        board: board.leads.find((l) => l.opportunityId === id)?.askedBy,
+        action: board.actions.find((a) => a.opportunityId === id)?.askedBy,
+        search: hits.find((h) => h.id === id)?.askedBy,
+        listed: list.items.find((l) => l.id === id)?.contactAsked,
+      };
+    });
+  const everyPlace = (askedBy: string | null) => ({
+    queue: askedBy,
+    board: askedBy,
+    action: askedBy,
+    search: askedBy,
+    listed: askedBy !== null,
+  });
+  /** At Qualified with no size, so the board has something to do on it. */
+  const qualified = (id: string) =>
+    asMigrator(
+      (m) => m`update opportunities o set stage_id = (
+                 select ps.id from pipeline_stages ps
+                  where ps.pipeline_id = o.pipeline_id and ps.key = 'qualified' and ps.archived_at is null)
+                where o.id = ${id}`,
+    );
+
+  it('is the person’s name beside the customer’s, and nobody’s where the lead names none', async () => {
+    const f = await family();
+    const lead = await worked((await forKnown(f.account, { contactId: f.son.id })).id);
+    await qualified(lead);
+    expect(await told(lead, f.father.name)).toEqual(everyPlace(f.son.name));
+    await asMigrator((m) => m`update opportunities set contact_id = null where id = ${lead}`);
+    expect(await told(lead, f.father.name)).toEqual(everyPlace(null));
+  });
+
+  it('is another person on that number, with the name they gave while it is kept', async () => {
+    const f = await family();
+    const lead = await worked((await forKnown(f.account, { contactId: f.father.id })).id);
+    const bar = () => asPrincipal(caller, (ctx) => loadCallLead(ctx, ref(lead)));
+    expect((await bar()).anotherAsked).toBeNull();
+    const given = nameOf('Vikas');
+    await arrives('website', { name: given, phone: f.father.phone });
+    expect(await bar()).toMatchObject({
+      askedBy: { name: f.father.name },
+      anotherAsked: { name: given },
+    });
+    await asMigrator(
+      (m) => m`update activities set body = null, payload_json = '{}'
+                where opportunity_id = ${lead} and type = 'note'`,
+    );
+    expect((await bar()).anotherAsked).toEqual({ name: null });
+    // Once the father asks himself, his is the last word.
+    await arrives('website', { name: f.father.name, phone: f.father.phone });
+    expect((await bar()).anotherAsked).toBeNull();
+  });
+
+  it('is in the history of the lead, by the name the person has now', async () => {
+    const f = await family();
+    const lead = await worked((await forKnown(f.account, { contactId: f.father.id })).id);
+    await arrives('website', { name: f.son.name, phone: f.son.phone });
+    const renamed = nameOf('Ramesh');
+    await asMigrator((m) => m`update contacts set name = ${renamed} where id = ${f.son.id}`);
+    const history = await asPrincipal(caller, (ctx) =>
+      listTimeline(ctx, { entityId: ENTITY, opportunityId: lead }),
+    );
+    const by = (type: string) => history.items.find((i) => i.type === type)?.payload.askedByName;
+    expect(by('enquiry_repeated')).toBe(renamed);
+    expect(by('lead_created')).toBe(f.father.name);
   });
 });
 

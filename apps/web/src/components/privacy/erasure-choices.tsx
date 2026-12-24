@@ -14,7 +14,7 @@ import { PlayRecording } from '../calling/play-recording';
 import { useOpenDocument } from '../documents/use-open-document';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
-import { ItemAbout, ItemWords } from './item-parts';
+import { ItemAbout, ItemEnquiry, ItemWords } from './item-parts';
 import { useItemText } from './use-item-text';
 
 /** The records of one kind shown at first; "Show more" adds as many again. */
@@ -92,7 +92,10 @@ function Row({
       <div className="flex min-w-0 grow basis-72 flex-col gap-1">
         <ItemAbout item={item} entityId={entityId} companies={companies} />
         {item.closed === null ? (
-          <ItemWords item={item} />
+          <>
+            <ItemWords item={item} />
+            <ItemEnquiry item={item} />
+          </>
         ) : (
           <p className="text-sm">
             <Closed item={item} entityId={entityId} company={company} />

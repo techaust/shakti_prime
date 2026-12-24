@@ -109,7 +109,18 @@ export function LeadsScreen({
     {
       id: 'contact',
       header: t('columns.contact'),
-      cell: (l) => l.contact?.name ?? notRecorded,
+      cell: (l) =>
+        l.contact === null ? (
+          notRecorded
+        ) : l.contactAsked ? (
+          l.contact.name
+        ) : (
+          // The customer's Owner, whom a lead that names nobody is worked through.
+          <span className="flex flex-col">
+            <span className="text-text-muted text-xs">{t('askerUnknown')}</span>
+            <span>{l.contact.name}</span>
+          </span>
+        ),
     },
     {
       id: 'phone',

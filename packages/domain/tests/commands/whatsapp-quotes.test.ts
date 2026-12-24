@@ -20,11 +20,12 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  onFormerNumber,
   principalFor,
   testPhone,
   testTag,
-  type WhatsAppChannelFixture,
   whatsappChannel,
+  type WhatsAppChannelFixture,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -57,12 +58,12 @@ import { attachQuotePdf } from '../../src/commands/sales/attach-quote-pdf';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { createQuote } from '../../src/commands/sales/create-quote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
+import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/answers';
 import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
-import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, PRD SAL-05,
 // WA-01, WA-03): a quote sent by WhatsApp and the reasons it is refused, the milestone map, a
@@ -457,7 +458,19 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     expect(queued).toMatchObject({ outcome: 'queued', threadId });
     return { dialog, sent: threadId };
   }
-  const READY = { ready: true, reason: null };
+  const nameById = async (contactId: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ name: string }[]>`select name from contacts where id = ${contactId}`,
+    );
+    return row?.name ?? '';
+  };
+  /** The dialog names whose chat it is, and who asked, who need not be the same. */
+  const says = async (chat: Customer, asked: Customer | null, reason: string | null = null) => ({
+    ready: reason === null,
+    reason,
+    to: { name: await nameById(chat.contactId), last4: chat.waId.slice(-4) },
+    askedBy: asked === null ? null : await nameById(asked.contactId),
+  });
 
   it('is the person the lead names, though another of the customer wrote last', async () => {
     const owner = await sizedLead();
@@ -466,10 +479,13 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     await consentOf(owner);
     await consentOf(relative);
     // The lead names the Owner, who made it; the relative's message is the newest.
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: ownerChat });
+    expect(await sendIt(owner)).toEqual({ dialog: await says(owner, owner), sent: ownerChat });
     await asks(owner, relative.contactId);
     await chatOf(owner);
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    expect(await sendIt(owner)).toEqual({
+      dialog: await says(relative, relative),
+      sent: relativeChat,
+    });
   });
 
   it('is whoever wrote last where the lead names nobody, or somebody with no chat', async () => {
@@ -477,11 +493,14 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     const relative = await relativeOf(owner);
     const relativeChat = await chatOf(relative);
     await consentOf(relative);
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    expect(await sendIt(owner)).toEqual({
+      dialog: await says(relative, owner),
+      sent: relativeChat,
+    });
     await chatOf(owner);
     await chatOf(relative);
     await asks(owner, null);
-    expect(await sendIt(owner)).toEqual({ dialog: READY, sent: relativeChat });
+    expect(await sendIt(owner)).toEqual({ dialog: await says(relative, null), sent: relativeChat });
   });
 
   it('is nobody else when that person stopped messages or never agreed to them', async () => {
@@ -490,15 +509,54 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     const ownerChat = await chatOf(owner);
     await chatOf(relative);
     await consentOf(relative);
-    const refused = (reason: string) => ({ dialog: { ready: false, reason }, sent: reason });
-    expect(await sendIt(owner)).toEqual(refused('whatsapp_quote_no_consent'));
+    const refused = async (reason: string) => ({
+      dialog: await says(owner, owner, reason),
+      sent: reason,
+    });
+    expect(await sendIt(owner)).toEqual(await refused('whatsapp_quote_no_consent'));
     await consentOf(owner);
     await run(workers(), recordWhatsAppOptOut, {
       entityId: E,
       threadId: ownerChat,
       at: new Date().toISOString(),
     });
-    expect(await sendIt(owner)).toEqual(refused('whatsapp_opted_out'));
+    expect(await sendIt(owner)).toEqual(await refused('whatsapp_opted_out'));
+  });
+});
+
+describe('a chat on a number the company no longer uses', () => {
+  it('is no chat for a quote before it is sent, nor for the quote’s or the order’s message', async () => {
+    const { customer, threadId, quote } = await whatsappQuote();
+    const next = await draftQuote(customer);
+    const accepted = await acceptRemote(quote.id, threadId);
+    await run(lc, confirmSalesOrder, { entityId: E, orderId: accepted.orderId });
+    const readiness = () =>
+      asPrincipal(lc, (ctx) => readQuoteWhatsAppReadiness(ctx, { entityId: E, quoteId: next.id }));
+    expect(await readiness()).toEqual({ ready: true, reason: null });
+    await onFormerNumber(threadId);
+    expect(await readiness()).toEqual({ ready: false, reason: 'whatsapp_quote_no_chat' });
+    const other = await whatsappQuote();
+    await onFormerNumber(other.threadId);
+    const queue = (input: object) =>
+      run(workers(), sendWhatsAppMilestone, { entityId: E, ...input });
+    expect(
+      await queue({
+        milestone: 'quote_sent',
+        subjectKind: 'quote',
+        subjectId: other.quote.id,
+        threadId: other.threadId,
+        values: ['Q', 'Rs 1.00', '31-12-2026'],
+      }),
+    ).toMatchObject({ outcome: 'no_chat', threadId: null });
+    expect(
+      await queue({
+        milestone: 'order_confirmed',
+        subjectKind: 'sales_order',
+        subjectId: accepted.orderId,
+        threadId: null,
+        values: [accepted.soNo, 'Rs 1.00'],
+      }),
+    ).toMatchObject({ outcome: 'no_chat', threadId: null });
   });
 });
 
@@ -1138,6 +1196,7 @@ describe('messaging.answer.queue (docs/03-roadmap-appendix/phase2.md §7.1)', ()
     const extras = await asPrincipal(workers(), (context) => readSendExtras(context, codeId));
     expect(extras).toEqual({
       milestone: null,
+      visit: null,
       templatePurpose: 'acceptance_code',
       file: null,
       templateHeader: 'none',
@@ -1364,6 +1423,7 @@ describe('the platform’s reads of a press and a send (§7.1)', () => {
         subjectId: quote.id,
         requestedBy: lc.id,
       },
+      visit: null,
       templatePurpose: null,
       file: {
         bucket: 'local',

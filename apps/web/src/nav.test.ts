@@ -12,13 +12,13 @@ import { isBosPath } from './session-gate';
 const ids = (grants: readonly PermissionGrant[]) => visibleNav(grants).map((i) => i.id);
 
 describe('visibleNav', () => {
-  it('shows only Home and the design preview to someone with no grants', () => {
-    expect(ids([])).toEqual(['home', 'design']);
+  it('shows only Home to someone with no grants', () => {
+    expect(ids([])).toEqual(['home']);
   });
 
   it('shows Leads and their Quotes to an own-scope reader, and New lead only with both write grants', () => {
     const reader: PermissionGrant[] = [{ key: 'crm.lead.read', scope: 'own' }];
-    expect(ids(reader)).toEqual(['home', 'leads', 'quotes', 'design']);
+    expect(ids(reader)).toEqual(['home', 'leads', 'quotes']);
     expect(ids([...reader, { key: 'crm.lead.write', scope: 'own' }])).not.toContain('leads-new');
     expect(
       ids([
@@ -70,6 +70,11 @@ describe('NAV_ITEMS', () => {
     expect(new Set(NAV_ITEMS.map((i) => i.id)).size).toBe(NAV_ITEMS.length);
     expect(new Set(NAV_ITEMS.map((i) => i.href)).size).toBe(NAV_ITEMS.length);
     for (const item of NAV_ITEMS) expect(isBosPath(item.href)).toBe(true);
+  });
+
+  it('leaves the design preview out: it opens under its address, for a signed-in person', () => {
+    expect(NAV_ITEMS.map((i) => i.href)).not.toContain('/design');
+    expect(isBosPath('/design')).toBe(true);
   });
 
   it('has a menu name for every item and a home shortcut line for every item but Home', () => {
