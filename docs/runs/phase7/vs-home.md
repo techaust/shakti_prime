@@ -412,4 +412,13 @@ GitHub's run on `f4764f414` has started: every suite and journey has an empty da
 ## Review
 
 ### 24-12-2026, seat 17
-Opus 5.6 at high. Draft: read so far, end to end, every read in `queries/home/`, the actions, the page and its parts; the builds, suites and pages are still to be measured.
+Opus 5.6 at high. **Draft**, on the built app and a database of its own; speed, suites and journeys still run.
+
+Confirmed so far
+- A person with different roles in two companies: the list behind a line shows more than the line (3 late projects, the list 6; 2 leads without an owner, 3; past due 15 customers, 18).
+- One price list of the whole group is told as "4 new price lists" to an Executive of four companies.
+- The team lead's "late calls" leave out a Lead Converter's late callbacks and first calls, beside a day line that shows them red.
+- "31 open leads", and "Open the board" opens a board that says 0 leads at each stage.
+- With the text at twice its size on a computer, the list of what waits shrinks to a strip one word wide.
+- "Meera Sharma has it", told to Meera Sharma of her own callback.
+- The team lead's main button opens the queue with one late first call before the one with three late calls.
