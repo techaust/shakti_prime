@@ -2368,9 +2368,9 @@
   "recordPlace": {
     "title": {
       "agentRun": "This agent run belongs to {company}",
-      "checkIn": "This check-in belongs to {company}",
+      "attendanceCheckIn": "This check-in belongs to {company}",
+      "attendanceCorrection": "This correction belongs to {company}",
       "customer": "This customer belongs to {company}",
-      "dayCorrection": "This correction belongs to {company}",
       "dispatch": "This dispatch belongs to {company}",
       "employee": "This person works for {company}",
       "expenseClaim": "This expense claim belongs to {company}",
