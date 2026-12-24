@@ -54,6 +54,7 @@ import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { heldCommand, meets } from '../held-command';
 import {
   balanceOf,
   reservationFixture,
@@ -1037,6 +1038,49 @@ describe('inventory.dispatch.cancel', () => {
     // The order can be dispatched again from the same hub.
     const again = await create(manager, orderId);
     expect((await linesOf(again.dispatchId)).map((l) => l.qty)).toEqual(['4.000', '1.000']);
+  });
+
+  it('asks for the marked challan when the dispatch was made ready while it was being cancelled', async () => {
+    const item = await freshItem();
+    await gain(s.binA, item, '2.000');
+    const { orderId } = await confirmedOrder([{ itemId: item, qty: '2.000', total: '100.00' }]);
+    const { dispatchId } = await create(manager, orderId);
+    const [line] = await linesOf(dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, dispatchId, line.id, { qty: '2.000' });
+    // One person makes it ready; another, who still reads a draft with no challan, cancels it.
+    const readied = await heldCommand<DispatchChangedDto>(manager, readyDispatch, {
+      entityId: E,
+      dispatchId,
+    });
+    const met = await meets(readied, () =>
+      run(manager, cancelDispatch, { entityId: E, dispatchId, reason: 'Customer asked to wait' }),
+    );
+    expect(met).toMatchObject({
+      held: { state: 'ready' },
+      waited: true,
+      other: { state: 'cancelled', challanNo: met.held.challanNo },
+      refused: undefined,
+    });
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from delivery_challans where dispatch_id = ${dispatchId}`,
+    );
+    expect(
+      (await eventsOf(dispatchId))
+        .filter((e) => e.type === 'print.document.requested')
+        .map((e) => [e.payload_json.documentId, e.payload_json.version]),
+    ).toEqual([
+      [challan?.id, 1],
+      [challan?.id, 2],
+    ]);
+    // The trail says what was cancelled: a dispatch that was ready, not the draft read before.
+    const [trail] = await asMigrator(
+      (m) => m<{ before: unknown }[]>`
+        select before_json as before from audit_logs
+         where aggregate_id = ${dispatchId} and command = 'inventory.dispatch.cancel'`,
+    );
+    expect(trail?.before).toEqual({ dispatchState: 'ready' });
   });
 
   it('releases the reservations with the order’s cancellation when the order was cancelled', async () => {

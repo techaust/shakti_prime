@@ -491,11 +491,15 @@ export const cancelDispatch = defineCommand({
       ctx.tx,
       sql`select app.dispatch_cancel(${d.id}::uuid, ${input.reason}) as ids`,
     );
+    // The definer waited for whoever held the dispatch, and a `ready` that went first numbered a
+    // challan which `d`, read before that, does not know.
+    const { challanId } = await readDispatch(ctx, d.entityId, d.id);
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
       entityId: d.entityId,
-      before: { dispatchState: d.state },
+      // A challan is numbered at `ready`, so a dispatch that has one was ready.
+      before: { dispatchState: challanId === null ? d.state : 'ready' },
       after: { dispatchState: cancelled.to, cancelReason: input.reason },
     });
     ctx.emit({
@@ -505,7 +509,7 @@ export const cancelDispatch = defineCommand({
       aggregateId: d.id,
       payload: { dispatchId: d.id, salesOrderId: d.salesOrderId },
     });
-    if (d.challanId !== null) requestChallanPrint(ctx, d, d.challanId, CHALLAN_PDF_CANCELLED);
+    if (challanId !== null) requestChallanPrint(ctx, d, challanId, CHALLAN_PDF_CANCELLED);
     await emitDispatchMoves(ctx, d.entityId, row?.ids ?? []);
     return changed(ctx, d);
   },
