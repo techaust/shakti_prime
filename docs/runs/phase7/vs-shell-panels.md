@@ -234,6 +234,10 @@ Nothing let out, for eleven roles and every kind of record, and the weight measu
 
 The search as this round changes it, staff with their numbers and addresses first, is what seat 11 reads again.
 
+### 25-12-2026, the lead: one more for the shared list
+
+**With no signal, typing in a list's search loses the page** to the browser's own error screen, on every list with the shared `ListFilters` (`components/shell/list-filters.tsx`; seat 16 ran it on Money's four, `main` too); Customers keeps its page. Mend it here once for all: with no signal the page and what was typed stay, and the sentence says so; when the signal is back the search goes. The same for a filter pressed.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
