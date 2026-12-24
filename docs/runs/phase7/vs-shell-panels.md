@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
-| State | built, points 10 to 14 and the lead's notes on the bar and the filter row; `feat/vs-kit-rows` is in |
-| Next step | the journeys on the final code, on a database of their own; the done report |
+| State | done: points 10 to 14 and the lead's notes, with `feat/vs-kit-rows` in |
+| Next step | the review by another seat; then the prep, with `main` and the pictures |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -108,7 +108,14 @@ From Projects: with five filters at 1280 and 1440 px, *Clear them* stands alone 
 
 From `feat/vs-settings` (its report, "For the lead, first", 2, has the case and the proof): **a link pressed within 300 ms of the last letter typed is undone.** `ListFilters` sends what was typed after `TYPING_REST_MS`; a link pressed in that time starts its page, and then the row's own `router.replace()` takes the person back to the list. The wait ends when the person goes anywhere, by link, key or button, and never moves a page that is on its way. A test that presses a row's link right after typing. Every list has this row, so it comes before the rest.
 
-### 24-12-2026, seat 14, lane 873: the draft of the done report (cloud worktree)
+### 24-12-2026, seat 14, lane 873: done (cloud worktree)
+**For the lead, first**
+1. **Two pages have almost no weight left:** an order's page stands at 211.9 kB of 212, `/calling` at 198.8 of 199. The next slice that adds to the shell must give weight back; `fix/fu-two-tabs` is the first.
+2. **`fix/fu-two-tabs` meets this slice in seven files** (`ddfc3b804`, still at its early check, so not taken in): `e2e/profile.spec.ts`, `en.json`, `actions/notifications.ts`, `(bos)/layout.tsx`, `(bos)/settings/profile/page.tsx`, `components/theme.tsx`, `first-load.test.ts`. The person's page no longer has the switches of the theme and the contrast, and `theme.tsx` no longer holds them: they are in the person's menu.
+3. **`main` meets it in two** (`63a819c69`): `en.json` and `first-load.test.ts`. They are the prep's.
+4. **Two seats' journeys look for "Clear them", which now reads "Clear":** `feat/vs-returns` (`warranty.spec.ts:82`) and `feat/vs-sales` (`quotes.spec.ts:256`).
+5. **To decide:** at 320 px with text at twice its size the company's name is cut to a letter or two in the top bar. The icon alone may read better.
+
 The brief names no skill, so none was loaded.
 
 **1. What was built**
@@ -140,7 +147,7 @@ The brief names no skill, so none was loaded.
 | Part | Who |
 |---|---|
 | `FailureMessage` (Try again) | every page's failed read |
-| `ListFilters` | `/design` here; the lists of the area branches. `feat/vs-returns` (`warranty.spec.ts`) and `feat/vs-sales` (`quotes.spec.ts`) look for "Clear them" and must say "Clear" |
+| `ListFilters` | `/design` here; the lists of the area branches; those of `feat/vs-returns` and `feat/vs-sales` as said above |
 | `PageTabs` in the kit | every page with tabs |
 | `CountBadge` | the bell and the Agent Inbox, on every page |
 | `useShellPart` (its button waits while a part loads) | search, notices, Help |
@@ -173,7 +180,7 @@ Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `
 | 4 The way in and back | 10 | 10 | 9 | 10 | 9 | 10 | the two pages of the person have no mark in the menu |
 | 5 Words and states | 10 | 9 | 10 | 9 | 10 | 10 | a late step's question is long on a phone; HR has no guide of its own |
 | 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 9 | no real screen reader and no real phone was used; the company's name at 320 px with doubled text |
-| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 | `/calling` has 0.1 kB left; Lighthouse is not installed here |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 | `/calling` has 0.2 kB left, an order's page 0.1; Lighthouse is not installed here |
 | 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 | the Linux pictures are the prep's, and those on the branch are out of date |
 | 9 The drawing | 9 | 9 | 9 | 10 | 10 | 10 | section 3 |
 | 10 The eye | 9 | 9 | 9 | 9 | 9 | 9 | the critique skill is not here, so by the audit's nine questions and the builder's own eyes |
@@ -189,12 +196,15 @@ Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `
 | The eleven files that failed, on a database no suite had touched | **139 passed, none flaky.** So the suite's rows were the cause, and nothing had to run on the base |
 | `handover` (a lead with no Lead Converter) and `copilot` (another lead's approval) | passed there. For the first, the domain suite leaves Lead Converters in the company that must have none (`teams.test.ts`), which is the likely cause; it was not traced. The second passed, its cause not traced |
 | `shell`, `search`, `notifications`, `profile`, `help` on `53b8e7cb7` | 275 passed, 56 skipped (a phone's or a computer's own) |
+| **The journeys on the final code, on a database no suite had touched:** 25 files in three projects, this slice's own, every file it changed or whose words it changed, and `design` and `reports`, which `feat/vs-kit-rows` changed | **808 passed, 60 skipped (a phone's or a computer's own), none failed, none flaky** |
+
+After it the phone's bar, the top bar, the search with nothing found, the notices, the settings, Help, the person's page and a record not found were looked at again as a Sales Team Lead, in light and dark, on a computer and a phone of 360 px, and the phone's bar under a device's own contrast theme, where the open place alone has its line. Nothing was to mend.
 
 **For the next seat:** `pnpm test:security` and the journeys each need a database of their own, as CI gives them. After the suite, eleven journeys fail that have no fault.
 
 **7. The checks on the final code** (`cdf5385b0`; after it only this page changed)
 
-| Check | Result, each with exit 0 |
+| Check | Result, each with exit 0 but the last |
 |---|---|
 | Typecheck, whole, nothing from the cache | 12 of 12 |
 | Build with its types; js-budget | passed; 139 pages inside, no limit moved. **`/calling` stands at 198.8 of 199 kB** and an order's page at 211.9 of 212: `fix/fu-two-tabs`, which adds to the shell, must give weight back |
@@ -202,15 +212,6 @@ Removed: the action `ownPresence` and `presence-form.tsx`, with their journey; `
 | Unit tests, whole | web 3,255 (1 skipped), domain 4,437, contracts 383, ui 275 |
 | Document links | one finding, not of this slice (`fu-label-files.md`) |
 
-**8. What a trial merge clashes on** (`git merge-tree`; nothing taken in)
-
-| Branch | Files |
-|---|---|
-| `main` at `f5185a817`, `feat/vs-shell` at `c89dabd27` | `en.json`, `first-load.test.ts` |
-| `feat/vs-kit-rows` at `39ff1a927` (work in progress) | `docs/08-design-system.md` |
-| `fix/fu-two-tabs` at `09845ece6` (not reported done) | `profile.spec.ts`, `en.json`, `actions/notifications.ts`, `(bos)/layout.tsx`, `settings/profile/page.tsx`, `theme.tsx`, `first-load.test.ts` |
-
-### 24-12-2026, 20:47 IST, seat 14 (lane 984): alive
-Lane 873 (`vs-shell-panels`): code finished with `vs-kit-rows` in it; the full security suite runs on a fresh database (db 3,906 and domain 3,480 passed, web running); then its journeys on a second fresh database and the done report, waiting for nobody. Lane 929 (`vs-settings-work`, the first review's fourteen and the second's six): code in its last touches, 45 journeys passed on it at 20:16 IST; its next build and journeys wait for this VM's one heavy lock, then its own full suite and journeys. Lane 909 waits for `report: vs-customers done`. The seat stood still from 18:32 to 19:17 IST on the 5-hour usage limit; the next window should end about 00:10 IST.
+**Not done:** the pictures (the prep's), Lighthouse (not installed here), a real phone, a real screen reader. The other journeys of the app were not run on the final code.
 
 ## Review
