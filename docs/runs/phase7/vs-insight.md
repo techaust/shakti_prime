@@ -360,4 +360,32 @@ It looked up what every target of the company replaced and then kept 30; now it 
 
 **Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`, `writing-guidelines`. The last two read their rules from a site outside this session's reach by the builder's rules, so the design system's §6 and §11 were used in their place. **Database:** the slot has had several journey runs and a spike's people; nothing more should be proved on it.
 
+### 24-12-2026, seat 19 (lane 857, Opus 5.6 at high): the pictures, and the Targets journey that passed on its second try
+
+**The pictures** (`1028069b6`), made by the seat in the Linux image and then compared again there, each project on its own fresh database
+
+| Project | Made | Compared again |
+|---|---|---|
+| desktop-light | 75 passed, 1 on its second try, 1 skipped | 76 passed, 1 skipped |
+| desktop-dark | 75 passed, 2 skipped | 75 passed, 2 skipped |
+| phone | 76 passed, 1 skipped | 76 passed, 1 skipped |
+
+21 changed and 9 are new; the seat looked at all of them. `orchestrator-review` (dark) and `sizing-review` (light and dark) changed by one pixel in width with the new frame, and are byte for byte those of `feat/vs-shell`.
+
+**The journey on its second try:** `targets.spec.ts`, "saves the boxes it can, keeps the one it cannot, and asks before one is taken away", once in desktop-light. After "Keep editing" the journey emptied the box that held "many", and Save still counted a change 15 seconds later.
+
+- **Most likely cause:** the question gives the focus back to the link a moment after it closes. Playwright empties a box by selecting its text and pressing Delete on whatever has the focus, so a focus that moves in between sends the key to the link.
+- **Proven:** the order of these steps, in the code of Playwright, Radix and the kit; and the same end state on the real grid in Chromium with its server actions replaced: with the page's zero-delay timers held back 20 to 60 ms, 2 of 41 tries ended so, and none of 41 when the script first waited for the link to have the focus. A unit case shows that the grid counts nothing once the box is emptied, before and after the new read.
+- **Not proven:** that the failed run was this. Its picture and trace were overwritten before anyone looked, and with natural timing it did not come back in 265 tries.
+- **For a person:** only keys pressed within milliseconds of "Keep editing" would go to the link. Nothing typed is replaced and nothing wrong is saved.
+
+**Mended**
+- The journey waits until the link has the focus again before it types. No limit is longer and no retry is added.
+- `targets-grid.tsx`, two small faults found on the way, neither the cause above. A refused box mended while the others were still being saved was called wrong when the answers came. A grid read between two of the saves showed the old target for the later one until the next read.
+- `targets-grid.test.tsx` is new, with three cases: the emptied box, and one for each fault. Run against the grid as it was, the first passes and the other two fail.
+
+**Checks of the mends**, through the lock: the new cases with `target-edits.test.ts`, 12 passed; the web's typecheck, and ESLint and Prettier on the three files, pass. **Not run here:** `targets.spec.ts` with the mends; the seat runs it in the three projects. The db and domain suites ran from this worktree while the mends went in, and neither reads the files changed.
+
+**For the lead, the kit:** `returnFocusHandler()` in `packages/ui/src/return-focus.ts` moves the focus to the opener even when the person is already in a box. It could stop there when the focus is in an `input`, `textarea`, `select` or `[contenteditable]`, and only then, since a sheet under the question may take the focus by itself. The case that shows it: with a box changed, press the "Each week" link, press "Keep editing", focus the box in the same step, wait, and expect the box to keep the focus. It fails today and passed with a draft of this mend; the kit's own tests were not run on the draft.
+
 ## Review
