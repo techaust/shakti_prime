@@ -678,6 +678,62 @@ describe('nothing private in a definer’s answer or a line', () => {
     for (const { column_name } of lineColumns) expect(column_name).not.toMatch(FORBIDDEN);
   });
 
+  it('says of leave asked for only whose it is, of the month and the company alone, to its sheet makers', async () => {
+    const type = newId();
+    // Asked for over the month's first days; asked for in the next month; turned down.
+    const [asked, later, refused] = [newId(), newId(), newId()];
+    await asMigrator(async (m) => {
+      await m`insert into leave_types (id, entity_id, name, days_per_year, carries_forward,
+                                       is_paid, created_by)
+              values (${type}, ${E}, ${`hr4 leave ${type}`}, 12, false, true, ${hr.id})`;
+      const row = (id: string, from: string, to: string, state: string) =>
+        m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days,
+                                      note, state, requested_by, decided_by, decided_at)
+          values (${id}, ${E}, ${alice.employeeId}, ${type}, ${from}, ${to}, 1, 'hr4 private words',
+                  ${state}, ${alice.userId}, ${state === 'rejected' ? hr.id : null},
+                  ${state === 'rejected' ? midMonth(MAIN) : null})`;
+      await row(asked, lastDay(MAIN - 1), `${month(MAIN)}-02`, 'requested');
+      await row(later, `${month(MAIN + 1)}-01`, `${month(MAIN + 1)}-02`, 'requested');
+      await row(refused, `${month(MAIN)}-20`, `${month(MAIN)}-20`, 'rejected');
+    });
+    try {
+      const facts = sql`select * from app.salary_sheet_attendance(${E}::smallint, ${lastDay(MAIN)}::date)`;
+      const accounts = principalFor('accounts', [E]);
+      for (const [who, reader] of [
+        [hr, false],
+        [accounts, true],
+      ] as const) {
+        const rows = await as<Record<string, unknown>>(who, facts, reader);
+        const told = rows.filter((r) => r.employee_id === alice.employeeId);
+        expect(told).toHaveLength(1);
+        const { kind, id, employee_id: person, ...rest } = told[0] ?? {};
+        expect({ kind, id, person }).toEqual({
+          kind: 'leave_asked',
+          id: asked,
+          person: alice.employeeId,
+        });
+        // Neither its days, nor whether it is paid, nor why.
+        expect(Object.values(rest).filter((v) => v !== null)).toEqual([]);
+        expect(JSON.stringify(rows)).not.toContain('private words');
+      }
+      // Accounts read no leave of others by themselves: this one fact is all they are told.
+      expect(await as(accounts, sql`select id from leave_requests where id = ${asked}`)).toEqual(
+        [],
+      );
+      for (const who of [principalFor('general_manager', [E]), principalFor('hr_admin', [OTHER])]) {
+        expect(await failure(as(who, facts))).toMatch(/hr\.export for the company is required/);
+      }
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from leave_requests where leave_type_id = ${type}`;
+          await tx`delete from leave_types where id = ${type}`;
+        }),
+      );
+    }
+  });
+
   it('never answers a person’s phone', async () => {
     const answers = await Promise.all([
       as(hr, sql`select * from app.salary_sheet_people(${E}::smallint, ${lastDay(MAIN)}::date)`),

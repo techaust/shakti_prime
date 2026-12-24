@@ -55,7 +55,7 @@ New actions, on the reads that stood: `listStaff`, `readPersonFigures`, `readInc
 Stands on `feat/vs-people` at `0880a766d`.
 
 ### 24-12-2026, seat 6 (lane 900): done
-Points 18, 19 and 20 are built with their states, tests, journeys, help and documents. No migration, no new permission, no wider policy, no change to a command, to a figure's meaning, to the kit or to `components/shell`; no limit raised.
+Points 18, 19 and 20 are built with their states, tests, journeys, help and documents. No migration (one since, in the fix round below), no new permission, no wider policy, no change to a command (one since, there too), to a figure's meaning, to the kit or to `components/shell`; no limit raised.
 
 Stands on `feat/vs-people` at `9cb66b555`, its fix round included, and is not to take it in again (the coordinator's word of today). What had landed there since, at `3452ae395`, is six commits in its run file alone: the second look, and the lead's answer with four last mends (A to D) still to be built. Two of them will show here through the shared reads: a check-in that waits on a day off, on the staff list, and the days of somebody on the staff of two companies. Of `feat/vs-shell` it holds what `feat/vs-people` holds (304 commits have landed there since), of `main` the same (377), and of `fix/fu-leave-cancel` too; none of the three was taken in directly.
 
