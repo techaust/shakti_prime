@@ -6,6 +6,7 @@ import {
   HomeTeamCallbacksDto,
   HomeTeamCallsDto,
   HomeTeamCallsInput,
+  type HomeMarkDto,
   type HomeWaitingDto,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
@@ -251,7 +252,7 @@ export async function homeTeamCallbacks(
     entityId,
     lanes: callers.map((id) => {
       const own = rows.filter((r) => r.assignee_id === id);
-      const marks = own.map((r) => ({
+      const marks = own.map((r): HomeMarkDto => ({
         ...MARK,
         id: r.id,
         opens: r.opportunity_id,
@@ -262,10 +263,8 @@ export async function homeTeamCallbacks(
         accountId: words.get(r.opportunity_id)?.account_id ?? null,
       }));
       const caller = { id, name: own[0]?.caller_name ?? '' };
-      return {
-        ...lane('callbacks', entityId, marks, own[0]?.lane_total ?? 0, caller),
-        late: own[0]?.lane_late ?? 0,
-      };
+      const [{ lane_total = 0, lane_late = 0 } = {}] = own;
+      return lane('callbacks', entityId, marks, lane_total, caller, lane_late);
     }),
     moreLanes: (rows[0]?.lanes ?? 0) - callers.length,
   });
