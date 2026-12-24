@@ -306,6 +306,14 @@ describe('a manager of one company who leads a team in another', () => {
     });
   }
 
+  for (const [name, read] of Object.entries(COMPANY)) {
+    it(`${name}: of the company they manage, what its manager reads`, async () => {
+      const expected = await ask(manager, read, MANAGED);
+      expect(expected.ok).toBe(true);
+      expect(await ask(await managerAndLead(), read, MANAGED)).toEqual(expected);
+    });
+  }
+
   for (const [name, read] of Object.entries({ ...COMPANY, ...COSTS })) {
     it(`${name}: refused of the company of their team, as to every team lead`, async () => {
       expect(await ask(teamLead, read, LED)).toEqual(REFUSED);
@@ -330,6 +338,7 @@ describe('the Accounts of one company who leads a team in another', () => {
       const expected = await ask(accountant, read, MANAGED);
       expect(expected.ok).toBe(true);
       expect(await ask(await accountantAndLead(MANAGED), read, MANAGED)).toEqual(expected);
+      expect(await ask(await accountantAndLead(), read, MANAGED)).toEqual(expected);
       expect(await ask(await accountantAndLead(), read, LED)).toEqual(REFUSED);
       expect(await ask(await accountantAndLead(LED), read, LED)).toEqual(REFUSED);
     });
@@ -338,11 +347,16 @@ describe('the Accounts of one company who leads a team in another', () => {
 
 describe('a company the request does not cover', () => {
   for (const [name, read] of Object.entries(EVERY)) {
-    it(`${name}: refused where they have no role, and where another company is chosen`, async () => {
+    it(`${name}: refused where they have no role`, async () => {
       for (const who of [managerAndLead, accountantAndLead]) {
         expect(await ask(await who(), read, NONE)).toEqual(REFUSED);
-        expect(await ask(await who(MANAGED), read, LED)).toEqual(REFUSED);
+      }
+    });
+
+    it(`${name}: refused of a company they have a role in, while the other alone is in view`, async () => {
+      for (const who of [managerAndLead, accountantAndLead]) {
         expect(await ask(await who(LED), read, MANAGED)).toEqual(REFUSED);
+        expect(await ask(await who(MANAGED), read, LED)).toEqual(REFUSED);
       }
     });
   }

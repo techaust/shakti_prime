@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  DomainError,
   ExportReportInput,
   JobCostsAgainstBudgetInput,
   LeadsAndOrdersInput,
@@ -24,18 +25,33 @@ import {
   readReportPage as readPageQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInIn,
+  type Schema,
+} from './support';
 
 // The report library (docs/03-roadmap-appendix/phase6.md §5, docs/runs/phase7/vs-insight.md): each
 // report as its page reads it, the days it is compared with, and its audited download, each in a
 // request narrowed to the one company. The report's own query checks its grants.
 
-/** Who asks for a report, what they ask for, and the request of its one company alone. */
+/**
+ * What is asked for, and who asks, as they act in the report's own company: a person whose roles
+ * differ by company reads there what their role there shows, whichever companies they view. A
+ * company they do not view is refused, though they hold a role in it. Each call below writes its
+ * one company out, where `several-company-reads.test.ts` can see it.
+ */
 async function asking<I extends { entityId: number }>(schema: Schema<I>, rawInput: unknown) {
-  const principal = await signedIn();
+  const { entityIds } = await signedIn();
   const input = parseInput(schema, rawInput);
-  const { requestId } = await requestMeta();
-  return { principal, input, scope: { entityIds: [input.entityId], requestId } };
+  if (!entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'the report is of a company not in view');
+  }
+  const principal = await signedInIn(input.entityId);
+  return { principal, input, ...(await requestMeta()) };
 }
 
 /** Where leads and orders come from (`reports.read` and `crm.lead.read`). */
@@ -43,10 +59,15 @@ export async function readLeadsAndOrders(
   rawInput: unknown,
 ): Promise<ActionResult<LeadsAndOrdersDto>> {
   return toResult('readLeadsAndOrders', async () => {
-    const { principal, input, scope } = await asking(LeadsAndOrdersInput, rawInput);
-    return executeQuery(principal, scope, (context) => readLeadsQuery(context, input), {
-      name: 'readLeadsAndOrders',
-    });
+    const { principal, input, requestId } = await asking(LeadsAndOrdersInput, rawInput);
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readLeadsQuery(context, input),
+      {
+        name: 'readLeadsAndOrders',
+      },
+    );
   });
 }
 
@@ -55,30 +76,45 @@ export async function readLeadsAndOrdersBefore(
   rawInput: unknown,
 ): Promise<ActionResult<LeadsAndOrdersBeforeDto>> {
   return toResult('readLeadsAndOrdersBefore', async () => {
-    const { principal, input, scope } = await asking(LeadsAndOrdersInput, rawInput);
-    return executeQuery(principal, scope, (context) => readLeadsBeforeQuery(context, input), {
-      name: 'readLeadsAndOrdersBefore',
-    });
+    const { principal, input, requestId } = await asking(LeadsAndOrdersInput, rawInput);
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readLeadsBeforeQuery(context, input),
+      {
+        name: 'readLeadsAndOrdersBefore',
+      },
+    );
   });
 }
 
 /** One of the other reports over a period, with the filters its page sends. */
 export async function readReportPage(rawInput: unknown): Promise<ActionResult<ReportPageDto>> {
   return toResult('readReportPage', async () => {
-    const { principal, input, scope } = await asking(ReportPageInput, rawInput);
-    return executeQuery(principal, scope, (context) => readPageQuery(context, input), {
-      name: 'readReportPage',
-    });
+    const { principal, input, requestId } = await asking(ReportPageInput, rawInput);
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readPageQuery(context, input),
+      {
+        name: 'readReportPage',
+      },
+    );
   });
 }
 
 /** Its totals for the matching earlier days. */
 export async function readReportBefore(rawInput: unknown): Promise<ActionResult<ReportBeforeDto>> {
   return toResult('readReportBefore', async () => {
-    const { principal, input, scope } = await asking(ReportBeforeInput, rawInput);
-    return executeQuery(principal, scope, (context) => readBeforeQuery(context, input), {
-      name: 'readReportBefore',
-    });
+    const { principal, input, requestId } = await asking(ReportBeforeInput, rawInput);
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readBeforeQuery(context, input),
+      {
+        name: 'readReportBefore',
+      },
+    );
   });
 }
 
@@ -87,10 +123,15 @@ export async function readJobCostsAgainstBudget(
   rawInput: unknown,
 ): Promise<ActionResult<JobCostsAgainstBudgetDto>> {
   return toResult('readJobCostsAgainstBudget', async () => {
-    const { principal, input, scope } = await asking(JobCostsAgainstBudgetInput, rawInput);
-    return executeQuery(principal, scope, (context) => readJobCostsQuery(context, input), {
-      name: 'readJobCostsAgainstBudget',
-    });
+    const { principal, input, requestId } = await asking(JobCostsAgainstBudgetInput, rawInput);
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readJobCostsQuery(context, input),
+      {
+        name: 'readJobCostsAgainstBudget',
+      },
+    );
   });
 }
 
@@ -103,9 +144,7 @@ export async function exportReport(
   idempotencyKey?: unknown,
 ): Promise<ActionResult<ReportDto>> {
   return toResult('exportReport', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ExportReportInput, rawInput);
-    const meta = await requestMeta();
+    const { principal, input, ...meta } = await asking(ExportReportInput, rawInput);
     return executeCommand(
       principal,
       { entityIds: [input.entityId], requestId: meta.requestId },
