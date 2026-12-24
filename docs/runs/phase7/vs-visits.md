@@ -371,6 +371,16 @@ Points 1, 3, 4 and 5 hold on each screen, and so does 7 in page weight; Lighthou
 ### 24-12-2026, seat 7 (lane 824): dark
 The seven specs in `desktop-dark`, in the Linux image on `9bc9fa4b0` and a new database: **45 passed, 2 skipped**. Every new picture was opened beside its light one and the drawing, whose pictures here are light. The screens are the same part for part, the bands, badges, clash cards and field borders keep their meaning and can be read, axe is clean in the journeys, and nothing had to change. The scores stand as in light, the two at 8 with them. Seen and left, the kit's: a neutral badge (*Training*, *Customer*) hardly stands out from the page in dark; its text can be read. `orchestrator-late-notice` keeps its old picture until vs-shell is taken in, as in light.
 
+### 24-12-2026, seat 7 (lane 824): the phone
+The seven specs in `phone`, in the Linux image on `6c2a20b26` and a new database: **47 passed**, the two that are the phone's own with them. Every new picture was opened beside the drawing's phone. The day, the crews, time away and the empty pages, which the journeys do not picture on a phone, were looked at with this machine's own browser and are not committed.
+
+| Screen | It differed | Now |
+|---|---|---|
+| The schedule, for a person of several companies | four rows of buttons for the company filled half the screen above the day | one box on a phone, "Shakti Supreme, 28 waiting"; the buttons stay on a computer. `schedule.test.tsx` |
+| Papers and approvals | a date broke at its hyphens, "24-12-" over "2026" | the date stays whole. `approvals.test.tsx`; `approvals-waiting` is made again in the three projects, `document-collection` passing in each |
+
+Scores on a phone: the day, the week, one visit, crews and time away 9, check a paper 9, with what keeps them from 10 as in light. **Book and move a visit 8**, for the same want of cards. **Papers and approvals 8**: the filter row as in light, and one more difference with its reason: the drawing has short lines with the days and the button at the right, where the kit draws each row of a table as a card with its labels (`CardList`, design system section 6), so a phone shows about four rows where the drawing shows six. *Time away* has the same cards. **Needs of the kit, if the lead wants it as drawn:** a look of `PlainTable` on a phone with the title, one line under it and the button at the right.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
