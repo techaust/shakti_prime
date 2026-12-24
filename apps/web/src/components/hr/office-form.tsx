@@ -260,7 +260,7 @@ function placeIsWrong(read: ReadPlace, sure: boolean) {
     case 'no_such_place':
       return 'noSuchPlace';
     case 'link':
-      return 'link';
+      return 'mapLink';
     case 'unreadable':
       return 'unreadable';
   }

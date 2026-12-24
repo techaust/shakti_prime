@@ -3,7 +3,6 @@
 import type { LeaveTypeDto, LeaveTypeListDto } from '@shakti/contracts';
 import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
-import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
@@ -21,6 +20,7 @@ import {
   SharedRowsNote,
   useFetchedForm,
 } from './setting-parts';
+import { SettingTable } from './setting-table';
 import { useChangeOfUse } from './setting-use';
 
 const LEAVE_TYPES = '/hr/leave-types';
@@ -48,7 +48,6 @@ export function LeaveTypesScreen({
   const t = useTranslations('hr.leaveTypes');
   const hr = useTranslations('hr');
   const setting = useTranslations('hr.settings');
-  const common = useTranslations('common');
   const list = useSettingRows(
     initial.leaveTypes,
     () => listLeaveTypes({ includeArchived: true }),
@@ -160,10 +159,10 @@ export function LeaveTypesScreen({
             }
           />
         ) : (
-          <PlainTable
+          <SettingTable
             caption={t(showing ? 'captionNotInUse' : 'caption')}
             rows={rows}
-            rowKey={idOf}
+            idOf={idOf}
             columns={[
               {
                 id: 'name',
@@ -199,23 +198,22 @@ export function LeaveTypesScreen({
                 cell: (type) => t(type.paid ? 'paid' : 'unpaid'),
               },
             ]}
-            actions={{
-              label: common('rowActions', { name: t('title') }),
-              cell: (type) =>
-                mayChange(type) ? (
-                  <RowActions
-                    name={type.name}
-                    label={setting('change')}
-                    spoken={setting('changeLabel', { name: type.name })}
-                    place={type.id}
-                    places={places}
-                    onPress={() => {
-                      address.change(type.id);
-                    }}
-                    items={[use.item(type, rows)]}
-                  />
-                ) : null,
-            }}
+            title={t('title')}
+            buttons={(type) =>
+              mayChange(type) ? (
+                <RowActions
+                  name={type.name}
+                  label={setting('change')}
+                  spoken={setting('changeLabel', { name: type.name })}
+                  place={type.id}
+                  places={places}
+                  onPress={() => {
+                    address.change(type.id);
+                  }}
+                  items={[use.item(type, rows)]}
+                />
+              ) : null
+            }
           />
         )}
         {rows.some((type) => !mayChange(type)) ? (

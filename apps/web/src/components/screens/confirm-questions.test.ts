@@ -44,7 +44,7 @@ describe('the questions before a step', () => {
     );
   });
 
-  it('Remove a holiday and Archive an office say whose days change', () => {
+  it('Remove a holiday and Take an office out of use say whose days change', () => {
     const day = { name: 'Diwali', date: '08-11-2026' };
     expect(
       holidays('removeDialog.intro', { ...day, who: 'company', company: 'Agro Solar Hub' }),
@@ -52,10 +52,10 @@ describe('the questions before a step', () => {
     expect(holidays('removeDialog.intro', { ...day, who: 'group', company: '' })).toBe(
       'Diwali on 08-11-2026 is a day off for everyone in all companies.',
     );
-    expect(offices('archiveDialog.intro', { name: 'Chomu', company: 'Agro Solar Hub' })).toBe(
+    expect(offices('takeOut.intro', { name: 'Chomu', company: 'Agro Solar Hub' })).toBe(
       'Check-ins of the people of Agro Solar Hub are no longer measured from Chomu.',
     );
-    expect(offices('archiveDialog.title', { kind: 'hub' })).toBe('Archive this hub');
+    expect(offices('takeOut.effect')).not.toBe('');
   });
 
   it('Remove a holiday says whose day off stays, when another holiday is on that day', () => {
@@ -72,15 +72,15 @@ describe('how a question reaches the screen', () => {
   const source = (path: string) =>
     readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', path), 'utf8');
 
-  it.each([
-    ['hr/holidays-screen.tsx', 1],
-    ['hr/offices-screen.tsx', 1],
-  ])('%s keeps its page in view while one is fetched', (path, questions) => {
-    // Without an empty loading state the page falls back to its grey outline (`loading.tsx`).
-    const fetched = source(path).split('= dynamic(').slice(1);
-    expect(fetched).toHaveLength(questions);
-    for (const call of fetched) expect(call.split(');\n')[0]).toContain('loading: () => null');
-  });
+  it.each(['hr/holidays-screen.tsx', 'hr/incentive-rules-screen.tsx', 'hr/setting-use.tsx'])(
+    '%s asks with the question of the kit',
+    (path) => {
+      const text = source(path);
+      expect(text).toContain("from '@shakti/ui/question'");
+      expect(text).toContain('<Question');
+      expect(text).not.toContain('next/dynamic');
+    },
+  );
 
   it.each([
     'finance/tally-record-questions.tsx',

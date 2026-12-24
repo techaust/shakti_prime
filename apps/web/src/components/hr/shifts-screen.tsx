@@ -3,7 +3,6 @@
 import type { ShiftDto, ShiftListDto, ShiftPeopleDto } from '@shakti/contracts';
 import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
-import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
@@ -22,6 +21,7 @@ import {
   SharedRowsNote,
   useFetchedForm,
 } from './setting-parts';
+import { SettingTable } from './setting-table';
 import { useChangeOfUse } from './setting-use';
 
 const SHIFTS = '/hr/shifts';
@@ -63,7 +63,6 @@ export function ShiftsScreen({
   const t = useTranslations('hr.shifts');
   const hr = useTranslations('hr');
   const setting = useTranslations('hr.settings');
-  const common = useTranslations('common');
   const weekdays = useWeekdayText();
   const list = useSettingRows(
     initial.shifts,
@@ -192,10 +191,10 @@ export function ShiftsScreen({
             }
           />
         ) : (
-          <PlainTable
+          <SettingTable
             caption={t(showing ? 'captionNotInUse' : 'caption')}
             rows={rows}
-            rowKey={idOf}
+            idOf={idOf}
             columns={[
               {
                 id: 'name',
@@ -242,23 +241,22 @@ export function ShiftsScreen({
                 ),
               },
             ]}
-            actions={{
-              label: common('rowActions', { name: t('title') }),
-              cell: (shift) =>
-                mayChange(shift) ? (
-                  <RowActions
-                    name={shift.name}
-                    label={setting('change')}
-                    spoken={setting('changeLabel', { name: shift.name })}
-                    place={shift.id}
-                    places={places}
-                    onPress={() => {
-                      address.change(shift.id);
-                    }}
-                    items={[use.item(shift, rows)]}
-                  />
-                ) : null,
-            }}
+            title={t('title')}
+            buttons={(shift) =>
+              mayChange(shift) ? (
+                <RowActions
+                  name={shift.name}
+                  label={setting('change')}
+                  spoken={setting('changeLabel', { name: shift.name })}
+                  place={shift.id}
+                  places={places}
+                  onPress={() => {
+                    address.change(shift.id);
+                  }}
+                  items={[use.item(shift, rows)]}
+                />
+              ) : null
+            }
           />
         )}
         {rows.some((shift) => !mayChange(shift)) ? (

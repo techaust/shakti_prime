@@ -4,7 +4,6 @@ import type { AttendanceSiteDto, AttendanceSiteListDto } from '@shakti/contracts
 import { Button, toast, useFocusTargets } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
-import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { listAttendanceSites, setAttendanceSite } from '../../actions/attendance';
@@ -24,6 +23,7 @@ import {
   SettingName,
   useFetchedForm,
 } from './setting-parts';
+import { SettingTable } from './setting-table';
 import { useChangeOfUse } from './setting-use';
 
 const idOf = (site: AttendanceSiteDto) => site.id;
@@ -58,7 +58,6 @@ export function OfficesScreen({
 }) {
   const t = useTranslations('hr.attendance.offices');
   const setting = useTranslations('hr.settings');
-  const common = useTranslations('common');
   const list = useSettingRows(
     sites,
     () => listAttendanceSites({ entityId: company.id }),
@@ -141,7 +140,7 @@ export function OfficesScreen({
   const notInUse = list.rows.filter((site) => site.archivedAt !== null);
   const showing = onlyNotInUse && notInUse.length > 0;
   const rows = showing ? notInUse : inUse;
-  const words = notInUse.length === 0 ? 'noneInUse' : 'allOut';
+  const none = notInUse.length === 0;
   return (
     <Page
       title={t('title')}
@@ -161,8 +160,8 @@ export function OfficesScreen({
         {inUse.length > 0 ? null : (
           <NoticeBand
             tone="plain"
-            title={t(words)}
-            detail={t(`${words}Detail`, { company: company.name })}
+            title={t(none ? 'noneInUse' : 'allOut')}
+            detail={t(none ? 'noneInUseDetail' : 'allOutDetail', { company: company.name })}
             action={
               <Button variant="secondary" onClick={address.add}>
                 {t('add')}
@@ -172,10 +171,10 @@ export function OfficesScreen({
         )}
         <NotInUseFilter count={notInUse.length} on={showing} onChange={setOnlyNotInUse} />
         {rows.length === 0 ? null : (
-          <PlainTable
+          <SettingTable
             caption={t(showing ? 'captionNotInUse' : 'caption', { company: company.name })}
             rows={rows}
-            rowKey={idOf}
+            idOf={idOf}
             columns={[
               {
                 id: 'name',
@@ -196,26 +195,24 @@ export function OfficesScreen({
                 cell: (site) => t('within', { count: site.radiusM }),
               },
             ]}
-            actions={{
-              label: common('rowActions', { name: t('title') }),
-              cell: (site) => (
-                <RowActions
-                  name={site.name}
-                  label={setting('change')}
-                  spoken={setting('changeLabel', { name: site.name })}
-                  place={site.id}
-                  places={places}
-                  linkAs={MapLink}
-                  onPress={() => {
-                    address.change(site.id);
-                  }}
-                  items={[
-                    { id: 'map', label: t('seeOnMap'), href: placeOnMap(site) },
-                    use.item(site, rows),
-                  ]}
-                />
-              ),
-            }}
+            title={t('title')}
+            buttons={(site) => (
+              <RowActions
+                name={site.name}
+                label={setting('change')}
+                spoken={setting('changeLabel', { name: site.name })}
+                place={site.id}
+                places={places}
+                linkAs={MapLink}
+                onPress={() => {
+                  address.change(site.id);
+                }}
+                items={[
+                  { id: 'map', label: t('seeOnMap'), href: placeOnMap(site) },
+                  use.item(site, rows),
+                ]}
+              />
+            )}
           />
         )}
       </div>

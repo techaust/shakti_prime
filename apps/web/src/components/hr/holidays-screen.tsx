@@ -4,7 +4,6 @@ import type { HolidayDto, HolidayListDto } from '@shakti/contracts';
 import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { AddIcon } from '@shakti/ui/icons';
-import { PlainTable } from '@shakti/ui/plain-table';
 import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
@@ -28,6 +27,7 @@ import {
   useSettingRows,
 } from './setting-lists';
 import { FormComing, NotFresh, RowActions, SharedRowsNote, useFetchedForm } from './setting-parts';
+import { SettingTable } from './setting-table';
 
 const HOLIDAYS = '/hr/holidays';
 
@@ -190,10 +190,10 @@ export function HolidaysScreen({
   const next = order.next[0];
 
   const table = (rows: readonly HolidayDto[], caption: string) => (
-    <PlainTable
+    <SettingTable
       caption={caption}
       rows={rows}
-      rowKey={idOf}
+      idOf={idOf}
       columns={[
         {
           id: 'day',
@@ -209,34 +209,33 @@ export function HolidaysScreen({
         },
         { id: 'who', header: t('columns.who'), cell: whoText },
       ]}
-      actions={{
-        label: common('rowActions', { name: t('title') }),
-        cell: (h) =>
-          mayChange(h) ? (
-            <RowActions
-              name={h.name ?? ''}
-              label={t('rename')}
-              spoken={t('renameLabel', { name: h.name ?? '' })}
-              place={idOf(h)}
-              places={places}
-              onPress={() => {
-                address.change(idOf(h));
-              }}
-              items={[
-                {
-                  id: 'remove',
-                  label: t('remove'),
-                  serious: true,
-                  onSelect: () => {
-                    setAskedOf(h);
-                    question.ask(idOf(h));
-                    list.reload();
-                  },
+      title={t('title')}
+      buttons={(h) =>
+        mayChange(h) ? (
+          <RowActions
+            name={h.name ?? ''}
+            label={t('rename')}
+            spoken={t('renameLabel', { name: h.name ?? '' })}
+            place={idOf(h)}
+            places={places}
+            onPress={() => {
+              address.change(idOf(h));
+            }}
+            items={[
+              {
+                id: 'remove',
+                label: t('remove'),
+                serious: true,
+                onSelect: () => {
+                  setAskedOf(h);
+                  question.ask(idOf(h));
+                  list.reload();
                 },
-              ]}
-            />
-          ) : null,
-      }}
+              },
+            ]}
+          />
+        ) : null
+      }
     />
   );
 
