@@ -115,6 +115,7 @@ export function priceChangesQuery(ctx: Pick<RequestContext, 'tx'>, input: ListPr
     .select({
       id: log.id,
       priceListId: pl.id,
+      tierCode: t.code,
       tierName: t.name,
       entityId: pl.entityId,
       version: pl.version,
@@ -152,6 +153,7 @@ export async function listPriceChanges(
     items: page.map((r) => ({
       id: r.id,
       priceListId: r.priceListId,
+      tierCode: r.tierCode,
       tierName: r.tierName,
       entityId: r.entityId,
       version: r.version,

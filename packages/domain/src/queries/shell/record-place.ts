@@ -39,6 +39,7 @@ const PLACES: Readonly<Record<RecordKind, Place>> = {
   leaveRequest: placeOf(schema.leaveRequests),
   order: placeOf(schema.salesOrders),
   paper: placeOf(schema.documentIntakes),
+  priceList: placeOf(schema.priceLists),
   privacyCase: placeOf(schema.privacyRequests),
   privacyIncident: placeOf(schema.privacyIncidents),
   project: placeOf(schema.projects),

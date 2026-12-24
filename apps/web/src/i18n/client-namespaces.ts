@@ -69,7 +69,7 @@ export const CLIENT_SCOPES = {
     'qualification',
     'sizing',
   ],
-  '/catalogue': ['catalogue', 'common'],
+  '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
   // U1 vendors and supplier quotes; the question before an order is left unsaved.
   '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
@@ -138,7 +138,7 @@ export const CLIENT_SCOPES = {
     // R3: Raise a warranty claim on Account 360.
     'warranty',
   ],
-  '/dealer-credit': ['common', 'dealerCredit'],
+  '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   // The month's stock form counts what is not saved and asks before it is left; a claim's receipts
@@ -175,7 +175,7 @@ export const CLIENT_SCOPES = {
     'projects',
     'quotes',
   ],
-  '/price-master': ['catalogue', 'common', 'priceMaster'],
+  '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects
   // J6: the Checks tab's photo uploader; J5: the visit schedule's words beside the project
   // screens'. J4: a rooftop's steps and approvals, with the papers they ask for. J7: the Papers tab

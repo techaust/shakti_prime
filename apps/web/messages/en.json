@@ -1048,7 +1048,8 @@
     "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
     "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
     "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
-    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead."
+    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
+    "price_list_not_draft": "This price was not saved, because the price list has been approved and is no longer a draft. Refresh the page, then use Set a price."
   },
   "auth": {
     "signIn": {
@@ -1160,14 +1161,14 @@
     "leads": "Leads",
     "calling": "Calling",
     "newLead": "New lead",
-    "priceMaster": "Price lists",
+    "priceMaster": "Prices and items",
     "imports": "Imports",
     "adminUsers": "Team members",
     "adminActivity": "Activity log",
     "settingsCompanies": "Companies",
     "customers": "Customers",
     "adminIntegrations": "Integration health",
-    "catalogue": "Catalogue",
+    "catalogue": "Items and kits",
     "settingsTax": "Tax rates",
     "adminRoles": "Roles",
     "settingsPipelines": "Pipelines",
@@ -2765,7 +2766,8 @@
       "tallyRecord": "This record from Tally belongs to {company}",
       "crew": "This crew belongs to {company}",
       "paper": "This paper belongs to {company}",
-      "visit": "This visit belongs to {company}"
+      "visit": "This visit belongs to {company}",
+      "priceList": "This price list belongs to {company}"
     },
     "body": "You are now viewing {chosen}. Open its own list, or go back to {company}.",
     "bodyNoList": "You are now viewing {chosen}. Go back to {company} to see it.",
@@ -3001,51 +3003,34 @@
     "websiteHelper": "The site's address, such as shaktiprime.com"
   },
   "priceMaster": {
-    "title": "Price lists",
-    "intro": "Selling prices on each price list. Quotes take their prices from here, and every change is logged.",
-    "list": "Price list",
-    "listOption": "{tier} · {company} · version {version}",
+    "title": "Prices and items",
+    "intro": "What every item and kit sells for today, and the price lists the prices come from.",
     "shared": "All companies",
-    "openFrom": "Prices from {from}",
-    "openBetween": "Prices from {from} to {to}",
-    "open": "Open",
-    "ended": "Ended",
-    "endedNote": "This price list has ended, so its prices can no longer change.",
-    "caption": "Prices on this list",
-    "empty": "No active items to price yet. Items appear here once they are added to the catalogue.",
-    "noLists": "There are no price lists yet. An Executive starts the first one.",
     "columns": {
-      "item": "Item",
-      "code": "Item code",
-      "category": "Category",
-      "unit": "Unit",
-      "price": "Price",
-      "updated": "Last changed",
-      "actions": "Actions"
+      "stock": "Free to sell",
+      "made": "Can be made"
     },
     "notPriced": "Not priced",
-    "setPrice": "Set price",
-    "setPriceFor": "Set price for {item}",
-    "dialog": {
-      "title": "Set the price of {item}",
-      "intro": "The new price applies to quotes made from now on. Quotes already made keep their price.",
-      "current": "Current price: {price}",
+    "setPrice": {
+      "button": "Set a price",
+      "title": "Set a price for {item}",
+      "intro": "Quotes already made keep their price.",
+      "list": "On which price list",
+      "option": "{list}, {state} from {from}",
+      "means": {
+        "live": "New quotes use it at once.",
+        "draft": "The list is a draft. Quotes use it from {from}, once the list is approved.",
+        "later": "Quotes use it from {from}."
+      },
       "price": "Price in rupees",
-      "priceHelper": "The selling price for one {unit}, with paise if needed",
+      "priceHelper": "The selling price for one {unit}. It has no price on this list yet.",
+      "priceNow": "The selling price for one {unit}. It is {price} on this list now.",
       "priceWrong": "Enter the price in rupees, such as 24750 or 24750.50.",
       "reason": "Reason for the change",
-      "reasonHelper": "Optional. Kept with the price history.",
-      "submit": "Save price",
-      "done": "Price saved for {item}."
-    },
-    "unit": {
-      "nos": "piece",
-      "set": "set",
-      "metre": "metre",
-      "kg": "kilogram",
-      "litre": "litre",
-      "kw": "kW",
-      "hour": "hour"
+      "reasonHelper": "Optional. It is kept with the price changes.",
+      "submit": "Save the price",
+      "submitLive": "Use it for new quotes",
+      "done": "{item} is now {price}."
     },
     "tiers": {
       "retail": "Retail",
@@ -3054,31 +3039,15 @@
     },
     "state": {
       "draft": "Draft",
-      "scheduled": "Scheduled",
-      "live": "Live",
+      "scheduled": "Starts later",
+      "live": "In use",
       "ended": "Ended"
     },
-    "groupLists": "Lists for all companies",
-    "companyLists": "Lists for {company}",
-    "draftNote": "This list is a draft. Its prices are not used until an Executive approves it.",
-    "scheduledNote": "This list is approved and takes over on {from}.",
-    "startsOn": "Starts on {from}",
-    "sections": "Price list sections",
-    "itemsTab": "Items",
-    "kitsTab": "Kits",
-    "kitsCaption": "Kit prices on this list",
-    "kitsEmpty": "No kits to price yet. Kits appear here once they are added to the catalogue.",
-    "kitColumns": {
-      "kit": "Kit",
-      "code": "Kit code"
-    },
-    "history": "History",
-    "historyFor": "Price history of {item}",
-    "newList": "New price list",
-    "approve": "Approve",
+    "kitsCaption": "Kits with their prices",
+    "newList": "Start a new price list",
     "newListDialog": {
       "title": "Start a new price list",
-      "intro": "The new list starts as a draft with a copy of the prices in force the day before it starts. Change its prices, then approve it to put it in use from its start date.",
+      "intro": "The new list starts as a draft with a copy of the prices in force the day before it starts. Type down its prices, then approve it to use it from its start date.",
       "tier": "Price tier",
       "company": "Company",
       "companyHelper": "A list for all companies needs All companies chosen at the top of the screen.",
@@ -3087,36 +3056,176 @@
       "fromHelper": "Today or a later date, as DD-MM-YYYY",
       "fromWrong": "Enter a start date as DD-MM-YYYY, today or later.",
       "submit": "Start list",
-      "done": "The draft list is ready. Set its prices, then approve it."
+      "done": "The draft list is ready. Type its prices, then approve it."
     },
-    "approveDialog": {
-      "title": "Approve {list}",
-      "intro": "From {from}, quotes use this list's prices. The list in use before it prices up to the day before.",
-      "submit": "Approve list",
-      "done": "{list} is approved.",
-      "counting": "Counting what has no price yet.",
-      "allPriced": "Every item and kit has a price on this list.",
-      "unpricedItems": "{count, plural, one {# item has no price on this list, so it can't be quoted from it.} other {# items have no price on this list, so they can't be quoted from it.}}",
-      "unpricedKits": "{count, plural, one {# kit has no price on this list, so it can't be quoted from it.} other {# kits have no price on this list, so they can't be quoted from it.}}"
-    },
-    "historySheet": {
-      "title": "Price history of {item}",
-      "intro": "Every change on every price list you can see, newest first.",
-      "empty": "No price has been set for this yet.",
-      "change": "{from} to {to}",
-      "first": "First price {to}",
-      "on": "{list} · {when}",
-      "by": "By {name}",
-      "reason": "Reason: {reason}"
-    },
-    "draftPassedNote": "This draft's start date has passed, so it can no longer be approved. Start a new price list instead.",
     "groupListNote": "Lists for all companies are shared by every company in the group. To change or approve them, choose All companies at the top of the screen first.",
-    "archive": "Withdraw list",
-    "archiveDialog": {
-      "title": "Withdraw {list}",
-      "intro": "The list is set aside and never prices a quote. A scheduled list gives its days back to the list before it.",
-      "submit": "Withdraw list",
-      "done": "{list} is withdrawn."
+    "views": {
+      "label": "Prices and items",
+      "items": "Items",
+      "kits": "Kits",
+      "lists": "Price lists"
+    },
+    "filters": {
+      "notPriced": "Not priced",
+      "stopped": "No longer sold"
+    },
+    "stock": {
+      "free": "{count} free",
+      "made": "{count} can be made",
+      "notKept": "Not kept in stock",
+      "item": {
+        "covered": "In stock",
+        "partly_covered": "Partly in stock",
+        "short": "Out of stock"
+      },
+      "kit": {
+        "covered": "Can be made",
+        "partly_covered": "Can be made",
+        "short": "Cannot be made"
+      },
+      "chooseCompany": "Choose a company at the top to see its stock.",
+      "bin": "{hub}, {bin}",
+      "open": "Open its stock",
+      "counting": "A stock count is going on, so some bins are not shown."
+    },
+    "ownLists": "These are the prices for all companies. {companies} {count, plural, one {has a price list of its own: choose it} other {have price lists of their own: choose one}} at the top to see its prices.",
+    "waiting": {
+      "title": "{list} waits for approval",
+      "one": "It starts on {from}. {count, plural, =0 {Every item and kit has a price.} one {# item or kit has no price yet.} other {# items and kits have no price yet.}}",
+      "more": "{count, plural, one {# more draft waits.} other {# more drafts wait.}}",
+      "review": "Review the list"
+    },
+    "listName": "{tier}, {company}",
+    "itemsCaption": "Items with their prices",
+    "holds": "{qty} of {name}",
+    "listsPage": {
+      "caption": "Price lists",
+      "columns": {
+        "list": "Price list",
+        "from": "From",
+        "to": "Until",
+        "state": "State",
+        "priced": "Prices"
+      },
+      "version": "Version {version}",
+      "noEnd": "No end date",
+      "allPriced": "All priced",
+      "notPriced": "{count, plural, one {# not priced} other {# not priced}}",
+      "empty": "There is no price list yet, so nothing can be quoted.",
+      "emptyStart": "Start the first price list. Until one is in use, nothing can be quoted.",
+      "more": "Only the newest lists are shown here."
+    },
+    "failed": {
+      "lists": "The price lists did not load",
+      "detail": "Check your connection, then try again.",
+      "prices": "The prices did not load",
+      "changes": "The price changes did not load",
+      "sheet": "This price list did not load"
+    },
+    "more": "More actions",
+    "onLists": {
+      "caption": "Price on each price list",
+      "columns": {
+        "tier": "Price list",
+        "whose": "Whose list",
+        "today": "Today",
+        "next": "What waits"
+      },
+      "noList": "No list in use",
+      "noChange": "No change planned",
+      "from": "From {from}, {company}",
+      "draftFrom": "On a draft from {from}, {company}"
+    },
+    "price": "Price",
+    "changes": {
+      "title": "Price changes",
+      "empty": "No price change is recorded yet.",
+      "first": "{list}: first price {to}",
+      "by": "By {name}",
+      "reason": "Reason: {reason}",
+      "moved": "{list}: from {from} to {to}"
+    },
+    "sheet": {
+      "caption": "Prices of {list}",
+      "views": {
+        "label": "Views of this price list",
+        "not_priced": "Not priced",
+        "changed": "Changed",
+        "all": "All"
+      },
+      "from": "From {from}",
+      "fromTo": "From {from} until {to}",
+      "against": "{period}. The prices of today come from the list in use since {since}.",
+      "againstNone": "{period}. No list is in use today for this tier.",
+      "columns": {
+        "name": "Item",
+        "today": "Price today",
+        "price": "Price on this list",
+        "typed": "New price",
+        "change": "Change"
+      },
+      "kit": "Kit",
+      "none": "None",
+      "more": "{amount} more",
+      "less": "{amount} less",
+      "same": "The same",
+      "first": "First price",
+      "box": "New price of {name}",
+      "saving": "Saving",
+      "saved": "Saved",
+      "savedRun": "{count, plural, one {# price saved} other {# prices saved}}",
+      "wrong": "Enter the price in rupees, such as 24750 or 24750.50.",
+      "emptied": "A price cannot be taken away. Type the new one.",
+      "tryAgain": "Try again",
+      "tryAgainFor": "Try the price of {name} again",
+      "lost": "The price of {name} was not saved. {why}",
+      "how": "Type a price and press Enter: it is saved, and the next box is ready. Escape puts back what was there.",
+      "empty": {
+        "not_priced": "Every item and kit has a price on this list.",
+        "changed": "No price differs from today's.",
+        "all": "There is nothing to price yet. Items and kits appear here once they are added."
+      },
+      "noMatch": "Nothing matches. Change what you search for or the filter.",
+      "find": "Find an item or a kit",
+      "findLabel": "Find on this list",
+      "kits": "Kits",
+      "inUse": {
+        "title": "This list is in use, so its prices are not typed down here",
+        "detail": "New quotes would use a slip at once. Open the item and use Set a price."
+      },
+      "later": {
+        "title": "This list is approved and starts on {from}",
+        "detail": "To change a price on it, open the item and use Set a price."
+      },
+      "passed": {
+        "title": "This draft can no longer be approved",
+        "detail": "Its start day, {from}, has passed, so prices are no longer typed on it. Start a new price list with a later day."
+      },
+      "approve": "Approve the list",
+      "unsavedFirst": "A price on this list is not saved yet. Mend it or press Escape in its box, then approve.",
+      "approveQuestion": {
+        "title": "Approve {list}?",
+        "detail": "From {from}, quotes use the prices of this list.",
+        "missing": "{count, plural, one {# item or kit has no price on it, so it cannot be quoted from it.} other {# items and kits have no price on it, so they cannot be quoted from it.}}",
+        "all": "Every item and kit has a price on it.",
+        "confirm": "Approve the list",
+        "confirmMissing": "Approve with {count} not priced",
+        "keep": "Keep it a draft",
+        "done": "{list} is approved."
+      },
+      "withdraw": "Withdraw the list",
+      "withdrawQuestion": {
+        "title": "Withdraw {list}?",
+        "detail": "The list is set aside and never prices a quote. The list before it keeps its days.",
+        "confirm": "Withdraw the list",
+        "keep": "Keep the list",
+        "done": "{list} is withdrawn."
+      },
+      "noPrice": "No price yet",
+      "gap": {
+        "title": "{count, plural, one {# item or kit has no price yet} other {# items and kits have no price yet}}",
+        "detail": "What has no price cannot be quoted from this list."
+      }
     }
   },
   "leads": {
@@ -6796,24 +6905,14 @@
     }
   },
   "catalogue": {
-    "title": "Catalogue",
-    "intro": "The items and kits every company in the group sells. Selling prices are kept on the price lists.",
-    "sections": "Catalogue sections",
-    "itemsTab": "Items",
-    "kitsTab": "Kits",
-    "search": "Search by name or code",
-    "category": "Category",
-    "allCategories": "All categories",
-    "showArchivedItems": "Show items no longer sold",
-    "showArchivedKits": "Show kits no longer sold",
+    "title": "Items and kits",
+    "intro": "Every item and kit the companies of the group sell.",
     "itemsCaption": "Items in the catalogue",
     "kitsCaption": "Kits in the catalogue",
-    "itemsEmpty": "No items match. Change the search or the category, or add an item.",
-    "kitsEmpty": "No kits match. A kit groups items that are sold together as one line.",
-    "addItem": "Add item",
-    "addKit": "Add kit",
-    "openItem": "Open {name}",
-    "openKit": "Open {name}",
+    "itemsEmpty": "No items yet.",
+    "kitsEmpty": "No kits yet. A kit is several items sold together as one line.",
+    "addItem": "Add an item",
+    "addKit": "Add a kit",
     "columns": {
       "name": "Item",
       "sku": "Item code",
@@ -6823,11 +6922,10 @@
       "status": "Status",
       "updated": "Last changed",
       "kit": "Kit",
-      "kitCode": "Kit code",
       "components": "Items in the kit"
     },
     "status": {
-      "active": "Sold",
+      "active": "Still sold",
       "archived": "No longer sold"
     },
     "categories": {
@@ -6918,16 +7016,15 @@
       "specsMissing": "Not filled in yet",
       "curveHeading": "Pump curve",
       "curveIntro": "Water the pump delivers at each head, from the maker's chart. Sizing reads this curve.",
-      "curveEmpty": "No curve yet. Add the points from the maker's chart.",
+      "curveEmpty": "No curve yet.",
       "curveCaption": "Pump curve points",
       "curveChart": "Head falls from {highest} m to {lowest} m as flow rises from {least} to {most} litres an hour.",
       "flow": "Flow in litres an hour",
       "head": "Head in metres",
-      "edit": "Edit",
-      "editCurve": "Edit curve",
+      "edit": "Edit details",
+      "editCurve": "Edit the pump's curve",
       "archive": "Stop selling",
       "archivedNote": "This item is no longer sold. Quotes already made keep it.",
-      "loading": "Loading the item",
       "stockHeading": "Stock and warranty",
       "isStocked": "Kept in stock",
       "warrantyMonths": "Warranty to the customer",
@@ -6941,14 +7038,13 @@
       "anySerial": "Any serial number"
     },
     "kit": {
-      "componentsHeading": "Items in the kit",
+      "componentsHeading": "What it holds",
       "componentsCaption": "Items in this kit and how many of each",
       "quantity": "Quantity",
       "itemGone": "No longer sold",
-      "edit": "Edit",
+      "edit": "Edit the kit",
       "archive": "Stop selling",
-      "archivedNote": "This kit is no longer sold. Quotes already made keep it.",
-      "loading": "Loading the kit"
+      "archivedNote": "This kit is no longer sold. Quotes already made keep it."
     },
     "itemForm": {
       "createTitle": "Add an item",
@@ -6966,7 +7062,6 @@
       "dcr": "Made with Indian cells (DCR)",
       "almm": "ALMM listing",
       "almmHelper": "Optional. The listing as it appears on the ALMM list.",
-      "specsHeading": "Specifications",
       "noSpecs": "This category has no specifications to fill in.",
       "choose": "Choose one",
       "numberHelper": "From {min} to {max}",
@@ -6976,7 +7071,6 @@
       "submit": "Save item",
       "created": "{name} is added to the catalogue.",
       "saved": "{name} is saved.",
-      "stockHeading": "Stock and warranty",
       "warrantyMonths": "Warranty to the customer, in months",
       "warrantyHelper": "From delivery. Leave empty if it is not set.",
       "supplierWarrantyMonths": "Supplier's warranty, in months",
@@ -6988,22 +7082,38 @@
       "purchaseUnitFactor": "How much one bought unit holds",
       "purchaseUnitFactorHelper": "In the stock unit ({stocked}). A coil of 100 metres holds 100. At least 1.",
       "serialPattern": "Shape of its serial numbers",
-      "serialPatternHelper": "Optional. Letters and digits stand for themselves; [0-9] or [A-Z] is one character from a set. After a character or set you may write '{8}' for exactly eight, '{2,4}' for two to four, ? for one or none, + for one or more or * for any number. Use + or * once at most, and +, *, ? and ranges like '{2,4}' twice at most in all. Round brackets and the sign | are not allowed. SP[0-9]'{8}' means SP and eight digits. Leave it empty if unsure.",
+      "serialPatternHelper": "For serial numbers of SP and eight digits, such as SP12345678, write SP[0-9]'{8}'. Leave it empty if you are unsure.",
       "isStocked": "Kept in stock (leave this off for a service or labour)",
       "monthsWrong": "Enter whole months from 0 to {max}, or leave it empty.",
-      "factorWrong": "Enter how many stock units one bought unit holds, 1 or more, with at most three decimal places."
+      "factorWrong": "Enter how many stock units one bought unit holds, 1 or more, with at most three decimal places.",
+      "serialRules": {
+        "name": "More about the shape",
+        "plain": "Letters and digits stand for themselves; [0-9] or [A-Z] is one character from a set.",
+        "times": "After a character or a set you may write '{8}' for exactly eight, '{2,4}' for two to four, ? for one or none, + for one or more, or * for any number.",
+        "most": "Use + or * once at most, and +, *, ? and ranges like '{2,4}' twice at most in all.",
+        "not": "Round brackets and the sign | are not allowed."
+      },
+      "parts": {
+        "what": "What it is",
+        "tax": "Tax and unit",
+        "stock": "Stock and warranty",
+        "numbers": "Its measures"
+      },
+      "back": "Items"
     },
     "archiveItem": {
-      "title": "Stop selling {name}",
-      "intro": "The item leaves the catalogue and can no longer be priced, put in a kit or quoted. Quotes already made keep it.",
+      "title": "Stop selling {name}?",
+      "intro": "The item can no longer be priced, put in a kit or quoted. Quotes already made keep it.",
       "submit": "Stop selling",
-      "done": "{name} is no longer sold."
+      "done": "{name} is no longer sold.",
+      "keep": "Keep selling it"
     },
     "archiveKit": {
-      "title": "Stop selling {name}",
+      "title": "Stop selling {name}?",
       "intro": "The kit can no longer be priced or quoted. Quotes already made keep it, and its items stay in the catalogue.",
       "submit": "Stop selling",
-      "done": "{name} is no longer sold."
+      "done": "{name} is no longer sold.",
+      "keep": "Keep selling it"
     },
     "curveForm": {
       "title": "Pump curve of {name}",
@@ -7029,10 +7139,8 @@
       "skuHelper": "Letters, numbers and - / _ . with no spaces. Kept in capitals.",
       "name": "Kit name",
       "nameHelper": "As it should read on quotes, 2 to 120 characters",
-      "componentsHeading": "Items in the kit",
       "find": "Find an item to add",
       "findHelper": "Type part of the item's name or code",
-      "found": "Items found",
       "noneFound": "No item in the catalogue matches.",
       "add": "Add",
       "addItem": "Add {name}",
@@ -7043,9 +7151,18 @@
       "noComponents": "Add at least one item.",
       "submit": "Save kit",
       "created": "{name} is added to the catalogue.",
-      "saved": "{name} is saved."
+      "saved": "{name} is saved.",
+      "parts": {
+        "what": "What it is",
+        "holds": "What it holds"
+      }
     },
-    "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "groupNote": {
+      "title": "Items and kits are shared by every company",
+      "detail": "To add or change them, choose All companies at the top first.",
+      "titleAsk": "Items and kits are shared by every company",
+      "detailAsk": "Ask an Executive to add or change them."
+    },
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -7056,7 +7173,51 @@
       "hour": "{count, plural, one {# hour} other {# hours}}"
     },
     "importItems": "Import items",
-    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them."
+    "views": {
+      "label": "Items or kits",
+      "items": "Items",
+      "kits": "Kits"
+    },
+    "find": {
+      "items": "Find items",
+      "kits": "Find kits",
+      "item": "Find an item",
+      "kit": "Find a kit",
+      "category": "Category",
+      "allCategories": "All categories",
+      "withStopped": "Also those no longer sold"
+    },
+    "order": {
+      "label": "Sort by",
+      "own": "The list's own order",
+      "name": "By name, A to Z",
+      "nameBack": "By name, Z to A",
+      "code": "By code, A to Z",
+      "codeBack": "By code, Z to A",
+      "changed": "Last changed first",
+      "changedBack": "Longest unchanged first"
+    },
+    "itemsNoMatch": "No item matches. Change what you search for or a filter.",
+    "kitsNoMatch": "No kit matches. Change what you search for or a filter.",
+    "failed": {
+      "items": "The items did not load",
+      "kits": "The kits did not load",
+      "record": "This page did not load",
+      "detail": "Check your connection, then try again."
+    },
+    "more": "More actions",
+    "moreFor": "More actions for {name}",
+    "each": {
+      "nos": "piece",
+      "set": "set",
+      "metre": "metre",
+      "kg": "kilogram",
+      "litre": "litre",
+      "kw": "kW",
+      "hour": "hour"
+    },
+    "soldBy": "{code}, sold by the {unit}",
+    "soldAsSet": "{code}, sold as one set"
   },
   "taxSettings": {
     "title": "Tax rates",
@@ -9239,49 +9400,42 @@
   },
   "dealerCredit": {
     "title": "Dealer credit",
-    "intro": "Each dealer's credit limit and days, what they owe, and their orders since. Orders over the limit or with an invoice unpaid beyond the credit days are held until paid or released.",
+    "intro": "What each dealer owes against their limit. An order that goes over it, or an invoice that is late, holds the order.",
     "caption": "Dealers",
-    "company": "Company",
-    "empty": "No dealers in this company yet.",
+    "empty": {
+      "attention": "No dealer needs attention.",
+      "by_hand": "Every dealer's dues come from Tally.",
+      "all": "No dealers yet. A customer marked as a dealer appears here."
+    },
     "notSet": "Not set",
-    "notEntered": "Not entered",
-    "noneOverdue": "None",
-    "days": "{days} days",
-    "asOf": "as of {date}",
-    "overdue": "{invoice}, {days} days old",
-    "unpaidDated": "Oldest unpaid invoice {invoice}, dated {date}",
     "columns": {
       "dealer": "Dealer",
-      "limit": "Credit limit",
-      "days": "Credit days",
-      "outstanding": "Outstanding",
-      "overdue": "Oldest unpaid invoice",
-      "confirmed": "Orders confirmed since",
-      "exposure": "Total owed with orders",
-      "actions": "Actions"
+      "limit": "Limit",
+      "actions": "Actions",
+      "stands": "How it stands",
+      "owes": "Owes",
+      "left": "Left"
     },
-    "setTerms": "Enter limit and days",
-    "enterOutstanding": "Enter outstanding",
-    "history": "Earlier entries",
+    "setTerms": "Set limit and days",
     "terms": {
       "title": "Credit limit and days of {name}",
-      "intro": "Enter the figures for this company. The earlier entry is kept in the history.",
+      "intro": "These are for {company}. The figures before are kept.",
       "limit": "Credit limit in rupees",
       "limitHelper": "Leave it empty if no limit is agreed yet: the dealer's orders are then held until an Executive releases them.",
       "limitInvalid": "Enter the limit in rupees, such as 2,00,000.",
       "days": "Credit days",
       "daysHelper": "How many days the dealer has to pay an invoice. Leave it empty to skip the check of unpaid invoices.",
       "daysInvalid": "Enter the days as a whole number.",
-      "submit": "Save the terms",
+      "submit": "Save limit and days",
       "saved": "Credit limit and days saved."
     },
     "outstanding": {
-      "title": "Outstanding of {name}",
-      "intro": "Enter what the dealer owes in this company, as Tally shows it on a date. The earlier entry is kept in the history.",
-      "amount": "Outstanding in rupees",
+      "title": "Dues of {name}",
+      "intro": "What the dealer owes {company} on one day. The figures before are kept.",
+      "amount": "Owes, in rupees",
       "amountInvalid": "Enter the amount in rupees, such as 45,000.",
-      "asOf": "As of",
-      "asOfHelper": "The date the figure stands at, as DD-MM-YYYY.",
+      "asOf": "On which day",
+      "asOfHelper": "The day the figure stands at, as DD-MM-YYYY.",
       "asOfInvalid": "Enter the date as DD-MM-YYYY.",
       "invoice": "Oldest unpaid invoice",
       "invoiceHelper": "Its number, if any invoice is still unpaid. Leave both empty if none is.",
@@ -9289,24 +9443,113 @@
       "invoiceDate": "Date of that invoice",
       "invoiceDateHelper": "The date on the invoice, as DD-MM-YYYY. How old it is counts from this date.",
       "invoiceDateInvalid": "Enter the invoice date as DD-MM-YYYY, on or before the date above.",
-      "submit": "Save the outstanding",
-      "saved": "Outstanding saved."
+      "submit": "Save the dues",
+      "saved": "Dues saved."
     },
-    "historyDialog": {
-      "title": "Earlier entries of {name}",
-      "intro": "Every entry for this company, newest first.",
-      "loading": "Loading the entries.",
-      "terms": "Credit limit and days",
-      "noTerms": "No credit limit or days entered yet.",
+    "views": {
+      "label": "Views of the dealers",
+      "attention": "Needs attention",
+      "by_hand": "Entered by hand",
+      "all": "All dealers",
+      "urgent": "need attention"
+    },
+    "find": "Find a dealer",
+    "filters": "Find and order the dealers",
+    "order": "Order",
+    "orders": {
+      "over": "Most over first",
+      "late": "Most late first",
+      "name": "By name"
+    },
+    "onlyCompany": {
+      "title": "Only {company} is shown",
+      "all": "Show all companies"
+    },
+    "badge": {
+      "over_limit": "Over the limit",
+      "overdue": "Invoice late",
+      "order_held": "Order held",
+      "no_limit": "No limit yet",
+      "fine": "Within the limit",
+      "none": "No limit yet"
+    },
+    "why": {
+      "over_limit": "Over by {amount}",
+      "overdue": "Invoice {invoice}, {days, plural, one {# day} other {# days}} late",
+      "order_held": "{count, plural, one {# order is held} other {# orders are held}}",
+      "no_limit": "Every order is held",
+      "none": "Nothing is owed"
+    },
+    "from": {
+      "tally": "Tally, {date}",
+      "hand": "Entered, {date}",
+      "none": "Not entered yet"
+    },
+    "noLimit": "No limit",
+    "over": "{amount} over",
+    "enterDues": "Enter dues",
+    "enterDuesOf": "Enter dues of {name}",
+    "changeTerms": "Change limit and days",
+    "noMatch": "No dealer matches. Change what you search for, or open All dealers.",
+    "failed": {
+      "list": "The dealers did not load",
+      "dealer": "This dealer did not load",
+      "earlier": "The earlier figures did not load",
+      "detail": "Try again in a minute."
+    },
+    "one": {
+      "what": "Dealer in {town}, {company}",
+      "whatNoTown": "Dealer, {company}",
+      "openCustomer": "Open the customer",
+      "held": "Order {order} for {amount} is held",
+      "heldMany": "{count, plural, one {# order is held} other {# orders are held}}",
+      "heldSince": "{order} for {amount}, since {date}",
+      "openOrder": "Open the order",
+      "openOrderNo": "Open order {order}",
+      "heldWhy": {
+        "credit_limit_exceeded": "It goes over the limit. An Executive can release it on the order.",
+        "credit_overdue": "An invoice is late. An Executive can release the order on its page.",
+        "credit_limit_missing": "No limit is set. An Executive can release it on the order.",
+        "none": "An Executive can release it on the order."
+      },
+      "used": "How the limit is used",
+      "owedAndOrdered": "Owed, with the orders confirmed since",
+      "of": "{amount} of {limit}",
+      "owes": "Owes",
+      "ordered": "Orders confirmed since",
+      "overBy": "Over the limit by {amount}",
+      "leftWords": "{amount} is left.",
+      "noLimitTitle": "No limit is set",
+      "noLimitDetail": "Until one is set, every order of this dealer is held.",
+      "left": "Left of the limit",
+      "over": "Over the limit",
+      "limit": "Limit",
+      "days": "Days to pay",
+      "daysCount": "{count, plural, one {# day} other {# days}}",
+      "figure": "Figure from",
+      "fromTally": "Tally, {date}",
+      "fromHand": "{name}, {date}",
+      "fromHandNoName": "Entered by hand, {date}",
+      "invoice": "Oldest unpaid invoice",
+      "invoiceNo": "Invoice",
+      "invoiceDate": "Date",
+      "age": "Age",
+      "late": "Late by",
+      "noInvoice": "No unpaid invoice is recorded.",
+      "earlier": "Earlier figures",
+      "earlierTally": "Figures from Tally are not kept here, only today's.",
+      "earlierCaption": "Earlier limits and dues",
+      "earlierNone": "No limit or dues have been entered yet.",
+      "earlierMost": "The newest 50 limits and the newest 50 dues are shown.",
+      "entered": "Entered",
+      "figureColumn": "Figure",
+      "by": "By",
       "termsLine": "Limit {limit}, {days}",
-      "outstanding": "Outstanding",
-      "noOutstanding": "No outstanding entered yet.",
-      "outstandingLine": "{amount} as of {date}",
-      "entered": "Entered {time} by {name}"
-    },
-    "asOfTally": "From Tally, as of {date}",
-    "noLedger": "No ledger found in Tally. Enter it here.",
-    "fromTally": "Where Tally holds a dealer's ledger, its outstanding comes from Tally and updates with each sync. For a dealer whose ledger is not found in Tally, enter it here."
+      "noDays": "no days set",
+      "daysLine": "{count, plural, one {# day} other {# days}} to pay",
+      "duesLine": "Owed {amount} on {date}",
+      "duesInvoice": "Oldest unpaid invoice {invoice}, dated {date}"
+    }
   },
   "targets": {
     "title": "Targets",
@@ -17378,5 +17621,10 @@
       "gone": "Someone has filed or rejected it already.",
       "backToList": "Papers and approvals"
     }
+  },
+  "salesLists": {
+    "tryAgain": "Try again",
+    "shown": "{count, plural, one {# row shown} other {# rows shown}}",
+    "loading": "Loading"
   }
 }

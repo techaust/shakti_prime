@@ -74,6 +74,8 @@ export * from './dto/board';
 export * from './dto/converting';
 export * from './dto/item';
 export * from './dto/price';
+export * from './dto/price-views';
+export * from './dto/dealer-standings';
 export * from './dto/catalogue';
 export * from './dto/user';
 export * from './dto/team';
@@ -84,8 +86,10 @@ export * from './dto/search';
 export * from './dto/record-place';
 export * from './dto/sizing';
 export * from './dto/quote';
+export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
+export * from './dto/order-record';
 export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';

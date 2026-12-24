@@ -2,11 +2,19 @@
 // Fills the local database up to 5,000 catalogue items (made-up codes and names under the `EXPL-`
 // prefix, kept between runs and archived at the end of each), prices them all on one list of a
 // tier of its own and gives one item a history of changes across three lists, then prints
-// `EXPLAIN (ANALYZE, BUFFERS)` for the items grid and the change log, run under the policies as a
-// Store reader and an Executive, as the screens run them. Local database only (prepareDatabase
+// `EXPLAIN (ANALYZE, BUFFERS)` for the items grid, the change log, the search of a quote's form and
+// the views of Prices and items,
+// run under the policies as a Store reader, an Executive and a Lead Converter, as the screens run them. Local database only (prepareDatabase
 // refuses any other host). Not part of CI; it lives under tests/ for the testing helpers.
-import { newId, type Principal } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
+import {
+  ListPricedItemsInput,
+  newId,
+  PRICE_SHEET_VIEWS,
+  PRICED_SEARCH_LIMIT,
+  ReadPriceSheetInput,
+  type Principal,
+} from '@shakti/contracts';
+import { schema, type RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -16,9 +24,14 @@ import {
   principalFor,
   testTag,
 } from '@shakti/db/testing';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { itemsQuery } from '../../src/queries/catalogue/list-items';
 import { priceChangesQuery } from '../../src/queries/pricing/price-history';
+import { pricesOnListsQuery, priceListsQuery } from '../../src/queries/pricing/price-overview';
+import { priceSheetCountsQuery, priceSheetQuery } from '../../src/queries/pricing/price-sheet';
+import { pagePricesQuery, pricedItemsQuery } from '../../src/queries/pricing/priced-items';
+import { itemSearchQuery, kitSearchQuery } from '../../src/queries/sales/price-choices';
 
 const TARGET = 5000;
 const PREFIX = 'EXPL-';
@@ -50,11 +63,16 @@ async function explain(
   process.stdout.write(`\n=== ${label} ===\n${plan}\n`);
 }
 
+/** A raw `sql` statement, its parameters written in. */
+async function explainSql(label: string, principal: Principal, query: SQL): Promise<void> {
+  await explain(label, principal, () => ({ toSQL: () => new PgDialect().sqlToQuery(query) }));
+}
+
 async function main(): Promise<void> {
   await prepareDatabase();
   const exec = await createTestPrincipal('executive');
   const tier = { id: newId(), code: `expl_${testTag(6)}` };
-  const itemId = await asMigrator(async (m) => {
+  const { itemId, listId, draftId } = await asMigrator(async (m) => {
     const [count] = await m<{ n: number }[]>`
       select count(*)::int as n from items where sku like ${`${PREFIX}%`}`;
     const have = count?.n ?? 0;
@@ -71,7 +89,7 @@ async function main(): Promise<void> {
     const lists = [newId(), newId(), newId()];
     for (const [i, id] of lists.entries()) {
       await m`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
-        values (${id}, ${tier.id}, null, ${i + 1}, '2026-04-01', now())`;
+        values (${id}, ${tier.id}, null, ${i + 1}, '2026-04-01', null)`;
     }
     await m`
       insert into price_list_items (id, price_list_id, item_id, price, created_by)
@@ -79,16 +97,20 @@ async function main(): Promise<void> {
         from items i where i.sku like ${`${PREFIX}%`}`;
     const [first] = await m<{ id: string }[]>`select id from items where sku = ${`${PREFIX}00001`}`;
     const firstId = first?.id ?? '';
-    for (const listId of lists.slice(1)) {
+    for (const later of lists.slice(1)) {
       await m`insert into price_list_items (id, price_list_id, item_id, price, created_by)
-        values (app.uuid_v7(), ${listId}, ${firstId}, 1100, ${exec.id})`;
+        values (app.uuid_v7(), ${later}, ${firstId}, 1100, ${exec.id})`;
     }
+    // The second list as a yearly revision half typed: nine items in ten priced, a third changed.
+    await m`
+      insert into price_list_items (id, price_list_id, item_id, price, created_by)
+      select app.uuid_v7(), ${lists[1] ?? ''}, i.id, 1000 + case when right(i.sku, 1) in ('1', '2', '3') then 25 else 0 end, ${exec.id}
+        from items i where i.sku like ${`${PREFIX}%`} and right(i.sku, 1) <> '0' and i.id <> ${firstId}`;
     await m`update price_list_items set price = price + 1, updated_by = ${exec.id} where item_id = ${firstId}`;
-    await m`update price_tiers set is_active = false, archived_at = now() where id = ${tier.id}`;
     await m`analyze items`;
     await m`analyze price_list_items`;
     await m`analyze price_change_log`;
-    return firstId;
+    return { itemId: firstId, listId: lists[0] ?? '', draftId: lists[1] ?? '' };
   });
 
   const store = principalFor('store_manager', [1]);
@@ -102,9 +124,92 @@ async function main(): Promise<void> {
   await explain('change log of one item, newest first', exec, (ctx) =>
     priceChangesQuery(ctx, { itemId, limit: 25 }),
   );
+  // The search of a quote's and an order's form, over a list that prices every item.
+  const lc = await createTestPrincipal('tele_caller_lc', [1]);
+  for (const [who, principal] of [
+    ['Executive', exec],
+    ['Lead Converter', lc],
+  ] as const) {
+    for (const q of ['0042', 'Made-up item 42', 'EXPL-']) {
+      await explain(`priced items whose name or code holds "${q}", ${who}`, principal, (ctx) =>
+        itemSearchQuery(ctx, listId, q, PRICED_SEARCH_LIMIT),
+      );
+    }
+    await explain(`priced kits, ${who}`, principal, (ctx) =>
+      kitSearchQuery(ctx, listId, 'kit', PRICED_SEARCH_LIMIT),
+    );
+  }
+  // Prices and items: a page of every tier's price, a list typed down, the lists, one item.
+  const fifty = await asMigrator(async (m) =>
+    (
+      await m<
+        { id: string }[]
+      >`select id from items where sku like ${`${PREFIX}%`} order by name limit 50`
+    ).map((r) => r.id),
+  );
+  const inUse = [listId, draftId];
+  const today = '2026-11-20';
+  for (const [who, principal] of [
+    ['Executive', exec],
+    ['Lead Converter', lc],
+  ] as const) {
+    await explain(`priced items, first page, ${who}`, principal, (ctx) =>
+      pricedItemsQuery(ctx, ListPricedItemsInput.parse({}), inUse),
+    );
+    await explain(`priced items, not priced, ${who}`, principal, (ctx) =>
+      pricedItemsQuery(ctx, ListPricedItemsInput.parse({ notPriced: true }), inUse),
+    );
+    await explain(`the prices of 50 items on two lists, ${who}`, principal, (ctx) =>
+      pagePricesQuery(ctx, schema.priceListItems.itemId, fifty, inUse),
+    );
+    await explainSql(
+      `the list of each tier today, ${who}`,
+      principal,
+      sql`select * from app.price_lists_in_force(1::smallint, ${today}::date)`,
+    );
+    for (const view of PRICE_SHEET_VIEWS) {
+      await explainSql(
+        `a list typed down, ${view}, ${who}`,
+        principal,
+        priceSheetQuery(ReadPriceSheetInput.parse({ priceListId: draftId, view }), {
+          listId: draftId,
+          todayId: listId,
+        }),
+      );
+    }
+    await explainSql(
+      `the counts of its three views, ${who}`,
+      principal,
+      priceSheetCountsQuery(ReadPriceSheetInput.parse({ priceListId: draftId }), {
+        listId: draftId,
+        todayId: listId,
+      }),
+    );
+    await explainSql(
+      `the price lists with how many are not priced, ${who}`,
+      principal,
+      priceListsQuery(undefined, today),
+    );
+    await explainSql(
+      `one item's price on every open list, ${who}`,
+      principal,
+      pricesOnListsQuery({ itemId }, undefined, today),
+    );
+  }
+  await explainSql(
+    'one of each of 50 items in stock, Executive',
+    exec,
+    sql`select * from app.preview_availability(1::smallint, ${JSON.stringify(
+      fifty.map((id, n) => ({ position: n + 1, item_id: id, qty: '1' })),
+    )}::jsonb)`,
+  );
   await asMigrator(
     (m) =>
       m`update items set archived_at = now(), is_active = false where sku like ${`${PREFIX}%`}`,
+  );
+  await asMigrator((m) => m`update price_lists set archived_at = now() where tier_id = ${tier.id}`);
+  await asMigrator(
+    (m) => m`update price_tiers set is_active = false, archived_at = now() where id = ${tier.id}`,
   );
   await closeDb();
 }

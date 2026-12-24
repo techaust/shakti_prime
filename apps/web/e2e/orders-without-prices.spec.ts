@@ -61,26 +61,46 @@ interface Answer {
 }
 
 /**
- * Every page, page part and action answer of `/orders`, or of the pages asked for, the server sends from now on, read before the
- * browser has it: a streamed answer's text is lost to a listener once the page moves on.
+ * Every page, page part and action answer of `/orders`, or of the pages asked for, the server sends
+ * from now on, read before the browser has it: a streamed answer's text is lost to a listener once
+ * the page moves on. `all()` ends the reading and gives every answer once each one begun is read.
+ *
+ * It counts them itself: `unrouteAll({ behavior: 'wait' })` never comes back when a part the page
+ * fetches ahead is still being read, since the browser then lets go of it and its answer here is
+ * refused ("Route is already handled!"), which Playwright takes for one still to come.
  */
-async function answersOf(page: Page, of = /^\/orders(\/|$)/): Promise<Answer[]> {
+async function answersOf(
+  page: Page,
+  of = /^\/orders(\/|$)/,
+): Promise<{ all: () => Promise<Answer[]> }> {
   const seen: Answer[] = [];
+  let reading = 0;
   await page.route(
     ({ pathname }) => of.test(pathname),
     async (route) => {
-      const request = route.request();
-      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
-      // The page closed or gave the part up: it never reached the browser.
-      if (response === undefined) return;
-      seen.push({
-        kind: request.method() === 'POST' ? 'action' : request.resourceType(),
-        text: await response.text(),
-      });
-      await route.fulfill({ response }).catch(() => undefined);
+      reading += 1;
+      try {
+        const request = route.request();
+        const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
+        // The page closed or gave the part up: it never reached the browser.
+        if (response === undefined) return;
+        seen.push({
+          kind: request.method() === 'POST' ? 'action' : request.resourceType(),
+          text: await response.text(),
+        });
+        await route.fulfill({ response }).catch(() => undefined);
+      } finally {
+        reading -= 1;
+      }
     },
   );
-  return seen;
+  return {
+    all: async () => {
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await expect.poll(() => reading).toBe(0);
+      return seen;
+    },
+  };
 }
 
 test.describe('as the Inventory Manager', () => {
@@ -89,7 +109,7 @@ test.describe('as the Inventory Manager', () => {
   test('finds the order in the list and the search, and opens it with no price anywhere', async ({
     page,
   }) => {
-    const answers = await answersOf(page);
+    const read = await answersOf(page);
     const soNo = j.orderNo[projectName()];
     await page.goto('/orders');
     const list = dataGrid(page, 'Orders');
@@ -131,7 +151,7 @@ test.describe('as the Inventory Manager', () => {
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     expect(leaks(await page.content())).toEqual([]);
     // An answer still on its way is waited for, so none goes unread.
-    await page.unrouteAll({ behavior: 'wait' });
+    const answers = await read.all();
     for (const kind of ['document', 'fetch', 'action']) {
       expect(
         answers.some((a) => a.kind === kind && a.text.includes(soNo)),
@@ -189,7 +209,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
   test('opens from the dealer’s page with no price, and goes from its dispatch to Send off', async ({
     page,
   }) => {
-    const answers = await answersOf(page, /^\/(orders|customers)(\/|$)/);
+    const read = await answersOf(page, /^\/(orders|customers)(\/|$)/);
     const project = projectName();
     const soNo = j.dealer.orderNo[project];
     const path = `/orders/${String(j.entityId)}/${j.dealer.orders[project]}`;
@@ -219,7 +239,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     expect(leaks(await page.content())).toEqual([]);
-    await page.unrouteAll({ behavior: 'wait' });
+    const answers = await read.all();
     expect(answers.some((a) => a.text.includes(soNo))).toBe(true);
     expect(answers.flatMap((a) => leaks(a.text))).toEqual([]);
 
@@ -253,11 +273,14 @@ test.describe('as the Inventory Manager, the prices', () => {
     page,
   }) => {
     await page.goto('/catalogue');
-    await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Price lists' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('₹');
+    // The address of the prices leads to the same items without them.
     await page.goto('/price-master');
-    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogue$/);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('₹');
   });
 });
 

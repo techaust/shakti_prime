@@ -39,6 +39,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   leaveRequest: ['leave_requests'],
   order: ['sales_orders'],
   paper: ['document_intakes'],
+  priceList: ['price_lists'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
   project: ['projects'],

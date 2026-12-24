@@ -161,6 +161,18 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'admin-privacy',
     list: { screen: 'admin-privacy' },
   },
+  {
+    path: '/price-master/lists',
+    kind: 'priceList',
+    screen: 'price-master',
+    list: { screen: 'price-master', href: '/price-master/lists' },
+  },
+  {
+    path: '/dealer-credit/:company',
+    kind: 'customer',
+    screen: 'dealer-credit',
+    list: { screen: 'dealer-credit' },
+  },
   // The forms opened about a record: a lead's new quote, a dealer's new order.
   {
     path: '/quotes/new',

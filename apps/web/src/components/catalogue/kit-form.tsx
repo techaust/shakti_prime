@@ -1,27 +1,22 @@
 'use client';
 
 import type { KitDetailDto } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  toast,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import { Button, Field, Input, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { createKit, updateKit } from '../../actions/catalogue';
 import { kitQuantity } from '../../screens/catalogue';
+import { kindHref, recordHref, type ItemsBase } from '../../screens/prices';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { FormPage } from '../shell/form-page';
+import { Part } from './form-part';
 import { ItemPicker } from './item-picker';
+import { useFormChanges } from './use-form-changes';
 import { useCatalogueText } from './use-spec-text';
 
 const FIELDS = ['sku', 'name'] as const;
@@ -34,20 +29,18 @@ interface Line {
   qty: string;
 }
 
-/** Adds a kit, or edits one: its code, name and items with their quantities, saved as a set. */
-export function KitFormDialog({
-  kit,
-  returnFocusTo,
-  onClose,
-  onSaved,
-}: {
-  kit?: KitDetailDto;
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onSaved: (kit: KitDetailDto) => void;
-}) {
+/** The form's own id, by which Save in the header sends it. */
+const FORM = 'kit-form';
+
+/**
+ * The page that adds a kit, or edits one: its code, its name and its items with how many of each,
+ * saved as a set.
+ */
+export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) {
   const t = useTranslations('catalogue.kitForm');
+  const words = useTranslations('catalogue');
   const common = useTranslations('common');
+  const router = useRouter();
   const text = useCatalogueText();
   const create = useCommand(createKit);
   const update = useCommand(updateKit);
@@ -63,6 +56,17 @@ export function KitFormDialog({
   const [linesWrong, setLinesWrong] = useState<'noComponents' | 'quantityWrong' | undefined>();
   const linesProblemId = useId();
   const pickerRef = useRef<HTMLDivElement>(null);
+  const { form, changes: boxes, onInput } = useFormChanges();
+  const held = (all: readonly Pick<Line, 'itemId' | 'qty'>[]) =>
+    JSON.stringify(all.map((l) => [l.itemId, l.qty]));
+  const [first] = useState(() => held(lines));
+  // What the kit holds is one change, however many lines of it moved.
+  const changes = boxes + (held(lines) === first ? 0 : 1);
+  const guard = useLeaveGuard(changes > 0);
+  const back =
+    kit === undefined
+      ? { href: kindHref(base, 'kits'), label: words('views.kits') }
+      : { href: recordHref(base, 'kits', kit.id), label: kit.name };
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -87,27 +91,38 @@ export function KitFormDialog({
       toast.success(
         kit === undefined ? t('created', { name: saved.name }) : t('saved', { name: saved.name }),
       );
-      onSaved(saved);
+      router.push(recordHref(base, 'kits', saved.id));
     };
     if (kit === undefined) create.run(input, done);
     else update.run({ kitId: kit.id, ...input }, done);
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <FormPage
+      title={kit === undefined ? t('createTitle') : t('editTitle', { name: kit.name })}
+      description={t('intro')}
+      back={back}
+      changes={changes}
+      cancel={
+        <Button asChild variant="secondary">
+          <Link href={back.href}>{common('cancel')}</Link>
+        </Button>
+      }
+      save={
+        <Button type="submit" form={FORM} pending={pending}>
+          {t('submit')}
+        </Button>
+      }
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>
-              {kit === undefined ? t('createTitle') : t('editTitle', { name: kit.name })}
-            </DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
+      <form
+        ref={form}
+        id={FORM}
+        onSubmit={submit}
+        onInput={onInput}
+        className="flex flex-col gap-8"
+        noValidate
+      >
+        <Part title={t('parts.what')}>
           <Field id="kit-sku" label={t('sku')} helper={t('skuHelper')} error={fieldError('sku')}>
             <Input
               name="sku"
@@ -132,85 +147,77 @@ export function KitFormDialog({
               defaultValue={kit?.name ?? ''}
             />
           </Field>
-          <fieldset className="flex flex-col gap-3">
-            <legend className="text-h3 mb-2">{t('componentsHeading')}</legend>
-            {lines.length === 0 ? null : (
-              <ul className="flex flex-col gap-2">
-                {lines.map((l) => (
-                  <li
-                    key={l.itemId}
-                    className="border-border flex flex-wrap items-center gap-3 rounded-md border px-3 py-2"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block break-words">{l.name}</span>
-                      <span className="text-text-muted block text-sm">
-                        {l.sku} · {text.unit(l.unit)}
-                      </span>
+        </Part>
+        <Part title={t('parts.holds')}>
+          {lines.length === 0 ? null : (
+            <ul className="flex flex-col gap-2">
+              {lines.map((l) => (
+                <li
+                  key={l.itemId}
+                  className="border-border flex flex-wrap items-center gap-3 rounded-md border px-3 py-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block break-words">{l.name}</span>
+                    <span className="text-text-muted text-body-dense block">
+                      {l.sku} · {text.unit(l.unit)}
                     </span>
-                    <Input
-                      aria-label={t('quantity', { name: l.name })}
-                      aria-describedby={linesWrong === undefined ? undefined : linesProblemId}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={l.qty}
-                      className="w-24 tabular-nums"
-                      onChange={(e) => {
-                        const qty = e.currentTarget.value;
-                        setLines((all) =>
-                          all.map((x) => (x.itemId === l.itemId ? { ...x, qty } : x)),
-                        );
-                      }}
-                    />
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={t('removeItem', { name: l.name })}
-                      onClick={() => {
-                        setLines((all) => all.filter((x) => x.itemId !== l.itemId));
-                        pickerRef.current?.querySelector('input')?.focus();
-                      }}
-                    >
-                      {t('remove')}
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {linesWrong === undefined ? null : (
-              <p id={linesProblemId} role="alert" className="text-danger">
-                {t(linesWrong)}
-              </p>
-            )}
-            <div ref={pickerRef}>
-              <ItemPicker
-                id="kit-find-item"
-                label={t('find')}
-                helper={t('findHelper')}
-                noneFound={t('noneFound')}
-                chooseLabel={t('add')}
-                chooseFor={(item) => t('addItem', { name: item.name })}
-                exclude={lines.map((l) => l.itemId)}
-                onChoose={(item) => {
-                  setLines((all) => [
-                    ...all,
-                    { itemId: item.id, name: item.name, sku: item.sku, unit: item.unit, qty: '1' },
-                  ]);
-                  setLinesWrong(undefined);
-                }}
-              />
-            </div>
-          </fieldset>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+                  </span>
+                  <Input
+                    aria-label={t('quantity', { name: l.name })}
+                    aria-describedby={linesWrong === undefined ? undefined : linesProblemId}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={l.qty}
+                    className="w-24 tabular-nums"
+                    onChange={(e) => {
+                      const qty = e.currentTarget.value;
+                      setLines((all) =>
+                        all.map((x) => (x.itemId === l.itemId ? { ...x, qty } : x)),
+                      );
+                    }}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={t('removeItem', { name: l.name })}
+                    onClick={() => {
+                      setLines((all) => all.filter((x) => x.itemId !== l.itemId));
+                      pickerRef.current?.querySelector('input')?.focus();
+                    }}
+                  >
+                    {t('remove')}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {linesWrong === undefined ? null : (
+            <p id={linesProblemId} role="alert" className="text-danger">
+              {t(linesWrong)}
+            </p>
+          )}
+          <div ref={pickerRef}>
+            <ItemPicker
+              id="kit-find-item"
+              label={t('find')}
+              helper={t('findHelper')}
+              noneFound={t('noneFound')}
+              chooseLabel={t('add')}
+              chooseFor={(item) => t('addItem', { name: item.name })}
+              exclude={lines.map((l) => l.itemId)}
+              onChoose={(item) => {
+                setLines((all) => [
+                  ...all,
+                  { itemId: item.id, name: item.name, sku: item.sku, unit: item.unit, qty: '1' },
+                ]);
+                setLinesWrong(undefined);
+              }}
+            />
+          </div>
+        </Part>
+        <FailureMessage failure={formFailure} />
+      </form>
+      {guard.question}
+    </FormPage>
   );
 }

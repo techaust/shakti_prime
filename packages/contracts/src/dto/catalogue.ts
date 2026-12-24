@@ -131,6 +131,7 @@ export const PriceChangeDto = z
   .object({
     id: IdSchema,
     priceListId: IdSchema,
+    tierCode: z.string(),
     tierName: z.string(),
     /** Null for a list shared by every company. */
     entityId: EntityIdSchema.nullable(),

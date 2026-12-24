@@ -1,21 +1,12 @@
 'use client';
 
 import type { ItemCategory, ItemDetailDto, ItemUnit, SpecField } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  Select,
-  toast,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import { Button, Field, Input, Select, toast } from '@shakti/ui';
+import { CheckField } from '@shakti/ui/checkbox';
+import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { createItem, updateItem } from '../../actions/catalogue';
 import { specNumber } from '../../screens/catalogue';
@@ -27,9 +18,14 @@ import {
   WARRANTY_MONTHS_MAX,
 } from '../../screens/catalogue-values';
 import { ITEM_CATEGORIES, ITEM_UNITS } from '../../screens/contract-values';
+import { kindHref, recordHref, type ItemsBase } from '../../screens/prices';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { FormPage } from '../shell/form-page';
+import { useFormChanges } from './use-form-changes';
+import { Part } from './form-part';
 import { useCatalogueText } from './use-spec-text';
 
 const FIELDS = [
@@ -63,25 +59,22 @@ function typedFactor(typed: string): string | undefined {
   return /^\d{1,9}(\.\d{1,3})?$/.test(plain) && Number(plain) >= 1 ? plain : undefined;
 }
 
+/** The form's own id, by which Save in the header sends it. */
+const FORM = 'item-form';
+
 /**
- * Adds an item, or edits one: its code, name, category, HSN code and unit, the specifications of
+ * The page that adds an item, or edits one: its code, name, category, HSN code and unit, the specifications of
  * its category, and its stock and warranty terms (C5): the warranties, the supplier's barcode, the
  * unit it is bought in, the shape of its serial numbers, and whether an Other item is kept in
  * stock. A solar module also records its DCR mark and ALMM listing.
  */
-export function ItemFormDialog({
-  item,
-  returnFocusTo,
-  onClose,
-  onSaved,
-}: {
-  item?: ItemDetailDto;
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onSaved: (item: ItemDetailDto) => void;
-}) {
+export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase }) {
   const t = useTranslations('catalogue.itemForm');
+  const words = useTranslations('catalogue');
   const common = useTranslations('common');
+  const router = useRouter();
+  const { form, changes, onInput, toFirstWrong } = useFormChanges();
+  const guard = useLeaveGuard(changes > 0);
   const text = useCatalogueText();
   const create = useCommand(createItem);
   const update = useCommand(updateItem);
@@ -173,7 +166,10 @@ export function ItemFormDialog({
     const data = new FormData(e.currentTarget);
     const specs = readSpecs(data);
     const stock = readStock(data);
-    if (specs === undefined || stock === undefined) return;
+    if (specs === undefined || stock === undefined) {
+      toFirstWrong();
+      return;
+    }
     const solar = category === 'solar_module';
     const almmRef = formText(data, 'almmRef').trim();
     const input = {
@@ -192,42 +188,47 @@ export function ItemFormDialog({
       toast.success(
         item === undefined ? t('created', { name: saved.name }) : t('saved', { name: saved.name }),
       );
-      onSaved(saved);
+      router.push(recordHref(base, 'items', saved.id));
     };
     if (item === undefined) create.run(input, done);
     else update.run({ itemId: item.id, ...input }, done);
   }
 
+  const back =
+    item === undefined
+      ? { href: kindHref(base, 'items'), label: words('views.items') }
+      : { href: recordHref(base, 'items', item.id), label: item.name };
   const specValue = (key: string) => {
     const value = item?.category === category ? item.specs[key] : undefined;
     return value === undefined ? '' : String(value);
   };
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <FormPage
+      title={item === undefined ? t('createTitle') : t('editTitle', { name: item.name })}
+      description={t('intro')}
+      back={back}
+      changes={changes}
+      cancel={
+        <Button asChild variant="secondary">
+          <Link href={back.href}>{common('cancel')}</Link>
+        </Button>
+      }
+      save={
+        <Button type="submit" form={FORM} pending={pending}>
+          {t('submit')}
+        </Button>
+      }
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>
-              {item === undefined ? t('createTitle') : t('editTitle', { name: item.name })}
-            </DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          <Field id="item-sku" label={t('sku')} helper={t('skuHelper')} error={fieldError('sku')}>
-            <Input
-              name="sku"
-              required
-              maxLength={40}
-              autoComplete="off"
-              autoCapitalize="characters"
-              defaultValue={item?.sku ?? ''}
-            />
-          </Field>
+      <form
+        ref={form}
+        id={FORM}
+        onSubmit={submit}
+        onInput={onInput}
+        className="flex flex-col gap-8"
+        noValidate
+      >
+        <Part title={t('parts.what')}>
           <Field
             id="item-name"
             label={t('name')}
@@ -243,6 +244,16 @@ export function ItemFormDialog({
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="item-sku" label={t('sku')} helper={t('skuHelper')} error={fieldError('sku')}>
+              <Input
+                name="sku"
+                required
+                maxLength={40}
+                autoComplete="off"
+                autoCapitalize="characters"
+                defaultValue={item?.sku ?? ''}
+              />
+            </Field>
             <Field id="item-category" label={t('category')} error={fieldError('category')}>
               <Select
                 name="category"
@@ -259,56 +270,46 @@ export function ItemFormDialog({
                 ))}
               </Select>
             </Field>
-            <Field id="item-unit" label={t('unit')} error={fieldError('unit')}>
-              <Select
-                name="unit"
-                value={unit}
-                onChange={(e) => {
-                  setUnit(e.currentTarget.value as ItemUnit);
-                }}
-              >
-                {ITEM_UNITS.map((u) => (
-                  <option key={u} value={u}>
-                    {text.unit(u)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
           </div>
-          <Field id="item-hsn" label={t('hsn')} helper={t('hsnHelper')} error={fieldError('hsn')}>
-            <Input
-              name="hsn"
-              required
-              inputMode="numeric"
-              maxLength={8}
-              autoComplete="off"
-              defaultValue={item?.hsn ?? ''}
-              className="tabular-nums"
-            />
-          </Field>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              name="isSerialTracked"
-              className="accent-accent size-4"
-              checked={serialTracked}
-              onChange={(e) => {
-                setSerialTracked(e.currentTarget.checked);
-              }}
-            />
-            {t('serial')}
-          </label>
+        </Part>
+        <Part title={t('parts.numbers')}>
+          {fields.length === 0 ? <p className="text-text-muted">{t('noSpecs')}</p> : null}
+          <div className="grid gap-4 empty:hidden sm:grid-cols-2">
+            {fields.map((f) => (
+              <Field
+                key={`${category}-${f.key}`}
+                id={`item-spec-${f.key}`}
+                label={text.specLabel(f.key)}
+                helper={
+                  f.kind === 'number' ? t('numberHelper', { min: f.min, max: f.max }) : undefined
+                }
+                error={specProblems[f.key]}
+              >
+                {f.kind === 'choice' ? (
+                  <Select name={`spec-${f.key}`} defaultValue={specValue(f.key)}>
+                    <option value="">{t('choose')}</option>
+                    {f.options.map((o) => (
+                      <option key={o} value={o}>
+                        {text.specValue(f.key, o)}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <Input
+                    name={`spec-${f.key}`}
+                    inputMode={f.kind === 'number' ? 'decimal' : 'text'}
+                    maxLength={f.kind === 'text' ? f.maxLength : 12}
+                    autoComplete="off"
+                    defaultValue={specValue(f.key)}
+                    className={f.kind === 'number' ? 'tabular-nums' : undefined}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
           {category === 'solar_module' ? (
             <>
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="isDcr"
-                  className="accent-accent size-4"
-                  defaultChecked={item?.isDcr ?? false}
-                />
-                {t('dcr')}
-              </label>
+              <CheckField name="isDcr" label={t('dcr')} defaultChecked={item?.isDcr ?? false} />
               <Field
                 id="item-almm"
                 label={t('almm')}
@@ -324,131 +325,85 @@ export function ItemFormDialog({
               </Field>
             </>
           ) : null}
-          <fieldset className="flex flex-col gap-4">
-            <legend className="text-h3 mb-2">{t('specsHeading')}</legend>
-            {fields.length === 0 ? <p className="text-text-muted">{t('noSpecs')}</p> : null}
-            <div className="grid gap-4 sm:grid-cols-2">
-              {fields.map((f) => (
-                <Field
-                  key={`${category}-${f.key}`}
-                  id={`item-spec-${f.key}`}
-                  label={text.specLabel(f.key)}
-                  helper={
-                    f.kind === 'number' ? t('numberHelper', { min: f.min, max: f.max }) : undefined
-                  }
-                  error={specProblems[f.key]}
-                >
-                  {f.kind === 'choice' ? (
-                    <Select name={`spec-${f.key}`} defaultValue={specValue(f.key)}>
-                      <option value="">{t('choose')}</option>
-                      {f.options.map((o) => (
-                        <option key={o} value={o}>
-                          {text.specValue(f.key, o)}
-                        </option>
-                      ))}
-                    </Select>
-                  ) : (
-                    <Input
-                      name={`spec-${f.key}`}
-                      inputMode={f.kind === 'number' ? 'decimal' : 'text'}
-                      maxLength={f.kind === 'text' ? f.maxLength : 12}
-                      autoComplete="off"
-                      defaultValue={specValue(f.key)}
-                      className={f.kind === 'number' ? 'tabular-nums' : undefined}
-                    />
-                  )}
-                </Field>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="flex flex-col gap-4">
-            <legend className="text-h3 mb-2">{t('stockHeading')}</legend>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                id="item-warranty"
-                label={t('warrantyMonths')}
-                helper={t('warrantyHelper')}
-                error={stockProblems.warrantyMonths ?? fieldError('warrantyMonths')}
-              >
-                <Input
-                  name="warrantyMonths"
-                  inputMode="numeric"
-                  maxLength={3}
-                  autoComplete="off"
-                  defaultValue={item?.warrantyMonths ?? ''}
-                  className="tabular-nums"
-                />
-              </Field>
-              <Field
-                id="item-supplier-warranty"
-                label={t('supplierWarrantyMonths')}
-                helper={t('supplierWarrantyHelper')}
-                error={stockProblems.supplierWarrantyMonths ?? fieldError('supplierWarrantyMonths')}
-              >
-                <Input
-                  name="supplierWarrantyMonths"
-                  inputMode="numeric"
-                  maxLength={3}
-                  autoComplete="off"
-                  defaultValue={item?.supplierWarrantyMonths ?? ''}
-                  className="tabular-nums"
-                />
-              </Field>
-            </div>
-            <Field
-              id="item-barcode"
-              label={t('barcode')}
-              helper={t('barcodeHelper')}
-              error={fieldError('barcode')}
-            >
+        </Part>
+        <Part title={t('parts.tax')}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field id="item-hsn" label={t('hsn')} helper={t('hsnHelper')} error={fieldError('hsn')}>
               <Input
-                name="barcode"
-                maxLength={BARCODE_MAX_LENGTH}
+                name="hsn"
+                required
+                inputMode="numeric"
+                maxLength={8}
                 autoComplete="off"
-                spellCheck={false}
-                defaultValue={item?.barcode ?? ''}
+                defaultValue={item?.hsn ?? ''}
+                className="tabular-nums"
               />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field
-                id="item-purchase-unit"
-                label={t('purchaseUnit')}
-                error={fieldError('purchaseUnit')}
+            <Field id="item-unit" label={t('unit')} error={fieldError('unit')}>
+              <Select
+                name="unit"
+                value={unit}
+                onChange={(e) => {
+                  setUnit(e.currentTarget.value as ItemUnit);
+                }}
               >
-                <Select
-                  name="purchaseUnit"
-                  value={purchaseUnit}
-                  onChange={(e) => {
-                    setPurchaseUnit(e.currentTarget.value as ItemUnit | '');
-                  }}
-                >
-                  <option value="">{t('purchaseUnitSame')}</option>
-                  {ITEM_UNITS.map((u) => (
-                    <option key={u} value={u}>
-                      {text.unit(u)}
-                    </option>
-                  ))}
-                </Select>
+                {ITEM_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {text.unit(u)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field
+              id="item-purchase-unit"
+              label={t('purchaseUnit')}
+              error={fieldError('purchaseUnit')}
+            >
+              <Select
+                name="purchaseUnit"
+                value={purchaseUnit}
+                onChange={(e) => {
+                  setPurchaseUnit(e.currentTarget.value as ItemUnit | '');
+                }}
+              >
+                <option value="">{t('purchaseUnitSame')}</option>
+                {ITEM_UNITS.map((u) => (
+                  <option key={u} value={u}>
+                    {text.unit(u)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            {needsFactor ? (
+              <Field
+                id="item-purchase-factor"
+                label={t('purchaseUnitFactor')}
+                helper={t('purchaseUnitFactorHelper', { stocked: text.unit(unit) })}
+                error={stockProblems.purchaseUnitFactor ?? fieldError('purchaseUnitFactor')}
+              >
+                <Input
+                  name="purchaseUnitFactor"
+                  inputMode="decimal"
+                  maxLength={14}
+                  autoComplete="off"
+                  defaultValue={item?.purchaseUnitFactor ?? ''}
+                  className="tabular-nums"
+                />
               </Field>
-              {needsFactor ? (
-                <Field
-                  id="item-purchase-factor"
-                  label={t('purchaseUnitFactor')}
-                  helper={t('purchaseUnitFactorHelper', { stocked: text.unit(unit) })}
-                  error={stockProblems.purchaseUnitFactor ?? fieldError('purchaseUnitFactor')}
-                >
-                  <Input
-                    name="purchaseUnitFactor"
-                    inputMode="decimal"
-                    maxLength={14}
-                    autoComplete="off"
-                    defaultValue={item?.purchaseUnitFactor ?? ''}
-                    className="tabular-nums"
-                  />
-                </Field>
-              ) : null}
-            </div>
-            {serialTracked ? (
+            ) : null}
+          </div>
+        </Part>
+        <Part title={t('parts.stock')}>
+          <CheckField
+            name="isSerialTracked"
+            label={t('serial')}
+            checked={serialTracked}
+            onChange={(e) => {
+              setSerialTracked(e.currentTarget.checked);
+            }}
+          />
+          {serialTracked ? (
+            <div className="flex flex-col gap-1">
               <Field
                 id="item-serial-pattern"
                 label={t('serialPattern')}
@@ -464,30 +419,72 @@ export function ItemFormDialog({
                   className="font-mono"
                 />
               </Field>
-            ) : null}
-            {mayBeService && !serialTracked ? (
-              <label className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  name="isStocked"
-                  className="accent-accent size-4"
-                  defaultChecked={item?.isStocked ?? true}
-                />
-                {t('isStocked')}
-              </label>
-            ) : null}
-          </fieldset>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+              <Fold title={t('serialRules.name')}>
+                <ul className="text-text-muted text-body-dense flex list-disc flex-col gap-1 pl-5">
+                  {(['plain', 'times', 'most', 'not'] as const).map((rule) => (
+                    <li key={rule}>{t(`serialRules.${rule}`)}</li>
+                  ))}
+                </ul>
+              </Fold>
+            </div>
+          ) : null}
+          {mayBeService && !serialTracked ? (
+            <CheckField
+              name="isStocked"
+              label={t('isStocked')}
+              defaultChecked={item?.isStocked ?? true}
+            />
+          ) : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              id="item-warranty"
+              label={t('warrantyMonths')}
+              helper={t('warrantyHelper')}
+              error={stockProblems.warrantyMonths ?? fieldError('warrantyMonths')}
+            >
+              <Input
+                name="warrantyMonths"
+                inputMode="numeric"
+                maxLength={3}
+                autoComplete="off"
+                defaultValue={item?.warrantyMonths ?? ''}
+                className="tabular-nums"
+              />
+            </Field>
+            <Field
+              id="item-supplier-warranty"
+              label={t('supplierWarrantyMonths')}
+              helper={t('supplierWarrantyHelper')}
+              error={stockProblems.supplierWarrantyMonths ?? fieldError('supplierWarrantyMonths')}
+            >
+              <Input
+                name="supplierWarrantyMonths"
+                inputMode="numeric"
+                maxLength={3}
+                autoComplete="off"
+                defaultValue={item?.supplierWarrantyMonths ?? ''}
+                className="tabular-nums"
+              />
+            </Field>
+          </div>
+          <Field
+            id="item-barcode"
+            label={t('barcode')}
+            helper={t('barcodeHelper')}
+            error={fieldError('barcode')}
+          >
+            <Input
+              name="barcode"
+              maxLength={BARCODE_MAX_LENGTH}
+              autoComplete="off"
+              spellCheck={false}
+              defaultValue={item?.barcode ?? ''}
+            />
+          </Field>
+        </Part>
+        <FailureMessage failure={formFailure} />
+      </form>
+      {guard.question}
+    </FormPage>
   );
 }

@@ -13,13 +13,14 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
-import { Trash2 } from 'lucide-react';
+import { LessIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { setPumpCurve } from '../../actions/catalogue';
 import { readCurve, type CurveProblem } from '../../screens/catalogue';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 
 const row = (flow: string, head: string): Row => ({ key: crypto.randomUUID(), flow, head });
 
@@ -51,6 +52,12 @@ export function CurveFormDialog({
   );
   const [problem, setProblem] = useState<CurveProblem | undefined>();
   const problemId = useId();
+  const typed = (all: readonly Row[]) => JSON.stringify(all.map((r) => [r.flow, r.head]));
+  const [first] = useState(() => typed(rows));
+  const guard = useLeaveGuard(typed(rows) !== first);
+  const close = () => {
+    guard.ask(onClose);
+  };
   const addButton = useRef<HTMLButtonElement>(null);
 
   function edit(key: string, change: Partial<Row>) {
@@ -73,7 +80,7 @@ export function CurveFormDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
       <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
@@ -144,7 +151,7 @@ export function CurveFormDialog({
                           addButton.current?.focus();
                         }}
                       >
-                        <Trash2 aria-hidden />
+                        <LessIcon aria-hidden />
                       </Button>
                     </td>
                   </tr>
@@ -172,7 +179,7 @@ export function CurveFormDialog({
           )}
           <FailureMessage failure={failure} />
           <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={close}>
               {common('cancel')}
             </Button>
             <Button type="submit" pending={pending}>
@@ -180,6 +187,7 @@ export function CurveFormDialog({
             </Button>
           </DialogFooter>
         </form>
+        {guard.question}
       </DialogContent>
     </Dialog>
   );

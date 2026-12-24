@@ -1313,7 +1313,11 @@ export const PHASE5_SHARED_FRAGMENTS: Readonly<
   Record<string, { of: string; fragments: readonly string[]; in?: readonly string[] }>
 > = {
   'app.dealer_credit_position(smallint,uuid,uuid)': {
-    of: 'S2 (0117): the guard and the outstanding entered by hand',
+    of: 'S2 (0117): the guard and the outstanding entered by hand, now in the helper it calls',
+    in: [
+      'app.dealer_credit_position(smallint,uuid,uuid)',
+      'app.dealer_credit_figures(smallint,uuid,uuid)',
+    ],
     fragments: [
       "app.has_perm('sales.credit.write:entity')",
       'app.may_confirm_order(p_exclude)',

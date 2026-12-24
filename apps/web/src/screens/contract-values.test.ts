@@ -175,6 +175,9 @@ import {
   PumpTypeSchema,
   RooftopSizingInputs,
   PRICE_SORT_COLUMNS as CONTRACT_PRICE_SORT_COLUMNS,
+  PRICE_SHEET_VIEWS as CONTRACT_PRICE_SHEET_VIEWS,
+  PRICED_SORT_COLUMNS as CONTRACT_PRICED_SORT_COLUMNS,
+  DEALER_STANDING_VIEWS as CONTRACT_DEALER_STANDING_VIEWS,
   SavedViewScreenSchema,
   QUOTE_MAX_QTY as CONTRACT_QUOTE_MAX_QTY,
   SEARCH_MAX_CHARS as CONTRACT_SEARCH_MAX_CHARS,
@@ -355,7 +358,10 @@ import {
   KIT_PRICE_SORT_COLUMNS,
   KIT_SORT_COLUMNS,
   PRICE_LIST_STATES,
+  PRICE_SHEET_VIEWS,
   PRICE_TIER_CODES,
+  PRICED_SORT_COLUMNS,
+  DEALER_STANDING_VIEWS,
   FILE_PURPOSES,
   FILE_REJECT_REASONS,
   FILE_SANITISING,
@@ -840,6 +846,9 @@ describe('the contract values copied for the browser', () => {
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);
+    expect(PRICE_SHEET_VIEWS).toEqual(CONTRACT_PRICE_SHEET_VIEWS);
+    expect(PRICED_SORT_COLUMNS).toEqual(CONTRACT_PRICED_SORT_COLUMNS);
+    expect(DEALER_STANDING_VIEWS).toEqual(CONTRACT_DEALER_STANDING_VIEWS);
     expect(FILE_STATUSES).toEqual(FileStatusSchema.options);
     expect(FILE_PURPOSES).toEqual(FilePurposeSchema.options);
     expect(UPLOAD_CONTENT_TYPES).toEqual(UploadContentTypeSchema.options);

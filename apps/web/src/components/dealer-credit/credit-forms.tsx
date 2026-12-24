@@ -1,0 +1,279 @@
+'use client';
+
+import type { DealerStandingRowDto } from '@shakti/contracts';
+import {
+  Button,
+  DateInput,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  Input,
+  toast,
+  type ReturnFocusTo,
+} from '@shakti/ui';
+import { useTranslations } from 'next-intl';
+import { useState, type SyntheticEvent } from 'react';
+import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
+import { moneyFromTyped } from '../../screens/format';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { formText } from '../screens/form-data';
+import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+
+export type CreditFormKind = 'terms' | 'dues';
+
+/** Whole days a field holds: digits only, or nothing. */
+const DAYS = /^\d{1,4}$/;
+
+/**
+ * The two forms of Dealer credit, loaded when one is opened: the credit limit and days, or what
+ * the dealer owes on one day. An entry replaces none before it, and closing asks before what was
+ * typed is lost.
+ */
+export function CreditFormDialog({
+  kind,
+  dealer,
+  company,
+  returnFocusTo,
+  onClose,
+  onSaved,
+}: {
+  kind: CreditFormKind;
+  dealer: DealerStandingRowDto;
+  /** The company the figures are for, by name. */
+  company: string;
+  returnFocusTo: ReturnFocusTo;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const common = useTranslations('common');
+  const [typed, setTyped] = useState(false);
+  const guard = useLeaveGuard(typed);
+  const close = () => {
+    guard.ask(onClose);
+  };
+  const Form = kind === 'terms' ? TermsForm : DuesForm;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+        <Form
+          dealer={dealer}
+          company={company}
+          onType={() => {
+            setTyped(true);
+          }}
+          onClose={close}
+          onSaved={onSaved}
+        />
+        {guard.question}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+interface FormProps {
+  dealer: DealerStandingRowDto;
+  company: string;
+  onType: () => void;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/** The credit limit and the days to pay; a field left empty is one not agreed. */
+function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
+  const t = useTranslations('dealerCredit.terms');
+  const common = useTranslations('common');
+  const { run, pending, failure } = useCommand(setDealerTerms);
+  const { fieldError, formFailure } = useFieldFailure(failure, ['creditLimit', 'creditDays']);
+  const [problem, setProblem] = useState<'limit' | 'days' | undefined>();
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const limitText = formText(data, 'creditLimit');
+    const daysText = formText(data, 'creditDays');
+    const creditLimit = limitText === '' ? null : moneyFromTyped(limitText);
+    if (creditLimit === undefined) {
+      setProblem('limit');
+      return;
+    }
+    if (daysText !== '' && !DAYS.test(daysText)) {
+      setProblem('days');
+      return;
+    }
+    setProblem(undefined);
+    run(
+      {
+        entityId: dealer.entityId,
+        accountId: dealer.accountId,
+        creditLimit,
+        creditDays: daysText === '' ? null : Number(daysText),
+      },
+      () => {
+        toast.success(t('saved'));
+        onSaved();
+      },
+    );
+  }
+
+  return (
+    <form onSubmit={submit} onChange={onType} className="flex flex-col gap-4" noValidate>
+      <DialogHeader>
+        <DialogTitle>{t('title', { name: dealer.name })}</DialogTitle>
+        <DialogDescription>{t('intro', { company })}</DialogDescription>
+      </DialogHeader>
+      <Field
+        id="dealer-credit-limit"
+        label={t('limit')}
+        helper={t('limitHelper')}
+        error={problem === 'limit' ? t('limitInvalid') : fieldError('creditLimit')}
+      >
+        <Input
+          name="creditLimit"
+          inputMode="decimal"
+          autoComplete="off"
+          maxLength={20}
+          defaultValue={dealer.creditLimit ?? ''}
+        />
+      </Field>
+      <Field
+        id="dealer-credit-days"
+        label={t('days')}
+        helper={t('daysHelper')}
+        error={problem === 'days' ? t('daysInvalid') : fieldError('creditDays')}
+      >
+        <Input
+          name="creditDays"
+          inputMode="numeric"
+          autoComplete="off"
+          maxLength={4}
+          defaultValue={dealer.creditDays === null ? '' : String(dealer.creditDays)}
+        />
+      </Field>
+      <FailureMessage failure={formFailure} />
+      <DialogFooter>
+        <Button variant="secondary" onClick={onClose}>
+          {common('cancel')}
+        </Button>
+        <Button type="submit" pending={pending}>
+          {t('submit')}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** What the dealer owes on one day, and the oldest invoice of it. */
+function DuesForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
+  const t = useTranslations('dealerCredit.outstanding');
+  const common = useTranslations('common');
+  const { run, pending, failure } = useCommand(recordDealerOutstanding);
+  const { fieldError, formFailure } = useFieldFailure(failure, [
+    'outstanding',
+    'oldestUnpaidInvoiceDate',
+    'oldestUnpaidInvoiceNo',
+    'asOf',
+  ]);
+  const [problem, setProblem] = useState<
+    'amount' | 'date' | 'invoiceDate' | 'invoice' | undefined
+  >();
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const outstanding = moneyFromTyped(formText(data, 'outstanding'));
+    const asOf = formText(data, 'asOf');
+    const invoiceDate = formText(data, 'oldestUnpaidInvoiceDate');
+    const invoice = formText(data, 'oldestUnpaidInvoiceNo');
+    const wrong =
+      outstanding === undefined
+        ? 'amount'
+        : asOf === ''
+          ? 'date'
+          : (invoiceDate === '') !== (invoice === '')
+            ? 'invoice'
+            : invoiceDate !== '' && invoiceDate > asOf
+              ? 'invoiceDate'
+              : undefined;
+    setProblem(wrong);
+    if (wrong !== undefined || outstanding === undefined) return;
+    run(
+      {
+        entityId: dealer.entityId,
+        accountId: dealer.accountId,
+        outstanding,
+        asOf,
+        oldestUnpaidInvoiceDate: invoiceDate === '' ? null : invoiceDate,
+        oldestUnpaidInvoiceNo: invoice === '' ? null : invoice,
+      },
+      () => {
+        toast.success(t('saved'));
+        onSaved();
+      },
+    );
+  }
+
+  return (
+    <form onSubmit={submit} onChange={onType} className="flex flex-col gap-4" noValidate>
+      <DialogHeader>
+        <DialogTitle>{t('title', { name: dealer.name })}</DialogTitle>
+        <DialogDescription>{t('intro', { company })}</DialogDescription>
+      </DialogHeader>
+      <Field
+        id="dealer-outstanding-amount"
+        label={t('amount')}
+        error={problem === 'amount' ? t('amountInvalid') : fieldError('outstanding')}
+      >
+        <Input name="outstanding" inputMode="decimal" autoComplete="off" maxLength={20} />
+      </Field>
+      <Field
+        id="dealer-outstanding-as-of"
+        label={t('asOf')}
+        helper={t('asOfHelper')}
+        error={problem === 'date' ? t('asOfInvalid') : fieldError('asOf')}
+      >
+        <DateInput name="asOf" />
+      </Field>
+      <Field
+        id="dealer-outstanding-invoice"
+        label={t('invoice')}
+        helper={t('invoiceHelper')}
+        error={problem === 'invoice' ? t('invoiceMissing') : fieldError('oldestUnpaidInvoiceNo')}
+      >
+        <Input name="oldestUnpaidInvoiceNo" autoComplete="off" maxLength={60} />
+      </Field>
+      <Field
+        id="dealer-outstanding-invoice-date"
+        label={t('invoiceDate')}
+        helper={t('invoiceDateHelper')}
+        error={
+          problem === 'invoiceDate'
+            ? t('invoiceDateInvalid')
+            : fieldError('oldestUnpaidInvoiceDate')
+        }
+      >
+        <DateInput name="oldestUnpaidInvoiceDate" />
+      </Field>
+      <FailureMessage failure={formFailure} />
+      <DialogFooter>
+        <Button variant="secondary" onClick={onClose}>
+          {common('cancel')}
+        </Button>
+        <Button type="submit" pending={pending}>
+          {t('submit')}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

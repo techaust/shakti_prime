@@ -34,7 +34,7 @@ vi.mock('../src/auth/current-principal', () => ({
 
 const { createLead, leadFormOptions, listBoardStageLeads, listBoardLeads } =
   await import('../src/actions/crm');
-const { listPriceLists } = await import('../src/actions/pricing');
+const { readPriceLists } = await import('../src/actions/pricing');
 const catalogue = await import('../src/actions/catalogue');
 
 afterAll(async () => {
@@ -87,7 +87,7 @@ describe('leadFormOptions', () => {
   });
 });
 
-describe('listPriceLists', () => {
+describe('readPriceLists', () => {
   const tier = newId();
   const ownList = newId();
 
@@ -103,14 +103,14 @@ describe('listPriceLists', () => {
   });
 
   it('answers a caller with no session as signed out, and one without pricing.read as refused', async () => {
-    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'unauthorized' });
+    await expect(readPriceLists({})).resolves.toEqual({ ok: false, error: 'unauthorized' });
     request.principal = principalFor('field_engineer', [1]);
-    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(readPriceLists({})).resolves.toEqual({ ok: false, error: 'forbidden' });
   });
 
   it('shows a company its own lists, open, and never another company’s', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    const mine = ok(await listPriceLists());
+    const mine = ok(await readPriceLists({})).lists;
     expect(mine.find((l) => l.id === ownList)).toMatchObject({
       tierCode: `list_actions_${tag}`,
       entityId: 1,
@@ -119,7 +119,7 @@ describe('listPriceLists', () => {
     });
     for (const list of mine) expect(list).not.toHaveProperty('cost');
     request.principal = await createTestPrincipal('tele_caller_cc', [2]);
-    const theirs = ok(await listPriceLists());
+    const theirs = ok(await readPriceLists({})).lists;
     expect(theirs.map((l) => l.id)).not.toContain(ownList);
     expect(theirs.every((l) => l.entityId === null || l.entityId === 2)).toBe(true);
   });
@@ -198,7 +198,7 @@ describe('the catalogue reads', () => {
     request.principal = principalFor('inventory_manager', [1]);
     expect(ok(await catalogue.listItems({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
     expect(ok(await catalogue.listKits({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
-    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(readPriceLists({})).resolves.toEqual({ ok: false, error: 'forbidden' });
     request.principal = principalFor('tele_caller_cc', [1]);
     expect(ok(await catalogue.listItems({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
     expect(ok(await catalogue.listKits({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
