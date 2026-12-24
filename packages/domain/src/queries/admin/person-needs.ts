@@ -104,14 +104,15 @@ async function lastRefusedByLock(
 export function refusedByLockQuery(ctx: AdminContext, userIds: readonly string[], now: Date) {
   const u = schema.users;
   const l = schema.auditLogs;
-  // One look-up a person: an account under attack has many refused tries, of which one is read.
+  const since = new Date(now.getTime() - LOCKOUT_MAX_WAIT_SECONDS * 1000);
+  // One look-up a person, so an account with thousands of refused tries joins as one row.
   const refusal = ctx.tx
     .select({ at: sql<Date>`${l.createdAt}`.mapWith(l.createdAt).as('refused_at') })
     .from(l)
     .where(
       and(
         eq(l.actorPrincipalId, u.id),
-        gt(l.createdAt, new Date(now.getTime() - LOCKOUT_MAX_WAIT_SECONDS * 1000)),
+        gt(l.createdAt, since),
         eq(l.command, 'auth.sign_in'),
         eq(l.outcome, 'denied'),
         // The two details of a refusal by the lock: from one address, and of the whole account.
@@ -131,6 +132,8 @@ export function refusedByLockQuery(ctx: AdminContext, userIds: readonly string[]
         eq(l.command, 'admin.user.lock.clear'),
         eq(l.outcome, 'ok'),
         gte(l.createdAt, refusal.at),
+        // Follows from the line above, and keeps the older months of the trail unread.
+        gt(l.createdAt, since),
       ),
     );
   return ctx.tx

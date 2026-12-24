@@ -4,7 +4,7 @@
 // `pnpm --filter @shakti/domain exec tsx tests/spike/people-explain.ts`. Fills the local database
 // with 600 made-up people in the four companies (named `EXPPL person …`; one in eight invited, one
 // in eight suspended), 40,000 leads over them, and 600,000 rows of the audit trail over 90 days: a
-// third of them sign-ins, 3,000 refused tries within the hour on one account under attack, and one
+// third of them sign-ins and 20,000 about a person, 3,000 refused tries within the hour on one account under attack, and one
 // or two on 40 others, half of whom were let in again. Then prints `EXPLAIN (ANALYZE, BUFFERS)` of
 // each statement as `app_reader`, under the policies, as an Executive of the four companies and of
 // one, with the middle time of 20 runs of each read. What it makes stays, so run it on a database
@@ -117,25 +117,31 @@ async function fill(exec: Principal): Promise<void> {
                  from ${people}`;
       // Everybody in one company, one in five in a second one too.
       await tx`insert into user_entity_roles (id, user_id, entity_id, role_id)
-               select app.uuid_v7(), p.id, 1 + p.n % 4, ${role} from ${people}
+               select app.uuid_v7(), p.id, 1 + p.n % 4, ${role}::uuid from ${people}
                 union all
-               select app.uuid_v7(), p.id, 1 + (p.n + 1) % 4, ${role} from ${people} where p.n % 5 = 0`;
+               select app.uuid_v7(), p.id, 1 + (p.n + 1) % 4, ${role}::uuid from ${people} where p.n % 5 = 0`;
       await tx`insert into accounts (id, type, name, created_by)
-               select app.uuid_v7(), 'farm', 'EXPPL customer ' || g, ${exec.id}
+               select app.uuid_v7(), 'farm', 'EXPPL customer ' || g, ${exec.id}::uuid
                  from generate_series(1, ${LEADS}::int) g`;
-      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id,
-                                          state, created_by)
-               select app.uuid_v7(), 1 + p.n % 4, a.id, ${PIPELINE_SEED[0]?.id ?? ''},
-                      ${stageId(1, 1)}, p.id, case when a.n % 10 = 0 then 'won' else 'open' end,
-                      ${exec.id}
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+               select app.uuid_v7(), a.id, 1 + p.n % 4, p.id, ${exec.id}::uuid
                  from (select id, row_number() over (order by id) as n from accounts
                         where name like 'EXPPL customer %') a
                  join ${people} on p.n = 1 + a.n % ${PEOPLE}::int`;
+      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, owner_id,
+                                          state, created_by)
+               select app.uuid_v7(), a.entity_id, a.account_id, ${PIPELINE_SEED[0]?.id ?? ''}::uuid,
+                      ${stageId(1, 1)}::uuid, a.owner_id,
+                      case when a.n % 10 = 0 then 'won' else 'open' end, ${exec.id}::uuid
+                 from (select ae.*, row_number() over (order by ae.id) as n
+                         from account_entities ae join accounts c on c.id = ae.account_id
+                        where c.name like 'EXPPL customer %') a`;
       await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
                                        aggregate_type, aggregate_id, outcome, input_json, created_at)
                select app.uuid_v7(), case when g % 3 > 0 then 1 + g % 4 end, p.id, 'user',
                       case when g % 3 > 0 then 'crm.activity.log' else 'auth.sign_in' end,
-                      case when g % 3 > 0 then 'activity' end, case when g % 3 > 0 then g::text end,
+                      case when g % 30 = 1 then 'user' when g % 3 > 0 then 'activity' end,
+                      case when g % 30 = 1 then p.id::text when g % 3 > 0 then g::text end,
                       'ok', case when g % 3 = 0 then '{"detail": "complete"}'::jsonb end,
                       now() - g * interval '90 days' / ${AUDIT_ROWS}::int
                  from generate_series(1, ${AUDIT_ROWS}::int) g
@@ -143,7 +149,7 @@ async function fill(exec: Principal): Promise<void> {
       const refused = tx`insert into audit_logs (id, actor_principal_id, actor_kind, command, outcome,
                                                  error_code, input_json, created_at)`;
       await tx`${refused}
-               select app.uuid_v7(), ${ids[2] ?? ''}, 'user', 'auth.sign_in', 'denied',
+               select app.uuid_v7(), ${ids[2] ?? ''}::uuid, 'user', 'auth.sign_in', 'denied',
                       'ACCOUNT_LOCKED', '{"detail": "account_capped"}'::jsonb,
                       now() - g * interval '55 minutes' / ${ATTACKED}::int
                  from generate_series(1, ${ATTACKED}::int) g`;
@@ -153,7 +159,7 @@ async function fill(exec: Principal): Promise<void> {
                  from ${people}, generate_series(1, 2) g where p.n % 15 = 0`;
       await tx`insert into audit_logs (id, actor_principal_id, actor_kind, command, aggregate_type,
                                        aggregate_id, outcome, created_at)
-               select app.uuid_v7(), ${exec.id}, 'user', 'admin.user.lock.clear', 'user', p.id::text,
+               select app.uuid_v7(), ${exec.id}::uuid, 'user', 'admin.user.lock.clear', 'user', p.id::text,
                       'ok', now() - interval '20 minutes'
                  from ${people} where p.n % 30 = 0`;
     }),
@@ -218,8 +224,8 @@ async function main(): Promise<void> {
       });
     }
     await time(`one person, ${who}`, principal, async (ctx) => {
-      const one = await readUser(ctx, { userId: left[0] ?? '' });
-      return JSON.stringify(one.openLeads);
+      const one = await readUser(ctx, { userId: left.at(-1) ?? '' });
+      return `needs ${JSON.stringify(one.needs)}`;
     });
   }
 }

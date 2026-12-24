@@ -244,8 +244,8 @@ export async function countUsers(
 /**
  * One person's own page (`admin.users.write` at group scope): the person, what they need and their
  * open leads. A person with no role in the request's companies is not found, as one who does not
- * exist; one who works in further companies is answered, with `canChangeAccess` false and none of
- * the rest told, since the commands of the page refuse them (`assertUserInScope()`).
+ * exist; one who also works in a company outside the request is answered with the roles in it and
+ * `canChangeAccess` false, by the rule the page's commands refuse them by (`assertUserInScope()`).
  */
 export async function readUser(
   ctx: AdminContext,
