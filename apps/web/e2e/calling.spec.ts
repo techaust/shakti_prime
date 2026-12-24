@@ -114,6 +114,7 @@ test.describe('calling as a tele-caller', () => {
     await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
 
     await findLead(page, unanswered);
+    await expect(page.getByText(`Ask for ${unanswered}.`)).toBeVisible();
     // The script card names the lead's business line and the customer's call language, with no
     // script until the sales head gives one.
     await expect(

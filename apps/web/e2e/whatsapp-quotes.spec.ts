@@ -153,6 +153,8 @@ test.describe('as an Executive, a quote sent on WhatsApp', () => {
     const whatsapp = dialog.getByRole('radio', { name: "On WhatsApp, from the company's number" });
     await expect(whatsapp).toBeEnabled({ timeout: 30_000 });
     await expect(dialog.getByText(/gets the quote document with an Accept button/)).toBeVisible();
+    // Whose chat it is: the lead's own person, so nobody else is said to have asked.
+    await expect(dialog.getByText(/It goes to .+, phone ending \d{4}\. The customer gets/)).toBeVisible();
     await whatsapp.check();
     await expectNoAxeViolations(page);
     // The dialog alone: the page behind it shows the new quote's number, which depends on how many
