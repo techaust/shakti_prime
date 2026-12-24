@@ -227,7 +227,7 @@ Run in the cloud worktree, through the lock, on a480d7b11 unless a line says oth
 | `two-tabs` with the listener off | 8 journeys fail as they should: no question, no move. A ninth failed on the daily cap for feedback, which the runs had used up |
 | "Waits until the person has stopped typing", with the wait and the first moment off | fails as it should: a letter and a space of the name are lost |
 | 14 specs in the Linux image with their pictures, by the coordinator, on 66b1db980 | light 134 passed, 10 skipped; dark 133 passed, 1 failed, 10 skipped; phone 136 passed, 1 failed, 7 skipped. Both failures are `shadow-pack.spec.ts:34`, below |
-| `shadow-pack` and `public`, dark, on the mend, without comparing pictures | passed |
+| `shadow-pack` and `public`, dark, light and phone, on the mend, without comparing pictures | passed |
 
 What the browser found, mended since: the question took a key meant for the form; an item looked for in a form did not count as work; the reading place was lost while a list was still coming; the seed gave everybody a chosen contrast; the feedback journeys shared one person's daily cap with `help.spec.ts` and are now the Executive's.
 
