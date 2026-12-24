@@ -431,8 +431,8 @@ test.describe('as the General Manager, privacy cases', () => {
 
     // An erasure in hand: what it asks about is the Executive's alone to see and to choose.
     const { readPerson, readNote } = PRIVACY_JOURNEY;
-    await page.goto(`${REGISTER}&view=all`);
-    // The link in the row names the case, not the person.
+    // Among the open cases it comes first, as the oldest; the link in its row names the case.
+    await page.goto(REGISTER);
     await rowOf(grid, readPerson).first().getByRole('link').first().click();
     await expect(page.getByRole('heading', { name: 'Erasing their records' })).toBeVisible();
     await expect(
