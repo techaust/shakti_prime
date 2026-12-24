@@ -1673,6 +1673,7 @@ const FIELD_KINDS = [
   ['waitingRecords', 'number'],
   ['itemKind', 'privacyItemKind'],
   ['itemChoice', 'privacyItemChoice'],
+  ['itemCount', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],

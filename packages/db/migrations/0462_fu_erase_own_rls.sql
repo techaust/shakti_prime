@@ -952,8 +952,11 @@ create or replace function app.privacy_customer_audit(p_customers uuid[], p_sinc
     union
     select x.id, x.created_at from ids, public.audit_logs x
      where x.input_json ? 'existingAccountId' and x.input_json ->> 'existingAccountId' = any (ids.customers))
-  select l.* from found f join public.audit_logs l on l.id = f.id and l.created_at = f.created_at
-   where p_since is null or l.created_at >= p_since
+  -- Row by row, by its key: joined as sets, the planner reads the whole of audit_logs for a few.
+  select l.* from found f
+    cross join lateral (select y.* from public.audit_logs y
+                         where y.id = f.id and y.created_at = f.created_at limit 1) l
+   where p_since is null or f.created_at >= p_since
 $$;
 --> statement-breakpoint
 revoke execute on function app.privacy_customer_audit(uuid[], timestamptz)

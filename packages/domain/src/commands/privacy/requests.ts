@@ -464,7 +464,7 @@ const ERASED_FILES_PER_EVENT = 200;
 
 /** Whether the erasure went by what its last question showed, whatever the order it was read in. */
 function sameSeen(shown: PrivacySeen | null, done: PrivacySeen): boolean {
-  if (shown === null || shown.version !== done.version) return false;
+  if (shown?.version !== done.version) return false;
   const words = (s: PrivacySeen) =>
     s.choices.map((c) => `${c.kind}:${c.recordId}:${c.choice}`).sort();
   return words(shown).join(' ') === words(done).join(' ');
