@@ -513,7 +513,8 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
 
 /**
  * The notices of the people who left the company and can still sign in, for each Executive there
- * not told yet (`app.notice_left_sign_ins()`): of one staff record, or of all of them.
+ * not told yet (`app.notice_left_sign_ins()`): of one staff record, everybody at once, or of all
+ * of them, at most a scan's batch.
  */
 async function leftSignInDrafts(
   ctx: CommandContext,
@@ -523,7 +524,8 @@ async function leftSignInDrafts(
   const rows = (await ctx.tx.execute(
     sql`select recipient_id, employee_id, dedupe_key
           from app.notice_left_sign_ins(${entityId}::smallint, ${leftSignInsDay(ctx.now)}::date,
-                                        ${employeeId}::uuid, ${NOTICE_SCAN_LIMIT})`,
+                                        ${employeeId}::uuid,
+                                        ${employeeId === null ? NOTICE_SCAN_LIMIT : null}::integer)`,
   )) as unknown as { recipient_id: string; employee_id: string; dedupe_key: string }[];
   return rows.map((r) => ({
     userId: r.recipient_id,

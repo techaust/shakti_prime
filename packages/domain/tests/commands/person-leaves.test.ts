@@ -592,6 +592,17 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(met.refused).toBeUndefined();
     expect(met.other?.closedUserIds).not.toContain(p.id);
     expect(await statusOf(p.id)).toBe('offboarded');
+
+    // A change of anybody else's sign-in or role is waited for too, so the Executives are counted
+    // only once it is done.
+    const q = await staff();
+    await leaves(q.employeeId, day(-1));
+    const another = await staff();
+    const second = await meets(await heldCommand(exec, suspendUser, { userId: another.id }), () =>
+      close(),
+    );
+    expect(second.waited).toBe(true);
+    expect(second.other?.closedUserIds).toContain(q.id);
   });
 
   it('leaves whoever another company has, or whose other company says nothing, and has the Executives told', async () => {
