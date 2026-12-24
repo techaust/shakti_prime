@@ -1,4 +1,4 @@
-# Purchase orders and vendors
+# Procurement
 
 What the group buys: the orders to the vendors, the goods that come in, and whom to call at each vendor.
 

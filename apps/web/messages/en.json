@@ -5700,6 +5700,16 @@
         "title": "Choose All companies to change this import",
         "detail": "This list is shared by every company, so it changes only with all of them chosen at the top of the page."
       }
+    },
+    "state": {
+      "uploaded": "Columns to match",
+      "mapped": "Rows to check",
+      "previewed": "Ready to add",
+      "committing": "Adding",
+      "committed": "Added",
+      "rolled_back": "Undone",
+      "failed": "Stopped",
+      "discarded": "Thrown away"
     }
   },
   "customers": {

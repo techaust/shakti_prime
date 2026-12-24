@@ -210,7 +210,7 @@ export function ReceiveScreen({ data }: { data: ReceiveGoodsDto }) {
       }
       cancel={
         <Button asChild variant="secondary">
-          <Link href={purchaseHref(order.id)}>{common('cancel')}</Link>
+          <Link href={purchaseHref(order.id)}>{common('notNow')}</Link>
         </Button>
       }
     >

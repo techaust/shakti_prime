@@ -150,9 +150,9 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(change).toBeFocused();
     await expect(takeOff).toHaveCount(1);
 
-    // Leaving asks too, by Cancel, by any link of the app and by Back.
+    // Leaving asks too, by Not now, by any link of the app and by Back.
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
-    await page.getByRole('link', { name: 'Cancel' }).filter({ visible: true }).click();
+    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toHaveCount(0);
     await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
@@ -166,7 +166,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByRole('combobox', { name: 'Vendor' })).toBeFocused();
     await chooseVendor(page, PURCHASE_ORDER_JOURNEY.emailVendor);
 
-    await page.getByRole('link', { name: 'Cancel' }).filter({ visible: true }).click();
+    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
     await leave.getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/procurement\/orders$/);
   });
@@ -258,7 +258,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByText('All 2 are scanned.')).toBeVisible();
     await page.getByLabel('Number on the vendor’s invoice').fill('MC/2026/0042');
     // Leaving what was counted asks first.
-    await page.getByRole('link', { name: 'Cancel' }).filter({ visible: true }).click();
+    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await button(page, 'Save the receipt').click();

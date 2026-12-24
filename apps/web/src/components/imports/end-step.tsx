@@ -306,7 +306,7 @@ export function StoppedStep({ batchSize, ...props }: EndProps & { batchSize: num
           from: formatCount(range.from),
           to: formatCount(range.to),
         })}
-        detail={t('failed.next')}
+        {...(may === 'yes' ? { detail: t('failed.next') } : {})}
       />
       <Progress job={job} />
       <EndRows {...props} />

@@ -22,8 +22,6 @@ const STILL_IN_ONE_LUMP = [
   'converting/page.tsx',
   'finance/job-costs/[orderId]/page.tsx',
   'hr/incentives/page.tsx',
-  'imports/[entityId]/[jobId]/page.tsx',
-  'imports/page.tsx',
   'inventory/dispatch/[id]/page.tsx',
   'inventory/reports/[report]/page.tsx',
   'inventory/returns/[id]/page.tsx',

@@ -285,7 +285,7 @@ export function OrderForm({
       }
       cancel={
         <Button asChild variant="secondary">
-          <Link href={back.href}>{common('cancel')}</Link>
+          <Link href={back.href}>{common('notNow')}</Link>
         </Button>
       }
     >

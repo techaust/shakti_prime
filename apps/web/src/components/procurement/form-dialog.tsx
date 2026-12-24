@@ -78,7 +78,7 @@ export function FormDialog({
             {children}
             <DialogFooter>
               <Button variant="secondary" onClick={close}>
-                {common('cancel')}
+                {common('notNow')}
               </Button>
               <Button type="submit" pending={pending}>
                 {submitLabel}

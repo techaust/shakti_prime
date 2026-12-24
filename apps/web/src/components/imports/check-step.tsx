@@ -80,7 +80,7 @@ export function WaitingStep({ job, kind, company, may }: StepProps) {
       back={{ href: IMPORTS_PATH, label: t('back') }}
       width="detail"
     >
-      <ImportSteps state={job.state} />
+      <ImportSteps state={job.state === 'mapped' ? 'mapped' : 'uploaded'} />
       <LookOnly may={may} />
       <PrivacyNotes job={job} />
     </Page>
