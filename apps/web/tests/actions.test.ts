@@ -936,7 +936,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
+      const found = ok(await searchPalette({ q: tag })).found;
       expect(found.serials.map((s) => s.id)).toEqual([serial]);
       expect(found.customers).toEqual([]);
       expect(found.quotes).toEqual([]);

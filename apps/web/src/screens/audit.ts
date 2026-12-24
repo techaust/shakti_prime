@@ -1541,6 +1541,7 @@ const FIELD_KINDS = [
   ['toDate', 'date'],
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
+  ['decisionNoteGiven', 'yesNo'],
   ['movementKind', 'leaveMovementKind'],
   // F4 attendance and expense capture (never a position, never a line's amount)
   ['siteKind', 'attendanceSiteKind'],

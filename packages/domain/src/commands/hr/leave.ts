@@ -39,7 +39,13 @@ import {
  */
 
 const REQUEST_AUDIT_FIELDS = ['fromDate', 'toDate', 'leaveDays', 'note', 'state'] as const;
-const DECISION_AUDIT_FIELDS = ['state', 'decisionNote', 'leaveDays'] as const;
+const DECISION_AUDIT_FIELDS = ['state', 'leaveDays', 'decisionNoteGiven'] as const;
+
+/**
+ * What the approver writes about somebody's leave can be about their health. The words stay on the
+ * request, for whoever reads it; the trail, which more people read, says only that a note was given.
+ */
+const withoutDecisionNote = ({ id }: { id: string }) => ({ id });
 
 function auditedRequest(row: LeaveRequestRow) {
   return {
@@ -252,8 +258,12 @@ async function decide(
     aggregateType: 'leave_request',
     aggregateId: row.id,
     entityId: row.entityId,
-    before: { state: locked.row.state, decisionNote: null, leaveDays: Number(locked.row.days) },
-    after: { state: row.state, decisionNote: row.decisionNote, leaveDays: Number(row.days) },
+    before: { state: locked.row.state, leaveDays: Number(locked.row.days) },
+    after: {
+      state: row.state,
+      leaveDays: Number(row.days),
+      ...(row.decisionNote === null ? {} : { decisionNoteGiven: true }),
+    },
   });
   return row;
 }
@@ -271,6 +281,7 @@ export const approveLeave = defineCommand({
   input: DecideLeaveInput,
   output: LeaveRequestDto,
   auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind'],
+  auditInput: withoutDecisionNote,
   constraintReasons: { leave_balances_use_unique: 'leave_request_decided' },
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
@@ -326,6 +337,7 @@ export const rejectLeave = defineCommand({
   input: DecideLeaveInput,
   output: LeaveRequestDto,
   auditFields: DECISION_AUDIT_FIELDS,
+  auditInput: withoutDecisionNote,
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
     return toLeaveRequestDto(await decide(ctx, locked, 'reject', input.note));
@@ -340,7 +352,7 @@ export const cancelLeave = defineCommand({
   peopleOnly: true,
   input: CancelLeaveInput,
   output: LeaveRequestDto,
-  auditFields: DECISION_AUDIT_FIELDS,
+  auditFields: ['state', 'leaveDays'],
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
     return toLeaveRequestDto(await decide(ctx, locked, 'cancel', null));

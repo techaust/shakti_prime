@@ -115,4 +115,15 @@ describe('signInAttemptsMail', () => {
     expect(mail.text).toContain(`choose "${en.shell.changePassword}"`);
     expect(mail.text).not.toContain('home screen');
   });
+
+  it('says that a sign-in may have to wait, to whoever made the tries and to whoever did not', () => {
+    const mail = signInAttemptsMail(
+      { email: 'meena@shakti.test', name: 'Meena' },
+      new Date('2026-11-29T21:40:00Z'),
+    );
+    const parts = mail.text.split('\n\n');
+    const wait = 'you may have to wait up to an hour before you can sign in';
+    expect(parts.find((p) => p.includes('If it was you'))?.toLowerCase()).toContain(wait);
+    expect(parts.find((p) => p.startsWith("If it wasn't"))).toContain(wait);
+  });
 });

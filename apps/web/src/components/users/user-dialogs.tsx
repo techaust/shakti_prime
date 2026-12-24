@@ -190,8 +190,8 @@ export function RolesForm({
     roleChoicesOf(user.entityRoles, companies),
   );
   const [needsRole, setNeedsRole] = useState(false);
-  const { load } = useQuery<OpenLeadsDto[]>();
-  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
+  const { load } = useQuery<OpenLeadsDto[] | null>();
+  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | null | undefined>();
   useEffect(() => {
     load(() => countOpenLeads({ userId: user.id }), setOpenLeads);
   }, [load, user.id]);
