@@ -187,7 +187,7 @@ Every finding of review 2, with what was done and the test that holds it. "Seen 
 - The dialogs are fetched once the page is there, so the first press with no signal opens the question; one that could not be fetched says so and leaves the page.
 - *Their name and GSTIN on 1 customer, which stays for its other people*, no longer *1 customer record*.
 - The letter cut to length ends *We also keep other records*, without a reason that may not be so.
-- The rules of the screen that nothing held have a case each, seen to fail: the list read again when a colleague chose, the box that must be ticked, a list that could not be read (`pages.test.tsx`, new), the notice that something waits, the first record *they* may choose and one beyond the twentieth, the words when nothing was asked. Eighteen faults were put into the screens, one at a time, and each failed a case.
+- The rules of the screen that nothing held have a case each, seen to fail: the list read again when a colleague chose, the box that must be ticked, a list that could not be read (`pages.test.tsx`, new), the notice that something waits, the first record *they* may choose and one beyond the twentieth, the words when nothing was asked. Seventeen faults were put into the screens, one at a time, and each failed a case.
 - **Not done:** a case for a person we hold nothing on. It needs a subject of a new kind in the table, the contract and the finder, so it is a slice of its own (question 1).
 
 **Found beside the findings**
