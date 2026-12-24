@@ -412,13 +412,69 @@ GitHub's run on `f4764f414` has started: every suite and journey has an empty da
 ## Review
 
 ### 24-12-2026, seat 17
-Opus 5.6 at high. **Draft**, on the built app and a database of its own; speed, suites and journeys still run.
+Opus 5.6 at high, on `832dac995` (code as of `11ce940f1`), with the production build of this worktree. **Verdict: not yet. No critical finding, 3 high, 5 medium, 11 low.** No row, rate, cost or button was seen by a role that must not have it. Paths are under `apps/web/src` unless they say otherwise.
 
-Confirmed so far
-- A person with different roles in two companies: the list behind a line shows more than the line (3 late projects, the list 6; 2 leads without an owner, 3; past due 15 customers, 18).
-- One price list of the whole group is told as "4 new price lists" to an Executive of four companies.
-- The team lead's "late calls" leave out a Lead Converter's late callbacks and first calls, beside a day line that shows them red.
-- "31 open leads", and "Open the board" opens a board that says 0 leads at each stage.
-- With the text at twice its size on a computer, the list of what waits shrinks to a strip one word wide.
-- "Meera Sharma has it", told to Meera Sharma of her own callback.
-- The team lead's main button opens the queue with one late first call before the one with three late calls.
+| # | Severity | Where | What is wrong, and how it shows | Fix | State |
+|---|---|---|---|---|---|
+| H1 | high | `components/home/targets.tsx:66`; `app/(bos)/home/page.tsx:207`, `:217` | A caller sees only a target of the day, a converter only one of the month. With a target for the week or month alone, the caller's Home says "No target is set for you yet. An Executive, the General Manager or your team lead sets it.", which is untrue; the converter's says the same when only a day's is set. TEL-06 of the PRD asks for progress "against each target", and the old Home showed all three periods. The loss is not named in the report | Show every period that has a target, the role's own first; say "none" only when no period has one | confirmed in the browser |
+| H2 | high | `components/home/list.tsx:22`; `tests/home-day.test.ts:158` | A line counts the companies whose role names its kind; its list asks every company of any day role. An Executive of one company who is General Manager of another saw "3 projects are late" open 6, "2 leads have no owner" open 3, "Not in yet 3" open 4, "From 15 customers" open 18. The extra rows are ones the person may read, so nothing leaks, but the brief's own check names this case. The test cannot see it: it walks `line.asked`, not the companies the page asks | Ask only the companies whose section names the kind (and, for the figures' lists, the section the figure stands in); make the test go through the page's own choice of companies | confirmed in the browser |
+| H3 | high | `components/home/day.tsx`; `HOME_TEAM_LANES_MAX`, `HOME_LANE_MARKS_MAX` in `packages/contracts/src/dto/home-day.ts:13` | Up to 12 lanes of 12 marks a company stand above the team lead's "Needs you". At the brief's volume, one company with 8 callers on the line: it starts at 1,871 px on the computer and 7,561 px on a phone, about nine screens down; with four companies at 6,281 and 24,121 px, and the page is 1.6 MB. The title and the main button stay in sight; what else to do does not | A few marks a person on a team's line (late first, then the next), then "and n more" to the queue; fewer still on a phone | confirmed in the browser |
+| M1 | medium | `screens/home-waiting.ts:288`; `packages/domain/src/queries/home/orders.ts:172` | A price list of the whole group answers in each company and is added up: one list reads "4 new price lists are not complete, Retail price and 3 more" for an Executive of four companies, and its list shows it four times. The early check says the page shows it once by its id | Count and list a record once by its id | confirmed |
+| M2 | medium | `components/home/waits.tsx:135`, `:375` | A team lead's late calls come from the calling queue, which leaves out qualified leads. A Lead Converter of the team has a late callback, red on the day line, while the table says 0 late, "Needs you" does not name them and the title leaves it out. With a first-call limit set, two leads of theirs without a first call were told to the General Manager and not to their own lead | Count late callbacks and first calls of everyone in the team, by the reads that already exist (`homeTeamCallbacks`, `homeLateFirstCalls`) | confirmed |
+| M3 | medium | `components/home/manager.tsx:77` | "31 open leads", then "Open the board" opens a board with "0 leads" at each stage, because the board starts on one business line and company (194 and 0 with four companies). Of the figures marked *not exact*, this one misleads | Link to `/leads`, or to the board of a line and company that has leads | confirmed |
+| M4 | medium | `app/(bos)/home/page.tsx:118` | With the browser's text at twice its size on a 1,280 px screen, the side column keeps 20rem and what waits shrinks to a strip one word wide; the General Manager's page grows to 28,080 px. Page zoom at 200 % is right | Go to one column by the room there is (a container query in rem), not by a px width | confirmed with the browser's own setting |
+| M5 | medium | `app/(bos)/home/page.tsx`, `checkLinks`; `components/home/briefing-card.tsx` | "This morning" repeats the lines above it word for word, with links, though its comment says such a check has none. "2 quotes run out within a day" opens all 6 quotes, and the e-way bill check opens the goods to pick: finding F4 of the audit, still there and not among the figures marked *not exact* | Leave out a check whose line stands above; no link where the page cannot show those records | confirmed (the e-way bill link by reading) |
+| L1 | low | `components/home/waiting.tsx:79` | A person's own late callback says "Meera Sharma has it." to Meera Sharma | One line: leave the name out for the reader's own | confirmed |
+| L2 | low | `screens/home-day.ts:248` | The team lead's main button opens the caller with most late *first* calls: one with 1 came before one with 3 late calls. The brief and the function's own user say "the most late calls" | One line: sort by `late + due` first | confirmed |
+| L3 | low | `screens/home-waiting.ts:285` | The brief's order is late first, then oldest first; the code keeps the table's order, so goods 9 days late stand above a project 529 days late. Not named as a difference | Sort by `at`, or name it | confirmed |
+| L4 | low | `components/home/reads.ts:19` | The converter's title counts the steps of the 200 leads a company's board holds and drops `truncated`: "290 next steps" of 2,046 open leads, beside a Converting that says it shows 200 | Say "more than" when cut | confirmed at volume |
+| L5 | low | `packages/domain/src/queries/home/goods.ts:154` | Goods packed at 10:10 without an e-way bill number are a red "Late" on the day line and an ordinary line below | One word for both, such as "Cannot leave" | confirmed |
+| L6 | low | `components/home/briefing-card.tsx`, `manager.tsx:139`, `lead.tsx`, `executive.tsx` | On a phone these links are 19 to 22 px high, and "Not in yet 3" is 9 px wide; the design asks for 44 px | Padding, or the whole row as the link | confirmed |
+| L7 | low | `components/home/waits.tsx` | "Past its limit 2" counts lines, not things: it stands over one purchase order and three projects | Count the things, or leave it out | confirmed |
+| L8 | low | `components/home/list.tsx` | `/home?list=` of a kind the person may not read says it could not be loaded and offers "Try again", which never helps | Say it is not for them, or open Home | confirmed |
+| L9 | low | `components/home/waits.tsx`, `Quiet` | At 400 px with the text doubled, "See the 1 quote with no answer" pushes the page 93 px sideways | Let that button wrap | confirmed |
+| L10 | low | `components/home/executive.tsx`, `manager.tsx` | On the first day of all the Executive gets a chart of two flat lines from ₹0 to ₹1, the General Manager "First calls in time 0 of 0", and both read twice that nothing waits | Leave out a chart and a share of nothing | confirmed |
+| L11 | low | `docs/03-roadmap-appendix/phase1.md:469` | The Built record still tells the old Home (three periods, a ranked leaderboard, sections above the shortcuts) | Change it with H1 | confirmed |
+
+**Figures against their lists, by a script of my own** (every link of the page followed, the rows counted; the sums worked out again in plain SQL). For one company, and for four with one role: every line of what waits, past due by age, late projects, people not in, held orders, claims, leave, the calls to make and each caller's queue agree, except M1, M3 and M5. Orders of this month and last, the week, open leads by stage and past due agree with the SQL. "Open orders" and "Open reports" are links of the section and promise no number, so they do not mislead; "People today" has no such link when several companies are viewed. Calling and Converting do not follow the journeys' clock, so I compared those at the real time.
+
+**Sound**
+- *Rights:* 20 kinds of list as each of the five roles; the six other roles get their old Home whatever the address says. The General Manager sees no amount of a purchase order and no "Decide" on credit; no cost or margin. An unknown kind, a company not theirs and a broken cursor are harmless.
+- *The other six roles:* the same page as before, menu cards included; nothing broken.
+- *A part that does not answer:* with the purchase orders locked, the rest of the page stood within 0.7 s and the list alone said it could not be loaded, by 13 s. One unreadable kind still takes the whole list, as the builder says.
+- *First day and quiet day:* true sentences and a next step, but for L10.
+- *Looks:* no page slides at 400 or 320 px or at 200 % zoom; light, dark and forced colours are right, but for the main button's edge the builder names. Axe finds no WCAG A or AA fault on 9 pages in three forms (one best-practice note, a landmark of the shell). By keyboard the order is the page's, nothing focused is covered, every stop shows its ring.
+
+**Speed at the spike's volume** (200,000 leads, 376,000 calls, 32,000 orders over the four companies; the whole page over HTTP from the production build, 25 runs each, holding the heavy lock; another builder's database was up and idle)
+
+| Reader | Companies | Whole page p50 | p90 |
+|---|---|---|---|
+| Cold caller; Lead Converter; team lead | 4 | 111; 151; 151 ms | 122; 162; 171 ms |
+| General Manager | 1; 4 | 119; 304 ms | 127; 326 ms |
+| Executive | 1; 4 | 103; 247 ms | 117; 261 ms |
+| Executive, tab Figures (8 runs) | 4 | 469 ms | 472 ms |
+
+The one-company readers sit in a company with the same volume, but own few of its rows. The first byte comes in 22 to 28 ms, and a list of Home takes 54 to 88 ms. An Executive of four companies costs 34 transactions a page, the shell's included. With 24 people at once the p50 was 2.6 to 2.9 s and with 48 it was 4.3 to 4.5 s, nothing failing; another builder's security suite ran at that moment, so this is a note, not a finding.
+
+**Checks run here**
+
+| Check | Result |
+|---|---|
+| `pnpm build`; `js-budget`; `copy-lint` | passed; `/home` 183.3 of 185 kB; clean |
+| `pnpm test:security`, whole, on a new database | passed: db 121, domain 211, web 81 files. `several-company-reads`, red in GitHub's run 51548976912, is green since `3df7f8b09` |
+| Journeys `home`, `inventory-home`, `targets`, `teams`, `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`, `reports`, pictures not compared | 93 of 93 in each of desktop-light, desktop-dark and phone, the 26 of the sign-in set-up included; no retry |
+
+**The checklist, my own scores**
+
+| | Caller | Converter | Team lead | GM | Executive | List | Quiet | Part failed |
+|---|---|---|---|---|---|---|---|---|
+| 1 tokens, 2 layout, 3 actions | yes | yes | yes | yes | yes | yes | yes | yes |
+| 4 to 6 | no: H1, L1 | no: H1 | no: H3, M2 | no: M3, M4 | no: M1, M4 | no: H2 | yes, but L9 | yes |
+| 7 weight | yes | yes | yes | yes | yes | yes | yes | yes |
+| 8 journey; pictures | yes; Linux pictures to make | same | same | same | same | same | same | same |
+| 9 differences named | no: H1 | no: H1 | no: M2 | no: L3 | no: M5 | yes | yes | yes |
+| 10 critique | 8 | 8 | 6 | 8 | 8 | 7 | 9 | 9 |
+
+Beside the drawing, also not named by the builder: late callbacks are one line ("3 callbacks are late") where the drawing names the next customer to call. After H1 to H3 and the medium ones I would give the five homes 9, the team lead 8 until the kit has the callers' short form.
+
+**Not checked:** Lighthouse; a real screen reader (names and roles only, by axe and by reading); the Linux pictures; the whole-repository lint, typecheck and unit tests, which I did not run again; query plans, taken from the builder's report, since the pages' times gave no cause to doubt them. Roles for four companies, mixed roles, the first day, a first-call limit, the group's price list and the weekly targets were set by hand in copies of the database, all dropped since.
