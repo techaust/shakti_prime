@@ -50,7 +50,7 @@ beforeEach(() => {
     isActive: false,
     isStocked: true,
     specs: {},
-    isDcr: null,
+    isDcr: false,
     almmRef: null,
     updatedAt: '2026-12-24T05:30:00.000Z',
     warrantyMonths: null,
