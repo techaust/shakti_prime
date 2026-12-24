@@ -1314,16 +1314,19 @@ export const DOCUMENT_COLLECTION_JOURNEY = {
   entityId: 1,
   projects: {
     'desktop-light': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0104',
       projectNo: 'JWD/PRJ/2026-27/0001',
       customer: 'Journey WhatsApp papers, light',
       phone: '+919876540061',
     },
     'desktop-dark': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0114',
       projectNo: 'JWD/PRJ/2026-27/0002',
       customer: 'Journey WhatsApp papers, dark',
       phone: '+919876540062',
     },
     phone: {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0124',
       projectNo: 'JWD/PRJ/2026-27/0003',
       customer: 'Journey WhatsApp papers, phone',
       phone: '+919876540063',
