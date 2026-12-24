@@ -3927,6 +3927,7 @@
       "reason": "Reason given",
       "revokedAt": "Signed out at",
       "emptyAskedAt": "Asked to empty at",
+      "lostDeviceId": "Lost phone",
       "changesWaiting": "Changes waiting on the phone",
       "photosWaiting": "Photos waiting on the phone",
       "waitingReportedAt": "The phone said so at",

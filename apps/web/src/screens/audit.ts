@@ -1055,6 +1055,7 @@ const FIELD_KINDS = [
   ['waitingReportedAt', 'time'],
   ['changesNotSent', 'number'],
   ['photosNotSent', 'number'],
+  ['lostDeviceId', 'recorded'],
   ['existingAccount', 'yesNo'],
   ['consent', 'recorded'],
   ['attached', 'yesNo'],
