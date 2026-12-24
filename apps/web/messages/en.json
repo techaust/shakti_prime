@@ -8470,7 +8470,7 @@
     },
     "visit_cancel_not_told": {
       "title": "Call a customer about a cancelled visit",
-      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them."
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
     },
     "qc_rejected": {
       "title": "Quality check turned down",

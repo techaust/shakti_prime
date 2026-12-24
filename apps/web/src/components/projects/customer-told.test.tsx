@@ -125,6 +125,49 @@ describe('Cancel visit on the board', () => {
     expect(document.querySelector('[role="status"]')?.textContent).toBe(sentence);
   });
 
+  describe('beside the number the customer is called on', () => {
+    const PHONE = '+91 90000 00077';
+    const once = `${PHONE} (asked not to be called; you may call once, about this visit only)`;
+    const never = `${PHONE} (asked not to be called)`;
+    const reached = (mayCall: boolean) =>
+      actions.visitContact.mockResolvedValue({
+        ok: true,
+        data: { phone: { e164: '+919000000077', mayCall } },
+      });
+
+    it('says that the call is about this visit only, for a customer who asked not to be called', async () => {
+      reached(false);
+      await ask();
+      await settled();
+      expect(text()).toContain(never);
+      await check.answer(0, { ok: true, data: { answer: 'opted_out' } });
+      expect(text()).toContain(once);
+      expect(document.querySelector('a[href^="tel:"]')).toBeNull();
+      // Leaving the question leaves the exception too.
+      await click(button('Back'));
+      expect(text()).toContain(never);
+    });
+
+    it('says nothing of it when WhatsApp tells them, or could not be asked', async () => {
+      reached(false);
+      await ask();
+      await check.answer(0, { ok: true, data: { answer: 'queued' } });
+      expect(text()).toContain(never);
+      await unmount();
+      await ask();
+      await check.answer(1, { ok: false, error: 'internal' });
+      expect(text()).toContain(never);
+    });
+
+    it('says nothing of it for a customer who may be called', async () => {
+      reached(true);
+      await ask();
+      await check.answer(0, { ok: true, data: { answer: 'opted_out' } });
+      expect(document.querySelector('a[href="tel:+919000000077"]')?.textContent).toBe(PHONE);
+      expect(text()).not.toContain('about this visit only');
+    });
+  });
+
   it('is answered while the customer is being read', async () => {
     await ask();
     await answerWith('The customer is away', 'Cancel visit');

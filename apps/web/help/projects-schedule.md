@@ -17,4 +17,5 @@ Book, move and confirm engineers' visits to project sites, and see who is away.
 - Cancel a booked visit still to come and its customer is told on WhatsApp. The question says so before you cancel, or asks you to call them when they can't be told.
 - The message names the time the customer was last told. If you moved the visit and they had not heard of the new time yet, it is not mentioned.
 - If the message does not reach the customer, or the time they were told has passed, you get a notification to call them.
+- A customer who asked not to be called may still be called about their own cancelled visit: once, and about that visit only.
 - The travel time between sites is counted when visits are suggested.
