@@ -88,7 +88,7 @@ export default async function WarrantyPage({
         ? {
             primary: (
               <Button asChild>
-                <Link href={withQuery(CLAIM_NEW_PATH, { company }) as Route}>
+                <Link href={withQuery(CLAIM_NEW_PATH, { company })}>
                   <AddIcon aria-hidden />
                   {t('start')}
                 </Link>
@@ -139,7 +139,7 @@ export default async function WarrantyPage({
             message={t('empty.noMatchNote')}
             action={
               <Button asChild variant="secondary">
-                <Link href={withQuery(CLAIMS_PATH, { company, view: ask.view }) as Route}>
+                <Link href={withQuery(CLAIMS_PATH, { company, view: ask.view })}>
                   {t('empty.showAll')}
                 </Link>
               </Button>

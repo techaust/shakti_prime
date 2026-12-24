@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { RETURN_STATES } from './contract-values';
 import {
   formerLeftovers,
   formerReturns,
   lineQty,
-  RETURN_STATE_TONE,
   returnActions,
   returnsAsk,
   sourceLines,
@@ -51,10 +49,6 @@ describe('returnActions', () => {
 });
 
 describe('the returns screens’ helpers', () => {
-  it('has a tone for every state', () => {
-    expect(Object.keys(RETURN_STATE_TONE).sort()).toEqual([...RETURN_STATES].sort());
-  });
-
   it('works out what is left to decide on a line', () => {
     expect(
       undecided({

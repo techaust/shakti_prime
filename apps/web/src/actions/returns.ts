@@ -12,11 +12,9 @@ import {
   UnholdSurplusInput,
   UpdateReturnInput,
   type ReturnChangedDto,
-  type ReturnListDto,
   type ReturnSheetDto,
   type ReturnSourceDto,
   type SurplusChangedDto,
-  type SurplusListDto,
   type SurplusSuggestionsDto,
 } from '@shakti/contracts';
 import {
@@ -25,9 +23,6 @@ import {
   disposeReturn as disposeReturnCommand,
   executeCommand,
   executeQuery,
-  findDeliveredDispatch as findDeliveredDispatchQuery,
-  listReturns as listReturnsQuery,
-  listSurplus as listSurplusQuery,
   listSurplusSuggestions as listSuggestionsQuery,
   logSurplus as logSurplusCommand,
   readReturnSheet as readReturnSheetQuery,
@@ -138,17 +133,6 @@ export async function scrapSurplus(
   return run('scrapSurplus', ScrapSurplusInput, scrapSurplusCommand, rawInput, idempotencyKey);
 }
 
-/** One company's returns in one section, a page at a time. */
-export async function listReturns(rawInput: unknown): Promise<ActionResult<ReturnListDto>> {
-  return toResult('listReturns', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (c) => listReturnsQuery(c, rawInput), {
-      name: 'listReturns',
-    });
-  });
-}
-
 /** One return's sheet. */
 export async function readReturnSheet(rawInput: unknown): Promise<ActionResult<ReturnSheetDto>> {
   return toResult('readReturnSheet', async () => {
@@ -171,17 +155,6 @@ export async function readReturnSource(rawInput: unknown): Promise<ActionResult<
   });
 }
 
-/** One company's leftover stock, a page at a time. */
-export async function listSurplus(rawInput: unknown): Promise<ActionResult<SurplusListDto>> {
-  return toResult('listSurplus', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (c) => listSurplusQuery(c, rawInput), {
-      name: 'listSurplus',
-    });
-  });
-}
-
 /** The leftover stock of some items, where they are reserved or picked. */
 export async function listSurplusSuggestions(
   rawInput: unknown,
@@ -195,15 +168,3 @@ export async function listSurplusSuggestions(
   });
 }
 
-/** A delivered dispatch of the company by its number. */
-export async function findDeliveredDispatch(
-  rawInput: unknown,
-): Promise<ActionResult<{ dispatchId: string | null }>> {
-  return toResult('findDeliveredDispatch', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (c) => findDeliveredDispatchQuery(c, rawInput), {
-      name: 'findDeliveredDispatch',
-    });
-  });
-}

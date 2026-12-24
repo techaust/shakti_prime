@@ -249,7 +249,7 @@ export async function ReturnFactsAside({
             orderPage === undefined ? (
               order
             ) : (
-              <Link href={orderPage as '/'} className={link}>
+              <Link href={orderPage} className={link}>
                 {order}
               </Link>
             ),

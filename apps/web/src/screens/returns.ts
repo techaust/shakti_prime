@@ -2,20 +2,10 @@
 // (docs/03-roadmap-appendix/phase3.md §9.1). Nothing here computes a value or a cost. Hiding a
 // button is a courtesy: every command checks again, and row security decides the rows.
 
-import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import type { RETURN_STATES } from './contract-values';
 
 export type ReturnStateView = (typeof RETURN_STATES)[number];
-
-/** The badge tone of each return state. */
-export const RETURN_STATE_TONE: Record<ReturnStateView, StatusTone> = {
-  draft: 'neutral',
-  received: 'info',
-  closed: 'success',
-  sent: 'success',
-  cancelled: 'danger',
-};
 
 export const RETURNS_PATH = '/inventory/returns';
 export const RETURN_NEW_PATH = '/inventory/returns/new';

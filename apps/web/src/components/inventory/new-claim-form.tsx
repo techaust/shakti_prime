@@ -155,7 +155,7 @@ export function NewClaimForm({
             });
           }}
         >
-          {common('cancel')}
+          {common('notNow')}
         </Button>
       }
       save={

@@ -1,10 +1,4 @@
-import {
-  hasGrant,
-  type PermissionKey,
-  type Principal,
-  type ReturnSourceRowDto,
-} from '@shakti/contracts';
-import type { UserAccess } from '@shakti/domain';
+import type { ReturnSourceRowDto } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
@@ -35,31 +29,6 @@ import { Page } from '../shell/page';
 /** What is started: goods back from a customer or to a vendor, or leftovers of a job. */
 export type SourcePurpose = 'customer' | 'supplier' | 'leftovers';
 
-/** The right each needs in the company of what it starts from. */
-export const SOURCE_RIGHT = {
-  customer: 'inventory.stock.adjust',
-  supplier: 'procurement.grn.write',
-  leftovers: 'inventory.stock.adjust',
-} as const satisfies Record<SourcePurpose, PermissionKey>;
-
-/** The companies where the person may start it, by id. */
-export function sourceCompanies(
-  purpose: SourcePurpose,
-  principal: Pick<Principal, 'entityIds'>,
-  access: UserAccess,
-): Record<number, string> {
-  return Object.fromEntries(
-    access.entities
-      .filter(
-        (e) =>
-          principal.entityIds.includes(e.entityId) &&
-          hasGrant(e.grants, 'inventory.stock.read', 'entity') &&
-          hasGrant(e.grants, SOURCE_RIGHT[purpose], 'entity'),
-      )
-      .map((e) => [e.entityId, e.entityName]),
-  );
-}
-
 /**
  * Where a return or leftovers start (docs/03-roadmap-appendix/phase3.md §9.1): the last deliveries,
  * or receipts for goods that go back to a vendor, with a search by number or name. One whose goods
@@ -69,22 +38,25 @@ export function sourceCompanies(
 export async function SourceFinder({
   purpose,
   query,
-  principal,
-  access,
+  companies,
+  inAll,
+  both,
 }: {
   purpose: SourcePurpose;
   query: Readonly<Record<string, string | string[] | undefined>>;
-  principal: Principal;
-  access: UserAccess;
+  /** The companies where the person may start it, by id. */
+  companies: Readonly<Record<number, string>>;
+  /** Those are all the companies the person works in now. */
+  inAll: boolean;
+  /** The person starts returns of both kinds, from a customer and to a vendor. */
+  both: boolean;
 }) {
-  const companies = sourceCompanies(purpose, principal, access);
   const ids = Object.keys(companies).map(Number);
   const asked = companyParam(query.company);
   const [first] = ids;
   if (first === undefined || (asked !== undefined && !(asked in companies))) notFound();
   // Over several companies a list takes the right in each of them, so it stands on one company
   // while the person holds the right in some alone.
-  const inAll = principal.entityIds.every((id) => id in companies);
   const entityId = asked ?? (ids.length === 1 || !inAll ? first : undefined);
   const scope = entityId === undefined ? {} : { entityId };
   const company = asked === undefined ? undefined : String(asked);
@@ -94,10 +66,6 @@ export async function SourceFinder({
   const steps = stepsParam(query.show);
   const kind = purpose === 'supplier' ? 'supplier' : 'customer';
   const path = purpose === 'leftovers' ? LEFTOVERS_LOG_PATH : RETURN_NEW_PATH;
-  const both =
-    purpose !== 'leftovers' &&
-    Object.keys(sourceCompanies('customer', principal, access)).length > 0 &&
-    Object.keys(sourceCompanies('supplier', principal, access)).length > 0;
 
   const recent = () =>
     readGrown(steps, ({ limit, ...page }) =>
@@ -300,7 +268,7 @@ export async function SourceClosed({
         message={(await getTranslations('returns.find'))('closedNote')}
         action={
           <Button asChild variant="secondary">
-            <Link href={back.href as Route}>{back.label}</Link>
+            <Link href={back.href}>{back.label}</Link>
           </Button>
         }
       />

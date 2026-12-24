@@ -4,7 +4,6 @@ import type { ReturnSourceDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, Textarea, toast } from '@shakti/ui';
 import { CheckField, ChoiceError } from '@shakti/ui/checkbox';
 import { DoneIcon } from '@shakti/ui/icons';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
@@ -117,7 +116,7 @@ export function SourceForm({
             withQuery(RETURNS_PATH, {
               company: String(source.entityId),
               view: 'leftovers',
-            }) as Route,
+            }),
           );
         },
       );
@@ -270,13 +269,11 @@ export function SourceForm({
           variant="secondary"
           onClick={() => {
             guard.ask(() => {
-              router.push(
-                withQuery(RETURNS_PATH, { view: log ? 'leftovers' : undefined }) as Route,
-              );
+              router.push(withQuery(RETURNS_PATH, { view: log ? 'leftovers' : undefined }));
             });
           }}
         >
-          {common('cancel')}
+          {common('notNow')}
         </Button>
       }
       save={

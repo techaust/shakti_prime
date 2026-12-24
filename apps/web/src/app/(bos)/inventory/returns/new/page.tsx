@@ -4,11 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { ActionResult } from '../../../../../actions/result';
 import { readReturnSource } from '../../../../../actions/returns';
-import {
-  SourceClosed,
-  sourceCompanies,
-  SourceFinder,
-} from '../../../../../components/returns/source-finder';
+import { SourceClosed, SourceFinder } from '../../../../../components/returns/source-finder';
 import { SourceForm } from '../../../../../components/returns/source-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
@@ -18,6 +14,7 @@ import { companyParam } from '../../../../../screens/customers';
 import { withQuery } from '../../../../../screens/grown-list';
 import { firstFailure } from '../../../../../screens/result';
 import { RETURN_NEW_PATH } from '../../../../../screens/returns';
+import { sourceCompanies } from '../companies';
 
 export const dynamic = 'force-dynamic';
 
@@ -48,21 +45,25 @@ export default async function NewReturnPage({
   const purpose = vendor ? 'supplier' : 'customer';
   if (id === undefined) {
     // A person who may start only one of the two is shown that one.
-    const may = (each: 'customer' | 'supplier') =>
-      Object.keys(sourceCompanies(each, principal, access)).length > 0;
+    const customer = sourceCompanies('customer', principal, access.entities);
+    const supplier = sourceCompanies('supplier', principal, access.entities);
+    const customers = Object.keys(customer).length > 0;
+    const shown = vendor || (query.to === undefined && !customers) ? 'supplier' : 'customer';
+    const companies = shown === 'supplier' ? supplier : customer;
     return (
       <SourceFinder
-        purpose={vendor || (query.to === undefined && !may('customer')) ? 'supplier' : 'customer'}
+        purpose={shown}
         query={query}
-        principal={principal}
-        access={access}
+        companies={companies}
+        inAll={principal.entityIds.every((each) => each in companies)}
+        both={customers && Object.keys(supplier).length > 0}
       />
     );
   }
   const entityId = companyParam(query.company);
   if (
     entityId === undefined ||
-    !(entityId in sourceCompanies(purpose, principal, access)) ||
+    !(entityId in sourceCompanies(purpose, principal, access.entities)) ||
     typeof id !== 'string' ||
     !UUID.test(id)
   ) {

@@ -2,11 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { readReturnSource } from '../../../../../actions/returns';
-import {
-  SourceClosed,
-  sourceCompanies,
-  SourceFinder,
-} from '../../../../../components/returns/source-finder';
+import { SourceClosed, SourceFinder } from '../../../../../components/returns/source-finder';
 import { SourceForm } from '../../../../../components/returns/source-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
@@ -15,6 +11,7 @@ import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { companyParam } from '../../../../../screens/customers';
 import { firstFailure } from '../../../../../screens/result';
 import { LEFTOVERS_LOG_PATH } from '../../../../../screens/returns';
+import { sourceCompanies } from '../../returns/companies';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,13 +37,22 @@ export default async function LogLeftoversPage({
   const { principal, access } = await screenAccess(navRequires('inventory-surplus'));
   const query = await searchParams;
   const id = query.dispatch;
+  const companies = sourceCompanies('leftovers', principal, access.entities);
   if (id === undefined) {
-    return <SourceFinder purpose="leftovers" query={query} principal={principal} access={access} />;
+    return (
+      <SourceFinder
+        purpose="leftovers"
+        query={query}
+        companies={companies}
+        inAll={principal.entityIds.every((each) => each in companies)}
+        both={false}
+      />
+    );
   }
   const entityId = companyParam(query.company);
   if (
     entityId === undefined ||
-    !(entityId in sourceCompanies('leftovers', principal, access)) ||
+    !(entityId in companies) ||
     typeof id !== 'string' ||
     !UUID.test(id)
   ) {

@@ -3,26 +3,20 @@
 import {
   GetWarrantyClaimInput,
   IdentifyWarrantySerialInput,
-  ListClaimSerialsInput,
-  ListWarrantyClaimsInput,
   RaiseWarrantyClaimInput,
   RaiseWarrantyRmaInput,
   RejectWarrantyClaimInput,
   ReplaceWarrantyInput,
   SettleWarrantyClaimInput,
-  type ClaimSerialListDto,
   type WarrantyClaimChangedDto,
   type WarrantyClaimCostsDto,
   type WarrantyClaimDto,
-  type WarrantyClaimPageDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
   executeQuery,
   getWarrantyClaim as getWarrantyClaimQuery,
   identifyWarrantySerial as identifyWarrantySerialCommand,
-  listClaimSerials as listClaimSerialsQuery,
-  listWarrantyClaims as listWarrantyClaimsQuery,
   raiseWarrantyClaim as raiseWarrantyClaimCommand,
   raiseWarrantyRma as raiseWarrantyRmaCommand,
   replaceWarranty as replaceWarrantyCommand,
@@ -143,23 +137,6 @@ export async function settleWarrantyClaim(
   );
 }
 
-/** A company's claims, by state. */
-export async function listWarrantyClaims(
-  rawInput: unknown,
-): Promise<ActionResult<WarrantyClaimPageDto>> {
-  return toResult('listWarrantyClaims', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListWarrantyClaimsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => listWarrantyClaimsQuery(context, input),
-      { name: 'listWarrantyClaims' },
-    );
-  });
-}
-
 /** One claim's sheet. */
 export async function getWarrantyClaim(rawInput: unknown): Promise<ActionResult<WarrantyClaimDto>> {
   return toResult('getWarrantyClaim', async () => {
@@ -171,23 +148,6 @@ export async function getWarrantyClaim(rawInput: unknown): Promise<ActionResult<
       { entityIds: [input.entityId], requestId },
       (context) => getWarrantyClaimQuery(context, input),
       { name: 'getWarrantyClaim' },
-    );
-  });
-}
-
-/** The customer's delivered serials, for a claim to identify one. */
-export async function listClaimSerials(
-  rawInput: unknown,
-): Promise<ActionResult<ClaimSerialListDto>> {
-  return toResult('listClaimSerials', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListClaimSerialsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => listClaimSerialsQuery(context, input),
-      { name: 'listClaimSerials' },
     );
   });
 }

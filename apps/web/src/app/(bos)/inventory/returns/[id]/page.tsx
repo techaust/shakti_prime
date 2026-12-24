@@ -1,6 +1,6 @@
 import { hasGrant, type ReturnSheetDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -148,7 +148,7 @@ export default async function ReturnPage({
           ? {
               secondary: (
                 <Button asChild variant="secondary">
-                  <Link href={orderPage as Route}>
+                  <Link href={orderPage}>
                     {customer ? t('record.openOrder') : t('record.openPurchaseOrder')}
                   </Link>
                 </Button>

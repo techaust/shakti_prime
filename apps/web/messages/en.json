@@ -15306,29 +15306,6 @@
   "returns": {
     "title": "Returns and leftovers",
     "sections": "Returns and leftovers by stage",
-    "columns": {
-      "return": "Return",
-      "from": "From",
-      "hub": "Hub",
-      "qty": "Quantity",
-      "state": "Status",
-      "made": "Made"
-    },
-    "number": "Return {number}",
-    "kinds": {
-      "customer": "From a customer",
-      "supplier": "To a supplier"
-    },
-    "fromDispatch": "Dispatch {number}",
-    "fromReceipt": "Receipt {number}",
-    "lineQty": "{qty} on {lines, plural, one {# line} other {# lines}}",
-    "states": {
-      "draft": "Being prepared",
-      "received": "Received",
-      "closed": "Closed",
-      "sent": "Sent to the supplier",
-      "cancelled": "Cancelled"
-    },
     "recordReturn": "Record a return",
     "leftovers": {
       "heading": "Leftover stock",

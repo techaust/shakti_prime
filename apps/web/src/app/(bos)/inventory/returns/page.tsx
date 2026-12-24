@@ -123,7 +123,7 @@ export default async function ReturnsPage({
         ? {
             primary: (
               <Button asChild>
-                <Link href={withQuery(RETURN_NEW_PATH, { company }) as Route}>
+                <Link href={withQuery(RETURN_NEW_PATH, { company })}>
                   <AddIcon aria-hidden />
                   {t('recordReturn')}
                 </Link>
@@ -135,7 +135,7 @@ export default async function ReturnsPage({
         ? {
             secondary: (
               <Button asChild variant="secondary">
-                <Link href={withQuery(LEFTOVERS_LOG_PATH, { company }) as Route}>
+                <Link href={withQuery(LEFTOVERS_LOG_PATH, { company })}>
                   {t('surplus.logLeftovers')}
                 </Link>
               </Button>
@@ -308,7 +308,7 @@ async function Nothing({
       message={t('noMatchNote')}
       action={
         <Button asChild variant="secondary">
-          <Link href={withQuery(RETURNS_PATH, { company, view }) as Route}>{t('showAll')}</Link>
+          <Link href={withQuery(RETURNS_PATH, { company, view })}>{t('showAll')}</Link>
         </Button>
       }
     />

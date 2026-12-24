@@ -89,7 +89,7 @@ export function claimWait(state: WarrantyClaimState): ClaimWait | undefined {
 
 /** One claim's page, with the question of a step open when `act` names one. */
 export function warrantyClaimHref(entityId: number, claimId: string, act?: ClaimAct): Route {
-  return withQuery(`${CLAIMS_PATH}/${claimId}`, { company: String(entityId), act }) as Route;
+  return withQuery(`${CLAIMS_PATH}/${claimId}`, { company: String(entityId), act });
 }
 
 /** The five steps of a claim (BLUEPRINT §8.4), each the state it reaches. */
