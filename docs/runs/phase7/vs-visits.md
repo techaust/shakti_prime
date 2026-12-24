@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026 |
-| State | the screens and the journeys are written and every branch the lane names is taken in; the suites and the journeys wait for a fresh database |
+| State | the screens and the journeys are written and every branch the lane names is taken in; the seven specs pass without their pictures; the full suite waits for an empty database |
 | Next step | the full security suite on an empty database, then the journeys and pictures on another, then the report |
 
 ## Brief
@@ -216,26 +216,42 @@ Approved: the reads and the board's arithmetic stand. 1: good catch, theirs is w
 The right to schedule visits opens a menu entry whose page refuses somebody who does not read projects for the company: `listProjectPeople()` answers whoever schedules too, with names and nothing else of a person. Mend it here, with its test by role.
 
 ### 24-12-2026, seat 7 (lane 824): the screens, so far
-In work. The full security suite, the journeys and the pictures have **not** run since the last merges; what is said here of them is said where it ran.
+In work. The full security suite, the journeys and the pictures have **not** run since the last merges.
+
+#### For the lead and seat 15, first
+1. **A Field Engineer is offered *File it* and *Check the papers* for papers the command refuses** (`waiting.ts`, `project-page.ts`): D5 of the second review of [vs-projects](vs-projects.md). This slice's queue draws the same rule, so it follows seat 15's mending.
+2. **`/projects`, vs-projects' page, is 192.3 kB over a limit of 192.** No limit is raised here.
+3. D3 of that review (a visit kept for a closed step asks to be confirmed) shows in this slice's lists too, by the same rule.
 
 #### What was taken in, each by its own merge commit
 | Branch | At | Its migrations here |
 |---|---|---|
-| `main` | `bbf2ef661` (#479) | |
-| `feat/vs-shell` | `831cac5fe` | 0455 to 0460 |
-| `feat/vs-projects` | `8c8cdcc08` (reported) | 0461, 0462 |
-| `fix/fu-leave-cancel` | `26733203f` (its last fixes, reported) | 0463 to 0465, 0468 |
-| `fix/fu-visit-cancelled` | `e2fbd6788` (its first report) | 0466, 0467 |
+| `feat/vs-shell` | `eea619dff` | 0455 to 0460 |
+| in it: `main` | `b5176ecab` (#482, #485) | 0461 to 0465 |
+| in it: `fix/fu-leave-cancel` | `0d57d3d7c` | 0466 to 0469 |
+| in it: `fix/fu-team-day`, which this lane did not name | as `feat/vs-shell` holds it | 0470, 0471 |
+| `feat/vs-projects` | `5a31185da` (its code as at `8c8cdcc08`; since then its second review only) | 0472, 0473 |
+| `fix/fu-visit-cancelled` | `e2fbd6788` (its first report) | 0474, 0475 |
 
-`fix/fu-visit-cancelled` is being mended on another seat; its later commits are not in, nor is `main` after `bbf2ef661` (#482, #485). Compared: no function, check or policy is redefined on two sides; 0468 redefines `app.schedule_busy()`, `app.leave_meeting_visit()` and the policy `unavailability_read` after 0465, their latest text here.
+`fix/fu-visit-cancelled` has commits after that and no report on them yet, so they are not in. Compared: what 0472 to 0475 redefine was last defined before 0455, so nothing taken in is put back to an older text. The four migrations of leave were the same on both sides, byte for byte.
 
 #### The lead's points
 - **A Field Engineer's queue** offers what the project's page offers, by name, for one of their own projects and not for a colleague's (`approvals-queue.test.ts`).
-- **The people whoever books visits may send:** `listProjectPeople()` answers a holder of `projects.schedule.write` for the company too: names, and which of them are Field Engineers, since the form offers those; every other role stays unsaid (`roleKey` null). An agent, the platform and another company are refused. Whoever books visits without reading projects is answered an empty list by the finder of the booking, not an error. Test by every seeded role on both pools in `projects.test.ts`, new, not run yet.
+- **The people whoever books visits may send:** `listProjectPeople()` answers a holder of `projects.schedule.write` for the company too: names, and which of them are Field Engineers, since the form offers those; every other role stays unsaid (`roleKey` null). An agent, the platform and another company are refused. Whoever books visits without reading projects is answered an empty list by the finder of the booking, not an error. **Stricter than `main`:** there `agent:orchestrator` could read these names by its `projects.write`, which it holds for its alert of a late step; no agent calls the read, and it is now for people only. Test by every staff role on both pools in `projects.test.ts`; it fails under `main`'s rule, and when the other roles are said.
 
 #### Two faults of the screens found by the first run of the journeys, mended
 1. In the engineers' view a crew's visit was shown nowhere when no member of the crew is a Field Engineer. Those members now have a row of their own while they have a visit.
 2. The booking's search used the board's order, so an exact name could be missing among the eight shown. It has a read of its own (`projects.schedule.find`), best match first.
+
+#### Faults found on 24-12-2026 by the journeys and by the tests that had never run
+| Where | Cause | Mended |
+|---|---|---|
+| The four forms (a paper, a visit, a crew, time away) | When the form itself found an answer missing, the keyboard stayed on the button | The keyboard goes to the box (`toFirstWrong()`); for a choice of one, to the one chosen or the first |
+| The tab *Time away* | Its count left out approved leave already under way, which its list shows: 15 against 21 in the test | `scheduleCountsQuery()` counts it as the list does |
+| Dragging, in the spec | The person's column stood out of sight at the right of the board, and near the foot the page slides under the hand, so the drop landed an hour on. The question before the move named the hour it would go to, both times | `dragTo()` brings the column into sight and follows the hour until it stands still |
+| The phone, in the specs | They looked for the rows of a table, where the phone draws cards; *Week* matched three links; one sentence on the lost signal had been reworded | `linesOf()`, an exact name, the sentence as it is |
+
+The other failures were second tries, or a second run, on records the first had used up: a visit booked twice, a notice sent twice.
 
 #### What the merges changed in the screens
 - **A save that finds leave the check did not name** says who is on leave, in the question, the form and the crew's form, and sends which time away was shown (`seenAway`); a reason typed for another clash carries nothing over leave nobody was told of. `clash-at-save.test.tsx`.
@@ -246,26 +262,55 @@ In work. The full security suite, the journeys and the pictures have **not** run
 - `components/projects/step-act.tsx` (vs-projects): the sentence on the customer moved here from the dialogs that slice deleted. **Seat 15 should know.**
 - `components/projects/customer-told.tsx` and its test (fu-visit-cancelled): a `span` for a `p`, since it stands inside a question's detail; the test drives the new questions.
 - `screens/visit-links.ts` (vs-projects) holds the schedule's addresses.
+- `components/projects/to-first-wrong.ts` (vs-projects): it finds the boxes of a choice of one. `queries/projects/list-projects.ts`: the people of a company, as above.
 - `packages/db/tests/security/phase4-sweep.test.ts`, `apps/web/tests/settings-page.test.ts`: their controls after the merges.
 
-#### Checks on this tree
+#### Checks
+On this tree, after the last merges:
+
 | Check | Result |
 |---|---|
 | `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint` | clean, whole repository |
-| Unit tests | contracts 382; domain 4,505; web 3,333 (1 skipped); copy-lint 20; db 241 and 1 failed, the data documents without 0468: made again, their 23 pass |
-| `db:generate`, `machines:docs` | no change |
+| Unit tests | contracts 382; domain 4,508; db 249; web 3,548 (1 skipped); copy-lint 20 |
+| `db:generate`, `db:docs`, `machines:docs` | no change |
 | `pnpm build` | passes |
-| `js-budget` | every page of this slice is inside its line; **`/projects`, vs-projects' page, is 192.3 kB over a limit of 192** |
+| `js-budget` | every page of this slice is inside its line; `/projects` is not, as above |
 | `check-doc-links.py` | two paths, in the run files of `fu-label-files` and `vs-projects` |
-| Security suites, journeys, pictures | **not run on this tree**; the database holds older migration numbers and `e2e:seed` refuses it |
+| The full security suite, the journeys and the pictures | **not run on this tree** |
 
-#### Never run yet
-- In `projects.test.ts`, the people of a company by role; in `schedule.test.ts`, the leave under way by who reads it; the domain tests that `fix/fu-leave-cancel` and `fix/fu-visit-cancelled` brought, against this slice's reads.
-- The journeys since their first run (desktop light, before these merges: 21 passed, 6 failed, 1 flaky, 15 did not run). The causes are mended; the seven specs have not run again.
-- `approvals-explain.ts` for the booking's search and `app.leave_under_way()`.
+Before the last merges (`ba9d2569c` and the commits just before it), on a database new that day:
+
+| Check | Result |
+|---|---|
+| The seven specs, no picture compared | see the note below |
+| `orders.spec.ts`, desktop light and dark | passes |
+| Domain: `schedule`, `projects`, `approvals-queue`, `project-board`, `reader-parity` | 170 pass |
+| Domain: the leave, the ended projects, the cancelled visits, the record's place and `tests/security` | pass |
+| Web: `visit-cancelled`, `no-order-amounts`, `settings-page`, `leave-events`, `actions` | 88 pass |
+| Db: `phase4-sweep`, `schedule`, `projects`, `grants`, `phase5-isolation`, `right-deciders`, `hr` | 773 pass |
+
+- **Each of the seven specs has passed in each of the three projects, but never all of them in one run.** Desktop light and phone: `visits`, `project-visits`, `orchestrator` and `field-notices` in the first run, on the new database; `subsidy` in desktop light then, and in both after its mending; `schedule` and `document-collection` after the last mending. Desktop dark: all seven, in two runs. In the second run `visits` and `orchestrator` failed in light and on the phone, on records the first had used up. The specs `schedule`, `project-visits` and `subsidy` were touched again after that (they wait for messages with `savedMessagesGone()`), and are typechecked only.
+- `schedule.test.ts` passes on a new database and fails on a much used one: the board shows 200 people, and by then the suites had left 401 engineers in company 2. The unchanged code then fails 9 of its 80.
+- The leave named to whoever reads it: with the leave never named, one test fails for leave under way and one for leave to come, beyond those 9.
+
+#### Plans at volume
+`project-board-explain.ts --keep`, then `approvals-explain.ts`: 10,000 made-up projects over four companies, the third run of each, under the policies; the counts and *Time away* with 500 leaves under way and 10,000 gone by in each company besides.
+
+| Read | `app_user` | `app_reader` |
+|---|---|---|
+| Papers and approvals, an Executive over four companies | 48.5 ms | 48.1 ms |
+| the same, a Project Manager over two; a Field Engineer | 33.8 ms; 16.0 ms | 33.1 ms; 13.3 ms |
+| A paper beside its form | 6.5 ms | 4.4 ms |
+| The schedule's counts, four companies (24.9 and 24.0 ms before the leave was loaded) | 57.2 ms | 57.0 ms |
+| Waiting for a visit | 20.0 ms | 25.5 ms |
+| Whom to visit, by a village | 11.8 ms | 11.8 ms |
+| One visit of a crew, clashing; free times for its move | 15.9 ms; 27.1 ms | 15.1 ms; 26.2 ms |
+| The crews; Time away; the board of a day | 7.2 ms; 16.6 ms; 22.2 ms | 6.9 ms; 14.1 ms; 24.8 ms |
+
+`app.leave_under_way()` answers 500 leaves in 4.8 ms, by `unavailability_entity_starts_idx`.
 
 #### Seen and left
-- vs-projects offers a Field Engineer the button to file a sensitive paper, which the command refuses (`waiting.ts`, `project-facts.ts`).
+- *Time away* lists 200 lines at most and its count has no such end, so they part in a company with more than 200.
 - [phase4](../../03-roadmap-appendix/phase4.md) §7.1's outline still says "the project page's Subsidy tab".
 
 ## Review
