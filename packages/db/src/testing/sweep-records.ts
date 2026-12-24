@@ -102,6 +102,9 @@ export const SWEEP_RECORDS = {
   video: at(0x66),
   /** A sheet of package labels past its days, its bytes still to delete. */
   labelSheet: at(0x67),
+  /** A site photo no record names, long since taken, and one the sweep refused for it. */
+  unnamedPhoto: at(0x68),
+  droppedPhoto: at(0x69),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -338,6 +341,8 @@ export async function addSweepRecords(): Promise<void> {
         [R.vendorsFile, 'import', 'text/csv', 'ready', null],
         [R.retiredFile, 'print_proof', 'application/pdf', 'rejected', 'file_replaced'],
         [R.voiceNoteFile, 'whatsapp_media', 'audio/ogg', 'ready', null],
+        [R.unnamedPhoto, 'survey_photo', 'image/jpeg', 'ready', null],
+        [R.droppedPhoto, 'survey_photo', 'image/jpeg', 'rejected', 'file_unused'],
       ] as const;
       for (const [id, purpose, type, status, reason] of files) {
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,

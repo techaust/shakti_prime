@@ -82,7 +82,7 @@ const trail = (command: string, ids: string[]) =>
   asMigrator(
     (m) => m<{ id: string; entity: number; before: unknown; after: unknown }[]>`
       select aggregate_id as id, entity_id as entity, before_json as before, after_json as after
-        from audit_logs where command = ${command} and aggregate_id = any(${ids}::uuid[])`,
+        from audit_logs where command = ${command} and aggregate_id = any(${ids}::text[])`,
   );
 
 describe('files.unused.retire and files.unused.record_deleted', () => {

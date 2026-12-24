@@ -558,6 +558,10 @@ const CLOSED: Readonly<Record<string, string>> = {
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.files_held(smallint)':
+    'the files’ hourly sweep: whether a legal hold is on, for the definers that check their caller',
+  'app.files_named(uuid[])':
+    'the files’ hourly sweep: the files a record names, for the definers that check their caller',
   'app.handover_certificate_file(uuid,text)':
     'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
@@ -1075,6 +1079,20 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     people: true,
     control: { by: 'system:workers' },
     args: () => ({ 0: sql`${SWEEP_VOICE_NOTES_BEFORE}::timestamptz`, 1: sql`50` }),
+  },
+  'app.unused_files_due(text,timestamp with time zone,integer)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it answers where the photos no record names are kept',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 0: sql`'matrix'`, 2: sql`50` }),
+  },
+  'app.unused_files_gone(smallint,uuid[],timestamp with time zone)': {
+    of: 'the files’ hourly sweep',
+    beside: 'it writes that the photos no record names are deleted',
+    people: true,
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.droppedPhoto)}]` }),
   },
   'app.whatsapp_listen_scope_ok(smallint,uuid)': {
     of: 'whether the caller may hear a chat’s voice notes',
