@@ -258,7 +258,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await withdraw.getByRole('button', { name: 'Withdraw quote' }).click();
     await expect(withdraw).toBeHidden();
     await expect(page.getByText('No quote yet').filter({ visible: true })).toBeVisible();
-    await expect(page.getByText('Earlier quotes')).toBeVisible();
+    await expect(page.locator('summary').getByText('Earlier quotes')).toBeVisible();
 
     // The item goes at once, and the keyboard stays in the list it was in.
     await fromMore(page, CABLE, 'Take off the list');

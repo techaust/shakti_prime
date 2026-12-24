@@ -51,6 +51,13 @@ async function addItem(page: Page, name: string): Promise<void> {
 const button = (page: Page, name: string): Locator =>
   page.getByRole('main').getByRole('button', { name, exact: true }).filter({ visible: true });
 
+/** An order's own page, which is named by its vendor, with its number in the line under it. */
+const orderPage = (page: Page, number = ''): Locator =>
+  page
+    .getByRole('main')
+    .getByText(new RegExp(`^Purchase order ${number || '[A-Z]+/'}`))
+    .filter({ visible: true });
+
 test.describe('as the Inventory Manager of company 1', () => {
   test.use(signedInAs('inventoryManager'));
 
@@ -99,7 +106,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expectNoAxeViolations(page);
     await button(page, 'Save the draft').click();
 
-    await expect(page.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+    await expect(orderPage(page)).toBeVisible();
     await expect(page.getByText('To approve', { exact: true }).first()).toBeVisible();
     // 100 m at ₹72.50 within Rajasthan at 18 %: ₹7,250 + ₹652.50 + ₹652.50.
     await expect(page.getByText('₹7,250.00').filter({ visible: true }).first()).toBeVisible();
@@ -140,7 +147,7 @@ test.describe('as the Inventory Manager of company 1', () => {
 
     // Another vendor takes the items with it, so it asks, and keeping the vendor changes nothing.
     const change = page.getByRole('button', { name: 'Change the vendor' });
-    const vendor = page.getByRole('textbox', { name: 'Vendor' });
+    const vendor = page.getByRole('textbox', { name: 'Vendor', exact: true });
     await change.click();
     const asked = page.getByRole('alertdialog', { name: 'Change the vendor?' });
     await expectNoAxeViolations(page);
@@ -174,7 +181,7 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('sends an approved order by email to the supplier’s person', async ({ page }) => {
     const number = PURCHASE_ORDER_JOURNEY.emailNo[projectName()];
     await page.goto(`/procurement/orders/${PURCHASE_ORDER_IDS.emailOrders[projectName()]}`);
-    await expect(page.getByRole('heading', { name: `Purchase order ${number}` })).toBeVisible();
+    await expect(orderPage(page, number)).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Send by email' }))).click();
     const dialog = page.getByRole('alertdialog', { name: `Email purchase order ${number}?` });
     await expect(dialog).toBeVisible();
@@ -196,11 +203,7 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('receives the sent order of two pumps by scanning every serial', async ({ page }) => {
     const orderId = PURCHASE_ORDER_IDS.orders[projectName()];
     await page.goto(`/procurement/orders/${orderId}`);
-    await expect(
-      page.getByRole('heading', {
-        name: `Purchase order ${PURCHASE_ORDER_JOURNEY.receiveNo[projectName()]}`,
-      }),
-    ).toBeVisible();
+    await expect(orderPage(page, PURCHASE_ORDER_JOURNEY.receiveNo[projectName()])).toBeVisible();
     await page.getByRole('link', { name: 'Receive the goods' }).click();
     await expect(page.getByRole('heading', { name: 'Receive goods', level: 1 })).toBeVisible();
 
@@ -293,7 +296,7 @@ test.describe('as the Executive of every company', () => {
     await page.getByLabel('Rate before GST').fill('72.50');
     await expectNoAxeViolations(page);
     await button(page, 'Save the draft').click();
-    await expect(page.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+    await expect(orderPage(page)).toBeVisible();
 
     const approve = await hydrated(page.getByRole('button', { name: /^Approve ₹/ }));
     await approve.click();
@@ -311,7 +314,7 @@ test.describe('as the Executive of every company', () => {
       await tab.goto(`${new URL(page.url()).pathname}/edit`);
       await (await hydrated(tab.getByLabel('Quantity'))).fill(quantity);
       await button(tab, 'Save changes').click();
-      await expect(tab.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+      await expect(orderPage(tab)).toBeVisible();
       await tab.close();
     };
     await changeTo('400');
@@ -407,7 +410,7 @@ test.describe('as the Executive who narrows the top bar while writing an order',
     await expect(page.getByText(/^Purchase order .* saved as a draft\.$/)).toBeVisible();
     await expect(save).toBeDisabled();
     open();
-    await expect(page.getByRole('heading', { name: /^Purchase order SS\// })).toBeVisible();
+    await expect(orderPage(page, 'SS/')).toBeVisible();
 
     // Approved in another tab meanwhile: no question is asked, and the sheet shows where it stands.
     const approve = await hydrated(page.getByRole('button', { name: /^Approve ₹/ }));
@@ -430,9 +433,7 @@ test.describe('as the Executive of the snapshot company', () => {
 
   test('sees the order sheet with its rates and totals', async ({ page }) => {
     await page.goto(`/procurement/orders/${PURCHASE_ORDER_IDS.snapshotOrder}`);
-    await expect(
-      page.getByRole('heading', { name: `Purchase order ${PURCHASE_ORDER_JOURNEY.snapshotNo}` }),
-    ).toBeVisible();
+    await expect(orderPage(page, PURCHASE_ORDER_JOURNEY.snapshotNo)).toBeVisible();
     await expect(page.getByText('₹70.25').filter({ visible: true }).first()).toBeVisible();
     // 300 m at ₹70.25 within Rajasthan at 18 %: ₹21,075 + ₹1,896.75 + ₹1,896.75 = ₹24,868.50.
     await expect(page.getByText('₹24,869.00').filter({ visible: true }).first()).toBeVisible();
@@ -470,9 +471,7 @@ test.describe('as the General Manager of the snapshot company', () => {
     await snap(page, 'purchase-orders-list');
 
     await order.getByRole('link').first().click();
-    await expect(
-      page.getByRole('heading', { name: `Purchase order ${PURCHASE_ORDER_JOURNEY.snapshotNo}` }),
-    ).toBeVisible();
+    await expect(orderPage(page, PURCHASE_ORDER_JOURNEY.snapshotNo)).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Rate' })).toHaveCount(0);
     await expect(page.getByText('₹')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Approve/ })).toHaveCount(0);

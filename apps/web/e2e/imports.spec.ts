@@ -81,10 +81,13 @@ test.describe('as a GM', () => {
     await page.getByRole('link', { name: 'New import' }).click();
     await expect(page.getByRole('heading', { name: 'What does the file hold?' })).toBeVisible();
     // The PIN codes are for every company at once, which a GM of one does not work in.
-    await expect(page.getByRole('link', { name: /^PIN codes/ })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('link', { name: /^PIN codes/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'imports-kinds');
-    await page.getByRole('link', { name: /^Leads/ }).click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^Leads/ })
+      .click();
     await expect(page.getByRole('heading', { name: 'Leads from a file' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'These columns must be there' })).toContainText(
       'Mobile number',
@@ -232,7 +235,10 @@ test.describe('as an Executive', () => {
     // The upload and its checks, matching, checking and adding the rows, then the lead form.
     test.slow();
     await page.goto('/imports/new');
-    await page.getByRole('link', { name: /^PIN codes/ }).click();
+    await page
+      .getByRole('main')
+      .getByRole('link', { name: /^PIN codes/ })
+      .click();
     await expect(page.getByRole('heading', { name: 'PIN codes from a file' })).toBeVisible();
     // One list for every company, so nobody is asked for one.
     await expect(page.getByText('Which company is it for?')).toHaveCount(0);
