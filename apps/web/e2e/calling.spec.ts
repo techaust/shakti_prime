@@ -177,6 +177,7 @@ test.describe('calling as a tele-caller', () => {
     await setClocks(context, callingHours('inside'));
     const undone = await addLead(page, 'Bhagwan Das Soni');
     const left = await addLead(page, 'Kesar Bai Gurjar');
+    const closed = await addLead(page, 'Suraj Mal Jangid');
     await page.goto('/calling');
     const sends = await heldSends(page, '/calling');
 
@@ -198,9 +199,7 @@ test.describe('calling as a tele-caller', () => {
     await openLead(page, left);
     await page.keyboard.press('3');
     await expect(heldLine(page, left)).toBeVisible();
-    // A send that waits on the journey's own route is dropped with the page; the browser's is not.
-    await page.unrouteAll();
-    await page.goto('/leads');
+    await page.getByRole('link', { name: 'Leads', exact: true }).first().click();
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     await expect(async () => {
       await page.goto('/calling');
@@ -209,6 +208,23 @@ test.describe('calling as a tele-caller', () => {
         page.getByRole('list', { name: 'Last contact' }).getByText('Not reachable'),
       ).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
+
+    // Closing the page sends it too, and the browser asks before the answer is lost.
+    await openLead(page, closed);
+    await page.keyboard.press('3');
+    await expect(heldLine(page, closed)).toBeVisible();
+    const asked: string[] = [];
+    page.on('dialog', (dialog) => {
+      asked.push(dialog.type());
+      void dialog.dismiss();
+    });
+    await page.evaluate(() => {
+      window.setTimeout(() => {
+        window.location.reload();
+      });
+    });
+    await expect.poll(() => asked).toEqual(['beforeunload']);
+    await expect(page.getByText(/^Call saved\. Next try /)).toBeVisible();
   });
 
   test('works by hand once the keys are turned off, which this browser remembers', async ({

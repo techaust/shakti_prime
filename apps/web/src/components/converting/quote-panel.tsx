@@ -66,7 +66,7 @@ export function QuotePanel({
       )}
       {builder === undefined ? (
         failure === undefined || pending ? (
-          <div aria-busy="true" aria-label={t('loading')} className="flex flex-col gap-3">
+          <div role="status" aria-label={t('loading')} className="flex flex-col gap-3">
             <Skeleton className="h-control w-full" />
             <Skeleton className="h-control w-2/3" />
           </div>
