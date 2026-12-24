@@ -2986,13 +2986,13 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
 
     it('stays when the lockfile cannot be read and taking main in left it as main has it', () => {
       // Another checks file still needs the label; main has brought the same lockfile meanwhile.
-      const kept = (after: string): Look => ({
+      const kept = (after: string, base = LOCK, ours = UNKNOWN): Look => ({
         scene: {
           before: [LOCKFILE, BUDGET],
           after: after === UNKNOWN ? [BUDGET] : [LOCKFILE, BUDGET],
           later: true,
           files: {
-            [LOCKFILE]: { base: LOCK, ours: UNKNOWN, theirs: UNKNOWN, pushed: after },
+            [LOCKFILE]: { base, ours, theirs: UNKNOWN, pushed: after },
             [BUDGET]: {
               base: budget(ROUTES),
               ours: budget(OWN),
@@ -3008,6 +3008,12 @@ describe.skipIf(noJq)('a look at a pull request that changes the lockfile', () =
       expect(result.reads).toContain(`contents/${LOCKFILE}?ref=${SHAS.ours}`);
       const linked = UNKNOWN.replace(RUNNER_VERSION, `        version: ${FAKE_LINK}\n`);
       refuses(kept(linked), AT(SHAS.ours));
+      // What the owner approved in it is gone: main's file, but not by taking main in.
+      const more = UNKNOWN.replace('overrides:\n', 'overrides:\n  zod: ^4.1.0\n');
+      refuses(
+        kept(UNKNOWN, UNKNOWN, more),
+        `the entries of ${LOCKFILE} could not be read at ${SHAS.ours}: ${STOPS_AT(more, '# x')}`,
+      );
     });
   });
 });
