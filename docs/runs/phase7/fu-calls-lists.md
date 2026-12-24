@@ -280,7 +280,7 @@ Another builder than the one who built the slice. Finding 8 is `vs-leads`' and i
 - The slice's own migrations changed after they had run here. I took them back by hand on this worktree's local database (a script in the scratchpad), and the migrator applied them again. No other database was touched.
 - The merge of the lead's first note (`Merge remote-tracking branch…`) has no attribution lines; it was pushed before I saw that.
 - `app.person_name_key()`, new in `main` for erasing a person, keeps a digit in the script it was typed in. It decides who is erased, so it was left alone.
-- The secret scan's line is changed as asked: the field is `same`. The older commit still holds the text.
+- The secret scan's line is changed as asked: the field is `same`. The older commit still holds the text. **The scan needs two exceptions, not one** (seat 6 ran it over `origin/main..` this branch, 24-12-2026): `7568db1a75963330073c83a4fe870fa3a9c135d2:packages/domain/tests/commands/import-names.test.ts:generic-api-key:68`, and `5bada1717f044f55f1d3273177fc5e6b0fa94226:docs/runs/phase7/fu-calls-lists.md:generic-api-key:239`, the note above as first written, which quoted the line. It finds nothing else in the branch's 35 commits.
 
 **Checks**
 
