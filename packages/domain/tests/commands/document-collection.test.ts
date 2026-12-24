@@ -887,7 +887,8 @@ describe('documents waiting for a person', () => {
       await asPrincipal(manager, (ctx) => readPaperToCheck(ctx, { entityId: E, intakeId })),
     ).toMatchObject({
       stepKey: 'survey',
-      askedFor: ['electricity_bill', 'identity_proof', 'site_photos'],
+      // Site photos are the engineer's to add, so the customer was not asked for them.
+      askedFor: ['electricity_bill', 'identity_proof'],
       confidence: 0.4,
       mayFile: true,
     });

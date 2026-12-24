@@ -381,6 +381,26 @@ The seven specs in `phone`, in the Linux image on `6c2a20b26` and a new database
 
 Scores on a phone: the day, the week, one visit, crews and time away 9, check a paper 9, with what keeps them from 10 as in light. **Book and move a visit 8**, for the same want of cards. **Papers and approvals 8**: the filter row as in light, and one more difference with its reason: the drawing has short lines with the days and the button at the right, where the kit draws each row of a table as a card with its labels (`CardList`, design system section 6), so a phone shows about four rows where the drawing shows six. *Time away* has the same cards. **Needs of the kit, if the lead wants it as drawn:** a look of `PlainTable` on a phone with the title, one line under it and the button at the right.
 
+### 24-12-2026, seat 7 (lane 824): main and the projects' fix round taken in
+| Taken in | Commit | Migrations |
+|---|---|---|
+| `main` with #487, the shell | `f5185a817` | none new; ours stay after 0471 |
+| `feat/vs-projects`, its fix round as it stood, before its report | `b0efa69c5` | its `vs_projects_fix_round` is 0476 here |
+
+- **Redefinitions compared:** 0476 defines `app.projects_goods()` again, which only 0473 (the same slice's) had defined, and adds `app.project_changed_by()`. Nothing of `main`'s is redefined by either.
+- **Pictures:** `main`'s for every screen that is not of the seven specs. `field-notice-visit` and `orchestrator-late-notice` are `main`'s too, with its mend of `snap.ts`.
+- **Pictures no journey makes, removed in the three projects:** `cmc-register` (dropped by vs-projects on purpose, `dea71cc18`) and `discom-packs-card` (`3142cccda`).
+- **Unused reads:** both sides had retired some. `readProjectDocumentAsks()` (theirs), `listDocumentQueue()` and its count (mine) and the script `document-queue-explain.ts` are all gone.
+
+**The queue follows the projects' new rule** (`approvals-queue.ts`), as this file had said it would (D5):
+1. A right to file papers at `own` follows the customer, not the project. A Field Engineer on a project is offered *Check* only for a customer of their own; another's paper stands under *Waiting for others* with no button.
+2. A feasibility whose load is not entered is not *Ready to send*: the project's page asks for the load first.
+3. A customer owes only papers a customer gives. *Ask again* names those, and says which it leaves out (`leftOut`).
+
+`approvals-queue.test.ts` has the three cases, and still compares the queue with the projects' own list line by line. The schedule's list of what waits is not touched by the new rule.
+
+**The weight of `/projects`** was 192.7 kB over a limit of 192. Part of it was this slice's: one address brought the whole of `screens/approvals.ts` with it. The addresses now stand apart (`approvals-links.ts`), the steps editor's key too (`step-key.ts`), and one function builds them. It measures 192.0 kB and passes, **with nothing to spare**: the next thing added there needs room made. No limit was raised.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.

@@ -550,8 +550,8 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         self: false,
         things: [
           { how: 'changed', field: 'ownerId' },
-          { how: 'added', name: 'projects field_engineer' },
-          { how: 'removed', name: 'projects field_engineer' },
+          { how: 'added', name: ENGINEER_NAME },
+          { how: 'removed', name: ENGINEER_NAME },
         ],
       },
     });
