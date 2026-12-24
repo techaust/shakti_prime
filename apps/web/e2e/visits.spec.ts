@@ -66,7 +66,15 @@ test.describe('as the Project Manager, booking a visit', () => {
       page.getByText(`Booking tells ${customer.name} on WhatsApp`, { exact: false }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
-    // The days offered start today, so this page is not pictured.
+    // The times offered start today, so their words are covered, and so is whose day stands beside.
+    await expect(times).toHaveCount(4);
+    await snap(page, 'visit-book-free-times', {
+      element: page.getByRole('main'),
+      mask: [
+        page.getByRole('group', { name: 'Free times' }).locator('label > span:last-child'),
+        page.getByRole('heading', { name: / on \d{2}-\d{2}-\d{4}$/ }),
+      ],
+    });
     await page.getByRole('button', { name: 'Book the visit' }).click();
     await expect(page.getByText('The visit is booked.')).toBeVisible();
     await expect(page.getByText('Booked', { exact: true })).toBeVisible();
@@ -87,7 +95,7 @@ test.describe('as the Project Manager, booking a visit', () => {
     await expect(
       page.getByText(VISIT_JOURNEY.picked[project], { exact: false }).first(),
     ).toBeVisible();
-    await expect(page.getByText('The customer chose this time on WhatsApp.')).toBeVisible();
+    await expect(page.getByText('The customer, on WhatsApp', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm the visit' })).toBeVisible();
     // The customer's number, for a Project Manager, who reads the company's customers.
     await expect(page.getByRole('link', { name: `Call ${customer.name}` })).toHaveAttribute(

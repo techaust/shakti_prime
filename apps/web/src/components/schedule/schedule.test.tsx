@@ -503,8 +503,8 @@ describe('one visit', () => {
     expect(plain).toContain('Wednesday 02-12-2026, 10:30 to 11:30');
     expect(plain).toContain('25 minutes from the visit before');
     expect(plain).not.toContain('Who chose it');
-    expect(facts({ byAssistant: true })).toContain('The customer chose this time on WhatsApp.');
-    expect(facts({ byOrchestrator: true })).toContain('Proposed by the assistant.');
+    expect(facts({ byAssistant: true })).toContain('The customer, on WhatsApp');
+    expect(facts({ byOrchestrator: true })).toContain('The assistant');
     expect(facts({ overrideReason: 'Next door' })).toContain('Next door');
     expect(
       facts(

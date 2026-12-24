@@ -54,8 +54,6 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(page.getByRole('heading', { name: inWords })).toBeVisible();
     await expect(visitAt(page, customer, '10:00', '11:00')).toBeVisible();
     await expectNoAxeViolations(page);
-    // The day alone: the projects that wait beside it are other journeys' too.
-    await snap(page, 'schedule-day', { element: visitsOf(page) });
 
     // The project that waits: dragged on to 10:30 on a computer; on the phone, Book.
     const book = page
@@ -106,6 +104,16 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expectNoAxeViolations(page);
     await savedMessagesGone(page);
     await snap(page, 'schedule-visit-clash', { element: page.getByRole('main') });
+    // The day with its clash, for the engineer alone: the others' visits are other journeys', and
+    // so are the projects that wait beside it.
+    const kept = page.url();
+    await page.goto(scheduleOf(COMPANY, day));
+    await (await hydrated(page.getByLabel('Whose visits'))).selectOption({ label: ENGINEER });
+    await expect(visitsOf(page).getByRole('link')).toHaveCount(2);
+    await expect(page.getByText('One visit clashes with another booking')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'schedule-day-clash', { element: visitsOf(page) });
+    await page.goto(kept);
     await (await hydrated(page.getByRole('button', { name: /^Move it to / }))).click();
     const question = page.getByRole('alertdialog', { name: /^Move to / });
     await expect(question).toContainText(ENGINEER);
@@ -196,6 +204,10 @@ test.describe('as the Project Manager, the visit schedule', () => {
       .filter({ hasText: '10:00' });
     await expect(booked.first()).toBeVisible();
     await expectNoAxeViolations(page);
+    await (await hydrated(page.getByLabel('Whose visits'))).selectOption({ label: ENGINEER });
+    await expect(page).toHaveURL(/[?&]who=e/);
+    await expect(booked).toHaveCount(1);
+    await snap(page, 'schedule-week', { element: page.getByRole('main') });
 
     await page.goto(scheduleOf(COMPANY, day, 'crews'));
     await (await hydrated(page.getByRole('link', { name: 'New crew' }))).click();
@@ -236,6 +248,8 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(page.getByRole('heading', { name: 'Record time away', level: 1 })).toBeVisible();
     await hydrated(page.getByLabel('Who is away'));
     await page.getByLabel('Who is away').selectOption({ label: ENGINEER });
+    // Leave is not typed here: it comes by itself once HR approves it.
+    await expect(page.getByRole('radio')).toHaveCount(2);
     await page.getByRole('radio', { name: 'Training' }).check({ force: true });
     await page.getByLabel('First day').fill(awayDay);
     await page.getByLabel('Last day').fill(awayDay);
@@ -262,6 +276,8 @@ test.describe('as the Project Manager, the visit schedule', () => {
       .filter({ hasText: ENGINEER })
       .filter({ hasText: awayDay });
     await expect(recorded).toContainText('Training');
+    await savedMessagesGone(page);
+    await snap(page, 'schedule-time-away-line', { element: recorded });
     const remove = recorded.getByRole('button', { name: `Remove the time away of ${ENGINEER}` });
     await (await hydrated(remove)).click();
     const question = page.getByRole('alertdialog', {

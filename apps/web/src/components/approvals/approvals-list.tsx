@@ -87,14 +87,17 @@ export function ApprovalsList({
       id: 'what',
       header: t('list.what'),
       cell: (row) => {
-        const { what, badge, tone, about } = wordsOf(row);
+        const { what, badge, tone, about, dated } = wordsOf(row);
         return (
           <span className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-medium">{what}</span>
               <StatusBadge tone={tone}>{badge}</StatusBadge>
             </span>
-            <span className="text-text-muted text-body-dense line-clamp-2" data-dynamic>
+            <span
+              className="text-text-muted text-body-dense line-clamp-2"
+              data-dynamic={dated ? '' : undefined}
+            >
               {about}
             </span>
           </span>

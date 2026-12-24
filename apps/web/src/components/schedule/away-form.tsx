@@ -23,6 +23,9 @@ const NOTE_MAX = 200;
  * Record training or other time away (docs/runs/phase7/vs-visits.md, point 10): whole days, or the
  * hours of them. Approved leave comes by itself.
  */
+/** Leave is asked for under Leave and comes on the schedule once HR approves it, so it is not typed. */
+const TYPED_KINDS = UNAVAILABILITY_KINDS.filter((kind) => kind !== 'leave');
+
 export function AwayForm({
   entityId,
   people,
@@ -162,7 +165,7 @@ export function AwayForm({
           onValueChange={(kind) => {
             set({ kind });
           }}
-          options={UNAVAILABILITY_KINDS.map((kind) => ({
+          options={TYPED_KINDS.map((kind) => ({
             value: kind,
             label: t(`kinds.${kind}`),
           }))}

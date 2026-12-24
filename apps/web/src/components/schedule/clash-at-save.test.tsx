@@ -342,6 +342,61 @@ describe('the form that books or moves a visit, refused in the same way', () => 
   });
 });
 
+describe('the free times of a booking', () => {
+  const words = en.schedule.form;
+  const free = Array.from({ length: 5 }, (_, i) => ({
+    engineerId: RAVI,
+    startsAt: `2099-03-0${String(i + 2)}T04:00:00.000Z`,
+    endsAt: `2099-03-0${String(i + 2)}T05:00:00.000Z`,
+    travelMin: null,
+  }));
+  const target: VisitTarget = {
+    mode: 'book',
+    entityId: 1,
+    projectId: PROJECT,
+    milestoneId: null,
+    subsidyStage: 'survey',
+  };
+  const radios = () => document.querySelectorAll<HTMLInputElement>('input[name="visit-time"]');
+
+  it('are three at first, then all of them, then those a week later; the choice stays', async () => {
+    actions.suggestScheduleSlots.mockResolvedValue({ ok: true, data: { suggestions: free } });
+    await mount(
+      <VisitForm
+        target={target}
+        title="Visit"
+        description=""
+        back={{ href: '/projects/schedule', label: 'Visit schedule' }}
+        plan={undefined}
+        clashes={[]}
+        free={free}
+        today="2099-03-01"
+        assignees={{ engineers: [{ id: RAVI, name: 'Ravi' }], crews: [] }}
+        names={{ [RAVI]: 'Ravi' }}
+        customer="Kamla Devi"
+        beside={null}
+      />,
+    );
+    // The last of them is always the way to another time.
+    expect(radios()).toHaveLength(4);
+    const third = radios()[2];
+    if (third === undefined) throw new Error('no third time');
+    await click(third);
+    await click(button(words.moreFree));
+    expect(radios()).toHaveLength(6);
+    expect(radios()[2]?.checked).toBe(true);
+    expect(actions.suggestScheduleSlots).not.toHaveBeenCalled();
+    await click(button(words.weekLater));
+    await settled();
+    expect(sent(actions.suggestScheduleSlots)).toEqual([
+      expect.objectContaining({ firstDay: '2099-03-08', durationMin: 60 }),
+    ]);
+    // The new times start as the first ones did, with the first of them chosen.
+    expect(radios()).toHaveLength(4);
+    expect(radios()[0]?.checked).toBe(true);
+  });
+});
+
 describe('somebody added to a crew who is on leave when it has a visit', () => {
   it('is named, once for all the visits the leave meets, and asked about again', async () => {
     const words = en.schedule.crews;

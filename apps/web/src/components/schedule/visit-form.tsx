@@ -92,6 +92,9 @@ export interface VisitFormProps {
   beside: ReactNode;
 }
 
+/** The free times shown first; the rest are one press away. */
+const FIRST_FREE = 3;
+
 /**
  * Book a visit, or move one, on a page of its own (docs/runs/phase7/vs-visits.md, points 6 and 9):
  * the free times to choose from, or any other time, checked before it is saved. A clash is named
@@ -131,6 +134,7 @@ export function VisitForm({
   });
   const { values, set } = form;
   const [free, setFree] = useState({ from: today, times: firstFree });
+  const [allFree, setAllFree] = useState(false);
   const [conflicts, setConflicts] = useState(clashes);
   const clashing = conflicts.length > 0;
   const [wrong, setWrong] = useState<'who' | 'day' | 'start' | 'pick' | 'reason' | undefined>();
@@ -164,6 +168,7 @@ export function VisitForm({
         }),
       ({ suggestions }) => {
         setFree({ from, times: suggestions });
+        setAllFree(false);
         // The times before are of another length or week, so none of them stays chosen.
         if (!other) set({ pick: suggestions.map(freeKey)[0] });
       },
@@ -252,8 +257,12 @@ export function VisitForm({
         : length % 60 === 30
           ? t('hoursHalf', { hours: Math.floor(length / 60) })
           : t('minutes', { minutes: length });
+  // Nothing chosen leaves the list, whichever place it had in it.
+  const few =
+    !allFree && free.times.slice(FIRST_FREE).every((time) => freeKey(time) !== values.pick);
+  const shown = few ? free.times.slice(0, FIRST_FREE) : free.times;
   const options: RadioOption<string>[] = [
-    ...free.times.map((time) => ({
+    ...shown.map((time) => ({
       value: freeKey(time),
       label: t('freeAt', {
         weekday: weekdayOf(istDay(new Date(time.startsAt))),
@@ -349,10 +358,11 @@ export function VisitForm({
               variant="secondary"
               pending={looking.pending}
               onClick={() => {
-                look(addDays(free.from, 7), values.length);
+                if (shown.length < free.times.length) setAllFree(true);
+                else look(addDays(free.from, 7), values.length);
               }}
             >
-              {t('moreFree')}
+              {t(shown.length < free.times.length ? 'moreFree' : 'weekLater')}
             </Button>
             <ActFailure failure={looking.failure} />
           </div>
