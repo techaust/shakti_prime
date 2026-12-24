@@ -461,3 +461,72 @@ A General Manager and a Project Manager open none of these yet: Phones waits for
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a company's bank account overwritten by an older form (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
 ## Review
+
+### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
+
+**Verdict: not yet. One high finding of its own (H1, two lines and a sentence); then it can merge, with H2 left to `fix/fu-read-then-done`.** Access is sound, and nearly every sentence I tried was true.
+
+How: the production build of this commit on a fresh database, 26 people made by the app's own auth and commands, driven in Chromium and at the actions straight. *Tried* means I ran it; *read* means by the code alone. "Main" says `main` has it too.
+
+#### Findings
+| | Where | What happens, to whom | How | Smallest fix |
+|---|---|---|---|---|
+| **H1 high** | `screens/tax.ts:18`, `tax.test.ts:8`, `taxSettings.columns.to` and both dialogs' `to` | **The last day a GST rate says it applies is taxed at another rate.** *Until* is the first day the rate no longer applies (`packages/domain/src/tax/resolve-rate.ts:18`). Accounts enters 5 % "Applies until 31-03-2027": on 31-03-2027 the rate is 18 %. New here: `byForce()` and its test call that day the rate's own, so on the day a rate changes, two rates stand as applying (HSN 8541, 18 % and 5 %, both on 24-12-2026). The dialog's words are main's | tried | Ended is `effectiveTo <= today`, the test with it. Show the day before as the last day, or say "Ends on (the first day it no longer applies)" in both dialogs and the column |
+| **H2 high, known** | `users/roles-form.tsx`, `finance/terms-editor.tsx`, `companies/channels-dialog.tsx`, `company-details-form.tsx`, `loans/lender-dialog.tsx`, `teams/team-dialogs.tsx` | **The others of the bank account's kind.** The second person saves an older form, both read "saved", the first one's change is gone: a role given in a third company, the payment terms, a number's reference, one same box of a company, a lender's name, a team's name. `fu-read-then-done` has roles, terms, numbers and the company among what is to be mended, and **calls `crm.lender.update` and `admin.team.rename` safe, since the input names everything it changes**: true of what is stored, but the first person is still overwritten unawares. Low for those two. Main | tried, all six | As the lead has it: the commands take what was seen |
+| M1 | `domain/commands/admin/user-status.ts:98`, `users.reactivateDialog` | An invited person who is suspended and let back "can sign in again with their own password", and never had one. They stand as Working, no longer as invited, are offered as someone to give leads to, and a new invitation is refused (email taken). Their way in may be *Forgot your password?* (not tried); no page says so. The command is main's, the page is new | tried | Back to `invited` when they never signed in, or a sentence of its own for them |
+| M2 | `users/roles-field.tsx:88`, `queries/admin/person-needs.ts:50` | *No access* in a company leaves the person's open leads there, and the form says nothing (3 leads). Their page then says "with 5 open leads", not where; Needs you does not name them. Teams does say "3 open leads left behind". The form is main's | tried | A line under *No access* with the count the form already has, and Move all leads |
+| M3 | `contracts/commands/org/update-entity.ts:19` | A GSTIN with a wrong check character is saved (`08AAPFU0939F1Z1`, right with `V`), no longer counts as missing, and prints on every paper. Main | tried | Check the character in `EntityGstinSchema` |
+| M4 | the forms of a company, bank, invitation, rate, terms | Nearly every wrong value gets one sentence, "Some details are missing or incorrect. Please check and try again.", at its box and with the text kept, but never what is wrong: 12 of a PIN, letters in an account number, an IFSC, an email, an end before its start. Main | tried, 25 values | A reason a field in the schemas, as the phone number and the GSTIN's state have |
+| M5 | `tax-settings-screen.tsx:233` | Future rates stand above the one in force, with nothing that says which applies now; the brief wants the one in force first. A start in the year 2926 is taken without a word | tried | In force first, then "From …"; ask about a start more than a year away |
+| M6 | `companies/channels-dialog.tsx:112` | *Take out of use* stops a company's WhatsApp or calls on one press, with no question; the report's checklist says nothing serious does. *Bring back* undoes it. Main | tried | The kit's `Question`, naming what stops |
+| M7 | `whatsapp-templates/message-form.tsx:62` | A message with no template cannot be switched off, so it is counted in red for good; a new company starts at 8. The drawing says "Choose a template, or switch this message off". The report does not name this difference | tried | Take *off* with no template, or say it cannot be; a change of the command |
+| M8 | `queries/admin/list-users.ts:280` | An Executive of one company who asks the action straight reads the sign-ins (network address, browser, hours) of a person who works only in another; an unknown id answers nothing, and the page itself is not found. Main | tried | The rule of `readUser()` in `listUserSessions()` |
+| L1 | `companies/form-changes.ts:39` | A date typed alone in Add a rate or Add a split is lost by Cancel with no question: the hidden box is counted before it changes | tried | Count after the draw |
+| L2 | `finance/terms-editor.tsx:284` | A wrong payment is told at the foot, not at its box, and one try can leave two sentences there | tried | Name the box; clear the older failure |
+| L3 | `users/person-sessions.tsx` | On your own page this browser is not marked, and its Sign out ends the sign-in you are using | tried | "This browser", as on Password and devices |
+| L4 | `en.json:122`, `errors.invite_email_taken` | "Check the team list": the page is called People; and the sentence stands at the foot, not at the email | tried | "Look for them in People", with the field |
+| L5 | `person-screen.tsx:215` | The band of a leaver's leads does not say in which company, though the page has the numbers by company; leads move one company at a time | tried | Name them |
+| L6 | Teams, Message templates | At twice the text on 400 px both scroll sideways (480 and 412); the long role is cut in its box | tried | Let the row wrap |
+| L7 | `person-screen.tsx:355` | On a phone the role stands lower than its company's name, by its 44 px target | seen | Align to the first line |
+
+#### Sound
+- **Who may open what:** 16 people of the eleven roles on 31 addresses, and 13 of them on 41 actions (`setRolePermissions` was stopped by its input before its right, so that one is not shown). Every page of the slice is not found for whoever lacks its right, with no name in its data; all counts, people, roles, teams, terms and bank details are refused. Accounts opens Prices and tax alone, reads it from one company and writes it from all four. General Manager and HR open none.
+- **Main's reads that answer everyone** through the action, with or without a page: a company's numbers and calling switch, its templates and tax settings. No secret among them; `loadCompanyNumbers()` says "for the Executive" and is not.
+- **Another company's id** and one that does not exist answer alike on every page. From one company nothing is offered that is refused, and nothing of the other company is in the page.
+- **A role edited to read less** (Accounts without GST): signed out at once, the page gone at the next sign-in. A role's own form refuses the second person, with what to do.
+- **True as said:** the lock's band, question and lift; a role change ends the sign-in while the person works; a suspended person's leads stay; an invitation sent again changes no role.
+- **No signal:** the page stands, what was typed is kept, the sentence is right. **Keyboard:** 60 stops on a role's page, none hidden. **Axe:** none, 18 screens in 7 looks. No error in the console.
+- **Do not touch:** kept; no command, right, lockout rule, kit or shell file changed but one line of a shell test. The two new skips are as reported, no limit was raised, no check weakened. The one test that proves the wrong thing is H1's.
+
+#### Beside the drawing
+Differences the report does not name: M7; the band of templates does not name the messages (acceptable: See them does); a changed permission has its note but not the coloured box (acceptable); *Change roles* is the filled button beside a band's action (acceptable, one a page); forms stand in the middle, not at the left (acceptable). The list of settings beside a page starts at 1536 px, `vs-shell`'s own later choice. Cards on a phone are not counted: `vs-kit-rows` changes them.
+
+#### The brief's checklist
+| Line | |
+|---|---|
+| 10/10 | M5 to M7 stand against it; the rest holds |
+| Nothing lost | holds for what I opened |
+| Access | holds, but for M8 in the action |
+| Writes | none new, one row a change; a double press on Sign out acted once; H2 |
+| Serious actions | M6 |
+| Truth | H1, M1, M2 |
+| Phone | holds; L6, L7 |
+| Weight and speed | the build passes; budgets and plans are the report's, not run again |
+
+#### Scores, on the ten points
+| Screen | | What keeps it from 10 |
+|---|---|---|
+| Companies | 9 | brand and state say little beside the badge |
+| A company, its form and dialogs | 7.5 | M3, M4, M6 |
+| Prices and tax | 6 | H1, M5 |
+| Message templates, a message | 8 | M7 |
+| Payment terms, their form | 7.5 | H2, L2 |
+| Lenders | 8.5 | H2 |
+| People, the invitation | 8.5 | M4, L4 |
+| A person, their roles | 7.5 | H2, M1, M2, L3, L5 |
+| Roles, one role | 9 | long on a phone |
+| Teams | 8.5 | H2, L6 |
+| Password and devices | 9 | four number boxes for someone who never calls |
+
+#### Not checked
+The security suite: **the seat session should run it whole once**, since it has not passed whole on this code. The journeys, `js-budget` and `EXPLAIN` were not run again. Not tried: *Forgot your password?* for M1; a slow connection and a failed read; a long list of people; the printed proof, a logo or letterhead put up; the field app's phones beyond the list; a WhatsApp review coming in; whether each older paper keeps its old address (a quote keeps its file, read; the others not followed). A screen reader was not used, only the names and roles axe reads.
