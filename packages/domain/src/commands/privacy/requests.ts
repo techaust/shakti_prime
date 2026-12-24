@@ -578,6 +578,9 @@ export const erasePrivacyRequest = defineCommand({
     privacy_lead_several_people: 'privacy_lead_several_people',
   },
   auditInput: (input) => ({ ...refAudit(input), confirm: input.confirm }),
+  // A digest: about one in a thousand holds twelve digits that pass for an Aadhaar number, and
+  // masked it would equal the page's never again, so that case could not be erased.
+  unmaskedFields: ['seen.version'],
   async handler(ctx, input) {
     const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
     if (row.kind !== 'erasure') {
@@ -594,7 +597,9 @@ export const erasePrivacyRequest = defineCommand({
     )) as unknown as { erasure: unknown }[];
     const answered = ErasureAnswer.parse(rows[0]?.erasure);
     // Told by the definer under its locks: a choice changed, or a record came or went, since the
-    // question was read. Refusing takes the whole erasure back.
+    // question was read. Refusing takes the whole erasure back. The staff's records are all kept,
+    // so nothing was asked about them.
+    ctx.heldToPage?.();
     if (answered.seen !== undefined && !sameSeen(input.seen, answered.seen)) {
       throw new DomainError('conflict', 'what the question showed has changed', {
         reason: 'privacy_erasure_changed',

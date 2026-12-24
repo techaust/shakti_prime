@@ -681,7 +681,7 @@ describe('a lead that names the person who asked', () => {
     },
   );
 
-  it('leaves fewer questions about an ordinary customer: 5 where it would be 8', async () => {
+  it('leaves fewer questions about an ordinary customer: 6 where it would be 8', async () => {
     /** An enquiry made after the customer was, with its place, on a farm of two of one family. */
     const questions = async (named: boolean) => {
       const [family, his, hers] = [testTag(8), `Ram${testTag(6)}`, `Sun${testTag(6)}`];
@@ -703,7 +703,10 @@ describe('a lead that names the person who asked', () => {
     expect(await questions(false)).toEqual(
       ['customer', 'lead', 'note', 'note', 'note', 'note', 'site', 'task'].sort(),
     );
-    expect(await questions(true)).toEqual(['customer', 'note', 'note', 'note', 'task'].sort());
+    // The lead is theirs, with what does not name somebody else; its place may be the family's.
+    expect(await questions(true)).toEqual(
+      ['customer', 'note', 'note', 'note', 'site', 'task'].sort(),
+    );
   });
 
   it('is theirs whoever was saved in the same step, and whosever customer it came from', async () => {

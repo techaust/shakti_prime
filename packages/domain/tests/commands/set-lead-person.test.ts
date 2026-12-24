@@ -261,7 +261,8 @@ describe('who asked, said by whoever works the lead', () => {
 
   it('adds one person when two say the same new name at once, on two leads of the customer', async () => {
     const f = await family();
-    const other = (await forKnown(f.account, { contactId: f.father.id })).id;
+    const more = { contactId: f.father.id, pipelineKey: 'residential_rooftop' };
+    const other = (await forKnown(f.account, more)).id;
     await asMigrator(
       (m) => m`update opportunities set owner_id = ${caller.id} where id = ${other}`,
     );
