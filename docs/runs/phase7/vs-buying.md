@@ -334,3 +334,21 @@ From your check of `fix/fu-calls-lists` (it goes to the merge now), both older t
 Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and the microphone** are a find for the whole house: Talk to Shakti could hear nobody. Mended on `fix/fu-camera-microphone` (`camera=(self), microphone=(self)`, held against the code by a test), and it merges with the next pull request. The read of the imports in two is confirmed. **The draft's form on its limit:** the shell gives back 1.4 to 2.2 kB a page once `feat/vs-shell` is on `main`; measure then. The menu says *Buying*: help and permissions say it too.
 
 ## Review
+
+### Review, people and screens (seat 4, lane 948)
+
+**Under way, not finished: no verdict yet.** Seat 15 reviews the same branch by data and rights under its own heading.
+
+**Read in the code only, each still to be met in the browser:**
+
+| # | Severity | Where | What a person meets | Smallest fix |
+|---|---|---|---|---|
+| 1 | low | `app/(bos)/procurement/vendors/[id]/page.tsx:209` | A vendor with more than ten open orders: *See all of them* opens the tab of orders on their way, which leaves out the approved ones not yet sent that the page counted | Lead to a list that holds every open order, or say what the link shows |
+| 2 | low | `components/procurement/order-band.tsx:34` | An approved order that was never sent, past its day: the list says *To send*, its own page *N days late* | Count no day late before the order is sent |
+| 3 | low | `help/procurement.md:1` | Help is still titled *Procurement*; the lead's answer says *Buying* there too | The title, and the permissions' words after a check |
+
+**Still to test:** the words *The store receives the goods* beside a Store Manager without the right to receive; the receiving page after somebody else received the same line; goods that came partly broken (one place per line); the arrivals for a role with the right to receive alone; the vendor filter's first 200 names; a rate filled in from a quote on a draft's line.
+
+| Check | Result |
+|---|---|
+| Security suite on an empty database, whole | still running; the db package's part passed (122 files, 3,963 tests) |
