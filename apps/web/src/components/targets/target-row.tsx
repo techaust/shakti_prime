@@ -124,7 +124,7 @@ function TargetBox({
       />
       <div id={`${id}-note`} className="text-body-dense min-w-0 max-md:contents md:pt-0.5">
         <div className="min-w-0 max-md:pt-1.5">
-          {target === null ? <p className="text-text-muted">{t('noTarget')}</p> : bar}
+          {target === null ? <p className="text-text-muted pt-1.5">{t('noTarget')}</p> : bar}
         </div>
         {changed && target !== null ? (
           <p className="text-text-muted max-md:order-2 max-md:col-span-3">
