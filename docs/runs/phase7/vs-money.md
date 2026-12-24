@@ -444,7 +444,7 @@ By the same rule, a held daily check sends the number of records and payments it
 
 By keyboard: every control is reached in order with its ring seen, the search keeps the focus as it filters, a question opens on Not now and Escape gives the button back. After *See it now* the focus is on the record's button, or on the page when the button has gone.
 
-**Pictures for the prep:** `payments-due`, `payments-due-customer`, `expense-claims-waiting`, `expense-payments`, `tally-to-match`, `tally-match-question`, `tally-daily-check`, `tally-checks-empty`, `stock-valuation-record`, `stock-valuation-month`, `job-costs-over-budget`, `job-costs-list`, `job-costs-by-engineer`, `job-cost-variance`, and those of the Executive's home. The pay journey now pays two months, so *Months paid* in `expense-payments` on desktop-light has two rows more.
+**Pictures for the prep:** `payments-due`, `payments-due-customer`, `expense-claims-waiting`, `expense-payments`, `tally-to-match`, `tally-match-question`, `tally-daily-check`, `tally-checks-empty`, `stock-valuation-record`, `stock-valuation-month`, `job-costs-over-budget`, `job-costs-list`, `job-costs-by-engineer`, `job-cost-variance`, and those of the Executive's home. The pay journey now pays two months, so *Months paid* in `expense-payments` on desktop-light has one row more than before.
 
 **Where it meets `main`** (no change of `main` in `commands/finance`, `queries/finance` or `components/finance`)
 - `actions/result.ts`, its test and `use-command.ts`: `main` added `conflicts` as this adds `changed`. Keep both.
@@ -462,7 +462,12 @@ By keyboard: every control is reached in order with its ring seen, the search ke
 | Journeys, eight specs | desktop-dark 62 and phone 62 passed, 1 skipped each (only desktop-light pays); desktop-light 60, then the pay file again whole after its mend, 26 with the sign-ins; month-end stock again on all three after the last change |
 | `db:docs`, `machines:docs`, `db:generate` | no change |
 | `check-doc-links.py` | one bad link, in `fu-label-files.md`, not this slice's |
-| `pnpm test:security` | SUITE |
+| `pnpm test:security` on a new database, in three turns | db 3,906 passed (121 files); domain and web follow |
+
+**For the lead**
+- `components/date-time.tsx` is changed on the same line here and on `feat/vs-home-work` (above): one of the two is kept, with its tests.
+- `/admin/integrations` is wider than its window at 320 px (by 13 px) and at 768 px (by 65 px). It is not this slice's page.
+- Times that no longer break were not measured on `/settings/lead-sources`, `/admin/integrations/tally` and `/admin/agents/runs`, where the seed shows none, nor on the panels of a sizing, a held order's lead, a visit's offers and the copilot, which this measure did not open. In all of them the time stands in a sentence, and its 112 to 128 px fit a card at 320 px.
 
 **Assumed**
 - The fingerprint is twelve letters from a to p, not digits, so that no part of it is taken for an identity number and masked in the audit.
