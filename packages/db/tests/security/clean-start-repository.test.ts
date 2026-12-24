@@ -117,7 +117,7 @@ describe('what the app has made', () => {
     ).toBeGreaterThan(900);
   });
 
-  it('can be counted and dated on the real tables, by kind and altogether', async () => {
+  it('can be counted on the real tables, by kind and altogether', async () => {
     const count = await onSuiteDatabase(countIn);
     expect(count.kinds.map((k) => k.name)).toEqual([
       'Customers',
@@ -127,9 +127,7 @@ describe('what the app has made', () => {
       'Files',
       'Team members',
     ]);
-    expect(count.tables.length).toBeGreaterThan(200);
     expect(count.total).toBeGreaterThan(500);
-    expect(count.newest).toBeInstanceOf(Date);
   });
 
   it('covers the schemas the backup copies, so a copy holds all that is dropped', () => {
@@ -173,6 +171,7 @@ describe('the clean start', () => {
       files.map((f) => f.slice(TOOL.length + 1)).filter((f) => !f.endsWith('.test.ts')),
     ).toEqual([
       'address.ts',
+      'contents.ts',
       'copy-store.ts',
       'copy.ts',
       'database.ts',

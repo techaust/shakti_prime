@@ -1,5 +1,6 @@
 import { chmodSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CleanStartRefused, type RefusalCode } from '../../src/clean-start/refusal';
 import { cleanStart } from '../../src/clean-start/run';
@@ -69,8 +70,9 @@ describe('with every condition met', () => {
     for (const kind of ['Customers', 'Leads', 'Orders', 'Payments', 'Files', 'Team members']) {
       expect(shown).toMatch(new RegExp(`${kind}: 2, the last made by Demo Ravi on \\d\\d-\\d\\d-`));
     }
-    // Two rows in each of the six tables, two people, four companies and one line of the log.
-    expect(shown).toContain('All records together: 19');
+    // Two rows in each of the six tables, two people, four companies, two movements and one line
+    // of the log.
+    expect(shown).toContain('All records together: 21');
   });
 
   it('cannot run a second time', async () => {
@@ -315,7 +317,7 @@ describe('what the app did not make', () => {
     await bench.admin.unsafe(`create schema auth; create table auth.kept (id int);
       insert into auth.kept values (1), (2)`);
     await cleanStart(bench.tools);
-    expect(bench.lines.join('\n')).toContain('All records together: 19');
+    expect(bench.lines.join('\n')).toContain('All records together: 21');
     expect(await bench.admin`select * from auth.kept`).toHaveLength(2);
   });
 });
@@ -468,9 +470,58 @@ describe('the copy', () => {
     expect((await refusedUntouched('copy-incomplete')).message).toContain('audit_logs_default');
   });
 
-  it('refuses one started before the last thing was written', async () => {
-    await bench.admin`insert into audit_partitions.audit_logs_default default values`;
+  // Whatever the times say: a table without any, a row dated back, a row changed, a row taken away.
+  const WRITES = [
+    ['a row in a table with no times', `insert into stock_movements values (3, 1, 'x')`],
+    [
+      'a customer dated before the copy',
+      `insert into accounts (created_at) values (now() - interval '9 days')`,
+    ],
+    ['a changed row', `update stock_movements set qty = 4.51 where id = 1`],
+    ['a removed row', `delete from stock_movements where id = 2`],
+    ['a line of the log', `insert into audit_partitions.audit_logs_default default values`],
+  ] as const;
+
+  it.each(WRITES)(
+    'refuses when the database holds something else now: %s',
+    async (_, statement) => {
+      await bench.admin.unsafe(statement);
+      const { message } = await refusedUntouched('written-since-copy');
+      expect(message).toMatch(
+        /in (public\.(stock_movements|accounts)|audit_partitions\.audit_logs_default)/,
+      );
+      expect(bench.questions).toHaveLength(2);
+    },
+  );
+
+  it.each(WRITES)(
+    'refuses when that happens while the question stands: %s',
+    async (_, statement) => {
+      answering('remove', async (question) => {
+        await bench.admin.unsafe(statement);
+        return agree(question);
+      });
+      await refusedUntouched('written-since-copy');
+      expect((await bench.state()).signIn).toEqual([true, true]);
+    },
+  );
+
+  it('refuses when work that began before the copy ended only after it', async () => {
+    const late = postgres(bench.spec.url, { max: 1 });
+    await late.begin(async (tx) => {
+      await tx`insert into accounts default values`;
+      await bench.makeCopy();
+    });
+    await late.end();
     await refusedUntouched('written-since-copy');
+  });
+
+  it('refuses when a table or a column has come that the copy does not know', async () => {
+    await bench.admin`alter table stock_movements add column more int`;
+    await refusedUntouched('written-since-copy');
+    await bench.makeCopy();
+    await bench.admin`create table contacts (id int)`;
+    await refusedUntouched('copy-incomplete');
   });
 
   it('refuses one that grew older than an hour while the question stood', async () => {
@@ -499,50 +550,11 @@ describe('the files', () => {
 
 describe('the count and the question', () => {
   it('refuses any answer but the one asked for', async () => {
-    for (const typed of ['', 'yes', 'y', 'remove 18 records', 'Remove 19 records']) {
+    for (const typed of ['', 'yes', 'y', 'remove 20 records', 'Remove 21 records']) {
       answering('remove', () => typed);
       await refusedUntouched('not-agreed');
     }
     expect(await bench.state()).toEqual(untouched);
-  });
-
-  it('shows the new numbers and asks again when somebody still writes', async () => {
-    let asked = 0;
-    answering('remove', async (question) => {
-      asked += 1;
-      if (asked === 1) await bench.admin`insert into accounts default values`;
-      return agree(question);
-    });
-    // The new customer is also newer than the copy, so the second time ends in that refusal.
-    await refusedUntouched('written-since-copy');
-    expect(bench.lines.join('\n')).toContain('Customers: 3');
-    expect((await bench.state()).rows).toBe(3);
-  });
-
-  it('asks again for a change that no copy misses, and goes on with the new number', async () => {
-    const questions: string[] = [];
-    answering('remove', async (question) => {
-      questions.push(question);
-      if (questions.length === 1) {
-        await bench.admin`delete from files where id = (select id from files limit 1)`;
-      }
-      return agree(question);
-    });
-    await cleanStart(bench.tools);
-    expect(questions.map(agree)).toEqual(['remove 19 records', 'remove 18 records']);
-    expect(bench.steps[0]).toBe('empty');
-  });
-
-  it('gives up when it changes a third time', async () => {
-    answering('remove', async (question) => {
-      await bench.admin`delete from files where id = (select id from files limit 1)`;
-      await bench.admin`delete from payments where id = (select id from payments limit 1)`;
-      await bench.admin`delete from users where id = (select id from users limit 1)`;
-      await bench.admin`insert into audit_partitions.audit_logs_default (created_at)
-                          values (now() - interval '1 day')`;
-      return agree(question);
-    });
-    await refusedUntouched('still-changing');
   });
 
   it('refuses while something still works in a table, and leaves it be', async () => {

@@ -4,12 +4,12 @@ import { assertNamed, assertOwnShell, cleanStartTarget, type CleanStartTarget } 
 import { assertWithinTheHour, checkCopy, readKeptLine, type CheckedCopy } from './copy';
 import type { CopyStore } from './copy-store';
 import {
+  assertCopied,
   assertNoStrangers,
   assertPhase,
   CleanStartDatabase,
   clearNote,
   clockIn,
-  countIn,
   lockTables,
   noteUnderWay,
   recordsIn,
@@ -111,7 +111,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
   };
 
   /** One transaction: the logins barred, everything dropped, the note in the mark's place. */
-  const empty = (shown: DatabaseCount | undefined, copy: CheckedCopy | undefined) =>
+  const empty = (copy: CheckedCopy | undefined) =>
     database.transaction(async (tx) => {
       await lockTables(tx);
       await assertPhase(tx, copy === undefined ? 'again' : 'first');
@@ -121,8 +121,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
         if ((await recordsIn(tx)) > 0) refuse('records-came-back');
       } else {
         assertWithinTheHour(copy.startedAt, now);
-        const { tables } = await countIn(tx);
-        if (tables.join('\n') !== shown?.tables.join('\n')) return false;
+        await assertCopied(tx, copy.contents);
       }
       await setLogins(tx, loginRoles, false);
       await working(() => work.empty(tx));
@@ -130,7 +129,6 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       await noteUnderWay(tx, now, copy);
       // The commit comes next: if its answer is lost, only the database knows.
       standing = 'unknown';
-      return true;
     });
 
   const firstTime = async () => {
@@ -145,18 +143,12 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       ...(await database.identity()),
     });
     terminal.say(`The copy opens. It was started on ${when(copy.startedAt)}.`);
-    for (let asked = 0; asked < TIMES_ASKED; asked += 1) {
-      const shown = await database.count();
-      if (asked > 0) terminal.say('The numbers changed while you were asked. They are now:');
-      show(terminal, shown);
-      if (shown.newest !== undefined && shown.newest > copy.startedAt) {
-        refuse('written-since-copy', when(shown.newest));
-      }
-      await agree(terminal, `remove ${String(shown.total)} records`);
-      await siteShut();
-      if (await empty(shown, copy)) return;
-    }
-    refuse('still-changing');
+    await database.assertCopied(copy.contents);
+    const count = await database.count();
+    show(terminal, count);
+    await agree(terminal, `remove ${String(count.total)} records`);
+    await siteShut();
+    await empty(copy);
   };
 
   const secondTime = async (copy: string) => {
@@ -164,7 +156,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     if ((await database.transaction(recordsIn)) > 0) refuse('records-came-back');
     await agree(terminal, 'finish the clean start');
     await siteShut();
-    await empty(undefined, undefined);
+    await empty(undefined);
   };
 
   try {

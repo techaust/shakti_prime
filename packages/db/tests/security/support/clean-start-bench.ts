@@ -36,6 +36,7 @@ const TABLES = `
     (t) => `create table public.${t} (id uuid primary key default gen_random_uuid(),
       created_at timestamptz not null default now(), created_by uuid);`,
   ).join('\n')}
+  create table public.stock_movements (id int primary key, qty numeric(12,2), "to" text);
   create table public.audit_logs (id uuid default gen_random_uuid(),
     created_at timestamptz not null default now()) partition by range (created_at);
   create schema audit_partitions;
@@ -102,7 +103,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
         await own(tx);
         await tx.unsafe(
           `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions;
-           drop table if exists public.principals, public.entities, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
+           drop table if exists public.principals, public.entities, public.stock_movements, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
         );
         await worked('empty');
       },
@@ -213,6 +214,8 @@ export async function openBench(): Promise<Bench> {
     await admin`insert into ${admin(table)} (created_at, created_by) values
       (now() - interval '3 days', ${asha}), (now() - interval '2 days', ${ravi})`;
   }
+  // A table with no time of its own, as 36 of the app's are.
+  await admin`insert into stock_movements values (1, 4.50, 'Van\\two'), (2, null, 'a\tb')`;
   await admin`insert into audit_partitions.audit_logs_default (created_at)
                 values (now() - interval '2 days')`;
   await admin.unsafe(`comment on database ${name} is '${PRE_LAUNCH_MARK}'`);
@@ -231,8 +234,8 @@ here=$(dirname "$0")
 case " $* " in
   *" --version "*) cat "$here/version" ;;
   *" --list "*) cat "$here/list" ;;
-  *" --table=entities "*) cat "$here/entities" ;;
-  *) exit "$(cat "$here/whole")" ;;
+  *" --data-only "*) cat "$here/data"; exit "$(cat "$here/whole")" ;;
+  *) exit 1 ;;
 esac
 `,
   );
@@ -317,22 +320,24 @@ esac
           '',
         ].join('\n'),
       );
-      const companies = await admin<{ id: number; at: string }[]>`
-        select id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') as at
-          from entities order by id`;
-      writeFileSync(
-        join(pgTools, 'entities'),
-        [
-          "SET client_encoding = 'UTF8';",
-          'COPY public.entities (id, created_at) FROM stdin;',
-          ...companies.map(
-            (c) =>
-              `${c.id}\t${otherProject ? '2026-01-05 09:00:00.5' : c.at.replace(/\.?0+$/, '')}+00`,
-          ),
-          '\\.',
-          '',
-        ].join('\n'),
-      );
+      const data = ["SET client_encoding = 'UTF8';", ''];
+      await admin.begin(async (tx) => {
+        await tx`set local timezone = 'UTC'`;
+        for (const t of tables.filter((each) => `${each.schema}.${each.name}` !== leaveOut)) {
+          const [row] = await tx<{ columns: string }[]>`
+            select string_agg(quote_ident(attname), ', ' order by attnum) as columns
+              from pg_attribute where attrelid = ${`${t.schema}.${t.name}`}::regclass and attnum > 0`;
+          const columns = row?.columns ?? '';
+          data.push(`COPY ${t.schema}.${t.name} (${columns}) FROM stdin;`);
+          const rows = await tx.unsafe(`copy ${t.schema}.${t.name} to stdout`).readable();
+          let text = '';
+          for await (const chunk of rows) text += String(chunk);
+          if (otherProject && t.name === 'entities')
+            text = text.replaceAll(/\d{2}:\d{2}:/g, '09:01:');
+          data.push(`${text}\\.`, '');
+        }
+      });
+      writeFileSync(join(pgTools, 'data'), data.join('\n'));
       bench.copyLine = `Kept ${key}, version none (SHA-256 ${sha}), the data of ${tables.length} tables, 4.0K.`;
     },
     canSignIn,

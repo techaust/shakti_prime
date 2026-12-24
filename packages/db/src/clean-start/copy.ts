@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { devNull } from 'node:os';
+import { contentsOfCopy, type TableContents } from './contents';
 import type { CopyStore } from './copy-store';
 import type { ReadArchive } from './pg-tools';
-import { refuse } from './refusal';
+import { CleanStartRefused, refuse } from './refusal';
 
 /** A copy as its build named it when it was kept (infra/aws/backups.yaml). */
 export interface NamedCopy {
@@ -72,36 +72,25 @@ function startedAt(list: string): Date {
   return started;
 }
 
-/**
- * When each company's row was made, to the microsecond, as the copy holds it. The seed makes them on
- * a database's first day and nothing changes them after, so no two databases share these times: they
- * tell whose copy this is, which no name in a copy does.
- */
-function companiesIn(data: string): string[] {
-  const match = /^COPY public\.entities \(([^)]*)\) FROM stdin;\n([\s\S]*?)^\\\.$/m.exec(data);
-  const columns = (match?.[1] ?? '').split(', ').map((c) => c.replaceAll('"', ''));
-  const [id, made] = [columns.indexOf('id'), columns.indexOf('created_at')];
-  if (match === null || id < 0 || made < 0) refuse('copy-does-not-open', 'no company is in it');
-  return (match[2] ?? '')
-    .split('\n')
-    .filter((row) => row !== '')
-    .map((row) => {
-      const cells = row.split('\t');
-      const at = /^(\S+ \d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?\+00$/.exec(cells[made] ?? '');
-      if (at === null) refuse('copy-does-not-open', 'a time in it cannot be read');
-      return `${cells[id] ?? ''} ${at[1] ?? ''}.${(at[2] ?? '').padEnd(6, '0')}`;
-    })
-    .sort();
+/** A company's number and the microsecond its row was made, as the database gives it too. */
+function companyOf(cells: Record<string, string>): string {
+  const at = /^(\S+ \d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?\+00$/.exec(cells.created_at ?? '');
+  if (at === null) refuse('copy-does-not-open', 'a time in it cannot be read');
+  return `${cells.id ?? ''} ${at[1] ?? ''}.${(at[2] ?? '').padEnd(6, '0')}`;
 }
 
 export interface CheckedCopy extends NamedCopy {
   startedAt: Date;
+  /** What it holds of each table, to be compared with the database when nothing can change. */
+  contents: ReadonlyMap<string, TableContents>;
 }
 
 /**
  * Opens the copy that was named and refuses it unless it is there, holds the bytes its build wrote
  * down, reads from its first block to its last, was started within the hour, is of this database
- * and holds every one of its tables.
+ * and holds every one of its tables. The companies' rows are made on a database's first day, and
+ * tell another project's copy by name; that the copy holds what is in the database now is for
+ * `differingTables()` to say.
  */
 export async function checkCopy(
   copy: NamedCopy,
@@ -124,19 +113,16 @@ export async function checkCopy(
     const sha256 = await sha256Of(found.file).catch(() => undefined);
     if (sha256 !== copy.sha256) refuse('copy-does-not-open', 'its SHA-256 differs');
     let list: string;
-    let entities: string;
+    let contents: Map<string, TableContents>;
+    const companies: string[] = [];
     try {
-      list = await from.read(['--list', found.file]);
-      entities = await from.read([
-        '--data-only',
-        '--schema=public',
-        '--table=entities',
-        '--file=-',
-        found.file,
-      ]);
-      // The whole copy, written nowhere: a block that is damaged further in stops it.
-      await from.read([`--file=${devNull}`, found.file]);
+      list = await from.read.list(found.file);
+      contents = await contentsOfCopy(from.read.data(found.file), {
+        table: 'public.entities',
+        row: (cells) => companies.push(companyOf(cells)),
+      });
     } catch (error) {
+      if (error instanceof CleanStartRefused) throw error;
       refuse('copy-does-not-open', undefined, error);
     }
     const started = startedAt(list);
@@ -144,17 +130,10 @@ export async function checkCopy(
       refuse('copy-does-not-open', 'it was started after it was kept');
     }
     assertWithinTheHour(started, from.now);
-    if (companiesIn(entities).join() !== [...from.companies].sort().join()) {
-      refuse('copy-other-project');
-    }
-    const held = new Set(
-      [...list.matchAll(/^\d+; \d+ \d+ TABLE DATA (\S+) (\S+) \S+$/gm)].map(
-        ([, schema, table]) => `${schema ?? ''}.${table ?? ''}`,
-      ),
-    );
-    const lacking = from.tables.filter((table) => !held.has(table));
+    if (companies.sort().join() !== [...from.companies].sort().join()) refuse('copy-other-project');
+    const lacking = from.tables.filter((table) => !contents.has(table));
     if (lacking.length > 0) refuse('copy-incomplete', lacking.slice(0, 5).join(', '));
-    return { ...copy, startedAt: started };
+    return { ...copy, startedAt: started, contents };
   } finally {
     found.done();
   }

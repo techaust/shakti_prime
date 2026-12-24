@@ -134,8 +134,8 @@ const REFUSALS = {
     todo: 'Make a new copy by hand and start again with its line',
   },
   'written-since-copy': {
-    is: 'Something was written in the database after the copy was started, and is in no copy',
-    todo: 'Check that the site is shut, make a new copy and start again with its line',
+    is: 'The copy is not what stands in the database now: something was written, changed or removed since',
+    todo: 'Find out who or what still writes, check that the site is shut, make a new copy and start again with its line',
   },
   'tools-missing': {
     is: 'The PostgreSQL 17 tools, which open the copy, are not here',
@@ -145,10 +145,6 @@ const REFUSALS = {
   'not-agreed': {
     is: 'The words typed are not the ones asked for',
     todo: 'Start again when you are sure',
-  },
-  'still-changing': {
-    is: 'The numbers changed three times while you were asked: somebody still writes in this database',
-    todo: 'Find out who or what writes, stop it, make a new copy and start again',
   },
   // The files.
   'files-unreadable': {
