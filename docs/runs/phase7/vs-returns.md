@@ -5,9 +5,9 @@
 | Branch | `feat/vs-returns` on GitHub, from `main` after `feat/vs-stock` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high |
-| State | early check reported on 24-12-2026: the nine reads, no screen |
-| Next step | the lead's reading of the early check, then the screens |
+| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high |
+| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys |
+| Next step | a review by another seat, then the pictures in the Linux image |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -137,5 +137,81 @@ Approved: the reads stand, and all four of your points are true.
 3. For the company, as you have it.
 4. **The policy keeps the count blind:** `surplus_pool` and the two older reads hide a leftovers bin from whoever counts it, as `stock_balances` does. Tests as its own.
 Then the screens. `feat/vs-stock` goes on beside you: agree with its parts, and take `feat/vs-shell` through it.
+
+### 24-12-2026, seat 10 (lane 840), in the cloud: the slice to its end
+
+**Stands on** `feat/vs-stock` at b0fc45c88, which holds `feat/vs-shell` at b53d380c0, and `main` at 4ca005c5c. Neither had anything newer when the final checks began. Skills loaded: `add-command`, `vercel-react-best-practices`, `web-design-guidelines`. The last one reads its rules from a site this session may not reach, so I went by the design system and by axe.
+
+#### The commands and the policy, by the lead's answers
+| | What it does now | Refuses |
+|---|---|---|
+| `inventory.warranty.settle` | takes the vendor's credit note or the serial number of the product that came, never both; the product is kept on the claim as `supplier_serial_id`, and no stock moves | a product not received from this vendor, received before the claim was sent, or that answers another claim; two people at once: one is told so |
+| `inventory.warranty.raise` | on a chosen product it judges the warranty in the same transaction, by the rule `identify_serial` has, and the claim is at once *Replacement to give*; without a product it is as it was | a product with no warranty, one that ended, one with an open claim, another customer's |
+| policy `surplus_pool_count_blind` | hides a leftovers bin from whoever counts it, so `listSurplus()` and `listSurplusSuggestions()` hide it too | |
+
+- **Two migrations**, to be numbered again at the merge: a unique index, so that one product answers one claim; and the policy with two functions.
+- **One safeguard you did not ask for:** a goods receipt whose product answered a claim cannot be reversed (`goods_receipt_moved_on`). Without it the claim would end with a product that never came.
+- **What the policy brings with it:** while a hub's leftovers bin is counted, a Store Manager who counts does not see on a dispatch what its line already took from that bin.
+- **Tests changed because the behaviour did:** three tests in `job-costs.test.ts` and `warranty.test.ts` sent `identify_serial` after a claim on a product; that second step is gone.
+
+#### The screens
+| Page | What it does |
+|---|---|
+| `/inventory/returns` | *To do*, *Leftovers*, *Finished*, each with its number; one button a row, which opens the return with its question; a filter by kind; old addresses lead to their tab |
+| `/inventory/returns/new` | the last deliveries, or the last receipts for goods that go back to a vendor, with a search; then what came back, by a tick for each serial number or an amount, and why |
+| `/inventory/surplus/log` | the same finder and the same form for leftovers |
+| `/inventory/returns/[id]` | *Take it in*; then one item at a time: back on the shelf and its bin, to leftovers, or written off and why, for a part too; the tip when an order of the company waits for the item; the vendor's send; *Cancel this return* under More |
+| `/inventory/warranty` | *With us*, *With the vendor*, *Finished*, the oldest first |
+| `/inventory/warranty/new` | the customer, then the product with the last day of its warranty; one that cannot be chosen says why; *I do not know yet* |
+| `/inventory/warranty/[id]` | the one next step, the steps, what happened so far, the product, what was given in its place, what it cost for a cost reader; *Turn down* under More |
+
+The components are `components/returns/*` and `components/inventory/{claim-*,new-claim-form,product-options,raise-claim-*,form-failure,list-day,use-in-browser}`. The old lists, sheets and dialogs are deleted. Five web actions went with them: `listReturns`, `listSurplus`, `findDeliveredDispatch`, `listWarrantyClaims`, `listClaimSerials`. **Their five reads in the domain have no screen any more**, only tests; whether they go is for the lead.
+
+#### Beside the drawing: what differs, and why
+| The drawing | Built | Why |
+|---|---|---|
+| *From a customer / Back to a vendor* as a two-part switch | tabs of the page | the shell has tabs and no such switch |
+| a search above each list | none; the finder has one | the brief asks for none |
+| three cards for where an item goes, and cards for products | the kit's radio list with its second line | the kit has no card choice |
+| the item's button pinned at the foot of a phone | in the item's box | pinned is for a page's one form; here other items can be taken first |
+| a form's buttons under it | in the header, and a bar on a phone | the shell's form page |
+| compact rows on a phone | the kit's cards with their labels | the shared list |
+| *Cancel* | *Not now* | a rule of the kit, with its own test |
+| a unit beside each amount | none | the reads do not carry it |
+| *3 lines to decide* | *3 items to decide* | plain words |
+| the vendor's name on a claim still with us | *Faulty one to send* | the vendor is chosen when it is sent; nobody knows it before |
+| the day and the name of who found the product or gave the replacement | the day where it is recorded | the claim does not record the rest |
+| the bin a decided item went to | how many went where | the return does not record it |
+| *Left with us* as a sum | not shown | it would mix the new one's cost with a credit; no rule says how |
+| yellow after ten days without an answer | the day, no colour | nobody set the limit: the owner's question |
+| the company under each row | only while the list covers several companies | otherwise it repeats the header |
+| every product as a tick | more than 12 serial numbers are scanned or typed | a list of 200 ticks is no help |
+
+The kit's list has no place for a site in *Start a claim* either: the command takes it from the product, and the customer's page asks for it.
+
+#### The 10/10 checklist
+Scored by the builder; a reviewer scores again. The design critique skill is not in this session, so line 10 is by the audit's questions and my own eyes, on pictures in light and dark on a computer and a phone.
+
+| | Returns and leftovers | Record a return, log leftovers | One return | Warranty claims | Start a claim | One claim |
+|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 9 | 10 | 10 | 10 |
+| 2 The one layout | 10 | 10 | 9 | 10 | 10 | 10 |
+| 3 Actions | 9 | 10 | 10 | 9 | 10 | 10 |
+| 4 Way in, way back | 10 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 9 | 9 | 9 | 9 | 10 | 9 |
+| 6 Accessibility | 10 | 10 | 10 | 10 | 10 | 10 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journey, pictures | 9 | 9 | 9 | 9 | 9 | 9 |
+| 9 Beside the drawing | 9 | 9 | 9 | 9 | 9 | 9 |
+| 10 Critique | 9 | 9 | 9 | 9 | 9 | 9 |
+
+What keeps each from 10:
+- **1 and 2, one return:** the box in which an item is decided is this page's own part, since no other page decides item by item.
+- **3, the lists:** on a phone the row's button stands on the left under the card, as the kit draws it.
+- **5:** amounts have no unit; an item name and its serial number break over two lines on a phone; a Store Manager reads *Name not shown to you* down the whole list of claims, which is right by the rules and says little.
+- **7:** inside the limits, but Lighthouse did not run here, and a return's page has 1 kB left.
+- **8:** the baselines are made in the Linux image by the lead's prep; I looked at pictures of my own.
+- **9:** the table above.
+- **10:** the finder shows deliveries with nothing left to return among the others; and no colour tells an old claim from a new one until the owner sets the days.
 
 ## Review
