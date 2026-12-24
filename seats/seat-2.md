@@ -1,15 +1,7 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 22:51 UTC
+updated: 24-12-2026 23:08 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 904
-role: review
-branch: feat/vs-returns
-run_file: docs/runs/phase7/vs-returns.md
-wait_for: report: vs-returns fixes
-done_when: review: vs-returns check
-note: Your fifteen findings by the ways you found them, the search over the lists, the product's place under the lock with two people at once, two roles in two companies, and the owner's 15 days. Then what the fixes brought with them. A fine review; the same eye again.
 
 lane: 953
 role: review
