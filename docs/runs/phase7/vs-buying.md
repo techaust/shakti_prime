@@ -348,6 +348,10 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 
 Take `main` in first: the menu, the camera, the visits. Then `report: vs-buying fixes` with your scores and the list of pictures; each reviewer looks again at their own.
 
+### 24-12-2026, the lead: seat 4's review is whole
+
+S9 joins the round, every small thing in it: goods for checking are said as held and not as *Into stock*; a reversed receipt shows who and why; *1,000* is a number everywhere; the archive's question names the open orders. And one test for each of its planted faults that nothing caught, as for seat 15's seven.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
