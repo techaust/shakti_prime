@@ -371,4 +371,8 @@ Point 4 is built, on `fix/fu-teams` at `5c0bdc0e6` (lane 829, Opus 5.6 at high).
 - The line reads only the two dates, never `inTeam`: somebody in the team whose role logs no calls is not said to have left.
 - The acceptance sheet of the Sales Team Lead is unchanged: its two steps are still true.
 
+### 24-12-2026, the lead
+
+Approved as built, the wording for one day too. The tip of `fix/fu-teams` holds the corrected journey: take it in. Then the three pictures `home-team-changed` with `e2e:snap` in the Linux image on a fresh database, each opened; every other picture is GitHub's to compare. One review follows, by seat 20.
+
 ## Review
