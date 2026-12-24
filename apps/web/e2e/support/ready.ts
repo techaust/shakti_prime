@@ -56,28 +56,37 @@ async function ready(page: Page): Promise<void> {
   }
 }
 
+/** The contexts whose pages have no scripts, so nothing to wait for. */
+const scriptless = new WeakSet<BrowserContext>();
+
+/** `test.use({ javaScriptEnabled: false })`: the pages of this context are ready as they open. */
+export function pagesHaveNoScripts(context: BrowserContext): void {
+  scriptless.add(context);
+}
+
 /** Makes a page's `goto` and `reload` answer once it is ready, unless told to wait for less. */
 function readyWhenOpened(page: Page): void {
   const goto = page.goto.bind(page);
   const reload = page.reload.bind(page);
   page.goto = async (url, options) => {
     const answer = await goto(url, options);
-    if (options?.waitUntil === undefined) await ready(page);
+    if (options?.waitUntil === undefined && !scriptless.has(page.context())) await ready(page);
     return answer;
   };
   page.reload = async (options) => {
     const answer = await reload(options);
-    if (options?.waitUntil === undefined) await ready(page);
+    if (options?.waitUntil === undefined && !scriptless.has(page.context())) await ready(page);
     return answer;
   };
 }
 
-/** Every page of every context the browser opens from now on; one with scripts off stays as it is. */
+/** Every page of every context the browser opens from now on. */
 export function pagesReadyWhenOpened(browser: Browser): void {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (options): Promise<BrowserContext> => {
     const context = await newContext(options);
-    if (options?.javaScriptEnabled !== false) context.on('page', readyWhenOpened);
+    if (options?.javaScriptEnabled === false) pagesHaveNoScripts(context);
+    context.on('page', readyWhenOpened);
     return context;
   };
 }

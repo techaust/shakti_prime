@@ -1,5 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
-import { pagesReadyWhenOpened } from './ready';
+import { pagesHaveNoScripts, pagesReadyWhenOpened } from './ready';
 import { standInForTurnstile } from './turnstile';
 import { storageStatePath, type ProjectName, type SignedInRole } from './users';
 
@@ -21,7 +21,8 @@ export const test = base.extend<object, object>({
     },
     { scope: 'worker' },
   ],
-  context: async ({ context }, provide) => {
+  context: async ({ context, javaScriptEnabled }, provide) => {
+    if (!javaScriptEnabled) pagesHaveNoScripts(context);
     if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(context);
     await provide(context);
   },
