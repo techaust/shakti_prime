@@ -217,6 +217,11 @@ const ACTIONS = {
   'files.document.retire': 'fileRetired',
   'files.document.record_deleted': 'retiredFilesDeleted',
   'files.package_label.expire': 'packageLabelsExpired',
+  'files.file.reserve': 'fileReserved',
+  'files.file.drop_bytes': 'fileBytesDropped',
+  'files.file.record_refused': 'filesRefused',
+  'files.round.record': 'storedRound',
+  'files.unheld.delete': 'unheldFileDeleted',
   'print.proof.request': 'printProofRequest',
   'integrations.dlq.replay': 'deadLetterReplay',
   'platform.probe.run': 'deliveryCheck',
@@ -550,6 +555,7 @@ const ACTIONS = {
   // HR4 the monthly sheet for the CA
   'hr.salary_sheet.issue': 'salarySheetIssue',
   'hr.salary_sheet.file.record': 'salarySheetFileRecord',
+  'hr.salary_sheet.file.reserve': 'salarySheetFileReserve',
   'hr.salary_sheet.download': 'salarySheetDownload',
   // J7 document collection on WhatsApp
   'documents.request.create': 'documentRequestCreate',
@@ -557,6 +563,7 @@ const ACTIONS = {
   'documents.intake.receive': 'documentIntakeReceive',
   'documents.intake.scan': 'documentIntakeScan',
   'documents.intake.mask': 'documentIntakeMask',
+  'documents.intake.reserve_copy': 'documentIntakeReserve',
   'documents.intake.classify': 'documentIntakeClassify',
   'documents.trial.set': 'documentTrialSet',
   'documents.intake.file': 'documentIntakeFile',

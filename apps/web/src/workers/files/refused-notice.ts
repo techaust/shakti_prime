@@ -35,11 +35,11 @@ export async function tellRefusedFiles(deps: RefusedNoticeDeps): Promise<number>
   if (store === undefined) return 0;
   const keyValue = deps.keyValue ?? defaultAuthDeps().keyValue;
   const alerts = deps.alerts ?? sentryAlertSink;
+  // From the database itself (`app_user`): a copy that lags would tell of files that have gone.
   const refused = await executeQuery(
     systemWorkersPrincipal(null),
     { entityIds: [], requestId },
     (ctx) => refusedFiles(ctx, store.bucket),
-    // From the database itself: a copy that lags would tell of files that have gone.
     { name: 'files.refused', pool: 'app_user' },
   );
   let told = new Set<string>();

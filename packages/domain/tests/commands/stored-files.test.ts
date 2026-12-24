@@ -25,6 +25,7 @@ import {
   recordRefusedFiles,
   reserveFile,
 } from '../../src/commands/files/stored-bytes';
+import { deleteUnheldFile, recordStoredRound } from '../../src/commands/files/stored-round';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
 import { attachWhatsAppMedia, recordInboundWhatsApp } from '../../src/commands/messaging/platform';
 import {
@@ -751,5 +752,86 @@ describe('a file the store will not delete', () => {
       executeQuery(exec, { entityIds: [E] }, (ctx) => refusedFiles(ctx, store.bucket)),
     ).rejects.toMatchObject({ cause: { code: '42501' } });
     expect(await row(file.fileId)).toMatchObject({ marked: false });
+  });
+});
+
+describe('the round of stored files, its two writes', () => {
+  const step = (bucket: string) => ({
+    bucket,
+    startedAt: new Date().toISOString(),
+    resumeKey: null,
+    counts: {
+      listed: 3,
+      recorded: 2,
+      young: 0,
+      unknown: 0,
+      unrecorded: { quote_pdf: 1 },
+      deleted: {},
+      refused: {},
+    },
+    deleted: 0,
+    refused: 0,
+  });
+
+  it('are the worker’s alone: a step of no company, a deletion of the key’s own', async () => {
+    const store = memoryFileStore(bucketOf());
+    for (const who of [exec, principalFor('agent:chief', [E])]) {
+      await expect(run(who, recordStoredRound, step(store.bucket))).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    const platform = principalFor('system:workers', [], { id: worker.id });
+    expect(await run(platform, recordStoredRound, step(store.bucket))).toEqual({ finished: true });
+
+    const id = newId();
+    const key = `${String(E)}/quote_pdf/${id}.pdf`;
+    await store.put(key, PDF, 'application/pdf');
+    const input = {
+      entityId: E,
+      bucket: store.bucket,
+      key,
+      storedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+    };
+    await expect(run(exec, deleteUnheldFile, input, store)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    // A company outside the request.
+    const elsewhere = await createTestPrincipal('system:workers', [2]);
+    await expect(run(elsewhere, deleteUnheldFile, input, store)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await run(elsewhere, deleteUnheldFile, { ...input, entityId: 2 }, store)).toEqual({
+      deleted: false,
+    });
+    await expect(run(worker, deleteUnheldFile, input)).rejects.toMatchObject({ code: 'internal' });
+    expect(await store.get(key)).toBeDefined();
+    expect(await run(worker, deleteUnheldFile, input, store)).toEqual({ deleted: true });
+    expect(await store.get(key)).toBeUndefined();
+  });
+
+  it('delete nothing recorded of a file the store keeps', async () => {
+    const store = memoryFileStore(bucketOf());
+    const platform = principalFor('system:workers', [], { id: worker.id });
+    await run(platform, recordStoredRound, step(store.bucket));
+    const id = newId();
+    const refusing: FileStore = { ...store, delete: () => Promise.reject(new Error('kept')) };
+    await expect(
+      run(
+        worker,
+        deleteUnheldFile,
+        {
+          entityId: E,
+          bucket: store.bucket,
+          key: `${String(E)}/quote_pdf/${id}.pdf`,
+          storedAt: new Date(Date.now() - 3 * 86_400_000).toISOString(),
+        },
+        refusing,
+      ),
+    ).rejects.toThrow('kept');
+    const audited = await asMigrator(
+      (m) => m<{ outcome: string }[]>`
+        select outcome from audit_logs where command = 'files.unheld.delete' and aggregate_id = ${id}`,
+    );
+    expect(audited).toEqual([]);
   });
 });

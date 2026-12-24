@@ -31,6 +31,7 @@ import { failureOf, runCommand } from '../../src/command/run-command';
 import { classifyDocument } from '../../src/commands/documents/classify';
 import {
   maskDocumentIntake,
+  reserveIntakeCopy,
   receiveDocumentIntake,
   scanDocumentIntake,
 } from '../../src/commands/documents/intake';
@@ -788,6 +789,31 @@ describe('a customer’s WhatsApp document', () => {
         await refusal(run(who, receiveDocumentIntake, { entityId: E, fileId: newId() })),
       ).toMatchObject({ code: 'forbidden', stage: 'guard' });
     }
+    // Nor is a copy's row anyone's to reserve but the worker's, of its own company, while the paper is
+    // being taken in: this one is.
+    const copy = newId();
+    const reserved = {
+      entityId: E,
+      intakeId,
+      fileId: copy,
+      stored: {
+        bucket: 'local',
+        key: `${String(E)}/customer_document/${copy}.jpg`,
+        contentType: 'image/jpeg',
+        size: 3,
+        sha256: 'b'.repeat(64),
+      },
+    };
+    expect(await refusal(run(executive, reserveIntakeCopy, reserved))).toMatchObject({
+      code: 'forbidden',
+      stage: 'guard',
+    });
+    expect(
+      await refusal(run(workers([OTHER]), reserveIntakeCopy, { ...reserved, entityId: OTHER })),
+    ).toMatchObject({ code: 'conflict' });
+    expect(await refusal(run(workers(), reserveIntakeCopy, reserved))).toMatchObject({
+      code: 'conflict',
+    });
     // The worker of company 4 does not see company 3's document.
     expect(
       await refusal(run(workers([OTHER]), classifyDocument, { entityId: OTHER, intakeId, answer })),

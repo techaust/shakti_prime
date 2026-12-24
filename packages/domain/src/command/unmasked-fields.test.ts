@@ -130,7 +130,10 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'files.file.mark_ready': { 'stored.sha256': HEX },
   // J7: the masked copy of a customer's WhatsApp document, kept as their document.
   'documents.intake.mask': { 'stored.sha256': HEX },
+  'documents.intake.reserve_copy': { 'stored.sha256': HEX },
   'files.document.record': { sha256: HEX },
+  'files.file.reserve': { sha256: HEX },
+  'hr.salary_sheet.file.reserve': { sha256: HEX },
   // HP1: a guide's edition, the SHA-256 of its printed page.
   'help.guide.request': { edition: HEX },
   // HR4: the stored workbook's SHA-256, recorded with a version of the sheet for the CA.

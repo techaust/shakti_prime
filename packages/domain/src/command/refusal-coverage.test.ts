@@ -62,6 +62,8 @@ const REVIEWED: Record<string, string> = {
     'Tax rates are shared by every company: the company case is a request for fewer than every company, refused in tax.test.ts ("is refused to Accounts … acting for fewer than every company" and "… acting for one company").',
   'tax.rate.set':
     'Tax rates are shared by every company: the company case is a request for fewer than every company, refused in tax.test.ts ("is refused to Accounts … acting for fewer than every company" and "… acting for one company").',
+  'files.round.record':
+    'The round of stored files goes through the whole store at once, whichever company a file is of (`retention_runs`, platform data): the worker runs with no company, and the denied case refuses an Executive and an agent in stored-files.test.ts.',
   'webhooks.event.claim':
     'A webhook delivery belongs to no company when it is claimed (`webhook_inbox`, platform data): the worker runs with no company, and the denied case refuses every person and agent in webhooks.test.ts.',
   'webhooks.inbox.sweep':

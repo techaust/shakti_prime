@@ -23,6 +23,7 @@ import {
   downloadSalarySheet,
   issueSalarySheet,
   recordSalarySheetFile,
+  reserveSalarySheetFile,
 } from '../../src/commands/hr/salary-sheets';
 import { withdrawLeave } from '../../src/commands/hr/leave';
 import { attendancePerson } from '../../src/hr/attendance-load';
@@ -981,6 +982,41 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
     }
   });
 
+  it('has its row before its bytes, for whoever may make the sheet, and takes up a try that stopped', async () => {
+    const reserve = (who: Principal, entityId = E, more: Record<string, unknown> = {}) =>
+      run<{ fileId: string; reservation: string }>(who, reserveSalarySheetFile, {
+        entityId,
+        sheetId: sheet.sheet.id,
+        bucket: 'test',
+        name: 'sheet.xlsx',
+        size: 2048,
+        sha256: SHA,
+        ...more,
+      });
+    for (const p of [
+      lead,
+      principalFor('agent:copilot', [E]),
+      principalFor('system:workers', [E]),
+    ]) {
+      await expect(reserve(p)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    // A company outside the request, and another company's sheet.
+    await expect(reserve(otherHr)).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await reserve(hr)).toEqual({ fileId: sheet.sheet.id, reservation: 'reserved' });
+    // Someone else goes on with it, and a day later too, once the sweep has refused the row.
+    expect(await reserve(accounts)).toMatchObject({ reservation: 'reserved' });
+    await asMigrator(
+      (m) => m`update files set status = 'rejected',
+                      scan_result = '{"rejectReason": "file_upload_abandoned"}'::jsonb
+                where id = ${sheet.sheet.id}`,
+    );
+    expect(await reserve(hr, E, { size: 2049 })).toMatchObject({ reservation: 'reserved' });
+    const [row] = await asMigrator(
+      (m) => m<{ status: string }[]>`select status from files where id = ${sheet.sheet.id}`,
+    );
+    expect(row?.status).toBe('pending');
+  });
+
   it('records the file once under the version’s key; the same bytes again change nothing', async () => {
     const first = await record(hr);
     expect(first).toEqual({
@@ -990,6 +1026,16 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
       recorded: true,
     });
     expect((await record(accounts)).recorded).toBe(false);
+    expect(
+      await run(hr, reserveSalarySheetFile, {
+        entityId: E,
+        sheetId: sheet.sheet.id,
+        bucket: 'test',
+        name: 'sheet.xlsx',
+        size: 2048,
+        sha256: SHA,
+      }),
+    ).toMatchObject({ reservation: 'recorded' });
     expect(
       await failure(hr, recordSalarySheetFile, {
         entityId: E,
