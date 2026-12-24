@@ -15,6 +15,11 @@ export function apiBaseUrl(): string {
     : 'https://shaktiprime.com/api/v1';
 }
 
+/** The website's own page for a forgotten password, on the address the app talks to. */
+export function forgotPasswordUrl(): string {
+  return new URL('/forgot-password', apiBaseUrl()).toString();
+}
+
 export function appVersion(): string {
   return Constants.expoConfig?.version ?? '0.0.0';
 }

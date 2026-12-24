@@ -186,6 +186,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
   'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
   'catalogue.item.archive': { itemId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'catalogue.item.create': {
     sku: 'REFUSED-1',
     name: 'Refused item',
@@ -703,6 +704,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.duplicate.dismiss': { entityId: 1, candidateId: newId() },
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   'crm.sizing.record': {
     entityId: 1,
@@ -1359,7 +1361,12 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'inventory.reservation.scan': { entityId: 1 },
   // D2: the hourly e-way bill watch and the challan's PDF on its challan, the platform's alone.
   'inventory.eway.watch': { entityId: 1 },
-  'inventory.challan.pdf.attach': { entityId: 1, challanId: newId(), fileId: newId() },
+  'inventory.challan.pdf.attach': {
+    entityId: 1,
+    challanId: newId(),
+    fileId: newId(),
+    version: 1,
+  },
   // J1: a project drafted from a confirmed order, the platform's alone.
   'projects.project.draft': { entityId: 1, orderId: newId() },
   // J1: the project of a cancelled order, closed or kept by the platform alone.

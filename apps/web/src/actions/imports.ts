@@ -216,7 +216,7 @@ export async function commitImportJob(
           userId: principal.id,
           ...(companies.length > 1 ? { entityIds: companies } : {}),
         },
-        job.committedRows,
+        job.updatedAt,
       );
     } catch (error) {
       logger.log('warn', 'imports.schedule_failed', { jobId: job.id, error });

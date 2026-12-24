@@ -15,15 +15,24 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  grantsForRole,
   principalFor,
+  roleId,
+  runSeeds,
   tierId,
 } from '@shakti/db/testing';
 import {
   executeCommand,
+  executeQuery,
+  getRoleGrants,
   memoryKeyValue,
   memoryLogger,
   notifyEvent,
+  resetTwoFactor,
   revokeMobileDevice,
+  setRolePermissions,
+  setUserRoles,
+  signOutOwnPhone,
   subscribePush,
   suspendUser,
 } from '@shakti/domain';
@@ -33,8 +42,17 @@ import type { Auth } from '../src/auth/create-auth';
 import { authDeviceStore } from '../src/auth/mobile-devices';
 import { parseMobileKeys, type MobileKeys } from '../src/auth/mobile-keys';
 import { mobilePushTokenRoute, PUSH_TOKEN_CAP } from '../src/auth/mobile-push-token';
-import type { MobileRouteDeps } from '../src/auth/mobile-routes';
-import { signMobileAccessToken } from '../src/auth/mobile-tokens';
+import {
+  mobileRefreshRoute,
+  mobileRevokeRoute,
+  type MobileRouteDeps,
+} from '../src/auth/mobile-routes';
+import {
+  newRefreshToken,
+  nextRefreshToken,
+  refreshTokenHash,
+  signMobileAccessToken,
+} from '../src/auth/mobile-tokens';
 import { fakePhoneSender } from '../src/notifications/fcm';
 import { fakePushSender } from '../src/notifications/push';
 import type { Env } from '../src/realtime/keys';
@@ -92,6 +110,7 @@ interface Phone {
   userId: string;
   deviceId: string;
   bearer: string;
+  refreshToken: string;
 }
 
 /** A person signed in on a phone (a new installation unless one is given), and their bearer. */
@@ -100,10 +119,11 @@ async function phone(userId?: string, deviceId: string = crypto.randomUUID()): P
     userId ??
     (await createTestUser([{ entityId: E, roleKey: 'field_engineer' }], { name: 'push suite' })).id;
   const now = new Date();
+  const refreshToken = newRefreshToken();
   await authDeviceStore.signIn({
     userId: id,
     device: { deviceId, platform: 'android', appVersion: APP },
-    refreshHash: createHash('sha256').update(newId()).digest('hex'),
+    refreshHash: refreshTokenHash(refreshToken),
     expiresAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000),
     now,
   });
@@ -112,7 +132,7 @@ async function phone(userId?: string, deviceId: string = crypto.randomUUID()): P
     keys,
     { issuer: ISSUER, now: new Date(now.getTime() + 1000) },
   );
-  return { userId: id, deviceId, bearer: access.token };
+  return { userId: id, deviceId, bearer: access.token, refreshToken };
 }
 
 function register(
@@ -396,6 +416,194 @@ describe('every sign-out leaves the phone no token', () => {
       reason: 'device_revoked',
     });
     expect(await tokenOf(byApp)).toBeNull();
+  });
+});
+
+describe('no alert reaches a phone whose sign-in ended, whichever way it ended', () => {
+  const send = (
+    route: typeof mobileRevokeRoute,
+    path: 'refresh' | 'revoke',
+    body: unknown,
+    headers: Record<string, string> = {},
+  ) =>
+    route(
+      new Request(`${ISSUER}/api/v1/auth/mobile/${path}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-app-version': APP,
+          'x-forwarded-for': nextAddress(),
+          ...headers,
+        },
+        body: JSON.stringify(body),
+      }),
+      deps(),
+    );
+  const signOut = (body: unknown, headers?: Record<string, string>) =>
+    send(mobileRevokeRoute, 'revoke', body, headers);
+  const rotation = (p: Phone, from: string, to: string) => ({
+    deviceId: p.deviceId,
+    presentedHash: refreshTokenHash(from),
+    newHash: refreshTokenHash(to),
+    expiresAt: new Date(Date.now() + 86_400_000),
+    appVersion: APP,
+    now: new Date(),
+  });
+
+  /** The phone's row, as the commands name it. */
+  async function rowOf(p: Phone): Promise<{ id: string | undefined }> {
+    const [row] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from mobile_devices
+        where user_id = ${p.userId} and device_id = ${p.deviceId}`,
+    );
+    return { id: row?.id };
+  }
+  /** A command of an Executive of every company. */
+  async function asExecutive(
+    run: (exec: Principal, all: { entityIds: readonly number[] }) => Promise<unknown>,
+  ): Promise<void> {
+    const exec = await createTestPrincipal('executive');
+    await run(exec, { entityIds: exec.entityIds });
+  }
+
+  /** Every way a sign-in ends on a phone (docs/07-security.md §2, Mobile). */
+  const WAYS: Readonly<Record<string, (p: Phone) => Promise<unknown>>> = {
+    'signed out in the app': async (p) => {
+      expect((await signOut({}, { authorization: `Bearer ${p.bearer}` })).status).toBe(200);
+    },
+    'signed out on the code screen': async (p) => {
+      const body = { refreshToken: p.refreshToken, deviceId: p.deviceId, appVersion: APP };
+      expect((await signOut(body)).status).toBe(200);
+    },
+    'signed out at the office': async (p) => {
+      const row = await rowOf(p);
+      await asExecutive((exec, all) => executeCommand(exec, all, revokeMobileDevice, row));
+    },
+    'signed out by the person on the website': async (p) => {
+      const person = principalFor('field_engineer', [E], { id: p.userId });
+      await executeCommand(person, {}, signOutOwnPhone, await rowOf(p));
+    },
+    // The auth module ends the phones itself when a password changes or an app is set up.
+    'their password changed': (p) =>
+      authDeviceStore.signOutEverywhere(p.userId, 'password_changed', new Date()),
+    'they set up an authenticator app': (p) =>
+      authDeviceStore.signOutEverywhere(p.userId, 'totp_enrolled', new Date()),
+    'their authenticator app reset at the office': async (p) => {
+      await asMigrator((m) => m`update users set two_factor_enabled = true where id = ${p.userId}`);
+      await asExecutive((exec, all) =>
+        executeCommand(exec, all, resetTwoFactor, { userId: p.userId }),
+      );
+    },
+    'their roles changed': async (p) => {
+      await asExecutive((exec, all) =>
+        executeCommand(exec, all, setUserRoles, {
+          userId: p.userId,
+          entityRoles: [{ entityId: E, roleKey: 'project_manager', teamId }],
+        }),
+      );
+    },
+    "their role's permissions changed": async () => {
+      const grants = grantsForRole('field_engineer').map((g) => ({
+        permission: g.key,
+        scope: g.scope,
+      }));
+      try {
+        await asExecutive(async (exec, all) => {
+          const { version } = await executeQuery(
+            exec,
+            all,
+            (context) => getRoleGrants(context, { roleKey: 'field_engineer' }),
+            { name: 'getRoleGrants' },
+          );
+          await executeCommand(exec, all, setRolePermissions, {
+            roleKey: 'field_engineer',
+            grants: grants.filter((g) => g.permission !== 'documents.write'),
+            expectedVersion: version,
+          });
+        });
+      } finally {
+        await asMigrator(
+          (m) => m`update roles set customised_at = null where id = ${roleId('field_engineer')}`,
+        );
+        await runSeeds();
+      }
+    },
+    'they were suspended': async (p) => {
+      await asExecutive((exec, all) =>
+        executeCommand(exec, all, suspendUser, { userId: p.userId }),
+      );
+    },
+    'a refresh while they may not act': async (p) => {
+      const suspended = (status: string) =>
+        asMigrator((m) => m`update users set status = ${status} where id = ${p.userId}`);
+      await suspended('suspended');
+      const body = { refreshToken: p.refreshToken, deviceId: p.deviceId, appVersion: APP };
+      expect(await reasonOf(await send(mobileRefreshRoute, 'refresh', body))).toMatchObject({
+        reason: 'account_suspended',
+      });
+      // They may act again, so only the phone's ended sign-in keeps an alert from it.
+      await suspended('active');
+    },
+    'a refresh token replaced long ago, sent to sign out': async (p) => {
+      const next = nextRefreshToken(p.refreshToken, keys);
+      const later = nextRefreshToken(next, keys);
+      expect((await authDeviceStore.rotate(rotation(p, p.refreshToken, next))).kind).toBe(
+        'rotated',
+      );
+      expect((await authDeviceStore.rotate(rotation(p, next, later))).kind).toBe('rotated');
+      const body = { refreshToken: p.refreshToken, deviceId: p.deviceId, appVersion: APP };
+      expect(await reasonOf(await signOut(body))).toMatchObject({ reason: 'refresh_reused' });
+    },
+    'an old refresh token used again': async (p) => {
+      expect(
+        (await authDeviceStore.rotate(rotation(p, newRefreshToken(), newRefreshToken()))).kind,
+      ).toBe('reused');
+    },
+    'another person signed in on it': (p) => phone(undefined, p.deviceId),
+    'thirty days without use': (p) =>
+      asMigrator(
+        (m) => m`update mobile_devices set refresh_expires_at = now() - interval '1 second'
+                  where user_id = ${p.userId} and device_id = ${p.deviceId}`,
+      ),
+  };
+
+  it.each(Object.entries(WAYS))('%s', async (_way, end) => {
+    const ending = await phone();
+    const kept = await phone(ending.userId);
+    const tokens = [`push-suite-${newId()}`, `push-suite-${newId()}`] as const;
+    await register(ending, tokens[0]);
+    await register(kept, tokens[1]);
+    const alerted = async () => {
+      const phones = fakePhoneSender();
+      const { event } = await rejectedCheckOf(ending.userId);
+      await handleNoticeEvent(event, eventContext(), fakePushSender(), phones);
+      return phones.sent.map((s) => s.token);
+    };
+    // Both of the person's phones hear the first; the ended one never hears the second.
+    expect((await alerted()).sort()).toEqual([...tokens].sort());
+    await end(ending);
+    expect(await alerted()).not.toContain(tokens[0]);
+    const other = await asMigrator(
+      (m) => m<{ live: boolean }[]>`select revoked_at is null as live from mobile_devices
+        where user_id = ${kept.userId} and device_id = ${kept.deviceId}`,
+    );
+    // Only a change to the account ends the person's other phone, which else is still told.
+    expect((await alerted()).includes(tokens[1])).toBe(other[0]?.live);
+  });
+
+  it('a sign-out refused for another phone’s token stops nobody’s alerts', async () => {
+    const mine = await phone();
+    const theirs = await phone();
+    await register(mine, `push-suite-${newId()}`);
+    await register(theirs, `push-suite-${newId()}`);
+    const refused = await signOut({
+      refreshToken: theirs.refreshToken,
+      deviceId: mine.deviceId,
+      appVersion: APP,
+    });
+    expect(await reasonOf(refused)).toMatchObject({ reason: 'refresh_reused' });
+    expect(await tokenOf(mine)).not.toBeNull();
+    expect(await tokenOf(theirs)).not.toBeNull();
   });
 });
 

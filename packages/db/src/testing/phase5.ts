@@ -770,7 +770,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.tally_voucher_tombstones_guard()': { slice: 'TC2', kind: 'trigger' },
   // ---- FN1 -----------------------------------------------------------------------------------
-  'app.attach_proforma_pdf(smallint,uuid,uuid)': {
+  'app.attach_proforma_pdf(smallint,uuid,uuid,integer)': {
     slice: 'FN1',
     kind: 'definer',
     pools: APP,
@@ -1246,10 +1246,8 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     slice: 'HR3, redefining T1',
     kind: 'definer',
     pools: BOTH,
-    callers: allOf(
-      STAFF,
-      anyOf(grant('sales.targets.write', 'entity'), grant('sales.targets.write', 'team')),
-    ),
+    // A team lead asks app.team_actuals() (team-membership.test.ts), never for another person here.
+    callers: allOf(STAFF, grant('sales.targets.write', 'entity')),
   },
   'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {
     slice: 'HR3',
@@ -1334,8 +1332,8 @@ export const PHASE5_SHARED_FRAGMENTS: Readonly<
     fragments: [
       "like 'agent:%'",
       "like 'system:%'",
-      "app.has_perm('sales.targets.write:team')",
-      "raise exception 'progress is answered for yourself, or for your team to a team lead'",
+      "app.has_perm('sales.targets.write:entity')",
+      "raise exception 'progress is answered for yourself, or for the company to its managers'",
     ],
   },
   'app.target_actuals_figures(smallint,timestamp with time zone,timestamp with time zone,uuid[])': {
