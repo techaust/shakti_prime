@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listRoles } from '../../../../actions/admin';
 import { RolesScreen } from '../../../../components/roles/roles-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { ReadFailed } from '../../../../components/companies/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
@@ -24,11 +24,16 @@ export default async function RolesPage() {
   const t = await getTranslations('adminRoles');
   const roles = await listRoles();
   return (
-    <Page title={t('title')} description={t('intro')}>
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      back={{ href: '/admin/users', label: t('toPeople') }}
+      width="detail"
+    >
       {roles.ok ? (
         <RolesScreen roles={roles.data.roles} />
       ) : (
-        <FailureMessage failure={firstFailure(roles)} />
+        <ReadFailed failure={firstFailure(roles)} />
       )}
     </Page>
   );

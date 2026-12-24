@@ -6846,22 +6846,16 @@
   },
   "adminRoles": {
     "title": "Roles",
-    "intro": "What each role can see and do. A change applies in every company and signs out everyone who holds the role, so they sign in again with the new permissions.",
+    "intro": "What each role can see and do. A role means the same in every company.",
     "caption": "Roles",
     "columns": {
       "role": "Role",
-      "permissions": "Permissions",
       "people": "People",
-      "changed": "Set up",
-      "actions": "Actions"
+      "about": "What it is for"
     },
-    "permissionCount": "{count, plural, one {# permission} other {# permissions}}",
     "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
-    "standard": "Standard",
-    "customised": "Changed on {date}",
-    "edit": "Change permissions",
-    "editLabel": "Change permissions of {role}",
-    "back": "All roles",
+    "customised": "Changed {date}",
+    "back": "Roles",
     "roleTitle": "Permissions of {role}",
     "roleIntro": "Choose how far each permission reaches: Own is their own records, Team is their team's, Company is everything in each company where they hold the role, and All companies is every company.",
     "people": "{count, plural, =0 {No one holds this role yet.} one {# person holds this role.} other {# people hold this role.}}",
@@ -6874,20 +6868,16 @@
     },
     "costWarning": "Shows what items cost us and the margin on each sale. Give it only to people who need it.",
     "rateWarning": "Shows what suppliers charge us. Give it only to people who need it.",
-    "summary": {
-      "none": "No changes yet.",
-      "added": "{count, plural, one {# permission given} other {# permissions given}}",
-      "removed": "{count, plural, one {# permission taken away} other {# permissions taken away}}",
-      "widened": "{count, plural, one {# widened} other {# widened}}",
-      "narrowed": "{count, plural, one {# narrowed} other {# narrowed}}"
-    },
     "save": "Save changes",
     "reset": "Undo changes",
     "confirm": {
-      "title": "Save the permissions of {role}",
+      "title": "Save what {role} can do?",
       "effect": "{count, plural, =0 {No one holds this role now, so no one is signed out.} one {# person holds this role and is signed out on every device. They sign in again to get the new permissions.} other {# people hold this role and are signed out on every device. They sign in again to get the new permissions.}}",
       "you": "You hold this role too. You stay signed in on this device and are signed out on the others.",
-      "submit": "Save changes"
+      "submit": "Save changes",
+      "change": "{name}: {now}",
+      "changeWas": "{was} before",
+      "listLabel": "What changes"
     },
     "done": "The permissions of {role} are saved.",
     "modules": {
@@ -7057,7 +7047,38 @@
       "costHolders": "Only the roles that need it can have this: Executive and Accounts, and for supplier rates also Inventory Manager.",
       "executiveKeeps": "The Executive role always keeps this for all companies."
     },
-    "groupScopeNotice": "A role's permissions apply in every company. Switch to all companies to change them."
+    "groupScopeNotice": "A role means the same in every company. To change it, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "toPeople": "People",
+    "about": {
+      "executive": "Sees and decides everything, in every company",
+      "general_manager": "Runs one company, without item costs or supplier rates",
+      "sales_team_lead": "Hands out leads, and sees the calls, quotes and payments due of their team",
+      "tele_caller_cc": "Calls their own leads and records the result. Makes no quotes",
+      "tele_caller_lc": "Takes their own leads from quote to order",
+      "store_manager": "Sells to walk-in customers, sees stock and counts it",
+      "inventory_manager": "Stock, dispatches, purchase orders and supplier rates",
+      "project_manager": "Projects, visits and papers, and approves each step",
+      "field_engineer": "Their own jobs, on the field app",
+      "accounts": "Payments, GST rates, costs and the match with Tally",
+      "hr_admin": "Staff, attendance, leave and incentives, in every company"
+    },
+    "aboutChanged": "This says what the role was set up for. An Executive has changed it since, so it may differ.",
+    "views": {
+      "label": "What this role can do",
+      "can": "Can do",
+      "not": "Not given",
+      "locked": "Other roles only",
+      "kept": "Always kept"
+    },
+    "find": "Find a permission",
+    "findNone": "No permission has that name. Try another word.",
+    "none": {
+      "can": "This role can do nothing yet.",
+      "not": "This role has every permission it may have.",
+      "locked": "There is nothing here that only other roles can have."
+    },
+    "was": "Was {scope}",
+    "wasNone": "Was not given"
   },
   "pinLookup": {
     "tehsilAndDistrict": "Tehsil {tehsil}, district {district}.",
