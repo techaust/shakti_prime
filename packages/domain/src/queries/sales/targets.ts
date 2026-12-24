@@ -362,6 +362,7 @@ interface ChangeRow extends HistoryRow {
  * each replaced: the target that stood before it for the same subject, measure and length of period
  * (`effectiveTargetsSql()`'s order). RLS decides which rows the reader sees. Exported for the plan
  * to be read.
+ * The newest are chosen first, so what a target replaced is looked up for those rows alone.
  */
 export function targetHistorySql(entityId: number, limit: number) {
   return sql`
@@ -369,7 +370,12 @@ export function targetHistorySql(entityId: number, limit: number) {
            case when t.scope = 'team' then tm.name else sp.display_name end as subject_name,
            t.team_id, t.metric, t.period, t.starts_on::text as starts_on, t.value::text as value,
            t.set_at, bp.display_name as set_by_name, before.value::text as was
-      from targets t
+      from (select n.id, n.entity_id, n.scope, n.subject_id, n.team_id, n.metric, n.period,
+                   n.starts_on, n.value, n.set_at, n.set_by
+              from targets n
+             where n.entity_id = ${entityId}
+             order by n.set_at desc, n.id desc
+             limit ${limit}) t
       left join teams tm on t.scope = 'team' and tm.id = t.subject_id
       left join principals sp on t.scope = 'caller' and sp.id = t.subject_id
       left join principals bp on bp.id = t.set_by
@@ -380,9 +386,7 @@ export function targetHistorySql(entityId: number, limit: number) {
            and (b.starts_on, b.set_at, b.id) < (t.starts_on, t.set_at, t.id)
          order by b.starts_on desc, b.set_at desc, b.id desc
          limit 1) before on true
-     where t.entity_id = ${entityId}
-     order by t.set_at desc, t.id desc
-     limit ${limit}`;
+     order by t.set_at desc, t.id desc`;
 }
 
 const toDto = (r: HistoryRow) => ({
