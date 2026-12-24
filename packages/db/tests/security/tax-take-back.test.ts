@@ -5,6 +5,7 @@ import { asMigrator, asPrincipal, closeDb, principalFor } from '../../src/testin
 import {
   ENTITY_MATRIX_FIXTURE_PREFIX,
   entityMatrixFixture,
+  removeEntityMatrixFixture,
 } from '../../src/testing/entity-matrix-fixture';
 
 // Taking a GST rate or a split back (docs/05-database.md §4.1). The commands' own tests are in
@@ -49,6 +50,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await asMigrator((m) => m`delete from tax_rates where id = ${RATE}`);
+  await removeEntityMatrixFixture();
   await closeDb();
 });
 
