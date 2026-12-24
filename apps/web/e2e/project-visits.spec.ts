@@ -310,6 +310,6 @@ test.describe('as the General Manager', () => {
       await expect(notice).toHaveCount(1, { timeout: 2_000 });
     }).toPass({ timeout: 45_000 });
     await notice.click();
-    await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+    await onProject(page, PROJECT_VISIT_JOURNEY.customer, projectNo);
   });
 });
