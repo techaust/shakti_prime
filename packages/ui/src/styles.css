@@ -24,7 +24,7 @@
     @apply -my-3 inline-block max-w-full py-3 text-left;
   }
   /* Two things to press never share a place. */
-  li:has(dl :is(a, button)) & {
+  li:has(dl :is(a, button)) &:has(a, button) {
     @apply mb-3;
   }
 }
@@ -38,7 +38,7 @@
   & :is(a, button):not(.inline-flex) {
     @apply inline-block max-w-full py-3 text-left;
   }
-  &:has(dd:empty) {
+  &:has(dd:empty, dd > span:only-child:empty:not([class])) {
     @apply hidden;
   }
   /* A box to fill in has the line to itself. */

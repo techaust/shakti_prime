@@ -87,7 +87,7 @@ describe('a row', () => {
     expect(heard(row)).toBe('Chomu The stage New');
     expect(row).not.toContain('empty:hidden');
     // A cell that draws nothing by itself takes its name away with it.
-    expect(rule('phone-value')).toMatch(/&:has\(dd:empty\) \{\s*@apply hidden;/);
+    expect(rule('phone-value')).toMatch(/&:has\(dd:empty[^{]*\{\s*@apply hidden;/);
   });
 
   it('puts its button at the right, and under a figure at full width', () => {
@@ -157,6 +157,35 @@ describe('CardList and DataGrid', () => {
     // The server knows no screen: its page has the table too, and the styles show one of the two.
     expect(grid).toContain('hidden md:block');
     expect(grid).toMatch(/<ul class="[^"]*md:hidden" aria-label="Villages">/);
+  });
+});
+
+describe('the column of a row’s buttons', () => {
+  const button = (rowAction?: boolean, id = 'actions'): DataGridColumn<{ id: string }> => ({
+    id,
+    header: 'What to do',
+    cell: () => <button type="button">Rename</button>,
+    ...(rowAction === undefined ? {} : { rowAction }),
+  });
+  const rows = (column: DataGridColumn<{ id: string }>) =>
+    /<li.*<\/li>/.exec(
+      html(
+        <DataGrid
+          caption="Villages"
+          columns={[{ id: 'name', header: 'Village', cell: (r) => r.id }, column]}
+          rows={[{ id: 'Chomu' }]}
+          rowKey={(r) => r.id}
+          empty={null}
+        />,
+      ),
+    )?.[0] ?? '';
+
+  it('loses its name on a phone, by its id or when it says so', () => {
+    expect(heard(rows(button()))).toBe('Chomu Rename');
+    expect(heard(rows(button(true, 'open')))).toBe('Chomu Rename');
+    expect(rows(button())).toContain('phone-actions');
+    expect(heard(rows(button(undefined, 'open')))).toBe('Chomu What to do Rename');
+    expect(heard(rows(button(false)))).toBe('Chomu What to do Rename');
   });
 });
 

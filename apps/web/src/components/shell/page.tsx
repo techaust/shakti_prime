@@ -141,7 +141,7 @@ export function PageLayout({
                     {form.count}
                   </span>
                   {drawn(form.note) ? (
-                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-64 md:text-right">
+                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-40 md:text-right">
                       {form.note}
                     </p>
                   ) : null}

@@ -36,6 +36,12 @@ export interface DataGridColumn<T> extends GridColumnShape<T>, PhoneColumn {
    * always keeps at least one column.
    */
   primary?: boolean;
+  /**
+   * The column of the row's buttons: on a phone they stand at the right of the row or under it, and
+   * the column's name goes. It need not be said of one whose id is `actions` or whose heading is
+   * not in words.
+   */
+  rowAction?: boolean;
   className?: string;
 }
 
@@ -199,7 +205,7 @@ function ChooserMenu<T>({
 /**
  * Data grid (docs/08-design-system.md §5, §6): a table with a sticky header on wider screens and compact rows
  * (`PhoneRow`) below `md`, so no page scrolls sideways on a phone; only the one the screen shows is
- * drawn. A column without a name in words, such as the row's buttons, is the row's action there. Paging is by "Load more", never numbered
+ * drawn. Paging is by "Load more", never numbered
  * pages, because the lists are keyset-paginated. Optional parts, each keyboard operable: sortable
  * headers, a column chooser with the row height, row selection, and a toolbar slot for saved views.
  */
@@ -232,11 +238,11 @@ export function DataGrid<T>({
       ? 'h-row-compact text-body-dense [&_button]:h-7 [&_button]:min-h-0'
       : 'h-row';
   const primary = primaryColumn(columns);
-  // What a phone's row holds beside its name: the values, and what has no name in words, such as
-  // the column of the row's buttons.
+  // What a phone's row holds beside its name: the values, and the row's buttons.
   const onPhone = columns.filter((c) => c !== primary && c.hideOnPhone !== true);
-  const named = onPhone.filter((c) => columnLabel(c) !== undefined);
-  const unnamed = onPhone.filter((c) => columnLabel(c) === undefined);
+  const isAction = (c: DataGridColumn<T>) =>
+    c.rowAction ?? (c.id === 'actions' || columnLabel(c) === undefined);
+  const buttons = onPhone.filter(isAction);
   const placeholders = Array.from({ length: skeletonRows }, (_, i) => i);
   const keys = rows.map(rowKey);
   const ticked = selectable === undefined ? 'none' : selectionState(selectable.selected, keys);
@@ -410,11 +416,13 @@ export function DataGrid<T>({
                   <PhoneRow
                     key={key}
                     title={primary?.cell(row)}
-                    fields={named.map((c) => phoneField(c, c.cell(row)))}
+                    fields={onPhone
+                      .filter((c) => !isAction(c))
+                      .map((c) => phoneField(c, c.cell(row)))}
                     actions={
-                      unnamed.length === 0
+                      buttons.length === 0
                         ? undefined
-                        : unnamed.map((c) => <Fragment key={c.id}>{c.cell(row)}</Fragment>)
+                        : buttons.map((c) => <Fragment key={c.id}>{c.cell(row)}</Fragment>)
                     }
                     chosen={selectable?.selected.has(key) === true}
                     tick={
