@@ -689,6 +689,8 @@ export const ENTITY_TABLES = [
   'privacy_requests',
   'privacy_incidents',
   'privacy_contacts',
+  // fu-erase-own: what an erasure request asked about or waits for, read with the request
+  'privacy_request_items',
   // J4: a PM Surya Ghar project's application, its gates and their history, read with the project
   // (projects.read for the company, or at `own` scope by a person on it)
   // (docs/03-roadmap-appendix/phase4.md §7.1)
