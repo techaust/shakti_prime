@@ -19,6 +19,7 @@ import {
   mergeLanes,
   minutesToday,
   shortRupees,
+  stepsOf,
   weekdayName,
 } from './home-day';
 import type { WaitingPerson } from './home-waiting';
@@ -149,6 +150,9 @@ describe('the figures over the companies', () => {
       dispatchesDelivered: null,
     });
     expect(addWeeks([]).ordersConfirmed).toBeNull();
+    // No first call was due yet: nothing is said, not "0 of 0".
+    const none = { thisWeek: { inTime: 0, of: 0 }, lastWeek: { inTime: 5, of: 9 } };
+    expect(addWeeks([week({ firstCallsInTime: none })]).firstCalls).toBeNull();
   });
 
   it('says how two figures stand to one another', () => {
@@ -334,4 +338,19 @@ describe('callerLanes', () => {
 it('writes an amount without its paise only where there are none', () => {
   expect(shortRupees('₹2,40,000.00')).toBe('₹2,40,000');
   expect(shortRupees('₹2,40,000.50')).toBe('₹2,40,000.50');
+});
+
+describe('stepsOf', () => {
+  it('puts each step beside its lead, and says so where a company has more leads than were read', () => {
+    const board = (id: string, truncated: boolean) => ({
+      actions: [{ opportunityId: id, kind: 'call' }],
+      leads: [{ opportunityId: id, name: `Lead ${id}` }],
+      truncated,
+    });
+    expect(stepsOf([board('a', false), board('b', false)])).toMatchObject({
+      steps: [{ lead: { name: 'Lead a' } }, { lead: { name: 'Lead b' } }],
+      cut: false,
+    });
+    expect(stepsOf([board('a', false), board('b', true)]).cut).toBe(true);
+  });
 });

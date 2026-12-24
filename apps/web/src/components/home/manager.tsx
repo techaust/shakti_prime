@@ -54,8 +54,7 @@ export async function WeekSoFar() {
             comparison={compare(figure)}
           />
         ))}
-        {/* A share of nothing says nothing: no first call was due this week yet. */}
-        {firstCalls === null || firstCalls.of === 0 ? null : (
+        {firstCalls === null ? null : (
           <Figure
             label={t('firstCallsInTime')}
             value={t('inTime', { inTime: firstCalls.inTime, of: firstCalls.of })}

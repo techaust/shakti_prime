@@ -46,6 +46,25 @@ async function fits(page: Page): Promise<void> {
   ).toBeLessThanOrEqual(0);
 }
 
+/** So it does with the text at twice its size, where every part still has the room to be read. */
+async function fitsWithLargeText(page: Page): Promise<void> {
+  const size = (percent: string) =>
+    page.evaluate((value) => {
+      document.documentElement.style.fontSize = value;
+    }, percent);
+  await size('200%');
+  await fits(page);
+  const least = await page
+    .getByRole('main')
+    .getByRole('region')
+    .evaluateAll((parts) =>
+      Math.min(...parts.map((p) => p.clientWidth / Math.min(window.innerWidth, 640))),
+    );
+  // Two columns become one before a part is too narrow for its words.
+  expect(least).toBeGreaterThan(0.75);
+  await size('');
+}
+
 /**
  * The line whose words are `words`, with its number, opens a list of exactly as many records. Read
  * again while another journey changes the company between the two pages.
@@ -136,6 +155,8 @@ test.describe('a lead converter', () => {
     await expect(records(page).filter({ hasText: 'Lalita Devi, Phagi' }).last()).toContainText(
       'Late',
     );
+    // No line tells the person their own name.
+    await expect(page.getByRole('main').getByText(/ has it\./)).toHaveCount(0);
     await expect(line(page, 'Ramesh Choudhary, Phagi: a payment is late')).toContainText(
       '5 days late',
     );
@@ -226,6 +247,12 @@ test.describe('a General Manager', () => {
     const past = page.getByRole('region', { name: 'Past its limit' });
     await expect(past.getByText('Goods from Sambhar Cables are late')).toBeVisible();
     await expect(past.getByText(/^\d+ projects are late$/)).toBeVisible();
+    // Whatever is late longest comes first, and the number beside the title counts the things.
+    await expect(past.getByRole('listitem').first()).toContainText('projects are late');
+    const late = Number(
+      /\d+/.exec((await past.getByText(/^\d+ projects/).textContent()) ?? '')?.[0],
+    );
+    await expect(past.getByRole('heading', { level: 2 })).toContainText(String(late + 1));
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();
     const also = page.getByRole('region', { name: 'Also waiting' });
@@ -262,6 +289,21 @@ test.describe('a General Manager', () => {
     ).toHaveAttribute('href', '/leads');
     await expectNoAxeViolations(page);
     await fits(page);
+
+    if (projectName() === 'phone') {
+      // A finger's room for each link of the parts.
+      const small = await page
+        .getByRole('main')
+        .getByRole('region')
+        .getByRole('link')
+        .evaluateAll((all) =>
+          all.flatMap((a) =>
+            a.checkVisibility() && a.getBoundingClientRect().height < 44 ? [a.textContent] : [],
+          ),
+        );
+      expect(small).toEqual([]);
+    }
+    await fitsWithLargeText(page);
 
     // The people not in yet: the figure opens as many people.
     const absent = people.getByRole('link', { name: /people not in yet: see who$/ });
@@ -365,6 +407,7 @@ test.describe('a converter for whom little waits', () => {
     await expect(page.getByText(/^No target is set for you yet\./)).toBeVisible();
     await expectNoAxeViolations(page);
     await fits(page);
+    await fitsWithLargeText(page);
     await snap(page, 'home-quiet', { mask: [page.getByText(/\b20\d\d\b/)] });
     await page.getByRole('link', { name: 'See the 1 quote with no answer' }).click();
     await expect(title(page, '1 quote has no answer yet')).toBeVisible();

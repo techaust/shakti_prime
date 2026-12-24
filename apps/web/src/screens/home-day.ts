@@ -189,6 +189,20 @@ export function firstOf<T extends Pick<HomeWaitingRowDto, 'at'>>(rows: readonly 
   return [...rows].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] ?? null;
 }
 
+/** What Converting asks for next, with the lead of each step, over the companies' boards. */
+export function stepsOf<A extends { opportunityId: string }, L extends { opportunityId: string }>(
+  boards: readonly { actions: readonly A[]; leads: readonly L[]; truncated: boolean }[],
+): { steps: (A & { lead: L | undefined })[]; cut: boolean } {
+  const leads = new Map(boards.flatMap((b) => b.leads).map((l) => [l.opportunityId, l]));
+  return {
+    steps: boards
+      .flatMap((b) => b.actions)
+      .map((a) => ({ ...a, lead: leads.get(a.opportunityId) })),
+    // Converting reads so many leads and no more, so there may be more steps than it answered.
+    cut: boards.some((b) => b.truncated),
+  };
+}
+
 /** A figure beside the one before it: how far apart and whether that is good. */
 export interface Beside {
   sense: 'better' | 'worse' | 'same';
@@ -225,15 +239,17 @@ export function addWeeks(weeks: readonly HomeWeekDto[]): WeekFigures {
         };
   };
   const calls = weeks.flatMap((w) => w.firstCallsInTime ?? []);
+  const due = calls.reduce((n, w) => n + w.thisWeek.of, 0);
   const limits = weeks.flatMap((w) => w.firstCallLimitSet ?? []);
   return {
     ordersConfirmed: count('ordersConfirmed'),
+    // A share of nothing says nothing: no first call was due this week yet.
     firstCalls:
-      calls.length === 0
+      due === 0
         ? null
         : {
             inTime: calls.reduce((n, w) => n + w.thisWeek.inTime, 0),
-            of: calls.reduce((n, w) => n + w.thisWeek.of, 0),
+            of: due,
             beforeInTime: calls.reduce((n, w) => n + w.lastWeek.inTime, 0),
           },
     limitSet: limits.length === 0 ? null : limits.some(Boolean),
