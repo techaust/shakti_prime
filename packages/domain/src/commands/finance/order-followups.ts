@@ -3,6 +3,7 @@ import {
   MilestoneDueRuleSchema,
   MilestoneLoanGateSchema,
   OrderRefInput,
+  PROFORMA_PDF_CANCELLED,
   RefreshMilestonesOutcome,
   SettleCancelledOrderOutcome,
 } from '@shakti/contracts';
@@ -75,7 +76,11 @@ export const settleCancelledOrder = defineCommand({
         entityId: done.entityId,
         aggregateType: 'proforma',
         aggregateId: done.proformaId,
-        payload: { documentType: 'proforma', documentId: done.proformaId, version: 2 },
+        payload: {
+          documentType: 'proforma',
+          documentId: done.proformaId,
+          version: PROFORMA_PDF_CANCELLED,
+        },
       });
     }
     if (done.milestones > 0) {

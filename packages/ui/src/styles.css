@@ -20,6 +20,7 @@
    kit's own buttons, which are `inline-flex`, have the height. */
 @utility phone-name {
   @apply min-w-0 grow basis-32 font-semibold break-words;
+  align-self: last baseline;
   & :is(a, button):not(.inline-flex) {
     @apply -my-3 inline-block max-w-full py-3 text-left;
   }
@@ -36,14 +37,18 @@
     @apply max-w-full min-w-0 break-words;
   }
   & :is(a, button):not(.inline-flex) {
-    @apply inline-block max-w-full py-3 text-left;
+    @apply min-h-control-phone inline-block max-w-full content-center py-3 text-left;
+  }
+  /* One with the line to itself stands apart from what is over it. */
+  &.w-full {
+    @apply mt-1 mr-0;
   }
   &:has(dd:empty, dd > span:only-child:empty:not([class])) {
     @apply hidden;
   }
   /* A box to fill in has the line to itself. */
   &:has(select, textarea, input:not([type='checkbox'], [type='radio'], [type='hidden'])) {
-    @apply w-full;
+    @apply mr-0 w-full;
     & > dd {
       @apply grow;
     }
@@ -54,12 +59,26 @@
    no room it gets smaller instead, as those in the line do. */
 @utility phone-end {
   @apply ml-auto max-w-full min-w-0 text-right;
+  /* On the name's own line, or on its last one, over the figure's own name. */
+  &[data-figure] {
+    align-self: last baseline;
+  }
   & > dd {
     @apply max-w-full break-words;
     font-size: min(var(--font-body-size), 10cqi);
   }
   & :is(a, button):not(.inline-flex) {
-    @apply inline-block max-w-full py-3;
+    @apply min-h-control-phone inline-block max-w-full content-center py-3;
+  }
+  /* A name with a line of its own under it pushes the line of values down: there the figure's name
+     stands right under the figure. */
+  li:has(.phone-name :is(.block, p, div)) &[data-figure] {
+    align-self: baseline;
+  }
+  li:has(.phone-name :is(.block, p, div)) &[data-figure]::after {
+    @apply text-text-muted text-body-dense block font-normal;
+    content: attr(data-figure);
+    content: attr(data-figure) / '';
   }
 }
 
@@ -72,8 +91,13 @@
   &[data-figure]::before {
     @apply text-text-muted float-right ml-3;
   }
+  /* Said to the eye alone; a browser that does not know the words after the stroke takes the first. */
   &[data-figure]::before {
+    content: attr(data-figure);
     content: attr(data-figure) / '';
+  }
+  li:has(.phone-name :is(.block, p, div)) &[data-figure]::before {
+    content: none;
   }
 }
 
@@ -95,6 +119,10 @@
   }
   & > :not(button, a) {
     @apply flex flex-wrap gap-2 py-0;
+  }
+  /* As `roomForButtons` does for those that stand in the row itself. */
+  & > :not(button, a) > * {
+    @apply min-h-control-phone h-auto max-w-full py-1.5 whitespace-normal;
   }
   &:has(.size-control:only-child) {
     flex: 0 1 auto;

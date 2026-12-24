@@ -128,10 +128,9 @@ describe('a sign-out in the whole app', () => {
       await act(() => {
         router.navigate('/check-in');
       });
-      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.takeSelfie') }));
+      // The shutter checks in.
+      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.takePhoto') }));
       await fireEvent.press(await screen.findByRole('button', { name: 'shutter' }));
-      await screen.findByText(t('checkIn.selfieTaken'));
-      await fireEvent.press(screen.getByRole('button', { name: t('checkIn.checkIn') }));
       await waitFor(async () => {
         const rows = await database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch();
         expect(rows.map((row) => row.owner)).toEqual([colleague]);

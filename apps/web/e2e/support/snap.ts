@@ -102,6 +102,12 @@ export async function markFixedWidths(masks: Locator[]): Promise<void> {
           });
           table.setAttribute('data-snap-table', '');
         }
+        // A phone's row ends its lines where its values end, so a longer figure makes it taller: a row
+        // covered whole has one height.
+        if (el.classList.contains('phone-row')) {
+          el.setAttribute('data-snap-row', '');
+          continue;
+        }
         if (el.tagName === 'TD' || el.tagName === 'TH') {
           el.setAttribute('data-snap-cell', '');
           continue;
@@ -112,7 +118,9 @@ export async function markFixedWidths(masks: Locator[]): Promise<void> {
         // A moment holds its day in an element of its own, so that the day never breaks.
         const textOnlyFlexItem =
           parent.includes('flex') && (el.childElementCount === 0 || el.tagName === 'TIME');
-        if (display.startsWith('inline') || textOnlyFlexItem)
+        // So does a value covered whole in a phone's row: a wider hour sent it to the next line.
+        const phoneValue = el.parentElement?.classList.contains('phone-value') === true;
+        if (display.startsWith('inline') || textOnlyFlexItem || phoneValue)
           el.setAttribute('data-snap-fixed', '');
       }
     });
@@ -213,10 +221,11 @@ export async function snap(
       }
       await page.evaluate(() => {
         for (const el of document.querySelectorAll(
-          '[data-snap-fixed], [data-snap-cell], [data-snap-table]',
+          '[data-snap-fixed], [data-snap-cell], [data-snap-row], [data-snap-table]',
         )) {
           el.removeAttribute('data-snap-fixed');
           el.removeAttribute('data-snap-cell');
+          el.removeAttribute('data-snap-row');
           el.removeAttribute('data-snap-table');
         }
         // The heads' widths go back to what they were.

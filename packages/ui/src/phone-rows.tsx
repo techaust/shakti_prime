@@ -142,7 +142,7 @@ export function PhoneRow({
             )}
           </div>
           {end === undefined ? null : (
-            <dl className="phone-end">
+            <dl className="phone-end" data-figure={typeof under === 'string' ? under : undefined}>
               <dt className="sr-only">{end.label}</dt>
               <dd className={end.numeric === true ? 'tabular-nums' : undefined}>
                 {keepDates(end.value)}

@@ -1226,6 +1226,7 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
     expect(print?.order.totals?.subtotal).toBe('1000.00');
     expect(print?.vendor.name).toBe(`PO vendor ${f.tag}`);
     expect(print?.company.legalName).toBeTruthy();
+    expect(print?.cancelledAt).toBeNull();
     // Not cancelled: no cancelled version. Another company's worker, a draft: nothing.
     expect(await readPrint(renderWorker([1]), po.id, 2)).toBeUndefined();
     expect(await readPrint(renderWorker([2]), po.id, 1)).toBeUndefined();
@@ -1234,7 +1235,13 @@ describe('the purchase order’s PDF and its mail (review R2)', () => {
     // Cancelled after approval: both versions print, the order as approved and marked cancelled.
     await run(manager, cancelPurchaseOrder, { purchaseOrderId: po.id, reason: 'Twice' });
     expect((await readPrint(renderWorker([1]), po.id, 1))?.order.state).toBe('cancelled');
-    expect((await readPrint(renderWorker([1]), po.id, 2))?.order.state).toBe('cancelled');
+    const cancelled = await readPrint(renderWorker([1]), po.id, 2);
+    expect(cancelled?.order.state).toBe('cancelled');
+    const [stored] = await asMigrator(
+      (m) => m<{ at: Date }[]>`
+        select state_changed_at as at from purchase_orders where id = ${po.id}`,
+    );
+    expect(new Date(cancelled?.cancelledAt ?? '')).toEqual(stored?.at);
   });
 
   it('gives the worker whom to mail an order sent by email, and no rate', async () => {

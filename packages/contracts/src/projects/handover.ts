@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ItemUnitSchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { FileKeySchema } from '../commands/files/uploads';
 import { ProjectFlowSchema } from './enums';
@@ -199,7 +200,7 @@ export const HandoverKitForPrintSchema = z
         })
         .strict(),
     ),
-    items: z.array(z.object({ name: z.string(), qty: z.string() }).strict()),
+    items: z.array(z.object({ name: z.string(), qty: z.string(), unit: ItemUnitSchema }).strict()),
     certificates: z.array(
       z.object({ requirementKey: HandoverKitCertificateSchema, file: KitFile.nullable() }).strict(),
     ),

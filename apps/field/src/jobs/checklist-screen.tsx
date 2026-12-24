@@ -119,6 +119,8 @@ function StepChecklist({ projectId, stepKey, onBack, capture = deviceCapture }: 
     checklist === undefined ||
     state === undefined
   ) {
+    // It left the phone with the camera open: given back, it does not open by itself.
+    if (camera !== undefined) setCamera(undefined);
     return (
       <WorkPage
         title={title}

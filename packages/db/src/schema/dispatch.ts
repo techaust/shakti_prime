@@ -353,7 +353,8 @@ export const dispatchPackages = pgTable(
 
 /**
  * A dispatch's delivery challan, numbered on `ready` from the company's `challan` series with no
- * gaps (ADR 0006); its PDF, rendered by the worker, is a `challan_pdf` file.
+ * gaps (ADR 0006); its PDF, rendered by the worker, is a `challan_pdf` file. A dispatch cancelled
+ * after that has a second one, marked cancelled, beside the first.
  */
 export const deliveryChallans = pgTable(
   'delivery_challans',
@@ -368,6 +369,7 @@ export const deliveryChallans = pgTable(
     fy: text('fy').notNull(),
     seq: integer('seq').notNull(),
     pdfFileId: uuid('pdf_file_id'),
+    cancelledPdfFileId: uuid('cancelled_pdf_file_id'),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => principals.id),
@@ -384,6 +386,11 @@ export const deliveryChallans = pgTable(
       columns: [t.pdfFileId, t.entityId],
       foreignColumns: [files.id, files.entityId],
     }),
+    foreignKey({
+      name: 'delivery_challans_cancelled_pdf_fk',
+      columns: [t.cancelledPdfFileId, t.entityId],
+      foreignColumns: [files.id, files.entityId],
+    }),
     unique('delivery_challans_dispatch_unique').on(t.dispatchId),
     unique('delivery_challans_entity_no_unique').on(t.entityId, t.challanNo),
     unique('delivery_challans_series_unique').on(t.entityId, t.fy, t.seq),
@@ -391,6 +398,7 @@ export const deliveryChallans = pgTable(
     check('delivery_challans_fy_check', sql`${t.fy} ~ '^[0-9]{4}-[0-9]{2}$'`),
     check('delivery_challans_no_check', sql`char_length(${t.challanNo}) between 1 and 60`),
     index('delivery_challans_pdf_idx').on(t.pdfFileId),
+    index('delivery_challans_cancelled_pdf_idx').on(t.cancelledPdfFileId),
     // ⌘K finds a dispatch by any part of its challan's number, through `app.dispatch_search_ids()`.
     index('delivery_challans_challan_no_trgm_idx')
       .using('gin', t.challanNo.op('gin_trgm_ops'))
