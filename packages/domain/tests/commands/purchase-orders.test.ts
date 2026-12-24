@@ -1053,7 +1053,7 @@ describe('procurement.grn.reverse', () => {
           insert into items (id, sku, name, category, hsn, unit, purchase_unit, purchase_unit_factor,
                              is_serial_tracked, is_active)
           values (${item}, ${`PR-${item.slice(-12)}`}, ${`PO bolt ${item.slice(-12)}`}, 'other', '8544',
-                  'nos', ${parts[0]?.pack === undefined ? null : 'nos'}, ${parts[0]?.pack ?? null},
+                  'nos', ${parts[0]?.pack === undefined ? null : 'set'}, ${parts[0]?.pack ?? null},
                   false, true)`;
         await tx`insert into tax_rates (id, item_id, rate_pct, effective_from)
                  values (${newId()}, ${item}, 18, '2020-01-01')`;

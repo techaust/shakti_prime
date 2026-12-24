@@ -760,7 +760,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:project_manager' },
   },
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
-    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
+    of: 'U1; it asks whether a project cost line names a vendor, and answers two counts and ids of the vendors it was given',
     people: true,
     control: { by: 'owner:executive' },
     args: () => ({
