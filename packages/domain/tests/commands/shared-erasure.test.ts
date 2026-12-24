@@ -2483,10 +2483,11 @@ describe('a copy that leaves something out', () => {
  * only once `work` waits for it.
  */
 async function whileDispatching<T>(orderId: string, work: () => Promise<T>): Promise<T> {
-  const [done] = await asMigrator((m) =>
+  const running: Promise<PromiseSettledResult<T>[]>[] = [];
+  await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`update sales_orders set state = 'dispatched', updated_by = ${exec.id} where id = ${orderId}`;
-      const running = Promise.allSettled([work()]);
+      running.push(Promise.allSettled([work()]));
       for (let tries = 0; ; tries += 1) {
         const [row] = await tx<{ waits: boolean }[]>`
           select exists (select 1 from pg_stat_activity a
@@ -2495,11 +2496,10 @@ async function whileDispatching<T>(orderId: string, work: () => Promise<T>): Pro
         if (tries === 200) throw new Error('nothing waited for the order');
         await new Promise((r) => setTimeout(r, 50));
       }
-      return [running] as const;
     }),
   );
-  const [end] = await done;
-  if (end.status === 'rejected') throw end.reason;
+  const [end] = (await Promise.all(running)).flat();
+  if (end?.status !== 'fulfilled') throw end?.reason;
   return end.value;
 }
 
