@@ -10,7 +10,8 @@
 // serve again, then drops them. The rows are committed, because the migrator may not take
 // `app_user`'s role to read them uncommitted; every one is taken away at the end, also after a
 // failure, and `--clean` takes away what a stopped run left. Run no suite until it says every volume
-// row is gone. Local database only (the helpers refuse any other host). Not part of CI.
+// row is gone. `--work` adds the volume of the homes of the work and measures their reads instead, each
+// on both pools (`home-work-volume.ts`; with `--indexes`, I3 and I4). Local database only (the helpers refuse any other host). Not part of CI.
 import { newId, type Principal, type StaffRoleKey } from '@shakti/contracts';
 import { withRequestContext, type RequestTx } from '@shakti/db';
 import { asMigrator, closeDb, principalFor, tierId, type MigratorTx } from '@shakti/db/testing';
@@ -25,12 +26,14 @@ import { homePeople } from '../../src/queries/home/people';
 import * as projects from '../../src/queries/home/projects';
 import type { HomeCtx } from '../../src/queries/home/waiting';
 import { homeWeek } from '../../src/queries/home/week';
+import { measureWork, seedWork, WORK_REMOVALS, WORK_TABLES } from './home-work-volume';
 
 const COMPANIES = [1, 2, 3, 4];
 /** The company whose people read. */
 const HERE = 1;
 const RUNS = 7;
 const PLANS = process.argv.includes('--plans');
+const WORK = process.argv.includes('--work');
 /** 11:30 in India today. */
 const NOW = new Date(`${istCalendarDate(new Date())}T11:30:00+05:30`);
 const FARMER = '01990000-0000-7000-8000-000000000401';
@@ -299,6 +302,7 @@ const TABLES = [
   'price_lists',
   'price_list_items',
   'principals',
+  ...WORK_TABLES,
 ];
 
 /** Catalogue and prices: 5,000 items and, a tier, a list not yet live short of 100 of them. */
@@ -348,6 +352,7 @@ interface Explained {
 
 /** Rows made by `$1`, taken away, those without a maker through what they hang from. */
 const REMOVALS = [
+  ...WORK_REMOVALS,
   'delete from price_list_items where price_list_id in (select id from price_lists where created_by = $1)',
   'delete from price_lists where created_by = $1',
   "delete from items where sku like 'HX-%' and $1::uuid is not null",
@@ -389,6 +394,8 @@ async function clean(): Promise<void> {
     await m`set client_min_messages = warning`;
     await m`drop index if exists hx_i1`;
     await m`drop index if exists hx_i2`;
+    await m`drop index if exists hx_i3`;
+    await m`drop index if exists hx_i4`;
     const makers = await m<
       { id: string }[]
     >`select id from principals where display_name = ${MAKER}`;
@@ -441,6 +448,11 @@ async function seed(): Promise<Staff> {
         await seedCompany(tx, e, s, by);
       }
       await seedPrices(tx, by);
+      if (WORK) {
+        for (const [e, { engineers }] of staff) {
+          await seedWork(tx, e, { by, engineers, now: NOW.toISOString() });
+        }
+      }
     }),
   );
   await asMigrator((m) => m.unsafe(`vacuum (analyze) ${TABLES.join(', ')}`));
@@ -488,14 +500,18 @@ async function measure(
   who: Principal,
   query: (ctx: HomeCtx) => Promise<unknown>,
 ): Promise<void> {
-  const times: number[] = [];
+  const timed = async (reader: boolean): Promise<number[]> => {
+    const took: number[] = [];
+    for (let i = 0; i < RUNS; i += 1) {
+      const t = performance.now();
+      answer = await withRequestContext(who, { entityIds: [HERE], reader }, query);
+      took.push(performance.now() - t);
+    }
+    return took.sort((x, y) => x - y);
+  };
   let answer: unknown;
-  for (let i = 0; i < RUNS; i += 1) {
-    const t = performance.now();
-    answer = await withRequestContext(who, { entityIds: [HERE] }, query);
-    times.push(performance.now() - t);
-  }
-  times.sort((x, y) => x - y);
+  const times = await timed(false);
+  const reader = WORK ? await timed(true) : [];
   await withRequestContext(who, { entityIds: [HERE] }, async (ctx) => {
     const statements: Statement[] = [];
     const { session } = ctx.tx as unknown as Session;
@@ -505,7 +521,8 @@ async function measure(
     session.logger = quiet;
     out(
       `\n=== ${label} (${who.roleKey}): ${String(statements.length)} statements, ` +
-        `p50 ${(times[RUNS >> 1] ?? 0).toFixed(1)} ms, longest ${(times.at(-1) ?? 0).toFixed(1)} ms`,
+        `p50 ${(times[RUNS >> 1] ?? 0).toFixed(1)} ms, longest ${(times.at(-1) ?? 0).toFixed(1)} ms` +
+        (WORK ? `; app_reader p50 ${(reader[RUNS >> 1] ?? 0).toFixed(1)} ms` : ''),
     );
     out(`    answer ${JSON.stringify(answer).slice(0, 260)}`);
     for (const s of statements) await explain(ctx.tx, s);
@@ -523,6 +540,11 @@ async function readAll(here: Staff): Promise<void> {
     );
     return principalFor(role, [HERE], { id, ...(teamId === undefined ? {} : { teamId }) });
   };
+  if (WORK) {
+    const engineer = here.engineers[0] ?? '';
+    await measureWork(person, measure, { here: HERE, now: NOW, engineer, out });
+    return;
+  }
   const exec = await person('executive');
   const gm = await person('general_manager');
   const lead = await person('sales_team_lead', newId(), here.team);
