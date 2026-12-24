@@ -3,9 +3,11 @@
 // The notification centre, the bell and Settings › Notifications (docs/03-roadmap-appendix/phase1.md §8.1).
 
 import {
+  DomainError,
   ListNoticesInput,
   MarkAllNoticesReadInput,
   MarkNoticesReadInput,
+  noticeTypesFor,
   PushBrowserInput,
   PushSubscribeInput,
   PushUnsubscribeInput,
@@ -14,6 +16,7 @@ import {
   type NoticeDto,
   type NoticePageDto,
   type NoticesReadDto,
+  type NoticeType,
   type NotificationSettingsDto,
   type PushSubscriptionDto,
 } from '@shakti/contracts';
@@ -26,14 +29,17 @@ import {
   loadPushBrowser as loadPushBrowserQuery,
   markAllNoticesRead as markAllCommand,
   markNoticesRead as markCommand,
+  noticeTypesReached,
   setNotificationSettings as setSettingsCommand,
   subscribePush as subscribeCommand,
   unsubscribePush as unsubscribeCommand,
   type AnyCommand,
+  type EntityGrants,
 } from '@shakti/domain';
 import type { Route } from 'next';
 import { createTranslator } from 'next-intl';
 import en from '../../messages/en.json';
+import { currentSession } from '../auth/current-principal';
 import { helpScreenHref } from '../help/registry';
 import { helpScreenName } from '../help/screen-names';
 import { actionTypeName } from '../screens/agents';
@@ -61,10 +67,26 @@ export type NoticeView = Omit<NoticeDto, 'feedback'> & {
   feedback: (NonNullable<NoticeDto['feedback']> & { screenName: string; href: Route }) | null;
 };
 
-/** The caller's notices in the companies being viewed, newest first, a page at a time. */
-export async function listNotices(
-  rawInput: unknown,
-): Promise<ActionResult<{ items: NoticeView[]; nextCursor: string | null }>> {
+/** A page of notices, and of an empty centre the kinds that will come to this person. */
+export interface NoticeViewPage {
+  items: NoticeView[];
+  nextCursor: string | null;
+  coming: NoticeType[];
+}
+
+/** The caller's role and grants in each of their companies, from the session alone. */
+async function rolesHeld(): Promise<readonly EntityGrants[]> {
+  const session = await currentSession();
+  if (session === undefined) throw new DomainError('unauthorized');
+  return session.access.entities;
+}
+
+/**
+ * The caller's notices in the companies being viewed, newest first, a page at a time. When there
+ * is none at all, the kinds they can be told of in those companies, so the centre says what will
+ * show there and never a kind their role does not bring.
+ */
+export async function listNotices(rawInput: unknown): Promise<ActionResult<NoticeViewPage>> {
   return toResult('listNotices', async () => {
     const principal = await signedIn();
     const input = parseInput(ListNoticesInput, rawInput);
@@ -75,8 +97,13 @@ export async function listNotices(
       input,
     );
     const t = createTranslator({ locale: 'en', messages: en, namespace: 'notifications' });
+    const none = page.items.length === 0 && input.cursor === undefined;
+    const viewed = none
+      ? (await rolesHeld()).filter((r) => principal.entityIds.includes(r.entityId))
+      : [];
     return {
       ...page,
+      coming: noticeTypesFor(viewed),
       items: page.items.map((n) => {
         const action = actionTypeName(n.actionType);
         return {
@@ -167,29 +194,52 @@ export async function markAllNoticesRead(
   return own('markAllNoticesRead', MarkAllNoticesReadInput, markAllCommand, {}, idempotencyKey);
 }
 
-/** The caller's notification settings. */
+/**
+ * The caller's notification settings, with the kinds of notice they can be told of and no others:
+ * the kinds their role brings in each of their companies, whichever one they view now, since the
+ * settings are the person's and not a company's, and the kinds that reached them lately.
+ */
 export async function notificationSettings(): Promise<ActionResult<NotificationSettingsDto>> {
   return toResult('notificationSettings', async () => {
     const principal = await signedIn();
+    const roles = await rolesHeld();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => loadSettingsQuery(context), {
-      name: 'notificationSettings',
-    });
+    const everywhere = { ...principal, entityIds: roles.map((r) => r.entityId) };
+    return executeQuery(
+      everywhere,
+      { requestId },
+      async (context) => {
+        const settings = await loadSettingsQuery(context);
+        const mine = new Set([...noticeTypesFor(roles), ...(await noticeTypesReached(context))]);
+        return { ...settings, types: settings.types.filter((row) => mine.has(row.type)) };
+      },
+      { name: 'notificationSettings' },
+    );
   });
 }
 
-/** Saves the caller's switches per kind of notice and their quiet hours. */
+/**
+ * Saves the caller's switches for the kinds they send and their quiet hours; a kind left out keeps
+ * what it had. Answers the kinds sent and no others.
+ */
 export async function saveNotificationSettings(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<NotificationSettingsDto>> {
-  return own(
+  const saved = await own<NotificationSettingsDto>(
     'saveNotificationSettings',
     SetNotificationSettingsInput,
     setSettingsCommand,
     rawInput,
     idempotencyKey,
   );
+  const sent = SetNotificationSettingsInput.safeParse(rawInput);
+  if (!saved.ok || !sent.success) return saved;
+  const kinds = new Set(sent.data.types.map((row) => row.type));
+  return {
+    ...saved,
+    data: { ...saved.data, types: saved.data.types.filter((row) => kinds.has(row.type)) },
+  };
 }
 
 /**

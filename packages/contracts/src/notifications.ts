@@ -8,7 +8,8 @@ import {
 } from './crm/enums';
 import { AgentActionTypeSchema } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
-import { AgentRoleKeySchema } from './roles';
+import { hasGrant, type PermissionGrant, type PermissionKey, type Scope } from './permissions';
+import { AgentRoleKeySchema, type RoleKey, type StaffRoleKey } from './roles';
 
 /*
  * Notifications (PRD RPT-04, BLUEPRINT §8.11, docs/03-roadmap-appendix/phase1.md §8.1): the notices a person
@@ -128,6 +129,98 @@ export const NOTICE_TYPES = [
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
 
+/** One way to be told of a kind: the role the notify worker asks for, the grants, or both. */
+export interface NoticeReach {
+  role?: StaffRoleKey;
+  grants?: readonly (readonly [PermissionKey, Scope])[];
+}
+
+const holds = (key: PermissionKey, scope: Scope = 'own'): NoticeReach => ({
+  grants: [[key, scope]],
+});
+/** The owner of a lead, a task on it or its customer's chat. */
+const LEADS = holds('crm.lead.write');
+/** Whoever works on projects: their owner, an engineer, a member of a crew. */
+const PROJECT_WORK = holds('projects.write');
+/** What the morning briefing is made of; its definer asks for all five (AG3). */
+const BRIEFING: NoticeReach['grants'] = [
+  ['reports.read', 'entity'],
+  ['crm.lead.read', 'entity'],
+  ['crm.account.read', 'entity'],
+  ['projects.read', 'entity'],
+  ['inventory.stock.read', 'entity'],
+];
+
+/**
+ * Who is told of each kind, one of the ways being enough: what the notify worker's definers ask
+ * for (`app.notice_…_people()`), or what the command asks for that puts a person in the place
+ * they are told by (the owner of a lead writes leads). A few definers choose by the role's key,
+ * and so does this table for their kinds. It decides which kinds the notification settings show,
+ * never who is told, and a suite on real Postgres holds it against the definers. Anyone of a
+ * company may be put on a project or a crew, whatever their role: the settings show such a person
+ * those kinds because they reached them (`noticeTypesReached()`), not because of this table.
+ */
+export const NOTICE_REACH: Readonly<Record<NoticeType, readonly NoticeReach[]>> = {
+  lead_assigned: [LEADS],
+  duplicate_found: [LEADS],
+  call_due: [LEADS],
+  quote_expiring: [LEADS],
+  first_call_late: [{ role: 'general_manager' }],
+  enquiry_routed: [LEADS],
+  order_credit_held: [holds('sales.credit.release'), holds('sales.order.create')],
+  whatsapp_reply_waiting: [LEADS],
+  quote_accepted: [LEADS],
+  whatsapp_quote_expired: [LEADS],
+  whatsapp_quote_not_sent: [holds('sales.quote.send')],
+  missed_call: [LEADS],
+  enquiry_attached: [LEADS],
+  reorder_drafted: [holds('procurement.po.write')],
+  po_mail_not_sent: [holds('procurement.po.write')],
+  reservation_expiring: [{ role: 'inventory_manager' }, holds('sales.order.create'), LEADS],
+  project_order_cancelled: [PROJECT_WORK],
+  payments_not_planned: [holds('finance.payment.write', 'entity')],
+  loan_rejected: [LEADS],
+  feedback_received: [holds('help.feedback.read')],
+  agent_acted: [LEADS, PROJECT_WORK],
+  agent_demoted: [{ role: 'executive' }],
+  eway_bill_lapsing: [{ role: 'inventory_manager' }, holds('inventory.dispatch.write')],
+  eway_bill_lapsed: [{ role: 'inventory_manager' }, holds('inventory.dispatch.write')],
+  chief_briefing: [
+    { role: 'executive', grants: BRIEFING },
+    { role: 'general_manager', grants: BRIEFING },
+  ],
+  project_step_late: [{ role: 'general_manager' }, PROJECT_WORK],
+  cmc_year_due: [{ role: 'general_manager' }, { role: 'executive' }],
+  cmc_ending: [{ role: 'general_manager' }, { role: 'executive' }],
+  visit_assigned: [PROJECT_WORK],
+  visit_cancelled: [PROJECT_WORK],
+  qc_rejected: [PROJECT_WORK],
+  material_dispatched: [PROJECT_WORK],
+};
+
+/** A person's role and grants in one company. */
+export interface NoticeRole {
+  roleKey: RoleKey;
+  grants: readonly PermissionGrant[];
+}
+
+/**
+ * The kinds a person can be told of, from their role in each company given, in the order of
+ * `NOTICE_TYPES`. The settings belong to the person and not to a company, so they ask for every
+ * company the person has a role in, each with its own grants, never the grants held in all.
+ */
+export function noticeTypesFor(roles: readonly NoticeRole[]): NoticeType[] {
+  return NOTICE_TYPES.filter((type) =>
+    NOTICE_REACH[type].some((way) =>
+      roles.some(
+        (held) =>
+          (way.role === undefined || way.role === held.roleKey) &&
+          (way.grants ?? []).every(([key, scope]) => hasGrant(held.grants, key, scope)),
+      ),
+    ),
+  );
+}
+
 /**
  * F5: the kinds that also reach a person's phones, each about a project the field app can open;
  * every other kind reaches their browsers alone.
@@ -216,6 +309,11 @@ export const NoticeDto = z
     customerName: z.string().nullable(),
     /** The quote's number when the reader may read the quote; null otherwise. */
     quoteNo: z.string().nullable(),
+    /** The number of the dispatch the notice is about, when the reader may read it (D2). */
+    dispatchNo: z.number().int().nullable(),
+    /** The purchase order it is about and its vendor, each when the reader may read it (U2). */
+    poNo: z.string().nullable(),
+    vendorName: z.string().nullable(),
     /**
      * HP1: for feedback, the screen it is about (a menu item's id, or `general`), what the person
      * wrote and their name, when the reader may read feedback; null otherwise.
@@ -232,8 +330,9 @@ export const NoticeDto = z
     actionType: AgentActionTypeSchema.nullable(),
     companyName: z.string().nullable(),
     /**
-     * AG2 `project_step_late`: the project, its number when the reader reads it, and whether the
-     * alert still stands (null on every other notice), so the centre offers Not needed.
+     * AG2 `project_step_late`: the project, and whether the alert still stands (null on every
+     * other notice), so the centre asks about it. `projectNo` is the number of the project any
+     * notice is about, when the reader may read the project.
      */
     projectId: IdSchema.nullable(),
     projectNo: z.string().nullable(),

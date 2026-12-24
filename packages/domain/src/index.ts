@@ -1150,7 +1150,11 @@ export {
   unsubscribePush,
 } from './commands/notifications/own';
 export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
-export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
+export {
+  loadNotificationSettings,
+  loadPushBrowser,
+  noticeTypesReached,
+} from './queries/notifications/settings';
 export {
   choiceFor,
   inQuietHours,
