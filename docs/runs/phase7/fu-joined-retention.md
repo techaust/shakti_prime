@@ -5,9 +5,9 @@
 | Branch | `fix/fu-joined-retention` on GitHub, from `main`; the build takes `main` again once both slices it needs are there |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; early check built by seat 4, Opus 5.6 at high, 24-12-2026 |
-| State | early check done, 24-12-2026 |
-| Next step | the lead reads the early check; then point 9 and the documents, with `main` taken in once `fix/fu-erase-own` is on it |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026 |
+| State | done, 24-12-2026 |
+| Next step | the review; `fix/fu-erase-own` takes #486 into `app.privacy_export_records()` and merges first |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -219,5 +219,47 @@ The db unit test also failed once: `docs/05-database.md` named 0459 for `privacy
 ### 24-12-2026, the lead: the early check is approved, go on to done
 
 A model of an early check: every rule taken out once and missed. The papers' rule standing twice with a test that compares both is right, since a job's definer never asks for a person's right. The batch of 250 is right. Take in `main` when it holds #486 (leave taken back brings three keys to `app.privacy_export_records()`), and `fix/fu-erase-own` as it stands then; run 0464's last text once from empty; then point 9 and the documents, and `report: fu-joined-retention done`.
+
+### 24-12-2026, the builder: done
+
+Slice builder, Opus 5.6 at high, seat 4 (lane 931), in the same worktree, Postgres 54332 new and empty at the start. No skill loaded, no server started. The report of the early check above stands, but for its migration numbers.
+
+**Built**
+- **Point 9, the record.** `app.anonymise_stale_leads()` also answers `joined`, the ids of the joined customers it cleaned: never the customer at the top, nor one an erasure had blanked before. `crm.lead.anonymise` writes one audit row for each (`customer`, its id, the run's company, `anonymisedAt` alone) beside the row per lead. `joinedCustomers` stands in the batch's answer, in `LeadAnonymiseWorkerResponse` and in the log line `crm.anonymise_run`. `retention_runs.rows_affected` still counts leads, and the dry run still counts leads alone.
+- **The documents:** DATABASE (the three retention functions, the reasons and the nightly job), SECURITY §3 (`crm.retention.run`), API §3.6, `phase1.md`, the workshop pack's FIN-2 (the day two records are joined starts the 24 months again), and `docs/data/`.
+
+**The branches**
+- Merged: `main` at `7ccf03c51` (#486) and `fix/fu-erase-own` at `d85e3289c`. The erasure's migrations are 0472 and 0473 here, with its SQL unchanged; this slice's are **0474 and 0475**, with later journal times.
+- Not merged: `main`'s #487, and the erasure's commits after `d85e3289c`, which are its review and documents.
+- No migration of `main` after 0462 redefines a function, trigger or check of this slice.
+
+**For the erasure's branch, not mended here**
+- `packages/db/migrations/0473_fu_erase_own_rls.sql:2075` (its own 0462): its `app.privacy_export_records()` starts from the text before #486, so it drops the three keys that `0467_fu_leave_cancel_rls.sql:547` adds to a person's leave (`approvedToDate`, `cancelledAt`, `cancelReason`). It is the only function, trigger or check that both redefine. `packages/domain/tests/commands/privacy-coverage.test.ts:430` fails for it, and stays red here until that branch takes #486 in.
+- Its 20 earlier failures (`agent-refusals`, `several-company-reads`) are gone.
+
+**Tests**
+- `joined-retention.test.ts` has 36 now, 3 for the record; `apps/web/tests/lead-anonymise.test.ts` has one more.
+- Seen to fail without their rule, each alone: the customer at the top named too; one an erasure blanked named too; only the last group's named; no audit row for a joined customer; the worker not adding them up.
+- Old expectations that gained the new key and lost nothing: two exact answers in `packages/db/tests/security/lead-anonymise.test.ts` (`joined: []`) and one in `apps/web/tests/lead-anonymise.test.ts` (`joinedCustomers: 0`). The brief names these suites as this slice's, though not these lines.
+
+**Checks**, on the final migrations
+| Check | Result |
+|---|---|
+| `pnpm db:migrate` from empty | applied, 476 of 476, with the last text of 0475 |
+| `pnpm test:security`, db | 3980 passed (3980) |
+| the same, domain | 3737 passed, 2 failed (3739): the erasure's above, and a new test of this slice that joined a customer after an erasure, which is refused. That test is mended |
+| `joined-retention`, `lead-anonymise`, `lead-anonymise-complete`, after the mending | 40 passed (40) |
+| the suite, web (by itself, since the run stops at the domain's failure) | 908 passed, 1 failed, 3 skipped (912): see below |
+| `db:generate` | no changes |
+| Whole `typecheck`; lint of the touched folders | clean |
+| Unit tests: contracts, db, domain, copy-lint, web | 382; 249; 4458; 20; 3407 and 1 skipped |
+| `format:check`, `copy-lint`, `db:docs` | clean; `docs/data/` committed |
+| `pnpm build`; `js-budget` | passed; every page within its budget (138) |
+| `check-doc-links.py` | 1 broken link, in `docs/runs/phase7/fu-label-files.md`, which is `main`'s |
+
+- **The web failure is a chance one of `main`'s test.** `apps/web/tests/actions.test.ts:941` searches six random letters and expects no customer, but the search also answers names that resemble them. Alone it passed 2 of 3 runs; the one that failed met another file's "Ramesh UID". It is likelier the more customers a database holds, and this one had many runs of these suites.
+- **Times with point 9**, measured as before: the batch of 250 groups of three 5.4 s; the window of 500 never joined 0.38 s, and 0.20 to 0.23 s with the old functions.
+
+**Not run:** the whole domain suite again after the one test was mended; the secret scan (it needs docker), for the prep; journeys, since no screen or word of the app changed here; anything against #487.
 
 ## Review
