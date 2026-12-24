@@ -144,6 +144,7 @@ On `89b765cc5`; after it only the buttons of a row whose page wraps them in a bo
 | Unit tests | ui 271, web 3,230 (1 skipped), all pass |
 | Build and `js-budget` | 139 pages within their limits |
 | Journeys, three projects: design, shell, reconciliation | 318 passed, 28 skipped, none failed |
+| On the last code (`2d86175ac`): build, `js-budget`, the unit tests of ui, and the journeys of design and price-master in the three projects | pass; journeys 166 passed, 3 skipped |
 | Journeys, the phone alone, every file, once | **581 passed, 29 failed, 4 flaky, 18 did not run.** That round was the second on the same seed. 28 of the 29 had passed in the round before it, on the fresh seed. The other, reconciliation, was a fault of this slice and is mended |
 | Security suite | not run: no query, command, schema or suite changed |
 | Document links | one finding, not of this slice (`fu-label-files.md`) |
