@@ -47,6 +47,14 @@ The report names, for each point, the areas that gain and whether a page has to 
 
 ## Report
 
+### 24-12-2026, the lead: five more, from Projects
+
+10. **`snap.ts` leaves out what a closed fold holds:** a masked value inside one leaves stray strips in the picture.
+11. **A date never breaks at its hyphen** ("24-" and "12-2026" on a phone): one place that draws dates holds them together, in lists, facts and text.
+12. **The form page:** the gap between its title and a short line under it on a desktop. At 320 px the header's "…" stays beside the title, not under a long description; and a phone's bar never holds "…" alone.
+13. **`WaitBand` has a role and a name** a screen reader can find it by.
+14. **The money area's Undo** has no icon in the kit's table.
+
 ### 24-12-2026, seat 12 (Opus 5.6 at high): point by point
 
 *Written while the first whole round of the phone's journeys runs. The table of checks follows with the final code.*
@@ -119,5 +127,6 @@ The first form was 1.0 kB heavier. The row's looks went to the kit's styles, and
 
 #### For the lead: the last round
 **FRESH DATABASE PLEASE,** one, on 54331. Three servers side by side would not work from this worktree: `e2e/.auth/users.json`, the saved sessions and `next.log` are one file each, so three seeds would write over one another's sign-in secrets.
+
 
 ## Review
