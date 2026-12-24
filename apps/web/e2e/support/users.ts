@@ -1967,6 +1967,7 @@ export const HOME_WORK_JOURNEY = {
     subsidy: 'Om Prakash Verma',
   },
   engineer: { name: 'Suresh Gurjar', job: 'Hanuman Prasad' },
-  accounts: { dealer: 'Kothari Pumps' },
+  /** The dealer over the limit, and of the day itself whoever has owed longest. */
+  accounts: { dealer: 'Kothari Pumps', oldest: 'Jain Agencies' },
   hr: { asks: 'Aman Rathi', alsoAsks: 'Farzana Khan', notIn: 'Vikram Solanki' },
 } as const;

@@ -233,7 +233,8 @@ export async function ensureHomeWorkJourney(homeAt: string, p: HomeWorkPeople): 
       await dispatch('collect', 'ready', await order(collects, 52_000, -DAY), -70 * MINUTE, 2);
       await dispatch('transfer', 'ready', null, -40 * MINUTE, 2);
 
-      // Orders on their way: late, today, later; and what came in this morning.
+      // Orders on their way: past their day and not late yet, today, later; and what came in this
+      // morning. The late order of the company is the day's own (`home.ts`), whose journeys count it.
       const vendor = next();
       await tx`insert into vendors (id, name, created_by) values (${vendor}, ${j.vendor}, ${by})`;
       const purchase = async (
@@ -254,12 +255,12 @@ export async function ensureHomeWorkJourney(homeAt: string, p: HomeWorkPeople): 
           values (${next()}, ${made}, ${E}, 1, ${item.id}, 60, 'nos', 1, ${item.hsn}, ${id(0xfff2)}, 18, ${by})`;
         return made;
       };
-      const late = await purchase('partially_received', -9, cable);
+      const begun = await purchase('partially_received', -5, cable);
       await purchase('sent', 0, clamp);
       await purchase('sent', 3, pipe);
       await tx`insert into goods_receipts (id, entity_id, grn_no, po_id, warehouse_id, received_at, received_by, state,
                                            created_by)
-        values (${next()}, ${E}, ${number('GRN')}, ${late}, ${hub.id}, ${t(-80 * MINUTE)}, ${p.store}, 'posted', ${by})`;
+        values (${next()}, ${E}, ${number('GRN')}, ${begun}, ${hub.id}, ${t(-80 * MINUTE)}, ${p.store}, 'posted', ${by})`;
 
       const stock = async (item: string, qty: number, level: number) => {
         await tx`insert into stock_balances (id, entity_id, warehouse_id, bin_id, item_id, qty_on_hand)
@@ -400,17 +401,18 @@ export async function ensureHomeWorkJourney(homeAt: string, p: HomeWorkPeople): 
         values (${next()}, ${E}, ${dealer.account}, 200000, 30, ${by})`;
       await tx`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
         values (${next()}, ${E}, ${dealer.account}, 215000, ${day(0)}, ${by})`;
-      const owing = await order(dealer, 60_000, -100 * DAY);
-      const owed = next();
-      await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, paid_amount,
-                                               due_rule, state, due_on, created_by)
-        values (${owed}, ${E}, ${owing}, 1, 'part_1', 'Second payment', 60000, 0, 'on_confirmation', 'due',
-                ${day(-90)}, ${by})`;
+      // A reminder of this morning, for the oldest money the day has past its date: no money of its
+      // own, since the day's journeys add that up.
+      const [owed] = await tx<{ id: string; order: string; account: string; amount: string }[]>`
+        select m.id, m.sales_order_id as order, o.account_id as account, m.amount::text as amount
+          from payment_milestones m join sales_orders o on o.id = m.sales_order_id
+         where m.entity_id = ${E} and m.state = 'due' order by m.due_on, m.id limit 1`;
+      if (owed === undefined) throw new Error('Home’s day has no money past its date');
       await tx`insert into payment_reminders (id, entity_id, payment_milestone_id, sales_order_id, account_id,
                                               days_after_due, reminded_on, amount_due, with_upi, thread_id, message_id,
                                               created_by, created_at)
-        values (${next()}, ${E}, ${owed}, ${owing}, ${dealer.account}, 90, ${day(0)}, 60000, true, ${next()}, ${next()},
-                ${by}, ${t(-50 * MINUTE)})`;
+        values (${next()}, ${E}, ${owed.id}, ${owed.order}, ${owed.account}, 71, ${day(0)}, ${owed.amount}, true,
+                ${next()}, ${next()}, ${by}, ${t(-50 * MINUTE)})`;
       const connector = next();
       const book = 'Home journey book';
       await tx`insert into tally_connector_companies (connector_id, tally_company, entity_id, reachable, reported_at, created_by)

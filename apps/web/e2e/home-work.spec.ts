@@ -93,7 +93,7 @@ journey('homeStore', 'the store manager', async (page) => {
   // What is packed says that it may leave, or what holds it; nobody at the counter sends it.
   await expect(row(page, 'Goods going out', j.store.collects)).toContainText(/items/);
   await expect(main(page).getByRole('link', { name: /^Send/ })).toHaveCount(0);
-  await expect(part(page, 'Goods coming in')).toContainText('9 days late');
+  await expect(part(page, 'Goods coming in')).toContainText('Was due');
   await expect(part(page, 'Goods coming in')).toContainText('Expected today');
   await expect(part(page, 'Running low')).toContainText(/12 of 20/);
   await expect(part(page, 'Stock count')).toContainText('1 of 3 items counted.');
@@ -206,7 +206,8 @@ journey('homeAccounts', 'accounts', async (page) => {
   await expect(mark(page, /1 sent/)).toBeVisible();
   await expect(mark(page, /Read until 10:40/)).toBeVisible();
   // The longest late is first, with its order, its last reminder and what is owed.
-  await expect(row(page, 'Who to ask first', j.accounts.dealer)).toContainText('90 days');
+  await expect(row(page, 'Who to ask first', /₹/)).toContainText(j.accounts.oldest);
+  await expect(row(page, 'Who to ask first', j.accounts.oldest)).toContainText('71 days');
   await expect(row(page, 'Dealers over their limit', j.accounts.dealer)).toContainText('₹2,15,000');
   await expect(part(page, 'Month end')).toBeVisible();
   // Payments come from Tally: Home never offers to record one.
@@ -214,7 +215,7 @@ journey('homeAccounts', 'accounts', async (page) => {
   await sound(page);
   await pictured(page, 'home-accounts');
 
-  await row(page, 'Who to ask first', j.accounts.dealer).getByRole('link').first().click();
+  await row(page, 'Who to ask first', j.accounts.oldest).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/finance\/ageing\/[0-9a-f-]+\?company=4/);
 });
 
