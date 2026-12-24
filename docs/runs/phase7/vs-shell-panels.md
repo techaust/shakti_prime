@@ -309,14 +309,15 @@ What keeps each from 10: **search** P1 to P4, P8, P10; **notices** P6, P8; **set
 - A late step's question; alerts on a device (no key for them here, so only its sentence was seen); quiet hours against an alert; the printed guide; the last-resort page (read); changing a password.
 - A real phone, its keyboard, sunlight and a real screen reader. To provoke the failures I took the read right from some tables of the lane's test database, or renamed them, for a moment, and put each back. The notices pressed were mostly rows I wrote into the test database, not made by their events.
 
-### Data and weight, seat 11, lane 1001 (in progress, 24-12-2026)
-Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers were read signed in as the eleven seeded people, with records of my own in companies 1, 2 and 3 whose names, numbers and totals nothing else holds.
+### Data and weight, seat 11, lane 1001, 24-12-2026
+The code judged is `92cf82fb3`, before the fix round of lane 1021. **No critical or high finding.** It was served on 3031 on a fresh seed. The raw answers were read signed in as the eleven seeded people, with records of my own in companies 1, 2 and 3 whose names, numbers and totals nothing else holds.
 
 | # | Severity | Where | What is wrong | How it shows | Fix | Evidence |
 |---|---|---|---|---|---|---|
 | D1 | medium | `apps/web/src/components/notifications/notice-row.tsx` (`late()`), `packages/domain/src/commands/projects/sla-alerts.ts` (`dismissLateStep`) | "Yes, I am on it" says that the alert was right, and the command counts it as an undoing of the assistant's act: `recordReversal()` runs whatever the reason is. Before this slice the same choice stood under "Not needed: tell us why" | With the Project Orchestrator's alerts under Automatic, a Project Manager's "Yes" put it back to asking for approval in the company (`demotion_cause` `reversed`, one `agents.autonomy.demoted`), as "No" did. The seed has it under Needs approval, where nothing happens | `recordReversal()` for `not_late` alone; a rule of the command, so the lead confirms it | confirmed, run |
 | D2 | low | `packages/domain/src/queries/notifications/notices.ts` (`alert_open`) | A late step asks its question after the step is done, or the project cancelled | `alertOpen` stayed true in both, and both answers were taken and recorded | ask only while the step is open and the project in progress | confirmed, run |
-| D3 | low | the same file, `customer_name` | An erased customer's name is an empty text, not nothing, so the notice is drawn with an empty line, or a comma first where it has a number | the answer holds `customerName: ""` after the change retention makes; the drawing is read, not looked at | `nullif(a.name, '')` in the three reads | confirmed in the answer |
+| D3 | low | the same file, `customer_name` | An erased customer's name is an empty text, not nothing, so the notice is drawn with an empty line, or a comma first where it has a number | the answer holds `customerName: ""` after the change retention makes | `nullif(a.name, '')` in the three reads | confirmed, looked at: an empty line. The comma needs a number, and retention keeps a customer with a quote or an order |
+| D4 | low | `notice-row.tsx`, `late()` | The second person to answer a late step reads "This late step was answered already" under the question, and both buttons stay, so each press fails again until the centre is opened anew | a General Manager's open centre, after the Project Manager answered in theirs | on `sla_alert_dismissed`, call `onAnswered()` too | confirmed, looked at |
 
 **What it lets out, and what held**
 - **Search:** each of the eleven roles in one company, another and all, by the whole and a part of a name, an order's, quote's, project's and purchase order's number, a dispatch's number, part of a phone, a village and a total. Whatever was found opens at its address, and whatever does not open was not found; nothing of another company, no phone number, no total. A company typed into the cookie that is not the person's changes nothing.
@@ -331,4 +332,23 @@ Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers w
 - Script: most pages rose by 0.3 to 0.7 kB, an order's page by 1.0, a quote's 1.2, a project's 1.6, `/settings/notifications` 4.3; `/settings/profile` fell by 0.8.
 - The first HTML of ten pages rose by 0.1 to 0.5 kB, the settings of the notices by 0.9; the payload by 0 to 0.5.
 - **Pages with under 1 kB left:** an order's page 0.1, `/settings/notifications` 0.1, `/calling` 0.2, `/settings/payment-terms` 0.2, `/customers/[accountId]` 0.4, `/settings/lead-sources` 0.4, `/admin/integrations/tally` 0.6, `/admin/teams` 0.8, `/converting` 0.9, `/inventory/surplus` 0.9.
-- What can be given back is being tried in a throwaway copy.
+
+**What can be given back** (tried in a throwaway copy, built; the first HTML of the six pages held the same words before and after, and they opened in a browser with no error; no typecheck or journey was run on it)
+
+| # | What loads later or elsewhere | Gives back | What to know |
+|---|---|---|---|
+| W1 | On an order's page: the form without prices (one person sees one of the two forms), the Payments and Loan parts, Start project, each through `next/dynamic` in a small client file, as `ReservationsPanel` is there already | **an order's page 211.9 to 207.8 kB**, a quote's 0.8 less | the server still draws them, so nothing appears late |
+| W2 | The co-pilot's panel, in a file apart from `useCopilot()` | **`/calling` 198.8 to 195.7, `/converting` 201.1 to 199.1** | its keys `A` and `R` answer once its script is there |
+| W3 | The words of the notice settings (`notifications.settings`) with that page alone, through `PAGE_WORDS` | **0.7 kB of HTML and of payload on every signed-in page** | no script; the pages were weighed one by one |
+| W4 | The class merger in `cn()` (`tailwind-merge`), which `Button` brings to every page | about 5.7 kB of script on every page: **an estimate**, its bundle weighed alone, not built | each part that lets a caller change its looks must be gone through and looked at; a slice of its own |
+| W5 | The other words of the notices and of Help, sent with their panels | about 0.8 kB of HTML on every page: **an estimate** | the panel needs them before it can say that it failed |
+
+- W1 to W3 together add 0.6 kB to the two pages of privacy incidents (190.6 of 192), since scripts are shared out anew.
+- **Tried, no gain:** the switch for alerts on this device loaded later. `/settings/notifications` went from 187.9 to 188.4, over its limit, so it keeps 0.1 kB.
+- Not tried: the other tight pages (`/settings/payment-terms`, `/customers/[accountId]`, `/settings/lead-sources`, `/admin/integrations/tally`, `/admin/teams`, `/inventory/surplus`). W4 alone would help them.
+
+**Not checked, and left behind**
+- The journeys were not run here, only their sign-in (19 passed). I read the names and the waits of this slice's specs (`search`, `notifications`, `profile`, `help`, `shell`), not every assertion. `pnpm test:security` was not run again.
+- The records were moved, deleted and erased by hand in the database, and a finished step and a cancelled project were set the same way, past their guards; the commands themselves were not run for these.
+- The database on 54331 holds my records, and Harish Saini and Sanjay Rathi have company 2 as well: it needs to be made anew before any journey.
+- One typecheck of the throwaway copy ran for ten minutes outside the heavy-command lock, with 4 GB, from about 16:40 to 16:50 UTC, beside the last checks of `vs-leads`. It was my mistake, and I stopped it: a check of theirs that was slow or failed in that time may be due to it.
