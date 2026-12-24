@@ -47,6 +47,7 @@ import {
   sitePoints,
   subsidyVisitOpen,
   visitPeople,
+  type ScheduledAway,
 } from '../../commands/projects/schedule-shared';
 import {
   findScheduleConflicts,
@@ -54,7 +55,6 @@ import {
   istDay,
   istMidnight,
   suggestSlots,
-  type AwayFact,
   type GeoPoint,
   type VisitFact,
 } from '../../projects/schedule';
@@ -171,7 +171,7 @@ export function boardSlotsQuery(ctx: ScheduleReadContext, entityId: number, from
 }
 
 /** A person's time away as the board and a visit's page show it. */
-const boardAway = (a: AwayFact & { entityId: number }, entityId: number): BoardAwayDto => ({
+const boardAway = (a: ScheduledAway, entityId: number): BoardAwayDto => ({
   id: a.id,
   personId: a.personId,
   startsAt: a.startsAt.toISOString(),

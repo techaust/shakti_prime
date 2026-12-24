@@ -304,6 +304,12 @@ describe('the plan of the visit forms', () => {
     });
   });
 
+  it('asks a reason when the save alone names a clash, such as leave not on the board yet', () => {
+    expect(clashAtSave({ error: 'schedule_conflict' })).toBe(true);
+    expect(clashAtSave({ error: 'internal' })).toBe(false);
+    expect(clashAtSave(undefined)).toBe(false);
+  });
+
   it('says what it still lacks, one thing at a time', () => {
     const plan = { who: 'e:e1', day: '2026-12-03', start: '09:30', length: 60 };
     expect(planProblem(plan)).toBeUndefined();
