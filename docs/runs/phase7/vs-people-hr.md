@@ -144,3 +144,6 @@ Point 6 is axe in light, dark and on a phone in the journeys, with the keyboard'
 Skills loaded: `vercel-react-best-practices`, `web-design-guidelines` (its rules are fetched from a site this session may not reach, so `docs/08-design-system.md` and axe stood in).
 
 ## Review
+
+### Review, 24-12-2026, seat 16 (lane 1025)
+In work: the code, the drawing and the tables are read; the build and the trials on Postgres and in the browser follow. No verdict yet.
