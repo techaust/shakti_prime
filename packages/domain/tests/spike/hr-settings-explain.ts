@@ -46,7 +46,7 @@ async function seed(by: string): Promise<void> {
     await m`
       insert into employees (id, entity_id, name, joined_on, shift_id, active, left_on, created_by)
       select app.uuid_v7(), c, ${NAME} || c || ' ' || g, '2031-01-01',
-             case when g % 30 = 0 then null
+             case when g % 30 = 1 then null
                   else s.ids[1 + (hashtext(c || ' ' || g) & 65535) % cardinality(s.ids)] end,
              g % 10 <> 0, case when g % 10 = 0 then date '2031-06-30' end, ${by}
         from unnest(${[...ALL_ENTITY_IDS]}::smallint[]) c,
