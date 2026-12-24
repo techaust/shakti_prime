@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money, stock and rights |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check and helper by seat 9, Opus 5.6 at high, 24-12-2026 |
-| State | the shared helper is built and checked (answer 1); answers 2 to 5 wait for their lane |
-| Next step | the lead reviews and merges the helper; then the command side of the 75 |
+| State | the shared helper is built (answer 1); the full suite of the merged code needs a fresh database; answers 2 to 5 wait for their lane |
+| Next step | CI on the branch, the pictures of `design-more`, the lead's review and the merge; then the command side of the 75 |
 
 ## Brief
 **What three reviews found within a day:** a month's claims were paid with another sum than the question named, because a colleague had paid one meanwhile; a payment was matched with an amount that had changed since; *Use again* wrote back the hours of a shift as an older list held them; two Executives editing one person's roles, the second in silence over the first. No lock was missing: each command took its rows properly and then did something the person had never read.
@@ -360,7 +360,7 @@ The most valuable list of this push. **The answers:**
 
 ### 24-12-2026, seat 9: the helper (answer 1)
 
-**What stands.** `main` (7ccf03c51) is in. No migration, no command of the registry and no screen but `/design` changes.
+**What stands.** `main` (f5185a817) is in. No migration, no command of the registry and no screen but `/design` changes.
 
 | Part | Where |
 |---|---|
@@ -397,7 +397,23 @@ assertAsRead(ctx, { seen, now, dto, by: { id, at }, reason? }): Promise<void>
 
 **Decided here, for the lead to overrule:** the notice takes the focus and is no alert as well, so it is read once, and a hurried Enter confirms nothing; after a refusal the next press agrees to what the notice says; `seen` that does not fit the DTO is `validation_failed`, a record that does not fit is `internal`, both without a value in the message; text that reads as a number is compared as one, so a clause `1.10` needs a letter before it in its DTO.
 
-**Checks.** The suites, the last lint and their figures follow with the report.
+**Checks**
+- **Fresh database needed.** The full `pnpm test:security` was green on 3bcc45786, before `main` at f5185a817 was merged: db 3,963, domain 3,642, web 908 with 3 skipped. It was the first full run of a database that only this slice's own test file had used before.
+- **On the merged code it is not green.** It ran again on the same database, used by then by that run and by the journeys' seed: db 1 test failed and 1 file stopped (3,940 passed, 22 skipped), domain 13 failed (3,634 passed), the web part not run. I hold each for a leftover. That is a judgement and not shown by a clean run: CI has to show it before the merge.
+
+| File | Failed | Why I hold it for a leftover |
+|---|---|---|
+| `packages/db/tests/security/fail-closed.test.ts` | 1 | 38 assistants for 6. Looked up: the 32 others are test ones made during the first run, 12:12 to 12:21 |
+| `packages/db/tests/security/lead-anonymise.test.ts` | the file stopped | It clears its price list of the first run. Looked up: three quotes of the journeys' seed refer to that list |
+| `packages/domain/tests/commands/import-vendors.test.ts` | 2 | It finds more vendors of one name than its own, and an item code that is there already |
+| `packages/domain/tests/queries/shadow-pack.test.ts` | 8 | Counts too high: 233 for 120, 9 for 7, one draft twice |
+| `packages/domain/tests/queries/team-lead-across.test.ts` | 1 | 100 for 126: it looks as if the list's limit of 100 is full. Not looked up |
+| `packages/domain/tests/queries/inbox-rights.test.ts` | 1 | The draft is not among the first 100 of the inbox. Not looked up |
+| `packages/domain/tests/commands/leave-withdrawal.test.ts` | 1 | The new person's leave is not on the schedule board. The weakest: I have no evidence beyond the used database |
+
+- **The design journeys are not green:** `e2e/design.spec.ts`, 119 passed and 9 failed, the same three in each of the three projects. All nine are a picture comparison alone; no step failed, and the steps after each picture ran. `design-more.png` is taller by the new shelf and needs new pictures. `design-parts.png` and `design-form.png` have their size and differ in 1 % of the pixels; nothing of this slice is on those two, and I take it for the letters as this machine draws them, outside the Linux image. No other journey was run.
+- Green on the merged code: `pnpm typecheck`; `pnpm lint`; `pnpm format:check`; `pnpm copy-lint`; `pnpm test` (contracts 391, domain 4,495, db 249, kit 255, web 3,476 with 1 skipped, and the rest); `pnpm build`; `js-budget`, 139 pages within their limits, none raised.
+- `check-doc-links.py`, before the merge: one bad link, in `fu-label-files.md`, not of this slice.
 
 **Left out of the next lane:** the six rows of the price area. The builder of `feat/vs-prices` builds both their command and their screen in its last round, on this helper.
 
