@@ -83,7 +83,7 @@ export async function ensureReturnsJourneys(executiveId: string): Promise<void> 
           (${pump}, ${RETURNS_JOURNEY.pump[project].sku}, ${RETURNS_JOURNEY.pump[project].name}, 'pump', '8413', 'nos', true, 24),
           (${panel}, ${RETURNS_JOURNEY.panel[project].sku}, ${RETURNS_JOURNEY.panel[project].name}, 'solar_module', '8541', 'nos', false, null),
           (${cable}, ${RETURNS_JOURNEY.cable[project].sku}, ${RETURNS_JOURNEY.cable[project].name}, 'cable', '8544', 'nos', false, null),
-          (${starter}, ${RETURNS_JOURNEY.starter[project].sku}, ${RETURNS_JOURNEY.starter[project].name}, 'starter', '8536', 'nos', true, 24)`;
+          (${starter}, ${RETURNS_JOURNEY.starter[project].sku}, ${RETURNS_JOURNEY.starter[project].name}, 'controller', '8536', 'nos', true, 24)`;
         await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref) values
           (${id(4)}, ${pump}, 12.00, '2026-04-01', 'journeys'),
           (${id(5)}, ${panel}, 12.00, '2026-04-01', 'journeys'),
