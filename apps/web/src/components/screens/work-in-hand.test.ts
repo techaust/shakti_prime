@@ -94,9 +94,19 @@ describe('what a tab holds that would be lost', () => {
     expect(workInHand()).toBe(true);
   });
 
-  it('is not what a list is searched or filtered by', () => {
-    type(new FakeField('input', 'search'), 'pump');
+  it('is no search or filter that the address of the page holds', () => {
+    vi.stubGlobal('window', { location: { search: '?q=pump+set&state=open' } });
+    type(new FakeField('input', 'search'), ' pump set ');
     type(new FakeField('select', 'select-one', '', '[role="search"]'), 'open');
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is a search the address does not hold, as an item looked for in a form', () => {
+    vi.stubGlobal('window', { location: { search: '' } });
+    const box = new FakeField('input', 'search');
+    type(box, 'pump');
+    expect(workInHand()).toBe(true);
+    type(box, '');
     expect(workInHand()).toBe(false);
   });
 

@@ -58,22 +58,52 @@ class FakeChannel extends EventTarget {
 }
 vi.stubGlobal('BroadcastChannel', FakeChannel);
 
+/** A place on the page as far as the focus goes: the question's button, or a box on the page. */
+class FakePlace extends EventTarget {
+  isConnected = true;
+  focused = 0;
+  constructor(readonly inQuestion: boolean) {
+    super();
+  }
+  closest() {
+    return this.inQuestion ? this : null;
+  }
+  focus() {
+    this.focused += 1;
+  }
+}
+const goOnHere = new FakePlace(true);
+
+/** Something happens on the page at `target`; whether it was let through. */
+function happens(type: string, target: EventTarget = goOnHere): boolean {
+  const event = new Event(type, { cancelable: true });
+  Object.defineProperty(event, 'target', { value: target });
+  return document.dispatchEvent(event);
+}
+
 const { mountHook } = await import('../screens/mount-hook');
 const { lookAgain } = await import('../screens/company-look');
 const { chooseHere } = await import('../screens/company-tabs');
 const { keepTab } = await import('../screens/work-in-hand');
+const { PAUSE_MS } = await import('../screens/pause');
+const { FIRST_MOMENT_MS } = await import('./first-moment');
 const { useOtherTab } = await import('./use-other-tab');
 
 async function openTab(shown: InView) {
   browser.cookie = shown;
   const tab = await mountHook(useOtherTab, { shown });
   const opened: string[] = [];
+  vi.stubGlobal('Element', FakePlace);
+  vi.stubGlobal('HTMLElement', FakePlace);
   Object.assign(document, { querySelector: () => null });
   Object.assign(window.location, {
     pathname: '/leads',
     search: '?stage=new&cursor=abc',
     replace: (address: string) => {
       opened.push(address);
+    },
+    reload: () => {
+      opened.push('again');
     },
   });
   browser.looks = 0;
@@ -97,6 +127,9 @@ async function openTab(shown: InView) {
   };
 }
 
+// One clock for all of them, which only goes on.
+vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+
 let done: (() => void) | undefined;
 beforeEach(() => {
   Object.assign(browser, { signedIn: true, refuse: false });
@@ -105,6 +138,8 @@ afterEach(() => {
   done?.();
   done = undefined;
   chooseHere(undefined);
+  // What was pressed in one test is long ago in the next.
+  vi.advanceTimersByTime(60_000);
 });
 
 describe('a tab with nothing in hand', () => {
@@ -113,6 +148,40 @@ describe('a tab with nothing in hand', () => {
     await tab.otherTabChooses(2);
     expect(tab.opened).toEqual(['/leads?stage=new']);
     expect(tab.current().theirs).toBeUndefined();
+    await tab.leave();
+  });
+
+  it('loads the same address again in its place, which keeps where the person read', async () => {
+    const tab = await openTab(1);
+    window.location.search = '?stage=new';
+    await tab.otherTabChooses(2);
+    expect(tab.opened).toEqual(['again']);
+    await tab.leave();
+  });
+
+  it('waits until the person pauses, also when they go on while it asks', async () => {
+    const tab = await openTab(1);
+    window.dispatchEvent(new Event('wheel'));
+    await tab.otherTabChooses(2);
+    expect(browser.looks).toBe(0);
+    vi.advanceTimersByTime(PAUSE_MS - 100);
+    window.dispatchEvent(new Event('keydown'));
+    await tab.act(() => {
+      vi.advanceTimersByTime(PAUSE_MS - 100);
+    });
+    expect(browser.looks).toBe(0);
+    await tab.act(() => {
+      vi.advanceTimersByTime(100);
+      // The answer is on its way when the next key comes.
+      vi.advanceTimersByTime(10);
+      window.dispatchEvent(new Event('keydown'));
+    });
+    expect(browser.looks).toBe(1);
+    expect(tab.opened).toEqual([]);
+    await tab.act(() => {
+      vi.advanceTimersByTime(PAUSE_MS);
+    });
+    expect(tab.opened).toHaveLength(1);
     await tab.leave();
   });
 
@@ -191,10 +260,71 @@ describe('a tab with work in hand', () => {
     const tab = await openTab(1);
     done = keepTab();
     await tab.otherTabChooses(2);
-    await tab.act(() => {
-      tab.current().follow();
-    });
+    const presses = () =>
+      tab.act(() => {
+        tab.current().follow();
+      });
+    happens('focusin');
+    vi.advanceTimersByTime(FIRST_MOMENT_MS - 1);
+    // Too soon to have been meant for the question.
+    await presses();
+    expect(tab.opened).toEqual([]);
+    vi.advanceTimersByTime(1);
+    await presses();
     expect(tab.opened).toEqual(['/leads?stage=new']);
+    await tab.leave();
+  });
+
+  it('gives a key back that was pressed as the question came, and asks again later', async () => {
+    const tab = await openTab(1);
+    done = keepTab();
+    const box = new FakePlace(false);
+    Object.assign(document, { activeElement: box });
+    await tab.otherTabChooses(2);
+    expect(tab.current().theirs).toEqual({ company: 2 });
+    happens('focusin');
+    await tab.act(() => {
+      window.dispatchEvent(new Event('keydown'));
+      expect(happens('keydown')).toBe(true);
+      // Before the key arrives.
+      expect(box.focused).toBe(1);
+      expect(tab.current().theirs).toBeUndefined();
+    });
+    expect(browser.cookie).toBe(2);
+    await tab.act(() => {
+      vi.advanceTimersByTime(PAUSE_MS);
+    });
+    expect(tab.current().theirs).toEqual({ company: 2 });
+    // Later on the keys are the question's.
+    happens('focusin');
+    vi.advanceTimersByTime(FIRST_MOMENT_MS);
+    await tab.act(() => {
+      happens('keydown');
+    });
+    expect(box.focused).toBe(1);
+    expect(tab.current().theirs).toEqual({ company: 2 });
+    await tab.leave();
+  });
+
+  it('takes no hurried key where nothing had the focus', async () => {
+    const tab = await openTab(1);
+    done = keepTab();
+    await tab.otherTabChooses(2);
+    happens('focusin');
+    expect(happens('keydown')).toBe(false);
+    expect(tab.current().theirs).toEqual({ company: 2 });
+    await tab.leave();
+  });
+
+  it('asks only once it is at the front', async () => {
+    const tab = await openTab(1);
+    done = keepTab();
+    Object.assign(document, { visibilityState: 'hidden' });
+    await tab.otherTabChooses(2);
+    expect(tab.current().theirs).toBeUndefined();
+    Object.assign(document, { visibilityState: 'visible' });
+    await tab.comesToTheFront();
+    expect(tab.current().theirs).toEqual({ company: 2 });
     await tab.leave();
   });
 

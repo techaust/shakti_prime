@@ -9,25 +9,34 @@ import { unsavedParts } from './unsaved';
  *  - what a screen says is unsaved (`useLeaveGuard()`);
  *  - an open dialog or side sheet, whatever was chosen in it so far;
  *  - a field that holds something else than when the person came to it, also where the form no
- *    longer shows it (an earlier step), but not a list's own search and filters;
+ *    longer shows it (an earlier step), but not a search or a filter the page's address holds, as
+ *    the page opens with it again;
  *  - what a screen holds that is in no field, as a live talk is (`keepTab()`).
  */
 export function workInHand(): boolean {
   return (
     [...unsavedParts].some((part) => !part.givenUp) ||
     kept.size > 0 ||
-    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null ||
+    document.querySelector(DIALOG) !== null ||
     [...fields].some(([field, before]) => field instanceof Element && changed(field, before))
   );
 }
 
-/** Where a field holds no work of the page: a list's filters, or a dialog, which counts itself. */
-const NO_WORK = '[type="search"], [role="search"], [role="dialog"], [role="alertdialog"]';
+/** A dialog counts itself while it is open, and nothing of it once it is closed. */
+const DIALOG = '[role="dialog"], [role="alertdialog"]';
+const FILTER = '[type="search"], [role="search"]';
+
+/** Whether the page's address holds the filter. An empty one is nothing lost. */
+function inAddress(value: string): boolean {
+  const text = value.trim();
+  return text === '' || [...new URLSearchParams(window.location.search).values()].includes(text);
+}
 
 function changed(field: Element, before: Held | undefined): boolean {
   // A field that is gone still stands in the dialog it went with.
-  if (!field.matches('input, textarea, select') || field.closest(NO_WORK) !== null) return false;
+  if (!field.matches('input, textarea, select') || field.closest(DIALOG) !== null) return false;
   const [value, checked] = heldBy(field);
+  if (field.closest(FILTER) !== null && inAddress(value)) return false;
   if (before === undefined) return isTicked(field) || value !== '';
   return value !== before[0] || checked !== before[1];
 }
