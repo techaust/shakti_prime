@@ -187,10 +187,11 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
           values (${next()}, ${E}, ${lead}, ${who.account}, ${person}, ${its}, 'callback', ${t(due)},
                   ${done ? 'done' : 'open'}, ${done ? t(due + 10 * MINUTE) : null}, ${by})`;
       };
-      const chat = async (lead: string, who: Customer, since: Date | 'infinity') => {
+      const chat = async (lead: string, who: Customer, since: Date | null) => {
         await tx`insert into whatsapp_threads (id, entity_id, channel_id, account_id, opportunity_id,
-                                               needs_reply, last_inbound_at, created_by)
-          values (${next()}, ${E}, ${id(0xfff0)}, ${who.account}, ${lead}, true, ${since}, ${by})`;
+                                               needs_reply, last_inbound_at, created_at, created_by)
+          values (${next()}, ${E}, ${id(0xfff0)}, ${who.account}, ${lead}, true, ${since},
+                  ${since ?? 'infinity'}, ${by})`;
       };
       const target = async (subject: string, metric: string, period: string, value: number) => {
         const scope = subject === team ? 'team' : 'caller';
@@ -402,7 +403,7 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       await dispatch('ready', -20 * MINUTE, 96_000, true);
 
       const vendor = next();
-      await tx`insert into vendors (id, name, created_by) values (${vendor}, 'Marudhar Cables', ${by})`;
+      await tx`insert into vendors (id, name, created_by) values (${vendor}, 'Sambhar Cables', ${by})`;
       const purchase = async (state: string, made: number, amount: number, expected?: string) => {
         papers += 1;
         const [po, line] = [next(), next()];
@@ -480,12 +481,12 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       await callback(quiet, bhanwar, p.quiet, 4.5 * HOUR, false, quietTeam);
       await quote(quiet, bhanwar, 154_000, 6 * DAY, -2 * DAY);
 
-      // The caller one part of whose Home cannot be read: a chat with a time no clock knows, which
-      // only their own list of chats holds.
+      // The caller one part of whose Home cannot be read: a chat with no message, made at a time no
+      // clock knows. Home alone reads when a chat was made; the Messages page lists it as any other.
       const failing = await customer('Pema Ram', 'Bagru');
       const failings = await lead(failing, p.failing, -6 * DAY, { team: null, calledAt: -5 * DAY });
       await callback(failings, failing, p.failing, 3 * HOUR, false, null);
-      await chat(failings, failing, 'infinity');
+      await chat(failings, failing, null);
     }),
   );
   return at.toISOString();
