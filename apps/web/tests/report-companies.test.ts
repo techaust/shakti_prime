@@ -56,6 +56,7 @@ const {
   readReportBefore,
   readReportPage,
 } = await import('../src/actions/reports');
+const { setTarget, targetsGrid } = await import('../src/actions/targets');
 
 /** The company they manage, the one they have a smaller role in, and one they have none in. */
 const MANAGED = 2;
@@ -85,6 +86,8 @@ const made: Record<'leads' | 'quotes' | 'orders' | 'loans', string[]> = {
   loans: [],
 };
 let team: string;
+/** A caller of the company they manage, one of their team, and one of the other team. */
+let callers: { managed: string; team: string; others: string };
 /** People of one company alone, whose answers are what that company's role shows. */
 let manager: Who;
 let accountant: Who;
@@ -178,11 +181,15 @@ beforeAll(async () => {
     { entityId: LED, teamId: team, worth: WORTH.team, now: 2, earlier: 1 },
     { entityId: LED, teamId: otherTeam, worth: WORTH.others, now: 3, earlier: 2 },
   ];
+  const owners: string[] = [];
   for (const { entityId, teamId, worth, now, earlier } of sellers) {
     const owner = await caller(entityId, teamId);
+    owners.push(owner);
     for (let i = 0; i < now; i += 1) await sale(entityId, owner, teamId, NOW_DAY, worth);
     for (let i = 0; i < earlier; i += 1) await sale(entityId, owner, teamId, EARLIER_DAY, worth);
   }
+  const [managed = '', ofTeam = '', others = ''] = owners;
+  callers = { managed, team: ofTeam, others };
 });
 
 afterAll(async () => {
@@ -321,6 +328,55 @@ describe('a manager of one company who leads a team in another', () => {
       expect(await ask(await managerAndLead(LED), read, LED)).toEqual(REFUSED);
     });
   }
+});
+
+describe('the targets of a manager of one company who leads a team in another (review F5)', () => {
+  const grid = (entityId: number) => targetsGrid({ entityId });
+  /** Whom the grid lists, by who they are. */
+  const listed = async (who: Who, entityId: number): Promise<string[]> => {
+    const answer = await ask(who, grid, entityId);
+    if (!answer.ok) throw new Error(answer.error);
+    return (answer.data as { rows: { id: string }[] }).rows.map((row) => row.id);
+  };
+  const set = (who: Who, subjectId: string, entityId: number) =>
+    ask(
+      who,
+      (e) =>
+        setTarget({
+          entityId: e,
+          scope: 'caller',
+          subjectId,
+          metric: 'calls',
+          period: 'month',
+          startsOn: '2026-01-01',
+          value: 600,
+        }),
+      entityId,
+    );
+
+  it('are of everybody in the company they manage, whichever companies are in view', async () => {
+    const everybody = await listed(manager, MANAGED);
+    expect(everybody).toContain(callers.managed);
+    expect(await listed(await managerAndLead(MANAGED), MANAGED)).toEqual(everybody);
+    expect(await listed(await managerAndLead(), MANAGED)).toEqual(everybody);
+  });
+
+  it('are of their team alone where they lead one', async () => {
+    const theirs = await listed(teamLead, LED);
+    expect(theirs).toContain(callers.team);
+    expect(theirs).not.toContain(callers.others);
+    expect(await listed(await managerAndLead(), LED)).toEqual(theirs);
+    expect(await listed(await managerAndLead(LED), LED)).toEqual(theirs);
+  });
+
+  it('are set for whom their role in that company sets them, and for nobody else', async () => {
+    const both = await managerAndLead();
+    expect(await set(both, callers.managed, MANAGED)).toMatchObject({ ok: true });
+    expect(await set(both, callers.team, LED)).toMatchObject({ ok: true });
+    const refused = await set(teamLead, callers.others, LED);
+    expect(refused.ok).toBe(false);
+    expect(await set(both, callers.others, LED)).toEqual(refused);
+  });
 });
 
 describe('a manager of one company who takes calls in another', () => {

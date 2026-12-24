@@ -51,6 +51,8 @@ export async function StepsReport({
   const subsidy = await getTranslations('subsidy');
   const { rows, gates, kind, entityId } = report;
   const plain = (n: number | null) => (n === null ? t('table.none') : n.toLocaleString('en-IN'));
+  // Less than a day has no number to read, so the table says it as the chart does.
+  const inTable = (n: number | null) => (n === 0 ? t('chart.days', { n, nText: '0' }) : plain(n));
   const stepName = ({ key, title }: { key: string; title: string | null }) =>
     title ?? (isOneOf(DEFAULT_PROJECT_STEPS, key) ? projects(`defaultSteps.${key}`) : wordsOf(key));
   const gateName = ({ gate }: ProjectCycleGateRowDto) => subsidy(`gates.${gate}`);
@@ -70,21 +72,24 @@ export async function StepsReport({
       header: t('table.columns.usual'),
       align: 'end',
       numeric: true,
-      cell: (row) => plain(row.medianDays),
+      cell: (row) => inTable(row.medianDays),
     },
     {
       id: 'usualBefore',
       header: t('table.columns.usualBefore'),
       align: 'end',
       numeric: true,
-      cell: (row) => then?.get(row.key)?.toLocaleString('en-IN') ?? '–',
+      cell: (row) => {
+        const before = then?.get(row.key) ?? null;
+        return before === null ? '–' : inTable(before);
+      },
     },
     {
       id: 'slow',
       header: t('table.columns.slowOnes'),
       align: 'end',
       numeric: true,
-      cell: (row) => plain(row.p90Days),
+      cell: (row) => inTable(row.p90Days),
     },
     {
       id: 'waitingNow',
@@ -193,7 +198,11 @@ async function Approvals({
     waitingAnswer: (g: ProjectCycleGateRowDto) => formatCount(g.waiting),
     notSent: (g: ProjectCycleGateRowDto) => formatCount(g.notSent),
     answerDays: (g: ProjectCycleGateRowDto) =>
-      g.medianDays === null ? t('table.none') : g.medianDays.toLocaleString('en-IN'),
+      g.medianDays === null
+        ? t('table.none')
+        : g.medianDays === 0
+          ? t('chart.days', { n: 0, nText: '0' })
+          : g.medianDays.toLocaleString('en-IN'),
   };
   return (
     <Section title={t('chart.approvalsTitle')}>

@@ -61,6 +61,7 @@ function leads(
         segment: null,
         truncated,
         rows,
+        confirmed: null,
         totals: {
           leads: sum((r) => r.leads),
           qualified: 0,
@@ -232,6 +233,10 @@ describe('the other answers', () => {
       '1 project started, and no step of it is done yet.',
     );
     expect(cycle({ projects: 0 })).toBe('No projects of this kind started in these days.');
+    // Who waits now is told whichever days are chosen.
+    expect(cycle({ projects: 0, rows: [step('Survey', null, 27)] })).toBe(
+      'No projects of this kind started in these days. 27 projects that started on other days wait at a step now.',
+    );
   });
 
   it('the approvals of PM Surya Ghar, which has no steps', () => {

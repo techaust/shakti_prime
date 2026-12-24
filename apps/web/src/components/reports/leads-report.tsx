@@ -10,6 +10,8 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { formatCount, formatRupees } from '../../screens/format';
 import { leadsAnswer, ordersPer100 } from '../../screens/report-answers';
@@ -32,7 +34,8 @@ const STAGES = ['leads', 'qualified', 'quoted', 'won'] as const;
  * four figures beside the days before, how far the leads went, and the same by source, campaign,
  * caller or business line. "Orders" counts orders, as their value does; a lead that ordered twice is
  * one of the "Leads that ordered". A tab whose groups have no orders of their own shows no column
- * for them.
+ * for them. The orders are those of the leads that came in, whenever they were confirmed, so under
+ * the figures stand the orders confirmed in the days, which Home shows.
  */
 export async function LeadsReport({
   report,
@@ -40,12 +43,15 @@ export async function LeadsReport({
   period,
   allRows,
   allRowsHref,
+  confirmedHref,
 }: {
   report: LeadsAndOrdersDto;
   earlier: Promise<ActionResult<LeadsAndOrdersBeforeDto>>;
   period: ReportPeriodChoice;
   allRows: boolean;
   allRowsHref: Route;
+  /** The orders confirmed in the same days, for whoever may open them. */
+  confirmedHref?: Route | undefined;
 }) {
   const t = await getTranslations('reportPages');
   const names = await getTranslations('reports');
@@ -146,6 +152,7 @@ export async function LeadsReport({
                   },
                 ]}
               />
+              <OrdersConfirmed report={report} href={confirmedHref} />
               {totals.leads === 0 ? null : (
                 <BarChart
                   caption={t('chart.leadsTitle')}
@@ -195,5 +202,46 @@ export async function LeadsReport({
         </Section>
       )}
     </>
+  );
+}
+
+/**
+ * Which orders the figures count, and beside them the orders confirmed in the days, by Home's own
+ * count, for whoever Home shows it to (review F3): a reader who lays the two pages side by side
+ * finds both numbers here, each with its name.
+ */
+async function OrdersConfirmed({
+  report: { confirmed, segment },
+  href,
+}: {
+  report: LeadsAndOrdersDto;
+  href: Route | undefined;
+}) {
+  const t = await getTranslations('reportPages.notes');
+  const names = await getTranslations('reports.segments');
+  if (confirmed === null) return <ReportNote>{t('ordersOfLeads')}</ReportNote>;
+  const values = {
+    orders: confirmed.orders,
+    ordersText: formatCount(confirmed.orders),
+    value: formatRupees(confirmed.ordersValue),
+    line: segment === null ? '' : names(segment),
+    b: (words: ReactNode) => <strong>{words}</strong>,
+  };
+  const said = confirmed.orders === 0 ? 'noneConfirmed' : 'confirmed';
+  return (
+    <ReportNote>
+      {t('ordersOfLeads')} {t.rich(segment === null ? said : `${said}Line`, values)}
+      {href === undefined || confirmed.orders === 0 ? null : (
+        <>
+          {' '}
+          <Link
+            href={href}
+            className="text-accent-text font-medium underline-offset-4 hover:underline"
+          >
+            {t('seeConfirmed')}
+          </Link>
+        </>
+      )}
+    </ReportNote>
   );
 }

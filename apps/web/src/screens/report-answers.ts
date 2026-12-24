@@ -146,7 +146,13 @@ export function stepsAnswer(
   stepName: (row: ProjectCycleDto['rows'][number]) => string,
   gateName: (gate: ProjectCycleDto['gates'][number]) => string,
 ): Said[] {
-  if (projects === 0) return [said('noProjects')];
+  const waiting = rows.reduce((n, row) => n + row.waitingNow, 0);
+  if (projects === 0) {
+    return [
+      said('noProjects'),
+      ...(waiting === 0 ? [] : [said('waitFromBefore', { ...counted('projects', waiting) })]),
+    ];
+  }
   if (kind === 'surya_ghar') {
     const answered = gates.filter((gate) => gate.medianDays !== null);
     const [slowest, another] = most(answered, (gate) => gate.medianDays ?? 0);
@@ -206,13 +212,17 @@ function standing<T extends { oldestDays: number | null }>(
 const LOAN_ENDS: readonly CustomerLoanState[] = ['disbursed', 'rejected'];
 const SUBSIDY_ENDS: readonly SubsidyStage[] = ['completed', 'cancelled'];
 
+/** Whether a loan or an application there waits for nobody any more. */
+export const loanEnded = (state: CustomerLoanState) => LOAN_ENDS.includes(state);
+export const subsidyEnded = (stage: SubsidyStage) => SUBSIDY_ENDS.includes(stage);
+
 export const loansStanding = (
   rows: readonly { state: CustomerLoanState; loans: number; oldestDays: number | null }[],
 ) =>
   standing(
     rows,
     (row) => row.loans,
-    (row) => LOAN_ENDS.includes(row.state),
+    (row) => loanEnded(row.state),
   );
 
 export const subsidiesStanding = (
@@ -221,7 +231,7 @@ export const subsidiesStanding = (
   standing(
     rows,
     (row) => row.applications,
-    (row) => SUBSIDY_ENDS.includes(row.stage),
+    (row) => subsidyEnded(row.stage),
   );
 
 export function standingAnswer(of: 'loans' | 'applications', now: Standing): Said[] {

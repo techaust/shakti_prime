@@ -38,13 +38,17 @@ export interface ReportAsked {
   asked: PeriodAsked;
   /** The days the choice names; undefined while the dates cannot be used. */
   days: { from: string; to: string } | undefined;
+  /** When the page was opened: the one clock of its header, its figures and the days before. */
+  now: Date;
 }
 
-/** The days a choice names today; undefined for dates the report cannot take. */
-export function daysOf(asked: PeriodAsked): { from: string; to: string } | undefined {
+/** The days a choice names; undefined for dates the report cannot take. */
+export function daysOf(asked: PeriodAsked, now: Date): { from: string; to: string } | undefined {
   if (periodProblem(asked, REPORT_PERIOD_DAYS_MAX) !== undefined) return undefined;
   const { period, from, to } = asked;
-  return chosenPeriod(period, period === 'dates' ? { from, to } : {}, new Date());
+  const days = chosenPeriod(period, period === 'dates' ? { from, to } : {}, now);
+  // The two dates alone: the query's own bounds are nobody's address.
+  return { from: days.from, to: days.to };
 }
 
 /** Reads the company and the period of an address, for a report the person may open. */
@@ -61,12 +65,14 @@ export function readAsked(
   const names = companyNames(access);
   const nameOf = (id: number) => names[id] ?? String(id);
   const asked = periodAsked(query);
+  const now = new Date();
   return {
     entityId,
     companies: principal.entityIds.map((id) => ({ value: String(id), label: nameOf(id) })),
     company: nameOf(entityId),
     asked,
-    days: daysOf(asked),
+    days: daysOf(asked, now),
+    now,
   };
 }
 
@@ -79,14 +85,20 @@ export async function companySelect({
   return [{ param: 'company', label: t('company'), options: companies, first: true }];
 }
 
+/** What Choose dates begins with while the dates of the address cannot be used. */
+const thisMonth = (now: Date) => {
+  const { from, to } = chosenPeriod('this_month', {}, now);
+  return { from, to };
+};
+
 /** The four choices of period with their words, and what is wrong with the dates asked for. */
 export async function periodChoices({
   asked,
   days,
-}: Pick<ReportAsked, 'asked' | 'days'>): Promise<ReportPeriodChoices> {
+  now,
+}: Pick<ReportAsked, 'asked' | 'days' | 'now'>): Promise<ReportPeriodChoices> {
   const t = await getTranslations('reportPages.choices');
   const problem = periodProblem(asked, REPORT_PERIOD_DAYS_MAX);
-  const today = chosenPeriod('this_month', {}, new Date());
   return {
     legend: t('period'),
     options: REPORT_PERIODS.map((value) => ({ value, label: t(`periods.${value}`) })),
@@ -94,7 +106,7 @@ export async function periodChoices({
     toLabel: t('to'),
     helper: t('datesHelper'),
     notADate: t('dateMissing'),
-    days: days ?? { from: today.from, to: today.to },
+    days: days ?? thisMonth(now),
     daysText:
       days === undefined
         ? t('periods.dates')
@@ -186,16 +198,18 @@ export async function ReportPage({
       {...(more === undefined ? {} : { more })}
       {...(tabs === undefined ? {} : { tabs })}
     >
-      <ReportChoices
-        {...choices}
-        words={{
-          label: t('choices.label'),
-          close: t('choices.close'),
-          done: t('choices.done'),
-          failed: t('choices.failed'),
-          offline: t('choices.offline'),
-        }}
-      />
+      {choices.period === undefined && choices.selects.length === 0 ? null : (
+        <ReportChoices
+          {...choices}
+          words={{
+            label: t('choices.label'),
+            close: t('choices.close'),
+            done: t('choices.done'),
+            failed: t('choices.failed'),
+            offline: t('choices.offline'),
+          }}
+        />
+      )}
       {usable ? (
         // By what is chosen: other choices show that they are being read, never the old figures.
         <Suspense key={JSON.stringify(choices.chosen)} fallback={<ReportSkeleton />}>

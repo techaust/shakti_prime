@@ -15244,6 +15244,17 @@
       "reversed": "Reversed"
     },
     "empty": "Nothing matches these filters.",
+    "emptyOf": {
+      "stock_on_hand": "No stock is recorded here yet.",
+      "ageing": "No stock is recorded here yet.",
+      "backorders": "No order waits for stock.",
+      "movements": "No stock moved in these days.",
+      "vendors": "No purchase orders in these days.",
+      "overdue": "No purchase order is overdue.",
+      "reorder_alerts": "No item is at its reorder level.",
+      "awaiting_approval": "No purchase order waits for approval.",
+      "received_today": "No goods were received today."
+    },
     "firstPage": "First page",
     "nextPage": "Next page",
     "pages": "Pages of the report",
@@ -15552,6 +15563,7 @@
       "noStepDone": "{projects, plural, one {{projectsText} project started, and no step of it is done yet.} other {{projectsText} projects started, and no step is done yet.}}",
       "slowestStep": "Projects wait longest for <b>{name}</b>: usually {usual, plural, =0 {less than a day} one {{usualText} day} other {{usualText} days}}, and {slowText} for the slow ones.",
       "slowestApproval": "<b>{name}</b> takes the longest to be answered: usually {usual, plural, =0 {less than a day} one {{usualText} day} other {{usualText} days}}.",
+      "waitFromBefore": "{projects, plural, one {{projectsText} project that started on another day waits at a step now.} other {{projectsText} projects that started on other days wait at a step now.}}",
       "nobodyWaits": "No project waits there now.",
       "waitThere": "{projects, plural, one {{projectsText} project waits there now.} other {{projectsText} projects wait there now.}}",
       "noLoans": "No loans were applied for in these days.",
@@ -15572,8 +15584,8 @@
     },
     "figures": {
       "leads": "Leads",
-      "orders": "Orders",
-      "ordersValue": "Value of orders",
+      "orders": "Orders from these leads",
+      "ordersValue": "Value of orders from these leads",
       "per100Leads": "Orders from 100 leads",
       "noLeads": "No leads yet",
       "quotes": "Quotes sent",
@@ -15638,10 +15650,10 @@
         "qualified": "Qualified",
         "quoted": "Quoted",
         "won": "Leads that ordered",
-        "orders": "Orders",
+        "orders": "Orders from these leads",
         "lost": "Lost",
         "per100Leads": "Orders from 100 leads",
-        "ordersValue": "Value of orders",
+        "ordersValue": "Value of orders from these leads",
         "quotes": "Quotes sent",
         "accepted": "Accepted",
         "per100Quotes": "Orders from 100 quotes",
@@ -15674,8 +15686,14 @@
       "firstOnly": "The first {count} are shown."
     },
     "notes": {
+      "ordersOfLeads": "These are the orders of the leads that came in during these days, whenever the order was confirmed.",
+      "confirmed": "<b>{orders, plural, one {{ordersText} order} other {{ordersText} orders}} worth {value}</b> {orders, plural, one {was} other {were}} confirmed in these days, as Home counts them.",
+      "confirmedLine": "For {line}, <b>{orders, plural, one {{ordersText} order} other {{ordersText} orders}} worth {value}</b> {orders, plural, one {was} other {were}} confirmed in these days, as Home counts them.",
+      "noneConfirmed": "No order was confirmed in these days, as Home counts them.",
+      "noneConfirmedLine": "For {line}, no order was confirmed in these days, as Home counts them.",
+      "seeConfirmed": "See the orders confirmed in these days",
       "noSpend": "Spending on adverts is not kept here, so this shows where leads and orders came from, not what they cost.",
-      "leadsThatOrdered": "A lead with two orders counts once under Leads that ordered and twice under Orders.",
+      "leadsThatOrdered": "A lead with two orders counts once under Leads that ordered and twice under Orders from these leads.",
       "approvals": "These projects follow stages and approvals in place of steps, so no steps are listed."
     },
     "jobs": {
@@ -15712,7 +15730,9 @@
       "engineers": "A job counts in full under each engineer who visited it, so these may add up to more than the company's total.",
       "nameHidden": "Name not shown",
       "open": "Open this job",
-      "overOf": "<b>{over} over</b> its budget of {budget}"
+      "overOf": "<b>{over} over</b> its budget of {budget}",
+      "count": "{n, plural, one {{shown} job} other {{shown} jobs}}",
+      "marginOf": "margin {margin}"
     },
     "more": {
       "label": "More for this report",

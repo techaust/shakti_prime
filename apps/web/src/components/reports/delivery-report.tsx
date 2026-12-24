@@ -34,15 +34,17 @@ export async function DeliveryReport({
   const names = await getTranslations('reports');
   const { totals } = report;
   const plain = (n: number | null) => (n === null ? '–' : n.toLocaleString('en-IN'));
+  // Less than a day has no number to read, so the table says it as the figures and the chart do.
+  const inTable = (n: number | null) => (n === 0 ? inDays(n) : plain(n));
   const inDays = (n: number | null) =>
     n === null ? t('figures.noneYet') : t('figures.days', { n, nText: plain(n) });
   const FIGURES = {
     confirmed: (r: FulfilmentFiguresDto) => formatCount(r.orders),
     delivered: (r: FulfilmentFiguresDto) => formatCount(r.delivered),
-    usual: (r: FulfilmentFiguresDto) => plain(r.medianDays),
-    slow: (r: FulfilmentFiguresDto) => plain(r.p90Days),
+    usual: (r: FulfilmentFiguresDto) => inTable(r.medianDays),
+    slow: (r: FulfilmentFiguresDto) => inTable(r.p90Days),
     open: (r: FulfilmentFiguresDto) => formatCount(r.open),
-    oldestOpen: (r: FulfilmentFiguresDto) => plain(r.oldestOpenDays),
+    oldestOpen: (r: FulfilmentFiguresDto) => inTable(r.oldestOpenDays),
   };
   const lineOf = (row: FulfilmentRowDto) => names(`segments.${row.segment}`);
   const columns: PlainTableColumn<FulfilmentRowDto>[] = [

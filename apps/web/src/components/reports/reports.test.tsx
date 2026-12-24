@@ -3,6 +3,7 @@ import type {
   JobCostsAgainstBudgetDto,
   LeadsAndOrdersBeforeDto,
   LeadsAndOrdersDto,
+  ProjectCycleDto,
   QuoteToOrderDto,
 } from '@shakti/contracts';
 import type { Route } from 'next';
@@ -28,17 +29,24 @@ const { QuotesReport } = await import('./quotes-report');
 const { JobsReport } = await import('./jobs-report');
 const { CountedJobTabs } = await import('./job-tabs');
 const { ReportOf } = await import('./report-parts');
+const { StepsReport } = await import('./steps-report');
+const { DeliveryReport } = await import('./delivery-report');
+const { LoansReport, SubsidiesReport } = await import('./standing-report');
 
-/** The page's words once everything in it has come, with a gap between one part and the next. */
-async function text(page: ReactElement): Promise<string> {
+/** The page as the browser gets it, once everything in it has come. */
+async function sent(page: ReactElement): Promise<string> {
   const stream = await renderToReadableStream(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       {page}
     </NextIntlClientProvider>,
   );
   await stream.allReady;
-  const html = await new Response(stream).text();
-  return html
+  return new Response(stream).text();
+}
+
+/** The page's words, with a gap between one part and the next. */
+async function text(page: ReactElement): Promise<string> {
+  return (await sent(page))
     .replaceAll(/<script.*?<\/script>/gs, ' ')
     .replaceAll(/<[^>]+>/g, ' ')
     .replaceAll(/&#x27;/g, "'")
@@ -67,6 +75,7 @@ const leads = (over: Partial<LeadsAndOrdersDto> = {}): LeadsAndOrdersDto => ({
     { key: 'b', name: 'Walk-in', ...totals, leads: 38, orders: 8 },
   ],
   totals,
+  confirmed: null,
   ...over,
 });
 const before = (over: Partial<typeof totals> = {}): ActionResult<LeadsAndOrdersBeforeDto> => ({
@@ -94,8 +103,8 @@ describe('where leads and orders come from', () => {
       before({ leads: 262, orders: 27, ordersValue: '2390000.00' }),
     );
     expect(page).toContain('Leads 290 28 more than by this day last month');
-    expect(page).toContain('Orders 27 The same');
-    expect(page).toContain('Value of orders ₹21,40,000.00 ₹2,50,000.00 less');
+    expect(page).toContain('Orders from these leads 27 The same');
+    expect(page).toContain('Value of orders from these leads ₹21,40,000.00 ₹2,50,000.00 less');
     expect(page).toContain('Set beside 01-11-2026 to 23-11-2026.');
     expect(page).toContain('Those leads have had longer to become orders.');
     expect(page).toContain('262 before');
@@ -127,6 +136,39 @@ describe('where leads and orders come from', () => {
     expect((await leadsPage(leads())).split('The same, in figures')[1]).toContain(
       'Value of orders',
     );
+  });
+
+  it('sets the orders confirmed in the days beside those of the leads, as Home counts them (F3)', async () => {
+    const page = (report: LeadsAndOrdersDto, href?: Route) => (
+      <LeadsReport
+        report={report}
+        earlier={Promise.resolve(before())}
+        period="this_month"
+        allRows={false}
+        allRowsHref={HREF}
+        confirmedHref={href}
+      />
+    );
+    const confirmed = { orders: 105, ordersValue: '9876543.00' };
+    const href = '/reports/fulfilment?company=1' as Route;
+    const said = await text(page(leads({ confirmed }), href));
+    expect(said).toContain(
+      'These are the orders of the leads that came in during these days, whenever the order was confirmed. 105 orders worth ₹98,76,543.00 were confirmed in these days, as Home counts them. See the orders confirmed in these days',
+    );
+    expect(await sent(page(leads({ confirmed }), href))).toContain(`href="${href}"`);
+    // Whoever may not open them reads the count without the way there.
+    expect(await text(page(leads({ confirmed })))).not.toContain('See the orders');
+    expect(await text(page(leads({ confirmed, segment: 'farmer_pumps' }), href))).toContain(
+      'For Farmer pumps, 105 orders worth ₹98,76,543.00 were confirmed in these days',
+    );
+    const none = { orders: 0, ordersValue: '0.00' };
+    expect(await text(page(leads({ confirmed: none }), href))).toContain(
+      'No order was confirmed in these days, as Home counts them. ',
+    );
+    // A team lead is told of no company's count, only which orders these are.
+    const lead = await text(page(leads(), href));
+    expect(lead).toContain('These are the orders of the leads that came in during these days');
+    expect(lead).not.toMatch(/as Home counts them|See the orders/);
   });
 
   it('says there are no leads yet in place of a rate, and draws no empty table', async () => {
@@ -257,6 +299,50 @@ describe('job costs against budget', () => {
     expect(page).toMatch(/Sikar order SO-Sikar ₹3,10,000\.00 ₹3,38,000\.00 No full budget/);
   });
 
+  it('added up by business line opens each line to all its figures where the table does not fit (F11)', async () => {
+    const group = {
+      key: 'farmer_pumps',
+      name: null,
+      jobs: 12,
+      costs: {
+        material: '338000.00',
+        labour: '46000.00',
+        expense: '0.00',
+        warranty: '0.00',
+        other: '0.00',
+      },
+      totalCost: '384000.00',
+      budget: '400000.00',
+      variance: '-62000.00',
+      revenue: '495000.00',
+      margin: '111000.00',
+      marginShareBp: 2242,
+      noRevenueJobs: 0,
+      budgetIncompleteJobs: 0,
+    };
+    const report = {
+      answer: { groupBy: 'segment', truncated: false, groups: [group], totals: group },
+      budget: null,
+    } as unknown as JobCostsAgainstBudgetDto;
+    const page = await sent(
+      <JobsReport
+        report={report}
+        onlyOver={false}
+        allRows={false}
+        allRowsHref={HREF}
+        allJobsHref={HREF}
+      />,
+    );
+    const rows = [...page.matchAll(/<details.*?<\/details>/gs)].map(([row]) =>
+      row.replaceAll(/<[^>]+>/g, ' ').replaceAll(/\s+/g, ' '),
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatch(/Farmer pumps .*12 jobs .*margin .*22\.42%/);
+    for (const figure of ['Other costs', '₹46,000.00', 'Invoiced', '₹4,95,000.00', 'Margin']) {
+      expect(rows[0]).toContain(figure);
+    }
+  });
+
   it('says of how many jobs a count is, once the report stopped at its limit', async () => {
     expect(await jobsPage(jobs(true), true)).toContain('Of the first 3 jobs, 1 used more');
     const tabs = (truncated: boolean) =>
@@ -280,6 +366,139 @@ describe('job costs against budget', () => {
       />,
     );
     expect(page.trim()).toBe('Over budget All jobs By business line By engineer');
+  });
+});
+
+describe('days', () => {
+  const step = (
+    position: number,
+    key: string,
+    medianDays: number | null,
+    waitingNow = 0,
+  ): ProjectCycleDto['rows'][number] => ({
+    key,
+    title: key,
+    position,
+    done: 1,
+    skipped: 0,
+    open: 0,
+    medianDays,
+    p90Days: medianDays,
+    waitingNow,
+  });
+  const steps = (over: Partial<ProjectCycleDto>) =>
+    text(
+      <StepsReport
+        report={{
+          report: 'project_cycle',
+          entityId: 1,
+          from: '2026-12-01',
+          to: '2026-12-24',
+          kind: 'farmer_pumps',
+          projects: 3,
+          rows: [step(1, 'Survey', 0), step(2, 'Load sanction', 14, 2)],
+          gates: [],
+          truncated: false,
+          ...over,
+        }}
+        earlier={Promise.resolve({
+          ok: true,
+          data: {
+            report: 'project_cycle',
+            from: '2026-11-01',
+            to: '2026-11-24',
+            projects: 1,
+            steps: [
+              { key: 'Survey', medianDays: 0 },
+              { key: 'Load sanction', medianDays: 9 },
+            ],
+          },
+        })}
+        period="this_month"
+      />,
+    );
+
+  it('are under one in the words of the chart, never nought, in the table too', async () => {
+    const page = await steps({});
+    expect(page).toContain('1. Survey Under a day Under a day Under a day None');
+    expect(page).toContain('2. Load sanction 14 9 14 2 projects');
+    const figures = {
+      orders: 4,
+      delivered: 4,
+      open: 1,
+      medianDays: 0,
+      p90Days: 2,
+      oldestOpenDays: 0,
+    };
+    const delivery = await text(
+      <DeliveryReport
+        report={{
+          report: 'fulfilment',
+          entityId: 1,
+          from: '2026-12-01',
+          to: '2026-12-24',
+          rows: [{ segment: 'farmer_pumps', ...figures }],
+          totals: figures,
+          truncated: false,
+        }}
+        earlier={Promise.resolve({ ok: false, error: 'internal' })}
+        period="this_month"
+      />,
+    );
+    expect(delivery).toContain('Farmer pumps 4 4 Under a day 2 1 Under a day');
+  });
+
+  it('say where projects wait though none started in the days chosen (F4)', async () => {
+    const page = await steps({
+      projects: 0,
+      rows: [step(1, 'Survey', null, 27), step(2, 'Installation', null, 1)],
+    });
+    expect(page).toContain(
+      'No projects of this kind started in these days. 28 projects that started on other days wait at a step now.',
+    );
+    expect(page).toContain('1. Survey None yet – None yet 27 projects');
+  });
+});
+
+describe('how long the oldest has waited', () => {
+  it('is said where somebody waits, and not where it is over (F7)', async () => {
+    const loans = await text(
+      <LoansReport
+        report={{
+          report: 'loan_status',
+          entityId: 1,
+          from: '2026-12-01',
+          to: '2026-12-24',
+          rows: [
+            { state: 'applied', loans: 3, oldestDays: 12 },
+            { state: 'disbursed', loans: 2, oldestDays: 337 },
+            { state: 'rejected', loans: 1, oldestDays: 40 },
+          ],
+          truncated: false,
+        }}
+      />,
+    );
+    expect(loans).toContain('Applied 3 12 days');
+    expect(loans).toContain('Paid out 2 –');
+    expect(loans).not.toMatch(/337|40 days/);
+    const applications = await text(
+      <SubsidiesReport
+        report={{
+          report: 'subsidy_status',
+          entityId: 1,
+          from: '2026-12-01',
+          to: '2026-12-24',
+          rows: [
+            { stage: 'inspection', applications: 3, oldestDays: 12 },
+            { stage: 'completed', applications: 2, oldestDays: 337 },
+            { stage: 'cancelled', applications: 1, oldestDays: 40 },
+          ],
+          truncated: false,
+        }}
+      />,
+    );
+    expect(applications).toContain('3 12 days');
+    expect(applications).not.toMatch(/337|40 days/);
   });
 });
 

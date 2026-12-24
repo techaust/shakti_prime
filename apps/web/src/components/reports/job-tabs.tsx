@@ -1,11 +1,11 @@
 import type { JobCostsAgainstBudgetDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import type { ActionResult } from '../../actions/result';
 import { formatCount } from '../../screens/format';
 import { JOB_COST_VARIANCE_PATH } from '../../screens/margins';
 import { reportAddress, type Chosen } from '../../screens/report-choices';
+import { ViewLink } from './view-link';
 
 /** The tabs, each with its `view` in the address; the page opens on the jobs over budget. */
 const TABS = [
@@ -34,6 +34,7 @@ export async function JobTabs({
   counts?: Counts;
 }) {
   const t = await getTranslations('reportPages.tabs');
+  const choices = await getTranslations('reportPages.choices');
   const countOf = (name: (typeof TABS)[number]['name']) =>
     counts === undefined || (name !== 'over' && name !== 'job')
       ? {}
@@ -45,17 +46,17 @@ export async function JobTabs({
     <PageTabs label={t('label')}>
       {TABS.map(({ name, view }) => (
         <PageTab key={name} current={view === tab} {...countOf(name)} asChild>
-          <Link
+          <ViewLink
             href={reportAddress(JOB_COST_VARIANCE_PATH, {
               ...chosen,
               view,
               // A business line narrows the lists of jobs alone.
               ...(view === 'segment' || view === 'engineer' ? { segment: '' } : {}),
             })}
-            scroll={false}
+            offline={choices('offline')}
           >
             {t(name)}
-          </Link>
+          </ViewLink>
         </PageTab>
       ))}
     </PageTabs>

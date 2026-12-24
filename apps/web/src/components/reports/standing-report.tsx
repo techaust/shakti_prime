@@ -6,9 +6,11 @@ import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import { formatCount } from '../../screens/format';
 import {
+  loanEnded,
   loansStanding,
   standingAnswer,
   subsidiesStanding,
+  subsidyEnded,
   type Standing,
 } from '../../screens/report-answers';
 import { ReportAnswer } from './report-parts';
@@ -17,6 +19,7 @@ interface Place {
   id: string;
   name: string;
   number: number;
+  /** Null too where it is an end, since nobody waits there. */
   oldestDays: number | null;
 }
 
@@ -31,7 +34,7 @@ export async function LoansReport({ report }: { report: LoanStatusDto }) {
         id: row.state,
         name: states(row.state),
         number: row.loans,
-        oldestDays: row.oldestDays,
+        oldestDays: loanEnded(row.state) ? null : row.oldestDays,
       }))}
     />
   );
@@ -48,7 +51,7 @@ export async function SubsidiesReport({ report }: { report: SubsidyStatusDto }) 
         id: row.stage,
         name: stages(row.stage),
         number: row.applications,
-        oldestDays: row.oldestDays,
+        oldestDays: subsidyEnded(row.stage) ? null : row.oldestDays,
       }))}
     />
   );

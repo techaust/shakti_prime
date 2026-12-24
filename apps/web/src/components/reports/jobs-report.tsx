@@ -7,7 +7,7 @@ import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { isOneOf } from '../../screens/customers';
 import { formatCount, formatRupees } from '../../screens/format';
 import { otherCosts, usedOfHundred } from '../../screens/job-budget';
@@ -164,56 +164,47 @@ export async function JobsReport({
                     rowKey={(job) => job.orderId}
                   />
                 </div>
-                <ul className="divide-border border-border divide-y border-y @3xl:hidden">
-                  {drawn.map((job) => (
-                    <li key={job.orderId} className="py-1">
-                      <Fold
-                        title={
-                          <span className="flex flex-col">
-                            <span className="font-semibold">{nameOf(job)}</span>
-                            <span className="text-text-muted text-body-dense font-normal">
-                              {orderOf(job)}
-                            </span>
-                            <span className="text-body-dense font-normal">
-                              {isOver.has(job.orderId)
-                                ? t.rich('jobs.overOf', {
-                                    over: formatRupees(job.rollup.variance ?? '0.00'),
-                                    budget: formatRupees(job.rollup.budget ?? '0.00'),
-                                    b: (words) => <strong>{words}</strong>,
-                                  })
-                                : overBy(job)}
-                            </span>
-                          </span>
-                        }
-                      >
-                        <Facts
-                          items={[
-                            ...(job.projectNo === null
-                              ? []
-                              : [
-                                  {
-                                    id: 'project',
-                                    label: t('jobs.columns.project'),
-                                    value: job.projectNo,
-                                  },
-                                ]),
-                            ...figures.map(([id, cell]) => ({
-                              id,
-                              label: t(`jobs.columns.${id}`),
-                              value: cell(job),
-                            })),
-                          ]}
-                        />
+                <div className="@3xl:hidden">
+                  <OpenRows
+                    label={t(onlyOver ? 'jobs.overTitle' : 'jobs.allTitle')}
+                    rows={drawn.map((job) => ({
+                      id: job.orderId,
+                      name: nameOf(job),
+                      under: orderOf(job),
+                      line: isOver.has(job.orderId)
+                        ? t.rich('jobs.overOf', {
+                            over: formatRupees(job.rollup.variance ?? '0.00'),
+                            budget: formatRupees(job.rollup.budget ?? '0.00'),
+                            b: (words) => <strong>{words}</strong>,
+                          })
+                        : overBy(job),
+                      facts: [
+                        ...(job.projectNo === null
+                          ? []
+                          : [
+                              {
+                                id: 'project',
+                                label: t('jobs.columns.project'),
+                                value: job.projectNo,
+                              },
+                            ]),
+                        ...figures.map(([id, cell]) => ({
+                          id,
+                          label: t(`jobs.columns.${id}`),
+                          value: cell(job),
+                        })),
+                      ],
+                      foot: (
                         <Link
                           href={href(job)}
                           className={`${LINK} min-h-control-phone inline-flex items-center`}
                         >
                           {t('jobs.open')}
                         </Link>
-                      </Fold>
-                    </li>
-                  ))}
-                </ul>
+                      ),
+                    }))}
+                  />
+                </div>
               </div>
               <RestOfRows count={rows.length} all={allRows} href={allRowsHref} />
             </>
@@ -239,6 +230,43 @@ export async function JobsReport({
         </Section>
       )}
     </>
+  );
+}
+
+/** What a table of money shows where its columns do not fit: a name and a line, which open to it all. */
+function OpenRows({
+  label,
+  rows,
+}: {
+  label: string;
+  rows: readonly {
+    id: string;
+    name: ReactNode;
+    under: ReactNode;
+    line: ReactNode;
+    facts: ComponentProps<typeof Facts>['items'];
+    foot?: ReactNode;
+  }[];
+}) {
+  return (
+    <ul aria-label={label} className="divide-border border-border divide-y border-y">
+      {rows.map(({ id, name, under, line, facts, foot }) => (
+        <li key={id} className="py-1">
+          <Fold
+            title={
+              <span className="flex flex-col">
+                <span className="font-semibold">{name}</span>
+                <span className="text-text-muted text-body-dense font-normal">{under}</span>
+                <span className="text-body-dense font-normal">{line}</span>
+              </span>
+            }
+          >
+            <Facts items={facts} />
+            {foot}
+          </Fold>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -283,30 +311,56 @@ async function GroupsReport({ report: { answer } }: { report: JobCostsAgainstBud
     <>
       <ReportAnswer answer={jobGroupsAnswer(answer)} />
       <Section title={title}>
-        <PlainTable
-          caption={title}
-          rows={answer.groups}
-          rowKey={(group) => group.key}
-          columns={[
-            {
-              id: 'group',
-              header: t(byEngineer ? 'jobs.columns.engineer' : 'jobs.columns.segment'),
-              primary: true,
-              cell: (group) => <span className="font-semibold">{nameOf(group)}</span>,
-            },
-            ...GROUP_COLUMNS.map((id) => ({
-              id,
-              header: t(`jobs.columns.${id}`),
-              align: 'end' as const,
-              numeric: true,
-              cell: (group: JobCostGroupDto) => FIGURES[id](group),
-            })),
-          ]}
-          foot={{
-            label: t('jobs.totals'),
-            values: Object.fromEntries(GROUP_COLUMNS.map((id) => [id, FIGURES[id](answer.totals)])),
-          }}
-        />
+        {/* Eight columns of money need more width than six; under it each line is a row that opens. */}
+        <div className="@container">
+          <div className="@max-4xl:hidden">
+            <PlainTable
+              caption={title}
+              rows={answer.groups}
+              rowKey={(group) => group.key}
+              columns={[
+                {
+                  id: 'group',
+                  header: t(byEngineer ? 'jobs.columns.engineer' : 'jobs.columns.segment'),
+                  primary: true,
+                  cell: (group) => <span className="font-semibold">{nameOf(group)}</span>,
+                },
+                ...GROUP_COLUMNS.map((id) => ({
+                  id,
+                  header: t(`jobs.columns.${id}`),
+                  align: 'end' as const,
+                  numeric: true,
+                  cell: (group: JobCostGroupDto) => FIGURES[id](group),
+                })),
+              ]}
+              foot={{
+                label: t('jobs.totals'),
+                values: Object.fromEntries(
+                  GROUP_COLUMNS.map((id) => [id, FIGURES[id](answer.totals)]),
+                ),
+              }}
+            />
+          </div>
+          <div className="@4xl:hidden">
+            <OpenRows
+              label={title}
+              rows={[
+                ...answer.groups.map((group) => ({ id: group.key, name: nameOf(group), group })),
+                { id: 'every', name: t('jobs.totals'), group: answer.totals },
+              ].map(({ id, name, group }) => ({
+                id,
+                name,
+                under: t('jobs.count', { n: group.jobs, shown: formatCount(group.jobs) }),
+                line: t('jobs.marginOf', { margin: FIGURES.margin(group) }),
+                facts: GROUP_COLUMNS.map((column) => ({
+                  id: column,
+                  label: t(`jobs.columns.${column}`),
+                  value: FIGURES[column](group),
+                })),
+              }))}
+            />
+          </div>
+        </div>
         {byEngineer ? <ReportNote>{t('jobs.engineers')}</ReportNote> : null}
         <ReportNote>{t('jobs.revenue')}</ReportNote>
       </Section>

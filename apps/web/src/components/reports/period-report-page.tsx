@@ -7,9 +7,9 @@ import type {
   ReportPeriodChoice,
   Segment,
 } from '@shakti/contracts';
+import { istCalendarDate } from '@shakti/domain';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import {
   readLeadsAndOrders,
@@ -25,7 +25,7 @@ import {
   QUOTE_ORDER_GROUPS,
 } from '../../screens/contract-values';
 import { one, oneOf, reportAddress, type Chosen, type Query } from '../../screens/report-choices';
-import { reportPath } from '../../screens/report-library';
+import { opensReport, reportPath } from '../../screens/report-library';
 import { REPORT_SEGMENTS, type PeriodReportKey } from '../../screens/reports';
 import { DeliveryReport } from './delivery-report';
 import { DownloadReport, OrdersByCampaignDownload } from './download-report';
@@ -44,6 +44,7 @@ import {
 import { ReportOf } from './report-parts';
 import { LoansReport, SubsidiesReport } from './standing-report';
 import { StepsReport } from './steps-report';
+import { ViewLink } from './view-link';
 
 /** A report of the library with a page of its own here; ad ROI is a tab of the first. */
 export type PageReport = Exclude<PeriodReportKey, 'ad_roi'>;
@@ -188,12 +189,12 @@ export async function PeriodReportPage({
               <PageTabs label={t('tabs.label')}>
                 {groups.map((group, i) => (
                   <PageTab key={group} current={group === own.group} asChild>
-                    <Link
+                    <ViewLink
                       href={reportAddress(path, { ...chosen, group: i === 0 ? '' : group })}
-                      scroll={false}
+                      offline={t('choices.offline')}
                     >
                       {t(`tabs.${group}`)}
-                    </Link>
+                    </ViewLink>
                   </PageTab>
                 ))}
               </PageTabs>
@@ -208,6 +209,11 @@ export async function PeriodReportPage({
         asked={asked}
         allRows={allRows}
         allRowsHref={reportAddress(path, { ...chosen, rows: 'all' })}
+        confirmedHref={
+          opensReport(screen.principal.permissions, 'fulfilment')
+            ? reportAddress(reportPath('fulfilment'), chosenOf(asked))
+            : undefined
+        }
       />
     </ReportPage>
   );
@@ -217,20 +223,25 @@ export async function PeriodReportPage({
 async function Figures({
   report,
   own: { group, segment, kind },
-  asked: { entityId, asked },
+  asked: { entityId, asked, now },
   allRows,
   allRowsHref,
+  confirmedHref,
 }: {
   report: PageReport;
   own: Own;
   asked: ReportAsked;
   allRows: boolean;
   allRowsHref: ReturnType<typeof reportAddress>;
+  /** Time to deliver orders for the same days, which lists the orders confirmed in them. */
+  confirmedHref: ReturnType<typeof reportAddress> | undefined;
 }): Promise<ReactNode> {
   const { period } = asked;
   const input = {
     entityId,
     period,
+    // The day the header names, though midnight passes before the last figure is read.
+    today: istCalendarDate(now),
     filters: {
       ...(period === 'dates' ? { from: asked.from, to: asked.to } : {}),
       ...(group === undefined ? {} : { groupBy: group }),
@@ -250,6 +261,7 @@ async function Figures({
             period={period}
             allRows={allRows}
             allRowsHref={allRowsHref}
+            confirmedHref={confirmedHref}
           />
         )}
       </ReportOf>

@@ -1,10 +1,11 @@
+import { hasGrant } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { targetsGrid } from '../../../actions/targets';
 import { ReportOf } from '../../../components/reports/report-parts';
+import { ViewLink } from '../../../components/reports/view-link';
 import { Page } from '../../../components/shell/page';
 import { ChangedLately } from '../../../components/targets/changed-lately';
 import { NobodyHere } from '../../../components/targets/nobody-here';
@@ -31,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * team's; the General Manager and an Executive the company's.
  */
 export default async function TargetsPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const { principal, access, activeEntityId, can } = await screenAccess(navRequires('targets'));
+  const { principal, access, activeEntityId } = await screenAccess(navRequires('targets'));
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
@@ -39,6 +40,8 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
   if (entityId === undefined) notFound();
   const t = await getTranslations('targets');
   const names = companyNames(access);
+  // What the person holds in this company, which is what its grid is read with.
+  const here = access.entities.find((e) => e.entityId === entityId)?.grants ?? [];
   const { period, which } = targetsAsked(query);
   const several = principal.entityIds.length > 1;
   const chosen: TargetsChosen = { company: several ? String(entityId) : '', period, which };
@@ -49,9 +52,12 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
     <PageTabs label={t('lengths.label')}>
       {TARGET_PERIODS.map((length) => (
         <PageTab key={length} current={length === period} asChild>
-          <Link href={targetsAddress({ ...chosen, period: length })} scroll={false}>
+          <ViewLink
+            href={targetsAddress({ ...chosen, period: length })}
+            offline={t('choices.offline')}
+          >
             {t(`lengths.${length}`)}
-          </Link>
+          </ViewLink>
         </PageTab>
       ))}
     </PageTabs>
@@ -80,9 +86,9 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
       nobody={
         <NobodyHere
           why={
-            can('admin.users.write', 'all')
+            hasGrant(here, 'admin.users.write', 'all')
               ? 'make_team'
-              : can('sales.targets.write', 'entity')
+              : hasGrant(here, 'sales.targets.write', 'entity')
                 ? 'ask_executive'
                 : 'not_in_team'
           }

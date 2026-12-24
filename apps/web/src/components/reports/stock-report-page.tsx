@@ -181,7 +181,8 @@ export async function StockReportPage({
   const asked: PeriodAsked = overDays
     ? periodAsked(query)
     : { period: 'this_month', from: '', to: '' };
-  const days = daysOf(asked);
+  const now = new Date();
+  const days = daysOf(asked, now);
   // The report's own query reads its dates from the address; a choice of period becomes its days.
   const chosen = reportFilters(report, {
     ...query,
@@ -236,7 +237,7 @@ export async function StockReportPage({
                   } as ExportInventoryReportInput
                 }
                 words={words}
-                fileName={old('fileName', { report: title, date: formatDate(new Date()) })}
+                fileName={old('fileName', { report: title, date: formatDate(now) })}
                 label={old('download')}
                 done={old('downloaded')}
               />
@@ -247,7 +248,7 @@ export async function StockReportPage({
         path: reportHref(report, {}),
         chosen: chosenNow,
         selects,
-        ...(overDays ? { period: await periodChoices({ asked, days }) } : {}),
+        ...(overDays ? { period: await periodChoices({ asked, days, now }) } : {}),
       }}
       usable={days !== undefined}
     >
@@ -257,6 +258,7 @@ export async function StockReportPage({
         entityId={entityId}
         cursor={cursorParam(query)}
         kept={chosenNow}
+        filtered={Object.entries(own).some(([name, value]) => name !== 'view' && value !== '')}
         title={title}
       />
     </ReportPage>
@@ -268,6 +270,9 @@ const readView = (query: Query) => {
   return filters.report === 'purchase_orders' ? filters.filters.view : undefined;
 };
 
+const emptyOf = (chosen: ReportFilters) =>
+  chosen.report === 'purchase_orders' ? chosen.filters.view : chosen.report;
+
 /** The report's rows, fifty at a time: the next ones and the first ones keep what was chosen. */
 async function Rows({
   report,
@@ -275,6 +280,7 @@ async function Rows({
   entityId,
   cursor,
   kept,
+  filtered,
   title,
 }: {
   report: InventoryReport;
@@ -282,6 +288,8 @@ async function Rows({
   entityId: number;
   cursor: string | undefined;
   kept: Chosen;
+  /** A list was narrowed: a hub, a kind, only some of the items. */
+  filtered: boolean;
   title: string;
 }) {
   const t = await getTranslations('inventoryReports');
@@ -299,7 +307,8 @@ async function Rows({
             <InventoryReportGrid
               table={reportTable(data, words)}
               caption={title}
-              empty={t('empty')}
+              // With nothing narrowed there are no filters to change, so it says what is not there.
+              empty={filtered ? t('empty') : t(`emptyOf.${emptyOf(chosen)}`)}
             />
             {cursor === undefined && next === null ? null : (
               <nav aria-label={t('pages')} className="flex flex-wrap gap-2">

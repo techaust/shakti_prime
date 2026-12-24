@@ -10,6 +10,7 @@ import { StockReportPage } from '../../../../components/reports/stock-report-pag
 import { reportOfSlug } from '../../../../screens/inventory-reports';
 import { movedReportAddress } from '../../../../screens/report-addresses';
 import type { Query } from '../../../../screens/report-choices';
+import { opensReport } from '../../../../screens/report-library';
 import { reportsAccess, reportsTitle } from '../../../../screens/reports-access';
 import { isPeriodReport } from '../../../../screens/reports';
 
@@ -47,8 +48,12 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const found = reportAt((await params).report);
   if (found === undefined) return {};
+  const { principal } = await reportsAccess();
+  const name = NAMES[found.report];
+  // The tab names a report to whoever may read it, as the library does.
+  if (!opensReport(principal.permissions, name)) return {};
   const t = await getTranslations('reportPages.library.reports');
-  return reportsTitle(t(`${NAMES[found.report]}.name`));
+  return reportsTitle(t(`${name}.name`));
 }
 
 /**

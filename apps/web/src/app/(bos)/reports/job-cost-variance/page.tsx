@@ -1,3 +1,4 @@
+import { istCalendarDate } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Suspense } from 'react';
@@ -66,6 +67,7 @@ export default async function JobCostsAgainstBudgetPage({
       : readJobCostsAgainstBudget({
           entityId,
           period: asked.asked.period,
+          today: istCalendarDate(asked.now),
           filters: {
             ...filters,
             ...(asked.asked.period === 'dates' ? { from: days.from, to: days.to } : {}),

@@ -80,12 +80,14 @@ export function ReportList({
       <p role="status" className="text-text-muted empty:hidden">
         {shown.length === 0 ? nothingFound : null}
       </p>
-      <div className="border-border divide-border divide-y border-y empty:hidden">
+      {/* By the room of the list and the size of its text: a report's name never stands in a
+          column of a word, so what is beside it goes under it. */}
+      <div className="border-border divide-border @container divide-y border-y empty:hidden">
         {shown.map((group) => (
           <section
             key={group.id}
             aria-labelledby={`reports-${group.id}`}
-            className="grid gap-x-6 py-4 md:grid-cols-[9rem_minmax(0,1fr)]"
+            className="grid gap-x-6 py-4 @2xl:grid-cols-[9rem_minmax(0,1fr)]"
           >
             <h2 id={`reports-${group.id}`} className="text-h3 py-2">
               {group.name}
@@ -97,7 +99,7 @@ export function ReportList({
                     href={report.href}
                     className="hover:bg-surface-2 -mx-3 flex items-center gap-x-5 rounded-md px-3 py-2"
                   >
-                    <span className="flex min-w-0 grow flex-col gap-x-5 md:flex-row md:items-center">
+                    <span className="flex min-w-0 grow flex-col gap-x-5 @2xl:flex-row @2xl:items-center">
                       <span className="min-w-0 grow">
                         <span className="block font-semibold">{report.name}</span>
                         <span className="text-text-muted block">{report.line}</span>
