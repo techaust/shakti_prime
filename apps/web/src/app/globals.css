@@ -32,7 +32,13 @@ h3 {
 
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus);
-  outline-offset: var(--focus-ring-offset);
+}
+
+/* In the base layer, so that a part whose edge clips the ring can draw it inside. */
+@layer base {
+  :focus-visible {
+    outline-offset: var(--focus-ring-offset);
+  }
 }
 
 /* A message can be answered while a sheet or a dialog is open under it, which takes the presses off

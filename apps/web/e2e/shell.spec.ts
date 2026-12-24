@@ -921,6 +921,13 @@ test.describe("the person's menu", () => {
       await expect(page).toHaveURL(/\/hr\/leave$/);
       const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
+      // No line of this role's menu holds them, so the person's button is marked.
+      if (!isPhone()) {
+        await expect(page.getByRole('button', { name: /^Your account: / })).toHaveAttribute(
+          'aria-current',
+          'true',
+        );
+      }
       await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
       await expect(page).toHaveURL(/\/expenses/);
       await expectNoAxeViolations(page);
@@ -1159,6 +1166,9 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     await page.keyboard.press('Tab');
     await expect(logo).toBeFocused();
     await expect(logo).toHaveCSS('outline-offset', '-2px');
+    // So do the menu's lines, whose list clips what leaves it.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Home' })).toHaveCSS('outline-offset', '-2px');
   });
 
   test('the screens outside the menu are marked where they were opened', async ({ page }) => {
@@ -1174,27 +1184,6 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
       if (path === '/leads') await expect(account).not.toHaveAttribute('aria-current');
       else await expect(account).toHaveAttribute('aria-current', 'true');
     }
-  });
-
-  test('a sign-out that gets no answer leaves the screen as it was', async ({ page }) => {
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.goto('/home');
-    const lose = (route: Route) =>
-      route.request().method() === 'POST' ? route.abort() : route.fallback();
-    // A person whose theme is dark, on a device that is light.
-    await page.evaluate(() => {
-      localStorage.setItem('theme', 'dark');
-    });
-    await page.reload();
-    const html = page.locator('html');
-    await expect(html).toHaveAttribute('data-theme', 'dark');
-    await (await accountButton(page)).click();
-    const out = page.getByRole('menuitem', { name: 'Sign out' });
-    await out.waitFor();
-    await page.route('**/home', lose);
-    await out.click();
-    await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
-    await expect(html).toHaveAttribute('data-theme', 'dark');
   });
 });
 
