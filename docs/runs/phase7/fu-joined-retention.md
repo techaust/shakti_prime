@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026 |
-| State | the review's fixes under way, 24-12-2026 (lane 959) |
-| Next step | `report: fu-joined-retention fixes`, then seat 7 looks again |
+| State | the review's fixes done, 24-12-2026 (lane 959) |
+| Next step | seat 7 looks again; then the prep takes `main` (#489 and later), moves the two migrations after its last, and `fix/fu-erase-own` merges first |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -280,14 +280,87 @@ Then `report: fu-joined-retention fixes`; seat 7 looks again.
 
 ### 24-12-2026, the builder: the review's fixes
 
-Slice builder, Opus 5.6 at high, seat 4 (lane 959), in the same worktree, Postgres 54332 new and empty for the final runs. The checks are still running; what they answer comes here.
+Slice builder, Opus 5.6 at high, seat 4 (lane 959), in the same worktree, Postgres 54332 made new and empty for the final runs. No skill loaded, no server started, nothing left running.
 
 **Built**
-- **R1, R2.** `app.retention_contact(customers, leads, since)` is the one list of what counts as contact, asked by `customer_idle()` for the whole group and by `lead_idle()` for a lead. Its answer is the name of the first source found.
-- **R3.** `app.refuse_anonymised_customer()` stands on `files` (a customer's paper) and `documents` too, with a sentence of its own (`errors.customer_paper_anonymised`).
-- **R4.** `app.erased_files_gone()` takes `lastFour` out of `scan_result` with the bytes, and the migration does so once for files gone before.
-- **R5** has a slice of its own; here the untrue comment alone is corrected.
-- **R7, R8.** Noted in DATABASE; on the list for the first real WhatsApp number in the exit-gate checklist.
+- **R1, R2.** `app.retention_contact(customers, leads, since)` is the one list of what counts as contact; it answers the table of the first source found, or nothing. `customer_idle()` asks it for the whole group, `lead_idle()` for one lead, and neither has a list of its own any more. 28 tables count, with 43 cases among them: papers uploaded, filed, taken off again, sent by chat, passed on by a person or asked for; the consumer number and bill; a call placed, missed, or known by its number alone; a message either way; a chat a person took over; an assistant's action that names the lead, the customer or the chat; and what counted before.
+- **The register.** `packages/db/src/testing/retention-contact.ts` names every table with a customer and a date, says of each date whether it counts, and why. `packages/db/tests/security/retention-contact.test.ts` reads the schema: a new table or a new date fails until somebody decides, and the function must ask exactly the dates that count.
+- **A machine's touch does not count:** a file's, a paper's and a call's `updated_at` (the checks, the hourly sweep, a recording), a lead's score, a chat changed by the platform.
+- **R3.** `app.refuse_anonymised_customer()` stands on `files` (purpose `customer_document`) and on `documents`, with a sentence of its own, `errors.customer_paper_anonymised`. The clean-up and the erasure pass it: both suites are green.
+- **R4.** `app.erased_files_gone()` takes `lastFour` out of `scan_result` as the bytes go. The clean-up takes it at once from a paper deleted earlier, whose bytes no sweep will visit. The migration does it once for files gone before: **0 rows on a migrated and seeded database**, which holds no files. Tried in a transaction taken back on the database the suites had filled: 9 rows, each changed by that key alone.
+- **R5** has a slice of its own. Here only the comment is corrected; the clean-up says now that what we wrote to the person, and a draft, stay and may name them.
+- **R7** is in DATABASE, with the times below. **R8** is in the W1 row of the exit-gate checklist.
+- Documents: DATABASE, SECURITY, `phase1.md`, the workshop pack's FIN-2, `docs/data/`.
+
+**The migrations**
+- Edited in place, no third one: when this lane began no branch but this one held `dac653551`. They are now `0476_fu_joined_retention.sql` and `0477_fu_joined_retention_rls.sql`, after the erasure's 0474 and 0475.
+- 0476 gained two partial indexes on `agent_actions`, by the customer and by the chat its input names: without them the look reads the whole table for each customer.
+- Restated in 0477, each from its latest text: `lead_kept_reason()`, `lead_idle()`, `lead_is_stale()`, `retention_kept_lapse_merge()` and `refuse_anonymised_customer()` from 0142; `customer_idle()` from 0224; `anonymise_stale_leads()` from 0207; `erased_files_gone()` from 0372. No later migration here redefines one of them. New: `retention_customers()`, `retention_papers()`, `retention_takes_chat_files()`, `retention_contact()`, which no request role may run.
+
+**Merged:** `main` at `63a819c69` (#488) and `fix/fu-erase-own` at `2c15d4edc`, by merge commits. The tree the last checks ran on is `bb2d8460a`. **Not taken in, for the prep:** `main`'s #489 (`50bb35da5`) and whatever comes on either branch after these. #489's migration is also numbered 0476, so this slice's two move once more at the merge; it redefines nothing of this slice.
+
+**The erasure's fault with the three leave keys is gone:** `privacy-coverage.test.ts` is green.
+
+**Tests**
+- `packages/domain/tests/commands/retention-contact.test.ts`, new, 44: each source by the real command where one exists, for a customer never joined and for one joined into another. That source's dates alone are left as they are and nobody goes; then they are moved back too, and the customers go.
+- `joined-retention.test.ts` has 43 (it had 36): the digits leave with the bytes, and from a paper deleted before; the second night; an upload, a filing and a row written by a job, each during the run, committed and taken back; the same after it; a paper being uploaded.
+- `retention-contact.test.ts` in `packages/db`, new, 3.
+- **Each rule taken out alone, and its test seen to fail.** All 43 cases, each half of a source that has two included. The second night with five wrong dates counted (a file's change, a paper's, a call's, a chat's by the platform, a score). `customer_idle()` asking of the top customer alone, or of no contact; `lead_idle()` of none. R3: no guard on files, none on papers, the general sentence in place of its own. R4: the digits left by the sweep, everything the checks found taken, the digits of a paper deleted before left. The guard against a new table is itself a test, with three made-up ones.
+- Two passed at first. A call with both its lead and its number is found by either half of its source, so there is now a case for each half. And **one line no test can see missing:** the guard's own wait (`for key share`, 0142's text, unchanged). On both tables the join's trigger, `customer_merge_follow`, fires first and waits on the same customer, as a row written with no command before it showed; that case stays.
+- Afterwards the 12 functions of 0477 on the database equalled the migration's text, and its three triggers were on.
+- Old tests touched: `lead-anonymise-complete.test.ts` moves back every date that now counts, by the shared helper. `joined-retention.test.ts` took its helpers from the new `retention-support.ts`, and calls the erasure's function with the ten lists it takes now.
+
+**Checks**
+The last merge brought one web test and the erasure's run file, and no migration. Each result is of the commit named beside it; nothing of 0476 or 0477 changed after `ccaf2ab23`.
+
+| Check | On | Result |
+|---|---|---|
+| Migrate from empty and seed, by `pnpm test:security` | `ccaf2ab23` | applied, 478 of 478 |
+| `pnpm test:security`, `packages/db` | `ccaf2ab23` | 3983 passed (3983) |
+| the same, `packages/domain` | `ccaf2ab23` | 3836 passed, 1 failed (3837): a test of this slice called the erasure's function with nine lists where it takes ten now. Mended |
+| the same, `apps/web`, by itself since the run stops at a failure | `80b38b4ce` | 973 passed, 1 failed, 3 skipped (977): `visit-cancelled.test.ts`, which erased without a field the erasure made required. That branch has mended it since |
+| This slice's suites and the erasure's, `packages/domain` | `bb2d8460a` | 254 passed (254) |
+| The two retention suites, the sweeps, grants, shared writes and the erasure's, `packages/db` | `bb2d8460a` | 692 passed (692) |
+| `lead-anonymise.test.ts` and `visit-cancelled.test.ts`, `apps/web` | `bb2d8460a` | 63 passed (63) |
+| `db:generate`; whole `typecheck`, forced; `format:check` | `bb2d8460a` | no changes; clean; clean |
+| Lint of the touched folders | `3783b503b`, and again of the tests and workers on `bb2d8460a` | clean |
+| `db:docs`, `copy-lint` | `3783b503b` | nothing to commit; clean |
+| Unit tests: contracts, db, domain, copy-lint, web | `3783b503b` | 382; 249; 4469; 20; 3542 and 1 skipped |
+| `pnpm build`; `js-budget` | `3783b503b` | passed; every page within its budget (139) |
+| `check-doc-links.py` | `3783b503b` | 1 broken link, in `docs/runs/phase7/fu-label-files.md`, which is `main`'s |
+
+The whole domain and web suites were not run again after their one failure each; the two mended tests are in the later rows.
+
+**Times**, on this VM with other agents working, over 40,000 other leads, taken back
+| What | Now | With the functions of `dac653551` |
+|---|---|---|
+| The look over 500 leads never joined | 1.1 to 1.3 s | 0.35 s |
+| The look over 250 never joined; 250 groups of three | 0.5 to 0.8 s; 0.8 to 1.6 s | 0.2 s; 0.8 to 1.6 s |
+| Batch of 250 never joined | 1.8 s | 1.7 to 1.9 s |
+| Batch of 250 groups of three, 500 to 1,600 live joins in the database | 4.6 to 5.6 s | 5.3 to 6.0 s |
+| The same, about 20,500 live joins | 4.2 s in one run, 9.7 s in another | 5.3 s |
+
+- **Beside the job's limit.** One step of the nightly run is the look over 250 and then the batch. A run starts steps for 40 seconds, and its route may take 60: 20 are left to the last one. With 250 due groups of three a step takes about 7 s, and about 2.5 s when nobody is joined. Each statement also has 30 s of its own.
+- **R7's many joins** add up to 9 s more: 16 s for a step at the worst measured (a look over 500 leads, 250 of them groups, took 5.9 s, and the batch 9.7), and seat 7 measured 16 too. The spread between two runs on the same data suggests that the planner chooses another way through the joins; I did not look further, as R7 stays. DATABASE says to make the batch smaller before live joins pass some 20,000.
+- The look asks 28 sources where it asked about ten, one millisecond more a lead. My first version, with `exists`, took 5.2 s for 500 leads: for a first row alone the planner read `agent_actions` from its start. Each source is counted now, which reads by its index.
+- `EXPLAIN (ANALYZE)`: `agent_actions` by the two new indexes (0.02 ms each), `files_account_idx`, `whatsapp_threads_account_idx` with the messages by chat and time, `provider_calls_contact_phone_idx`. The sequential reads left are of small or empty tables.
+- **An ordinary upload:** the guard takes 0.015 ms of the 0.07 ms its row takes to write (1,000 rows); nothing a person could notice.
+
+**Uncertain**
+- WhatsApp's own ids (R8) were not looked at: there is no account.
+- `whatsapp_messages.media_summary` may hold a file's name when its file was removed before the clean-up. It is not taken; it belongs with the words of the messages.
+- A chat paper on its way through the checks as the customer goes is refused by the new guard, and its job then fails. It can only happen in the minutes of the run, since such a paper is contact.
+
+**Not run:** the secret scan (it needs docker), for the prep; the journeys, since no screen changed; anything against #489; the whole security suite, the unit tests, the build and the js-budget again on `bb2d8460a` (the table names the commit of each).
+
+#### For fix/fu-erase-own
+What this slice changes for an erasure once both are on `main`:
+- `app.erased_files_gone()` now takes the last four digits (`lastFour`) out of a file's `scan_result` as the sweep removes its bytes, so the papers an erasure erases lose them too. A paper deleted **before** the erasure, with its bytes already gone, keeps its digits unless the erasure adds the small update that `app.anonymise_stale_leads()` has for that case. The migration clears once those gone before the release.
+- After an erasure has blanked a customer, an upload or a paper filed for them is refused with `customer_paper_anonymised`, during the run and after it. The erasure's own writes pass.
+- Nothing else changes for it: its statements on `agent_actions` and `whatsapp_messages`, and the two append-only guards, are as that branch wrote them.
+
+#### For fix/fu-erase-assistants
+My version of R5 stands in commit `9e060497a`: `app.agent_words_gone()`, `app.remove_agent_words()`, `app.remove_chat_words()`, the two append-only guards widened for exactly them, their tests, and `concierge.ts`, whose list of open drafts must pass over one without its text. **It was never seen green:** its two tests failed on their own made-up rows and were taken out before a green run. The indexes it reads by, `agent_actions_account_idx` and `agent_actions_thread_idx`, stay here.
 
 ## Review
 ### Review by data (seat 7)
