@@ -637,3 +637,24 @@ The helper merges from `fix/fu-read-then-done` as it stands (checked by seat 6, 
 - **`fix/fu-as-read-b`** (seat 11): Visits first (`projects.slot.confirm` is high), then Customers, Leads, Projects, Settings of the work, Settings of the systems, People and HR, Assistants, the shell. What an area's own branch has mended already is left to it and named in the report.
 
 Sales and Prices are built by their own slices. `seen` stays optional until the screen sends it, and the list of screens that do not send it yet stands in one test in each half. Contracts, `errors.*` and shared lists are append-only, since both halves touch them. Each command has its test on two connections, as step 9 of the recipe says. Reports: `report: fu-as-read-a done`, `report: fu-as-read-b done`, in this file.
+
+### fu-as-read-b, seat 11 (lane 1031)
+
+Opus 5.6 at high. Each row is done with its test on two connections (`tests/held-to-page.ts`), left to the area's branch that has mended it, or left with its reason.
+
+| Row | State | Where |
+|---|---|---|
+| `projects.slot.confirm` | mended by half a (1d8764adb, 85ac7fa7a on `fix/fu-as-read-a`); the same lines stand here, so the two halves join without a conflict | |
+| `projects.slot.move`, `projects.slot.cancel` | done | the visit's time, people and state |
+| `projects.crew.save` | done | name, lead, people, on the board or not |
+| `crm.account.update`, `crm.contact.update`, `crm.site.upsert` | to do | |
+| `crm.opportunity.assign`, `crm.opportunity.stage.move`, `messaging.message.send`, `calls.call.dial` | to do | |
+| `projects.project.assign`, `projects.subsidy.application.update` | mended by the area: `feat/vs-projects` | |
+| `projects.subsidy.gate.approve`, `documents.request.create` | to do | |
+| `crm.score_rule.set`, `crm.disposition.set`, `crm.stage.reorder`, `crm.stage.update`, `crm.source.set`, `crm.referral_partner.set`, `documents.requirement.set`, `projects.template.publish`, `projects.checklist.publish` | mended by the area: `feat/vs-settings-work` | |
+| `crm.commission_rule.set` | to do | |
+| `agents.config.set` | mended by the area: `feat/vs-settings-systems` (`agents.settings.save`) | |
+| `tally.connector.rotate`, `privacy.contact.set` | to do | |
+| `hr.incentive.confirm_month`, `hr.salary_sheet.issue` | to do | |
+| `knowledge.playbook.approve`, `.edit`, `.retire`, `knowledge.transcript.correct` | to do | |
+| `notifications.notice.read_all` | to do | |
