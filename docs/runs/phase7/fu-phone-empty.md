@@ -237,7 +237,7 @@ Two faults put into `signIn` on purpose (no second look; the rows not held) each
 
 **What moved since the brief**
 - `mobile_devices` gained nothing meanwhile. `revoke-device.ts` answers `device_outside_scope` for a phone the caller sees and may not change; the new commands do the same.
-- The migrator refuses an edited migration that was applied, so while building I took my own 0462 out of this slot's database by hand and let it run again. A fresh database has not run the final files here: CI's will.
+- The migrator refuses an edited migration that was applied, so while building I took my own 0462 out of this slot's database by hand and let it run again. The seat then made the slot's database new (24-12-2026): every migration applied from empty, and this slice's own suites passed on it (database 19, web's `mobile` files 85, and domain's `device` and `orders-without-prices` files 66). The full suites have not run on a new one.
 
 **Decisions the brief did not settle**
 1. **The index** is on `device_id` for every row, not only for orders not yet carried out: the phone's token and the refusal of an emptied installation look up signed-out rows by installation too. One index in place of two.
