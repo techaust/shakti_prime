@@ -1363,7 +1363,12 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'inventory.reservation.scan': { entityId: 1 },
   // D2: the hourly e-way bill watch and the challan's PDF on its challan, the platform's alone.
   'inventory.eway.watch': { entityId: 1 },
-  'inventory.challan.pdf.attach': { entityId: 1, challanId: newId(), fileId: newId() },
+  'inventory.challan.pdf.attach': {
+    entityId: 1,
+    challanId: newId(),
+    fileId: newId(),
+    version: 1,
+  },
   // J1: a project drafted from a confirmed order, the platform's alone.
   'projects.project.draft': { entityId: 1, orderId: newId() },
   // J1: the project of a cancelled order, closed or kept by the platform alone.

@@ -750,7 +750,7 @@
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
     "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
     "content_type_not_json": "This app sent something we can't read. Update the app, then try again.",
-    "session_is_current": "This is the browser you are using. Use Sign out in your profile menu to sign out here.",
+    "session_is_current": "This is the browser you are using. To sign out here, open the menu under your name and choose Sign out.",
     "stock_count_live": "This company already has a stock count under way in this hub. Finish or cancel it before you start another.",
     "stock_count_hub_transit": "Goods in transit can't be counted. Choose a godown or a factory.",
     "stock_count_bin_outside": "That bin isn't part of this count. Choose a bin from the count's list.",
@@ -891,7 +891,7 @@
     "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
     "document_request_nothing_missing": "Every document this step needs is already filed.",
     "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
-    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › Message templates.",
     "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
     "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
     "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
@@ -1067,25 +1067,37 @@
       "intro": "Use 12 characters or more. A short sentence is easy to remember and hard to guess.",
       "password": "New password",
       "confirm": "Type it again",
-      "differ": "The two are not the same. Press the eye to see what you typed.",
       "submit": "Save password",
+      "goSignIn": "Sign in",
+      "askNew": "Get a new link",
+      "differ": "The two are not the same. Press the eye to see what you typed.",
       "savedTitle": "Your password is saved",
       "savedIntro": "Use it with your work email from now on.",
       "savedNote": "You are ready to sign in",
       "savedNext": "If your role needs a second check, the next page sets it up with you.",
-      "goSignIn": "Sign in",
       "expiredTitle": "This link no longer works",
       "expiredIntro": "An invitation link works for one day and a password link for one hour, once each.",
-      "askNew": "Get a new link",
       "back": "Back to sign in",
       "expiredNote": "A new link comes to the same email address, for an invitation too."
     },
     "twoFactor": {
-      "step": "Step {step} of 3",
       "enrolTitle": "Add a second check to your sign-in",
       "enrolIntro": "Your role sees money and staff records, so a password alone is not enough.",
-      "install": "Install an authenticator app on your phone from its app store. Then confirm that it is you.",
       "password": "Your password",
+      "backupTitle": "Use a backup code",
+      "backupIntro": "It is one of the ten codes you kept when you set up the app. Each works once.",
+      "verify": "Confirm",
+      "verifyTitle": "Enter the code from your phone",
+      "verifyIntro": "Open your authenticator app and type the 6 digits shown for Shakti Prime.",
+      "useBackupCode": "Use a backup code",
+      "useAppCode": "Use the app instead",
+      "backToSignIn": "Back to sign in",
+      "copyKey": "Copy key",
+      "copyCodes": "Copy",
+      "copied": "Copied",
+      "codesFile": "shakti-prime-backup-codes.txt",
+      "step": "Step {step} of 3",
+      "install": "Install an authenticator app on your phone from its app store. Then confirm that it is you.",
       "continue": "Continue",
       "signOut": "Sign out",
       "connectTitle": "Connect your authenticator app",
@@ -1097,42 +1109,27 @@
       "scanLabel": "The square to scan with your authenticator app",
       "typeKey": "Type the key by hand",
       "keyHelp": "In the app, choose to type a key. Use “Shakti Prime” as the name.",
-      "copyKey": "Copy key",
       "stay": "Finish all three steps in one go. If you start again you get a new key, and the entry already in your app stops working.",
       "keepTitle": "Keep your backup codes",
       "keepIntro": "If you lose your phone, one of these signs you in. Each works once.",
       "codesLabel": "Your backup codes",
       "download": "Download",
       "print": "Print",
-      "copyCodes": "Copy",
-      "copied": "Copied",
       "copyFailed": "We couldn't copy it. Please write it down.",
-      "codesFile": "shakti-prime-backup-codes.txt",
       "paperTitle": "Shakti Prime backup codes",
       "kept": "I have kept these codes in a safe place",
       "keptFirst": "Keep the codes first, then tick this box.",
       "enrolCode": "6-digit code the app shows now",
       "finish": "Finish",
       "back": "Back",
-      "verifyTitle": "Enter the code from your phone",
-      "verifyIntro": "Open your authenticator app and type the 6 digits shown for Shakti Prime.",
       "code": "6-digit code",
-      "verify": "Confirm",
-      "backupTitle": "Use a backup code",
-      "backupIntro": "It is one of the ten codes you kept when you set up the app. Each works once.",
       "backupCode": "Backup code",
       "submitBackup": "Sign in",
-      "useBackupCode": "Use a backup code",
-      "useAppCode": "Use the app instead",
-      "backToSignIn": "Back to sign in",
       "lost": "Lost your phone and your codes? Ask an Executive to reset the app for you."
     },
     "home": {
       "title": "Welcome",
-      "role": "Role: {role}",
-      "companies": "Companies you can see",
-      "allCompanies": "All companies",
-      "signOut": "Sign out"
+      "role": "Role: {role}"
     },
     "changePassword": {
       "title": "Change your password",
@@ -1169,10 +1166,8 @@
     "priceMaster": "Price lists",
     "imports": "Imports",
     "adminUsers": "Team members",
-    "adminTeams": "Teams",
     "adminActivity": "Activity log",
     "settingsCompanies": "Companies",
-    "design": "Design preview",
     "customers": "Customers",
     "adminIntegrations": "Integration health",
     "catalogue": "Catalogue",
@@ -1236,13 +1231,12 @@
     "hrSalarySheets": "Salary sheet for the CA",
     "inventoryReturns": "Returns",
     "inventorySurplus": "Leftover stock",
-    "inventoryHome": "Inventory overview"
+    "inventoryHome": "Inventory overview",
+    "adminTeams": "Teams"
   },
   "shell": {
     "skipToContent": "Skip to main content",
     "mainMenu": "Main menu",
-    "adminHeading": "Admin",
-    "openMenu": "Open menu",
     "closeMenu": "Close menu",
     "collapse": "Collapse menu",
     "expand": "Expand menu",
@@ -1268,7 +1262,7 @@
       "invite": "Invite a person"
     },
     "companyMenu": "Showing {company}. Choose a company",
-    "profileMenu": "Your account",
+    "profileMenu": "Your account:",
     "profile": "Your profile",
     "changePassword": "Change password",
     "notifications": "Notifications",
@@ -1296,7 +1290,101 @@
     "helpForScreen": "Help for this screen",
     "partFailed": "{part, select, search {Search} menu {The menu} help {Help} notices {Notifications} companies {The company list} other {Your account menu}} didn't open. Your page is still here.",
     "partRetry": "Try again",
-    "partClose": "Close"
+    "partClose": "Close",
+    "menu": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "pricesAndItems": "Prices and items",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "returnsAndLeftovers": "Returns and leftovers",
+      "stockCounts": "Stock counts",
+      "warrantyClaims": "Warranty claims",
+      "purchaseOrders": "Purchase orders",
+      "vendors": "Vendors",
+      "projects": "Projects",
+      "visitSchedule": "Visit schedule",
+      "papersAndApprovals": "Papers and approvals",
+      "paymentsDue": "Payments due",
+      "dealerCredit": "Dealer credit",
+      "expenseClaims": "Expense claims",
+      "tallyWork": "Tally work",
+      "jobCosts": "Job costs",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave to decide",
+      "staff": "Staff",
+      "incentives": "Incentives",
+      "salarySheets": "Salary sheets",
+      "ask": "Ask",
+      "files": "Files",
+      "playbook": "Playbook",
+      "reports": "Reports",
+      "settings": "Settings",
+      "myWork": "My work"
+    },
+    "menuAreas": {
+      "sales": "Sales",
+      "stock": "Stock",
+      "buying": "Buying",
+      "projects": "Projects",
+      "money": "Money",
+      "people": "People",
+      "knowledge": "Knowledge"
+    },
+    "allWork": "All work",
+    "phoneBarLabel": "Main screens",
+    "phoneBar": {
+      "home": "Home",
+      "leads": "Leads",
+      "calling": "Calling",
+      "converting": "Converting",
+      "messages": "Messages",
+      "customers": "Customers",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "targets": "Targets",
+      "stock": "Stock",
+      "dispatch": "Dispatch",
+      "purchaseOrders": "Buying",
+      "projects": "Projects",
+      "visitSchedule": "Visits",
+      "papersAndApprovals": "Papers",
+      "paymentsDue": "Payments",
+      "expenseClaims": "Claims",
+      "tallyWork": "Tally",
+      "attendance": "Attendance",
+      "leaveToDecide": "Leave",
+      "staff": "Staff",
+      "menu": "Menu"
+    },
+    "pageTabs": "Pages of {name}",
+    "talk": "Talk to Shakti",
+    "moreFailed": "The list of actions didn't open. Check your connection and try again.",
+    "person": {
+      "companies": "{role}, {count, plural, one {# company} other {# companies}}",
+      "company": "{role}, {company}",
+      "takingLeads": "Taking new leads",
+      "taking": "On. New leads can come to you.",
+      "notTaking": "Off. No new leads come to you.",
+      "leadsLoading": "Checking if you take new leads",
+      "leadsFailed": "We couldn't check. Press to try again.",
+      "password": "Password and devices",
+      "contrastHint": "For a phone in the sun."
+    },
+    "filters": {
+      "clear": "Clear them",
+      "tooShort": "Type {least} letters or more to search."
+    },
+    "companies": "Companies you can see",
+    "signOut": "Sign out",
+    "allCompanies": "All companies"
   },
   "home": {
     "greeting": "Welcome, {name}",
@@ -1309,10 +1397,8 @@
       "priceMaster": "See the current price of every item.",
       "imports": "Bring in records from a spreadsheet file.",
       "adminUsers": "Invite staff, change their roles and sign them out.",
-      "adminTeams": "Make the teams, and see who is in each and who still needs one.",
       "adminActivity": "See who changed what, and when.",
       "settingsCompanies": "Change each company's details, logo and letterhead.",
-      "design": "See every colour, text size and control in both themes.",
       "customers": "See a customer's contacts, sites, leads, tasks and history on one page.",
       "adminIntegrations": "See updates waiting to go out, send held-back ones again, and time delivery.",
       "catalogue": "See every item and kit the group sells, with their specifications.",
@@ -1377,7 +1463,8 @@
       "hrSalarySheets": "Each month's days, leave, incentives and claims for the CA.",
       "inventoryReturns": "Take back goods from customers and send faulty goods back to suppliers.",
       "inventorySurplus": "See leftover stock at each hub and use it on the next dispatch.",
-      "inventoryHome": "What waits on the stores today, figure by figure"
+      "inventoryHome": "What waits on the stores today, figure by figure",
+      "adminTeams": "Make the teams, and see who is in each and who still needs one."
     },
     "progress": {
       "period": {
@@ -1642,7 +1729,7 @@
       "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
       "ifNotHow": "Change your password now, and tell your manager today.",
       "find": "To find the box yourself",
-      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then open the menu of your account and choose \"{change}\"."
+      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
@@ -1704,11 +1791,11 @@
     "hr_admin": "HR Admin"
   },
   "theme": {
-    "label": "Appearance",
-    "system": "Same as device",
+    "label": "Light or dark",
+    "system": "As the device",
     "light": "Light",
     "dark": "Dark",
-    "highContrast": "Higher contrast",
+    "highContrast": "Stronger contrast",
     "highContrastHint": "Sharper text and stronger outlines, easier to read on a phone in sunlight. Kept on your profile, so it follows you to every device."
   },
   "design": {
@@ -1900,7 +1987,6 @@
     "views": "Views of the design preview",
     "viewTokens": "Colours, sizes and controls",
     "viewParts": "Shared parts",
-    "viewMore": "More shared parts",
     "parts": {
       "intro": "The parts that screens are built from, each in every state it has, in the light and dark themes and their higher-contrast versions. Figures, places and numbers on this page show formats; none of them is a record.",
       "wide": "With the width of a page",
@@ -1927,6 +2013,17 @@
         "dispatch": "Dispatch",
         "papers": "Papers",
         "papersUrgent": "2 need you"
+      },
+      "filters": "Search and filters of a list",
+      "filter": {
+        "label": "Find orders",
+        "search": "Find an order",
+        "company": "Company",
+        "allCompanies": "All companies",
+        "supreme": "Shakti Supreme",
+        "agro": "Agro Solar Hub",
+        "waiting": "Waiting for payment",
+        "mine": "My orders"
       },
       "bands": "What a record waits for, and notices",
       "band": {
@@ -2287,7 +2384,34 @@
       "swapNo": "Keep the item",
       "swapItem": "The new item",
       "swapMissing": "Choose an item from the list."
-    }
+    },
+    "viewForm": "A form",
+    "form": {
+      "title": "Opening hours of a hub",
+      "intro": "A form that is saved as a whole. Nothing you change here is kept.",
+      "state": "Open today",
+      "back": "Shared parts",
+      "name": "Name of the hub",
+      "phone": "Phone number of the hub",
+      "nameStart": "Central hub",
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "opens": "Opens at",
+      "breakFrom": "Break from",
+      "breakUntil": "Break until",
+      "closes": "Closes at",
+      "cancel": "Undo changes",
+      "save": "Save changes",
+      "saved": "Your changes are saved until you leave this page."
+    },
+    "viewMore": "More shared parts"
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -4605,6 +4729,7 @@
         "dispatched": "Dispatched",
         "visit_booked": "Site visit booked",
         "visit_reminder": "Site visit reminder",
+        "visit_cancelled": "Site visit cancelled",
         "installed": "Installed",
         "payment_due": "Payment due",
         "handover_kit": "Handover documents"
@@ -4969,37 +5094,52 @@
     }
   },
   "print": {
-    "quote": {
-      "title": "Quotation",
-      "number": "Quotation number",
+    "paper": {
+      "number": "Number",
       "date": "Date",
-      "validUntil": "Valid until",
-      "for": "Quotation for",
+      "order": "Order",
+      "for": "For",
       "placeOfSupply": "Place of supply",
-      "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
       "columns": {
         "position": "No.",
         "item": "Item",
         "hsn": "HSN",
-        "quantity": "Qty",
+        "quantity": "Quantity",
         "rate": "Rate (₹)",
         "gst": "GST",
-        "amount": "Amount (₹)"
+        "beforeGst": "Before GST (₹)"
       },
-      "taxable": "Taxable value",
-      "tax": "{tax} at {rate}",
+      "beforeGst": "Before GST",
       "rounding": "Rounding",
       "total": "Total",
-      "inWords": "Amount in words",
+      "inWords": "Total in words",
+      "taxRates": {
+        "rate": "GST rate",
+        "on": "On (₹)",
+        "tax": "{tax} (₹)"
+      },
+      "cancelled": "Cancelled",
+      "cancelledOn": "Cancelled on {date}",
+      "sign": {
+        "for": "For {company}",
+        "signature": "Signature",
+        "name": "Name",
+        "date": "Date",
+        "dateTime": "Date and time",
+        "accepted": "Accepted by the customer"
+      },
+      "foot": "{company} · {paper} {number}",
+      "printedOn": "Printed on {date}",
+      "page": "Page {page} of {total}"
+    },
+    "quote": {
+      "title": "Quotation",
+      "totalWithGst": "Total, with GST",
+      "pricesHold": "Prices hold until",
+      "ask": "To go ahead, or to ask",
       "terms": "Terms",
-      "signatory": "For {entity}",
-      "preparedBy": "Prepared by {name}",
       "scan": "Scan to open this quotation",
-      "page": "Page {page} of {total}",
       "placeOfSupplyState": "{state} ({code})",
-      "taxHead": "{tax}",
       "gstRate": "{rate}%",
       "gstComposite": "{goods}% and {services}%",
       "fileName": "Quotation {number}.pdf",
@@ -5027,6 +5167,7 @@
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
+      "bankAndBranch": "{bank}, {branch}",
       "accountName": "Account name",
       "accountNumber": "Account number",
       "ifsc": "IFSC",
@@ -5047,8 +5188,8 @@
       "legalName": "Legal name",
       "brandName": "Brand name",
       "address": "Registered address",
-      "printedOn": "Printed on {date}",
-      "fileName": "Proof page of {name}.pdf"
+      "fileName": "Proof page of {name}.pdf",
+      "scan": "Scan this code with a UPI app, and check that the name it shows is the company's."
     },
     "states": {
       "01": "Jammu and Kashmir",
@@ -5130,13 +5271,9 @@
     },
     "proforma": {
       "title": "Proforma invoice",
-      "number": "Proforma number",
-      "date": "Date",
-      "order": "Order number",
-      "for": "Proforma for",
-      "cancelled": "Cancelled",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
+      "upiHeading": "Our UPI ID",
       "schedule": "Payments",
       "scheduleColumns": {
         "payment": "Payment",
@@ -5144,47 +5281,51 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
-      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
         "on_confirmation": "On confirmation",
         "before_dispatch": "Before dispatch",
         "on_installation": "On installation",
         "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
-      }
+      },
+      "cancelledNote": "Please do not pay against this proforma. If you have already paid, tell {company}.",
+      "cancelledCall": "Please do not pay against this proforma. If you have already paid, call {company} on {phone}.",
+      "pay": {
+        "now": "{of, plural, =1 {Pay now} other {Pay now, payment {position} of {of}}}",
+        "several": "Pay now, {count} of the {of} payments",
+        "total": "Total to pay",
+        "asOn": "As on {date}",
+        "received": "Already received: {amount}",
+        "nothing": "Nothing to pay now",
+        "next": "{of, plural, =1 {The payment:} other {Next, payment {position} of {of}:}}",
+        "loan": "{of, plural, =1 {The payment waits until your loan is} other {Payment {position} of {of} waits until your loan is}} {loan, select, sanctioned {sanctioned} other {paid out}}.",
+        "settled": "Every payment of this order is settled."
+      },
+      "scan": "Scan to pay by UPI",
+      "scanOr": "Or scan to pay by UPI",
+      "payment": "{position}. {label}"
     },
     "purchaseOrder": {
       "title": "Purchase order",
-      "number": "Order number",
-      "date": "Date",
-      "expected": "Expected on",
+      "expected": "Deliver by",
+      "ask": "To ask about this order",
       "to": "To",
-      "gstin": "GSTIN",
       "deliverTo": "Deliver to",
-      "placeOfSupply": "Place of supply",
       "state": "{state} ({code})",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "gst": "GST",
-        "rate": "Rate",
-        "amount": "Amount"
-      },
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
-      "cancelled": "Cancelled",
-      "printed": "Printed on {date}",
+      "cancelledNote": "Please do not send goods against this order.",
       "fileName": "Purchase order {number}.pdf",
       "note": "Note"
     },
     "stockCount": {
       "title": "Stock count sheet",
       "fileTitle": "Stock count sheet, {hub}",
-      "company": "Company",
       "hub": "Hub",
-      "scope": "What was counted",
       "started": "Started",
       "startedBy": "Started by",
       "state": "Status",
@@ -5193,58 +5334,63 @@
       "columns": {
         "bin": "Bin",
         "item": "Item",
-        "serial": "Serial number",
         "atStart": "At the start",
         "moved": "Moved",
         "expected": "Records",
         "counted": "Counted",
         "variance": "Difference",
-        "value": "Value"
+        "value": "Value (₹)"
       },
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
-      "printedOn": "Printed on {date}",
+      "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
-      "print": "Print",
       "empty": "The records held no stock here when this count started.",
+      "scopeOf": "Counted: {scope}",
+      "differ": "Lines that differ from the records",
+      "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
+      "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
+      "groups": {
+        "differ": "Lines with a difference",
+        "notCounted": "Lines not counted",
+        "agree": "Lines that agree with the records"
+      },
+      "serial": "Serial number:",
       "foundFrom": "The records had it in bin {bin}, {hub}.",
       "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
-      "titleTransfer": "Delivery challan for stock transfer",
-      "number": "Challan number",
-      "date": "Date",
-      "order": "Order number",
+      "titleTransfer": "Delivery challan, stock transfer",
+      "hub": "{name} ({code})",
       "dispatch": "Dispatch number",
+      "from": "Leaves from",
       "to": "Deliver to",
-      "collect": "Collected at",
-      "from": "Sent from",
-      "transferTo": "Sent to",
-      "gstin": "GSTIN",
-      "placeOfSupply": "Place of supply",
+      "goesTo": "Goes to",
+      "collectedFrom": "Collected from",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
       "ewayBill": "E-way bill",
       "packages": "Packages",
       "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "value": "Value with GST"
+        "value": "Value with GST (₹)"
       },
-      "kitPart": "Part of this kit",
-      "serials": "Serial numbers: {serials}",
+      "serials": "Serial numbers:",
       "total": "Total value with GST",
-      "transferNote": "Stock moved between the company's own hubs. Not a sale.",
-      "received": "Received in good condition",
-      "printed": "Printed on {date}",
+      "transferNote": "Stock moved between the company's own hubs. This is not a sale.",
       "fileName": "Delivery challan {number}.pdf",
-      "collectedBy": "Collected by"
+      "collectedBy": "Collected by",
+      "kitParts": "In this kit:",
+      "cancelledNote": "Please do not send or hand over goods against this challan.",
+      "sign": {
+        "handedOver": "Handed over by",
+        "received": "Received by",
+        "receivedNote": "All came in good condition, except what is written below.",
+        "missing": "Missing or damaged"
+      }
     },
     "discomPack": {
       "title": "Pack for the electricity company",
@@ -5254,7 +5400,6 @@
       "project": "Project number",
       "gate": "Approval",
       "prepared": "Prepared on",
-      "printed": "Printed on {date}",
       "gates": {
         "portal_registration": "Portal registration",
         "feasibility": "Feasibility",
@@ -5285,9 +5430,7 @@
       "suppliedHeading": "System supplied",
       "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
       "columns": {
-        "item": "Item",
         "details": "Details",
-        "quantity": "Quantity",
         "document": "Document",
         "needed": "Needed",
         "filed": "Filed"
@@ -5386,44 +5529,38 @@
       "structureCapacity": "Capacity of the structure",
       "arrayCarried": "Solar array it carries",
       "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
-      "signFor": "For {company}",
-      "signatory": "Authorised signatory",
-      "signature": "Signature",
-      "signName": "Name",
-      "signDate": "Date"
+      "signatory": "Authorised signatory"
     },
     "handoverKit": {
       "title": "Handover kit",
       "project": "Project number",
-      "order": "Order number",
       "handedOver": "Handed over on",
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "cards": "A warranty card for each product with a serial number",
+        "warranty": "The warranty dates of each product with a serial number",
         "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
-      "cardsTitle": "Warranty cards",
-      "noCards": "No product with a serial number was delivered.",
-      "card": {
-        "product": "Product",
-        "serial": "Serial number",
-        "starts": "Warranty starts",
-        "ends": "Warranty ends"
-      },
       "itemsTitle": "Other items delivered",
       "columns": {
-        "item": "Item",
-        "quantity": "Quantity"
+        "product": "Product",
+        "serials": "Serial numbers",
+        "from": "Warranty from",
+        "until": "Warranty until"
       },
       "certificates": {
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "printed": "Printed on {date}",
-      "fileName": "Handover kit {number}.pdf"
+      "fileName": "Handover kit {number}.pdf",
+      "cmcUntil": "Until {end}",
+      "warrantyTitle": "Warranty",
+      "noSerials": "No product with a serial number was delivered.",
+      "callOrWrite": "If a product does not work, call {company} on {phone} or write to {email}. Keep its serial number at hand.",
+      "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
+      "write": "If a product does not work, write to {company} at {email}, with its serial number."
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -7676,7 +7813,7 @@
       "pdfHeading": "Quote document",
       "pdfReady": "The quote document is ready.",
       "pdfWaiting": "The quote document is being prepared. This takes a few seconds.",
-      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again from Integration health, then open this quote again.",
+      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again: in Settings, under “Is everything working?”. Then open this quote again.",
       "open": "Open the document",
       "send": "Send the quote",
       "sendIntro": "Send this quote to the customer on WhatsApp, or record that you gave them its document.",
@@ -8455,6 +8592,7 @@
       "feedback_received": "Feedback sent about a screen",
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
+      "visit_cancel_not_told": "Call a customer about a cancelled visit",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready",
@@ -8566,7 +8704,9 @@
         "window_closed": "The customer last wrote more than 24 hours ago.",
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
-        "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
+        "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -8755,6 +8895,10 @@
       "title": "Visit cancelled",
       "body": "A visit you were on was cancelled. Tap to open the project."
     },
+    "visit_cancel_not_told": {
+      "title": "Call a customer about a cancelled visit",
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
+    },
     "qc_rejected": {
       "title": "Quality check turned down",
       "body": "A quality check you sent was turned down. Tap to open the project and see what to put right."
@@ -8851,7 +8995,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. The customer of a confirmed visit is told on WhatsApp. If they can't be, the people who look after the project are told to call them. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -9352,7 +9496,7 @@
     "company": "Company",
     "noCompany": "You do not work for any company yet.",
     "sourcesHeading": "Forms and websites",
-    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. A form not connected here is kept aside on Integration health until it is.",
+    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. What a form not connected here sends is kept aside, in Settings under “Is everything working?”, until it is connected.",
     "connect": "Connect a form",
     "noSources": "No forms or websites are connected to this company yet.",
     "provider": {
@@ -9374,7 +9518,7 @@
     "disconnectLabel": "Disconnect {name}",
     "disconnected": "{name} is disconnected.",
     "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
     "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "connectTitle": "Connect a form",
     "changeTitle": "Change a form",
@@ -9549,12 +9693,12 @@
       "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
       "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
+      "visit_cancelled": "Sent when a confirmed site visit still to come is cancelled, by a person or with its project. Its blank: the date and time, or several when more visits are cancelled together.",
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
       "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
-    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save.",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
     "save": "Save",
@@ -9619,7 +9763,8 @@
       "blanksNone": "None",
       "changeBack": "Go back to the form",
       "changeIt": "Change it"
-    }
+    },
+    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save."
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",
@@ -11140,6 +11285,16 @@
       "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
       "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
       "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
+    },
+    "customerTold": {
+      "reading": "Checking whether the customer can be told on WhatsApp.",
+      "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
+      "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
+      "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
+      "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",
+      "not_mapped": "The customer is not told: this company has no approved WhatsApp template for a cancelled visit yet. Please call them.",
+      "unknown": "We could not check whether the customer can be told on WhatsApp. If they are not, you get a notification."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -12771,11 +12926,6 @@
       "who": "Who goes",
       "customer": "Customer",
       "noCustomer": "Customer not shown",
-      "project": "Project",
-      "phone": "Phone",
-      "noPhone": "No number saved",
-      "noCalls": "{phone} (asked not to be called)",
-      "phoneLoading": "Getting the number",
       "village": "Village",
       "noVillage": "Not known",
       "status": "Status",
@@ -12797,7 +12947,13 @@
       "confirmVisit": "Confirm visit",
       "proposedBy": "Proposed from",
       "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it.",
-      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it."
+      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it.",
+      "project": "Project",
+      "phone": "Phone",
+      "noPhone": "No number saved",
+      "noCalls": "{phone} (asked not to be called)",
+      "noCallsButVisit": "{phone} (asked not to be called; you may call once, about this visit only)",
+      "phoneLoading": "Getting the number"
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",
@@ -13767,6 +13923,8 @@
       "openPhoto": "Open arrival photo",
       "cancel": "Cancel dispatch",
       "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",
@@ -15370,6 +15528,110 @@
     "download": "Download file",
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
+  },
+  "settingsList": {
+    "title": "Settings",
+    "groups": {
+      "company": "Company",
+      "sales": "Sales",
+      "projects": "Projects",
+      "people": "People",
+      "safety": "Safety",
+      "connections": "Connections"
+    },
+    "lines": {
+      "companies": {
+        "name": "Companies",
+        "about": "Each company's details, logo, letterhead and bank account"
+      },
+      "pricesAndTax": {
+        "name": "Prices and tax",
+        "about": "GST rates and the split for solar"
+      },
+      "messageTemplates": {
+        "name": "Message templates",
+        "about": "What customers get on WhatsApp, and when"
+      },
+      "paymentTerms": {
+        "name": "Payment terms",
+        "about": "The parts an order is paid in"
+      },
+      "lenders": {
+        "name": "Lenders",
+        "about": "Banks and finance companies for customers' loans"
+      },
+      "pipelinesAndStages": {
+        "name": "Pipelines and stages",
+        "about": "The stages a lead goes through, call results and lead scores"
+      },
+      "leadSources": {
+        "name": "Lead sources",
+        "about": "Lead forms and websites that send leads here"
+      },
+      "projectSteps": {
+        "name": "Project steps",
+        "about": "The steps of a new project"
+      },
+      "checklists": {
+        "name": "Checklists",
+        "about": "What is checked at each step"
+      },
+      "papersToCollect": {
+        "name": "Papers to collect",
+        "about": "What a step cannot finish without"
+      },
+      "teamMembers": {
+        "name": "Team members",
+        "about": "Who can sign in, and in which company"
+      },
+      "teams": {
+        "name": "Teams",
+        "about": "Who leads which callers"
+      },
+      "roles": {
+        "name": "Roles",
+        "about": "What each role can see and do"
+      },
+      "shiftsLeaveAndHolidays": {
+        "name": "Shifts, leave and holidays",
+        "about": "Working hours, kinds of leave and days off"
+      },
+      "offices": {
+        "name": "Offices",
+        "about": "Where people check in"
+      },
+      "incentiveRules": {
+        "name": "Incentive rules",
+        "about": "What each role earns against its target"
+      },
+      "privacyCases": {
+        "name": "Privacy cases",
+        "about": "What customers ask about their own records"
+      },
+      "activityLog": {
+        "name": "Activity log",
+        "about": "Who changed what, and when"
+      },
+      "isEverythingWorking": {
+        "name": "Is everything working?",
+        "about": "WhatsApp, calls, lead forms and Tally"
+      },
+      "tally": {
+        "name": "Tally",
+        "about": "The office computers that read Tally"
+      },
+      "bringInAFile": {
+        "name": "Bring in a file",
+        "about": "Leads, customers, vendors, items and stock from a file"
+      },
+      "assistants": {
+        "name": "Assistants",
+        "about": "What each assistant may do, and its cost"
+      }
+    }
+  },
+  "formPage": {
+    "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
   },
   "publicPages": {
     "skip": "Skip to the page",
