@@ -251,8 +251,7 @@ describe('PlainTable', () => {
   it('is a list of rows on a phone, with the totals last', () => {
     expect(phone).toMatch(/<ul class="[^"]*@md:hidden[^"]*" aria-label="Orders by village">/);
     expect(phone).not.toContain('5 HP');
-    // The name under the figure is for the eye; a screen reader has it before the figure.
-    expect(heard(phone.replaceAll(/<span aria-hidden="true"[^>]*>[^<]*<\/span>/g, ''))).toBe(
+    expect(heard(phone)).toBe(
       'Chomu Amount ₹1,000 Open Bassi Amount ₹2,000 Open In all Amount ₹3,000',
     );
   });

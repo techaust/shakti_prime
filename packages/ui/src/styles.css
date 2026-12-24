@@ -75,8 +75,12 @@
 @utility phone-line {
   @apply text-body-dense order-last flow-root min-w-0 basis-full font-normal;
   font-size: min(var(--font-body-dense-size), 12cqi);
-  & > span {
+  & > span,
+  &[data-figure]::before {
     @apply text-text-muted float-right ml-3;
+  }
+  &[data-figure]::before {
+    content: attr(data-figure) / '';
   }
 }
 

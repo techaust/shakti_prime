@@ -51,9 +51,14 @@ describe('what stands at the right of the name', () => {
   it('has its name under it, unless it says what it is by itself', () => {
     const total = field('total', '₹2,40,000', { numeric: true });
     const shown = html(<PhoneRow title="Chomu" fields={[total]} />);
-    expect(shown).toMatch(/<span aria-hidden="true"[^>]*>The total<\/span>/);
+    expect(shown).toContain('<div class="phone-line" data-figure="The total">');
+    // The words stand in the page once.
+    expect(shown.match(/>The total</g)).toHaveLength(1);
     const bare = html(<PhoneRow title="Chomu" fields={[{ ...total, labelHidden: true }]} />);
-    expect(bare).not.toContain('<span aria-hidden');
+    expect(bare).not.toContain('data-figure');
+    // A name that is more than words is drawn as it is.
+    const named = html(<PhoneRow title="Chomu" fields={[{ ...total, label: <b>Total</b> }]} />);
+    expect(named).toContain('<span aria-hidden="true"><b>Total</b></span>');
     // Either way a screen reader hears it once, before the figure.
     for (const row of [shown, bare]) expect(heard(row)).toBe('Chomu The total ₹2,40,000');
   });

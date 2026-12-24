@@ -112,6 +112,9 @@ export function PhoneRow({
   const shown = fields.filter((f) => !nothing(f.value));
   const end = endField(shown);
   const line = shown.filter((f) => f !== end);
+  // The figure's name under it, for the eye alone. Its words are drawn by the styles, so that they
+  // stand in the page once, where a screen reader and a search have them.
+  const under = end?.labelHidden === true ? undefined : end?.label;
   return (
     <li
       className={join(
@@ -126,10 +129,9 @@ export function PhoneRow({
         {/* Read in the order of the columns: the figure stands beside the name for the eye alone. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
           {nothing(title) ? null : <div className="phone-name">{keepDates(title)}</div>}
-          <div className="phone-line">
-            {end === undefined || end.labelHidden === true ? null : (
-              // Its name under the figure, where the eye looks for it; the values flow beside it.
-              <span aria-hidden>{end.label}</span>
+          <div className="phone-line" data-figure={typeof under === 'string' ? under : undefined}>
+            {under === undefined || typeof under === 'string' ? null : (
+              <span aria-hidden>{under}</span>
             )}
             {line.length === 0 ? null : (
               <dl>
