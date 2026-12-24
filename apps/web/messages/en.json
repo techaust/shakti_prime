@@ -1690,7 +1690,11 @@
         "check": "Check",
         "openChats": "Open chats",
         "inbox": "Open Inbox",
-        "queue": "Open queue"
+        "queue": "Open queue",
+        "send": "Send",
+        "match": "Match",
+        "pay": "Pay",
+        "bookVisit": "Book"
       },
       "buttonFor": "{button}: {what}",
       "days": "{count, plural, one {# day late} other {# days late}}",
@@ -1843,6 +1847,79 @@
           "many": "{count, plural, one {# chat waits for a reply} other {# chats wait for a reply}}",
           "detail": "The message came {when}.",
           "details": "The oldest message came {when}."
+        },
+        "dispatches_to_send": {
+          "one": "Goods for {who} can leave",
+          "many": "{count, plural, one {# dispatch can leave now} other {# dispatches can leave now}}",
+          "detail": "Packed {when}. Nothing holds the goods back.",
+          "details": "The first was packed {when}. Nothing holds the goods back."
+        },
+        "counts_to_check": {
+          "one": "The count of {who} is ready to check",
+          "many": "{count, plural, one {# stock count is ready to check} other {# stock counts are ready to check}}",
+          "detail": "Sent {when}.",
+          "details": "The first was sent {when}."
+        },
+        "claims_at_supplier": {
+          "one": "A warranty claim waits for {who}",
+          "many": "{count, plural, one {# warranty claim waits for a supplier} other {# warranty claims wait for a supplier}}",
+          "detail": "Claim {number}, sent back {when}.",
+          "details": "The oldest was sent back {when}."
+        },
+        "visits_to_book": {
+          "one": "{who}: {step} has no visit",
+          "many": "{count, plural, one {# project has no visit booked} other {# projects have no visit booked}}",
+          "detail": "Project {number}, waiting since {time}.",
+          "details": "The oldest has waited since {time}."
+        },
+        "checks_to_sign": {
+          "one": "The quality check of {who} waits for you",
+          "many": "{count, plural, one {# quality check waits for you} other {# quality checks wait for you}}",
+          "detail": "Filled in {when}.",
+          "details": "The oldest was filled in {when}.",
+          "cannot": "The Project Manager or the General Manager signs it off."
+        },
+        "approvals_to_send": {
+          "one": "The subsidy papers of {who} wait for you",
+          "many": "{count, plural, one {# project has subsidy papers to send} other {# projects have subsidy papers to send}}",
+          "detail": "{step}, waiting since {time}.",
+          "details": "The oldest has waited since {time}."
+        },
+        "papers_to_file": {
+          "one": "A paper from {who} is not filed",
+          "many": "{count, plural, one {# paper from customers is not filed} other {# papers from customers are not filed}}",
+          "detail": "It came {when}.",
+          "details": "The oldest came {when}."
+        },
+        "tally_records_unmatched": {
+          "one": "A record of {who} in Tally has no order",
+          "many": "{count, plural, one {# record in Tally has no order} other {# records in Tally have no order}}",
+          "detail": "Record {number}, waiting since {time}.",
+          "details": "The oldest has waited since {time}."
+        },
+        "tally_checks_held": {
+          "one": "{missing, plural, one {# record has gone from Tally} other {# records have gone from Tally at once}}",
+          "many": "{count, plural, one {# check of Tally waits for you} other {# checks of Tally wait for you}}",
+          "detail": "In {who}, noticed {when}. Nothing has changed here yet.",
+          "details": "The first was noticed {when}. Nothing has changed here yet."
+        },
+        "claims_to_pay": {
+          "one": "{who} has a claim to be paid",
+          "many": "{count, plural, one {# approved claim is not paid yet} other {# approved claims are not paid yet}}",
+          "detail": "{amount}, approved {when}.",
+          "details": "The oldest was approved {when}."
+        },
+        "dealers_over_limit": {
+          "one": "{who} is over the credit limit",
+          "many": "{count, plural, one {# dealer is over the credit limit} other {# dealers are over the credit limit}}",
+          "detail": "{amount} counts against the limit.",
+          "details": "A new order from any of them is held until somebody decides."
+        },
+        "attendance_to_decide": {
+          "one": "A day of {who} waits for your answer",
+          "many": "{count, plural, one {# day waits for your answer} other {# days wait for your answer}}",
+          "detail": "For {from}.",
+          "details": "The oldest came {when}."
         }
       }
     },

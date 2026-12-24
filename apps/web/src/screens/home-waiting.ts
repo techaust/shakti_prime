@@ -1,4 +1,5 @@
 import type {
+  ApprovalsGroup,
   HomeFirstCallsDto,
   HomeWaitingDto,
   HomeWaitingKind,
@@ -7,7 +8,9 @@ import type {
   Scope,
 } from '@shakti/contracts';
 import {
+  AttendanceIcon,
   CallIcon,
+  DealerCreditIcon,
   DispatchIcon,
   ExpensesIcon,
   LeadsIcon,
@@ -15,16 +18,24 @@ import {
   MessagesIcon,
   MoneyIcon,
   OrdersIcon,
+  PapersIcon,
   PeopleIcon,
   PricesIcon,
   ProjectsIcon,
   PurchasingIcon,
   QuotesIcon,
+  StockCountsIcon,
+  TallyIcon,
+  VisitScheduleIcon,
+  WarrantyIcon,
 } from '@shakti/ui/icons';
 import type { Route } from 'next';
+import { approvalsHref, paperHref } from './approvals';
 import { customerHref } from './customers';
+import { dealerHref } from './dealer-credit';
 import { dispatchHref } from './dispatch';
-import { expenseClaimsHref } from './expense-approval';
+import { expenseClaimHref, expenseClaimsHref } from './expense-approval';
+import { withQuery } from './grown-list';
 import type { DaySection } from './home';
 import { reportHref } from './inventory-reports';
 import { istDay } from './ist';
@@ -33,7 +44,11 @@ import { ordersHref } from './order-filter';
 import { orderHref } from './orders';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
-import { teamAttendanceHref } from './attendance';
+import { countReviewHref } from './stock-counts';
+import { dailyCheckHref, dailyChecksHref, findOrderHref, recordsHref } from './tally-work';
+import { bookVisitHref, scheduleHref } from './visit-links';
+import { warrantyClaimHref, warrantyListHref } from './warranty';
+import { decisionHref, teamAttendanceHref } from './attendance';
 
 // What waits for a person on Home (docs/runs/phase7/vs-home.md, points 4 and 5): the one table that
 // gives each kind its icon, its order, its button and its address. Pure, so the page, the list it
@@ -66,7 +81,8 @@ export interface WaitingLine {
 }
 
 /** The word on a line's button; `home.waiting.button.<word>`. */
-export type WaitingButton = 'open' | 'decide' | 'review' | 'check' | 'openChats';
+export type WaitingButton =
+  'open' | 'decide' | 'review' | 'check' | 'openChats' | 'send' | 'bookVisit' | 'match' | 'pay';
 
 interface KindRule {
   icon: typeof CallIcon;
@@ -88,6 +104,11 @@ interface KindRule {
 const customer = (row: WaitingRow) =>
   row.accountId === null ? undefined : customerHref(row.accountId, row.entityId);
 const purchaseOrder = (row: WaitingRow) => `/procurement/orders/${row.id}` as Route;
+/** One group of Papers and approvals, of a company or of every one viewed. */
+const approvalsOf = (group: ApprovalsGroup) => ({
+  one: (entityId: number) => approvalsHref('todo', { entityId, group }),
+  all: approvalsHref('todo', { group }),
+});
 const purchaseReport = (view: string) => (entityId: number) =>
   reportHref('purchase_orders', { company: String(entityId), view });
 
@@ -236,6 +257,128 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     screen: 'quotes',
     row: (r) => quoteHref(r.entityId, r.id),
     button: 'open',
+  },
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  dispatches_to_send: {
+    icon: DispatchIcon,
+    late: false,
+    screen: 'inventory-dispatch',
+    row: (r) => dispatchHref(r.id),
+    button: 'send',
+    needs: ['inventory.dispatch.write', 'entity'],
+  },
+  counts_to_check: {
+    icon: StockCountsIcon,
+    late: false,
+    screen: 'inventory-counts',
+    row: (r) => countReviewHref(r.entityId, r.id),
+    button: 'check',
+    needs: ['inventory.stock.adjust', 'entity'],
+    list: {
+      one: (entityId) =>
+        withQuery('/inventory/counts', {
+          company: String(entityId),
+          view: 'open',
+          state: 'review',
+        }),
+    },
+  },
+  claims_at_supplier: {
+    icon: WarrantyIcon,
+    late: false,
+    screen: 'inventory-warranty',
+    row: (r) => warrantyClaimHref(r.entityId, r.id),
+    button: 'open',
+    list: { one: (entityId) => warrantyListHref(entityId, 'rma_raised') },
+  },
+  visits_to_book: {
+    icon: VisitScheduleIcon,
+    late: false,
+    screen: 'projects-schedule',
+    row: (r) => bookVisitHref(r.entityId, r.projectId ?? r.id),
+    button: 'bookVisit',
+    needs: ['projects.schedule.write', 'entity'],
+    // The queue has no day of its own: the address carries one for the other tabs alone.
+    list: { one: (entityId) => scheduleHref({ entityId, tab: 'queue', day: '' }) },
+  },
+  checks_to_sign: {
+    icon: StockCountsIcon,
+    late: false,
+    screen: 'projects-approvals',
+    row: (r) =>
+      r.projectId === null
+        ? approvalsHref('todo', { entityId: r.entityId, group: 'check' })
+        : projectHref(r.entityId, r.projectId, { tab: 'checks' }),
+    button: 'check',
+    needs: ['projects.qc.signoff', 'entity'],
+    list: approvalsOf('check'),
+  },
+  approvals_to_send: {
+    icon: PapersIcon,
+    late: false,
+    screen: 'projects-approvals',
+    row: (r) =>
+      r.projectId === null
+        ? approvalsHref('todo', { entityId: r.entityId, group: 'approval' })
+        : projectHref(r.entityId, r.projectId),
+    button: 'open',
+    list: approvalsOf('approval'),
+  },
+  papers_to_file: {
+    icon: PapersIcon,
+    late: false,
+    screen: 'projects-approvals',
+    row: (r) => paperHref({ entityId: r.entityId, intakeId: r.id }, { group: 'paper' }),
+    button: 'check',
+    list: approvalsOf('paper'),
+  },
+  tally_records_unmatched: {
+    icon: TallyIcon,
+    late: false,
+    screen: 'reconciliation',
+    row: (r) => findOrderHref(String(r.entityId), r.id),
+    button: 'match',
+    needs: ['finance.recon.write', 'entity'],
+    list: { one: (entityId) => recordsHref(String(entityId)) },
+  },
+  tally_checks_held: {
+    icon: TallyIcon,
+    late: false,
+    screen: 'tally-checks',
+    row: (r) => dailyCheckHref(String(r.entityId), r.id),
+    button: 'check',
+    needs: ['finance.recon.write', 'entity'],
+    list: { one: (entityId) => dailyChecksHref(String(entityId)) },
+  },
+  claims_to_pay: {
+    icon: ExpensesIcon,
+    late: false,
+    screen: 'finance-expenses',
+    row: (r) => expenseClaimHref(String(r.entityId), r.id, { tab: 'approved' }),
+    button: 'pay',
+    needs: ['finance.payment.write', 'entity'],
+    list: { one: (entityId) => expenseClaimsHref(String(entityId), { tab: 'approved' }) },
+  },
+  // Dealer credit's own tab also holds who is late, held or without a limit.
+  dealers_over_limit: {
+    icon: DealerCreditIcon,
+    late: false,
+    screen: 'dealer-credit',
+    row: (r) => dealerHref({ entityId: r.entityId, accountId: r.id }),
+    button: 'open',
+  },
+  attendance_to_decide: {
+    icon: AttendanceIcon,
+    late: false,
+    screen: 'hr-attendance-team',
+    row: (r) =>
+      r.decision === null
+        ? teamAttendanceHref({ company: String(r.entityId), view: 'decide' })
+        : decisionHref({ kind: r.decision, id: r.id }, String(r.entityId)),
+    button: 'decide',
+    list: {
+      one: (entityId) => teamAttendanceHref({ company: String(entityId), view: 'decide' }),
+    },
   },
 };
 
