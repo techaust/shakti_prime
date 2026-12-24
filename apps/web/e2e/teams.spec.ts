@@ -3,6 +3,7 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   rowOf,
   showCompany,
@@ -299,6 +300,57 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await openArchive();
     await expect(page.getByText(`${second} is archived.`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a team' }).first()).toBeFocused();
+  });
+
+  test('a second save of one person’s roles says what changed meanwhile', async ({
+    page,
+    context,
+  }) => {
+    test.setTimeout(180_000);
+    await openAdmin(page, '/admin/teams');
+    await rowOf(dataGrid(page, 'Teams'), run.team)
+      .getByRole('button', { name: /in New Team/ })
+      .click();
+    await page
+      .getByRole('dialog', { name: `People in ${run.team}` })
+      .getByRole('link', { name: run.later })
+      .click();
+    await page.waitForURL('**/admin/users?person=*');
+    const rolesIn = async (tab: Page) => {
+      await (await hydrated(tab.getByRole('button', { name: `Actions for ${run.later}` }))).click();
+      await tab.getByRole('menuitem', { name: 'Change roles' }).click();
+      return tab.getByRole('dialog', { name: `Change roles for ${run.later}` });
+    };
+    const second = await context.newPage();
+    await second.goto(page.url());
+    const mine = await rolesIn(second);
+    await mine
+      .getByLabel(COMPANY, { exact: true })
+      .selectOption({ label: 'Tele-Caller (Lead Calling)' });
+
+    // The first tab takes the person out of their team while the second one's form is open.
+    const theirs = await rolesIn(page);
+    await theirs.getByLabel(`Team in ${COMPANY}`).selectOption({ label: 'No team' });
+    await theirs.getByRole('button', { name: 'Save roles' }).click();
+    await expect(theirs).toBeHidden();
+
+    await mine.getByRole('button', { name: 'Save roles' }).click();
+    await expect(
+      mine.getByText('Someone else changed this person', { exact: false }),
+    ).toBeVisible();
+    await expect(
+      mine.getByText(
+        `${COMPANY}: before, Tele-Caller (Cold Calling) in ${run.team}. Now, Tele-Caller (Cold Calling), no team.`,
+      ),
+    ).toBeVisible();
+    // The role chosen here is kept, and the team left alone follows the change.
+    await expect(mine.getByLabel(`Team in ${COMPANY}`)).toHaveValue('');
+    await expectNoAxeViolations(second, { include: '[role="dialog"]' });
+    await mine.getByRole('button', { name: 'Save roles' }).click();
+    await expect(mine).toBeHidden();
+    const row = rowOf(dataGrid(second, 'Team members'), run.later);
+    await expect(row).toContainText('Tele-Caller (Lead Calling)');
+    await expect(row).not.toContainText(run.team);
   });
 });
 

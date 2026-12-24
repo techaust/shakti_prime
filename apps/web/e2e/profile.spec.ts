@@ -3,7 +3,9 @@ import {
   accountButton,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
+  signedInAs,
   signedOut,
   snap,
   test,
@@ -118,4 +120,20 @@ test('a device set to more contrast gets it until a contrast is chosen', async (
     html.dataset.contrast = 'high';
   });
   expect(await outline(page)).toBe(stronger);
+});
+
+test.describe('the switch before a contrast is chosen', () => {
+  // Nobody chooses a contrast for this person, so the switch shows what the device asks for.
+  test.use(signedInAs('hrAdmin'));
+
+  test('shows what the device asks for, and changes with it', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await page.goto('/settings/profile');
+    const contrast = await hydrated(page.getByRole('switch', { name: 'Stronger contrast' }));
+    await expect(contrast).toHaveAttribute('aria-checked', 'true');
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await expect(contrast).toHaveAttribute('aria-checked', 'false');
+    // Showing it saved nothing: the page still follows the device.
+    await expect(page.locator('html')).not.toHaveAttribute('data-contrast');
+  });
 });
