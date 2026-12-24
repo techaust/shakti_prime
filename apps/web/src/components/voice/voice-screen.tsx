@@ -114,13 +114,20 @@ export function VoiceScreen({
   const lineId = useRef(0);
   const holding = useRef(false);
 
-  useEffect(
-    () => () => {
-      void roomRef.current?.leave();
-      roomRef.current = undefined;
-    },
-    [],
-  );
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+      // React's checks in development run this again at once, also when a talk's parts arrive: only
+      // a page that is still gone afterwards leaves the room.
+      queueMicrotask(() => {
+        if (here.current) return;
+        void roomRef.current?.leave();
+        roomRef.current = undefined;
+      });
+    };
+  }, []);
 
   // The buttons that began or ended a talk go with it: the focus goes to what took their place.
   const phase = live !== undefined ? 'talk' : ended !== undefined ? 'ended' : 'start';
