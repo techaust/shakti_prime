@@ -17,14 +17,20 @@ export const HEALTH_PATH = '/api/v1/health';
 /** Where the proxy sends everything else while the site is shut (`app/closed/route.ts`). */
 export const CLOSED_PATH = '/closed';
 
-/** Whether a program asked, and not a person's browser for a page. */
-const forPrograms = (pathname: string) => /^\/(api|\.well-known|error-words)(\/|$)/.test(pathname);
+/** Who asked, for the closed answer: a rewritten request keeps the address it was made with. */
+export const CLOSED_FOR_HEADER = 'x-shakti-closed-for';
 
-/** The closed answer's address for a request, or undefined for the health address. */
-export function closedAddress(request: NextRequest): URL | undefined {
+/** Whether a program asked, and not a person's browser for a page. */
+const forProgram = (pathname: string) => /^\/(api|\.well-known|error-words)(\/|$)/.test(pathname);
+
+/** Where a request goes while the site is shut, and as whose; undefined for the health address. */
+export function closedAddress(
+  request: NextRequest,
+): { address: URL; asker: 'program' | 'person' } | undefined {
   const { pathname } = request.nextUrl;
   if (pathname === HEALTH_PATH) return undefined;
-  const address = new URL(CLOSED_PATH, request.url);
-  if (forPrograms(pathname)) address.searchParams.set('as', 'json');
-  return address;
+  return {
+    address: new URL(CLOSED_PATH, request.url),
+    asker: forProgram(pathname) ? 'program' : 'person',
+  };
 }

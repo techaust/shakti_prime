@@ -7,7 +7,7 @@ import {
   sentryIngestOrigin,
 } from './csp';
 import { needsSignIn, PATH_HEADER, SERVER_ACTION_HEADER, signInPath } from './session-gate';
-import { closedAddress, siteShut } from './site-shut';
+import { CLOSED_FOR_HEADER, closedAddress, siteShut } from './site-shut';
 
 /**
  * What is no page: the JSON routes, the push service worker and a page the browser loads ahead.
@@ -38,8 +38,11 @@ function pageAsked(request: NextRequest): boolean {
  */
 export function proxy(request: NextRequest): NextResponse {
   if (siteShut()) {
-    const address = closedAddress(request);
-    return address === undefined ? NextResponse.next() : NextResponse.rewrite(address);
+    const closed = closedAddress(request);
+    if (closed === undefined) return NextResponse.next();
+    const headers = new Headers(request.headers);
+    headers.set(CLOSED_FOR_HEADER, closed.asker);
+    return NextResponse.rewrite(closed.address, { request: { headers } });
   }
   if (!pageAsked(request)) return NextResponse.next();
   const serverAction = request.method === 'POST' && request.headers.has(SERVER_ACTION_HEADER);

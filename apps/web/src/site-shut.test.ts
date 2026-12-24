@@ -8,7 +8,7 @@ import { GET as closedRoute } from './app/closed/route';
 import { GET as health } from './app/api/v1/health/route';
 import { GET as localFile, PUT as localUpload } from './app/api/v1/files/local/[token]/route';
 import { config, proxy } from './proxy';
-import { siteShut } from './site-shut';
+import { CLOSED_FOR_HEADER, siteShut } from './site-shut';
 
 // The maintenance answer: with the owner's switch on, no route and no page of the app runs. The
 // routes are read from the folders, so a new one cannot be left out.
@@ -33,6 +33,11 @@ const ADDRESSES = readdirSync(APP, { recursive: true, encoding: 'utf8' })
 const ask = (path: string, init?: ConstructorParameters<typeof NextRequest>[1]) =>
   new NextRequest(new URL(path, SITE), init);
 const rewrittenTo = (response: Response) => response.headers.get('x-middleware-rewrite');
+/** The closed answer as Next.js asks for it: at the address asked for, with the proxy's header. */
+const answerTo = (request: NextRequest) => {
+  const asker = proxy(request).headers.get(`x-middleware-request-${CLOSED_FOR_HEADER}`) ?? '';
+  return closedRoute(new Request(request.url, { headers: { [CLOSED_FOR_HEADER]: asker } }));
+};
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -62,7 +67,7 @@ describe('while the site is shut', () => {
         proxy(ask(path, { headers: { 'next-router-prefetch': '1', cookie: 'a=b' } })),
         proxy(ask(path, { headers: { 'upstash-signature': 'signed' } })),
       ];
-      return !matched || !answers.every((r) => rewrittenTo(r)?.startsWith(`${SITE}/closed`));
+      return !matched || !answers.every((r) => rewrittenTo(r) === `${SITE}/closed`);
     });
     expect(through).toEqual([]);
     // An address nobody made, too.
@@ -77,8 +82,9 @@ describe('while the site is shut', () => {
       '/api/auth/sign-in/email',
       '/.well-known/jwks.json',
     ]) {
-      const address = rewrittenTo(proxy(ask(path, { method: 'POST' }))) ?? '';
-      const response = closedRoute(new Request(address));
+      // What the caller itself says it is changes nothing.
+      const headers = { [CLOSED_FOR_HEADER]: 'person' };
+      const response = answerTo(ask(path, { method: 'POST', headers }));
       expect(response.status).toBe(503);
       expect(response.headers.get('retry-after')).toBe('600');
       const { error } = ErrorEnvelope.parse(await response.json());
@@ -92,7 +98,7 @@ describe('while the site is shut', () => {
 
   it('shows a person a page of its own, with no script, name, number or link', async () => {
     vi.stubEnv('BOS_SITE_SHUT', 'yes');
-    const response = closedRoute(new Request(rewrittenTo(proxy(ask('/leads'))) ?? ''));
+    const response = answerTo(ask('/leads'));
     expect(response.status).toBe(503);
     expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('content-security-policy')).toContain("default-src 'none'");

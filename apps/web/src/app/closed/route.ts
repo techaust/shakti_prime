@@ -1,5 +1,5 @@
 import { closedForPrograms, closedPage } from '../../closed-answer';
-import { siteShut } from '../../site-shut';
+import { CLOSED_FOR_HEADER, siteShut } from '../../site-shut';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
  */
 function closed(request: Request): Response {
   if (!siteShut()) return new Response(null, { status: 404 });
-  return new URL(request.url).searchParams.get('as') === 'json'
+  return request.headers.get(CLOSED_FOR_HEADER) === 'program'
     ? closedForPrograms(request)
     : closedPage();
 }
