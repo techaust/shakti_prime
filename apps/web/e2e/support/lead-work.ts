@@ -47,6 +47,7 @@ export async function expectOpen(page: Page, name: string): Promise<void> {
 
 /** Opens the list that a phone folds to one line; on a wider screen it always stands open. */
 export async function unfoldList(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const fold = page.locator('button[aria-controls$="-list"]').filter({ visible: true });
   if ((await fold.count()) === 0) return;
   await hydrated(fold);
@@ -55,7 +56,6 @@ export async function unfoldList(page: Page): Promise<void> {
 
 /** Finds a lead by its name; answers the hit that opens it. */
 export async function searchFor(page: Page, name: string): Promise<Locator> {
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   await unfoldList(page);
   const search = await hydrated(page.getByRole('searchbox', { name: /Find a lead/ }));
   await search.fill(name);

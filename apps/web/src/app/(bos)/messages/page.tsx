@@ -51,7 +51,7 @@ export default async function MessagesPage({
       title={t('title')}
       description={t('intro')}
       // On a phone an open chat has the screen to itself, without the title and the views.
-      className="max-md:has-[[data-chat-open]]:*:first:hidden"
+      className="max-md:has-[[data-chat-open]]:*:not-last:hidden"
       tabs={
         <PageTabs label={t('viewsLabel')}>
           {CHAT_VIEWS.map((name) => (

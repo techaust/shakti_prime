@@ -40,7 +40,7 @@ test.describe('calling as a tele-caller', () => {
     await expect(page.getByRole('region', { name: 'How did the call go?' })).toBeVisible();
     await expect(page.getByRole('heading', { name: /calls? to make$/, level: 2 })).toHaveCount(1);
     await openLead(page, lead);
-    await expect(page.getByText('Farmer Pumps').first()).toBeVisible();
+    await expect(page.getByText(/^Farmer Pumps, /).filter({ visible: true }).first()).toBeVisible();
     await expect(page.getByRole('link', { name: 'Calling team' })).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
