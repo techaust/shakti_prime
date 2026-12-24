@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for the papers (part A), B for labels and emails (part B) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)); lead to confirm |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), taken over and finished on seat 14 (lane 791), the review's fixes on seat 15 (lane 853), the last three on seat 11 (lane 941), Opus 5.6 at high |
-| State | part A built, reviewed and its six findings fixed, with migrations and pictures ready; the screen of point 9 waits for `vs-shell` |
-| Next step | the lead checks the fixes, takes `main` in and merges; the screen of point 9 once `vs-shell` is on `main` |
+| State | part A built and reviewed; the review's six findings and the last check's three are mended, with migrations and pictures ready; the screen of point 9 is not built |
+| Next step | the prep takes `main` in, moves the three migrations behind its last one and merges; then the screen of point 9, since `vs-shell` is on `main` (#487) |
 
 ## Brief
 Every paper, label and email that leaves the system looks like one company's, says first what its reader came for, and can be signed, paid or answered. The owner approved the direction on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), then [the audit of the papers and emails](../../14-reviews/2026-12-ux-audit/print-mail.md) whole (its findings are F1 to F43 below), [the design system](../../08-design-system.md) §6 and §11, [ADR 0009](../../adr/0009-chromium-html-pdf-and-print.md) and [the print notes](../../04-architecture-appendix/print.md). The drawing's part is `pages/public.js` and `pages/public.css` in `origin/docs/design-proposal:docs/13-client-packs/design-proposal/`: open `paper-quote`, `paper-proforma`, `paper-challan`, `paper-labels` and `mail-invite`, and read the lane `public` in its report (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`).
@@ -459,11 +459,23 @@ The kit was tried the same way: asked for again during the first print, it names
 3. The definer answers a word and not yes or no, so that the worker can tell a late print from a real mismatch. A mismatch still fails and is tried again.
 4. The audit trail of a cancel that waited behind a "ready" now says the dispatch was `ready` before. It said `draft`, from the same early read.
 
+**A red unit test of this branch, found on the way and mended.** The domain's `event-emitters.test.ts` failed in 2 of its 4 tests since `ac4691002`, the start of the review's fixes: `requestChallanPrint()` asked for the print from above the commands, and the event catalogue did not name `inventory.dispatch.cancel` under `print.document.requested`. CI would have stopped the merge. The function moved, unchanged, to `packages/domain/src/stock/challan-print.ts`; the catalogue names the cancel, and `docs/data/events.md` is made again.
+
 **Beside it, not mended:** a proof page printed late retires nothing newer, but it stays `ready` itself until the next proof, so a bank account changed in those seconds stays readable in that one file by its id, to whoever may edit companies. It is as old as the proof page, and was read in the code, not tried.
 
 **Pictures:** none changes. The one proforma picture that could, `print-proforma`, has a bank account.
 
-CHECKS_HERE
+**Checks,** all through the lock. The code of A, B and C is that of `e31c6ca3f`. After the whole suite only the move above changed code, and the whole suite was not run again for it.
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, once and unbroken, on the empty database 54336, at `7fb7e3654` (41 min 27 s, nothing from the cache) | db 3,912 passed (121 files); domain 3,452 passed (209); web 880 passed and 3 skipped (80), the three that need the OCR model |
+| On 54331 before it, at `2ffc42d56`: the db files `finance`, `handover-cmc`, `phase5-isolation`, `phase4-sweep`, `grants`, `right-deciders`; the domain files `finance`, `project-handover`, `dispatch` | 671 passed; 77 passed |
+| Unit tests, whole: contracts, db, domain, web, at `6491c183c` | 382, 242, DOMAIN_PENDING and 3,261 passed (1 skipped in web) |
+| Typecheck of contracts, db, domain and web, at `e31c6ca3f` | passed |
+| ESLint on every file changed; `format:check`; `copy-lint`; `db:generate`; `db:docs`, at `2ffc42d56` | passed; no schema changes; the two documents made again |
+| `check-doc-links.py` | 1 finding, the path in `fu-label-files.md` that stands so on `main` |
+
+**Not run:** the build and `js-budget`, since no code outside the worker's documents and the templates changed in the app; the journeys and the pictures, since no screen changed; the whole-repository lint. The prep runs them after taking `main` in. No `EXPLAIN`: there is no new list or search. Nothing was printed on real paper.
 
 ### 24-12-2026, the lead's answers to the five questions
 

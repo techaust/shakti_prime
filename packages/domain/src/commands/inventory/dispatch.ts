@@ -13,7 +13,6 @@ import {
   PickDispatchInput,
   ReadyDispatchInput,
   RecordEwayBillInput,
-  type ChallanPdfVersion,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
@@ -25,6 +24,7 @@ import { salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { dispatchMachine, type DispatchRecord } from '../../state-machines/machines/dispatch';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
+import { requestChallanPrint } from '../../stock/challan-print';
 import { emitDispatchMoves } from '../../stock/dispatch-moves';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
@@ -81,22 +81,6 @@ async function changed(
     challanNo: after.challanNo,
     orderState,
   };
-}
-
-/** Asks the render worker for the dispatch's challan on the company's letterhead, as `version`. */
-function requestChallanPrint(
-  ctx: CommandContext,
-  d: DispatchFacts,
-  challanId: string,
-  version: ChallanPdfVersion,
-): void {
-  ctx.emit({
-    type: 'print.document.requested',
-    entityId: d.entityId,
-    aggregateType: 'dispatch',
-    aggregateId: d.id,
-    payload: { documentType: 'delivery_challan', documentId: challanId, version },
-  });
 }
 
 /**
