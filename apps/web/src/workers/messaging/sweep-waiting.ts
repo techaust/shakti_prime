@@ -91,7 +91,7 @@ export async function sweepWaitingMessages(deps: WaitingSweepDeps): Promise<Wait
           principal,
           scope,
           (ctx) => kind.find(ctx, { entityId, afterId, limit: page }),
-          { name: `messaging.waiting.${kind.counts}`, pool: 'app_user' },
+          { name: 'messaging.waiting.list', pool: 'app_user' },
         );
         for (const messageId of waiting) {
           if (spent()) break;
