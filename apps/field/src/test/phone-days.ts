@@ -47,6 +47,7 @@ export type Problem =
   | 'said to be empty with something still on it'
   | 'the office told of more or less than what went'
   | 'open while it is to empty itself'
+  | 'its unlock shown though its sign-in had ended'
   | 'the office ordered it emptied and it never was'
   | 'open as somebody other than the person who signed in'
   | 'a call ended in an error'
@@ -493,6 +494,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
     if (after !== 'signedOut' && kept.get('shakti.emptying')?.includes('"empty":false') === true) {
       broken('open while it is to empty itself');
     }
+    if (after === 'locked' && kept.has('shakti.owed_sign_out')) {
+      broken('its unlock shown though its sign-in had ended');
+    }
     if (after === 'locked' && before !== 'signedOut') closedAt = cameBackAt;
     if (after === 'ready' || after === 'codeDue') {
       if (provenAt < closedAt) broken('opened with no PIN or fingerprint since it closed');
@@ -690,6 +694,11 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   trouble = false;
   await clock.pass();
   if (running > 0) broken('a call never ended', String(running));
+  // Before the phone asks the office again, whose answer would mend it.
+  const emptyingYet = kept.get('shakti.emptying')?.includes('"empty":false') === true;
+  if (status() === 'signedOut' && !emptyingYet && kept.has('shakti.refresh_token')) {
+    broken('something of the person is left on a phone signed out', 'its token');
+  }
   note('from here every call goes through');
   act('comeBack');
   await clock.pass();
