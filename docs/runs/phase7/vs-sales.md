@@ -397,4 +397,8 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 
 **Two shared test lists became shorter,** with the coordinator's agreement: `components/shell/page-actions.test.ts` (`orders/order-screen.tsx`, `quotes/quote-screen.tsx`) and `style-rules.test.ts` (`components/quotes`). Both list screens still to convert, and these are converted.
 
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the release of a credit hold (tried: the debt grew from ₹40,000 to ₹9,00,000 meanwhile), an order cancelled that somebody has just confirmed.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
 ## Review
