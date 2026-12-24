@@ -282,7 +282,19 @@ The needs are three facts: `sign_in_refused` with its time, `leaves_open_leads` 
 
 At half the volume (642 people) the refusals took 10.3 ms, the counts 25.6 ms and `needs_you` 33.2 ms. No plan asks for an index. The first plan read the lifts over every month of the trail; the look-up is now bound to the hour.
 
-**Checks:** CHECKS_HERE
+**Checks,** at `7c804a1a6`, the last commit that changed code:
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 packages |
+| ESLint on the folders touched, no warning allowed | passed |
+| Prettier | the whole repository passed before the one line of `users-screen.tsx`, then every file changed |
+| Unit tests | `@shakti/domain` 4,427; `web` 2,789 and 1 skipped, which this slice did not touch; `@shakti/contracts` 382 |
+| On Postgres, one file at a time | `people` 25, `admin-lists` 9, `list-sort` 10, `reader-parity` 8, `project-handover` 14; of `web`, `actions` 47 and `demo-data` 9 |
+
+Failed on the way: `admin-lists.test.ts` once, since the new test's people sorted after its own, which it reads as the last of the list; they now sort first. The same case failed once more on the rows that first run had left in this database, and passed when those were renamed there. The typecheck once, on the row type in `users-screen.tsx`.
+
+**Did not run here:** the three security suites whole, the build, the JavaScript budget, the journeys.
 
 **Waits for `fu-teams`:** the fourth need (`needsTeam()` with `TeamGapSchema`: the company and why), its share of the count and of the view, and the test *a person who needs a team at one company of two*. Its place: one more kind in `PersonNeedSchema` and one more read in `personNeeds()`; the list, the counts and the page then follow by themselves. The team of each role is on the rows today as an id (`entityRoles[].teamId`); its name comes from `listTeamOptions`. Its gap `may_do_without` is not one of the two the brief counts.
 
