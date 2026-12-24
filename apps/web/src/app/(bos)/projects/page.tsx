@@ -15,10 +15,8 @@ import {
   loadProjectBoard,
 } from '../../../actions/project-board';
 import { BoardList } from '../../../components/projects/board-list';
-import { ContractsList } from '../../../components/projects/contracts-list';
-import { FinishedList } from '../../../components/projects/finished-list';
-import { HeldList } from '../../../components/projects/held-list';
 import { Lanes } from '../../../components/projects/lanes';
+import { ContractsList, FinishedList, HeldList } from '../../../components/projects/later-lists';
 import { ProjectFilters } from '../../../components/projects/project-filters';
 import { ReadFailed } from '../../../components/projects/read-failed';
 import { ViewTabs } from '../../../components/projects/view-tabs';

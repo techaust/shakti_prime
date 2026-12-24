@@ -12,9 +12,9 @@ import {
 } from './support/fixtures';
 import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
 import {
+  FIELD_NOTICES_JOURNEY,
   HANDOVER_JOURNEY,
   PROJECT_JOURNEY,
-  PROJECT_VISIT_JOURNEY,
   PROJECTS,
   SNAPSHOT_COMPANY,
   SUBSIDY_JOURNEY,
@@ -267,14 +267,15 @@ test.describe('as the Project Manager, the views of the list', () => {
     await expect(going).toContainText('Survey');
     await expect(going).not.toContainText('Farmer pumps');
 
-    // By village, a word typed wrong included: every row found is of that village or one like it.
+    // By village.
     await page.goto('/projects?view=going');
-    await find(page, PROJECT_VISIT_JOURNEY.village);
-    await expect(going).toContainText(PROJECT_VISIT_JOURNEY.customer);
+    await find(page, FIELD_NOTICES_JOURNEY.village);
+    await expect(going).toContainText(FIELD_NOTICES_JOURNEY.customer);
+    await expect(going).not.toContainText(PROJECT_JOURNEY.customer);
     // By its number, one project and no other.
     await find(page, SUBSIDY_JOURNEY.projectNo[projectName()]);
     await expect(going).toContainText(SUBSIDY_JOURNEY.customer);
-    await expect(going).not.toContainText(PROJECT_VISIT_JOURNEY.customer);
+    await expect(going).not.toContainText(FIELD_NOTICES_JOURNEY.customer);
 
     await search(page).fill('No such village anywhere');
     await expect(page.getByText('No project matches')).toBeVisible();
