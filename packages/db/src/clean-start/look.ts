@@ -2,6 +2,7 @@ import { LOGIN_ROLES } from '../login-roles';
 import { assertNamed, readTarget, shellProblems } from './address';
 import { assertSameCommit, ownCommit } from './commit';
 import {
+  assertLocks,
   assertNobodyElse,
   assertNoStrangers,
   assertOwnMigrations,
@@ -88,6 +89,7 @@ export async function lookAhead(
     if (phase !== undefined) await check(() => database.look(assertOwnMigrations));
     await check(() => database.look((tx) => assertNoStrangers(tx, loginRoles)));
     await check(() => database.tryOnly((tx) => assertRights(tx, loginRoles)));
+    await check(() => database.look(assertLocks));
     const now = await check(() => database.look(clockIn));
     if (now !== undefined) {
       const own = await check(tools.commit ?? ownCommit);

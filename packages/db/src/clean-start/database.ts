@@ -273,6 +273,35 @@ export async function assertRights(
   if (lacking.length > 0) refuse('rights-missing', `it may not ${lacking.join('; ')}`);
 }
 
+/**
+ * How many locks the emptying's one transaction takes: it holds every table, empties it, and with it
+ * its indexes and the table PostgreSQL keeps its long texts in, some of them twice. The rehearsal
+ * holds the real number to this one.
+ */
+export async function locksNeeded(tx: postgres.ISql): Promise<number> {
+  const [row] = await tx<{ n: number }[]>`
+    select 200 + 2 * (count(*) + 2 * count(*) filter (where c.reltoastrelid <> 0))::int as n
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = any (${[...APP_SCHEMAS]}) and c.relkind in ('r', 'p', 'i', 'I', 'S')`;
+  return row?.n ?? refuse('database-unreadable');
+}
+
+/** Refuses when the server plans for fewer locks than that, and says what to raise to what. */
+export async function assertLocks(tx: postgres.ISql): Promise<void> {
+  const need = await locksNeeded(tx);
+  const [row] = await tx<{ each: number; sessions: number }[]>`
+    select current_setting('max_locks_per_transaction')::int as each,
+           current_setting('max_connections')::int
+             + current_setting('max_prepared_transactions')::int as sessions`;
+  if (row === undefined) return refuse('database-unreadable');
+  const planned = row.each * row.sessions;
+  if (need <= planned) return;
+  refuse(
+    'locks-few',
+    `about ${String(need)} are needed and ${String(planned)} planned for: max_locks_per_transaction from ${String(row.each)} to ${String(Math.ceil(need / row.sessions))}`,
+  );
+}
+
 /** Asks for the number of open sessions until there is none; refuses when some stay open. */
 export async function untilNone(
   open: () => Promise<number>,
@@ -401,6 +430,7 @@ export class CleanStartDatabase {
       await assertOwnMigrations(tx);
       await assertNoStrangers(tx, logins);
       await assertRights(tx, logins);
+      await assertLocks(tx);
     });
   }
 

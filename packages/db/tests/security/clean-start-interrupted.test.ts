@@ -70,7 +70,7 @@ describe('stopped before the emptying is kept', () => {
 });
 
 describe('stopped after it', () => {
-  it.each(['emptied', 'signed-out', 'migrate', 'seed', 'files', 'problems', 'last'])(
+  it.each(['emptied', 'signed-out', 'clear', 'migrate', 'seed', 'files', 'problems', 'last'])(
     'leaves the site shut (%s), and a second run ends it',
     async (at) => {
       await runAndKill(at);
@@ -293,7 +293,7 @@ describe('the end of the run', () => {
     await session.end();
   });
 
-  it.each(['migrate', 'seed'] as const)(
+  it.each(['clear', 'migrate', 'seed'] as const)(
     'stays shut when a step fails (%s), says so without its words, and a second run ends it',
     async (step) => {
       const work = bench.tools.work[step];
@@ -327,8 +327,8 @@ describe('the end of the run', () => {
     expect(error.message).toContain('Whether another run has ended this since is not known');
     // The other run's five steps alone, after this one's two: this one did not seed.
     expect(bench.steps).toEqual([
-      ...['empty', 'migrate'],
-      ...['empty', 'migrate', 'seed', 'problems', 'problems'],
+      ...['empty', 'clear', 'migrate'],
+      ...['empty', 'clear', 'migrate', 'seed', 'problems', 'problems'],
     ]);
     expect((await bench.state()).signIn).toEqual([true, true]);
   });

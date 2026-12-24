@@ -55,7 +55,7 @@ const [refA, refB] = ['a'.repeat(20), 'b'.repeat(20)];
 describe('with every condition met', () => {
   it('empties, starts again as on the first day, takes the mark off and lets the logins back in', async () => {
     await cleanStart(bench.tools);
-    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems', 'problems']);
+    expect(bench.steps).toEqual(['empty', 'clear', 'migrate', 'seed', 'problems', 'problems']);
     expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
     expect(bench.lines.join('\n')).toMatch(/The site is still shut/);
   });
@@ -283,7 +283,7 @@ describe('two people at once', () => {
     await cleanStart(bench.tools);
     expect(second?.code).toBe('someone-else');
     expect(second?.message).toContain('Nothing was changed.');
-    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems', 'problems']);
+    expect(bench.steps).toEqual(['empty', 'clear', 'migrate', 'seed', 'problems', 'problems']);
   });
 
   it('refuses while the migrations of a release run', async () => {

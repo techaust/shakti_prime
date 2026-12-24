@@ -82,6 +82,52 @@ export function migrationHashes(): string[] {
   return entries.map((entry) => migrationHash(FOLDER, entry.tag));
 }
 
+/** One thing the app made, with the statement that drops it. */
+export interface AppObject {
+  kind: 'view' | 'table' | 'routine' | 'sequence' | 'type';
+  /** Quoted, for a statement. */
+  name: string;
+  drop: string;
+}
+
+/**
+ * Everything that stands in the app's schemas and is not an extension's, a column's or another
+ * object's own part, which goes with it. `strangersIn` has refused before this is used when one of
+ * them is on no list.
+ */
+export async function appObjects(tx: postgres.ISql): Promise<AppObject[]> {
+  return tx<AppObject[]>`
+    with app as (
+      select oid, nspname from pg_namespace where nspname = any (${[...APP_SCHEMAS]})
+    ), standing as (
+      select 'pg_class'::regclass as catalogue, c.oid,
+             case when c.relkind in ('v', 'm') then 'view'
+                  when c.relkind = 'S' then 'sequence' else 'table' end as kind,
+             format('%I.%I', app.nspname, c.relname) as name,
+             case c.relkind when 'v' then 'view' when 'm' then 'materialized view'
+                            when 'S' then 'sequence' when 'f' then 'foreign table'
+                            else 'table' end as what
+        from pg_class c join app on app.oid = c.relnamespace
+       where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+      union all
+      select 'pg_proc'::regclass, p.oid, 'routine',
+             format('%I.%I(%s)', app.nspname, p.proname, pg_get_function_identity_arguments(p.oid)),
+             'routine'
+        from pg_proc p join app on app.oid = p.pronamespace
+      union all
+      select 'pg_type'::regclass, t.oid, 'type', format('%I.%I', app.nspname, t.typname), 'type'
+        from pg_type t join app on app.oid = t.typnamespace
+       where t.typrelid = 0 and t.typelem = 0
+    )
+    select kind, name, 'drop ' || what || ' if exists ' || name as drop from standing s
+     where not exists (select 1 from pg_depend d
+                        where d.classid = s.catalogue and d.objid = s.oid
+                          and (d.deptype = 'e'
+                               or (s.kind <> 'table' and d.deptype = 'i')
+                               or (s.kind = 'sequence' and d.deptype = 'a' and d.refobjsubid > 0)))
+     order by kind, name`;
+}
+
 /**
  * What stands in the database that is on no list: a schema, a login, an object in the app's own
  * schemas or a job that neither the app nor Supabase made. Partitions of the app's tables, a

@@ -58,7 +58,7 @@ export interface BenchSpec {
   loginRoles: string[];
 }
 
-type Step = 'empty' | 'migrate' | 'seed' | 'problems';
+type Step = 'empty' | 'clear' | 'migrate' | 'seed' | 'problems';
 
 export interface BenchHooks {
   /** What the person types, by what is asked. */
@@ -109,11 +109,24 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
     work: {
       async empty(tx) {
         await own(tx);
-        await tx.unsafe(
-          `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions, drizzle cascade;
-           drop table if exists public.principals, public.entities, public.stock_movements, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
-        );
+        const tables = await tx<{ name: string }[]>`
+          select format('%I.%I', schemaname, tablename) as name from pg_tables
+           where schemaname in ('public', 'audit_partitions', 'drizzle')`;
+        if (tables.length > 0) {
+          await tx.unsafe(`truncate table ${tables.map((t) => t.name).join(', ')}`);
+        }
         await worked('empty');
+      },
+      async clear(transaction) {
+        await transaction(async (tx) => {
+          await own(tx);
+          await tx.unsafe(
+            `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions, drizzle cascade;
+             drop table if exists public.principals, public.entities, public.stock_movements, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
+          );
+          return false;
+        });
+        await worked('clear');
       },
       async migrate() {
         await onItsOwn(async (sql) => {

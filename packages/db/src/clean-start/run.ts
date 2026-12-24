@@ -26,12 +26,16 @@ import { assertSiteShut } from './site';
 import { assertPerson, type Terminal } from './starter';
 
 /**
- * What empties the database and starts it again. Nothing fills this yet but the tests' stand-in,
- * which works on databases of its own (docs/runs/phase7/production-only.md, the early check).
+ * What empties the database and starts it again (`work.ts`). Most tests fill it with a stand-in that
+ * works on a small database of its own; the rehearsal runs the real one.
  */
 export interface CleanStartWork {
-  /** Drops everything the app made, in the transaction given and nowhere else. */
+  /** Takes every record out, in the transaction given and nowhere else. */
   empty: (tx: postgres.TransactionSql) => Promise<void>;
+  /** Drops everything the app made, a few things in each transaction it asks for. */
+  clear: (
+    transaction: (run: (tx: postgres.TransactionSql) => Promise<boolean>) => Promise<boolean>,
+  ) => Promise<void>;
   migrate: () => Promise<void>;
   seed: () => Promise<void>;
   /** What is not as on a database's first day, in plain words. */
@@ -151,7 +155,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     if (left > 0) refuse('files-left', `at least ${String(left)}`);
   };
 
-  /** One transaction: the logins barred, everything dropped, the note in the mark's place. */
+  /** One transaction: the logins barred, every record gone, the note in the mark's place. */
   const empty = (copy: CheckedCopy | undefined) =>
     database.transaction(async (tx) => {
       await lockTables(tx);
@@ -225,6 +229,8 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     terminal.say("The database is emptied, and the app's logins are barred.");
     await database.signOut(loginRoles);
     terminal.say("The app's logins are signed out.");
+    await working(() => work.clear((run) => database.transaction(run)));
+    terminal.say('Everything the app had made is removed.');
     // These two work on connections of their own: only while this run still holds its session.
     await database.now();
     await working(() => work.migrate());

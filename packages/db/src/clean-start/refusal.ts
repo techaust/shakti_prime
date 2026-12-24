@@ -70,6 +70,10 @@ const REFUSALS = {
     is: "The database's owner may not do here all that this tool has to do",
     todo: 'Ask the lead developer: nothing is emptied before every right is there',
   },
+  'locks-few': {
+    is: 'The database is set up for fewer locks than emptying it takes in one step',
+    todo: 'Raise the setting that is named to at least the number that is named, and start the database again',
+  },
   stranger: {
     is: 'Something stands in the database that neither the app nor Supabase made, as far as this tool knows',
     todo: 'Find out who made it and whether it is still needed. Take it away by hand, or ask the lead developer to add it to the list',
