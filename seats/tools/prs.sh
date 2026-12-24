@@ -1,0 +1,2 @@
+# prs.sh <pr>...: says when each pull request's checks have all ended
+R=techaust/shakti_prime; for x in "$@"; do ( while :; do s=$(gh pr view $x --repo $R --json statusCheckRollup,state --jq '.state+" "+([.statusCheckRollup[]|select(.status!="COMPLETED")]|length|tostring)+" "+([.statusCheckRollup[]|select(.conclusion=="FAILURE")|.name]|unique|join(", "))' 2>/dev/null); case "$s" in MERGED*|CLOSED*|"OPEN 0 "?*) echo "PR $x: $s"; break;; esac; sleep 60; done ) & done; wait
