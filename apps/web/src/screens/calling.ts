@@ -3,13 +3,16 @@
 
 import type {
   CallQueueItemDto,
+  CallQueuePageDto,
   DispositionDto,
   DispositionNextAction,
+  ListCallQueueInput,
+  ListTeamQueuesInput,
   OpportunityLostReason,
   OpportunityState,
 } from '@shakti/contracts';
 import type { Route } from 'next';
-import { localFromIso } from './customers';
+import { companyParam, localFromIso } from './customers';
 import { IST_OFFSET_MS } from './ist';
 
 /** What an outcome asks the caller for before the call is saved. */
@@ -91,6 +94,71 @@ export function defaultCallbackLocal(now: Date): string {
   const local = new Date(now.getTime() + IST_OFFSET_MS);
   const nextDay = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() + 1);
   return localFromIso(new Date(nextDay + 10 * HOUR_MS - IST_OFFSET_MS).toISOString());
+}
+
+/** The companies' names by id while several are viewed; undefined while one is, which needs none. */
+export type ViewedCompanies = Readonly<Record<number, string>> | undefined;
+
+/** Whose queue a team lead is viewing, and in which company: what the address of the page names. */
+export interface MemberQueue {
+  callerId: string;
+  entityId?: number;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+/**
+ * The person and the company an address of Calling or Converting names, for a reader who sees a
+ * team's (`?caller=` or `?owner=`, with `&company=`). One's own name with no company is one's own
+ * screen; with a company it is one's row of the team's list, opened as a member's is.
+ */
+export function memberOf(
+  person: string | string[] | undefined,
+  company: string | string[] | undefined,
+  readerId: string,
+): MemberQueue | undefined {
+  if (typeof person !== 'string' || !UUID.test(person)) return undefined;
+  const callerId = person.toLowerCase();
+  const entityId = companyParam(company);
+  if (entityId === undefined) return callerId === readerId ? undefined : { callerId };
+  return { callerId, entityId };
+}
+
+/**
+ * What a page of the queue is read with: the caller's own, or a team member's in the company of the
+ * address. The page, Refresh and Load more all read with it, so a member's queue is always read in
+ * the same company: a team belongs to one, and a request for several shows a team lead none of it.
+ */
+export function queueInput(
+  member: MemberQueue | undefined,
+  cursor?: string | null,
+): ListCallQueueInput {
+  return {
+    limit: 50,
+    ...(cursor === undefined || cursor === null ? {} : { cursor }),
+    ...(member === undefined ? {} : { callerId: member.callerId }),
+    ...(member?.entityId === undefined ? {} : { entityId: member.entityId }),
+  };
+}
+
+/**
+ * What the team's queues are asked with for the member's name on their page: their company alone,
+ * when the address names it, so a team lead of several does not count every company's queues.
+ */
+export function memberTeamInput(member: MemberQueue): ListTeamQueuesInput {
+  return member.entityId === undefined ? {} : { entityId: member.entityId };
+}
+
+/**
+ * The queue with its next page. A lead can move between two reads (its call falls due), so one
+ * already shown is not listed again.
+ */
+export function withNextPage(shown: CallQueuePageDto, page: CallQueuePageDto): CallQueuePageDto {
+  const ids = new Set(shown.items.map((lead) => lead.opportunityId));
+  return {
+    ...page,
+    items: [...shown.items, ...page.items.filter((l) => !ids.has(l.opportunityId))],
+  };
 }
 
 /** The workspace showing one team member's queue, for their team lead. */

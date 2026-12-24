@@ -19,7 +19,7 @@ Your work is to keep every team of your companies moving: leads called on time, 
 
 ## Answers
 
-- Ask questions about the business on [Ask the Business](/ask). Each answer shows its records.
+- Ask questions about the business on [Ask](/ask). Each answer shows its records.
 - See who changed what on [Activity log](/admin/activity).
 
 ## Rules to keep

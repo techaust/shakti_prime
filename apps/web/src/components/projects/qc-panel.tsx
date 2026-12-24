@@ -29,6 +29,7 @@ import { rejectQc, signoffQc, submitQc } from '../../actions/project-qc';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { formatDateTime } from '../../screens/format';
 import { liveInspection, mayDecide, numberAnswer, withoutProblem } from '../../screens/project-qc';
+import { useSayError } from '../../i18n/use-error-words';
 import { PhotoPlace } from '../files/photo-place';
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
@@ -417,7 +418,7 @@ function QcForm({
 }) {
   const t = useTranslations('projects.qc');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const common = useTranslations('common');
   const router = useRouter();
   const { run, pending, failure } = useCommand(submitQc);
@@ -451,7 +452,7 @@ function QcForm({
             checkingLong: t('photoChecking'),
             ready: t('photoReady'),
             failed: files('uploader.failed'),
-            error: (key) => errors(key),
+            error: sayError,
           },
           (id) => {
             recorded = id;

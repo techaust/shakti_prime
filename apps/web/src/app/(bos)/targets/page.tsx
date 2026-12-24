@@ -29,7 +29,7 @@ export default async function TargetsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('targets'));
+  const { principal, access, activeEntityId, can } = await screenAccess(navRequires('targets'));
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
@@ -65,7 +65,17 @@ export default async function TargetsPage({
       }
     >
       {screen.ok ? (
-        <TargetsScreen key={entityId} data={screen.data} />
+        <TargetsScreen
+          key={entityId}
+          data={screen.data}
+          nobody={
+            can('admin.users.write', 'all')
+              ? 'make_team'
+              : can('sales.targets.write', 'entity')
+                ? 'ask_executive'
+                : 'not_in_team'
+          }
+        />
       ) : (
         <FailureMessage failure={firstFailure(screen)} />
       )}
