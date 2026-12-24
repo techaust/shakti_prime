@@ -47,6 +47,11 @@ export const vendors = pgTable(
      */
     kind: text('kind').notNull().default('supplier'),
     isActive: boolean('is_active').notNull().default(true),
+    /**
+     * The import job whose undo archived the vendor (`app.import_vendors_undo()`), so a later file
+     * brings it back; null when a person archived it, which an import never undoes.
+     */
+    archivedByImport: uuid('archived_by_import'),
     notes: text('notes'),
     ...timestamps,
     ...actorsRequired,
@@ -76,6 +81,10 @@ export const vendors = pgTable(
       sql`${t.leadTimeDays} is null or ${t.leadTimeDays} between 0 and 365`,
     ),
     check('vendors_kind_check', sql`${t.kind} in ('supplier', 'contractor')`),
+    check(
+      'vendors_archived_by_import_check',
+      sql`${t.archivedByImport} is null or not ${t.isActive}`,
+    ),
     check('vendors_notes_check', sql`${t.notes} is null or length(${t.notes}) <= 2000`),
     uniqueIndex('vendors_gstin_unique')
       .on(t.gstin)

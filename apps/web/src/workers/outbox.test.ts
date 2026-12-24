@@ -1,8 +1,9 @@
 import { newId, type DeliveredEvent } from '@shakti/contracts';
 import type { ClaimOutbox, OutboxRow, OutboxUpdate } from '@shakti/db';
 import { memoryEventPublisher, memoryKeyValue, type EventPublisher } from '@shakti/domain';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryAlertSink } from '../observability/alerts';
+import type * as QStashModule from './qstash';
 
 /** The rows the next claim hands out, and what the run recorded for them. */
 const outbox = vi.hoisted(() => ({
@@ -10,21 +11,51 @@ const outbox = vi.hoisted(() => ({
   updates: [] as readonly OutboxUpdate[],
   fail: undefined as Error | undefined,
   spent: [] as string[],
+  /** When set, what each claim in turn finds waiting, in place of `rows`: the nudge claims again. */
+  waiting: undefined as (() => OutboxRow[]) | undefined,
+  /** The rows each claim answered with, in order. */
+  claims: [] as number[],
+}));
+/**
+ * More claims than any case here makes (the longest makes 7). The stand-ins below never give the
+ * event loop a turn, so a run that never ends would hang vitest, its own time limit with it: the
+ * claim past this many throws, and the case fails by name.
+ */
+const MAX_CLAIMS = vi.hoisted(() => 50);
+const queue = vi.hoisted(() => ({ nudges: 0 }));
+
+vi.mock('./qstash', async (importOriginal) => ({
+  ...(await importOriginal<typeof QStashModule>()),
+  nudgeViaQStash: () => {
+    queue.nudges += 1;
+    return Promise.resolve();
+  },
 }));
 
 vi.mock('@shakti/db/outbox', () => ({
   claimOutbox: (async (limit, deliver, _max, onDeadLettered) => {
     if (outbox.spent.length > 0) onDeadLettered?.(outbox.spent);
     if (outbox.fail !== undefined) throw outbox.fail;
-    const claimed = outbox.rows.slice(0, limit);
+    const claimed = (outbox.waiting?.() ?? outbox.rows).slice(0, limit);
+    outbox.claims.push(claimed.length);
+    if (outbox.claims.length > MAX_CLAIMS) {
+      throw new Error(`the run never ends: it has claimed ${outbox.claims.length} times`);
+    }
     outbox.updates = claimed.length === 0 ? [] : await deliver(claimed);
     return { claimed: claimed.length, deadLettered: outbox.spent };
   }) satisfies ClaimOutbox,
   checkOutboxReady: () => Promise.resolve('ok'),
 }));
 
-const { ALERT_IDS, FAILING_RUNS_ALERT, inProcessEventPublisher, lastPublisherRun, publishOutbox } =
-  await import('./outbox');
+const {
+  ALERT_IDS,
+  FAILING_RUNS_ALERT,
+  inProcessEventPublisher,
+  lastPublisherRun,
+  LOCAL_NUDGE_BUDGET_MS,
+  nudgeOutbox,
+  publishOutbox,
+} = await import('./outbox');
 
 let sequence = 0;
 function row(overrides: Partial<OutboxRow> = {}): OutboxRow {
@@ -51,6 +82,9 @@ beforeEach(() => {
   outbox.updates = [];
   outbox.fail = undefined;
   outbox.spent = [];
+  outbox.waiting = undefined;
+  outbox.claims = [];
+  queue.nudges = 0;
 });
 
 describe('publishOutbox and the outbox alerts (docs/03-roadmap-appendix/phase1.md §5.2)', () => {
@@ -263,5 +297,100 @@ describe('inProcessEventPublisher and its deadline (a nudge carries no more than
     });
     expect(counts).toMatchObject({ claimed: 3, published: 1, failed: 0 });
     expect(outbox.updates).toEqual([{ id: outbox.rows[0]?.id, outcome: 'published' }]);
+  });
+});
+
+describe('nudgeOutbox (after a change commits)', () => {
+  const NO_QUEUE = {
+    QSTASH_TOKEN: '',
+    QSTASH_CURRENT_SIGNING_KEY: '',
+    QSTASH_NEXT_SIGNING_KEY: '',
+  };
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    for (const [name, value] of Object.entries(NO_QUEUE)) vi.stubEnv(name, value);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  /** An event no worker can read, so its worker fails every time. */
+  const broken = () => row({ payload: { v: 1 } });
+
+  it('with no queue, delivers the event a worker wrote while the first was delivered', async () => {
+    // The second is there only once the first claim has been made: its worker wrote it.
+    const [first, written] = [row(), row()];
+    const waiting = [[first], [written], []];
+    outbox.waiting = () => waiting.shift() ?? [];
+    await nudgeOutbox();
+    expect(outbox.claims).toEqual([1, 1, 0]);
+    expect(outbox.updates).toEqual([]);
+    expect(queue.nudges).toBe(0);
+  });
+
+  it('claims once when nothing waits', async () => {
+    outbox.waiting = () => [];
+    await nudgeOutbox();
+    expect(outbox.claims).toEqual([0]);
+  });
+
+  it('ends when a worker fails: the event waits out its backoff', async () => {
+    const waiting = [[broken()]];
+    outbox.waiting = () => waiting.shift() ?? [];
+    await nudgeOutbox();
+    expect(outbox.claims).toEqual([1, 0]);
+  });
+
+  it.each([
+    ['always writes another event', () => row()],
+    ['always leaves one that fails', broken],
+  ])('stops at its budget when a worker %s', async (_what, next) => {
+    // Each claim takes a second and a half on the clock.
+    const started = Date.now();
+    outbox.waiting = () => {
+      vi.setSystemTime(Date.now() + 1_500);
+      return [next()];
+    };
+    await nudgeOutbox();
+    // The last claim starts inside the budget, and none starts after it.
+    expect(outbox.claims).toHaveLength(Math.ceil(LOCAL_NUDGE_BUDGET_MS / 1_500));
+    expect(Date.now() - started).toBeLessThan(LOCAL_NUDGE_BUDGET_MS + 1_500);
+  });
+
+  it('gives each pass only what is left of the budget', async () => {
+    // The second claim finds two events and the budget spent: the first of a call always goes, and
+    // the other is given back for the next run.
+    const [a, b, c] = [row(), row(), row()];
+    const waiting = [[a], [b, c]];
+    outbox.waiting = () => {
+      const found = waiting.shift() ?? [];
+      vi.setSystemTime(Date.now() + LOCAL_NUDGE_BUDGET_MS / 2);
+      return found;
+    };
+    await nudgeOutbox();
+    expect(outbox.claims).toEqual([1, 2]);
+    expect(outbox.updates).toEqual([{ id: b.id, outcome: 'published' }]);
+  });
+
+  it('with a queue, asks it once and delivers nothing itself', async () => {
+    vi.stubEnv('QSTASH_TOKEN', 'outbox-test-token');
+    vi.stubEnv('QSTASH_CURRENT_SIGNING_KEY', 'outbox-test-current-signing-key');
+    vi.stubEnv('QSTASH_NEXT_SIGNING_KEY', 'outbox-test-next-signing-key');
+    vi.stubEnv('BETTER_AUTH_URL', 'http://localhost:3000');
+    outbox.waiting = () => [row()];
+    await nudgeOutbox();
+    expect(queue.nudges).toBe(1);
+    expect(outbox.claims).toEqual([]);
+  });
+
+  it('on a hosted site without a queue, delivers nothing: its schedule does', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    vi.stubEnv('NEXT_PHASE', '');
+    vi.stubEnv('BOS_ENVIRONMENT', 'production');
+    outbox.waiting = () => [row()];
+    await nudgeOutbox();
+    expect(queue.nudges).toBe(0);
+    expect(outbox.claims).toEqual([]);
   });
 });

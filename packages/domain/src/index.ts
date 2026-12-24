@@ -228,7 +228,7 @@ export {
   archivePriceList,
   createPriceList,
 } from './commands/pricing/price-lists';
-export { archiveItem, createItem, updateItem } from './commands/catalogue/items';
+export { archiveItem, createItem, restoreItem, updateItem } from './commands/catalogue/items';
 // H1 stock ledger
 export {
   archiveBin,
@@ -1279,6 +1279,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,
   type StatusLine,
@@ -1385,6 +1386,7 @@ export {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from './commands/hr/leave';
 export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -1487,6 +1489,7 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -1611,7 +1614,11 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
-export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
+export {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,
@@ -1619,6 +1626,7 @@ export {
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
   boardSlotsQuery,
   checkScheduleVisit,
@@ -1632,6 +1640,7 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitCancelCheck,
   visitContact,
   visitsToCome,
 } from './queries/projects/project-visits';
@@ -1747,7 +1756,10 @@ export { istDay } from './projects/schedule';
 export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
+  cancelledVisitWords,
+  distinctTimes,
   pickVisitOffers,
+  visitMessageRefusal,
   visitMilestoneValues,
   visitOfferLine,
   visitTimeWords,

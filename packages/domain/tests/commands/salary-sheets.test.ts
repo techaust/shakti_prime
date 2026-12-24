@@ -15,7 +15,7 @@ import {
   createTestUser,
   principalFor,
 } from '@shakti/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
@@ -24,10 +24,12 @@ import {
   issueSalarySheet,
   recordSalarySheetFile,
 } from '../../src/commands/hr/salary-sheets';
+import { withdrawLeave } from '../../src/commands/hr/leave';
 import { attendancePerson } from '../../src/hr/attendance-load';
-import { isoWeekday } from '../../src/hr/leave-days';
+import { isoWeekday, spanDays } from '../../src/hr/leave-days';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
+import { getLeaveWithdrawal } from '../../src/queries/hr/hr';
 import {
   checkSalarySheetMonth,
   listSalarySheets,
@@ -36,8 +38,14 @@ import {
   readSalarySheetContent,
 } from '../../src/queries/hr/salary-sheets';
 
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(() => {
+    console.error(`the salary sheets of this run are in ${String(YEAR)}`);
+  });
+});
+
 afterAll(async () => {
-  await removeRule();
+  await removeRows();
   await closeDb();
 });
 
@@ -45,15 +53,18 @@ afterAll(async () => {
 // PRD HR-04): each employee once, each claim and each incentive movement once across months,
 // versions and two makers at once, the days equal to HR2's, and nothing private on the trail. The
 // people, shift, check-ins, incentives and runs are this file's own, in company 3 (company 4 for a
-// person on two companies' staff; company 1 is the wrong one), in a random year of 1946 to 1988
-// (India's time was +05:30 throughout) so an earlier run's rows meet none of this run's months.
-// Every amount is a synthetic test value.
+// person on two companies' staff; company 1 is the wrong one), in a year of 1946 to 1988 (India's
+// time was +05:30 throughout) in which neither has a sheet, reimbursement run or incentive yet; they
+// are removed at the end, and those of a stopped run in the set-up. Every amount is a synthetic
+// test value.
 
 const E = 3;
 const SECOND = 4;
 const OTHER = 1;
 const SHA = 'b'.repeat(64);
-const YEAR = 1946 + Math.floor(Math.random() * 43);
+/** The years this file works in, and this run's own among them. */
+const YEARS = { from: 1946, to: 1988 };
+let YEAR: number;
 const month = (m: number) => `${String(YEAR)}-${String(m).padStart(2, '0')}`;
 const dayOf = (m: number, d: number) => `${month(m)}-${String(d).padStart(2, '0')}`;
 const daysIn = (m: number) => new Date(Date.UTC(YEAR, m, 0)).getUTCDate();
@@ -146,18 +157,72 @@ const worked = async (who: Staff, date: string, from: string, to: string) => {
 };
 
 /**
- * Removes this file's incentive rule and every accrual under it, as the table owner with the
- * append-only triggers set aside: HR3's daily close owes each month from a company's earliest rule,
- * so a rule of this file's year left behind would owe company 3's months to HR3's suites.
+ * Removes this file's rows, as the table owner with the append-only triggers set aside: its people
+ * of companies 3 and 4 (named `hr4 …`, joined in its years) with their days and claims, and the
+ * sheets, runs, incentives, rules, holidays, shifts and leave types its people of the office (named
+ * `hr4 …` too) made, those that have a date in its years. The accounts stay. A rule left behind
+ * would owe company 3's months to HR3's suites: its daily close owes each month from a company's
+ * earliest rule.
  */
-async function removeRule(): Promise<void> {
+async function removeRows(): Promise<void> {
+  const companies = [E, SECOND];
+  const [first, last] = [`${String(YEARS.from)}-01-01`, `${String(YEARS.to)}-12-31`];
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
-      await tx`delete from incentive_accruals where entity_id = ${E} and rule_id = ${ruleId}`;
-      await tx`delete from incentive_rules where id = ${ruleId}`;
+      const makers = tx`select id from users
+        where name in ('hr4 hr admin', 'hr4 accounts', 'hr4 executive')`;
+      const sheets = tx`select id from salary_sheets where entity_id = any(${companies})
+                           and month_end between ${first} and ${last} and created_by in (${makers})`;
+      await tx`delete from files where purpose = 'salary_sheet' and id in (${sheets})`;
+      await tx`delete from salary_sheet_runs where sheet_id in (${sheets})`;
+      await tx`delete from salary_sheet_lines where sheet_id in (${sheets})`;
+      await tx`delete from salary_sheets where id in (${sheets})`;
+      const people = tx`select id from employees where entity_id = any(${companies})
+                           and name like 'hr4 %' and joined_on between ${first} and ${last}`;
+      const events = tx`select selfie_file_id from attendance_events where employee_id in (${people})`;
+      await tx`delete from files where purpose = 'attendance_selfie' and id in (${events})`;
+      await tx`delete from attendance_events where employee_id in (${people})`;
+      await tx`delete from leave_requests where employee_id in (${people})`;
+      await tx`delete from regularisations where employee_id in (${people})`;
+      await tx`delete from expense_claims where employee_id in (${people})`;
+      await tx`delete from expense_reimbursements where entity_id = ${E}
+                 and month_end between ${first} and ${last} and created_by in (${makers})`;
+      await tx`delete from incentive_accruals where entity_id = ${E} and created_by in (${makers})
+                 and (created_at at time zone 'Asia/Kolkata')::date between ${first} and ${last}`;
+      await tx`delete from incentive_rules where entity_id = ${E} and published_by in (${makers})
+                 and effective_from between ${first} and ${last}`;
+      await tx`delete from holidays where entity_id = ${E} and created_by in (${makers})
+                 and on_date between ${first} and ${last}`;
+      await tx`delete from employees where id in (${people})`;
+      await tx`delete from shifts where entity_id = ${E} and created_by in (${makers})`;
+      await tx`delete from leave_types where entity_id = ${E} and created_by in (${makers})`;
     }),
   );
+}
+
+/** One of this file's years in which companies 3 and 4 have no sheet, run or incentive. */
+async function freeYear(): Promise<number> {
+  const companies = [E, SECOND];
+  const free = await asMigrator(
+    (m) => m<{ year: number }[]>`
+      select y as year from generate_series(${YEARS.from}::int, ${YEARS.to}::int) y
+       where not exists (select 1 from salary_sheets s
+                          where s.entity_id = any(${companies}) and extract(year from s.month_end) = y)
+         and not exists (select 1 from expense_reimbursements r
+                          where r.entity_id = any(${companies}) and extract(year from r.month_end) = y)
+         and not exists (select 1 from incentive_accruals a
+                          where a.entity_id = any(${companies})
+                            and extract(year from a.created_at at time zone 'Asia/Kolkata') = y)`,
+  );
+  const picked = free[Math.floor(Math.random() * free.length)];
+  if (picked === undefined) {
+    throw new Error(
+      `companies ${companies.join(' and ')} have a sheet, a run or an incentive in every year of ` +
+        `${String(YEARS.from)} to ${String(YEARS.to)}: this suite needs a fresh database`,
+    );
+  }
+  return picked.year;
 }
 
 /**
@@ -258,6 +323,8 @@ const lineOf = (content: SalarySheetContentDto, who: Staff): SalarySheetLineDto 
   content.lines.find((l) => l.employeeId === who.employeeId);
 
 beforeAll(async () => {
+  await removeRows();
+  YEAR = await freeYear();
   hr = await holder('hr_admin', 'hr4 hr admin');
   accounts = await holder('accounts', 'hr4 accounts');
   exec = await holder('executive', 'hr4 executive');
@@ -678,7 +745,17 @@ describe("the days equal HR2's", () => {
       checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
     );
     expect(after.changedCount).toBe(1);
-    expect(after.lines.find((l) => l.employeeId === worker.employeeId)).toMatchObject({
+    // Every page of the check: the person may stand past its first fifty.
+    const checked = [...after.lines];
+    for (let cursor = after.nextCursor; cursor !== null;) {
+      const at: string = cursor;
+      const page = await asPrincipal(hr, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month: month(M), cursor: at }),
+      );
+      checked.push(...page.lines);
+      cursor = page.nextCursor;
+    }
+    expect(checked.find((l) => l.employeeId === worker.employeeId)).toMatchObject({
       changed: true,
       daysPresent: 4.5,
     });
@@ -728,6 +805,130 @@ describe("the days equal HR2's", () => {
       'Was at the site',
     ])
       expect(text).not.toContain(secret);
+  });
+});
+
+describe('leave cancelled after the month’s sheet was made', () => {
+  // A leave from the last days of M into NEXT; only M's sheet is made.
+  const [M, NEXT] = [1, 2];
+  let person: Staff;
+  let paid: { id: string; first: string; last: string };
+  let unpaid: { id: string; first: string; last: string };
+  // A day off inside a leave is a day of leave on the sheet (leave comes before a day off), so the
+  // days a leave has in M are its calendar days there, whatever weekday the year's dates fall on.
+  let paidInM: number;
+  let unpaidInM: number;
+  const working = (m: number) =>
+    Array.from({ length: daysIn(m) }, (_, i) => dayOf(m, i + 1)).filter((d) => isoWeekday(d) !== 7);
+
+  /** Approved leave with its days taken, the working days among them counted by the shift. */
+  async function leave(type: string, first: string, last: string, days: number) {
+    const id = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
+                   days, state, requested_by, decided_by, decided_at)
+                 values (${id}, ${E}, ${person.employeeId}, ${type}, ${first}, ${last}, ${days},
+                   'approved', ${person.userId}, ${exec.id}, now())`;
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                   leave_request_id, created_by)
+                 values (${newId()}, ${E}, ${person.employeeId}, ${type}, 'use', ${-days}, ${id}, ${exec.id})`;
+      }),
+    );
+    return { id, first, last };
+  }
+
+  const check = (m: number) =>
+    asPrincipal(hr, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(m) }));
+  const checked = async (m: number) => {
+    const answer = await check(m);
+    return answer.lines.find((l) => l.employeeId === person.employeeId);
+  };
+
+  beforeAll(async () => {
+    person = await staff('hr4 changes plans', dayOf(1, 1));
+    const [, unpaidFirst, unpaidLast] = working(M) as [string, string, string];
+    unpaid = await leave(unpaidType, unpaidFirst, unpaidLast, 2);
+    const [lastTwo, inNext] = [working(M).slice(-2), working(NEXT).slice(0, 2)];
+    paid = await leave(paidType, lastTwo[0] ?? '', inNext[1] ?? '', 4);
+    unpaidInM = spanDays(unpaid.first, unpaid.last);
+    paidInM = spanDays(paid.first, dayOf(M, daysIn(M)));
+    // On the last working day of the month they came to work all the same.
+    await worked(person, lastTwo[1] ?? '', '09:30', '18:00');
+  });
+
+  it('keeps the version as it was made, names the person, and the next version has the new days', async () => {
+    const v1 = await issue(hr, M, 0);
+    const line = lineOf(v1, person);
+    expect(line).toMatchObject({
+      daysPresent: 0,
+      paidLeaveDays: paidInM,
+      unpaidLeaveDays: unpaidInM,
+    });
+    const absentBefore = line?.absentDays ?? 0;
+    const read = async () =>
+      JSON.stringify(
+        await asPrincipal(hr, (ctx) =>
+          readSalarySheetContent(ctx, { entityId: E, sheetId: v1.sheet.id }),
+        ),
+      );
+    const made = await read();
+    expect((await check(M)).changedCount).toBe(0);
+
+    // The question names the one month with a cancelled day whose sheet is made.
+    expect(
+      await asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id: paid.id, lastDayKept: null })),
+    ).toMatchObject({
+      daysReturned: 4,
+      daysKept: 0,
+      balanceAfter: 0,
+      sheetMonths: [dayOf(M, daysIn(M))],
+    });
+    // Kept to the end of the month, only days of the month with no sheet are cancelled.
+    expect(
+      (
+        await asPrincipal(hr, (ctx) =>
+          getLeaveWithdrawal(ctx, { id: paid.id, lastDayKept: dayOf(M, daysIn(M)) }),
+        )
+      ).sheetMonths,
+    ).toEqual([]);
+
+    const cancel = (of: { id: string; last: string }) =>
+      run<{ sheetMonths: string[] | null }>(hr, withdrawLeave, {
+        id: of.id,
+        lastDayKept: null,
+        seenToDate: of.last,
+        reason: 'They came to work',
+      });
+    expect((await cancel(paid)).sheetMonths).toEqual([dayOf(M, daysIn(M))]);
+    // The day with check-ins is worked, the one with none absent.
+    const paidGone = {
+      changed: true,
+      daysPresent: 1,
+      paidLeaveDays: 0,
+      unpaidLeaveDays: unpaidInM,
+      absentDays: absentBefore + 1,
+    };
+    expect(await checked(M)).toMatchObject(paidGone);
+    expect((await check(M)).changedCount).toBe(1);
+    await cancel(unpaid);
+    const allGone = {
+      daysPresent: 1,
+      paidLeaveDays: 0,
+      unpaidLeaveDays: 0,
+      absentDays: absentBefore + 3,
+    };
+    expect(await checked(M)).toMatchObject({ changed: true, ...allGone });
+    // No version was made and none changed.
+    expect((await check(M)).currentVersion).toBe(1);
+    expect(await read()).toBe(made);
+
+    const v2 = await issue(hr, M, 1, 'Leave cancelled after the first sheet');
+    expect(lineOf(v2, person)).toMatchObject(allGone);
+    expect(await read()).toBe(made);
+    // The next month's first sheet counts its own days, with no leave.
+    const next = await issue(hr, NEXT, 0);
+    expect(lineOf(next, person)).toMatchObject({ paidLeaveDays: 0, unpaidLeaveDays: 0 });
   });
 });
 
