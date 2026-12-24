@@ -3,11 +3,17 @@ import { formatDateTime } from '../screens/format';
 
 /**
  * A moment as people read it (the date and the IST time), marked up as a time: assistive
- * technology can read the exact moment, and the end-to-end screenshots mask every `time`.
+ * technology can read the exact moment, and the end-to-end screenshots mask every `time`. In a narrow
+ * column the time goes below the date, and the date is never broken at its hyphens.
  */
 export function DateTime({ value }: { value: Date | string }) {
   const date = typeof value === 'string' ? new Date(value) : value;
-  return <time dateTime={date.toISOString()}>{formatDateTime(date)}</time>;
+  const [day, ...time] = formatDateTime(date).split(' ');
+  return (
+    <time dateTime={date.toISOString()}>
+      <span className="whitespace-nowrap">{day}</span> {time.join(' ')}
+    </time>
+  );
 }
 
 /**

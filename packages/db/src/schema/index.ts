@@ -11,6 +11,7 @@ export { callDispositions, commissionRules, leadScoreRules, referralPartners } f
 export { sizings } from './sizings';
 export { calls } from './calls';
 export { targets } from './targets';
+export { teamMembershipChanges } from './team-memberships';
 export { consents } from './consents';
 export { activities } from './activities';
 export { tasks } from './tasks';

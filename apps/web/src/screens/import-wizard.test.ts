@@ -234,7 +234,7 @@ describe('the rows of the check step', () => {
   });
 
   it('reads a row as added after an undo that leaves its change as it is', () => {
-    const undone = { state: 'rolled_back', createdType: null } as const;
+    const undone = { state: 'rolled_back', createdType: null, kept: false } as const;
     expect(shownRowState(undone, 'items')).toBe('committed');
     expect(shownRowState(undone, 'pin_codes')).toBe('committed');
     expect(shownRowState({ ...undone, createdType: 'account_link' }, 'accounts')).toBe('committed');
@@ -242,7 +242,15 @@ describe('the rows of the check step', () => {
     expect(shownRowState({ ...undone, createdType: 'vendor_update' }, 'vendors')).toBe(
       'rolled_back',
     );
-    expect(shownRowState({ state: 'valid', createdType: null }, 'items')).toBe('valid');
+    expect(shownRowState({ state: 'valid', createdType: null, kept: false }, 'items')).toBe(
+      'valid',
+    );
+  });
+
+  it('reads a row an undo left because it is in use as kept', () => {
+    const kept = { state: 'rolled_back', kept: true } as const;
+    expect(shownRowState({ ...kept, createdType: 'item' }, 'items')).toBe('kept');
+    expect(shownRowState({ ...kept, createdType: 'vendor_update' }, 'vendors')).toBe('kept');
   });
 
   it('names every kind of row by two fields its file can hold', () => {
@@ -272,7 +280,13 @@ describe('the rows of the check step', () => {
   });
 
   it('names the vendors and the other row a vendor may already be (P45)', () => {
-    const seen = { id: newId(), name: 'Balaji Pipes', gstin: null, city: 'Ajmer' };
+    const seen = {
+      id: newId(),
+      name: 'Balaji Pipes',
+      gstin: null,
+      city: 'Ajmer',
+      archived: false,
+    };
     const hidden = newId();
     expect(
       rowFindings(
@@ -295,6 +309,10 @@ describe('the rows of the check step', () => {
     const job = { invalidRows: 0, committedRows: 0 };
     expect(initialRowView({ ...job, state: 'previewed', invalidRows: 2 })).toBe('attention');
     expect(initialRowView({ ...job, state: 'previewed' })).toBe('all');
+    // Some rows went in; the ones left out for a match are what waits.
+    expect(initialRowView({ invalidRows: 2, committedRows: 4, state: 'previewed' })).toBe(
+      'suggested',
+    );
     expect(initialRowView({ ...job, state: 'failed' })).toBe('valid');
     expect(initialRowView({ ...job, state: 'committed' })).toBe('committed');
     expect(initialRowView({ ...job, state: 'rolled_back' })).toBe('all');
@@ -411,9 +429,11 @@ describe('adding the rows', () => {
     expect(failedBatchRange(3, 500)).toEqual({ from: 1001, to: 1500 });
   });
 
-  it('allows an undo only after the leads went in or adding stopped', () => {
-    const allowed = ImportJobStateSchema.options.filter(canRollBack);
-    expect(allowed).toEqual(['committed', 'failed']);
+  it('allows an undo only after rows went in or adding stopped', () => {
+    const allowed = (committedRows: number) =>
+      ImportJobStateSchema.options.filter((state) => canRollBack({ state, committedRows }));
+    expect(allowed(0)).toEqual(['committed', 'failed']);
+    expect(allowed(4)).toEqual(['previewed', 'committed', 'failed']);
   });
 });
 

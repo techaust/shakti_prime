@@ -136,7 +136,12 @@ export { assignOpportunity } from './commands/crm/assign-opportunity';
 export { setCallerProfile, setDialPhone, setPresence } from './commands/crm/caller-profiles';
 export { handOverLead } from './commands/crm/hand-over-lead';
 export { reassignAllLeads, REASSIGN_ALL_LIMIT } from './commands/crm/reassign-all';
-export { listCallerProfiles, loadOwnPresence } from './queries/crm/caller-profiles';
+export {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+  type OwnPresence,
+} from './queries/crm/caller-profiles';
 export { pickCaller, pickConverter, qualifiesAsConverter } from './crm/handover';
 export type { CallerCandidate, ConverterCandidate, HandoverLead } from './crm/handover';
 export { nurtureOpportunity } from './commands/crm/nurture-opportunity';
@@ -223,7 +228,7 @@ export {
   archivePriceList,
   createPriceList,
 } from './commands/pricing/price-lists';
-export { archiveItem, createItem, updateItem } from './commands/catalogue/items';
+export { archiveItem, createItem, restoreItem, updateItem } from './commands/catalogue/items';
 // H1 stock ledger
 export {
   archiveBin,
@@ -1380,6 +1385,7 @@ export {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from './commands/hr/leave';
 export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -1482,6 +1488,7 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -1606,7 +1613,11 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
-export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
+export {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,
@@ -1614,6 +1625,7 @@ export {
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
   boardSlotsQuery,
   checkScheduleVisit,

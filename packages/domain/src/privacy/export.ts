@@ -266,6 +266,9 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['note', 'text'],
     ['decisionNote', 'text'],
     ['askedAt', 'time'],
+    ['approvedToDate', 'date'],
+    ['cancelledAt', 'time'],
+    ['cancelReason', 'text'],
   ],
   // DP1b: their own check-ins (the place, never the selfie), corrections, decisions and time away.
   attendance: [

@@ -1,11 +1,12 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { Bell } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/bell';
+import { CountBadge } from '../shell/count-badge';
+import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
@@ -72,17 +73,11 @@ export function NotificationBell({
         onFocus={preloadPanel}
         onClick={show}
       >
-        <Bell aria-hidden />
+        <ShellIcon name="notifications" />
         {count === null || count === 0 ? null : (
-          // data-dynamic: the count moves as notices arrive, so screenshots mask it.
-          <span
-            aria-hidden
-            data-dynamic
-            data-testid="bell-count"
-            className="bg-accent text-accent-fg absolute top-1 right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-xs leading-none font-medium"
-          >
-            {count >= 100 ? t('bellMore') : count}
-          </span>
+          <CountBadge testId="bell-count">
+            {count >= 100 ? t('bellMore') : String(count)}
+          </CountBadge>
         )}
       </Button>
       {draw({
