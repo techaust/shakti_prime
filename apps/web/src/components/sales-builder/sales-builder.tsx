@@ -252,9 +252,10 @@ export function SalesBuilder<P extends Preview>({
   // The document is being made, or may be made already: its lines stay as they were pressed.
   const held = make.pending || make.unsure || done;
 
-  // Whatever refused it, the page's own prices and total are read again.
+  // Whatever refused it, the page's own prices and total are read again; not while nobody knows
+  // whether it was made, when the total that was pressed stays as it is.
   const { again } = total;
-  const attempt = failure?.attempt;
+  const attempt = make.unsure ? undefined : failure?.attempt;
   useEffect(() => {
     if (attempt !== undefined) again();
   }, [attempt, again]);
@@ -451,7 +452,12 @@ export function SalesBuilder<P extends Preview>({
     ) : otherFailure !== undefined ? (
       <MakeFailed kind={kind} failure={otherFailure} />
     ) : early && current === undefined ? (
-      <NoticeBand tone="failed" title={t('readTotal')} detail={t('readTotalNext')} />
+      total.failure !== undefined && !mayBeSaved(total.failure) ? (
+        // These lines will never have a total: the document is refused for the same reason.
+        <MakeFailed kind={kind} failure={{ ...total.failure, attempt: 1 }} />
+      ) : (
+        <NoticeBand tone="failed" title={t('readTotal')} detail={t('readTotalNext')} />
+      )
     ) : null;
   if (page === undefined) {
     return (

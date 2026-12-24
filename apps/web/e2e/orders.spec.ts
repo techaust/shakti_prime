@@ -120,7 +120,7 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
 
-    await section(page, 'Customer').getByRole('link', { name: lead.name }).click();
+    await section(page, 'Customer').getByRole('link', { name: lead.name, exact: true }).click();
     await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
     await expect(section(page, 'Leads').getByText('Won', { exact: true })).toBeVisible();
@@ -310,6 +310,8 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await expect(page.getByText('This order is now cancelled')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/^Last changed .+ by .+\.$/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
+    // The page is read again already: it does not ask to be refreshed.
+    await expect(page.getByText('Refresh the page', { exact: false })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'order-page-changed', { mask: [recordNumbers(page)] });
   });

@@ -100,7 +100,7 @@ function OrderPage({
   const [asking, setAsking] = useState<OrderQuestion | undefined>();
   // Once asked, the questions stay on the page, so that one closes as it opened.
   const [asked, setAsked] = useState(false);
-  const { standing, readAgain } = useRecord();
+  const { standing, moved, readAgain } = useRecord();
   const confirm = useRecordCommand(confirmOrder);
   const busy = ahead || standing === 'reading';
   // Nobody knows whether the last step was saved: only looking again is offered, over the page.
@@ -209,7 +209,8 @@ function OrderPage({
       more={more.length === 0 ? null : <PageMore label={moreLabel} items={more} />}
     >
       <RecordNotice />
-      {unsure ? null : <FailureMessage failure={confirm.failure} />}
+      {/* Once the order was read again, what it is now is the reason, and nothing is left to refresh. */}
+      {unsure || moved ? null : <FailureMessage failure={confirm.failure} />}
       <OrderStanding
         order={order}
         band={place}

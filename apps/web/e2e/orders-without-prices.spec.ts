@@ -207,7 +207,7 @@ test.describe('as the Inventory Manager', () => {
     await expectOrder(page, soNo);
     await page
       .getByRole('navigation', { name: 'Views of this order' })
-      .getByRole('link', { name: 'Dispatch', exact: true })
+      .getByRole('link', { name: /^Dispatch( \d+)?$/ })
       .click();
     await expect(tab.getByRole('link', { name: made, exact: true })).toBeVisible();
     await expect(page.locator('main')).not.toContainText('₹');

@@ -149,7 +149,7 @@ test.describe('a dispatch waiting for a payment', () => {
     await expectNoAxeViolations(page);
     await page
       .getByRole('navigation', { name: 'Views of this order' })
-      .getByRole('link', { name: 'Dispatch', exact: true })
+      .getByRole('link', { name: /^Dispatch( \d+)?$/ })
       .click();
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();

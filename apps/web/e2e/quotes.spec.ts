@@ -18,6 +18,7 @@ import {
   quantityOf,
   quotationReady,
   recordNumbers,
+  workingItOut,
 } from './support/sales';
 import {
   QUOTE_JOURNEY_COMPANY,
@@ -83,7 +84,7 @@ test.describe('as an Executive, a sized lead to a sent quote', () => {
       await route.continue();
     });
     await page.getByRole('button', { name: 'One more, Solar module 540 Wp' }).click();
-    await expect(page.getByText('Working it out')).toBeVisible();
+    await expect(workingItOut(page)).toBeVisible();
     await expect(page.getByText('₹67,200.00').first()).toBeVisible();
     answer();
     await expectTotal(page, '₹80,640.00');
@@ -325,7 +326,7 @@ test.describe('the quotes of the snapshot company', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'quotes-list');
 
-    await grid.getByRole('link', { name: SNAPSHOT_QUOTE_LEAD.name }).click();
+    await grid.getByRole('link', { name: SNAPSHOT_QUOTE_LEAD.name, exact: true }).click();
     await expect(
       page.getByRole('heading', { name: SNAPSHOT_QUOTE_LEAD.name, level: 1 }),
     ).toBeVisible({ timeout: 30_000 });
@@ -357,7 +358,9 @@ test.describe('the quotes of the snapshot company', () => {
   test('Account 360 lists the customer’s quotes', async ({ page }) => {
     const { quotes } = seededUsers();
     await page.goto(`/quotes/${String(SNAPSHOT_COMPANY.entityId)}/${quotes.snapshotQuoteId}`);
-    await section(page, 'Customer').getByRole('link', { name: SNAPSHOT_QUOTE_LEAD.name }).click();
+    await section(page, 'Customer')
+      .getByRole('link', { name: SNAPSHOT_QUOTE_LEAD.name, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
     await expect(
       page.getByRole('heading', { name: SNAPSHOT_QUOTE_LEAD.name, level: 1 }),

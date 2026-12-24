@@ -284,7 +284,10 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('Order confirmed.')).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('region', { name: 'Customer' }).getByRole('link', { name }).click();
+    await page
+      .getByRole('region', { name: 'Customer' })
+      .getByRole('link', { name, exact: true })
+      .click();
     await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     await expect(leadsPart.getByText('Won', { exact: true })).toBeVisible();

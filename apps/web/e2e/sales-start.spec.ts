@@ -179,6 +179,9 @@ test.describe('as an Executive', () => {
     await expect(page.getByText('The quote was not made')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Look again' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Make the quote' })).toHaveCount(0);
+    // One thing to do: the total that was pressed stays, and is not asked for again meanwhile.
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.getByText('₹26,880.00').first()).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'quote-builder-unsure');
 

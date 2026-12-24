@@ -7,7 +7,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { numberOnPage, quantityOf } from './support/sales';
+import { numberOnPage, quantityOf, workingItOut } from './support/sales';
 import { SIZING_AGENT } from './support/users';
 
 // The Sizing & Quote agent (AG1, docs/03-roadmap-appendix/phase6.md §5). The seed filed the agent's
@@ -124,7 +124,7 @@ test.describe('as the Lead Converter who owns the leads', () => {
       page.getByText('Change what you need, then approve them', { exact: false }),
     ).toBeVisible();
     await quantityOf(page, 'Solar cable 4 sq mm').fill('25');
-    await expect(page.getByText('Working it out')).toBeVisible();
+    await expect(workingItOut(page)).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: /^Total with GST ₹/ })).toBeAttached();
     await expectNoAxeViolations(page);
     // The quote's valid-until date moves with the day the journey runs.

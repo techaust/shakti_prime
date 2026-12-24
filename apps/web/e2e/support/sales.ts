@@ -45,6 +45,10 @@ export async function expectTotal(on: In, amount: string): Promise<void> {
   ).toBeAttached();
 }
 
+/** Said while the server works out the total of a change: beside the button, or under the total. */
+export const workingItOut = (on: In): Locator =>
+  on.getByText('Working it out').filter({ visible: true }).first();
+
 const NUMBER = {
   quote: /[A-Z0-9]+\/Q\/\d{4}-\d{2}\/\d+/,
   order: /[A-Z0-9]+\/SO\/\d{4}-\d{2}\/\d+/,

@@ -23,6 +23,8 @@ type Standing = 'known' | 'reading' | 'unsure';
 
 interface Watch {
   standing: Standing;
+  /** The record is no longer the one that was pressed on, and the page's notice says so. */
+  moved: boolean;
   readAgain: () => void;
   /** A press is made: what was said of the last one goes. */
   pressed: () => void;
@@ -133,7 +135,7 @@ export function RecordWatch({
     />
   ) : null;
   return (
-    <WatchContext value={{ standing, readAgain, pressed, refused, lost, alert, news }}>
+    <WatchContext value={{ standing, moved, readAgain, pressed, refused, lost, alert, news }}>
       {children}
     </WatchContext>
   );
@@ -156,10 +158,10 @@ const nothing = () => undefined;
 
 /**
  * Whether the page may offer a step of its record now (not while it is read again or not known),
- * and how it is read again.
+ * whether its notice says already why the last one was refused, and how it is read again.
  */
-export function useRecord(): Pick<Watch, 'standing' | 'readAgain'> {
-  return useContext(WatchContext) ?? { standing: 'known', readAgain: nothing };
+export function useRecord(): Pick<Watch, 'standing' | 'moved' | 'readAgain'> {
+  return useContext(WatchContext) ?? { standing: 'known', moved: false, readAgain: nothing };
 }
 
 /**
