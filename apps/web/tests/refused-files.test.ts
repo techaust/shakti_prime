@@ -251,7 +251,7 @@ describe('a file the store will not delete', () => {
     const company = await codes();
     expect(await tell(sink)).toMatchObject([
       {
-        fields: { company: company.get(1), kind: 'quote_pdf', files: 3 } satisfies RefusedFilesDto,
+        fields: { company: company.get(1), kind: 'quote_pdf', files: 3 },
       },
     ]);
   });
