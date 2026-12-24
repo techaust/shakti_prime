@@ -98,6 +98,7 @@ export function TypedQuestion({ reader }: { reader: SourceReader }) {
         >
           <Textarea
             rows={2}
+            className="block"
             maxLength={QUESTION_MAX}
             value={question}
             onChange={(e) => {

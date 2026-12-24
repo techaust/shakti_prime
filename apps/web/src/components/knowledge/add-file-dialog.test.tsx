@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+import { there } from '../../testing/there';
 import { AddFileDialog } from './add-file-dialog';
 
 const { addKnowledgeFile, sendFile } = vi.hoisted(() => ({
@@ -49,10 +50,8 @@ const setValue = (box: HTMLInputElement | HTMLSelectElement, value: string) =>
       new Event(box instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }),
     );
   });
-const nameBox = () =>
-  document.querySelector<HTMLInputElement>('#knowledge-name') as HTMLInputElement;
-const forBox = () =>
-  document.querySelector<HTMLSelectElement>('#knowledge-for') as HTMLSelectElement;
+const nameBox = () => there(document.querySelector<HTMLInputElement>('#knowledge-name'));
+const forBox = () => there(document.querySelector<HTMLSelectElement>('#knowledge-for'));
 
 const onAdded = vi.fn();
 let sent = 0;
@@ -84,9 +83,7 @@ describe('adding a file', () => {
 
   it('adds it for every company, with who may find it', async () => {
     await choose(pdf('Terms.pdf'));
-    await click(
-      document.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1] as HTMLInputElement,
-    );
+    await click(there(document.querySelectorAll<HTMLInputElement>('input[type="radio"]')[1]));
     await click(button(words.addButton));
     await settled();
     expect(addKnowledgeFile).toHaveBeenCalledWith(

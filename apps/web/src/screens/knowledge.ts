@@ -77,7 +77,7 @@ export const filesOf = ({ find, kind, company }: FilesLook) => ({
 export const filesHref = (find?: string): Route =>
   (find === undefined || find === ''
     ? '/knowledge'
-    : `/knowledge?${new URLSearchParams({ find }).toString()}`) as Route;
+    : `/knowledge?${new URLSearchParams({ find }).toString()}`);
 
 /** A piece of a text, and whether it is one of the words looked for. */
 export interface TextPiece {

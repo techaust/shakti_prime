@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { passedOn, reply, suggestion } from '../../testing/inbox-items';
+import { there } from '../../testing/there';
 import { InboxItem } from './inbox-item';
 
 vi.mock('../../actions/agents', () => ({
@@ -41,7 +42,7 @@ describe('a drafted reply', () => {
     const item = reply(1, 'Asha');
     const html = render({
       ...item,
-      answers: { ...(item.answers as NonNullable<InboxItemDto['answers']>), body: '<img src=x>' },
+      answers: { ...there(item.answers), body: '<img src=x>' },
       fields: [{ name: 'body', kind: 'text', value: '</textarea><script>', maxLength: 600 }],
     });
     expect(html).toContain(words.item.customerWrote);
@@ -52,7 +53,7 @@ describe('a drafted reply', () => {
 
   it('says so when it answers a picture or a file, and shows nothing of a chat not theirs', () => {
     const item = reply(1, 'Asha');
-    const answers = item.answers as NonNullable<InboxItemDto['answers']>;
+    const answers = there(item.answers);
     expect(render({ ...item, answers: { ...answers, body: null } })).toContain(words.list.noWords);
     expect(render({ ...item, answers: null })).not.toContain(words.item.customerWrote);
   });

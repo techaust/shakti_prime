@@ -482,6 +482,7 @@ export function AskScreen({
               <Textarea
                 ref={box}
                 rows={2}
+                className="block"
                 maxLength={QUESTION_MAX}
                 value={question}
                 onChange={(event) => {

@@ -109,7 +109,7 @@ const open = (items: InboxItemDto[], chosen: number | null = 1) => {
 /** The item that stands open, by its customer. */
 const item = (n: number): HTMLElement =>
   document.querySelector<HTMLElement>(
-    `section[aria-label$="${`Customer ${String(n)}`}"][tabindex="-1"]`,
+    `section[aria-label$="Customer ${String(n)}"][tabindex="-1"]`,
   ) ?? document.createElement('section');
 const rows = () => [...document.querySelectorAll('[data-beside-row]')];
 const dialog = (): Promise<HTMLElement> =>

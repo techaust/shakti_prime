@@ -1,6 +1,6 @@
 'use client';
 
-import type { InboxGroup, InboxItemDto } from '@shakti/contracts';
+import type { InboxItemDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import {
   AGENT_ROLES,
@@ -31,7 +31,7 @@ export function useInboxWords() {
   /** A fact of the suggestion as people say it; one without a name the reader may know says so. */
   const said = (fact: Summary | undefined): string | null => {
     if (fact?.value == null) return null;
-    if (fact.label !== undefined && fact.label !== null) return fact.label;
+    if (fact.label !== null) return fact.label;
     if (fact.kind === 'person' || fact.kind === 'crew') return t('item.someone');
     if (fact.name === 'stepKey') return step(fact.value);
     if (fact.name === 'kind' && isOneOf(TASK_KINDS, fact.value)) return tasks(fact.value);
@@ -82,7 +82,7 @@ export function useInboxWords() {
       projectNo,
       subjectType,
     }: {
-      group: InboxGroup | string;
+      group: string;
       subjectName: string | null;
       projectNo: string | null;
       subjectType: InboxItemDto['subjectType'];

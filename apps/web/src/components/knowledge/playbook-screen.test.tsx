@@ -13,6 +13,7 @@ import {
   unmount,
 } from '../../testing/mount';
 import { router } from '../../testing/navigation';
+import { there } from '../../testing/there';
 import { PlaybookScreen } from './playbook-screen';
 
 const actions = vi.hoisted(() => ({
@@ -116,6 +117,10 @@ const say = (text: string) =>
     box.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
+/** The button of that name drawn last: a question's own, over the one that opened it. */
+const lastButton = (name: string) =>
+  there([...document.querySelectorAll('button')].filter((b) => b.textContent === name).at(-1));
+
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   for (const action of Object.values(actions)) action.mockReset();
@@ -130,13 +135,11 @@ describe('approving a rule', () => {
   it('asks once, sends it once however often it is pressed, and leaves the list', async () => {
     const held = heldAction();
     actions.approveDirective.mockImplementation(held.action);
-    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto)));
+    await mount(screen(reviewOf(there(list[0]))));
     await click(button(words.approve.approveButton));
     await asked(words.approve.notYet);
     expect(held.action).not.toHaveBeenCalled();
-    const confirm = [...document.querySelectorAll('button')]
-      .filter((b) => b.textContent === words.approve.approveButton)
-      .at(-1) as HTMLButtonElement;
+    const confirm = lastButton(words.approve.approveButton);
     await click(confirm);
     await click(confirm);
     expect(held.action).toHaveBeenCalledTimes(1);
@@ -148,14 +151,10 @@ describe('approving a rule', () => {
 
   it('stays asked and says why when it is refused', async () => {
     actions.approveDirective.mockResolvedValue({ ok: false, error: 'playbook_conflict_open' });
-    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto)));
+    await mount(screen(reviewOf(there(list[0]))));
     await press('a');
     await asked(words.approve.notYet);
-    await click(
-      [...document.querySelectorAll('button')]
-        .filter((b) => b.textContent === words.approve.approveButton)
-        .at(-1) as HTMLButtonElement,
-    );
+    await click(lastButton(words.approve.approveButton));
     await settled();
     expect(document.querySelector('[role="dialog"],[role="alertdialog"]')).not.toBeNull();
     expect(document.querySelector('[role="alert"]')?.textContent).not.toBe('');
@@ -163,7 +162,7 @@ describe('approving a rule', () => {
   });
 
   it('is not offered to a General Manager, who reads who decides', async () => {
-    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto), { canApprove: false }));
+    await mount(screen(reviewOf(there(list[0])), { canApprove: false }));
     expect(has(words.approve.approveButton)).toBe(false);
     expect(document.body.textContent).toContain(words.band.executiveApproves);
     await press('a');
@@ -198,10 +197,7 @@ describe('a clash', () => {
     await mount(screen(clash));
     await click(button(words.bothHold.openButton));
     await asked(words.bothHold.keepIt);
-    const confirm = () =>
-      [...document.querySelectorAll('button')]
-        .filter((b) => b.textContent === words.bothHold.confirm)
-        .at(-1) as HTMLButtonElement;
+    const confirm = () => lastButton(words.bothHold.confirm);
     await click(confirm());
     expect(document.body.textContent).toContain(words.bothHold.whyMissing);
     expect(actions.resolveConflict).not.toHaveBeenCalled();
@@ -249,7 +245,7 @@ describe('the list beside the rule', () => {
   });
 
   it('moves with J and K, and leaves the keys to a box', async () => {
-    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto)));
+    await mount(screen(reviewOf(there(list[0]))));
     await press('j');
     expect(router.push).toHaveBeenLastCalledWith(`/knowledge/playbook?view=draft&rule=${ID(2)}`, {
       scroll: false,
@@ -306,11 +302,7 @@ it('retires a rule in force with a reason', async () => {
   await click(button(words.retire.openButton));
   await asked(words.retire.keepIt);
   await say('Replaced.');
-  await click(
-    [...document.querySelectorAll('button')]
-      .filter((b) => b.textContent === words.retire.openButton)
-      .at(-1) as HTMLButtonElement,
-  );
+  await click(lastButton(words.retire.openButton));
   await settled();
   expect(actions.retireDirective).toHaveBeenCalledWith(
     { entityId: 1, directiveId: ID(1), reason: 'Replaced.' },

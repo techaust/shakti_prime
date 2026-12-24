@@ -179,7 +179,7 @@ function TalkFoot({
             rows={1}
             maxLength={TEXT_MAX}
             value={text}
-            className="min-h-0"
+            className="block min-h-0"
             onChange={(event) => {
               setText(event.target.value);
             }}

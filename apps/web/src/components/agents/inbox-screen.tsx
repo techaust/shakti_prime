@@ -11,7 +11,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   approveSuggestion,
   completeRoutedWork,
@@ -74,6 +74,16 @@ const PAGE_SIZE = 50;
 
 /** A second press so soon after the last is the same press, now over another item's button. */
 const SAME_PRESS_MS = 500;
+
+/** Tells a press that comes with the one before it, from when that one was taken. */
+function useSamePress() {
+  const at = useRef(0);
+  const isSame = useCallback(() => Date.now() - at.current < SAME_PRESS_MS, []);
+  const taken = useCallback(() => {
+    at.current = Date.now();
+  }, []);
+  return { isSame, taken };
+}
 
 /** Typing in a field, or a key on a control that uses it, is never a shortcut. */
 function typing(target: EventTarget): boolean {
@@ -155,7 +165,7 @@ export function InboxScreen({
   const [asking, setAsking] = useState<{ itemId: string; decision: InboxDecision } | undefined>();
   const [adding, setAdding] = useState<CallsOfOne | undefined>();
   const more = useQuery<InboxPageDto>();
-  const pressed = useRef(0);
+  const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
   const several = Object.keys(companies).length > 1;
@@ -241,7 +251,7 @@ export function InboxScreen({
 
   /** Holds the answer for ten seconds and opens the next item. */
   function decide(item: InboxItemDto, decision: InboxDecision) {
-    if (away.has(item.id) || Date.now() - pressed.current < SAME_PRESS_MS) return;
+    if (away.has(item.id) || lastPress.isSame()) return;
     // The visit a reply is about may have ended while the question about it was open.
     if (decision === 'approve' && !canCarryOut(item)) return;
     const draft = drafts[item.id];
@@ -251,7 +261,7 @@ export function InboxScreen({
       if (item.id !== chosenId) open(item.id);
       return;
     }
-    pressed.current = Date.now();
+    lastPress.taken();
     setProblem(undefined);
     const at = inOrder.findIndex((i) => i.id === item.id);
     const next = inOrder[at + 1] ?? inOrder[at - 1];
