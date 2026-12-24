@@ -215,9 +215,9 @@ Six files of `packages/domain/tests/commands` write rows out with their random i
 
 ## Review
 
-### 24-12-2026, seat 1 (lane 882, cloud): the independent review, stopped before its end
+### 24-12-2026, seat 1 (lane 882, cloud): the independent review
 
-**Verdict: the slice's code at `d4a61264d` may merge; nothing critical, high or medium was found.** The review stopped early: two commits of lane 888 (`39da744c8`, `3ceb0b713`) came onto the branch while it ran, so by its instructions it neither merged nor pushed. `3ceb0b713` changes three test files; it was read, not run, and is not part of this verdict.
+**Verdict: the slice's code at `d4a61264d` may merge; nothing critical, high or medium was found.** The review stopped early: two commits of lane 888 (`39da744c8`, `3ceb0b713`) came onto the branch while it ran, and what was still open is what lane 888 is on: which tests notice each condition ("Not run", below). The seat session merged this section in beside them. `3ceb0b713` changes three test files; it was read, not run, and is not part of this verdict.
 
 **Taken as this slice's:** `69a998263`, `37861dac5`, `3cc9ed515`, `f2416e023`, `3ddc335d7`, `4d02c3964`, the renumbering in `6266f1bbe` and `a7389b20f`, and its report commits. The migration's SQL is byte for byte the same from 0455 to 0465.
 
