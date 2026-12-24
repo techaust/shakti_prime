@@ -90,7 +90,7 @@ test.describe('as the Executive, margins and job costs against budget', () => {
     ).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // The same company and period on FN6's totals by company and on its tiles: equal figures. The
+    // The same company and period on FN6's totals by company and on the last line of its totals: equal figures. The
     // other journeys confirm orders as the run goes on, so both are read again until they agree.
     const period = `from=${String(from)}&to=${String(to)}`;
     await expect(async () => {
@@ -104,17 +104,17 @@ test.describe('as the Executive, margins and job costs against budget', () => {
         .filter({ has: page.locator('dl') });
       const tiles = await figuresOf(budgets);
       await page.goto(`/finance/job-costs?company=${String(J.entityId)}&view=company&${period}`);
-      const fn6 = await rowOf(
-        dataGrid(page, 'Totals by company for the orders confirmed in the period'),
-        COMPANY_1,
-      )
+      const fn6 = await rowOf(dataGrid(page, "The period's jobs by company"), COMPANY_1)
         .first()
         .innerText();
       for (const figure of home) expect(fn6).toContain(figure);
       await page.goto(`/finance/job-costs?company=${String(J.entityId)}&view=segment&${period}`);
-      const totals = await page.getByRole('region', { name: 'All jobs in the period' }).innerText();
-      // The budget is FN6's tile of the company's totals (its grouped views show it); material
-      // used and its difference are in FN6's rows, and the suites compare them with the summary.
+      const totals = await rowOf(
+        dataGrid(page, "The period's jobs by business line"),
+        'All jobs',
+      ).innerText();
+      // The budget stands on the last line of FN6's totals; the suites compare the material used and
+      // its difference with the summary.
       expect(tiles).toHaveLength(3);
       expect(totals).toContain(tiles[0] ?? '');
     }).toPass({ timeout: 90_000 });

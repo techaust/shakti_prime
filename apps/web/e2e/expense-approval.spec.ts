@@ -52,64 +52,98 @@ const thisMonth = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(
 /** The button of a spend's receipt, which the keyboard reaches; the file box it opens is hidden. */
 const RECEIPT_BUTTON = 'button[aria-controls$="-receipt"]';
 
-/** Opens a claim of `total` from the list's view `view`. */
-async function openClaim(page: Page, view: string, total: string) {
-  await page.goto(`/finance/expenses?company=${String(J.entityId)}&view=${view}`);
-  const grid = dataGrid(page, /^Expense claims: /);
-  const row = rowOf(grid, shownRupees(total)).first();
+const WAITING = 'Claims that wait for you, oldest first';
+
+/** The row of a claim of `total` in a tab, named by its table. */
+async function claimIn(page: Page, tab: string, caption: string, total: string) {
+  await page.goto(`/finance/expenses?company=${String(J.entityId)}&view=${tab}`);
+  const row = rowOf(dataGrid(page, caption), shownRupees(total)).first();
   await expect(row).toBeVisible();
-  await (await hydrated(row.getByRole('link').first())).click();
-  await expect(page.getByRole('heading', { level: 1, name: /^Expense claim of / })).toBeVisible();
   return row;
 }
+
+/** Opens a claim of `total` by the person's name. */
+async function openClaim(page: Page, tab: string, caption: string, total: string, person: string) {
+  const row = await claimIn(page, tab, caption, total);
+  await (await hydrated(row.getByRole('link', { name: person, exact: true }))).click();
+  await expect(page.getByRole('heading', { level: 1, name: person })).toBeVisible();
+}
+
+/** What waits and what is to be paid moves with the other projects' claims. */
+const moving = (page: Page) => [
+  page.getByRole('navigation', { name: /^Expense claims by/ }).locator('span'),
+];
 
 test.describe('the manager step', () => {
   test.use(signedInAs('teamLead'));
 
   test('the manager approves the claim waiting for him, never his own', async ({ page }) => {
     const approve = J.approve(projectName());
-    await page.goto(`/finance/expenses?company=${String(J.entityId)}`);
+    const row = await claimIn(page, 'waiting', WAITING, approve.total);
     await expect(page.getByRole('heading', { name: 'Expense claims', level: 1 })).toBeVisible();
     await expect(page).toHaveTitle(/^Expense claims · /);
-    const waiting = dataGrid(page, 'Expense claims: Waiting for me');
-    const row = rowOf(waiting, shownRupees(approve.total)).first();
-    await expect(row.getByText(J.claimant)).toBeVisible();
-    await expect(row.getByText('1 spend over the limit')).toBeVisible();
-    await expect(row.getByText('Waiting for approval')).toBeVisible();
-    await expect(row.getByText('Your turn, as the manager')).toBeVisible();
+    await expect(row).toContainText(J.claimant);
+    await expect(row).toContainText('1 spend over the limit');
+    await expect(row).toContainText('Your turn, as the manager');
+    // Over a limit, it is opened before it is approved.
+    await expect(row.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+    await expect(row.getByRole('link', { name: `Open the claim of ${J.claimant}` })).toBeVisible();
     // His own claim is never waiting for him.
+    const waiting = dataGrid(page, WAITING);
     await expect(rowOf(waiting, shownRupees(J.own(projectName()).total))).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'expense-claims-waiting', {
-      // The days are the seed's, which moves with the clock.
-      mask: [page.getByText(/\d{2}-\d{2}-\d{4}/)],
+      mask: [
+        ...moving(page),
+        // The other projects' claims are decided as their journeys reach them.
+        waiting.locator('tbody tr, li').filter({ hasNotText: shownRupees(approve.total) }),
+        waiting.locator('tfoot'),
+        page.getByText(/^Waiting \d+ days?$|^Sent today$/),
+      ],
     });
 
-    await (await hydrated(row.getByRole('link', { name: J.claimant }))).click();
+    await openClaim(page, 'waiting', WAITING, approve.total, J.claimant);
+    await expect(page.getByText('This claim waits for you')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: `Expense claim of ${J.claimant}`, level: 1 }),
+      page.getByText(`${shownRupees('250.00')} over the limit of ${shownRupees(J.testLimit)}`),
     ).toBeVisible();
-    const lines = dataGrid(page, 'Spends on this claim');
-    await expect(
-      lines.getByText(`${shownRupees('250.00')} over the limit of ${shownRupees(J.testLimit)}`),
-    ).toBeVisible();
-    await expect(lines.getByText('Office spending')).toBeVisible();
+    await expect(page.getByText('Office spending', { exact: false })).toBeVisible();
+    // The receipt stands beside its spend; on a phone it opens under the spend that is pressed.
+    const spend = page.getByRole('button', { name: /over the limit of/ });
+    if (projectName() === 'phone') await (await hydrated(spend)).click();
+    const receipt = page.getByRole('region', { name: 'Receipt', exact: true });
+    await expect(receipt).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'expense-claim-waiting', {
-      // The days are the seed's, which moves with the clock.
-      mask: [page.getByText(/\d{2}-\d{2}-\d{4}/)],
-    });
-    await (await hydrated(page.getByRole('button', { name: 'Approve as manager' }))).click();
-    await expect(page.getByText('Claim approved. It now waits for Accounts.')).toBeVisible();
-    await expect(page.getByText('Approved by the manager').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve as manager' })).toHaveCount(0);
+    // The seed's receipts are rows with no file behind them, so what the viewer says is masked.
+    await snap(page, 'expense-claim-waiting', { mask: [receipt] });
 
-    // His own claim: listed with the sent ones, and nothing to decide.
-    await openClaim(page, 'submitted', J.own(projectName()).total);
+    const act = page.getByRole('button', { name: `Approve ${shownRupees(approve.total)}` });
+    await (await hydrated(act)).click();
+    const question = page.getByRole('alertdialog', {
+      name: `Approve ${shownRupees(approve.total)} for ${J.claimant}?`,
+    });
+    await expect(question).toContainText('The claim then goes to Accounts');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Not now' }).click();
+    await expect(act).toBeFocused();
+    await act.click();
+    await question.getByRole('button', { name: 'Approve the claim' }).dblclick();
+    await expect(page.getByText('Claim approved. It now waits for Accounts.')).toHaveCount(1);
+    await expect(page.getByText('This claim waits for Accounts')).toBeVisible();
+    await expect(act).toHaveCount(0);
+
+    // His own claim stands with the others', and he has nothing to decide on it.
+    await openClaim(
+      page,
+      'others',
+      'Claims that wait for others, oldest first',
+      J.own(projectName()).total,
+      J.manager,
+    );
     await expect(
       page.getByText('This is your own claim, so someone else decides it.'),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve as manager' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Approve / })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Turn down' })).toHaveCount(0);
   });
 });
@@ -118,31 +152,35 @@ test.describe('the Accounts step', () => {
   test.use(signedInAs('accounts'));
 
   test('Accounts approve the claim and reject another with a reason', async ({ page }) => {
-    await page.goto(`/finance/expenses?company=${String(J.entityId)}`);
-    const approve = rowOf(
-      dataGrid(page, 'Expense claims: Waiting for me'),
-      shownRupees(J.approve(projectName()).total),
-    ).first();
-    await expect(approve.getByText('Your turn, for Accounts')).toBeVisible();
-    await openClaim(page, 'waiting', J.approve(projectName()).total);
-    await expect(
-      dataGrid(page, 'Spends on this claim').getByText(`Job ${J.job.projectNo}`),
-    ).toBeVisible();
-    await (await hydrated(page.getByRole('button', { name: 'Approve for payment' }))).click();
+    const total = J.approve(projectName()).total;
+    await expect(await claimIn(page, 'waiting', WAITING, total)).toContainText(
+      'Your turn, for Accounts',
+    );
+    await openClaim(page, 'waiting', WAITING, total, J.claimant);
+    await expect(page.getByText(`Job ${J.job.projectNo}`, { exact: false })).toBeVisible();
+    await (
+      await hydrated(page.getByRole('button', { name: `Approve ${shownRupees(total)}` }))
+    ).click();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText('paid with the other claims of its month');
+    await question.getByRole('button', { name: 'Approve the claim' }).click();
     await expect(page.getByText('Claim approved. It will be paid with its month.')).toBeVisible();
-    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Approved, to be paid')).toBeVisible();
 
-    await openClaim(page, 'waiting', J.reject(projectName()).total);
-    await (await hydrated(page.getByRole('button', { name: 'Turn down' }))).click();
-    const dialog = page.getByRole('dialog', { name: 'Turn down this claim' });
-    await expect(dialog).toBeVisible();
+    await openClaim(page, 'waiting', WAITING, J.reject(projectName()).total, J.claimant);
+    await (await hydrated(page.getByRole('button', { name: 'Turn down', exact: true }))).click();
+    await expect(question).toContainText(`Turn down the claim of ${J.claimant}?`);
     await expectNoAxeViolations(page);
-    await dialog.getByLabel('Reason').fill(J.rejectReason);
-    await dialog.getByRole('button', { name: 'Turn down claim' }).click();
+    // It is not turned down without a reason.
+    await question.getByRole('button', { name: 'Turn down the claim' }).click();
+    await expect(question.getByText('Write a reason of at least 3 characters.')).toBeVisible();
+    await question.getByLabel('Reason').fill(J.rejectReason);
+    await question.getByRole('button', { name: 'Turn down the claim' }).click();
     await expect(
       page.getByText('Claim turned down. The person can see your reason.'),
     ).toBeVisible();
-    await expect(dialog).toHaveCount(0);
+    await expect(question).toHaveCount(0);
+    await expect(page.getByText(/^Turned down by /)).toBeVisible();
     await expect(page.getByText(J.rejectReason, { exact: false })).toBeVisible();
   });
 });
@@ -277,40 +315,51 @@ test.describe('the monthly payment', () => {
     const last = before(thisMonth());
     const paid = before(last);
     await page.goto(`/finance/expenses/reimbursements?company=${String(J.entityId)}`);
+    // It opens on the last month that is over.
     await expect(
-      page.getByRole('heading', { name: 'Monthly expense payments', level: 1 }),
+      page.getByRole('heading', { name: `Claims of ${monthName(last)}`, level: 1 }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'expense-payments', {
-      // The months and days move with the clock.
-      mask: [page.getByText(/\b20\d\d\b/), page.getByLabel('Month', { exact: true })],
-    });
 
     if (projectName() === 'desktop-light') {
-      await (await hydrated(page.getByLabel('Month', { exact: true }))).selectOption(last);
-      await page.getByRole('button', { name: 'Show month' }).click();
-      await expect(page.getByRole('heading', { name: monthName(last), level: 2 })).toBeVisible();
-      await expect(page.getByText(/approved claims? to pay/)).toBeVisible();
-      await expect(page.getByText(shownRupees(J.lastMonth.total)).first()).toBeVisible();
-      await page.getByRole('button', { name: 'Pay this month' }).click();
-      const dialog = page.getByRole('dialog', { name: `Pay ${monthName(last)}` });
-      await expect(dialog).toBeVisible();
+      await expect(rowOf(dataGrid(page, 'Who is paid for the month'), J.claimant)).toContainText(
+        shownRupees(J.lastMonth.total),
+      );
+      await (await hydrated(page.getByRole('button', { name: /^Pay ₹/ }))).click();
+      const question = page.getByRole('alertdialog');
+      await expect(question).toContainText(`for ${monthName(last)} as paid?`);
+      await expect(question).toContainText('This cannot be undone.');
       await expectNoAxeViolations(page);
-      await dialog.getByRole('button', { name: 'Mark as paid' }).click();
+      await question.getByRole('button', { name: 'Mark as paid' }).click();
       await expect(page.getByText(`${monthName(last)} paid`)).toBeVisible();
-      await expect(
-        page.getByText(
-          "This month's claims have already been paid. Its file is in the list below.",
-        ),
-      ).toBeVisible();
+      await expect(page.getByText('This month is paid')).toBeVisible();
     }
+
+    // An earlier month, chosen by its name.
+    await (
+      await hydrated(page.getByLabel('Month', { exact: true }))
+    ).selectOption({ label: monthName(paid) });
+    await expect(
+      page.getByRole('heading', { name: `Claims of ${monthName(paid)}`, level: 1 }),
+    ).toBeVisible();
+    await expect(page.getByText('This month is paid')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'expense-payments', {
+      // The months move with the clock, and the desktop journey pays one more.
+      mask: [
+        page.getByText(/\b20\d\d\b/),
+        page.getByLabel('Month', { exact: true }),
+        page.getByRole('region', { name: 'Months paid' }),
+        page.getByRole('region', { name: / so far$/ }),
+      ],
+    });
 
     const runs = dataGrid(page, 'Months paid');
     const row = rowOf(runs, monthName(paid));
     await expect(row).toBeVisible();
     const download = page.waitForEvent('download');
     await (
-      await hydrated(row.getByRole('button', { name: `Download file for ${monthName(paid)}` }))
+      await hydrated(row.getByRole('button', { name: `Download the list for ${monthName(paid)}` }))
     ).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe(`expense-payments-${paid}.csv`);
@@ -319,7 +368,7 @@ test.describe('the monthly payment', () => {
     expect(rows[0]).toBe('Person,Company,Sent on,Approved on,Total,Spends');
     expect(rows.filter((r) => r.startsWith(`${J.claimant},`))).toHaveLength(1);
     expect(text).toContain(`,${J.paidMonth.total},Fuel`);
-    await expect(page.getByText('File downloaded')).toBeVisible();
+    await expect(page.getByText('The file is in your downloads.')).toBeVisible();
   });
 });
 

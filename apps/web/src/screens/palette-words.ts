@@ -49,7 +49,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'projects-cmc': 'maintenance, maintenance contract, amc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',
   'finance-ageing':
-    'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment',
+    'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment, ageing',
   'finance-job-costs': 'cost, costing, margin, profit, project cost, budget',
   reports: 'report, stock report, sales report, download, excel, analysis, mis, figures',
   'finance-expenses': 'expense, claim, reimbursement, approve expense, petty cash, travel claim',
@@ -82,9 +82,10 @@ const WORDS: Readonly<Record<string, string>> = {
   'settings-whatsapp-templates': 'whatsapp message, message template, template, sms',
   'settings-document-requirements': 'needed documents, required papers, paper list',
   'admin-tally': 'tally, accounts software, connector, sync',
-  'tally-checks': 'tally, removed voucher, deleted voucher',
-  reconciliation: 'tally, match payment, receipt, unmatched payment, invoice, voucher, bank',
-  'stock-valuation-checks': 'tally stock, closing stock, stock value, month end',
+  'tally-checks': 'tally, tally check, removed voucher, deleted voucher',
+  reconciliation:
+    'reconciliation, reconcile, tally, match payment, receipt, unmatched payment, invoice, voucher, bank',
+  'stock-valuation-checks': 'stock check, tally stock, closing stock, stock value, month end',
   'settings-project-steps': 'step, installation step, workflow, project stage',
   'settings-checklists': 'checklist, quality, qc, inspection',
   'settings-payment-terms': 'advance, balance, payment term, instalment, credit days',

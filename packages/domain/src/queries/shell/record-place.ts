@@ -42,6 +42,8 @@ const PLACES: Readonly<Record<RecordKind, Place>> = {
   serial: placeOf(schema.serials),
   stockCount: placeOf(schema.stockCounts),
   stockReturn: placeOf(schema.stockReturns),
+  tallyCheck: placeOf(schema.tallySnapshots),
+  tallyRecord: placeOf(schema.tallyVouchers),
   warrantyClaim: placeOf(schema.warrantyClaims),
 };
 

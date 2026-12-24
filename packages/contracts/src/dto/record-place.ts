@@ -20,6 +20,8 @@ export const RECORD_KINDS = [
   'serial',
   'stockCount',
   'stockReturn',
+  'tallyCheck',
+  'tallyRecord',
   'warrantyClaim',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];

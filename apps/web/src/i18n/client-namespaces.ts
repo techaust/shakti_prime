@@ -130,7 +130,17 @@ export const CLIENT_SCOPES = {
   '/dealer-credit': ['common', 'dealerCredit'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
-  '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
+  // The month's stock form counts what is not saved and asks before it is left; a claim's receipts
+  // open larger.
+  '/finance': [
+    'collections',
+    'common',
+    'finance',
+    'formPage',
+    'pictureViewer',
+    'stockValuation',
+    'unsaved',
+  ],
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
