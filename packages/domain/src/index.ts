@@ -669,7 +669,13 @@ export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listLeadRows } from './queries/crm/list-lead-rows';
 export { countLeadViews, leadViewsOf } from './queries/crm/lead-views';
-export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
+export {
+  countBoardKinds,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from './queries/crm/list-board-leads';
 export { openLeadsByPerson, openLeadsByStage } from './queries/crm/open-leads';
 export type { PersonLeads, StageLeads } from './queries/crm/open-leads';
 export { listLeadAssignees } from './queries/crm/list-lead-assignees';

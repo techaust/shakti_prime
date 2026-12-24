@@ -154,7 +154,15 @@ import {
   countMergeMoves,
 } from '../../src/queries/crm/duplicates';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
-import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
+import {
+  countBoardKinds,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from '../../src/queries/crm/list-board-leads';
+import { listLeadRows } from '../../src/queries/crm/list-lead-rows';
+import { countLeadViews } from '../../src/queries/crm/lead-views';
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
@@ -585,7 +593,19 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
+  countBoardKinds: (ctx) => countBoardKinds(ctx.principal, (_, read) => read(ctx), {}),
+  countLeadViews: (ctx) => countLeadViews(ctx.principal, (_, read) => read(ctx), {}),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
+  listBoardLeadsAcross: (ctx) =>
+    listBoardLeadsAcross(ctx.principal, (_, read) => read(ctx), { pipelineKey: PIPELINE }),
+  listBoardStageLeadsAcross: (ctx) =>
+    listBoardStageLeadsAcross(ctx.principal, (_, read) => read(ctx), {
+      pipelineKey: PIPELINE,
+      stageId: STAGE,
+      cursor: 'bm8',
+    }),
+  listLeadRows: (ctx) =>
+    listLeadRows(ctx.principal, (_, read) => read(ctx), { view: 'attention', q: 'ramesh' }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
   // A lead's own page: the newest lead the caller sees, and one that is not there.

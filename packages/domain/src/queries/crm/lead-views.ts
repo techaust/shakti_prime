@@ -62,20 +62,37 @@ export function leadViewsOf(principal: Principal): readonly LeadView[] {
 export async function leadScope(ctx: Ctx, filters: LeadFilters): Promise<LeadScope> {
   checkPerson(ctx.principal, 'the leads list');
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
-  const { entityId, q } = filters;
+  const { entityId } = filters;
   if (entityId !== undefined && !ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
   }
-  const found = q === undefined ? undefined : await searchedLeads(ctx, q);
-  const where = and(
+  const { where, searchCapped } = await leadsAmong(ctx, filters);
+  const among = and(
     isNull(o.archivedAt),
     inArray(o.entityId, entityId === undefined ? [...ctx.entityIds] : [entityId]),
     scopeFilter(ctx),
-    ...conditions(filters),
-    found === undefined ? undefined : sql`${o.id} = any(${`{${found.join(',')}}`}::uuid[])`,
+    where,
   );
   // `and()` is empty only without conditions, and there are always two.
-  return { where: where ?? sql`true`, searchCapped: (found?.length ?? 0) >= SEARCH_CAP };
+  return { where: among ?? sql`true`, searchCapped };
+}
+
+/**
+ * The filters alone as one condition, undefined without any, for a read that has its companies
+ * and its reader's scope already (the board). It checks nothing.
+ */
+export async function leadsAmong(
+  ctx: Ctx,
+  filters: Omit<LeadFilters, 'entityId'>,
+): Promise<{ where: SQL | undefined; searchCapped: boolean }> {
+  const found = filters.q === undefined ? undefined : await searchedLeads(ctx, filters.q);
+  return {
+    where: and(
+      ...conditions(filters),
+      found === undefined ? undefined : sql`${o.id} = any(${`{${found.join(',')}}`}::uuid[])`,
+    ),
+    searchCapped: (found?.length ?? 0) >= SEARCH_CAP,
+  };
 }
 
 function conditions(f: LeadFilters): (SQL | undefined)[] {

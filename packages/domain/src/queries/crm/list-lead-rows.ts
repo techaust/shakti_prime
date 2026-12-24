@@ -9,7 +9,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import {
@@ -26,8 +26,8 @@ import {
 import { parseQueryInput } from '../parse-input';
 import { coversLead } from './lead-parts';
 import { leadScope, leadViewSql } from './lead-views';
-import { leadWaits } from './lead-waits';
-import { sizesOf, stageMovesOf } from './list-board-leads';
+import { leadWaits, qualifiedStages } from './lead-waits';
+import { sizesOf, stageMovesOf } from './lead-facts';
 import { customersOf } from './list-leads';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -190,12 +190,7 @@ function leadFactsQuery(ctx: Ctx, ids: readonly string[]) {
   const pl = schema.pipelines;
   const pr = schema.principals;
   const cs = schema.customerSites;
-  // A pipeline has at most one live stage keyed qualified, so this join keeps one row per lead.
-  const qualified = ctx.tx
-    .select({ pipelineId: ps.pipelineId, position: ps.position })
-    .from(ps)
-    .where(and(eq(ps.key, 'qualified'), isNull(ps.archivedAt)))
-    .as('qualified');
+  const qualified = qualifiedStages(ctx);
   return ctx.tx
     .select({
       id: o.id,

@@ -28,8 +28,13 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { istDayStart } from '../../src/numbering/financial-year';
 import { listCallQueue } from '../../src/queries/calls/call-queue';
-import { customerScope } from '../../src/queries/across-companies';
+import { customerScope, type CompanyRead } from '../../src/queries/across-companies';
 import { loadLeadPage } from '../../src/queries/crm/lead-page';
+import {
+  countBoardKinds,
+  listBoardLeadsAcross,
+  listBoardStageLeadsAcross,
+} from '../../src/queries/crm/list-board-leads';
 import { listLeadRows } from '../../src/queries/crm/list-lead-rows';
 import { countLeadViews, leadViewsOf } from '../../src/queries/crm/lead-views';
 
@@ -362,6 +367,87 @@ describe('a row', () => {
     const barred = (await all(caller, 'open')).find((row) => row.id === id.fresh);
     expect(barred?.callBlock).toBe('on_dnd');
     expect(JSON.stringify(barred)).not.toContain(phone[0]?.e164.slice(3));
+  });
+});
+
+describe('the board', () => {
+  const read =
+    (who: Principal): CompanyRead =>
+    (scope, fn) =>
+      withRequestContext(who, scope, fn);
+  const board = (who: Principal, input: object = {}) =>
+    listBoardLeadsAcross(who, read(who), { pipelineKey: 'farmer_pumps', ...input }, NOW);
+  const kinds = (who: Principal, input: object = {}) => countBoardKinds(who, read(who), input);
+  const BOARD = OPEN.filter((key) => key !== 'lateFirst' && key !== 'inTime');
+
+  it('reads a lead of two companies company by company, and counts what it shows', async () => {
+    const both = await board(leadOfTwo);
+    const cards = both.items.map((card) => Object.entries(id).find(([, l]) => l === card.id)?.[0]);
+    expect(sorted(cards as string[])).toEqual(
+      sorted([...BOARD, 'colleagues', 'nobody', 'abroad', 'abroadNobody']),
+    );
+    expect(both.counts.reduce((sum, stage) => sum + stage.count, 0)).toBe(both.items.length);
+    // Two cards a stage, then the rest by Load more, each card once.
+    const first = await board(leadOfTwo, { limit: 2 });
+    const seen = first.items.map((card) => card.id);
+    for (let more = first.more; more.length > 0;) {
+      const [{ stageId, cursor }] = more as [(typeof more)[number]];
+      const page = await listBoardStageLeadsAcross(
+        leadOfTwo,
+        read(leadOfTwo),
+        { pipelineKey: 'farmer_pumps', stageId, cursor, limit: 2 },
+        NOW,
+      );
+      seen.push(...page.items.map((card) => card.id));
+      more = [
+        ...more.slice(1),
+        ...(page.nextCursor === null ? [] : [{ stageId, cursor: page.nextCursor }]),
+      ];
+    }
+    expect(sorted(seen)).toEqual(sorted(both.items.map((card) => card.id)));
+  });
+
+  it('is filtered by person and words, with its counts, and says what each lead waits for', async () => {
+    const own = await board(lead1, { ownerId: colleague.id });
+    expect(own.items.map((card) => card.id)).toEqual([id.colleagues]);
+    expect(own.counts.map((stage) => stage.count)).toEqual([1]);
+    const found = await board(lead1, { q: `Views qualifiedDue ${tag}`, ownerId: caller.id });
+    const card = found.items.find((c) => c.id === id.qualifiedDue);
+    expect(card).toMatchObject({ waitsFor: { kind: 'callback_due' }, mayCall: true });
+    expect(JSON.stringify(found)).not.toMatch(/\+91|phone/i);
+    const accounts = await createTestPrincipal('accounts', [1]);
+    const seen = await board(accounts, { q: tag });
+    expect(seen.items.length).toBeGreaterThan(0);
+    expect(seen.items.some((c) => c.mayCall)).toBe(false);
+  });
+
+  it('counts each kind of work as its own board does', async () => {
+    for (const who of [caller, lead1, leadOfTwo]) {
+      for (const filter of [{}, { q: tag }, { ownerId: caller.id }]) {
+        const listed = await kinds(who, filter);
+        expect(listed.map((kind) => kind.name)).toEqual(
+          [...listed.map((kind) => kind.name)].sort((a, b) => a.localeCompare(b, 'en')),
+        );
+        for (const kind of listed) {
+          const shown = await board(who, { pipelineKey: kind.key, ...filter });
+          expect({ kind: kind.key, count: kind.count }).toEqual({
+            kind: kind.key,
+            count: shown.counts.reduce((sum, stage) => sum + stage.count, 0),
+          });
+        }
+      }
+    }
+    const limited = (await kinds(caller)).find((kind) => kind.name === 'Views with a limit');
+    expect(limited).toMatchObject({ segment: 'farmer_pumps', count: 2 });
+  });
+
+  it('is refused for a company outside the request, and for a kind of work that is not there', async () => {
+    await expect(board(lead1, { entityId: 2 })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(kinds(lead1, { entityId: 2 })).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(board(leadOfTwo, { pipelineKey: 'no_such' })).rejects.toMatchObject({
+      code: 'not_found',
+      details: { reason: 'lead_pipeline_missing' },
+    });
   });
 });
 

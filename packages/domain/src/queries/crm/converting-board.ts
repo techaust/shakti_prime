@@ -19,7 +19,7 @@ import { SIZED_KIND } from '../../sizing/quote-facts';
 import { shownQuoteState } from '../sales/quote-dto';
 import { newestSizesQuery, quoteReadinessOf } from '../sales/quote-readiness';
 import { parseQueryInput } from '../parse-input';
-import { sizesOf, stageMovesOf } from './list-board-leads';
+import { sizesOf, stageMovesOf } from './lead-facts';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 

@@ -5,7 +5,7 @@ import {
   type LeadWaitDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { leadWaitsFor } from '../../crm/lead-waits';
 import { atQualified } from '../../sales/ready-to-quote';
 import { heldOrdersOf, quotesOf, readyLeads, sizeGapsOf } from './converting-board';
@@ -73,6 +73,41 @@ export async function leadWaits(
       ),
     ]),
   );
+}
+
+/** What `leadWaits()` asks of these leads, for a caller that has only their ids. */
+export async function waitingLeads(ctx: Ctx, ids: readonly string[]): Promise<WaitingLead[]> {
+  if (ids.length === 0) return [];
+  const o = schema.opportunities;
+  const ps = schema.pipelineStages;
+  const pl = schema.pipelines;
+  const qualified = qualifiedStages(ctx);
+  return ctx.tx
+    .select({
+      id: o.id,
+      state: o.state,
+      ownerId: o.ownerId,
+      createdAt: o.createdAt,
+      segment: pl.segment,
+      stagePosition: ps.position,
+      qualifiedPosition: qualified.position,
+      firstContactMinutes: pl.firstContactSlaMinutes,
+    })
+    .from(o)
+    .innerJoin(ps, eq(ps.id, o.stageId))
+    .innerJoin(pl, eq(pl.id, o.pipelineId))
+    .leftJoin(qualified, eq(qualified.pipelineId, o.pipelineId))
+    .where(inArray(o.id, [...ids]));
+}
+
+/** Each pipeline's live Qualified stage, at most one, so a join on it keeps one row per lead. */
+export function qualifiedStages(ctx: Ctx) {
+  const ps = schema.pipelineStages;
+  return ctx.tx
+    .select({ pipelineId: ps.pipelineId, position: ps.position })
+    .from(ps)
+    .where(and(eq(ps.key, 'qualified'), isNull(ps.archivedAt)))
+    .as('qualified');
 }
 
 /**
