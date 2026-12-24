@@ -10,6 +10,7 @@ import { createContext, use, useRef, useState, type ReactNode, type RefObject } 
 import { cancelReturn, receiveReturn } from '../../actions/returns';
 import type { ReturnAct } from '../../screens/returns';
 import { useKeptPlace } from '../dispatch/use-kept-place';
+import { useInBrowser } from '../inventory/use-in-browser';
 import { FailureWords } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
@@ -58,7 +59,8 @@ export function ReturnTasks({
   const router = useRouter();
   const path = usePathname();
   const { bar: place, acted } = useKeptPlace(ret);
-  const [task, setTask] = useState<Task | undefined>(start);
+  const [asked, setTask] = useState<Task | undefined>(start);
+  const task = useInBrowser() ? asked : undefined;
   const [focus, setFocus] = useState<{ to: ReturnFocusTo }>({ to: () => [place.current] });
   const close = () => {
     // The address asked for the question once; the page read again does not open it again.

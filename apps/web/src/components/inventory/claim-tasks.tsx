@@ -13,6 +13,7 @@ import type { ClaimAct } from '../../screens/warranty';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { FailureWords } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+import { useInBrowser } from './use-in-browser';
 
 // Each form is fetched when it is first opened.
 const forms = () => import('./claim-dialogs');
@@ -73,7 +74,8 @@ export function ClaimTasks({
   const router = useRouter();
   const path = usePathname();
   const { bar: place, acted } = useKeptPlace(claim);
-  const [task, setTask] = useState<Task | undefined>(start);
+  const [asked, setTask] = useState<Task | undefined>(start);
+  const task = useInBrowser() ? asked : undefined;
   const [focus, setFocus] = useState<{ to: ReturnFocusTo }>({ to: () => [place.current] });
   const close = () => {
     // The address asked for the form once; the page read again does not open it again.

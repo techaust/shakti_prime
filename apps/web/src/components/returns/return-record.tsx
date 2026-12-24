@@ -298,7 +298,13 @@ export async function ReturnFactsAside({
   ];
   return (
     <aside aria-label={t('label')} className="flex min-w-0 flex-col gap-8">
-      <Section title={t(ret.state === 'draft' ? `whyNext.${ret.kind}` : `why.${ret.kind}`)}>
+      <Section
+        title={
+          ret.state === 'cancelled'
+            ? t('whyCancelled')
+            : t(ret.state === 'draft' ? `whyNext.${ret.kind}` : `why.${ret.kind}`)
+        }
+      >
         <p className="break-words">{ret.reason}</p>
       </Section>
       <Section title={t('from')}>

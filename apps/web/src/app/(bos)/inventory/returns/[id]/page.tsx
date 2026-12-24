@@ -185,7 +185,9 @@ export default async function ReturnPage({
                   <ReturnDecided lines={ret.lines} />
                 ) : (
                   <ReturnItems
-                    title={t(`record.items.${ret.state === 'sent' ? 'sent' : ret.kind}`)}
+                    title={t(
+                      `record.items.${ret.state === 'sent' || ret.state === 'cancelled' ? ret.state : ret.kind}`,
+                    )}
                     lines={ret.lines}
                   />
                 )}

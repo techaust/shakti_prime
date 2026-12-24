@@ -16,16 +16,19 @@ export function useProductOptions(
   const t = useTranslations('warranty.products');
   return products.map((product) => {
     const { refusal, warrantyUntil, deliveredOn, openClaim } = product;
+    // The words start with a capital where nothing stands before them.
+    const first = deliveredOn === null ? 'yes' : 'no';
+    const until = warrantyUntil === null ? '' : formatDate(warrantyUntil);
     const why = (): string => {
       switch (refusal) {
         case 'warranty_ended':
-          return t('ended', { date: warrantyUntil === null ? '' : formatDate(warrantyUntil) });
+          return t('ended', { date: until, first });
         case 'no_warranty':
-          return t('noWarranty');
+          return t('noWarranty', { first });
         case 'claim_open':
-          return t('claimOpen', { claim: openClaim?.claimNo ?? '' });
+          return t('claimOpen', { claim: openClaim?.claimNo ?? '', first });
         case null:
-          return t('until', { date: warrantyUntil === null ? '' : formatDate(warrantyUntil) });
+          return t('until', { date: until, first });
       }
     };
     return {

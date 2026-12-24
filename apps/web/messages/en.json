@@ -10905,10 +10905,10 @@
     },
     "products": {
       "name": "{item}, {serial}",
-      "until": "warranty until {date}",
-      "ended": "its warranty ended on {date}",
-      "noWarranty": "it has no warranty",
-      "claimOpen": "claim {claim} on it is open",
+      "until": "{first, select, yes {Warranty} other {warranty}} until {date}",
+      "ended": "{first, select, yes {Its} other {its}} warranty ended on {date}",
+      "noWarranty": "{first, select, yes {It} other {it}} has no warranty",
+      "claimOpen": "{first, select, yes {Claim} other {claim}} {claim} on it is open",
       "delivered": "Delivered on {date}"
     },
     "begin": {
@@ -11031,7 +11031,7 @@
         "faultyOut": "The faulty one is still with the customer",
         "faultyOutNote": "Its vendor replaces it under their warranty once it is back and sent.",
         "noAnswer": "{vendor} has not answered yet",
-        "noAnswerNote": "It was sent on {when}. Their number is {reference}.",
+        "noAnswerNote": "Sent: {when}. Their number: {reference}.",
         "turnedDown": "This claim was turned down",
         "acts": {
           "find": "Find the product",
@@ -11083,6 +11083,7 @@
         "label": "About this claim",
         "title": "The product",
         "unknown": "Not known yet.",
+        "neverFound": "It was never found.",
         "item": "Item",
         "serial": "Serial number",
         "until": "Warranty until",
@@ -15651,7 +15652,8 @@
       "items": {
         "customer": "What comes back",
         "supplier": "What goes back",
-        "sent": "What went back"
+        "sent": "What went back",
+        "cancelled": "What was recorded"
       },
       "decided": "What was decided",
       "went": "Where it went",
@@ -15670,6 +15672,7 @@
           "customer": "Why it comes back",
           "supplier": "Why it goes back"
         },
+        "whyCancelled": "Why it was recorded",
         "from": "Where it is from",
         "order": "Order",
         "purchaseOrder": "Purchase order",

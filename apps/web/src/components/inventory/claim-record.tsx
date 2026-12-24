@@ -252,7 +252,9 @@ export async function ClaimAside({
     <aside aria-label={t('label')} className="flex min-w-0 flex-col gap-8">
       <Section title={t('title')}>
         {claim.item === null || claim.serial === null ? (
-          <p className="text-text-muted">{t('unknown')}</p>
+          <p className="text-text-muted">
+            {claim.state === 'rejected' ? t('neverFound') : t('unknown')}
+          </p>
         ) : (
           <Facts
             items={[
