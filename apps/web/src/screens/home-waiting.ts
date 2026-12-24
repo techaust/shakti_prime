@@ -46,7 +46,7 @@ import { projectHref } from './projects';
 import { quoteHref } from './quotes';
 import { countReviewHref } from './stock-counts';
 import { dailyCheckHref, dailyChecksHref, findOrderHref, recordsHref } from './tally-work';
-import { bookVisitHref, scheduleHref } from './visit-links';
+import { bookVisitHref } from './visit-links';
 import { warrantyClaimHref, warrantyListHref } from './warranty';
 import { decisionHref, teamAttendanceHref } from './attendance';
 
@@ -298,8 +298,8 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     row: (r) => bookVisitHref(r.entityId, r.projectId ?? r.id),
     button: 'bookVisit',
     needs: ['projects.schedule.write', 'entity'],
-    // The queue has no day of its own: the address carries one for the other tabs alone.
-    list: { one: (entityId) => scheduleHref({ entityId, tab: 'queue', day: '' }) },
+    // They stand beside the day's visits, which the schedule opens on.
+    list: { one: (entityId) => `/projects/schedule?company=${String(entityId)}#waiting` as Route },
   },
   checks_to_sign: {
     icon: StockCountsIcon,

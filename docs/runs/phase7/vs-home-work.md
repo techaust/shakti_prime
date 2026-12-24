@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads inside one company at a time, and no new write. It becomes A if any read is made to cross companies in one statement |
 | Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026 |
-| State | the early check is being built: the reads, no screen |
-| Next step | waits for `vs-home`, `stock`, `buying`, `money`, `projects`, `prices` and `people` ([visual-borders §4](visual-borders.md#4-order)) |
+| State | the early check is built: the reads, their tests and the table of lines; no screen |
+| Next step | the lead reads the early check; then the screens |
 
 ## Brief
 This is Part B of the brief of [vs-home](vs-home.md), moved here as it stood. It builds the homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR on that slice's frame. Its points keep their numbers, 13 to 19, and its reads theirs. Points 1 to 8 (the frame), the table of the reads that exist (E1 to E26), "Where a line opens", "What the drawing shows and the product cannot do", the shared rules and the review checklist are in `vs-home.md` and hold here too. Where this brief says otherwise, [the borders between the briefs](visual-borders.md) hold: section 3 there gives several of the reads below to another slice, and this one imports them.
@@ -89,90 +89,140 @@ One new file a role in `apps/web/src/components/home/`, `apps/web/src/actions/` 
 
 ## Report
 
-### 24-12-2026, seat 1: early check (being written)
-Opus 5.6 at high. Reads, counts and their tests only: no screen.
+### 24-12-2026, seat 1: early check
+Opus 5.6 at high. Reads, counts and their tests only: no screen, no command, no table, no policy, no definer and no migration of this slice's own. It stays Tier B: every read refuses a request over more than one company (`oneCompany()`), so none crosses companies in one statement.
 
-**Each line of the six homes, its read and the list it opens.** Written before any merge, from the code of the area branches as they stood at 07:07 UTC on 24-12-2026. *Same* says whether the line and the list count the same rows by the same rule for the same person. `co` is `company=<id>`. Reads of `queries/home/` are on `feat/vs-home`; **new** is built here.
+**Branches taken in,** each by a merge commit with a typecheck after it, all in `packages`, `apps/web` and the documents. The migrations of each moved after those already here; each stands once, the journal's times rise, `db:generate` reports no change, and no two branches redefine one function.
 
-Every home
-
-| Line | Read | Opens | Same? |
+| Branch | At | Migrations here | Why |
 |---|---|---|---|
-| Left, To leave (S, I) | `homeDispatches` | the dispatch of each mark; To leave: `/inventory/dispatch?co&view=to_do&kind=ready` | yes, state *ready* on both. Left is a day's, *On the road* is not: only the marks open |
-| Callbacks (S) | `homeCallbacks` | the lead of each mark | no list |
+| `feat/vs-people` | `7b340aad0` | 0459 to 0461 | M23, the attendance to decide; it holds the reads of `feat/vs-money` (M19, M21, Tally's counts), whose later commits are tests alone, so that branch was not taken by itself |
+| `feat/vs-projects` | `f95f9a274` | 0462, 0463 | the stages, the rule of what a project waits for |
+| `feat/vs-visits` | `4b1946ef2` | none more | the queue of checks, approvals and papers (M17's rule); the schedule's count |
+| `feat/vs-prices` | `712116dab` | 0464 to 0466 | M22, the dealers' positions. Its typing of price lists was still being mended |
+| `feat/vs-buying` | `c0538e208` | 0467 to 0474 | M14's rule; it brought `vs-shell` `db8f2abb4` with it |
+| `feat/vs-stock` | `c829f41df` | 0475, 0476 | M15, M16, the dispatches with what holds them |
+| `feat/vs-home` | `bc16c5719` | none | this slice's frame, as it stood then |
 
-Store Manager
+The seven moved on while this was built (most now stand on `vs-shell` `db8f2abb4`); their later commits are not here.
 
-| Line | Read | Opens | Same? |
+**What two branches said differently,** mended here so that the whole compiles and its tests pass, for the area to look at when the second of them merges:
+- *An item an undone import took out of sale* (`fu-calls-lists` through `vs-buying`) could be kept out in the item's sheet, which `vs-prices` replaced by a page: the page has it now (`ItemUndone` in `catalogue/record-more.tsx`), with the same test.
+- *A serial counted in another bin than the records had it* (`fu-stock-lists`) was said in the review screen `vs-stock` rewrote: the new review says it (`found` in `screens/stock-counts.ts`), with the test's cases moved there. **Its journey** (`e2e/stock-counts.spec.ts`, "of a bin holding a unit the records have in another") still walks through the old counting screen and will fail: `vs-stock` rewrites it when it takes that line.
+- The errors of `vs-stock`'s screens now come from the one file of error sentences (`FailureWords`, the arrival's photo).
+
+**Built** (19 reads, exported from `@shakti/domain`; contracts in `packages/contracts/src/dto/home-work.ts` and twelve kinds in `home-day.ts`)
+
+| File in `queries/home/` | Reads |
+|---|---|
+| `inventory.ts` | `homeGoodsIn` (**M14**), `homeDispatchesToSend`, `homeCountsToCheck`, `homeClaimsAtSupplier` |
+| `project-manager.ts` | `homeChecksToSign` (**M17**), `homeApprovalsToSend`, `homePapersToFile`, `homeVisitsToBook`, `homeSchedule` |
+| `engineer.ts` | `homeJob` |
+| `accounts.ts` | `homeWhoToAsk` (**M19**), `homeMoneyWork` (**M20**, M21), `homeTallyUnmatched`, `homeTallyHeld`, `homeClaimsToPay`, `homeDealersOverLimit` (M22) |
+| `hr.ts` | `homeLeaveAsked` (M23), `homeAttendanceToDecide`, `homeRolesOf` |
+| `area-list.ts` | a waiting line that is an area's own list: its count, rows and cursor go through |
+
+Called as they are, with no wrapper: `listRunningLow` (M15), `listCountWork` (M16), `listDispatchWork`, `readInventoryHome`, `readProjectBoard`, `readMyAttendanceMonth`, `getMyExpenses`, `readTallyWorkCounts`, `readTallyLastRead`, `listIncentiveMonths`, `listSalarySheets`.
+
+In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-waiting.ts` with their address, button and grant, their sentences in `en.json`, and their tests. No role's home names them yet (`KINDS_OF_SECTION`, `DAY_SECTIONS`): that comes with the screens.
+
+**Every line of the six homes, its read and the list it opens.** `co` is `company=<id>`; *same* is proved by a test in `tests/queries/home-work.test.ts` for the same person on the same data, unless the row says otherwise.
+
+| Home and line | Read | Opens | Counts the same? |
 |---|---|---|---|
-| Coming in, on the line; Goods coming in, the table | **M14** by B1's rule (`purchaseWorkRows('due')`, `feat/vs-buying`) | `/procurement/orders?co&view=due` | by the one rule |
-| A late callback; a quote that ends today | `homeLateCallbacks`, `homeQuotesToday` | `/home?list=` | yes, one read |
-| Goods ready to be collected | `homeDispatchesToCollect` | `/home?list=dispatches_to_collect` | the area's list has no such filter |
-| Goods going out, the table | `listDispatchWork` (`to_do`, `ready`; `feat/vs-stock`) | `/inventory/dispatch?co&view=to_do&kind=ready` | the list itself |
-| Running low | M15: `listRunningLow` (`feat/vs-stock`) | `/inventory/stock?co&view=low` | the list itself |
-| The open stock count | M16: `listCountWork` (`feat/vs-stock`) | the count, or `/inventory/counts?co&view=open` | the list itself |
+| **S, I** To leave | `homeDispatches` | `/inventory/dispatch?co&view=to_do&kind=ready` | same |
+| S, I Left | `homeDispatches` | each mark its dispatch | a day's; no list of a day |
+| S, I Coming in, Goods coming in | `homeGoodsIn` | `/procurement/orders?co&view=due` | same count, rows and order; beyond 99 the tab says 99 |
+| S Callbacks; a late one; a quote that ends today | `homeCallbacks`, `homeQuotesToday` | the lead; `/home?list=` | one read (tests of `vs-home`) |
+| S Goods to be collected | `homeDispatchesToCollect` | `/home?list=dispatches_to_collect` | one read; the area has no such filter |
+| S Goods going out | `listDispatchWork` | `/inventory/dispatch?co&view=to_do&kind=ready` | the list itself |
+| S, I Running low | `listRunningLow` | `/inventory/stock?co&view=low` | the list itself. **Differs** from the figure on `/inventory`, finding 1 |
+| S The open stock count | `listCountWork` | the count; `/inventory/counts?co&view=open` | the list itself |
+| **I** Title, To pick | `readInventoryHome` (`toPick`), `listDispatchWork` | `/inventory/dispatch?co&view=to_do&kind=to_pick` | same |
+| I E-way bill missing | `homeDispatchesWithoutEway` | `/home?list=dispatches_without_eway` | same as the rows the list holds back for it; no filter |
+| I May leave (Send) | `homeDispatchesToSend` | `/home?list=dispatches_to_send` | the rows of the list with nothing held; the list also has those held |
+| I Late purchase orders; to approve | `homePurchaseOrdersLate`, `homePurchaseOrdersToApprove` | the stock report, as `vs-home` has it; Buying's `/procurement/orders?co&view=attention&only=late`, `&only=approve` holds the same | same, both lists |
+| I Counts to check | `homeCountsToCheck` | `/inventory/counts?co&view=open&state=review` | same |
+| I Warranty claims | `homeClaimsAtSupplier` | `/inventory/warranty?co&state=rma_raised` | same |
+| I Not moving | `readInventoryHome` (`noMovement`) | `/inventory/reports/ageing?co&noMovement=1` | same |
+| **P** Title, lanes, clashes, tomorrow | `homeSchedule` | `/projects/schedule?co&tab=day&day=` | same visits, same marks, and the clashes its band counts: those not over yet. `homeVisits` **differs**, finding 2 |
+| P Late projects | `homeLateProjects` | `/home?list=projects_late` | the same projects the lists call late; *Needs attention* holds more |
+| P No visit booked | `homeVisitsToBook` | `/projects/schedule?co`, beside the day's visits | same up to 100, finding 3 |
+| P Checks to sign | `homeChecksToSign` | `/projects/approvals?kind=check&co` | the list itself |
+| P Subsidy papers to send | `homeApprovalsToSend` | `/projects/approvals?kind=approval&co` | the list itself, those sent back included |
+| P Papers not filed | `homePapersToFile` | `/projects/approvals?kind=paper&co` | the list itself |
+| P Subsidy by stage | `readProjectBoard` lanes | `/projects?co&view=going&flow=surya_ghar&step=` | same |
+| P Claims; the team | `homeClaimsToCheck`; `homePeople` | `/finance/expenses?co&view=waiting`; the attendance of the day | same (claims, for Accounts); **differs**, finding 4 |
+| **F** Title, Visits, Next | `homeOwnVisits` | each its project | no list |
+| F At work, the month | `readMyAttendanceMonth` | `/my-work/attendance` | the list itself |
+| F What the job needs | `homeJob` | nothing | no button |
+| F Own claims | `getMyExpenses` | `/my-work/claims` | the list itself |
+| **A** E-way bill missing | as I | as I | as I |
+| A Reminders; Tally's last read | `homeMoneyWork`; `readTallyLastRead` | nothing | no list of a day's reminders |
+| A Tally records with no order | `homeTallyUnmatched` | `/finance/reconciliation?co` | same, and the tab's number |
+| A Tally held back | `homeTallyHeld` | `/tally-checks?co` | same, and the tab's number |
+| A Claims to check; to pay | `homeClaimsToCheck`, `homeClaimsToPay`, sums `homeMoneyWork` | `/finance/expenses?co&view=waiting`; `&view=approved` | same, count and sum |
+| A Who to ask first | `homeWhoToAsk` | the customer, `/finance/ageing/<id>`; `/home?list=customers_past_due` | the first five of *All*; finding 5 |
+| A Money to come in | `homePastDue` | `/home?list=customers_past_due` | same count and sum as Payments due says in its band |
+| A Dealers over their limit | `homeDealersOverLimit` | `/dealer-credit/<company>/<dealer>`; `/home?list=dealers_over_limit` | the same dealers, in the same order; finding 5 |
+| A Month end | `readTallyWorkCounts`, `listSalarySheets` | `/finance/stock-valuation?co`; the salary sheets | the list itself; not tested here |
+| **H** Title | the leave and the attendance added up | | |
+| H Leave to decide | `homeLeaveAsked` | `/hr/leave` | same rows, days, days left and who is away |
+| H Corrections, check-ins | `homeAttendanceToDecide` | `/hr/attendance/team?co&view=decide` | the list itself, both kinds in one count |
+| H At work, On leave, Not in yet | `homePeople`, `homeRolesOf` | `/hr/attendance/team?co&view=day&date=`; `/home?list=people_not_in` | **differs**, finding 4 |
+| H Month end | `listIncentiveMonths`, `listSalarySheets` | their pages | the list itself; not tested here |
 
-Inventory Manager
+**Where a line and a list count differently**
+1. *Running low* (`vs-stock`). Stock › Running low counts items, those an order waits for without any rule included; the figure *Below the reorder level* on `/inventory` counts rules, an item once a hub. Home takes the list's. Two numbers for one thing stay in the product until the area makes the figure the list's.
+2. *Visits today* (`vs-home`). `homeVisits()` counts visits confirmed and done; the schedule it opens also shows the times kept and not confirmed. The Project Manager's page takes the schedule's own (`homeSchedule()`); the General Manager's and the Executive's line on `feat/vs-home` counts fewer than the page.
+3. *No visit booked* (`vs-visits`). The queue lists a hundred at most, its tab counts all. Home says the tab's number.
+4. *The day's people* (`vs-people`). For today, Attendance's day says nothing of who is on leave or has the day off: until the day closes `classifyAttendanceDay()` answers `not_due` for whoever has not come in, and the page counts them all as not in, with those whose shift starts later or who have no shift. Home tells them apart (`homePeople()`). In the test's day the page has nobody on leave where one is. So Home's *Not in yet* opens Home's own list, and *At work* and *On leave* open a page with other numbers. **For `vs-people`:** a person on leave today should be away today.
+5. *Payments due* and *Dealer credit* (`vs-money`, `vs-prices`) have no tab that holds just these. *All* also holds money not yet due; *Needs attention* also holds dealers who are late, held or without a limit. Home shows its own list of them; a filter in the area would give the line the area's address.
 
-| Line | Read | Opens | Same? |
+**Tests**
+- `tests/queries/home-work.test.ts`, 72 tests over the fixture `home-work-fixture.ts` made in two companies beside `seedHomeDay()`. *By role:* every read over all 11 staff roles, two assistants and the workers. *By company:* two at once and none at all are refused before anything is read, a company of no role is refused, the other company's rows never show, a person with another role in each gets each one's answer, and an empty company is answered with nothing. *By line:* the table above. *Pages:* each new kind walked one row at a time gives the list its count promises. *Both pools:* the same answer as `app_reader`.
+- **What must not show:** no expected quantity and no difference to who counts; no rate or amount beside goods coming in; a purchase's amount in Tally nowhere, and not in the sum; neither the kind of a leave nor its note, nor a correction's reason, nor why somebody is away from the schedule.
+- They were written after the code, so they were not seen to fail first. Instead twelve single changes to the reads were tried; ten were caught at once, and the two that were not (who is not late yet, a visit with one clash) got the rows that catch them.
+- `reader-parity.test.ts`: the 19 reads added. `home-waiting.test.ts`: the address of each kind for one company and for several, one record's page, and the button only with its grant.
+
+**Plans at volume** (`home-explain.ts --work --indexes`, 24-12-2026, everything in memory; each read for one company of four, beside `vs-home`'s rows: 46,000 checks, 186,000 reminders, 100,000 records of Tally, 243,000 count lines, 16,000 balances and 3,200 rules, 4,000 rooftops, 12,000 papers, in all)
+
+| Read | p50 `app_user` | p50 `app_reader` | The dearest statement |
 |---|---|---|---|
-| Title and To pick | `listDispatchWork` (`to_do`, `to_pick`), the count by the same state | `/inventory/dispatch?co&view=to_do&kind=to_pick` | to prove |
-| E-way bills; the number is missing | `homeDispatchesWithoutEway` | `/home?list=dispatches_without_eway` | the area's list has no such filter |
-| Ready to leave (Send) | **new**: ready with nothing that holds it (`dispatchHoldsOf`) | `/home?list=` | `kind=ready` also holds those that cannot leave |
-| Coming in | M14 | as above | as above |
-| Late purchase orders | `homePurchaseOrdersLate` | `/procurement/orders?co&view=attention&only=late` | to prove |
-| Purchase orders to approve | `homePurchaseOrdersToApprove` | `/procurement/orders?co&view=attention&only=approve` | to prove |
-| A count to check | the counts in review, by `listCountWork`'s rule | `/inventory/counts?co&view=open&state=review` | to prove |
-| Warranty claims at the supplier | `readInventoryHome` (`supplierClaims`) | `/inventory/warranty?co&state=rma_raised` | one predicate |
-| Not moving | `readInventoryHome` (`noMovement`) | `/inventory/reports/ageing?co&noMovement=1` | one predicate |
+| `homeGoodsIn` (M14) | 10.0 ms | 9.8 ms | 1.1 ms, 60 orders by `purchase_orders_entity_state_idx` |
+| `listDispatchWork`, ready | 75.3 | 74.0 | the area's; about 48 ms of it planning the policies |
+| `listRunningLow` (M15) | 25.0 | 23.3 | the area's; 17.1 ms, 800 rules |
+| `listCountWork` (M16) | 7.3 | 6.2 | 1.1 ms |
+| `homeDispatchesToSend` | 51.1 | 49.2 | 40 ready; about 28 ms planning the policies |
+| `homeCountsToCheck` | 17.1 | 18.5 | 9.8 ms, the review's 400 lines |
+| `homeClaimsAtSupplier` | 3.3 | 3.3 | `warranty_claims_list_idx` |
+| `readInventoryHome`, two figures | 20.8 | 20.2 | the area's; 5,000 items |
+| `homeSchedule` | 13.6 | 12.6 | 1.2 ms, seven statements |
+| `homeVisitsToBook` | 26.1 | 25.7 | 8.2 and 6.4 ms, the queue and its count |
+| `homeChecksToSign` (M17) | 10.5 | 10.1 | 1.9 ms: the 450 projects under way, then `qc_inspections_project_idx` |
+| `homeApprovalsToSend`, `homePapersToFile` | 11.0, 12.0 | 10.2, 10.1 | 2.3, 2.8 ms |
+| `readProjectBoard`, the stages | 87.1 | 81.9 | the area's; 46.4 ms |
+| `homeJob` | 22.4 | 22.4 | 1.3 ms; fifteen statements, ten of them one a step for its checklist (`getProjectQc()`) |
+| `homeTallyUnmatched`, `homeTallyHeld` | 3.5, 2.9 | 3.8, 2.6 | `tally_vouchers_queue_idx`, `tally_snapshots_held_idx` |
+| `homeClaimsToPay` | 7.1 | 7.4 | 1,940 claims by `expense_claims_state_idx` |
+| `homeWhoToAsk` (M19) | 29.1 | 29.7 | 18.2 ms, the area's statement, 1,299 payments by `payment_milestones_open_due_idx` |
+| `homeMoneyWork` (M20, M21) | 17.4 | 16.4 | 8.5 ms, the receipts and today's reminders (3.9 ms with I4) |
+| `homeDealersOverLimit` (M22) | 16.3 | 13.9 | 8.0 ms, 300 dealers in one call |
+| `homeLeaveAsked` (M23) | 7.8 | 6.8 | 0.5 ms, all 1,805 leaves of the company |
+| `homeAttendanceToDecide` | 12.4 | 12.4 | 4.2 ms, `attendance_events_review_queue_idx` |
+| `homeRolesOf` | 2.6 | 2.5 | |
 
-Project Manager
+**The indexes: none made (lead to confirm), as `vs-home` did with I1 and I2.** With I3 the checks' statement falls from 1.9 to 1.0 ms and the read stays the same (10.5 and 11.5 ms). With I4 the reminders' statement falls from 8.5 to 3.9 ms, the read from 17.4 to 11.5 ms. Without I4 the day's reminders are found through `payment_reminders_milestone_day_unique`, whose second column the day is, over all companies, so this statement grows with their history; at two years it does not need it. M23 needs no index by days.
 
-| Line | Read | Opens | Same? |
-|---|---|---|---|
-| Title, the lanes, the clashes, tomorrow | `scheduleBoard` (`feat/vs-visits`) | `/projects/schedule?co&tab=day&day=` | the list itself; `homeVisits` leaves out the times kept and not confirmed, which the schedule shows |
-| Projects past their days | `homeLateProjects` | `/home?list=projects_late` | *Needs attention* of the area also holds those not late |
-| Projects with no visit | `scheduleCounts` (`feat/vs-visits`) | `/projects/schedule?co&tab=queue` | the list stops at 100 |
-| Quality checks to sign off | **M17** by the queue's rule (`readApprovalsQueue`, group `check`) | `/projects/approvals?co&kind=check` | the list itself |
-| Papers ready to send | the same, group `approval` | `/projects/approvals?co&kind=approval` | the group also holds those sent back |
-| Papers not filed | the same, group `paper` | `/projects/approvals?co&kind=paper` | the list itself |
-| Subsidy by stage | `readProjectBoard` lanes (`feat/vs-projects`) | `/projects?co&view=going&flow=surya_ghar&step=` | to prove |
-| The team; claims | `homePeople`; `homeClaimsToCheck` | `/hr/attendance/team?co&view=day`; `/finance/expenses?co&view=waiting` | to prove |
+**Assumptions**
+- *Goods coming in* are the orders sent and not whole, Buying's *Due in*; one approved and not sent is work for whoever sends it, and is late among the late ones only. A receipt that was reversed is not on the day's line.
+- *May leave* is only for who sends goods: a reader of the stock is not told of every hold, so for them more would seem free. The Store Manager's table shows what each waits for as far as they may know, and no button.
+- *Who to ask first* gives all a customer owes, a part not yet due included, as the page it opens does; the sum that is past due is the line's own.
+- A clash is counted as the schedule's band counts it, by the visit: two visits at once are two. The title says "2 visits clash", not "1 clash".
+- *Records in Tally*, not *payments*: the queue holds sales, credit notes, purchases and records gone from Tally too. Only receipts are added up.
+- *Reminders sent today* are those put in the queue today; whether each was delivered is not said.
+- The role of who is not in yet is the one held in the company for signing in; someone on the staff who does not sign in has none.
 
-Field Engineer
-
-| Line | Read | Opens | Same? |
-|---|---|---|---|
-| Title, Visits, Next visits | `homeOwnVisits` | the project of each | no list |
-| At work, the month | `readMyAttendanceMonth` | `/my-work/attendance` | the list itself |
-| What this job needs | the goods by `readJobDispatches`, the checks by `getProjectQc` | nothing | no button |
-| Own claims | `getMyExpenses` | `/my-work/claims` | the list itself |
-
-Accounts
-
-| Line | Read | Opens | Same? |
-|---|---|---|---|
-| E-way bills; the number is missing | `homeDispatchesWithoutEway` | `/home?list=dispatches_without_eway` | as above |
-| Reminders | **M20** | nothing | no list of a day's reminders |
-| Tally, the last read | `readTallyLastRead` (`feat/vs-money`) | nothing | a time, no count |
-| Tally records with no order; held back | `readTallyWorkCounts` (`feat/vs-money`) | `/finance/reconciliation?co`; `/tally-checks?co` | one predicate |
-| Claims to check, claims to pay | M21: `countExpenseClaims` (`feat/vs-money`) | `/finance/expenses?co&view=waiting`, `&view=approved` | one predicate |
-| Who to ask first | **M19**, the first five of `listPaymentsDue` (`feat/vs-money`) | the customer's page, `/finance/ageing?co&view=all` | *All* also holds money not yet due |
-| Money to come in | `homePastDue` | `/home?list=customers_past_due` | to prove against the page's own sum |
-| Dealers over their limit | M22: the positions of `feat/vs-prices` | `/dealer-credit/<company>/<customer>`; `/home?list=` | *Needs attention* also holds those late, held or without a limit |
-| Month end | `readTallyWorkCounts` (months), `listSalarySheets` | `/finance/stock-valuation?co`, the salary sheets | the list itself |
-
-HR
-
-| Line | Read | Opens | Same? |
-|---|---|---|---|
-| Title | the sum of the lines below | | |
-| At work, Not in yet, On leave | `homePeople` | `/hr/attendance/team?co&view=day&date=`; `/home?list=people_not_in` | to prove |
-| Leave to decide, days left, who else is away | `homeLeaveToDecide` with M23, `approvedAway` (`feat/vs-people`) | `/hr/leave` | to prove |
-| Corrections, check-ins away from a site | `listAttendanceToDecide` (`feat/vs-people`) | `/hr/attendance/team?co&view=decide` | the list holds both kinds together |
-| Month end | `listIncentiveMonths`, `listSalarySheets` | the month's page | the list itself |
-
-**The branches this needs:** `feat/vs-people` (it holds the reads of `feat/vs-money`, whose later commits are tests alone), `feat/vs-projects`, `feat/vs-visits`, `feat/vs-prices`, `feat/vs-buying` and `feat/vs-stock`.
-
+**For the screens:** the day line's lanes for goods coming in, reminders, Tally, at work and leave; the Store Manager's customers; the sums beside the claims; `differ` beside a count; the six homes' kinds and sections.
 
 ## Review

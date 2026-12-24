@@ -504,7 +504,7 @@ async function measure(
     const took: number[] = [];
     for (let i = 0; i < RUNS; i += 1) {
       const t = performance.now();
-      answer = await withRequestContext(who, { entityIds: [HERE], reader }, query);
+      answer = await withRequestContext(who, { entityIds: [HERE] }, query, { reader });
       took.push(performance.now() - t);
     }
     return took.sort((x, y) => x - y);

@@ -1,7 +1,6 @@
 import type { StockCardDto } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
-import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { withQuery } from '../../screens/grown-list';
@@ -28,7 +27,7 @@ export async function ItemMovements({
   const t = await getTranslations('inventory.itemPage');
   const words = await getTranslations('inventory.movements');
   const here = stockCardHref(entityId, itemId);
-  const to = (from?: string) => withQuery(here, { movements: 'all', from }) as Route;
+  const to = (from?: string) => withQuery(here, { movements: 'all', from });
   return (
     <>
       {card.hiddenByCount ? (

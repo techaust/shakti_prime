@@ -22,7 +22,8 @@ import { homeToday, oneCompany, readList, waiting, waitingPage, type HomeCtx } f
 
 /**
  * One day of the schedule for whoever books visits (`projects.schedule.write`): the visits and the
- * clashes of its board, a lane for each person who has a visit or is away. Why somebody is away is
+ * clashes of its board, those not over yet as its band counts them, and a lane for each person who
+ * has a visit or is away. Why somebody is away is
  * left out, and nobody is proposed as free.
  */
 export async function homeSchedule(
@@ -69,7 +70,7 @@ export async function homeSchedule(
     entityId,
     day,
     visits: visits.length,
-    clashing: visits.filter((v) => v.visit.clashes).length,
+    clashing: visits.filter(({ visit }) => visit.clashes && new Date(visit.endsAt) > now).length,
     lanes: lanes.filter((l) => shown.has(l)),
     moreLanes: lanes.length - shown.size,
   });

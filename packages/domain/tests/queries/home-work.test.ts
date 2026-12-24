@@ -463,7 +463,10 @@ describe('the Project Manager’s day', () => {
       );
       expect(mine.day).toBe(day(which === 'today' ? 0 : 1));
       expect(mine.visits).toBe(board.slots.length);
-      expect(mine.clashing).toBe(board.slots.filter((s) => s.conflicts.length > 0).length);
+      // The schedule's band: the clashes that somebody can still do something about.
+      const open = board.slots.filter((s) => s.conflicts.length > 0 && new Date(s.endsAt) > NOW);
+      expect(mine.clashing).toBe(open.length);
+      expect(mine.clashing).toBe(which === 'today' ? 3 : 2);
       expect(mine.moreLanes).toBe(0);
     }
     const today = await read(me(), (c) => homeSchedule(c, {}, NOW));
@@ -824,7 +827,7 @@ describe('on the read-only pool', () => {
     for (const [name, { run, roles }] of Object.entries(READS)) {
       const who = d.people[roles.at(-1) ?? 'executive'];
       const first = await read(who, run);
-      const reader = await withRequestContext(who, { entityIds: [E], reader: true }, run);
+      const reader = await withRequestContext(who, { entityIds: [E] }, run, { reader: true });
       expect(reader, name).toEqual(first);
     }
   });

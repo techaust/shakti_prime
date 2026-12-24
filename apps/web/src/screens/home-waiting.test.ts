@@ -189,7 +189,7 @@ describe('where a line leads', () => {
   it.each<[HomeWaitingKind, StaffRoleKey, string]>([
     ['counts_to_check', 'inventory_manager', '/inventory/counts?company=3&view=open&state=review'],
     ['claims_at_supplier', 'inventory_manager', '/inventory/warranty?company=3&state=rma_raised'],
-    ['visits_to_book', 'project_manager', '/projects/schedule?company=3&tab=queue'],
+    ['visits_to_book', 'project_manager', '/projects/schedule?company=3#waiting'],
     ['tally_records_unmatched', 'accounts', '/finance/reconciliation?company=3'],
     ['tally_checks_held', 'accounts', '/tally-checks?company=3'],
     ['claims_to_check', 'accounts', '/finance/expenses?company=3&view=waiting'],

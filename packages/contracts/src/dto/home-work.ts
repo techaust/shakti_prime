@@ -79,8 +79,8 @@ export const HomeScheduledVisitDto = z
 export type HomeScheduledVisitDto = z.infer<typeof HomeScheduledVisitDto>;
 
 /**
- * One day of the visit schedule: how many visits it has and how many of them clash, as the schedule
- * marks them, and a lane for each person who has a visit or is away. A crew's visit stands in the
+ * One day of the visit schedule: how many visits it has, how many of them clash and are not over yet,
+ * as the schedule's own band counts them, and a lane for each person who has a visit or is away. A crew's visit stands in the
  * lane of everybody in it. Why a person is away is not said.
  */
 export const HomeScheduleDto = z
