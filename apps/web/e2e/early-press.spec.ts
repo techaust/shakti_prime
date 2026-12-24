@@ -1,5 +1,5 @@
 import type { Page, Request } from '@playwright/test';
-import { dataGrid, expect, hydrated, signedInAs, signedOut, test } from './support/fixtures';
+import { dataGrid, expect, hydrated, rowOf, signedInAs, signedOut, test } from './support/fixtures';
 import { holdScripts } from './support/held-scripts';
 
 // A slow or a lost line (docs/08-design-system.md §6). A form pressed before the page's scripts have
@@ -97,9 +97,7 @@ test.describe('a new lead on a slow line', () => {
     await box.fill(name);
     await box.press('Enter');
     // Its row names the customer and the person to call, who are the same.
-    await expect(
-      dataGrid(page, 'Customers').getByRole('row').filter({ hasText: name }),
-    ).toHaveCount(1);
+    await expect(rowOf(dataGrid(page, 'Customers'), name)).toHaveCount(1);
     for (const address of await addresses()) {
       expect(address).not.toContain(name.split(' ')[0]);
       expect(address).not.toContain(phone);

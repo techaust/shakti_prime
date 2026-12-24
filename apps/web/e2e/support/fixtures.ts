@@ -65,10 +65,11 @@ export function rowOf(table: Locator, text: string | RegExp): Locator {
 }
 
 /**
- * Waits until React has taken over an element. Before that, a click on it does nothing and text
- * typed into it is lost when the page hydrates; on a machine short of processors the gap between
- * the page showing and the page working is seconds long. React marks each host element it hydrates
- * with an internal key (`__reactProps$...`), which is what this waits for.
+ * Waits until React has taken over an element. Before that, a click on it does nothing; only the
+ * press of a form's own button and what is typed are kept (`early-press.spec.ts`). On a machine
+ * short of processors the gap between the page showing and the page working is seconds long. React
+ * marks each host element it hydrates with an internal key (`__reactProps$...`), which is what this
+ * waits for.
  */
 export async function hydrated(locator: Locator): Promise<Locator> {
   await locator.waitFor();

@@ -54,6 +54,28 @@
 - **A plain post is no way out.** The same form posted as text gives the page again with every box empty and no word; posted as multipart, as a file box needs, the framework answers 400 and a bare line, "Invalid Server Actions request", in place of the page (500 when the browser hides where it comes from). So a form is not given `method="post"`: the press itself has to be held.
 - **What was typed is lost in more places than the press.** The company chosen on New lead before the scripts went back to "Choose one" as they arrived, with no press at all. On sign-in an email typed early stays until the page draws itself again (a press that waits for the robot check does that), and then the box is empty: the state behind it never heard the typing.
 
+### Early check, 24-12-2026, seat 8
+
+**The rule: the press is held in the page itself, and no form has to do anything for it.** The first script of every staff page (`packages/ui/src/early-press.ts`, 1.3 kB, written into the HTML by `app/(bos)/layout.tsx` with the page's nonce) holds the press of a form that does not say how it is sent, and dims its button. When the kit's submit `Button` is ready (`FormReady`; `FormPage` has one too), the page hears what was typed and chosen before, and the button is pressed again, once, by the form's own checks. Three kinds go as they are: a server action's own post, a search that says `method="get"`, and a form React keeps.
+
+- **Why not a post:** the trial. It loses what was typed without a word, or answers 400 in place of the page.
+- **Why in the page and not in each form:** about 25 branches draw the forms anew. Not one form was changed here, and the policy (`csp.ts`) and the cross-site checks are as they were.
+- **Point 3:** the press is sent, with what the boxes hold when the page is ready. Three presses and Enter before, and one after, are one record. A form that lacks something says so then, with everything typed still there.
+- **Point 4:** it was in vs-leads' two forms only; it is now in that one script. Sign-in and the forgotten password, where React keeps the press, keep the early email with `useTypedEmail`.
+- **Size:** in the page's scripts first, the same rule put nine pages over their limit. As the inline script every page is within its unchanged limit, most of them 0.1 kB larger.
+
+**The trial again on the new code:** New lead sends nothing while the scripts are held, then one `POST /leads/new` from the address `/leads/new`, with every box as typed; the searches of Customers and Orders the same. The email stays on sign-in.
+
+**The source test,** `apps/web/src/form-rules.test.ts`, reads every `.tsx` of the app and the kit. It names a form sent to an address or by its address, a bare post, a submit button that is not the kit's, a form with no submit button, and a dialog that is still `dynamic()`. Its lists on `main` of today (f5185a817):
+
+| List | What stands in it |
+|---|---|
+| In the address on purpose | `inventory/reports/[report]`, `inventory/surplus`, an assistant's shadow report |
+| No submit button | `calling/calling-parts.tsx`; feat/vs-leads gives it one |
+| Still `dynamic()` | 49 files, each with the branch that takes it away |
+
+fu-leave-cancel and fu-team-day brought no form or dialog that breaks a rule.
+
 ### 24-12-2026, the lead: one more point, of the same kind
 
 **6. A question whose code is fetched at the press.** Seen in `feat/vs-returns` (its review, finding 3): with no signal, pressing a button whose dialog is fetched only then turns the whole page into "Something went wrong on our side", and *Try again* fails again at the next press. One part of the kit or one hook opens every such question: the page stays, the button says "The question did not open. Check your signal and try again.", and the next press fetches again. The source test of point 5 names a dialog fetched in any other way, with the list of who still does it by branch. One journey: signal off, press, signal on, press.
