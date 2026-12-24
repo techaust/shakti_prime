@@ -8794,6 +8794,9 @@
       "heldAt": "Held on {time}."
     },
     "page": {
+      "company": "Company",
+      "source": "Made from",
+      "fromDealer": "Dealer's own order",
       "back": "All orders",
       "madeOn": "Made on",
       "goesTo": "Goes to",

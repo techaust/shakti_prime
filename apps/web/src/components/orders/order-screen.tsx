@@ -206,14 +206,14 @@ export function OrderScreen({
         <p className="text-text-muted text-sm">{t('page.confirmIntro')}</p>
       ) : null}
       <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Detail label={t('columns.company')}>{company}</Detail>
+        <Detail label={t('page.company')}>{company}</Detail>
         <Detail label={t('page.madeOn')}>
           <time dateTime={order.createdAt}>{formatDateTime(order.createdAt)}</time>
         </Detail>
         <Detail label={t('page.madeBy')}>{order.createdByName ?? ''}</Detail>
-        <Detail label={t('columns.source')}>
+        <Detail label={t('page.source')}>
           {order.quoteId === null ? (
-            t('fromDealer')
+            t('page.fromDealer')
           ) : (
             <Link
               href={quoteHref(order.entityId, order.quoteId)}

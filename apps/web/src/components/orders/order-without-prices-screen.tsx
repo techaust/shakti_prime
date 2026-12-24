@@ -53,7 +53,7 @@ export function OrderWithoutPricesScreen({
 }) {
   const t = useTranslations('orders');
   const details: [string, ReactNode][] = [
-    [t('columns.company'), company],
+    [t('page.company'), company],
     [
       t('page.madeOn'),
       <time key="made" dateTime={order.createdAt}>

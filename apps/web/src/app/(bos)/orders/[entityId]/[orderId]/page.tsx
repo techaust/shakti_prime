@@ -49,7 +49,7 @@ interface Params {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('orders'), (await getTranslations('orders'))('title'));
+  return screenTitle(navRequires('orders'), (await getTranslations('orders'))('list.title'));
 }
 
 /**
@@ -225,7 +225,7 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     </OrderScreen>
   ) : (
     <Page
-      title={t('title')}
+      title={t('list.title')}
       width="detail"
       actions={
         <Button asChild variant="secondary">

@@ -30,7 +30,7 @@ function signedCopyLimit() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('quotes'), (await getTranslations('quotes'))('title'));
+  return screenTitle(navRequires('quotes'), (await getTranslations('quotes'))('list.title'));
 }
 
 /**
@@ -78,7 +78,7 @@ export default async function QuotePage({ params }: { params: Promise<Params> })
     />
   ) : (
     <Page
-      title={t('title')}
+      title={t('list.title')}
       width="detail"
       actions={
         <Button asChild variant="secondary">
