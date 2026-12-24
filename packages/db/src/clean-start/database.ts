@@ -174,7 +174,8 @@ const migrationsName = () => createHash('sha256').update(migrationHashes().join(
 
 /**
  * Refuses unless the database has exactly this folder's migrations, each as it is here: it is made
- * again from them, and must be the release that production runs. An emptied one names them in its note.
+ * again from them, and must be the release that production runs. An emptied one names them in its
+ * note, which decides there: a migration that failed leaves the table of them behind, and empty.
  */
 export async function assertOwnMigrations(tx: postgres.ISql): Promise<void> {
   const phase = await phaseIn(tx);
@@ -189,7 +190,7 @@ export async function assertOwnMigrations(tx: postgres.ISql): Promise<void> {
   const here = new Set(migrationHashes());
   const there = new Set(applied.map((row) => row.hash));
   const more = [...there].filter((hash) => !here.has(hash)).length;
-  const fewer = [...here].filter((hash) => !there.has(hash)).length;
+  const fewer = phase.kind === 'again' ? 0 : [...here].filter((hash) => !there.has(hash)).length;
   if (more + fewer > 0) {
     refuse('other-migrations', `${String(more)} only there, ${String(fewer)} only here`);
   }

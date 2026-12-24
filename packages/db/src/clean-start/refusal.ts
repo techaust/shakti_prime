@@ -169,7 +169,7 @@ const REFUSALS = {
   },
   'files-left': {
     is: 'Files of the time before go-live are still in the store',
-    todo: 'Empty the store in the S3 console, with every earlier version, then start again',
+    todo: 'Empty the store that was named above, then start again',
   },
   // During the run and at its end.
   'records-came-back': {

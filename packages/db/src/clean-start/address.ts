@@ -74,7 +74,15 @@ const LOCAL_FOLDERS = ['CLEAN_START_LOCAL_COPIES', 'CLEAN_START_LOCAL_FILES'] as
  * name; the tests alone may use `postgres`, the only one in which the app's jobs can be scheduled.
  */
 const maybeTunnel = (url: URL, rehearsal: boolean) =>
-  url.username.includes('.') || (!rehearsal && url.pathname === '/postgres');
+  read(url.username).includes('.') || (!rehearsal && read(url.pathname) === '/postgres');
+/** As the driver reads it: `%70ostgres` is `postgres` too. What cannot be read counts as a tunnel. */
+function read(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return '.';
+  }
+}
 
 /** Reads where a run would work from its environment alone, with everything that is wrong in it. */
 export function readTarget(

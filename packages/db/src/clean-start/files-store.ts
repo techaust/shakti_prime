@@ -5,6 +5,8 @@ import { refuse } from './refusal';
 
 /** The store of the app's files, which this tool counts and never empties. */
 export interface FilesStore {
+  /** What the person is asked to do: it names this store and no other. */
+  empty: string;
   /** How many files are in it, every earlier version among them; refuses when it cannot tell. */
   left(): Promise<{ files: number; more: boolean }>;
 }
@@ -32,6 +34,7 @@ export const awsAnswer: AskAws = async (args) => {
  */
 export function bucketFiles(aws: AskAws = awsAnswer): FilesStore {
   return {
+    empty: `Empty the bucket ${BUCKET} in the S3 console now, with every earlier version. The bucket shakti-prime-production-backups beside it holds the way back: leave it alone.`,
     async left() {
       let answer: string;
       try {
@@ -69,6 +72,7 @@ export function bucketFiles(aws: AskAws = awsAnswer): FilesStore {
 /** A folder of this computer in the bucket's place, for a local run. */
 export function folderFiles(folder: string): FilesStore {
   return {
+    empty: `Empty the folder ${folder} on this computer now, and nothing else.`,
     left() {
       try {
         const files = readdirSync(folder, { recursive: true, withFileTypes: true });

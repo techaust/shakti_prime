@@ -191,6 +191,8 @@ describe('a tunnel', () => {
     for (const address of [
       bench.spec.url.replace('//postgres:', `//postgres.${refA}:`),
       bench.spec.url.replace(/clean_start_\w+$/, 'postgres'),
+      bench.spec.url.replace('//postgres:', `//postgres%2E${refA}:`),
+      bench.spec.url.replace(/clean_start_\w+$/, '%70ostgres'),
     ]) {
       expect(address).not.toBe(bench.spec.url);
       setEnv({ DATABASE_URL_MIGRATOR: address });

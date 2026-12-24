@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bucketFiles } from './files-store';
+import { bucketFiles, folderFiles } from './files-store';
 
 // The files bucket through a stand-in for the AWS command line; no request is made.
 
@@ -15,6 +15,8 @@ describe('bucketFiles', () => {
       );
     });
     expect(await store.left()).toEqual({ files: 2, more: false });
+    expect(store.empty).toContain('Empty the bucket shakti-prime-production-files');
+    expect(folderFiles('/tmp/a-rehearsal').empty).not.toMatch(/bucket|S3/);
     expect(calls[0]?.slice(0, 4)).toEqual([
       's3api',
       'list-object-versions',

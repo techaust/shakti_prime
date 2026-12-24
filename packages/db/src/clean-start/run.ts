@@ -131,11 +131,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       const { files: left, more } = await files.left();
       if (left === 0) return;
       terminal.say(`Files in the store: ${String(left)}${more ? ' or more' : ''}.`);
-      await agree(
-        terminal,
-        'the files are gone',
-        'Empty the bucket shakti-prime-production-files in the S3 console now, with every earlier version. The bucket shakti-prime-production-backups beside it holds the way back: leave it alone.',
-      );
+      await agree(terminal, 'the files are gone', files.empty);
     }
     const { files: left } = await files.left();
     if (left > 0) refuse('files-left', `at least ${String(left)}`);

@@ -140,6 +140,19 @@ describe('stopped after it', () => {
     expect((await bench.state()).rows).toBe(1);
   });
 
+  it('is ended after a migration that failed, whose empty table the migrator leaves behind', async () => {
+    const migrate = bench.tools.work.migrate;
+    bench.tools.work.migrate = async () => {
+      await bench.admin.unsafe(`create schema drizzle;
+        create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint)`);
+      throw new Error('a migration failed');
+    };
+    expect((await refused()).code).toBe('work-failed');
+    bench.tools.work.migrate = migrate;
+    await cleanStart(bench.tools);
+    expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+  });
+
   it('refuses the second run for any work at all, in a table that is not shown by name', async () => {
     await runAndKill('seed');
     await bench.admin`insert into stock_movements values (9, 1, 'x')`;
@@ -210,15 +223,20 @@ describe('the end of the run', () => {
   it('stays shut while a file is left, asks three times, and a second run ends it', async () => {
     const answer = bench.hooks.answer;
     let asked = 0;
+    const asks: string[] = [];
     bench.hooks.answer = (question) => {
       if (!question.includes('files are gone')) return answer?.(question) ?? '';
       asked += 1;
+      asks.push(question);
       return agree(question);
     };
     const error = await refused();
     expect(error.code).toBe('files-left');
     expect(error.message).toContain('The database is emptied, and the site must stay shut');
     expect(asked).toBe(3);
+    // A rehearsal names its own folder, never the group's bucket.
+    expect(`${asks.join()}${error.message}`).toContain(bench.spec.files);
+    expect(`${asks.join()}${error.message}`).not.toMatch(/S3|shakti-prime-production/);
     expect(bench.lines.join('\n')).toContain('Files in the store: 1.');
     expect((await bench.state()).signIn).toEqual([false, false]);
     bench.hooks.answer = answer;
