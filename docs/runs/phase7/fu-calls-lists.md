@@ -344,3 +344,49 @@ Another builder than the one who built the slice. Finding 8 is `vs-leads`' and i
 - The undo question was pictured while it was still fading in, so its words were read and its layout was not judged.
 
 **For the prep:** `main` is at `e3b147768`, and its migrations now go to 0451, so this slice's three move after it. A trial merge conflicts only in `docs/05-database.md`, `docs/data/`, the migration snapshots and the journal. `main`'s 0451 redefines nothing this slice does.
+
+### 24-12-2026, seat 17 (lane 855), cloud: the check of the fixes
+
+**Verdict: it may merge.** Findings 1 to 7 are closed, and nothing new blocks. Read and run at `a46596e1b` (code `2693c8c57`), against `main` at `4ca005c5c`, which this branch holds in full. The whole security run is still due before the merge, as the builder says; I did not make it.
+
+**The review's findings**
+
+| # | Closed | Evidence |
+|---|---|---|
+| 1 | yes | With an unused and a used vendor, the person's archive and the undo in overlapping transactions: with the archive first, the vendor stayed, archived with no import named, and the same file was refused. With the line taken out of `app.import_vendors_undo()` for one run the builder's test failed; put back, it passed. |
+| 2 | yes | Four pairs of files of 120 rows, 40 names in both, batches of 25 at once (leads, customers, a mix, vendors of two companies): no name twice; one file whole, the other 80 rows added and 40 back, each with its match. Eight pairs of 40 names, one file read from its end, so that both came back part way: 20 and 20 added each time, no name twice. With the lock taken out for one run, all seven kinds of the 25 rounds failed. |
+| 3, 4 | yes | The leads', customers', serials' and items' sentences in `en.json` read. |
+| 5 | yes | Vendor and item: "Keep archived" and "Keep out of sale" pressed while a file was bringing the record back, in both orders (vendor once each, item five times each): it stayed out every time, also after that file's own undo (item), and the next file refused it. |
+| 6 | yes | A vendor with no GSTIN, archived by a person: the row names it and stays ready. Added and undone again, only the archived one was left. |
+| 7 | yes | The test over every character the database knows passed, digits of all scripts included. |
+
+**The lock and the other holders, by data**
+- **Two batches open and two more waiting for them:** a lead and a vendor added by hand, another file checked and started, a vendors file and a leads file undone, and the pages of both jobs each took 5 to 79 ms. Nobody waits for the new lock but a batch.
+- **Customers files that name two companies in either order,** four at once, 12 rounds: all 48 went in.
+- **A wait over 10 s:** the batch gave up at 10.0 s with nothing written and the job still adding; tried again, it added one row and brought one back.
+- **By reading:** a waiting batch holds its job's row and rows of that job only, and no other batch needs those. No other place takes this lock.
+- **One deadlock is left, on the vendors themselves, not on the lock** (finding B).
+
+**New findings, none blocking**
+
+| # | Rank | Where | What is wrong | Evidence | Fix |
+|---|---|---|---|---|---|
+| A | Medium, confirmed, older than this slice | `commands/imports/commit-job.ts`, `rowRefusal()` | A vendor archived by a person between the check and the adding stops the whole list: the job is `failed`, the row says only that adding stopped at it, and the one way on is to undo. An item in the same place is set aside and the rest go in. The new "Keep archived" makes it a little more likely. The vendor itself stays archived. | A list of six, the fourth archived after the check: two added, three never tried. | In `rowRefusal()`, answer `{ field: 'gstin', code: 'vendor_archived' }` for that reason; a test. |
+| B | Low, confirmed, older than this slice | `imports/vendor-restore.ts`, `commit-job.ts` | An undo and an adding that change the same vendors in opposite order lock each other out. | 13 of 13 rounds: the undo was turned away after 1 to 2.6 s with "Someone else changed this at the same moment", and the file went in. Made to be the one turned away (three times, a second session holding the rows), the batch took its rows again one by one and added them all. | Let the undo of a vendors file take the adding lock after its job's row, as a batch does. |
+| C | Low, confirmed, new | `commands/imports/map-job.ts:48` | When every row of a vendors file was held back, the page still offers "Change the columns", but the cells of the columns not matched were already cleared at Add. | Matched again on another column: every row refused as empty. The same file can be uploaded again. | Refuse it once a batch has run (`batchCount > 0`), and offer it no more. |
+| D | Low, by reading, new | `en.json`, `imports.check.finding.vendor`, `vendorArchived` | On a file that came back part way the row still says to take it out of the file and start the import again. Done without the undo first, that adds the vendors already in once more, each with its warning. | The sentence is one for both cases. | For such a job: leave the row, or undo this import first. |
+| E | Low, by reading, new | `en.json`, `procurement.sheet.undoneNote` | It says a file "with its GSTIN" brings the vendor back, also for a vendor that has none, which no file brings back. | `readVendorSheet()` does not look at the GSTIN. | Leave the note out when there is no GSTIN. |
+| F | Low, confirmed, new | `docs/05-database.md`, `contacts` | It names `app.roman_digits()`, which does not exist: the digits are turned inside `app.match_key()`. | Searched. | Take the name out. |
+
+**Also seen, as meant**
+- Two people whose files both came back part way, and who both press Add again, each add the other's names: both were shown them.
+- Three files of one name: one goes in; of the two shown it, one is added on the second Add and the other is shown the newer one.
+- When the undo comes first and nothing names the vendor, the vendor is gone, the person who then archives it is told it is not there, and a later file may add it.
+
+**Run**
+- `import-names`, `import-vendors`, `item-import`, `import-counts`, `procurement`: 129 passed. Db (`enum-sync`, `grants`, `imports`, `import-purge`, `installed-base-remove`, `phase4-sweep` and what else matches those names): 730. Web `tests/imports.test.ts`: 38. Unit tests: web's imports, catalogue, procurement and their screens 116, domain's `imports` and `command` 364.
+- The check's own scripts on this slot's Postgres. The two rules broken for a run were put back and seen to pass or to match.
+
+**Not run**
+- **Journeys:** none, since this session cannot sign in. `imports.spec.ts` read: it covers the list sent back with nothing added and the kept row; no journey opens a job that came back part way, an archived namesake or the two new buttons. `catalogue`, `procurement`, `calling`, `converting`, `copilot` and `messages` not run either.
+- The whole `pnpm test:security`; the pictures; build, lint, typecheck and format, which are the builder's figures.
