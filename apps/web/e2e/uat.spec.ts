@@ -427,7 +427,7 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     const orderNo = await numberOnPage(page, 'order');
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('This order waits for a credit decision')).toBeVisible();
-    await expect(page.getByText(/Their credit limit is ₹1,000\.00\./)).toBeVisible();
+    await expect(page.getByText(/Their credit limit was ₹1,000\.00\./)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // Accounts reads the held orders from the count on its home, and opens this one.

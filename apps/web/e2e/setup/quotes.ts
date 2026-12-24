@@ -209,7 +209,14 @@ async function ensureStartLeads(owner: Principal): Promise<QuoteJourneySeed['sta
     const ready = await freshLead(owner, { name: names.ready, ...rooftop });
     // Not at Qualified, so it is not among those a new quote may be for.
     const ranOut = await freshLead(owner, { name: names.ranOut, ...rooftop });
-    for (const { leadId } of [ready, ranOut]) await sizeRooftop(owner, entityId, leadId);
+    const answerLost = await freshLead(owner, {
+      name: names.answerLost,
+      ...rooftop,
+      village: 'Behror',
+    });
+    for (const { leadId } of [ready, ranOut, answerLost]) {
+      await sizeRooftop(owner, entityId, leadId);
+    }
     await qualify([ready.leadId, unsized.leadId]);
     const quote = await executeCommand(
       owner,
@@ -225,7 +232,11 @@ async function ensureStartLeads(owner: Principal): Promise<QuoteJourneySeed['sta
       }),
     );
     lapsed.push(quote.id);
-    start[project] = { unsizedLeadId: unsized.leadId, ranOutQuoteId: quote.id };
+    start[project] = {
+      unsizedLeadId: unsized.leadId,
+      ranOutQuoteId: quote.id,
+      answerLostLeadId: answerLost.leadId,
+    };
   }
   await asMigrator(
     (m) => m`update quotes set valid_until = now() - interval '1 day'

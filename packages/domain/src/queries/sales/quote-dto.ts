@@ -192,6 +192,7 @@ export async function readQuote(
     .orderBy(asc(l.position));
   const quote = row;
   const stored = QuoteStateSchema.parse(quote.state);
+  const state = shownQuoteState(quote.state, quote.validUntil, ctx.now);
   const facts = { state: stored, pdfFileId: quote.pdfFileId, validUntil: quote.validUntil };
   const may = (event: QuoteEvent, key: 'sales.quote.send' | 'sales.quote.create') =>
     hasGrant(ctx.principal.permissions, key, 'own') && allows(ctx.principal, facts, event, ctx.now);
@@ -214,7 +215,7 @@ export async function readQuote(
     placeOfSupplyState: quote.placeOfSupplyState,
     supplyKind: SupplyKindSchema.parse(quote.supplyKind),
     validUntil: quote.validUntil.toISOString(),
-    state: shownQuoteState(quote.state, quote.validUntil, ctx.now),
+    state,
     lines: lines.map(toLineDto),
     totals: {
       subtotal: quote.subtotal,

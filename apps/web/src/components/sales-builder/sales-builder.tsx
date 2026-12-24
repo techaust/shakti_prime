@@ -39,7 +39,7 @@ import {
   type DraftLine,
 } from './draft-lines';
 import { LineEditor, LineHeadings, quantityId } from './line-editor';
-import { SalesTotals } from './totals';
+import { SalesTotals, ShortTotal, SpokenTotal } from './totals';
 import { runningTotal, type RunningTotal } from './running-total';
 
 /** What the server answers for the lines: the document it would make of them now. */
@@ -439,9 +439,7 @@ export function SalesBuilder<P extends Preview>({
           {aside}
         </aside>
       </div>
-      <p role="status" className="sr-only">
-        {amount === undefined || old ? '' : t('announce', { amount })}
-      </p>
+      <SpokenTotal amount={amount} old={old} />
       {guard.question}
     </>
   );
@@ -470,15 +468,7 @@ export function SalesBuilder<P extends Preview>({
       changes={0}
       cancel={
         <div className="flex items-center gap-4">
-          <p
-            className={`flex flex-col text-right max-md:text-left ${old ? 'text-text-muted' : ''}`}
-          >
-            <span className="text-text-muted text-caption">
-              {/* Beside the button, which waits for it. */}
-              {t(total.working ? 'workingOut' : 'withGst')}
-            </span>
-            <span className="text-h3 tabular-nums">{amount ?? t('noAmount')}</span>
-          </p>
+          <ShortTotal amount={amount} old={old} working={total.working} />
           <Button
             variant="secondary"
             className="max-md:hidden"

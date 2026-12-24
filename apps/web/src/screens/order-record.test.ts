@@ -29,7 +29,8 @@ describe('what an order’s page says first', () => {
     state: Parameters<typeof orderBand>[0]['state'],
     over: { creditHold?: CreditHoldDto; canConfirm?: boolean } = {},
     wait: OrderViewWait | null = null,
-  ) => orderBand({ state, creditHold: null, canConfirm: false, ...over }, wait);
+    ahead = false,
+  ) => orderBand({ state, creditHold: null, canConfirm: false, ...over }, wait, ahead);
 
   it('is the hold of a draft, then its confirmation, by what the person may do', () => {
     expect(band('draft', { creditHold: hold })).toBe('held');
@@ -42,6 +43,17 @@ describe('what an order’s page says first', () => {
     expect(band('confirmed', {}, 'payment')).toBe('payment');
     expect(band('partially_dispatched', {}, 'ready')).toBe('ready');
     expect(band('confirmed')).toBe('clear');
+  });
+
+  it('is that it is not known, while that is read and when it could not be', () => {
+    // Confirmed a moment ago, beside the answer that was read while it was a draft.
+    expect(band('confirmed', {}, null, true)).toBe('looking');
+    expect(band('confirmed', {}, 'payment', true)).toBe('looking');
+    expect(orderBand({ state: 'confirmed', creditHold: null, canConfirm: false }, undefined)).toBe(
+      'notRead',
+    );
+    // What it is no longer waiting for needs no reading.
+    expect(band('cancelled', {}, null, true)).toBe('cancelled');
   });
 
   it('is its end once all is delivered or it is cancelled, whatever it waited for', () => {

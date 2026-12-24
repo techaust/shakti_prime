@@ -500,9 +500,9 @@ describe('why an order waits for credit, by role', () => {
     }
     const without: RoleKey[] = [
       'accounts',
-      'project_coordinator',
+      'project_manager',
       'tele_caller_cc',
-      'field_executive',
+      'field_engineer',
       'inventory_manager',
       'store_manager',
       'hr_admin',

@@ -305,6 +305,26 @@ describe('the views of the orders list', () => {
     ]);
   });
 
+  it('count behind each tab what it opens: under the filter only where the view has it', async () => {
+    const exec = await createTestPrincipal('executive');
+    const whole = (await view(exec, 'all')).counts;
+    const held = (await view(exec, 'attention', { heldForCredit: true })).counts;
+    expect(held).toEqual({
+      attention: (await view(exec, 'attention', { heldForCredit: true })).rows.length,
+      on_the_way: whole?.on_the_way,
+      delivered: whole?.delivered,
+      all: (await view(exec, 'all', { heldForCredit: true })).rows.length,
+    });
+    expect(held?.attention).toBeLessThan(whole?.attention ?? 0);
+    expect(whole?.delivered).toBeGreaterThan(0);
+    // A state is offered on all orders alone, and one named on another view does not empty it.
+    const closed = (await view(exec, 'all', { state: 'closed' })).counts;
+    expect(closed).toEqual({ ...whole, all: closed?.all });
+    expect((await view(exec, 'delivered', { heldForCredit: true })).rows).toHaveLength(
+      whole?.delivered ?? -1,
+    );
+  });
+
   it('never name the lender, the loan’s amount or its reference', async () => {
     const { page } = await view(maker, 'attention');
     expect(JSON.stringify(page)).not.toMatch(/98765|LOAN-REF|bank|loanId/);

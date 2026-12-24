@@ -810,7 +810,14 @@ describe('who a new quote is for (listQuoteLeads)', () => {
       village: 'Readiness village',
       segment: 'commercial_epc',
       gaps: [],
+      size: null,
     });
+    expect(page.ready[0]?.tierName).not.toBeNull();
+    // What it is sized as, the day of that size, and no list where none is chosen.
+    const sized = page.ready.find((r) => r.opportunityId === pump)?.size;
+    expect(sized?.hp).toBeGreaterThan(0);
+    expect(Math.abs(Date.parse(sized?.at ?? '') - NOW.getTime())).toBeLessThan(DAY);
+    expect(page.missing.find((r) => r.opportunityId === untiered)?.tierName).toBeNull();
     // A draft of today stands to its last moment, and then the lead is due a quote again.
     expect(idsOf((await list(owner, {}, new Date(NOW.getTime() + 1))).ready)).toContain(quoted);
   });

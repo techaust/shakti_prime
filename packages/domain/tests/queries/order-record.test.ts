@@ -7,6 +7,7 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestVoicePrincipal,
+  testPhone,
   tierId,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
@@ -15,7 +16,9 @@ import {
   readOrderHistory,
   readOrderHistoryWithoutPrices,
   readOrderPaid,
+  readOrderContact,
   readOrderPapers,
+  readOrderViewSizes,
 } from '../../src/queries/sales/order-record';
 
 // The History, paid sum and Papers of one order. The rows are inserted as they stand (their making
@@ -49,6 +52,11 @@ const removeRows = () =>
       await tx`delete from payment_milestones where sales_order_id in (${mine})`;
       await tx`delete from quotes where fy = ${FY}`;
       await tx`delete from files where key like 'order-record/%'`;
+      const people = tx`select contact_id as id from account_contacts where account_id in
+        (select account_id from sales_orders where fy = ${FY})`;
+      await tx`delete from contact_phones where contact_id in (${people})`;
+      await tx`delete from account_contacts where account_id in
+        (select account_id from sales_orders where fy = ${FY})`;
       await tx`delete from sales_orders where fy = ${FY}`;
     }),
   );
@@ -365,6 +373,84 @@ describe('an order’s papers', () => {
       expect(papers.map((p) => p.kind)).toEqual(['quote', 'proforma', 'proforma', 'challan']);
     }
     await set({ status: 'ready', gone: false });
+  });
+});
+
+describe('the counts beside an order’s views', () => {
+  it('are its dispatches, its planned payments and the papers the reader may open', async () => {
+    expect(await ask(exec, readOrderViewSizes)).toEqual({ dispatch: 3, payments: 6, papers: 5 });
+    expect(await ask(exec, readOrderViewSizes, held)).toEqual({
+      dispatch: 0,
+      payments: 0,
+      papers: 0,
+    });
+  });
+
+  it('name none a reader has no view of: the payments are for finance.read alone', async () => {
+    const store = await createTestPrincipal('store_manager', [E]);
+    expect((await ask(store, readOrderViewSizes)).payments).toBeNull();
+    const without = {
+      ...exec,
+      permissions: exec.permissions.filter(
+        (p) => !p.key.startsWith('finance.') && !p.key.startsWith('inventory.'),
+      ),
+    };
+    expect(await ask(without, readOrderViewSizes)).toEqual({
+      dispatch: null,
+      payments: null,
+      papers: 5,
+    });
+    await expect(ask(otherLc, readOrderViewSizes)).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('whom to call about an order', () => {
+  const phone = testPhone();
+  const people = [newId(), newId()];
+  const contact = (change: { dnd: boolean }) =>
+    asMigrator(
+      (m) =>
+        m`update contact_phones set is_dnd = ${change.dnd} where contact_id = ${people[0] ?? ''}`,
+    );
+  beforeAll(() =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        const [customer] = await tx<{ id: string }[]>`
+          select account_id as id from sales_orders where id = ${full}`;
+        for (const [n, id] of people.entries()) {
+          await tx`insert into contacts (id, name, created_by)
+            values (${id}, ${n === 0 ? 'Zeenat Owner' : 'Abhay Son'}, ${lc.id})`;
+          await tx`insert into account_contacts (account_id, contact_id, role)
+            values (${customer?.id ?? ''}, ${id}, ${n === 0 ? 'owner' : 'family'})`;
+        }
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+          values (${newId()}, ${people[0] ?? ''}, ${phone}, true, ${lc.id})`;
+      }),
+    ),
+  );
+
+  it('is the owner before anyone else, with the number that may be called', async () => {
+    expect(await ask(lc, readOrderContact)).toEqual({
+      name: 'Zeenat Owner',
+      e164: phone,
+      mayCall: true,
+    });
+  });
+
+  it('offers no call to a number on the do-not-disturb list', async () => {
+    await contact({ dnd: true });
+    expect(await ask(lc, readOrderContact)).toMatchObject({ e164: phone, mayCall: false });
+    await contact({ dnd: false });
+  });
+
+  it('is nobody for someone who reads the order and not its customer', async () => {
+    const without = {
+      ...lc,
+      permissions: lc.permissions.filter((p) => p.key !== 'crm.account.read'),
+    };
+    expect(await ask(without, readOrderContact)).toBeNull();
+    await expect(ask(otherLc, readOrderContact)).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 

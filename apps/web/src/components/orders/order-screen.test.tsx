@@ -1,4 +1,4 @@
-import type { OrderViewWait, SalesOrderDto } from '@shakti/contracts';
+import type { DealerOrderCreditDto, OrderViewWait, SalesOrderDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -46,6 +46,7 @@ const draft: SalesOrderDto = {
   createdAt: '2026-12-01T05:00:00.000Z',
   createdByName: 'Asha',
   stateChangedAt: '2026-12-01T05:00:00.000Z',
+  lastChange: { at: '2026-12-01T05:00:00.000Z', byName: 'Asha' },
   confirmedAt: null,
   confirmedByName: null,
   creditHold: null,
@@ -55,8 +56,8 @@ const draft: SalesOrderDto = {
   canRelease: false,
   canCancel: true,
 };
-const creditHold: SalesOrderDto['creditHold'] = {
-  reason: 'credit_limit_exceeded',
+const creditHold = {
+  reason: 'credit_limit_exceeded' as const,
   heldAt: '2026-12-01T06:00:00.000Z',
   limit: '1000.00',
   exposure: '13440.00',
@@ -65,11 +66,28 @@ const creditHold: SalesOrderDto['creditHold'] = {
   creditDays: null,
 };
 
+/** The dealer's credit of today, which is not that of the day the order was held. */
+const credit: DealerOrderCreditDto = {
+  owes: '5000.00',
+  owesWithOrder: '18440.00',
+  limit: '1000.00',
+  left: null,
+  over: '17440.00',
+  creditDays: 30,
+  oldestInvoiceNo: null,
+  oldestInvoiceAgeDays: null,
+  hold: 'credit_limit_exceeded',
+};
+
 /** The page's buttons by name, and which of them are the coloured main one. */
 function page(
   order: SalesOrderDto,
-  wait: OrderViewWait | null = null,
-  reach: { recordsPayments?: boolean; sendsGoods?: boolean } = {},
+  wait: OrderViewWait | null | undefined = null,
+  reach: {
+    recordsPayments?: boolean;
+    sendsGoods?: boolean;
+    credit?: DealerOrderCreditDto | null;
+  } = { credit },
 ) {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
@@ -107,9 +125,30 @@ describe('the page of an order that is a draft', () => {
     const held = page({ ...draft, creditHold, canConfirm: false, canRelease: true });
     expect(held.main).toEqual([band.release]);
     expect(held.names).not.toContain(words.confirmOrder);
-    expect(held.html).toContain('Marwar Pumps would owe ₹13,440.00');
-    expect(held.html).toContain('limit is ₹1,000.00');
+    // The band is of the day it was held, and names that day.
+    expect(held.html).toMatch(/When it was held on <time[^>]*>01-12-2026<\/time>/);
+    expect(held.html).toContain('Marwar Pumps would have owed ₹13,440.00');
+    expect(held.html).toContain('limit was ₹1,000.00');
     expect(held.html).not.toContain(band.held.who);
+  });
+
+  it('held, offers no decision while the credit of today is not known', () => {
+    const order = { ...draft, creditHold, canConfirm: false, canRelease: true };
+    const held = page(order, null, { credit: null });
+    expect(held.names).not.toContain(band.release);
+    expect(held.names).toContain(band.readAgain);
+    expect(held.html).toContain(band.held.creditNotRead);
+  });
+
+  it('held, tells no figure to someone the server gives no reason', () => {
+    const held = page({
+      ...draft,
+      canConfirm: false,
+      creditHold: { ...creditHold, reason: null, limit: null, exposure: null },
+    });
+    expect(held.html).toContain(band.held.title);
+    expect(held.html).not.toContain('₹1,000.00');
+    expect(held.html).not.toContain('When it was held');
   });
 
   it('held, tells anyone else who decides, with no button', () => {
@@ -153,6 +192,14 @@ describe('the page of a confirmed order', () => {
     expect(page(confirmed, 'stock').html).toContain(band.stock.who);
     // The loan is on the Payments view, whose part the link lands on.
     expect(page(confirmed, 'loan').html).toMatch(/view=payments#order-loan"/);
+  });
+
+  it('says that what it waits for could not be read, and stands no main button on it', () => {
+    const unread = page(confirmed, undefined, { sendsGoods: true });
+    expect(unread.html).toContain(band.notRead.title);
+    expect(unread.html).not.toContain(band.clear.title);
+    expect(unread.names).toEqual([band.readAgain]);
+    expect(unread.main).toEqual([]);
   });
 
   it('offers its dispatch to whoever sends the goods, once nothing stops it', () => {

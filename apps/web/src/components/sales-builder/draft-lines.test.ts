@@ -1,6 +1,14 @@
 import { CreateQuoteInput, newId, type QuoteChoiceDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { added, afterRemoving, complete, inputOf, lineOf, problemOf } from './draft-lines';
+import {
+  added,
+  afterRemoving,
+  complete,
+  inputOf,
+  lineOf,
+  numberOf,
+  problemOf,
+} from './draft-lines';
 
 const choice = (name: string, more: Partial<QuoteChoiceDto> = {}): QuoteChoiceDto => ({
   kind: 'item',
@@ -28,6 +36,13 @@ describe('adding an item or a kit', () => {
     expect(added(first.lines, { ...set, id: pump.id }).lines).toHaveLength(2);
   });
 
+  it('sells a kit as one job from the start, and an item as goods', () => {
+    expect(added([], set).lines[0]?.worksContract).toBe(true);
+    expect(added([], pump).lines[0]?.worksContract).toBe(false);
+    // One that a suggestion says otherwise of stays as it is.
+    expect(lineOf(1, set, '1', false).worksContract).toBe(false);
+  });
+
   it('adds one to three decimals exactly, and starts an empty line at one', () => {
     const line = lineOf(1, cable, '0.1');
     expect(added([line], cable).lines[0]?.qty).toBe('1.1');
@@ -37,11 +52,32 @@ describe('adding an item or a kit', () => {
 
 describe('a line', () => {
   it('needs a number above none with at most three decimals, and at most what one line takes', () => {
-    for (const qty of ['', ' ', '0', '0.000', 'two', '1.2345', '-1']) {
-      expect(problemOf({ qty }), qty).toBe('missing');
+    const typed = (qty: string, counted = false) => problemOf({ qty, counted });
+    for (const qty of ['', ' ', '0', '0.000']) expect(typed(qty), qty).toBe('missing');
+    for (const qty of ['two', '1.2345', '-1', '2,5', '1,50', '10,00', '1,000,']) {
+      expect(typed(qty), qty).toBe('format');
     }
-    expect(problemOf({ qty: '100001' })).toBe('tooMany');
-    for (const qty of ['1', '0.125', '100000', ' 2 ']) expect(problemOf({ qty })).toBeUndefined();
+    expect(typed('100001')).toBe('tooMany');
+    expect(typed('1,00,001')).toBe('tooMany');
+    for (const qty of ['1', '0.125', '100000', ' 2 ', '1,000', '1,00,000', '1,250.5']) {
+      expect(typed(qty), qty).toBeUndefined();
+    }
+  });
+
+  it('takes no part of a thing that is counted whole, and never makes another number of it', () => {
+    const line = { ...lineOf(1, pump, '1'), qty: '2.5' };
+    expect(problemOf(line)).toBe('whole');
+    expect(complete([line])).toEqual([]);
+    expect(line.qty).toBe('2.5');
+    expect(problemOf({ ...line, qty: '2.000' })).toBeUndefined();
+  });
+
+  it('reads the commas of thousands and lakhs, and sends the number without them', () => {
+    expect(inputOf({ ...lineOf(1, cable, '1'), qty: '1,000' }).qty).toBe('1000');
+    expect(inputOf({ ...lineOf(1, cable, '1'), qty: ' 1,25,000.5 ' }).qty).toBe('125000.5');
+    expect(numberOf('1,000')).toBe(1000);
+    expect(numberOf('2,5')).toBeNull();
+    expect(added([{ ...lineOf(1, cable, '1'), qty: '1,000' }], cable).lines[0]?.qty).toBe('1001');
   });
 
   it('is counted for pieces and sets, and typed for a length or a part of one', () => {

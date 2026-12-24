@@ -202,7 +202,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     // The credit check holds it and names the limit (SAL-07).
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('This order waits for a credit decision')).toBeVisible();
-    await expect(page.getByText(/Their credit limit is ₹1,000\.00\./)).toBeVisible();
+    await expect(page.getByText(/Their credit limit was ₹1,000\.00\./)).toBeVisible();
     await expect(page.getByText('Held for credit', { exact: true })).toBeVisible();
     // Confirming again would only hold it again, so it is not offered until the hold is released.
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
@@ -225,7 +225,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     const dialog = page.getByRole('alertdialog');
     await expect(dialog.getByRole('heading', { name: `Release order ${orderNo}?` })).toBeVisible();
     await expect(
-      dialog.getByText(new RegExp(`With this order ${dealer.name} would owe`)),
+      dialog.getByText(new RegExp(`^Today ${dealer.name} would owe .+ with this order\\.`)),
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByLabel('Why it is released').fill('Paid by cheque at the counter today');
@@ -274,6 +274,39 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await dialog.getByRole('button', { name: 'Keep the order' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
+  });
+
+  test('says what the order is now when somebody else cancelled it meanwhile', async ({ page }) => {
+    test.setTimeout(120_000);
+    const dealer = seededUsers().orders.heldDealers[projectName()];
+    await page.goto(
+      `/orders/new?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&dealer=${dealer.accountId}`,
+    );
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '1' });
+    await expectTotal(page, '₹13,440.00');
+    await page.getByRole('button', { name: 'Make the order' }).click();
+    const orderNo = await numberOnPage(page, 'order');
+
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await pickMore(other, 'Cancel this order');
+    const cancel = other.getByRole('alertdialog', { name: `Cancel order ${orderNo}?` });
+    // A dealer's draft has no stock set aside and no project: the question says no more than that.
+    await expect(
+      cancel.getByText('It is not confirmed yet, so no stock is set aside for it.'),
+    ).toBeVisible();
+    await cancel.getByLabel('Why it is cancelled').fill('The dealer rang to stop it');
+    await cancel.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(other.getByText('Order cancelled.')).toBeVisible();
+    await other.close();
+
+    // This page still offers to confirm it. Refused, it reads the order again and says so.
+    await page.getByRole('button', { name: 'Confirm the order' }).click();
+    await expect(page.getByText('This order is now cancelled')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/^Last changed .+ by .+\.$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await snap(page, 'order-page-changed', { mask: [recordNumbers(page)] });
   });
 
   test('is started from Orders by choosing the dealer', async ({ page }) => {

@@ -103,7 +103,6 @@ export async function acceptQuote(
   return companyCommand(
     'acceptQuote',
     AcceptQuoteInput,
-    CancelSalesOrderInput,
     acceptQuoteCommand,
     rawInput,
     idempotencyKey,
@@ -486,7 +485,6 @@ export async function recordDealerOutstanding(
   return companyCommand(
     'recordDealerOutstanding',
     RecordDealerOutstandingInput,
-    ReleaseCreditInput,
     recordDealerOutstandingCommand,
     rawInput,
     idempotencyKey,

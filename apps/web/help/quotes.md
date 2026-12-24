@@ -15,4 +15,6 @@ The quotes of your leads. The list opens on the ones that need a follow-up: a qu
 - A quote keeps the prices and tax rate of the day it was made.
 - A quote that ran out can no longer be accepted. Quote again.
 - Nothing is saved before you press **Make the quote**. Leaving the form asks first.
+- If prices changed while you filled in the form, the quote is not made. The form shows the new total, and you press again if it is right.
+- If the connection drops as you press, the page finds out whether the quote was made. Press **Look again** if it can't tell yet.
 - You can also quote from [Converting](/converting), beside the lead.

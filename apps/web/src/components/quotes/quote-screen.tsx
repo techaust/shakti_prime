@@ -14,8 +14,8 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { getQuote, requoteQuote, withdrawQuote } from '../../actions/quotes';
+import { useState, type ReactNode } from 'react';
+import { requoteQuote, withdrawQuote } from '../../actions/quotes';
 import { customerHref } from '../../screens/customers';
 import { formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
@@ -29,20 +29,16 @@ import { Happened } from '../sales-lists/happened';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
 import { RecordNotice, RecordWatch, useRecord, useRecordCommand } from '../screens/record-watch';
-import { settle } from '../screens/settle';
 import { useFollowing } from '../screens/use-following';
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
+import { useQuoteDocument } from './use-quote-document';
 
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 // The signed copy's uploader is loaded only when someone records an acceptance.
 const AcceptDialog = dynamic(() => import('./accept-dialog').then((m) => m.AcceptDialog));
 // The send dialog, with its WhatsApp check, is loaded only when someone sends the quote.
 const SendDialog = dynamic(() => import('./send-dialog').then((m) => m.SendDialog));
-
-/** How often the page asks whether the document is ready, and how many times before it says so. */
-const PDF_POLL_MS = 3_000;
-const PDF_POLL_TRIES = 20;
 
 type Asking = 'send' | 'accept' | 'requote' | 'withdraw';
 
@@ -98,36 +94,13 @@ function QuotePage({
   const busy = standing === 'reading' || (ahead && quote.state !== initial.state);
   // Nobody knows whether the last step was saved: only looking again is offered, over the page.
   const unsure = standing === 'unsure';
-  const [tries, setTries] = useState(0);
   const [asking, setAsking] = useState<Asking | undefined>();
   const pdf = useOpenFile();
   const close = () => {
     setAsking(undefined);
   };
 
-  // Until the document is attached, read the quote again every few seconds.
-  const waiting = quote.pdfFileId === null && quote.state === 'draft';
-  const arrived = useEffectEvent((found: QuoteDto | undefined) => {
-    if (found !== undefined) setQuote(found);
-    setTries((n) => n + 1);
-  });
-  useEffect(() => {
-    if (!waiting || tries >= PDF_POLL_TRIES) return;
-    // An answer that comes after the quote moved on is of a quote that is no more.
-    let current = true;
-    const timer = setTimeout(() => {
-      void settle(() => getQuote({ entityId: quote.entityId, quoteId: quote.id })).then(
-        (result) => {
-          if (current) arrived(result.ok ? result.data : undefined);
-        },
-      );
-    }, PDF_POLL_MS);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [waiting, tries, quote.entityId, quote.id]);
-
+  const late = useQuoteDocument(quote, setQuote);
   const mayAccept = quote.canAccept && acceptLimit !== undefined;
   // Beside each other and More, "Open the quotation" and "Record acceptance" are a few pixels too
   // wide for one line on a phone.
@@ -226,7 +199,7 @@ function QuotePage({
     >
       <RecordNotice />
       <FailureMessage failure={pdf.failure} />
-      <Standing quote={quote} late={tries >= PDF_POLL_TRIES} mayAccept={mayAccept} />
+      <Standing quote={quote} late={late} mayAccept={mayAccept} />
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-8">
         <div className="flex min-w-0 flex-col gap-7">
           <Section title={t('page.items')}>

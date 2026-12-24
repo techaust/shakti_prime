@@ -153,6 +153,50 @@ test.describe('as an Executive', () => {
     await expect(total.getByText('This is the total before your last change.')).toHaveCount(0);
   });
 
+  test('is led to the quote that was made when its answer is lost, and makes no second one', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const { answerLost } = QUOTE_START_LEADS[projectName()];
+    const address = quoteForm(seededUsers().quotes.start[projectName()].answerLostLeadId);
+    await page.goto(address);
+    await addItem(page, { find: 'mod', name: MODULE, quantity: '2' });
+    await expectTotal(page, '₹26,880.00');
+
+    // The press reaches the server; its answer, and every look after it, does not come back.
+    let pressed = false;
+    await page.route('**/quotes/new*', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      if (!pressed) {
+        pressed = true;
+        await route.fetch();
+      }
+      return route.abort();
+    });
+    await page.getByRole('button', { name: 'Make the quote' }).click();
+    const unsure = page.getByText("We don't know yet if the quote was made");
+    await expect(unsure).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('The quote was not made')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Look again' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Make the quote' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await snap(page, 'quote-builder-unsure');
+
+    // The page loaded anew asks by the same press, and opens what it made.
+    await page.unroute('**/quotes/new*');
+    await page.reload();
+    const quoteNo = await numberOnPage(page, 'quote');
+    await expect(page.getByRole('heading', { name: answerLost, level: 1 })).toBeVisible();
+
+    // A form opened for the lead again says that this one is not sent yet, and offers it.
+    await page.goto(address);
+    await expect(page.getByText(`Quote ${quoteNo} for this lead is not sent yet`)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'quote-builder-unsent', { mask: [recordNumbers(page)] });
+    await page.getByRole('link', { name: 'Open that quote' }).click();
+    expect(await numberOnPage(page, 'quote')).toBe(quoteNo);
+  });
+
   test('sees that a quote ran out, and what to do', async ({ page }) => {
     const { ranOut } = QUOTE_START_LEADS[projectName()];
     // It stands under Follow up, to be quoted again.

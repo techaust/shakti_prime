@@ -17,7 +17,7 @@ import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext, NestedRunOptions } from './context';
-import type { AnyOfRequirement, Command, Requirement } from './define-command';
+import type { AnyCommand, AnyOfRequirement, Command, Requirement } from './define-command';
 
 export interface RunOptions {
   /** The open request context from `withRequestContext()`. */

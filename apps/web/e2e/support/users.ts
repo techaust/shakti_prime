@@ -553,29 +553,33 @@ export const QUOTE_JOURNEY_LEADS: Record<ProjectName, { name: string; phone: str
 /**
  * Per project, in the journeys' company and in a village of their own, so a search for it lists them
  * alone: a sized lead on the journeys' tier, whose quote is made by keyboard; a pump lead on the tier
- * with no size yet; and one whose quote has run out. New ones each seed.
+ * with no size yet; and one whose quote has run out. A second sized lead, whose quote is made while
+ * the answer is lost, lives elsewhere. New ones each seed.
  */
 export const QUOTE_START_LEADS: Record<
   ProjectName,
-  { village: string; ready: string; unsized: string; ranOut: string }
+  { village: string; ready: string; unsized: string; ranOut: string; answerLost: string }
 > = {
   'desktop-light': {
     village: 'Bandikui',
     ready: 'Prabhu Dayal Sharma',
     unsized: 'Gopal Lal Mali',
     ranOut: 'Hanuman Sahay Raigar',
+    answerLost: 'Kajod Mal Meena',
   },
   'desktop-dark': {
     village: 'Kotputli',
     ready: 'Ramkaran Swami',
     unsized: 'Suresh Chand Koli',
     ranOut: 'Nathu Lal Dhobi',
+    answerLost: 'Badri Prasad Bunkar',
   },
   phone: {
     village: 'Nadbai',
     ready: 'Bhanwar Lal Regar',
     unsized: 'Chhotu Ram Balai',
     ranOut: 'Moti Lal Khatik',
+    answerLost: 'Shyopat Ram Dhanka',
   },
 };
 
@@ -621,7 +625,10 @@ export interface QuoteJourneySeed {
   snapshotQuoteNo: string;
   journeyLeads: Record<ProjectName, { accountId: string; name: string }>;
   /** Per project: the pump lead with no size, and the quote that has run out. */
-  start: Record<ProjectName, { unsizedLeadId: string; ranOutQuoteId: string }>;
+  start: Record<
+    ProjectName,
+    { unsizedLeadId: string; ranOutQuoteId: string; answerLostLeadId: string }
+  >;
 }
 
 /**

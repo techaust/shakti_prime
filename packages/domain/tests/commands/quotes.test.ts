@@ -651,6 +651,18 @@ describe('the quote form and its search', () => {
     );
   });
 
+  it('names the quote of the lead that is made and not sent yet, and nothing to an agent', async () => {
+    const quote = await sizedRooftopQuote();
+    const open = (who: Principal) =>
+      asPrincipal(who, (context) => loadQuoteForm(context, at(quote.opportunityId)));
+    expect((await open(lc)).unsentQuote).toEqual({ id: quote.id, quoteNo: quote.quoteNo });
+    await asMigrator(
+      (m) =>
+        m`update quotes set state = 'withdrawn', withdrawn_reason = 'Test' where id = ${quote.id}`,
+    );
+    expect((await open(lc)).unsentQuote).toBeNull();
+  });
+
   it('finds what is priced and on sale by a part of its name or code, the closest first', async () => {
     const lead = await newLead('residential_rooftop');
     expect((await search(lc, lead.id, 'QT-MOD')).choices).toEqual([
@@ -674,7 +686,11 @@ describe('the quote form and its search', () => {
 
   it('leaves kits out of work a kit line is refused for', async () => {
     const lead = await newLead('farmer_pumps');
-    expect(await search(lc, lead.id, 'QT-KIT')).toEqual({ choices: [], kitsOffered: false });
+    expect(await search(lc, lead.id, 'QT-KIT')).toEqual({
+      choices: [],
+      more: false,
+      kitsOffered: false,
+    });
     expect(skus(await search(lc, lead.id, 'QT-PUMP'))).toEqual(['QT-PUMP']);
   });
 
@@ -690,8 +706,11 @@ describe('the quote form and its search', () => {
     expect(found.choices.map((c) => c.name)).toEqual(
       Array.from({ length: PRICED_SEARCH_LIMIT }, (_, n) => `Search form valve ${n}`),
     );
+    expect(found.more).toBe(true);
     const last = many.at(-1) ?? '';
-    expect((await search(lc, lead.id, `qf-${last}`)).choices.map((c) => c.id)).toEqual([last]);
+    const whole = await search(lc, lead.id, `qf-${last}`);
+    expect(whole.choices.map((c) => c.id)).toEqual([last]);
+    expect(whole.more).toBe(false);
     for (const [typed, expected] of [
       ['50%', [percent]],
       ['d_a', [percent]],

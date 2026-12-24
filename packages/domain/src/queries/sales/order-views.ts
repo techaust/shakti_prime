@@ -153,6 +153,10 @@ const HAS_FILTER: Record<OrderView, (input: Filter) => boolean> = {
   all: () => true,
 };
 
+/** What a view lists of what was asked: a filter it does not offer is as if it were not there. */
+const offered = (input: Filter): Filter =>
+  HAS_FILTER[input.view](input) ? input : { ...input, state: undefined, heldForCredit: undefined };
+
 /**
  * The counts beside the views, each of the list its tab opens: under the filter where that view
  * offers it, and of the whole view where it does not. `count` reads the four under one filter.
@@ -256,7 +260,7 @@ async function readView(ctx: Ctx, input: Filter) {
           input.q,
           sql`app.order_search_ids(${input.q}, null, ${SALES_SEARCH_CAP})`,
         );
-  const rows = await orderViewQuery(ctx, input, matches);
+  const rows = await orderViewQuery(ctx, offered(input), matches);
   const counts =
     input.cursor === undefined
       ? await countsOfTabs(input, async (under) => {
@@ -371,7 +375,7 @@ export async function listOrderViewWithoutPrices(
   checkDispatcher(ctx, query, input.entityId);
   const accounts = input.q === undefined ? null : await customerMatches(ctx, input.q);
   const rows = (await ctx.tx.execute(
-    orderViewWithoutPricesQuery(input, accounts),
+    orderViewWithoutPricesQuery(offered(input), accounts),
   )) as unknown as RowWithoutPrices[];
   const counts =
     input.cursor === undefined
