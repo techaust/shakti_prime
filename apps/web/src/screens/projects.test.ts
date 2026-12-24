@@ -5,9 +5,9 @@ import {
   projectFormHref,
   projectHref,
   projectTab,
-  stepKeyFrom,
   visibleProjectTabs,
 } from './projects';
+import { stepKeyFrom } from './step-key';
 
 describe('the project screens', () => {
   it('links a project by its company and id', () => {

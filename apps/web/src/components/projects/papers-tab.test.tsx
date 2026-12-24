@@ -118,7 +118,7 @@ describe('who files a project’s papers', () => {
   });
 
   it('leads to the papers that came in only whoever may file them there', () => {
-    const queue = '/projects/documents?company=1';
+    const queue = '/projects/approvals?kind=paper&amp;company=1';
     expect(tab({ toFile: 2 })).toContain(queue);
     for (const page of [
       tab({ toFile: 2, mayFile: false }),

@@ -9,9 +9,11 @@ import type {
   DocumentRequirementKey,
   PaperToCheckDto,
 } from '@shakti/contracts';
-import type { Route } from 'next';
+import type { ApprovalsFilters } from './approvals-links';
 import { companyParam, isOneOf } from './customers';
 import { DOCUMENT_KINDS, SENSITIVE_DOCUMENT_KINDS } from './document-values';
+
+export { approvalsHref, paperHref, type ApprovalsFilters } from './approvals-links';
 
 export const APPROVALS_SIDES = ['todo', 'waiting'] as const satisfies readonly ApprovalsSide[];
 export const APPROVALS_GROUPS = [
@@ -25,13 +27,6 @@ export const APPROVALS_SEARCH_LEAST = 2;
 const SEARCH_MOST = 100;
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
-
-/** What the address narrows the queue by, as its read takes it. */
-export interface ApprovalsFilters {
-  entityId?: number;
-  group?: ApprovalsGroup;
-  q?: string;
-}
 
 const text = (value: string | string[] | undefined): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
@@ -54,29 +49,6 @@ export function approvalsAddress(query: Query): {
         : {}),
     },
   };
-}
-
-function withFilters(path: string, { entityId, group, q }: ApprovalsFilters, side?: string): Route {
-  const params = new URLSearchParams();
-  if (side !== undefined) params.set('side', side);
-  if (group !== undefined) params.set('kind', group);
-  if (entityId !== undefined) params.set('company', String(entityId));
-  if (q !== undefined) params.set('q', q);
-  const query = params.size === 0 ? '' : `?${params.toString()}`;
-  return `${path}${query}` as Route;
-}
-
-/** One of the two lists, with what it is narrowed by; *For you to do* needs no name. */
-export function approvalsHref(side: ApprovalsSide, filters: ApprovalsFilters = {}): Route {
-  return withFilters('/projects/approvals', filters, side === 'todo' ? undefined : side);
-}
-
-/** One paper, with the queue's filters it was opened under: its next one and its way back keep them. */
-export function paperHref(
-  paper: { entityId: number; intakeId: string },
-  filters: ApprovalsFilters = {},
-): Route {
-  return withFilters(`/projects/approvals/${String(paper.entityId)}/${paper.intakeId}`, filters);
 }
 
 const isSensitive = (kind: DocumentKind) =>
