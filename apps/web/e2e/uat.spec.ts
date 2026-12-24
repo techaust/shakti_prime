@@ -392,10 +392,7 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     // The Executive makes the dealer's order; confirming it is held, naming the limit.
     await page.goto(`/customers/${dealer.accountId}?company=${company}`);
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
-    await page
-      .getByRole('region', { name: 'Orders' })
-      .getByRole('link', { name: 'New dealer order' })
-      .click();
+    await page.getByRole('link', { name: 'New dealer order' }).click();
     await page
       .getByLabel('Item', { exact: true })
       .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });

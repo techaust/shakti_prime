@@ -161,7 +161,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await saveNewLead(caller, { name: customer });
     await caller.context().close();
     const lead = await firstSignIn(browser, run.lead);
-    await lead.goto('/leads');
+    await lead.goto('/leads?view=open');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
     await lead.goto('/targets');
     const form = lead.getByRole('region', { name: 'Set a target' });
@@ -191,7 +191,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await standInForTurnstile(context);
     const lead = await context.newPage();
     await signInThroughScreens(lead, emailOf(run.lead));
-    await lead.goto('/leads');
+    await lead.goto('/leads?view=open');
     await expect(dataGrid(lead, 'Leads')).toBeVisible();
     await expect(lead.getByText(customer)).toHaveCount(0);
     await openAdmin(page, '/admin/teams');
@@ -211,7 +211,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await expect(dialog).toBeHidden();
     await expect(rowOf(dataGrid(page, 'Team members'), run.later)).toContainText(run.team);
 
-    await lead.goto('/leads');
+    await lead.goto('/leads?view=open');
     await expect(rowOf(dataGrid(lead, 'Leads'), customer)).toBeVisible();
     await context.close();
   });
