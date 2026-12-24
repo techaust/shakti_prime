@@ -33,6 +33,8 @@ import {
   stockFixture,
   type StockFixture,
 } from '../stock/stock-fixture';
+import { expectHeldToPage } from '../held-to-page';
+import { readHub } from '../../src/queries/inventory/hubs';
 
 afterAll(closeDb);
 
@@ -666,5 +668,74 @@ describe('events', () => {
     );
     expect(events.map((e) => e.type)).toEqual(['inventory.stock.moved']);
     expect(JSON.stringify(events[0]?.payload_json)).not.toMatch(/cost|Event check/i);
+  });
+});
+
+describe('what the form of a hub or a bin showed (AGENTS.md §5)', () => {
+  it('a field a colleague changed is not put back by the save of another', async () => {
+    const other = await createTestPrincipal('executive');
+    const hub = await run<HubOut>(exec, createHub, godown());
+    const page = async (ctx: { tx: Parameters<typeof readHub>[0] }) => {
+      const { code, name, address, stateCode, pinCode, pinCodes } = await readHub(ctx.tx, hub.id);
+      return { code, name, address, stateCode, pinCode, pinCodes };
+    };
+    const shown = await executeQuery(exec, {}, page);
+    const save = (change: object) => ({
+      by: other,
+      command: updateHub,
+      input: { hubId: hub.id, ...shown, ...change },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: exec,
+      page,
+      first: save({ address: 'Plot 4, the new road' }),
+      second: save({ address: 'Plot 5, the new road' }),
+      press: (seen) =>
+        executeCommand(exec, {}, updateHub, {
+          hubId: hub.id,
+          code: seen.code,
+          name: 'Renamed godown',
+          address: seen.address,
+          stateCode: '08',
+          pinCode: seen.pinCode,
+          seen,
+        } as never),
+      record: () => asMigrator((m) => m`select * from warehouses where id = ${hub.id}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['address'],
+      by: { kind: 'person' },
+      now: { address: 'Plot 4, the new road' },
+    });
+    expect(answer).toMatchObject({ name: 'Renamed godown', address: 'Plot 5, the new road' });
+  });
+
+  it('a bin renamed or made another kind meanwhile is not changed unread', async () => {
+    const other = await createTestPrincipal('executive');
+    const hub = await run<HubOut>(exec, createHub, godown());
+    const { id: binId } = await run<{ id: string }>(exec, createBin, {
+      hubId: hub.id,
+      code: 'K-01',
+      kind: 'storage',
+    });
+    const save = (code: string, kind: string) => ({
+      by: other,
+      command: updateBin,
+      input: { binId, code, kind },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const bin = (await readHub(ctx.tx, hub.id)).bins.find((b) => b.id === binId);
+        if (bin === undefined) throw new Error('no bin');
+        return { code: bin.code, kind: bin.kind };
+      },
+      first: save('K-01', 'quarantine'),
+      second: save('K-02', 'quarantine'),
+      press: (seen) => executeCommand(exec, {}, updateBin, { binId, code: 'K-09', seen }),
+      record: () => asMigrator((m) => m`select * from bins where id = ${binId}`),
+    });
+    expect(told).toMatchObject({ changed: ['kind'], now: { code: 'K-01', kind: 'quarantine' } });
+    expect(answer).toMatchObject({ code: 'K-09', kind: 'quarantine' });
   });
 });

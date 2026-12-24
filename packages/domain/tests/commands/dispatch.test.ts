@@ -722,6 +722,39 @@ describe('what the page of a dispatch showed picked (AGENTS.md §5)', () => {
     );
     expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
   });
+
+  it('a dispatch made ready meanwhile is not cancelled as a draft, and one being made ready is waited for', async () => {
+    const other = await createTestPrincipal('inventory_manager', [E]);
+    const shown = (dispatchId: string) => async (ctx: Parameters<typeof readDispatchSheet>[0]) => ({
+      state: (await readDispatchSheet(ctx, { entityId: E, dispatchId })).state,
+    });
+    const press = (dispatchId: string, seen: { state: 'draft' }) =>
+      executeCommand(manager, {}, cancelDispatch, {
+        entityId: E,
+        dispatchId,
+        reason: 'Truck not available',
+        seen,
+      });
+    const one = (await halfPicked()).dispatchId;
+    const making = (dispatchId: string) => ({
+      by: other,
+      command: readyDispatch,
+      input: { entityId: E, dispatchId },
+    });
+    const seen = (await readBefore(manager, shown(one), making(one))) as { state: 'draft' };
+    expect(seen).toEqual({ state: 'draft' });
+    const told = await toldOf(press(one, seen));
+    expect(told).toEqual({ changed: ['state'], now: { state: 'ready' }, by: null, at: null });
+    expect(await dispatchRow(one)).toMatchObject({ state: 'ready' });
+    expect(await press(one, told.now as typeof seen)).toMatchObject({ state: 'cancelled' });
+
+    const two = (await halfPicked()).dispatchId;
+    const next = making(two);
+    const met = await meets(await heldCommand(next.by, next.command, next.input), () =>
+      press(two, { state: 'draft' }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
 });
 
 describe('the e-way bill gate on depart (NFR-07, INV-05)', () => {

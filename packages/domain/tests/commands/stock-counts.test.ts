@@ -37,6 +37,7 @@ import { readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 import { countSeen } from '../fixtures/seen';
 import { onHand, serialOf } from '../stock/stock-fixture';
+import { expectHeldToPage } from '../held-to-page';
 
 /**
  * H3's commands (docs/03-roadmap-appendix/phase3.md §7.3): a count started by the Inventory
@@ -1203,5 +1204,47 @@ describe('a posted count', () => {
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     await run(manager, cancelStockCount, { countId: count.id, cancelReason: 'Test over' });
+  });
+});
+
+describe('what the page of a count showed when it is cancelled (AGENTS.md §5)', () => {
+  it('lines counted meanwhile are not lost unread', async () => {
+    const f = await countFixture();
+    await gain(f.binA, f.cable, { qty: '100' });
+    await gain(f.binB, f.cable, { qty: '10' });
+    const { id: countId } = await run(manager, startStockCount, {
+      entityId: 1,
+      hubId: f.hub,
+      scope: 'hub',
+    });
+    const counts = (binId: string) => ({
+      by: counter,
+      command: recordStockCount,
+      input: { countId, binId, itemId: f.cable, qty: '9' },
+    });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const { count, progress } = await getStockCountReview(ctx, { countId });
+        return { state: count.state, toCount: progress.toCount };
+      },
+      first: counts(f.binA),
+      second: counts(f.binB),
+      press: (shown) =>
+        executeCommand(manager, {}, cancelStockCount, {
+          countId,
+          cancelReason: 'Started for the wrong hub',
+          seen: shown,
+        }),
+      record: () => asMigrator((m) => m`select * from stock_counts where id = ${countId}`),
+    });
+    expect(seen).toEqual({ state: 'open', toCount: 2 });
+    expect(told).toEqual({
+      changed: ['state', 'toCount'],
+      now: { state: 'counting', toCount: 1 },
+      by: null,
+      at: null,
+    });
+    expect(answer.state).toBe('cancelled');
   });
 });
