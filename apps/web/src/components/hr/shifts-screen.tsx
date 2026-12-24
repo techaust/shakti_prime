@@ -221,6 +221,8 @@ export function ShiftsScreen({
               {
                 id: 'hours',
                 header: t('columns.hours'),
+                phonePlace: 'own',
+                phoneLabel: null,
                 cell: (shift) => (
                   <span className="flex flex-col gap-0.5">
                     <span className="tabular-nums">
@@ -240,6 +242,9 @@ export function ShiftsScreen({
               {
                 id: 'people',
                 header: t('columns.people'),
+                // The figure a person looks for: how many a change to this shift touches.
+                phonePlace: 'end',
+                phoneLabel: null,
                 cell: (shift) => (
                   <span
                     className={cn(

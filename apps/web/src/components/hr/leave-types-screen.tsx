@@ -198,6 +198,8 @@ export function LeaveTypesScreen({
               {
                 id: 'paid',
                 header: t('columns.paid'),
+                phonePlace: 'end',
+                phoneLabel: null,
                 cell: (type) => t(type.paid ? 'paid' : 'unpaid'),
               },
             ]}

@@ -2,6 +2,7 @@
 
 import type { HolidayDto, HolidayListDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input } from '@shakti/ui';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
@@ -156,7 +157,7 @@ export function HolidayForm({
       {holiday !== undefined ? (
         <dl className="flex flex-col gap-0.5">
           <dt className="text-text-muted font-medium">{t('day')}</dt>
-          <dd className="tabular-nums">{dayWithName(holiday.date, 'long')}</dd>
+          <dd className="tabular-nums">{keepDates(dayWithName(holiday.date, 'long'))}</dd>
         </dl>
       ) : (
         <fieldset className="flex min-w-0 flex-col gap-3" aria-describedby="holiday-day-help">
@@ -166,7 +167,7 @@ export function HolidayForm({
           </p>
           <div className="flex flex-wrap gap-5">
             <div className="border-border flex w-full max-w-sm flex-col gap-2 rounded-xl border p-3">
-              <div className="@container flex justify-center">
+              <div className="flex justify-center">
                 <MonthSteps
                   month={month}
                   first={first}
@@ -215,7 +216,7 @@ export function HolidayForm({
           <Field
             id="holiday-date"
             label={t('date')}
-            helper={date === undefined ? t('dateHelper') : dayWithName(date, 'long')}
+            helper={date === undefined ? t('dateHelper') : keepDates(dayWithName(date, 'long'))}
             error={said('holiday-date') ?? fieldError('date')}
             className="max-w-52"
           >

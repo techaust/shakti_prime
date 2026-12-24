@@ -4,6 +4,7 @@ import type { HolidayDto, HolidayListDto } from '@shakti/contracts';
 import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { AddIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
@@ -35,16 +36,6 @@ const idOf = (h: HolidayDto) => h.id ?? `${String(h.entityId)}-${h.date}`;
 
 /** Several names in one sentence: "Holi, Diwali and Eid". */
 const all = new Intl.ListFormat('en-IN');
-
-/** The weekday and the date in one line; on a card at twice the text, the date under the weekday. */
-function DayOff({ day }: { day: string }) {
-  const [weekday, date] = dayWithName(day).split(' ');
-  return (
-    <span className="@md:whitespace-nowrap">
-      {weekday} <span className="inline-block">{date}</span>
-    </span>
-  );
-}
 
 /** The year whose holidays the page shows, in the address: this year is the page's own. */
 export function HolidayYears({ year, thisYear }: { year: number; thisYear: number }) {
@@ -219,7 +210,10 @@ export function HolidaysScreen({
           id: 'day',
           header: t('columns.day'),
           numeric: true,
-          cell: (h) => <DayOff day={h.date} />,
+          // On a phone the day says by itself what it is, and stands with whose it is under the name.
+          phonePlace: 'line',
+          phoneLabel: null,
+          cell: (h) => dayWithName(h.date),
         },
         {
           id: 'name',
@@ -227,7 +221,7 @@ export function HolidaysScreen({
           primary: true,
           cell: (h) => <span className="font-semibold">{h.name}</span>,
         },
-        { id: 'who', header: t('columns.who'), cell: whoText },
+        { id: 'who', header: t('columns.who'), phoneLabel: null, cell: whoText },
       ]}
       title={t('title')}
       buttons={(h) =>
@@ -278,11 +272,7 @@ export function HolidaysScreen({
           <p className="text-h3">
             {next.date === today
               ? t('today', { names: nextNames })
-              : t.rich('next', {
-                  names: nextNames,
-                  day: dayWithName(next.date, 'long'),
-                  date: (day) => <span className="whitespace-nowrap">{day}</span>,
-                })}
+              : keepDates(t('next', { names: nextNames, day: dayWithName(next.date, 'long') }))}
           </p>
         )}
         {shown.length === 0 ? (
@@ -320,12 +310,14 @@ export function HolidaysScreen({
         detail={
           asked === undefined
             ? null
-            : `${t('removeDialog.intro', {
-                name: asked.name ?? '',
-                date: dayWithName(asked.date, 'long'),
-                who: asked.entityId === null ? 'group' : 'company',
-                company: whoText(asked),
-              })} ${stays(asked)}`
+            : keepDates(
+                `${t('removeDialog.intro', {
+                  name: asked.name ?? '',
+                  date: dayWithName(asked.date, 'long'),
+                  who: asked.entityId === null ? 'group' : 'company',
+                  company: whoText(asked),
+                })} ${stays(asked)}`,
+              )
         }
         confirmLabel={t('removeDialog.submit')}
         keepLabel={t('removeDialog.keep')}
