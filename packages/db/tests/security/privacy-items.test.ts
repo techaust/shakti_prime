@@ -162,6 +162,7 @@ describe('the definers', () => {
                              'erase_privacy_subject', 'erase_privacy_projects', 'erase_privacy_finance',
                              'privacy_words_apart', 'privacy_name_pattern', 'privacy_whose_then',
                              'privacy_ids', 'privacy_item_said', 'privacy_case_reach',
+                             'privacy_changed_since', 'privacy_can_finish', 'notice_erasures_ready',
                              'customer_erasure_waits', 'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
@@ -172,6 +173,7 @@ describe('the definers', () => {
       'customer_erasure_waits app_reader',
       'customer_erasure_waits app_user',
       'erase_privacy_subject app_user',
+      'notice_erasures_ready app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
       'privacy_lead_has_several app_reader',
@@ -312,11 +314,49 @@ describe('a request something of waits for an order', () => {
     expect(
       await as(exec, sql`select address from customer_sites where id = ${site}::uuid`),
     ).toEqual(before);
+    // Its day moves by the notice scan alone, as the order closes: not by a person, nor by the scan
+    // of another company or while the order is open.
+    const ready = sql`select request_id, user_ids from app.notice_erasures_ready(1::smallint, '2099-01-31')`;
+    const stands = () =>
+      asMigrator(
+        (m) => m<{ due: string; ready: boolean }[]>`
+          select due_on::text as due, ready_at is not null as ready from privacy_requests where id = ${erasure}`,
+      );
+    const [due] = await stands();
+    const workers = await createTestPrincipal('system:workers', [1]);
+    for (const who of [exec, await createTestPrincipal('system:workers', [2])])
+      expect((await failure(as(who, ready))).code).toBe('42501');
+    expect((await failure(withoutContext(ready))).code).toBe('42501');
+    const mine = async () =>
+      (await as(workers, ready)).filter((r) => r.request_id === erasure) as unknown as {
+        user_ids: string[];
+      }[];
+    expect(await mine()).toEqual([]);
     // Closed, what waited goes. Then the request is answered, and never refused.
     await asMigrator(
       (m) =>
         m`update sales_orders set state = 'cancelled', cancel_reason = 'Not wanted' where id = ${order}`,
     );
+    for (const move of [
+      sql`update privacy_requests set due_on = '2099-01-31' where id = ${erasure}::uuid`,
+      sql`update privacy_requests set ready_at = now() where id = ${erasure}::uuid`,
+    ])
+      expect((await failure(as(exec, move))).code).toBe('42501');
+    expect(await stands()).toEqual([due]);
+    const people = await mine();
+    expect(people).toHaveLength(1);
+    expect(people[0]?.user_ids).toContain(exec.id);
+    for (const [why, who] of refused) expect(people[0]?.user_ids, why).not.toContain(who.id);
+    expect(await stands()).toEqual([{ due: '2099-01-31', ready: true }]);
+    expect(await mine()).toEqual([]);
+    // Not even the owner of the table moves it again, or back.
+    for (const day of ['2099-02-28', due?.due ?? ''])
+      expect(
+        await failure(
+          asMigrator((m) => m`update privacy_requests set due_on = ${day} where id = ${erasure}`),
+        ),
+        day,
+      ).toMatchObject({ constraint: 'privacy_request_transition_not_allowed' });
     await as(exec, eraseAll(erasure));
     expect(
       await failure(
