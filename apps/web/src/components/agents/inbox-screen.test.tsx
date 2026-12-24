@@ -1,0 +1,363 @@
+// @vitest-environment jsdom
+import type { InboxItemDto } from '@shakti/contracts';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { reply, suggestion } from '../../testing/inbox-items';
+import { button, click, heldAction, mount, press, settled, unmount } from '../../testing/mount';
+import { goTo, router } from '../../testing/navigation';
+import { InboxScreen } from './inbox-screen';
+
+// The ten seconds of the Agent Inbox: what is sent, once, for which item and with which words, and
+// what a refusal, a second person or a stray press do to it.
+
+const actions = vi.hoisted(() => ({
+  approveSuggestion: vi.fn(),
+  completeRoutedWork: vi.fn(),
+  dismissSuggestion: vi.fn(),
+  editSuggestion: vi.fn(),
+  listInbox: vi.fn(),
+  quoteSuggestion: vi.fn(),
+  recheckAnsweredMessages: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
+  rejectSuggestion: vi.fn(),
+}));
+vi.mock('../../actions/agents', () => actions);
+vi.mock('next/navigation', () => import('../../testing/navigation'));
+
+const words = en.agentInbox;
+const ASHA = reply(1, 'Asha');
+const BINA = reply(2, 'Bina');
+const CHETAN = reply(3, 'Chetan');
+const done = { ok: true, data: { state: 'approved' } };
+
+const screen = (items: InboxItemDto[], over: Partial<Parameters<typeof InboxScreen>[0]> = {}) => (
+  <InboxScreen
+    initial={{ items, nextCursor: null }}
+    counts={[{ entityId: 1, group: 'messaging.reply.send', open: items.length }]}
+    companies={{ 1: 'Shakti Supreme' }}
+    {...over}
+  />
+);
+
+const row = (name: string) => {
+  const found = [...document.querySelectorAll<HTMLElement>('[data-beside-row]')].find((r) =>
+    r.textContent.includes(name),
+  );
+  if (found === undefined) throw new Error(`no row of ${name}`);
+  return found;
+};
+const listed = () =>
+  [...document.querySelectorAll('[data-beside-row]')].map((r) =>
+    ['Asha', 'Bina', 'Chetan', 'Divya'].find((n) => r.textContent.includes(n)),
+  );
+const heading = () => document.querySelector('section > div h2, section h2.text-h2')?.textContent;
+const openItem = () => document.querySelector('h2.text-h2')?.textContent;
+const box = () => document.querySelector<HTMLTextAreaElement>('textarea');
+const page = () => document.body.textContent;
+
+async function pass(ms: number): Promise<void> {
+  await act(() => vi.advanceTimersByTimeAsync(ms));
+}
+
+async function open(name: string): Promise<void> {
+  await click(row(name));
+  await pass(600);
+}
+
+async function type(value: string): Promise<void> {
+  const area = box();
+  if (area === null) throw new Error('no box');
+  await act(() => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(area, value);
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    return Promise.resolve();
+  });
+}
+
+const sent = (action: { mock: { calls: unknown[][] } }) =>
+  action.mock.calls.map(([input]) => input);
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  goTo('/inbox');
+  actions.approveSuggestion.mockResolvedValue(done);
+  actions.editSuggestion.mockResolvedValue(done);
+  actions.rejectSuggestion.mockResolvedValue({ ok: true, data: { state: 'rejected' } });
+  actions.listInbox.mockResolvedValue({ ok: true, data: { items: [], nextCursor: null } });
+});
+
+afterEach(async () => {
+  await settled();
+  await unmount();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+});
+
+describe('an answer waits ten seconds', () => {
+  it('leaves the list and opens the next, and is sent once, only when its time is up', async () => {
+    await mount(screen([ASHA, BINA, CHETAN]));
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    expect(listed()).toEqual(['Bina', 'Chetan']);
+    expect(openItem()).toBe('Bina');
+    expect(page()).toContain('The reply goes in 10 seconds');
+    await pass(9_000);
+    expect(actions.approveSuggestion).not.toHaveBeenCalled();
+    expect(page()).not.toContain(words.kinds.reply.done);
+    await pass(2_000);
+    expect(sent(actions.approveSuggestion)).toEqual([{ entityId: 1, itemId: ASHA.id }]);
+    await pass(20_000);
+    expect(actions.approveSuggestion).toHaveBeenCalledTimes(1);
+    expect(listed()).toEqual(['Bina', 'Chetan']);
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('taken back is never sent: the item stands in its place and is open again', async () => {
+    await mount(screen([ASHA, BINA, CHETAN]));
+    await open('Bina');
+    await type('My own words');
+    await click(button(words.kinds.reply.approve));
+    expect(listed()).toEqual(['Asha', 'Chetan']);
+    await click(button(words.held.undo));
+    expect(listed()).toEqual(['Asha', 'Bina', 'Chetan']);
+    expect(openItem()).toBe('Bina');
+    expect(box()?.value).toBe('My own words');
+    await pass(30_000);
+    await unmount();
+    expect(actions.approveSuggestion).not.toHaveBeenCalled();
+    expect(actions.editSuggestion).not.toHaveBeenCalled();
+  });
+
+  it('is sent with the words the person typed, and only when they changed them', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('Two lines\r\nof mine ');
+    await click(button(words.kinds.reply.approve));
+    await pass(600);
+    await click(button(words.kinds.reply.approve));
+    // The second answer sends the first at once.
+    expect(sent(actions.editSuggestion)).toEqual([
+      { entityId: 1, itemId: ASHA.id, changes: { body: 'Two lines\nof mine' } },
+    ]);
+    await pass(11_000);
+    expect(sent(actions.approveSuggestion)).toEqual([{ entityId: 1, itemId: BINA.id }]);
+  });
+
+  it('covers “Do not send” too, and leaving the page sends what is held', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await click(button(words.kinds.reply.reject));
+    expect(page()).toContain('leaves your inbox unsent in 10 seconds');
+    expect(actions.rejectSuggestion).not.toHaveBeenCalled();
+    await unmount();
+    expect(sent(actions.rejectSuggestion)).toEqual([{ entityId: 1, itemId: ASHA.id }]);
+  });
+
+  it('a double press answers one item: the next one’s button takes no press at once', async () => {
+    await mount(screen([ASHA, BINA, CHETAN]));
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    await click(button(words.kinds.reply.approve));
+    expect(listed()).toEqual(['Bina', 'Chetan']);
+    await pass(11_000);
+    expect(sent(actions.approveSuggestion)).toEqual([{ entityId: 1, itemId: ASHA.id }]);
+  });
+
+  it('an empty reply is not held: the box says what is missing', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('  ');
+    await click(button(words.kinds.reply.approve));
+    expect(page()).toContain(words.item.noReply);
+    expect(document.activeElement).toBe(box());
+    expect(listed()).toEqual(['Asha', 'Bina']);
+    await pass(11_000);
+    expect(actions.approveSuggestion).not.toHaveBeenCalled();
+  });
+});
+
+describe('an answer that is refused', () => {
+  const refusal = { ok: false, error: 'outside_hours', reference: undefined, field: undefined };
+
+  it('puts the item back in its place with the reason and the typed words', async () => {
+    actions.editSuggestion.mockResolvedValue(refusal);
+    actions.listInbox.mockResolvedValue({ ok: true, data: { items: [ASHA], nextCursor: null } });
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('My words');
+    await click(button(words.kinds.reply.approve));
+    await pass(11_000);
+    await settled();
+    expect(listed()).toEqual(['Asha', 'Bina']);
+    expect(openItem()).toBe('Bina');
+    expect(page()).toContain('This did not go through: Reply to Asha');
+    expect(page()).toContain(words.refused.kept);
+    await click(button(words.refused.open));
+    expect(openItem()).toBe('Asha');
+    expect(box()?.value).toBe('My words');
+    // Pressed again unchanged it is the same press, so an answer that got lost is not sent twice.
+    actions.editSuggestion.mockResolvedValue(done);
+    await pass(600);
+    await click(button(words.kinds.reply.approve));
+    await pass(11_000);
+    const keys = actions.editSuggestion.mock.calls.map((call: unknown[]) => call[1]);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    expect(page()).not.toContain('This did not go through');
+  });
+
+  it('since somebody else had answered it, says so and lets nothing more be pressed', async () => {
+    actions.approveSuggestion.mockResolvedValue({ ...refusal, error: 'inbox_item_missing' });
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    await pass(11_000);
+    await settled();
+    expect(page()).not.toContain(words.refused.kept);
+    await click(button(words.refused.open));
+    expect(page()).toContain(words.list.gone);
+    expect(() => button(words.kinds.reply.approve)).toThrow();
+  });
+});
+
+describe('the list while answers are on their way', () => {
+  it('an answer that comes late moves neither the open item nor what is typed in it', async () => {
+    const approve = heldAction();
+    actions.approveSuggestion.mockImplementation(approve.action);
+    await mount(screen([ASHA, BINA, CHETAN]));
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    await pass(11_000);
+    await open('Chetan');
+    await type('Half a sentence');
+    await approve.answer(0, done);
+    await settled();
+    expect(listed()).toEqual(['Bina', 'Chetan']);
+    expect(openItem()).toBe('Chetan');
+    expect(box()?.value).toBe('Half a sentence');
+  });
+
+  it('keeps what Load more brought, and the server’s new first page brings nothing back', async () => {
+    const first = { items: [ASHA, BINA], nextCursor: 'next' };
+    actions.listInbox.mockResolvedValue({ ok: true, data: { items: [CHETAN], nextCursor: null } });
+    await mount(screen([], { initial: first }));
+    await click(button(words.list.loadMore));
+    await settled();
+    expect(listed()).toEqual(['Asha', 'Bina', 'Chetan']);
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    expect(listed()).toEqual(['Bina', 'Chetan']);
+    await pass(11_000);
+    expect(listed()).toEqual(['Bina', 'Chetan']);
+  });
+});
+
+describe('the address', () => {
+  it('holds the open item, so the way back returns to the list', async () => {
+    await mount(screen([ASHA, BINA]));
+    await click(row('Bina'));
+    expect(window.location.search).toBe(`?item=${BINA.id}`);
+    window.history.back();
+    await pass(100);
+    await vi.waitFor(() => {
+      expect(window.location.search).toBe('');
+    });
+    expect(openItem()).toBeUndefined();
+    expect(document.activeElement).toBe(row('Bina'));
+  });
+
+  it('names an item that is not in the inbox: it says so', async () => {
+    goTo(`/inbox?item=${CHETAN.id}`);
+    await mount(screen([ASHA], { opened: null }));
+    expect(page()).toContain(words.list.gone);
+  });
+
+  it('names an item further down than the first page: it opens', async () => {
+    goTo(`/inbox?item=${CHETAN.id}`);
+    await mount(screen([ASHA], { opened: CHETAN }));
+    expect(openItem()).toBe('Chetan');
+  });
+});
+
+describe('a key', () => {
+  const question = async () => {
+    const dialog = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[role="dialog"]');
+      if (found === null) throw new Error('no question is open');
+      return found;
+    });
+    await settled();
+    return dialog;
+  };
+
+  it('asks first, about the row in focus, and its answer has its ten seconds too', async () => {
+    await mount(screen([ASHA, BINA]));
+    row('Bina').focus();
+    await press('a');
+    const asked = await question();
+    expect(asked.textContent).toContain('Bina');
+    expect(asked.textContent).toContain('Yes, it is in stock');
+    await click(button(words.kinds.reply.approve, asked));
+    await pass(5_000);
+    expect(actions.approveSuggestion).not.toHaveBeenCalled();
+    // U takes it back by keyboard.
+    await press('u');
+    await pass(11_000);
+    expect(actions.approveSuggestion).not.toHaveBeenCalled();
+    expect(listed()).toEqual(['Asha', 'Bina']);
+  });
+
+  it('J and K go from row to row, and beside an open item from item to item', async () => {
+    await mount(screen([ASHA, BINA, CHETAN]));
+    row('Asha').focus();
+    await press('j');
+    expect(document.activeElement).toBe(row('Bina'));
+    await press('k');
+    expect(document.activeElement).toBe(row('Asha'));
+    await open('Asha');
+    await press('j');
+    // The rows hold no focus once an item is open, so the open one moves.
+    expect([openItem(), heading()]).toContain('Bina');
+  });
+
+  it('typed in the reply is a letter, never a decision', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    box()?.focus();
+    await press('a');
+    await press('r');
+    await settled();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+  });
+});
+
+describe('calls for the same person', () => {
+  const calls = [suggestion(1, 'Asha'), suggestion(2, 'Bina'), suggestion(4, 'Divya')];
+  const counts = [{ entityId: 1, group: 'crm.task.create' as const, open: 3 }];
+
+  it('are added together after one question, each with a key of its own; it says which was refused', async () => {
+    actions.approveSuggestion
+      .mockResolvedValueOnce(done)
+      .mockResolvedValueOnce({ ok: false, error: 'task_outside_hours' })
+      .mockResolvedValueOnce(done);
+    await mount(screen(calls, { counts }));
+    await click(button('Add all 3'));
+    await pass(1_500);
+    await settled();
+    expect(page()).toContain('Add these 3 tasks?');
+    expect(actions.approveSuggestion).not.toHaveBeenCalled();
+    await click(button('Add 3 tasks'));
+    await settled();
+    expect(sent(actions.approveSuggestion)).toEqual(
+      calls.map((c) => ({ entityId: 1, itemId: c.id })),
+    );
+    expect(new Set(actions.approveSuggestion.mock.calls.map((c: unknown[]) => c[1])).size).toBe(3);
+    expect(listed()).toEqual(['Bina']);
+    expect(page()).toContain('This did not go through: Call to Bina');
+  });
+
+  it('no message to a customer has such a button', async () => {
+    await mount(screen([ASHA, BINA, CHETAN]));
+    expect(page()).not.toMatch(/Add (both|all)/);
+  });
+});

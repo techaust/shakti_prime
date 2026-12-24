@@ -160,11 +160,7 @@ export const boxesOf = (item: InboxItemDto): Field[] =>
 
 /** A field as its box first shows it: a time in India, to the minute. */
 export const startingValue = (field: Field): string =>
-  field.value === null
-    ? ''
-    : field.kind === 'date_time'
-      ? localFromIso(field.value)
-      : field.value;
+  field.value === null ? '' : field.kind === 'date_time' ? localFromIso(field.value) : field.value;
 
 /** What the person typed into an item's boxes, by the field's name. */
 export type InboxDraft = Readonly<Record<string, string>>;
@@ -217,3 +213,19 @@ export function callsToAddTogether(items: readonly InboxItemDto[]): CallsOfOne[]
   }
   return [...people.values()].filter((p) => p.items.length > 1);
 }
+
+/** The time a row shows: when the call or the visit would be, or when the item came. */
+export const whenOf = (item: InboxItemDto): string =>
+  item.fields.find((f) => (f.name === 'dueAt' || f.name === 'startsAt') && f.value !== null)
+    ?.value ?? item.createdAt;
+
+/**
+ * The first box that must hold something and does not: the words of a reply, a date and time. The
+ * command refuses these too; said here, the person hears it before the ten seconds and not after.
+ */
+export const emptyBox = (item: InboxItemDto, draft: InboxDraft = {}): string | undefined =>
+  boxesOf(item).find(
+    (field) =>
+      (field.kind === 'date_time' || field.name === 'body') &&
+      (draft[field.name] ?? startingValue(field)).trim() === '',
+  )?.name;

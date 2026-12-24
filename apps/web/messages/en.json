@@ -15653,7 +15653,8 @@
       "project": "Project {project}",
       "noProject": "A project you cannot open",
       "gone": "This is no longer in your inbox. Somebody may have answered it already.",
-      "seeDecided": "See what was decided"
+      "seeDecided": "See what was decided",
+      "away": "It goes in a moment. Choose another suggestion, or take it back with Undo."
     },
     "keys": {
       "heading": "Keys you can use here",
@@ -15846,7 +15847,6 @@
       "suggests": "{agent} suggests this",
       "suggested": "Suggested <time>{when}</time>",
       "passedOn": "Passed on <time>{when}</time>",
-      "company": "{company}",
       "openCustomer": "Open customer",
       "openProject": "Open project",
       "openChat": "Open the chat",
@@ -15855,7 +15855,6 @@
       "yourself": "The assistant may only suggest this kind of thing, so you do it yourself. Then mark it as not needed here.",
       "notNeeded": "Not needed",
       "goesAway": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}",
-      "goneAway": "It is off your list.",
       "customerWrote": "What the customer wrote on WhatsApp",
       "replyWords": "The assistant’s reply",
       "replyHelper": "You can change the words before you send it. Up to {max} characters.",
@@ -15891,7 +15890,12 @@
       "lead": "Lead {number}",
       "quoteHeading": "What the quote will hold",
       "someone": "Someone you cannot see",
-      "notSet": "Not set"
+      "notSet": "Not set",
+      "refusedEarlier": "The assistant tried to do this by itself and was stopped, so you decide.",
+      "noReply": "Write the words to send, or choose “Do not send”.",
+      "noTime": "Choose the date and the time.",
+      "consent": "Consent to {channel, select, call {phone calls} whatsapp {WhatsApp messages} sms {text messages} other {email}} came with this enquiry and is saved on the customer.",
+      "twoLeadsNote": "You may not open the other one."
     },
     "ask": {
       "title": "{act}?",
