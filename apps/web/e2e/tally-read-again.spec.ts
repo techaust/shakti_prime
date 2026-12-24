@@ -8,7 +8,7 @@ import {
 } from './support/fixtures';
 import { runLetters } from './support/run-letters';
 import { pickMore } from './support/more';
-import { snap } from './support/snap';
+import { savedMessagesGone, snap } from './support/snap';
 import { leaveKey, linkCompany, setUpComputer, stopComputer } from './support/tally-computers';
 
 // G5 Tally restored from a backup (docs/runs/phase5/g5-phase5-exit.md, question a; INCIDENTS §40):
@@ -36,6 +36,7 @@ test.describe('reading a Tally company again, as an Executive', () => {
     const row = rowOf(tableOrCards(page, 'Companies it reads'), tallyCompany);
     await expect(row).toBeVisible();
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     // The names are this run's own; the row's place for its state and its More are pictured.
     await snap(page, 'tally-read-again-row', {
       element: row,
