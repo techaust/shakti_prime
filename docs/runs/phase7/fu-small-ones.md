@@ -199,7 +199,7 @@ On the merge with `main`, before the six points, on Postgres: the guard's test, 
 
 **Journeys** on a new database, on the build of `94abb99c2`, computer light, computer dark and phone, pictures not compared: schedule, teams, mail, hr and handover, 107 passed (20 of them the sign-ins before the journeys), 54 skipped (emails are light only), none failed and none needed a second try. `handover.spec.ts` finds both new sentences of the notice.
 
-**The full suite** (`pnpm test:security`) waits for a second new database. It last ran in full at `ef70fd250`, before both later merges of `main` and before the review's six points.
+**The full suite** runs in three parts, on one new database, in the order of `pnpm test:security`: db 3,963 passed (122 files); domain and web follow.
 
 **Pictures to remake in the Linux image:** `mail-wrong-password-400.png` and `mail-wrong-password-640.png` (`desktop-light/mail.spec.ts`), as before.
 
