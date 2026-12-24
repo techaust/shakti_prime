@@ -2,51 +2,30 @@
 
 import type { PrivacyItemChoice, PrivacyItemDto, PrivacySeen } from '@shakti/contracts';
 import { Button, StatusBadge } from '@shakti/ui';
-import { Fold } from '@shakti/ui/fold';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { choosePrivacyItem } from '../../actions/privacy';
-import { customerHref } from '../../screens/customers';
 import { formatCount, formatDate } from '../../screens/format';
 import { privacyItemGroups, privacyItemKey } from '../../screens/privacy';
 import { PlayRecording } from '../calling/play-recording';
 import { useOpenDocument } from '../documents/use-open-document';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { ItemAbout, ItemWords } from './item-parts';
 import { useItemText } from './use-item-text';
 
-/** Longer words are cut here, with the whole of them behind one press. */
-const SHOWN_WORDS = 240;
 /** The records of one kind shown at first; "Show more" adds as many again. */
 const SHOWN_ROWS = 20;
+/** The most one press keeps: `PRIVACY_ITEMS_AT_ONCE`, equal to it by a test. */
+export const AT_ONCE = 500;
 
 /** What the caller of the page chose, by kind, for the last question before the erasure. */
 export type Chosen = Record<PrivacyItemChoice, { kind: PrivacyItemDto['kind']; count: number }[]>;
 
 const rowId = (key: string) => `choose-${key.replace(':', '-')}`;
-
-function Words({ item }: { item: PrivacyItemDto }) {
-  const t = useTranslations('privacy.choices');
-  const text = item.text ?? '';
-  if (text === '') {
-    return item.kind === 'call' ? null : <p className="text-text-muted text-sm">{t('noWords')}</p>;
-  }
-  if (text.length <= SHOWN_WORDS) {
-    return <p className="break-words whitespace-pre-line">{text}</p>;
-  }
-  return (
-    <>
-      <p className="break-words whitespace-pre-line">{`${text.slice(0, SHOWN_WORDS).trimEnd()}…`}</p>
-      <Fold title={t('readAll')}>
-        <p className="break-words whitespace-pre-line">{text}</p>
-      </Fold>
-    </>
-  );
-}
 
 /** Whether the viewer may choose about it: anyone who may not leaves it to a colleague who may. */
 const mayChoose = (item: PrivacyItemDto) => item.closed !== 'elsewhere';
@@ -111,22 +90,9 @@ function Row({
       className="border-border flex flex-wrap items-start gap-x-4 gap-y-2 border-b py-3 outline-none last:border-b-0"
     >
       <div className="flex min-w-0 grow basis-72 flex-col gap-1">
-        <p className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          {detail === undefined ? null : <span>{detail}</span>}
-          <span>{day}</span>
-          {company === undefined || item.entityId === entityId ? null : <span>{company}</span>}
-          {item.customer === null || item.customer.name === '' ? null : (
-            <Link
-              href={customerHref(item.customer.id, item.entityId ?? entityId)}
-              className="text-accent-text break-words hover:underline"
-            >
-              {item.customer.name}
-            </Link>
-          )}
-          {item.namesAsker ? <StatusBadge tone="neutral">{t('named')}</StatusBadge> : null}
-        </p>
+        <ItemAbout item={item} entityId={entityId} companies={companies} />
         {item.closed === null ? (
-          <Words item={item} />
+          <ItemWords item={item} />
         ) : (
           <p className="text-sm">
             <Closed item={item} entityId={entityId} company={company} />
@@ -148,6 +114,9 @@ function Row({
         {item.closed === null && item.kind === 'call' && item.entityId !== null ? (
           <PlayRecording entityId={item.entityId} providerCallId={item.recordId} />
         ) : null}
+        {item.order === null ? null : (
+          <p className="text-sm">{t('waitsFor', { order: item.order.no })}</p>
+        )}
         <FailureMessage failure={paper.failure} />
       </div>
       {mayChoose(item) ? (
@@ -229,24 +198,31 @@ export function ErasureChoices({
   }, [left]);
   const groups = privacyItemGroups(items);
 
-  function choose(item: PrivacyItemDto, choice: PrivacyItemChoice) {
-    const key = privacyItemKey(item);
-    if (choiceOf(item) === choice) return;
-    setPressed((p) => ({ ...p, [key]: choice }));
+  /** Saves one choice about these records of one kind; `key` is where a failure is told. */
+  function choose(of: readonly PrivacyItemDto[], choice: PrivacyItemChoice, key: string) {
+    const kind = of[0]?.kind;
+    const recordIds = of.map((i) => i.recordId);
+    if (kind === undefined) return;
+    const keys = of.map(privacyItemKey);
+    setPressed((p) => ({ ...p, ...Object.fromEntries(keys.map((k) => [k, choice])) }));
     waiting.current += 1;
     run(
-      { entityId, requestId, kind: item.kind, recordIds: [item.recordId], choice },
+      { entityId, requestId, kind, recordIds, choice },
       (saved) => {
         waiting.current -= 1;
         if (waiting.current === 0 && saved.left !== leftNow.current) router.refresh();
       },
       {
         subject: key,
-        onFailed: () => {
+        onFailed: ({ error }) => {
           waiting.current -= 1;
           setFailed(key);
-          setPressed((p) => Object.fromEntries(Object.entries(p).filter(([k]) => k !== key)));
-          router.refresh();
+          setPressed((p) =>
+            Object.fromEntries(Object.entries(p).filter(([k]) => !keys.includes(k))),
+          );
+          // Only a record the case no longer asks about makes this list wrong. Reading the page
+          // again with no signal would lose it.
+          if (error === 'privacy_item_missing') router.refresh();
         },
       },
     );
@@ -300,6 +276,7 @@ export function ErasureChoices({
           {groups.map((g) => {
             const upTo = shown[g.kind] ?? SHOWN_ROWS;
             const more = Math.min(SHOWN_ROWS, g.items.length - upTo);
+            const rest = g.items.filter((i) => mayChoose(i) && choiceOf(i) === null);
             return (
               <section key={g.kind} aria-labelledby={`choose-${g.kind}`} className="min-w-0">
                 <h4 id={`choose-${g.kind}`} className="font-medium">
@@ -320,7 +297,7 @@ export function ErasureChoices({
                       first={privacyItemKey(item) === unready.key ? unready.times : 0}
                       failure={privacyItemKey(item) === failed ? failure : undefined}
                       onChoose={(choice) => {
-                        choose(item, choice);
+                        if (choiceOf(item) !== choice) choose([item], choice, privacyItemKey(item));
                       }}
                     />
                   ))}
@@ -329,10 +306,28 @@ export function ErasureChoices({
                   <Button
                     variant="secondary"
                     onClick={() => {
-                      setShown((s) => ({ ...s, [g.kind]: upTo + SHOWN_ROWS }));
+                      const next = g.items[upTo];
+                      flushSync(() => {
+                        setShown((s) => ({ ...s, [g.kind]: upTo + SHOWN_ROWS }));
+                      });
+                      // The button moves or goes, so the first record it brought has the focus.
+                      if (next !== undefined) {
+                        document.getElementById(rowId(privacyItemKey(next)))?.focus();
+                      }
                     }}
                   >
                     {t('choices.showMore', { count: more })}
+                  </Button>
+                ) : null}
+                {/* Keep alone: what nobody has read is never erased at one press. */}
+                {rest.length > 1 && rest.length < g.items.length ? (
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      choose(rest.slice(0, AT_ONCE), 'keep', g.kind);
+                    }}
+                  >
+                    {t('choices.keepOthers', { count: rest.length })}
                   </Button>
                 ) : null}
               </section>

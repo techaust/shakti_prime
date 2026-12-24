@@ -4,6 +4,7 @@ import type {
   PrivacyContactDto,
   PrivacyErasure,
   PrivacyIncidentParty,
+  PrivacyItemsDto,
   PrivacyJoinedCustomers,
   PrivacyRequestKind,
   PrivacySubjectKind,
@@ -412,18 +413,28 @@ export function RefuseDialog(props: DialogProps & { entityId: number; requestId:
 export function ErasePoints({
   joined,
   chosen,
+  page = null,
+  staff = false,
 }: {
   joined: PrivacyJoinedCustomers | null;
   chosen?: Chosen | undefined;
+  /** What the case told: what goes unasked, how often they were typed in, their open orders. */
+  page?: Pick<PrivacyItemsDto, 'own' | 'people' | 'orders'> | null;
+  /** Someone on the staff, whose records are all kept. */
+  staff?: boolean;
 }) {
   const t = useTranslations('privacy.dialogs');
   const items = useTranslations('privacy.items');
   const format = useFormatter();
   const list = (counts: Chosen['erase']) =>
     format.list(counts.map((c) => items(c.kind, { count: c.count })));
+  const { own = [], people = 0, orders = [] } = page ?? {};
+  if (staff) return <p className="text-sm">{t('eraseStaff')}</p>;
   return (
     <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
-      <li>{t(chosen === undefined ? 'eraseRemoves' : 'eraseRemovesShared')}</li>
+      <li>{t('eraseRemoves')}</li>
+      {people > 1 ? <li>{t('eraseTypedTwice', { count: people })}</li> : null}
+      {own.length === 0 ? null : <li>{t('eraseOwn', { list: list(own) })}</li>}
       {joined !== null && joined.erased > 0 ? (
         <li>{t('eraseJoined', { count: joined.erased })}</li>
       ) : null}
@@ -434,7 +445,13 @@ export function ErasePoints({
       {chosen !== undefined && chosen.keep.length > 0 ? (
         <li>{t('eraseChosenKept', { list: list(chosen.keep) })}</li>
       ) : null}
+      {orders.length === 0 ? null : (
+        <li>
+          {t('eraseOrders', { count: orders.length, orders: format.list(orders.map((o) => o.no)) })}
+        </li>
+      )}
       <li>{t('eraseKeeps')}</li>
+      <li>{t('eraseWriteFirst')}</li>
       <li>{t('eraseFinal')}</li>
     </ul>
   );
@@ -452,8 +469,10 @@ export function EraseDialog({
   entityId,
   requestId,
   person,
+  known,
+  staff,
   joined,
-  question: { chosen, seen, left },
+  question: { chosen, page, seen, left },
   returnFocusTo,
   onClose,
   onSaved,
@@ -462,6 +481,9 @@ export function EraseDialog({
   entityId: number;
   requestId: string;
   person: string;
+  /** What tells them from another of the same name: their customer, a phone's last digits. */
+  known: string;
+  staff: boolean;
   joined: PrivacyJoinedCustomers | null;
   /** What the page showed when it was asked: it stays as it was while this is open. */
   question: EraseQuestion;
@@ -484,7 +506,11 @@ export function EraseDialog({
     run(
       { entityId, requestId, confirm: true, seen },
       ({ erasure }) => {
-        toast.success(erasure.waiting.length > 0 ? t('erasedWaiting') : t('erased'));
+        // Nothing may go at all: somebody on the staff, or a person whose every record the law keeps.
+        const nothing = Object.values(erasure.erased).every((n) => n === 0);
+        toast.success(
+          t(erasure.waiting.length > 0 ? 'erasedWaiting' : nothing ? 'erasedNothing' : 'erased'),
+        );
         onSaved();
       },
       {
@@ -501,13 +527,17 @@ export function EraseDialog({
         <DialogHeader>
           <DialogTitle>{left ? t('eraseLeftTitle') : t('eraseTitle')}</DialogTitle>
           <DialogDescription>
-            {left ? t('eraseLeftIntro') : t('eraseIntro', { person })}
+            {left
+              ? t('eraseLeftIntro')
+              : known === ''
+                ? t('eraseIntro', { person })
+                : t('eraseIntroKnown', { person, known })}
           </DialogDescription>
         </DialogHeader>
         {left ? (
           <p className="text-sm">{t('eraseFinal')}</p>
         ) : (
-          <ErasePoints joined={joined} chosen={chosen} />
+          <ErasePoints joined={joined} chosen={chosen} page={page} staff={staff} />
         )}
         <Field
           id="erase-understood"

@@ -338,6 +338,8 @@ export const PRIVACY_ERASED_RECORDS = [
   'people',
   'sites',
   'customers',
+  // The person's name and GSTIN on a customer that stays for its other people.
+  'customer_names',
   'leads',
   'qualifications',
   'sizings',
@@ -517,6 +519,9 @@ export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
   leadOfSeveral: z.boolean(),
   /** Of the orders the erasure waits for, those the viewer may open in the case's company. */
   waitingOrders: z.array(IdSchema),
+  /** What tells the person from another of the same name, as the finder of a new case does. */
+  subjectCustomer: z.string().nullable(),
+  subjectPhoneLast4: z.string().length(4).nullable(),
 }).strict();
 export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
 

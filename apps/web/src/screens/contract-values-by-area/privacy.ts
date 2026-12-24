@@ -169,6 +169,7 @@ export const PRIVACY_ERASED_RECORDS = [
   'people',
   'sites',
   'customers',
+  'customer_names',
   'leads',
   'qualifications',
   'sizings',

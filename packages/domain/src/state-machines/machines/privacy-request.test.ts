@@ -97,6 +97,16 @@ describe('privacy request machine', () => {
     );
   });
 
+  it('refuses no request whose records were erased', () => {
+    const erased = record('in_progress', 'erasure', { erased: true });
+    expect(reasonOf(() => fire(erased, 'refuse', executive, { reason: 'Not ours.' }))).toBe(
+      'privacy_erased_not_refused',
+    );
+    expect(fire({ ...erased, erased: false }, 'refuse', executive, { reason: 'Not ours.' })).toBe(
+      'refused',
+    );
+  });
+
   it('never answers a request not yet in hand, nor moves a closed one', () => {
     expect(reasonOf(() => fire(record('received'), 'answer', executive, { answer: 'x y z' }))).toBe(
       'privacy_request_transition_not_allowed',

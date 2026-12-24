@@ -157,7 +157,8 @@ describe('the definers', () => {
            and p.proname in ('privacy_people_on', 'privacy_whose', 'privacy_words_name', 'privacy_telling',
                              'privacy_shared_records', 'privacy_open_orders', 'privacy_asked_kinds',
                              'privacy_waiting', 'erasing_a_person', 'privacy_erasure_items', 'choose_privacy_items',
-                             'privacy_whose_number', 'privacy_call_holds',
+                             'privacy_whose_number', 'privacy_call_holds', 'privacy_customer_audit',
+                             'privacy_name_by_who_stays',
                              'erase_privacy_left', 'erase_privacy_projects', 'erase_privacy_finance',
                              'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
@@ -293,6 +294,20 @@ describe('a request something of waits for an order', () => {
     expect(
       await as(exec, sql`select address from customer_sites where id = ${site}::uuid`),
     ).toEqual(before);
+    // Closed, what waited goes. Then the request is answered, and never refused.
+    await asMigrator(
+      (m) =>
+        m`update sales_orders set state = 'cancelled', cancel_reason = 'Not wanted' where id = ${order}`,
+    );
+    await as(exec, eraseLeft(erasure));
+    expect(
+      await failure(
+        asMigrator(
+          (m) =>
+            m`update privacy_requests set state = 'refused', refused_reason = 'No', closed_at = now() where id = ${erasure}`,
+        ),
+      ),
+    ).toMatchObject({ constraint: 'privacy_erased_not_refused' });
   });
 });
 

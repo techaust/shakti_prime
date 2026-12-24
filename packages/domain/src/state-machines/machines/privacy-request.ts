@@ -58,6 +58,12 @@ const nothingWaits: G = {
     record.waiting ? { code: 'conflict', reason: 'privacy_erasure_waiting' } : undefined,
 };
 
+const nothingErased: G = {
+  description: 'nothing was erased for it',
+  check: (record) =>
+    record.erased ? { code: 'conflict', reason: 'privacy_erased_not_refused' } : undefined,
+};
+
 /**
  * A person's rights request under the DPDP Act (DP1, docs/runs/phase7/dp1-privacy-rights.md): logged
  * as received, taken in hand, then answered or refused with the reason the person is told. While
@@ -90,7 +96,8 @@ export const privacyRequestMachine = defineMachine<
     in_progress:
       "In hand: an access request's export is built here, an erasure request's records erased, and a correction made through each record's own commands. What an order under way still stands on waits here until the order is cancelled or one the law keeps.",
     answered: 'The person was told what was done.',
-    refused: 'The person was told why the request is refused.',
+    refused:
+      'The person was told why the request is refused. One whose records were erased is answered instead.',
   },
   transitions: [
     {
@@ -124,7 +131,7 @@ export const privacyRequestMachine = defineMachine<
       to: 'refused',
       permission: 'privacy.write',
       scope: 'entity',
-      guard: allOf(reasonGiven(), nothingWaits),
+      guard: allOf(reasonGiven(), nothingWaits, nothingErased),
       effects: [{ key: 'set_reason', description: 'record why, as the person is told' }],
     },
   ],

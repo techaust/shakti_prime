@@ -18,9 +18,9 @@ export function privacyListHref(entityId: number, view?: PrivacyRequestView): Ro
   return `/admin/privacy?${query.toString()}` as Route;
 }
 
-/** One case's page. */
-export function privacyCaseHref(entityId: number, requestId: string): Route {
-  return `/admin/privacy/${requestId}?company=${String(entityId)}` as Route;
+/** One case's page, with what an erasure takes unasked listed when `theirs`. */
+export function privacyCaseHref(entityId: number, requestId: string, theirs = false): Route {
+  return `/admin/privacy/${requestId}?company=${String(entityId)}${theirs ? '&theirs=all' : ''}` as Route;
 }
 
 /** A company's privacy incidents. */

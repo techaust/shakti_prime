@@ -1,5 +1,6 @@
 import {
   ListPrivacyItemsInput,
+  PRIVACY_THEIRS_SHOWN,
   type PrivacyItemChoice,
   type PrivacyItemClosed,
   type PrivacyItemKind,
@@ -25,6 +26,7 @@ export interface PrivacyItemRow {
   text: string | null;
   detail: string | null;
   customer: { id: string; name: string } | null;
+  owner: string | null;
   namesAsker: boolean;
   order: PrivacyOpenOrder | null;
   choice: PrivacyItemChoice | null;
@@ -47,6 +49,9 @@ export const privacyItemsFrom = (source: SQL) => sql`
            c.closed, r.text, r.detail,
            case when c.closed = 'uploader'
                 then (select p.display_name from principals p where p.id = x.uploaded_by) end as "uploadedBy",
+           case when x.kind = 'lead'
+                then (select p.display_name from opportunities o join principals p on p.id = o.owner_id
+                       where o.id = x.record_id) end as owner,
            case when ca.id is not null then json_build_object('id', ca.id, 'name', ca.name) end as customer,
            -- A sign that the person is named is told only with the words it is in, or of a customer
            -- that is part of one the caller may open.
@@ -97,12 +102,19 @@ export const privacyItemsFrom = (source: SQL) => sql`
 
 interface Told {
   items: PrivacyItemRow[];
+  theirs: PrivacyItemRow[] | null;
   version: string;
   own: PrivacyOwnCount[];
   people: number;
   orders: PrivacyOpenOrder[];
   others: string[];
 }
+
+/** The rows of `source` as one JSON list. */
+const listed = (source: SQL) =>
+  sql`coalesce((select json_agg(i) from (${privacyItemsFrom(source)}) i), '[]'::json)`;
+
+const dto = (r: PrivacyItemRow) => ({ ...r, at: new Date(r.at).toISOString() });
 
 /** What the case tells beside the records to choose about, of the rows `x`. */
 const TOLD = sql`
@@ -136,11 +148,17 @@ export async function listPrivacyItems(ctx: Ctx, rawInput: unknown): Promise<Pri
   const [found] = (await ctx.tx.execute(sql`
     with told as materialized (
       select * from app.privacy_erasure_items(${input.entityId}::smallint, ${input.requestId}::uuid))
-    select coalesce((select json_agg(i) from (${privacyItemsFrom(sql`(select * from told where whose = 'unclear')`)}) i),
-                    '[]'::json) as items, x.*
+    select ${listed(sql`(select * from told where whose = 'unclear')`)} as items,
+           ${
+             input.theirs === true
+               ? listed(sql`(select * from told where whose = 'asker' and kind not in ('person', 'order')
+                              order by kind, at, record_id limit ${PRIVACY_THEIRS_SHOWN}::int)`)
+               : sql`null::json`
+           } as theirs, x.*
       from (${TOLD}) x`)) as unknown as Told[];
   return PrivacyItemsDto.parse({
-    items: (found?.items ?? []).map((r) => ({ ...r, at: new Date(r.at).toISOString() })),
+    items: (found?.items ?? []).map(dto),
+    theirs: found?.theirs?.map(dto) ?? null,
     own: found?.own ?? [],
     people: found?.people ?? 0,
     others: found?.others ?? [],

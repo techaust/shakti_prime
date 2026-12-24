@@ -64,9 +64,15 @@ export const PrivacyItemChosenDto = z
   .strict();
 export type PrivacyItemChosenDto = z.infer<typeof PrivacyItemChosenDto>;
 
-/** `privacy.request.items`: the records of one erasure request in hand to choose about. */
+/** The most records shown of those that go without being asked about. */
+export const PRIVACY_THEIRS_SHOWN = 200;
+
+/**
+ * `privacy.request.items`: the records of one erasure request in hand to choose about, and with
+ * `theirs` those that go without being asked about too.
+ */
 export const ListPrivacyItemsInput = z
-  .object({ entityId: EntityIdSchema, requestId: IdSchema })
+  .object({ entityId: EntityIdSchema, requestId: IdSchema, theirs: z.boolean().optional() })
   .strict();
 export type ListPrivacyItemsInput = z.input<typeof ListPrivacyItemsInput>;
 
@@ -108,6 +114,8 @@ export const PrivacyItemDto = z
     detail: z.string().nullable(),
     /** The customer it is on, or is joined into, to open it there. */
     customer: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
+    /** Who works an enquiry, for one the viewer may open. */
+    owner: z.string().nullable(),
     /** The asker's name or number stands in its words: a sign, never a proof. */
     namesAsker: z.boolean(),
     /** The order under way it waits for when it is erased: a customer's name stays until then. */
@@ -128,6 +136,8 @@ export const PrivacyItemsDto = z
   .object({
     items: z.array(PrivacyItemDto),
     own: z.array(PrivacyOwnCountSchema),
+    /** Those records themselves, the first `PRIVACY_THEIRS_SHOWN`; null when not asked for. */
+    theirs: z.array(PrivacyItemDto).nullable(),
     /** How many records of the person the erasure takes: more than one when typed in again. */
     people: z.number().int().min(0),
     /** The other people of their customers, by name, as the viewer may read them. */

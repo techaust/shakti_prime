@@ -36,7 +36,7 @@ describe('what an erasure does, before it is confirmed', () => {
   });
 
   it('says neither with no merge', () => {
-    expect(points({ erased: 0, reached: 0 })).toHaveLength(3);
-    expect(points(null)).toHaveLength(3);
+    expect(points({ erased: 0, reached: 0 })).toHaveLength(4);
+    expect(points(null)).toHaveLength(4);
   });
 });

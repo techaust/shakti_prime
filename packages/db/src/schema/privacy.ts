@@ -245,7 +245,7 @@ export const privacyContacts = pgTable(
  * (docs/runs/phase7/fu-erase-own.md): on a customer several people share, what nothing shows to be
  * the asker's or another's, with the choice to erase or keep it (`PRIVACY_ITEM_KINDS`); and what
  * an order under way still stands on, erased or kept when that order closes. Ids only. Written by
- * `app.choose_privacy_item()`, `app.erase_privacy_subject()` and `app.erase_privacy_left()` alone.
+ * `app.choose_privacy_items()`, `app.erase_privacy_subject()` and `app.erase_privacy_left()` alone.
  */
 export const privacyRequestItems = pgTable(
   'privacy_request_items',
