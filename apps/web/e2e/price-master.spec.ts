@@ -221,9 +221,11 @@ test.describe('as an Executive with a new price list', () => {
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toBeHidden();
 
+    // The word that a price is saved is read whole, inside its row, on the narrowest phone too.
+    const size = page.viewportSize() ?? { width: 1280, height: 800 };
+    if (projectName() === 'phone') await page.setViewportSize({ width: 320, height: 700 });
     await box(pump).fill('45000');
     await box(pump).press('Enter');
-    // The word that it is saved is read whole, inside its row, on a phone too.
     const saved = page.getByText('Saved', { exact: true }).filter({ visible: true });
     await expect(saved).toBeVisible();
     const past = await saved.evaluate(
@@ -232,6 +234,7 @@ test.describe('as an Executive with a new price list', () => {
         (word.closest('li, tr') ?? document.body).getBoundingClientRect().right,
     );
     expect(past).toBeLessThanOrEqual(0);
+    await page.setViewportSize(size);
     await expect(
       page.getByRole('status').filter({ hasText: /^(1 price|2 prices) saved$/ }),
     ).toBeAttached();
