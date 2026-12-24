@@ -192,6 +192,8 @@ describe('findRecordElsewhere', () => {
     signIn({ 1: 'executive', 2: 'accounts' }, 1);
     expect(await ask(`/inventory/counts/${order}/review`)).toBeNull();
     // A part of a record's page may be all that is missing, so no record is named.
+    expect(await ask(`/orders/2/${nobody}`, 'tab=loan')).toBeNull();
+    signIn({ 1: 'executive', 2: 'executive' }, 2);
     expect(await ask(`/orders/2/${order}`, 'tab=loan')).toBeNull();
     // One company, or all of them, has the same words.
     signIn({ 1: 'executive' }, 1);

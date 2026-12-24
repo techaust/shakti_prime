@@ -106,12 +106,14 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     screen: 'admin-privacy',
     list: { screen: 'admin-privacy' },
   },
-  // The forms opened about a record: a lead's new quote, a dealer's new order.
+  // The forms opened about a record: a lead's new quote, a dealer's new order. Making one asks for a
+  // grant that reading the list does not.
   {
     path: '/quotes/new',
     field: 'lead',
     kind: 'lead',
     screen: 'quotes',
+    also: [{ key: 'sales.quote.create', scope: 'own' }],
     list: { screen: 'leads' },
   },
   {
@@ -119,6 +121,10 @@ export const RECORD_PAGES: readonly RecordPage[] = [
     field: 'dealer',
     kind: 'customer',
     screen: 'orders',
+    also: [
+      { key: 'crm.account.read', scope: 'own' },
+      { key: 'sales.order.create', scope: 'own' },
+    ],
     list: { screen: 'customers' },
   },
 ];
