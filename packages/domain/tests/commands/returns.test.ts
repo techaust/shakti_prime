@@ -1440,6 +1440,12 @@ describe('the returns and leftover stock reads (point 9)', () => {
       readReturnSheet(c, { entityId: E, returnId: made.returnId }),
     );
     expect(agent).toMatchObject({ customerName: null, place: null, soNo: null });
+    // What a return starts from names the customer to whoever reads them, and to no agent.
+    expect(source.party).toBe(sheet.customerName);
+    const agentSource = await read(principalFor('agent:sizing', [E]), (c) =>
+      readReturnSource(c, { entityId: E, kind: 'customer', dispatchId }),
+    );
+    expect(agentSource.party).toBeNull();
 
     // Leftover stock: listed by state, suggested by hub for the item.
     await run(w.manager, logSurplus, {

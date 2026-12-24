@@ -572,6 +572,11 @@ describe('what a return is started from', () => {
       orderTakesReturn: true,
     });
     expect(mine[1]).toMatchObject({ nothingLeft: false, orderTakesReturn: true });
+    // The form that opens from it names the same vendor.
+    const source = await asPrincipal(both, (ctx) =>
+      readReturnSource(ctx, { entityId: ONE, kind: 'supplier', goodsReceiptId: id('receipt') }),
+    );
+    expect(source.party).toBe(mine[1]?.party);
     // Found by the receipt's number, the order's and the vendor.
     for (const q of [mine[1]?.sourceNo, mine[1]?.orderNo, mine[1]?.party]) {
       const found = await sources(both, { kind: 'supplier', q });

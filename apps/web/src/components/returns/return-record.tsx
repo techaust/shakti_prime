@@ -112,12 +112,13 @@ function ItemName({ line, serials }: { line: ReturnLineDto; serials: ReactNode }
   );
 }
 
+type Words = Awaited<ReturnType<typeof getTranslations<'returns.record'>>>;
+
 /** Serial numbers in words, behind their count when there are many. */
-async function Serials({ numbers }: { numbers: readonly string[] }) {
+function serialsOf(t: Words, numbers: readonly string[]): ReactNode {
   if (numbers.length === 0) return null;
   const said = <span className={muted}>{numbers.join(', ')}</span>;
   if (numbers.length <= SERIALS_SHOWN) return said;
-  const t = await getTranslations('returns.record');
   return (
     <Fold title={<span className={muted}>{t('serials', { count: numbers.length })}</span>}>
       {said}
@@ -148,7 +149,10 @@ export async function ReturnItems({
             cell: (line) => (
               <ItemName
                 line={line}
-                serials={<Serials numbers={line.serials.map((s) => s.serialNo)} />}
+                serials={serialsOf(
+                  t,
+                  line.serials.map((s) => s.serialNo),
+                )}
               />
             ),
           },
@@ -202,11 +206,10 @@ export async function ReturnDecided({ lines }: { lines: readonly ReturnLineDto[]
                     <StatusBadge tone={tone}>
                       {t(`ways.${way}`, { qty: plainQty(line[field]) })}
                     </StatusBadge>
-                    <Serials
-                      numbers={line.serials
-                        .filter((s) => s.decision === way)
-                        .map((s) => s.serialNo)}
-                    />
+                    {serialsOf(
+                      t,
+                      line.serials.filter((s) => s.decision === way).map((s) => s.serialNo),
+                    )}
                   </span>
                 ))}
               </span>
