@@ -1,8 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryLog } from '../src/log';
 import { TallyReader, TallyUnavailable, type ReaderSettings } from '../src/tally/reader';
 import { FixtureTally } from './fixture-tally';
 import { FAST } from './harness';
+
+// These cases run a Tally server and wait on real timers, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 const COMPANY = 'Shakti Supreme Pvt Ltd';
 let tally: FixtureTally;

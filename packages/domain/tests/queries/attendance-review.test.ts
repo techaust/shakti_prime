@@ -32,11 +32,12 @@ afterAll(closeDb);
 // each under the viewer's own grants. A person reads their own month; a team lead their team,
 // their own row marked and undecidable; the GM and the Project Manager the company, deciding only
 // for their team; the selfie only for HR. The people, shift and days are this file's own, in
-// company 2; the days are in October 2026, Monday 5th to Sunday 11th, all in the past.
+// company 2; the days are in October 2020, Monday 5th to Sunday 11th, years before any holiday the
+// journeys' seed puts in company 2 (a few months back from the day it runs) or another suite makes.
 
 const E = 2;
 const SHA = 'b'.repeat(64);
-const NOW = new Date('2026-12-02T06:30:00Z');
+const NOW = new Date('2020-12-02T06:30:00Z');
 
 interface Person {
   principal: Principal;
@@ -61,7 +62,7 @@ async function person(role: RoleKey, label: string, manager: string | null = nul
   await asMigrator(
     (m) => m`insert into employees (id, entity_id, user_id, name, phone, joined_on, manager_id,
                                     shift_id, created_by)
-             values (${employeeId}, ${E}, ${user.id}, ${name}, '+919800000002', '2026-01-01',
+             values (${employeeId}, ${E}, ${user.id}, ${name}, '+919800000002', '2020-01-01',
                      ${manager}, ${shift}, ${user.id})`,
   );
   return { principal: await createTestPrincipal(role, [E], { id: user.id }), employeeId, name };
@@ -154,45 +155,45 @@ beforeAll(async () => {
   asker = await person('tele_caller_cc', 'asker', lead.employeeId);
   stranger = await person('tele_caller_lc', 'stranger');
   // Monday: on time. Tuesday: late. Wednesday: nothing. Thursday: waiting for review.
-  await checkIn(asker, '2026-10-05 09:35:00');
-  await checkIn(asker, '2026-10-05 18:05:00', 'office_out');
-  await checkIn(asker, '2026-10-06 10:00:00');
-  await checkIn(asker, '2026-10-06 18:00:00', 'office_out');
-  askerWaiting = await checkIn(asker, '2026-10-08 09:30:00', 'office_in', true);
-  strangerWaiting = await checkIn(stranger, '2026-10-08 09:30:00', 'office_in', true);
-  leadWaiting = await checkIn(lead, '2026-10-08 09:30:00', 'office_in', true);
-  reportWaiting = await checkIn(report, '2026-10-08 09:30:00', 'office_in', true, true);
-  askerFix = await regularisation(asker, '2026-10-07');
-  strangerFix = await regularisation(stranger, '2026-10-07');
+  await checkIn(asker, '2020-10-05 09:35:00');
+  await checkIn(asker, '2020-10-05 18:05:00', 'office_out');
+  await checkIn(asker, '2020-10-06 10:00:00');
+  await checkIn(asker, '2020-10-06 18:00:00', 'office_out');
+  askerWaiting = await checkIn(asker, '2020-10-08 09:30:00', 'office_in', true);
+  strangerWaiting = await checkIn(stranger, '2020-10-08 09:30:00', 'office_in', true);
+  leadWaiting = await checkIn(lead, '2020-10-08 09:30:00', 'office_in', true);
+  reportWaiting = await checkIn(report, '2020-10-08 09:30:00', 'office_in', true, true);
+  askerFix = await regularisation(asker, '2020-10-07');
+  strangerFix = await regularisation(stranger, '2020-10-07');
 });
 
 describe('readMyAttendanceMonth', () => {
   it('reads the caller’s own month day by day, with its totals', async () => {
     const month = await read(asker.principal, (ctx) =>
-      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+      readMyAttendanceMonth(ctx, { month: '2020-10' }, NOW),
     );
     expect(month.employeeId).toBe(asker.employeeId);
     expect(month.days).toHaveLength(31);
     const day = (date: string) => month.days.find((d) => d.date === date);
-    expect(day('2026-10-05')).toMatchObject({ status: 'present', minutesWorked: 510 });
-    expect(day('2026-10-06')).toMatchObject({ status: 'late', marks: ['late'] });
-    expect(day('2026-10-07')).toMatchObject({
+    expect(day('2020-10-05')).toMatchObject({ status: 'present', minutesWorked: 510 });
+    expect(day('2020-10-06')).toMatchObject({ status: 'late', marks: ['late'] });
+    expect(day('2020-10-07')).toMatchObject({
       status: 'absent',
       waitingRegularisationId: askerFix,
     });
-    expect(day('2026-10-08')).toMatchObject({
+    expect(day('2020-10-08')).toMatchObject({
       status: 'waiting_review',
       marks: ['outside_geofence'],
     });
     // The engineer's phone sent no place: the day says that, not that they were away.
     const unplaced = await read(report.principal, (ctx) =>
-      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+      readMyAttendanceMonth(ctx, { month: '2020-10' }, NOW),
     );
-    expect(unplaced.days.find((d) => d.date === '2026-10-08')).toMatchObject({
+    expect(unplaced.days.find((d) => d.date === '2020-10-08')).toMatchObject({
       status: 'waiting_review',
       marks: ['no_place'],
     });
-    expect(day('2026-10-11')?.status).toBe('weekly_off');
+    expect(day('2020-10-11')?.status).toBe('weekly_off');
     expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
     expect(month.totals?.present).toBeGreaterThanOrEqual(2);
     expect(month.workingDays).toBe(
@@ -203,12 +204,12 @@ describe('readMyAttendanceMonth', () => {
   it('answers no record for someone not on the staff, and refuses another’s record', async () => {
     const outsider = await createTestPrincipal('tele_caller_cc', [E]);
     const none = await read(outsider, (ctx) =>
-      readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
+      readMyAttendanceMonth(ctx, { month: '2020-10' }, NOW),
     );
     expect(none).toMatchObject({ employeeId: null, days: [], totals: null, workingDays: null });
     await expect(
       read(lead.principal, (ctx) =>
-        readMyAttendanceMonth(ctx, { month: '2026-10', employeeId: asker.employeeId }, NOW),
+        readMyAttendanceMonth(ctx, { month: '2020-10', employeeId: asker.employeeId }, NOW),
       ),
     ).rejects.toMatchObject({ code: 'not_found' });
   });
@@ -220,7 +221,7 @@ describe('Team attendance', () => {
 
   it('a team lead reads their team and their own row, marked as theirs', async () => {
     const day = await read(lead.principal, (ctx) =>
-      readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-06' }, NOW),
+      readTeamAttendanceDay(ctx, { entityId: E, date: '2020-10-06' }, NOW),
     );
     expect(day.rows.map((r) => r.employeeId).sort()).toEqual(
       [lead.employeeId, asker.employeeId].sort(),
@@ -228,7 +229,7 @@ describe('Team attendance', () => {
     expect(day.rows.find((r) => r.employeeId === asker.employeeId)?.status).toBe('late');
     expect(day.rows.find((r) => r.employeeId === lead.employeeId)?.isSelf).toBe(true);
     const month = await read(lead.principal, (ctx) =>
-      readTeamAttendanceMonth(ctx, { entityId: E, month: '2026-10' }, NOW),
+      readTeamAttendanceMonth(ctx, { entityId: E, month: '2020-10' }, NOW),
     );
     expect(month.rows.find((r) => r.employeeId === asker.employeeId)?.totals).toMatchObject({
       late: 1,
@@ -276,7 +277,7 @@ describe('Team attendance', () => {
   it('the GM and the Project Manager read the whole company, a page of 50 at a time', async () => {
     for (const p of [gm.principal, pm.principal]) {
       const rows = await pages(p, (ctx, cursor) =>
-        readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-06', cursor }, NOW),
+        readTeamAttendanceDay(ctx, { entityId: E, date: '2020-10-06', cursor }, NOW),
       );
       expect(ours(rows).length).toBe(7);
       expect(new Set(rows.map((r) => r.employeeId)).size).toBe(rows.length);
@@ -285,12 +286,12 @@ describe('Team attendance', () => {
 
   it('a person outside the grant, and another company, read nothing', async () => {
     const day = await read(asker.principal, (ctx) =>
-      readTeamAttendanceDay(ctx, { entityId: E, date: '2026-10-06' }, NOW),
+      readTeamAttendanceDay(ctx, { entityId: E, date: '2020-10-06' }, NOW),
     );
     expect(day.rows).toEqual([]);
     await expect(
       read(lead.principal, (ctx) =>
-        readTeamAttendanceDay(ctx, { entityId: 1, date: '2026-10-06' }),
+        readTeamAttendanceDay(ctx, { entityId: 1, date: '2020-10-06' }),
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
@@ -411,8 +412,8 @@ describe('attendanceMonthTotals', () => {
                  on conflict (id) do nothing`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
                    to_date, days, state, requested_by, decided_by, decided_at)
-                 values (${newId()}, ${E}, ${asker.employeeId}, ${type}, '2026-11-02',
-                         '2026-11-03', 2, 'approved', ${asker.principal.id}, ${hr.principal.id},
+                 values (${newId()}, ${E}, ${asker.employeeId}, ${type}, '2020-11-02',
+                         '2020-11-03', 2, 'approved', ${asker.principal.id}, ${hr.principal.id},
                          now())`;
       }),
     );
@@ -420,23 +421,23 @@ describe('attendanceMonthTotals', () => {
       id: newId(),
       entityId: E,
       shiftId: shift,
-      joinedOn: '2026-01-01',
+      joinedOn: '2020-01-01',
       leftOn: null,
     }));
     const mine = {
       id: asker.employeeId,
       entityId: E,
       shiftId: shift,
-      joinedOn: '2026-01-01',
+      joinedOn: '2020-01-01',
       leftOn: null,
     };
     const totals = await read(hr.principal, (ctx) =>
-      attendanceMonthTotals(ctx.tx, [...others, mine], '2026-11', NOW),
+      attendanceMonthTotals(ctx.tx, [...others, mine], '2020-11', NOW),
     );
     expect(totals.size).toBe(LEAVE_DAYS_BLOCK + 1);
     expect(totals.get(asker.employeeId)?.onLeave).toBe(2);
     const alone = await read(hr.principal, (ctx) =>
-      attendanceMonthTotals(ctx.tx, [mine], '2026-11', NOW),
+      attendanceMonthTotals(ctx.tx, [mine], '2020-11', NOW),
     );
     expect(alone.get(asker.employeeId)).toEqual(totals.get(asker.employeeId));
   });

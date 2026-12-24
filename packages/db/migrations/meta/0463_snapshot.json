@@ -1,6 +1,6 @@
 {
-  "id": "582cc1b6-9b40-41fc-8060-98c179970578",
-  "prevId": "425c7935-3ea2-4c56-861f-aacc7992a71f",
+  "id": "550905a5-a2cc-443d-aa64-868894303d7d",
+  "prevId": "1f9ca102-48ba-4b77-9d5d-32b375e226e2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -19849,22 +19849,6 @@
           "method": "btree",
           "with": {}
         },
-        "leave_balances_request_idx": {
-          "name": "leave_balances_request_idx",
-          "columns": [
-            {
-              "expression": "leave_request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"leave_balances\".\"leave_request_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "leave_balances_employee_idx": {
           "name": "leave_balances_employee_idx",
           "columns": [
@@ -19985,15 +19969,15 @@
       "checkConstraints": {
         "leave_balances_kind_check": {
           "name": "leave_balances_kind_check",
-          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'return', 'adjust')"
+          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'adjust')"
         },
         "leave_balances_days_check": {
           "name": "leave_balances_days_check",
-          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" not in ('grant', 'return') or \"leave_balances\".\"days\" > 0)\n          and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
+          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" <> 'grant' or \"leave_balances\".\"days\" > 0) and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
         },
         "leave_balances_source_check": {
           "name": "leave_balances_source_check",
-          "value": "(\"leave_balances\".\"kind\" in ('use', 'return')) = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
+          "value": "(\"leave_balances\".\"kind\" = 'use') = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
         },
         "leave_balances_reason_check": {
           "name": "leave_balances_reason_check",
@@ -20082,30 +20066,6 @@
         "decision_note": {
           "name": "decision_note",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "withdrawn_by": {
-          "name": "withdrawn_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "withdrawn_at": {
-          "name": "withdrawn_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "withdraw_reason": {
-          "name": "withdraw_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_to_date": {
-          "name": "approved_to_date",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -20243,19 +20203,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "leave_requests_withdrawn_by_principals_id_fk": {
-          "name": "leave_requests_withdrawn_by_principals_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "withdrawn_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "leave_requests_updated_by_principals_id_fk": {
           "name": "leave_requests_updated_by_principals_id_fk",
           "tableFrom": "leave_requests",
@@ -20321,14 +20268,6 @@
         "leave_requests_decision_note_check": {
           "name": "leave_requests_decision_note_check",
           "value": "\"leave_requests\".\"decision_note\" is null or char_length(\"leave_requests\".\"decision_note\") <= 500"
-        },
-        "leave_requests_withdrawn_check": {
-          "name": "leave_requests_withdrawn_check",
-          "value": "(\"leave_requests\".\"withdrawn_by\" is null and \"leave_requests\".\"withdrawn_at\" is null and \"leave_requests\".\"withdraw_reason\" is null\n           and \"leave_requests\".\"approved_to_date\" is null)\n          or (\"leave_requests\".\"withdrawn_by\" is not null and \"leave_requests\".\"withdrawn_at\" is not null\n              and \"leave_requests\".\"withdraw_reason\" is not null and \"leave_requests\".\"approved_to_date\" is not null\n              and ((\"leave_requests\".\"state\" = 'cancelled' and \"leave_requests\".\"to_date\" <= \"leave_requests\".\"approved_to_date\")\n                   or (\"leave_requests\".\"state\" = 'approved' and \"leave_requests\".\"to_date\" < \"leave_requests\".\"approved_to_date\")))"
-        },
-        "leave_requests_withdraw_reason_check": {
-          "name": "leave_requests_withdraw_reason_check",
-          "value": "\"leave_requests\".\"withdraw_reason\" is null or char_length(btrim(\"leave_requests\".\"withdraw_reason\")) between 1 and 300"
         }
       },
       "isRLSEnabled": false
@@ -39008,12 +38947,6 @@
         "submitted_by": {
           "name": "submitted_by",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handed_in_on": {
-          "name": "handed_in_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },

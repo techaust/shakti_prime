@@ -846,17 +846,32 @@ describe('documents waiting for a person', () => {
       readApprovalsQueue(ctx, { side: 'todo', group: 'paper', entityId: E, ...input }),
     );
 
+  /** The company's papers read to the end: earlier runs' documents wait before this one's. */
+  const allPapers = async (who: Principal) => {
+    const rows = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof papers>> = await papers(
+        who,
+        cursor === null ? {} : { cursor },
+      );
+      rows.push(...page.rows);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return rows;
+  };
+
   it('are listed oldest first for whoever writes their project, with why each waits', async () => {
     const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
-    const queue = await papers(manager);
-    expect(queue.rows.find((row) => row.id === intakeId)).toMatchObject({
+    const queue = await allPapers(manager);
+    expect(queue.find((row) => row.id === intakeId)).toMatchObject({
       kind: 'paper_to_check',
       action: 'file_papers',
       projectId: customer.projectId,
       suggestedKind: 'site_photo',
       reviewReason: 'low_confidence',
     });
-    const times = queue.rows.map((row) => row.since);
+    const times = queue.map((row) => row.since);
     expect([...times].sort()).toEqual(times);
     expect(
       await asPrincipal(manager, (ctx) => readPaperToCheck(ctx, { entityId: E, intakeId })),

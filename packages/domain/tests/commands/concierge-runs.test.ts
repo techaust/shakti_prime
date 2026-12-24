@@ -585,9 +585,23 @@ describe('under Needs approval', () => {
       }
 
       const today = istCalendarDate(new Date());
-      const report = await asPrincipal(executive, (ctx) =>
-        loadConciergeReport(ctx, { entityId: ENTITY, from: today, to: today, limit: 100 }),
-      );
+      const readReport = (cursor?: string) =>
+        asPrincipal(executive, (ctx) =>
+          loadConciergeReport(ctx, {
+            entityId: ENTITY,
+            from: today,
+            to: today,
+            limit: 100,
+            ...(cursor === undefined ? {} : { cursor }),
+          }),
+        );
+      const report = await readReport();
+      // To its end: the day's drafts of the company, other suites' and earlier runs' among them.
+      for (let { nextCursor } = report; nextCursor !== null;) {
+        const page = await readReport(nextCursor);
+        report.items.push(...page.items);
+        nextCursor = page.nextCursor;
+      }
       const states = report.items.map((i) => i.state);
       expect(states).toEqual(expect.arrayContaining(['sent', 'edited', 'discarded', 'shadowed']));
       const edited = report.items.find((i) => i.state === 'edited');

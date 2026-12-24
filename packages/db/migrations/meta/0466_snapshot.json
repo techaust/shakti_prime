@@ -1,6 +1,6 @@
 {
-  "id": "95ef96fe-c6a1-44e0-bee1-214560086825",
-  "prevId": "7ef87ea5-9684-4fec-a271-fb1680599beb",
+  "id": "b330eaa4-de52-4e22-9a81-3a775966d3dd",
+  "prevId": "a8d57f1b-0e2a-4b54-b8ae-8b0b750ff876",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6086,7 +6086,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
+            "as": "app.match_key(name)",
             "type": "stored"
           }
         },
@@ -7504,7 +7504,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
+            "as": "app.match_key(village)",
             "type": "stored"
           }
         },
@@ -15747,6 +15747,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kept_in_use": {
+          "name": "kept_in_use",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "held_back": {
+          "name": "held_back",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15922,6 +15936,14 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
+        },
+        "import_rows_kept_in_use_check": {
+          "name": "import_rows_kept_in_use_check",
+          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
+        },
+        "import_rows_held_back_check": {
+          "name": "import_rows_held_back_check",
+          "value": "not \"import_rows\".\"held_back\" or \"import_rows\".\"state\" = 'valid'"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -18254,6 +18276,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "archived_by_import": {
+          "name": "archived_by_import",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18370,6 +18398,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "items_archived_by_import_check": {
+          "name": "items_archived_by_import_check",
+          "value": "\"items\".\"archived_by_import\" is null or \"items\".\"archived_at\" is not null"
+        },
         "items_hsn_check": {
           "name": "items_hsn_check",
           "value": "\"items\".\"hsn\" ~ '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'"
@@ -19849,22 +19881,6 @@
           "method": "btree",
           "with": {}
         },
-        "leave_balances_request_idx": {
-          "name": "leave_balances_request_idx",
-          "columns": [
-            {
-              "expression": "leave_request_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"leave_balances\".\"leave_request_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "leave_balances_employee_idx": {
           "name": "leave_balances_employee_idx",
           "columns": [
@@ -19985,15 +20001,15 @@
       "checkConstraints": {
         "leave_balances_kind_check": {
           "name": "leave_balances_kind_check",
-          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'return', 'adjust')"
+          "value": "\"leave_balances\".\"kind\" in ('grant', 'use', 'adjust')"
         },
         "leave_balances_days_check": {
           "name": "leave_balances_days_check",
-          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" not in ('grant', 'return') or \"leave_balances\".\"days\" > 0)\n          and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
+          "value": "\"leave_balances\".\"days\" <> 0 and abs(\"leave_balances\".\"days\") <= 366 and \"leave_balances\".\"days\" * 2 = trunc(\"leave_balances\".\"days\" * 2)\n          and (\"leave_balances\".\"kind\" <> 'grant' or \"leave_balances\".\"days\" > 0) and (\"leave_balances\".\"kind\" <> 'use' or \"leave_balances\".\"days\" < 0)"
         },
         "leave_balances_source_check": {
           "name": "leave_balances_source_check",
-          "value": "(\"leave_balances\".\"kind\" in ('use', 'return')) = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
+          "value": "(\"leave_balances\".\"kind\" = 'use') = (\"leave_balances\".\"leave_request_id\" is not null)\n          and (\"leave_balances\".\"kind\" = 'use' or \"leave_balances\".\"reason\" is not null)"
         },
         "leave_balances_reason_check": {
           "name": "leave_balances_reason_check",
@@ -20082,30 +20098,6 @@
         "decision_note": {
           "name": "decision_note",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "withdrawn_by": {
-          "name": "withdrawn_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "withdrawn_at": {
-          "name": "withdrawn_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "withdraw_reason": {
-          "name": "withdraw_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "approved_to_date": {
-          "name": "approved_to_date",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -20243,19 +20235,6 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "leave_requests_withdrawn_by_principals_id_fk": {
-          "name": "leave_requests_withdrawn_by_principals_id_fk",
-          "tableFrom": "leave_requests",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "withdrawn_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "leave_requests_updated_by_principals_id_fk": {
           "name": "leave_requests_updated_by_principals_id_fk",
           "tableFrom": "leave_requests",
@@ -20321,14 +20300,6 @@
         "leave_requests_decision_note_check": {
           "name": "leave_requests_decision_note_check",
           "value": "\"leave_requests\".\"decision_note\" is null or char_length(\"leave_requests\".\"decision_note\") <= 500"
-        },
-        "leave_requests_withdrawn_check": {
-          "name": "leave_requests_withdrawn_check",
-          "value": "(\"leave_requests\".\"withdrawn_by\" is null and \"leave_requests\".\"withdrawn_at\" is null and \"leave_requests\".\"withdraw_reason\" is null\n           and \"leave_requests\".\"approved_to_date\" is null)\n          or (\"leave_requests\".\"withdrawn_by\" is not null and \"leave_requests\".\"withdrawn_at\" is not null\n              and \"leave_requests\".\"withdraw_reason\" is not null and \"leave_requests\".\"approved_to_date\" is not null\n              and ((\"leave_requests\".\"state\" = 'cancelled' and \"leave_requests\".\"to_date\" <= \"leave_requests\".\"approved_to_date\")\n                   or (\"leave_requests\".\"state\" = 'approved' and \"leave_requests\".\"to_date\" < \"leave_requests\".\"approved_to_date\")))"
-        },
-        "leave_requests_withdraw_reason_check": {
-          "name": "leave_requests_withdraw_reason_check",
-          "value": "\"leave_requests\".\"withdraw_reason\" is null or char_length(btrim(\"leave_requests\".\"withdraw_reason\")) between 1 and 300"
         }
       },
       "isRLSEnabled": false
@@ -35297,6 +35268,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "serials_vendor_idx": {
+          "name": "serials_vendor_idx",
+          "columns": [
+            {
+              "expression": "vendor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"serials\".\"vendor_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -39008,12 +38995,6 @@
         "submitted_by": {
           "name": "submitted_by",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handed_in_on": {
-          "name": "handed_in_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
@@ -44455,6 +44436,12 @@
           "notNull": true,
           "default": true
         },
+        "archived_by_import": {
+          "name": "archived_by_import",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -44612,6 +44599,10 @@
         "vendors_kind_check": {
           "name": "vendors_kind_check",
           "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
+        },
+        "vendors_archived_by_import_check": {
+          "name": "vendors_archived_by_import_check",
+          "value": "\"vendors\".\"archived_by_import\" is null or not \"vendors\".\"is_active\""
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",

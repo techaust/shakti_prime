@@ -27,6 +27,7 @@ export {
 } from './home-day-fixture';
 export { removeHomeWork, seedHomeWork, type HomeWorkData } from './home-work-fixture';
 export { inLetters, testTag } from './tag';
+export { withoutIds } from './without-ids';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
 export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';
