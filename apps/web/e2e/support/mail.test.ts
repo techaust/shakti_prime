@@ -14,7 +14,12 @@ describe('the mail the journeys read from the server’s output', () => {
       log += `${line}\n`;
     });
     const send = (to: string, token: string) =>
-      mailer.send({ to, subject: 'Choose your password', text: `Open ${link(token)}\nThank you.` });
+      mailer.send({
+        to,
+        fromName: 'Shakti Prime',
+        subject: 'Choose your password',
+        text: `Open ${link(token)}\nThank you.`,
+      });
     await send('meena@shakti.test', 'first');
     await send('meena@shakti.test', 'second');
     await send('ravi@shakti.test', 'other');
