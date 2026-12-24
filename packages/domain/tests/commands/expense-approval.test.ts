@@ -1038,6 +1038,34 @@ describe('a month is paid as the page showed it, or not at all', () => {
     expect(await pay()).toEqual(first);
   });
 
+  it('gives the list to pay from to no other company, and not one figure of it', async () => {
+    const [month] = await freeMonths();
+    await settle(`${String(Number(month.slice(0, 4)) - 1).padStart(4, '0')}-12`);
+    await approvedOf('812.50', on(month, 5));
+    const page = await monthShown(accounts, month);
+    expect(page.shown).toMatchObject({ claimCount: 1, total: '812.50' });
+    const asked = (principal: Principal, companies: number[], input: unknown) =>
+      executeCommand(principal, { entityIds: companies }, exportExpensesToPay, input).then(
+        (given: unknown) => ({ given }),
+        (e: unknown) => ({ code: (e as DomainError).code, details: (e as DomainError).details }),
+      );
+    // The Accounts of another company ask in their own request, with this page's own figures.
+    expect(await asked(otherCompany, [OTHER], page)).toEqual({
+      code: 'forbidden',
+      details: { reason: 'config_company_scope' },
+    });
+    // And one of this company, for the other's.
+    expect(await asked(accounts.principal, [E], { ...page, entityId: OTHER })).toEqual({
+      code: 'forbidden',
+      details: { reason: 'config_company_scope' },
+    });
+    // The same page of the company's own Accounts does give the list.
+    expect(await asked(accounts.principal, [E], page)).toMatchObject({
+      given: { claimCount: 1, total: '812.50' },
+    });
+    await settle(month);
+  });
+
   it('lists what is to be paid only with finance.payment.write, once the month is over', async () => {
     const [month] = await freeMonths();
     const page = await monthShown(accounts, month);
@@ -1047,10 +1075,6 @@ describe('a month is paid as the page showed it, or not at all', () => {
         stage: 'guard',
       });
     }
-    expect(await failure(otherCompany, exportExpensesToPay, page)).toMatchObject({
-      code: 'forbidden',
-      reason: 'config_company_scope',
-    });
     const running = istCalendarDate(new Date()).slice(0, 7);
     expect(
       await failure(accounts.principal, exportExpensesToPay, { ...page, month: running }),
