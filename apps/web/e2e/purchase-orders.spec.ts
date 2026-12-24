@@ -4,7 +4,6 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
-  showCompany,
   signedInAs,
   snap,
   test,
@@ -37,7 +36,11 @@ function serials(): [string, string] {
 async function chooseVendor(page: Page, name: string): Promise<void> {
   const box = await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
   await box.fill(name);
-  await page.getByRole('option', { name }).click();
+  // Two vendors' names may start alike, so the option is the one whose name line is this one.
+  await page
+    .getByRole('option')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
   await expect(page.getByRole('button', { name: 'Change the vendor' })).toBeFocused();
 }
 
@@ -135,7 +138,9 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('is asked before the items of an order are lost, and keeps the keyboard’s place', async ({
     page,
   }) => {
-    await page.goto('/procurement/orders/new');
+    // Opened from the list, so that Back has a page of the app to go to.
+    await page.goto('/procurement');
+    await page.getByRole('link', { name: 'New purchase order' }).click();
     await chooseVendor(page, SNAPSHOT_VENDORS.cables);
     await addItem(page, 'Solar cable 4 sq mm');
     await addItem(page, PURCHASE_ORDER_JOURNEY.pump.name);
@@ -388,7 +393,14 @@ test.describe('as the Executive who narrows the top bar while writing an order',
     await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
     const companies = page.getByRole('group', { name: 'Which company buys?' });
     await companies.getByText('Shakti Motor Pumps', { exact: true }).click();
-    await showCompany(page, 'Shakti Supreme');
+    // What was chosen would go with the company, so the top bar asks first.
+    await page.getByRole('button', { name: /^Showing .*\. Choose a company$/ }).click();
+    await page.getByRole('menuitemradio', { name: 'Shakti Supreme' }).click();
+    const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await leave.getByRole('button', { name: 'Leave' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Showing Shakti Supreme. Choose a company' }),
+    ).toBeVisible({ timeout: 30_000 });
     await expect(companies).toHaveCount(0);
     await chooseVendor(page, SNAPSHOT_VENDORS.cables);
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });

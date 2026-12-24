@@ -594,7 +594,7 @@ test.describe('the menu of a role with areas, as an Executive', () => {
     await page.keyboard.press('Tab');
     await expect(menu.getByRole('link', { name: 'Vendors' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Procurement', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Purchase orders', level: 1 })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
       'aria-current',
       'page',
