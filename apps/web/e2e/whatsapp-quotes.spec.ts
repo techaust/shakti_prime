@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   showCompany,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -143,6 +144,7 @@ test.describe('as an Executive, a quote sent on WhatsApp', () => {
     const quoteNo = await numberOnPage(page, 'quote');
     await quotationReady(page);
 
+    await savedMessagesGone(page);
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(
