@@ -316,6 +316,23 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 
 ## Review
 
+### Data and rights, seat 11, lane 979
+
+24-12-2026, Opus 5.6 at high, on `b1055122a`, `main` at `63a819c69` and `fix/fu-erase-own` at `c022296fd`. Written as it is found; the verdict comes last. *Slice* is what this branch adds, *before* what was so without it.
+
+#### Findings
+| # | Severity | Where | What is wrong, and what it does | Fix |
+|---|---|---|---|---|
+| 1 | **High**, for the prep (confirmed by the texts) | `0475_fu_lead_asker_rls.sql`, `app.privacy_shared_records()` and `app.erase_privacy_subject()` | **Both are written on an old text of the erasure.** The report says that the erasure's later commits touch "its run file only". They do not any more: against the text taken in here, its migration now changes `erase_privacy_subject()` by +191 −50 lines and `privacy_shared_records()` by +60 −48, changes nine more functions and adds seven. Merged with the files as they stand, this slice's later migration (a) puts the old erasure back, without looking again once an order has closed, the claims and the counts, and (b) makes a second `privacy_shared_records(uuid[], uuid[])` beside the erasure's new one with three arguments, the last with a default: Postgres then refuses each call with two arguments as "not unique", so every copy fails | Make the two again from the erasure's latest text, by hand, with only this slice's lines (listed below), then run this slice's and the erasure's suites on the result |
+| 2 | **Medium**, a gap until the rest of point 6 is built (by the code; a run of it is waiting for the lock) | `app.whatsapp_customer_chat()` on `main` (0473), called by `app.whatsapp_queue_milestone()` and `app.visit_cancel_check()` | **One lead's messages go to two people.** The quote now goes to the lead's person. `main`'s function still orders by the chat it is given, then by the newest message, so a message sent with no chat named goes to whoever of the customer wrote last: the order, dispatch, visit or handover message of the son's lead can reach another person of the family | As the report says: the lead as one more argument, "a chat on a number of that lead's person" between the two order lines of both branches (`p_lock` or not), the old four-argument function dropped, its revoke repeated from `public, app_user, app_reader, readonly_reporter`, and both callers changed in one migration |
+
+#### Against `main` at `63a819c69`, by the texts
+- `main`'s 0472 and 0473 redefine none of the functions, checks, triggers, grants or policies that this branch's four migrations do. The numbers alone clash, and the erasure's branch has already moved its two to 0474 and 0475, so this slice's two go after those.
+- `app.ensure_account_entity()` (0016, its search path set again in 0024), `app.ingest_lead_write()` (0457) and `app.unmerge_customers()` (0451) differ from `main`'s latest by the brief's lines only.
+- `packages/domain/src/sales/quote-whatsapp.ts` conflicts: `main`'s join to the numbers the company uses now and this slice's order both stay.
+
+#### Still to run
+The probes of each way a lead is made, of the rights by role and pool, and of the erasure and the copy are written and wait for the machine's lock. Nothing of them is claimed here yet.
 ### Review, people (seat 4, lane 980)
 
 Under way: the production build is made, the database migrated and seeded, and the households made through the commands (four behind one number, a farmer and his son, a dealer's three staff, two people of one name, two brothers).
