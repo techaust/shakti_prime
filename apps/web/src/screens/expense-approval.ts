@@ -11,8 +11,9 @@ import type {
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import { csvText } from './csv';
+import { SEARCH_MIN_CHARS } from './contract-values';
 import { isOneOf } from './customers';
-import { withQuery } from './grown-list';
+import { searchParam, withQuery } from './grown-list';
 import { istDay } from './ist';
 import { monthOf, monthParts, previousMonth } from './stock-valuation';
 
@@ -40,6 +41,8 @@ const EXPENSES_PATH = '/finance/expenses';
 export interface ClaimsPlace {
   tab: ClaimTab;
   state?: ClaimStateFilter | undefined;
+  /** Part of the name of the person who sent the claim. */
+  q?: string | undefined;
   show?: string | undefined;
 }
 
@@ -55,6 +58,7 @@ export function claimsPlace(query: Readonly<Record<string, Param>>, usual: Claim
   return {
     tab: named(CLAIM_TABS, query.view) ?? usual,
     state: named(CLAIM_STATES, query.state),
+    q: searchParam(query.q, SEARCH_MIN_CHARS),
     show: typeof query.show === 'string' ? query.show : undefined,
   };
 }
@@ -68,6 +72,7 @@ const inAddress = (company: string | undefined, place: ClaimsPlace) => ({
   company,
   view: place.state === undefined ? place.tab : undefined,
   state: place.state,
+  q: place.q,
   show: place.show,
 });
 
@@ -121,9 +126,9 @@ export interface ReimbursementCsvLabels {
   category: (key: ExpenseCategory) => string;
 }
 
-/** A run's file: a heading row, then a row per claim, each once, in the server's order. */
+/** A month's file, paid or still to be: a heading row, then a row per claim, each once, in the server's order. */
 export function reimbursementCsv(
-  file: ExpenseReimbursementExportDto,
+  file: Pick<ExpenseReimbursementExportDto, 'rows'>,
   label: ReimbursementCsvLabels,
 ): string {
   return csvText([

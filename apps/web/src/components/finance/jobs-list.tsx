@@ -31,7 +31,7 @@ export async function MaterialAgainstBudget({
     );
   }
   return (
-    <div className="min-w-44">
+    <div className="@md:min-w-44">
       <LimitBar
         label={formatRupees(costs.material)}
         text={t('ofBudget', { budget: formatRupees(budget) })}

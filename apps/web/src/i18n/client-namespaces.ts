@@ -91,7 +91,16 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  '/hr': ['common', 'hr', 'incentives', 'leaveToDecide', 'pictureViewer', 'teamAttendance'],
+  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  '/hr': [
+    'common',
+    'hr',
+    'incentives',
+    'leaveToDecide',
+    'moneyChanged',
+    'pictureViewer',
+    'teamAttendance',
+  ],
   // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
   // (`finance.expenses`, the one part of the group its layout keeps).
   '/my-work': [
@@ -100,6 +109,7 @@ export const CLIENT_SCOPES = {
     'files',
     'finance',
     'formPage',
+    'moneyChanged',
     'myWork',
     'pictureViewer',
     'unsaved',
@@ -150,6 +160,7 @@ export const CLIENT_SCOPES = {
     'common',
     'finance',
     'formPage',
+    'moneyChanged',
     'pictureViewer',
     'stockValuation',
     'unsaved',
@@ -224,7 +235,7 @@ export const CLIENT_SCOPES = {
   ],
   '/targets': ['common', 'targets'],
   // TC2 Tally checks.
-  '/tally-checks': ['common', 'tallyChecks'],
+  '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

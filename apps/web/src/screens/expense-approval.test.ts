@@ -68,14 +68,6 @@ describe('FN5 expense approval helpers', () => {
   it('writes a run’s file with a heading and one row per claim', () => {
     const csv = reimbursementCsv(
       {
-        reimbursement: {
-          id: CLAIM,
-          entityId: 1,
-          monthEnd: '2026-10-31',
-          claimCount: 1,
-          total: '1430.00',
-          createdAt: '2026-11-02T05:00:00.000Z',
-        },
         rows: [
           {
             claimId: CLAIM,

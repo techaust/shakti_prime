@@ -49,6 +49,7 @@ import {
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
 import { periodBounds } from '../../src/sales/targets';
+import { shownMatch } from '../shown-match';
 
 // HR3 the incentive engine on real Postgres (docs/03-roadmap-appendix/phase5.md §8.3, §13): a
 // month's close from R1's own figures, flat and stepped, once; an accrual released only by its
@@ -260,6 +261,7 @@ async function link(voucherId: string, o: OrderMade): Promise<void> {
     voucherId,
     refType: 'sales_order',
     refId: o.id,
+    shown: await shownMatch(voucherId, o.id),
   });
 }
 

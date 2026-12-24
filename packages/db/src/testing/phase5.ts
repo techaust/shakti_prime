@@ -1658,6 +1658,10 @@ export const PHASE5_EXPORTS: Readonly<Record<string, { slice: Phase5Slice; holds
     slice: 'FN5',
     holds: allOf(grant('reports.export', 'team'), grant('finance.payment.write', 'entity')),
   },
+  'finance.expense.to_pay.export': {
+    slice: 'FN5',
+    holds: allOf(grant('reports.export', 'team'), grant('finance.payment.write', 'entity')),
+  },
   'hr.salary_sheet.download': { slice: 'HR4', holds: HR_EXPORT },
 };
 
@@ -1766,12 +1770,12 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC3',
     fields: words('entityId heldChecks matched months monthsToRecord oldest toMatch'),
   },
-  TallyLastReadDto: { slice: 'TC3', fields: words('entityId lastReadAt') },
+  TallyLastReadDto: { slice: 'TC3', fields: words('book entityId lastReadAt') },
   ReconQueuePageDto: {
     slice: 'TC3',
     fields: words(`amount buyerOrderNo candidates customerName entityId items method nextCursor
       number orderId orderState owed partyGstin partyName refId refType restricted soNo state
-      tallyCompany type voucherDate voucherId voucherNo`),
+      tallyCompany type version voucherDate voucherId voucherNo`),
     // A purchase voucher (its row marked restricted) is a supplier's rate: only its readers see it.
     restricted: { rate: { keys: ['amount'], rows: (r) => r.type === 'purchase' } },
   },
@@ -1793,7 +1797,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC3',
     fields: words(`amount buyerOrderNo candidates customerName difference dueNow entityId label
       method near number orderId orderState owed partyGstin partyName payment refId refType
-      restricted soNo state tallyCompany type village voucher voucherDate voucherId voucherNo`),
+      restricted soNo state tallyCompany type version village voucher voucherDate voucherId
+      voucherNo`),
     restricted: { rate: { keys: ['amount'], rows: (r) => r.type === 'purchase' } },
   },
   OrderPaymentsDto: {
@@ -1838,7 +1843,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   CustomerReachDto: {
     slice: 'FN3',
-    fields: words('accountId contactName e164 phone threadId'),
+    fields: words('accountId contactName e164 noCall phone threadId'),
   },
   StockValuationCheckPageDto: {
     slice: 'FN4',
@@ -1878,12 +1883,18 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   ExpenseReimbursementExportDto: {
     slice: 'FN5',
-    fields: words(`approvedOn categories claimCount claimId company createdAt entityId id monthEnd
-      person reimbursement rows submittedOn total`),
+    fields: words(`approvedOn categories claimCount claimId company createdAt entityId fingerprint
+      id monthEnd person reimbursement rows submittedOn total`),
+  },
+  ExpensesToPayExportDto: {
+    slice: 'FN5',
+    fields: words(`approvedOn categories claimCount claimId company entityId fingerprint month
+      monthEnd person rows submittedOn total`),
   },
   ExpenseReimbursementPreviewDto: {
     slice: 'FN5',
-    fields: words('approvedAt claimCount claims entityId id month monthEnd open paid person total'),
+    fields: words(`approvedAt claimCount claims entityId fingerprint id month monthEnd open paid
+      person total`),
   },
   JobCostPageDto: {
     slice: 'FN6',
@@ -1911,10 +1922,15 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   JobCostSummaryDto: {
     slice: 'FN6',
-    fields: words(`budget budgetIncompleteJobs by costs entityId entityIds expense from groups jobs
+    fields:
+      words(`budget budgetedMaterial budgetIncompleteJobs by costs entityId entityIds expense from groups jobs
       key labour margin marginShareBp material name noRevenueJobs other revenue to total totalCost
       variance warranty`),
-    restricted: { cost: { keys: [...JOB_COST_FIGURES.filter((k) => k !== 'rollup'), 'total'] } },
+    restricted: {
+      cost: {
+        keys: [...JOB_COST_FIGURES.filter((k) => k !== 'rollup'), 'budgetedMaterial', 'total'],
+      },
+    },
   },
   EmployeePageDto: {
     slice: 'HR1',

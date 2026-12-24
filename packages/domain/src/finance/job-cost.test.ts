@@ -8,6 +8,7 @@ import {
   rollupJobCosts,
   voucherTaxableValue,
   type GroupedJob,
+  type JobBudgetAmount,
   type JobCostInput,
 } from './job-cost';
 
@@ -199,13 +200,65 @@ describe('rollupJobCosts', () => {
       const revenue = members.reduce((s, m) => s + m.revenue, 0n);
       expect(g.totalCost).toBe(total);
       expect(g.revenue).toBe(revenue);
-      expect(g.margin).toBe(revenue - total);
-      expect(g.budget).toBe(members.reduce((s, m) => s + (m.budget ?? 0n), 0n));
-      expect(g.variance).toBe(members.reduce((s, m) => s + (m.variance ?? 0n), 0n));
+      const billed = members.filter((m) => m.revenue !== 0n);
+      const margin = revenue - billed.reduce((s, m) => s + m.totalCost, 0n);
+      expect(g.margin).toBe(margin);
+      const full = members.filter((m) => !m.budgetIncomplete);
+      const budget = full.reduce((s, m) => s + (m.budget ?? 0n), 0n);
+      const material = full.reduce((s, m) => s + m.costs.material, 0n);
+      expect([g.budget, g.budgetedMaterial, g.variance]).toEqual([
+        budget,
+        material,
+        material - budget,
+      ]);
       expect(g.noRevenueJobs).toBe(members.filter((m) => m.noRevenue).length);
       expect(g.budgetIncompleteJobs).toBe(members.filter((m) => m.budgetIncomplete).length);
-      expect(g.marginShareBp).toBe(marginShareBp(revenue - total, revenue));
+      expect(g.marginShareBp).toBe(marginShareBp(margin, revenue));
     }
+  });
+
+  it('sets only jobs with a full budget against their budget', () => {
+    const material = (amount: bigint, budget: JobBudgetAmount | null) => ({
+      rollup: rollupJobCost({ entries: [{ type: 'material', amount }], budget, revenue: [] }),
+      groups: ['all'],
+    });
+    // One job over by 200, one under by 50; one with 100 for some of its items and 5,000,000 of
+    // material, and one with no budget at all.
+    const [all] = rollupJobCosts([
+      material(1_200n, { amount: 1_000n, uncostedItems: 0 }),
+      material(450n, { amount: 500n, uncostedItems: 0 }),
+      material(5_000_000n, { amount: 100n, uncostedItems: 2 }),
+      material(9_000n, null),
+    ]);
+    expect(all).toMatchObject({
+      jobs: 4,
+      budget: 1_500n,
+      budgetedMaterial: 1_650n,
+      variance: 150n,
+      budgetIncompleteJobs: 2,
+      totalCost: 5_010_650n,
+    });
+  });
+
+  it('takes the margin from the jobs the revenue came from', () => {
+    const job = (cost: bigint, revenue: bigint[]) => ({
+      rollup: rollupJobCost({ entries: [{ type: 'labour', amount: cost }], budget: null, revenue }),
+      groups: ['all'],
+    });
+    const [all] = rollupJobCosts([
+      job(6_000n, [10_000n]),
+      job(90_000n, []),
+      // Billed and then credited in full: it brought in nothing.
+      job(500n, [2_000n, -2_000n]),
+    ]);
+    expect(all).toMatchObject({
+      jobs: 3,
+      noRevenueJobs: 2,
+      revenue: 10_000n,
+      totalCost: 96_500n,
+      margin: 4_000n,
+      marginShareBp: 4_000,
+    });
   });
 
   it('counts a job in full under each engineer who visited it, so their rows exceed the company', () => {

@@ -36,6 +36,12 @@ export function firstDayAfter(month: string): string {
   return mon === 12 ? `${String(year + 1)}-01-01` : `${monthOf(year, mon + 1)}-01`;
 }
 
+/** The last day of a month: `2026-02-28` for `2026-02`. */
+export function lastDayOf(month: string): string {
+  const { year, month: mon } = monthParts(month);
+  return new Date(Date.UTC(year, mon, 0)).toISOString().slice(0, 10);
+}
+
 /** Whether `month` has ended by `current` (the month it is now in India). */
 export function monthIsOver(month: string, current: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month < current;

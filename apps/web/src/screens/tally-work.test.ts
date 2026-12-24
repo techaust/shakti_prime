@@ -19,8 +19,8 @@ describe('the addresses of Tally work', () => {
 
   it('names the company only when one is chosen, and leaves out what is usual', () => {
     expect(recordsHref(undefined)).toBe('/finance/reconciliation');
-    expect(recordsHref('2', 'matched', '3')).toBe(
-      '/finance/reconciliation?company=2&view=matched&show=3',
+    expect(recordsHref('2', 'matched', { q: 'rct 4', show: '3' })).toBe(
+      '/finance/reconciliation?company=2&view=matched&q=rct+4&show=3',
     );
     expect(findOrderHref('2', 'v1')).toBe('/finance/reconciliation/v1?company=2');
     expect(dailyChecksHref(undefined)).toBe('/tally-checks');

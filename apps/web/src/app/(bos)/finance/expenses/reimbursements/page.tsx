@@ -9,8 +9,12 @@ import {
   listExpenseReimbursements,
   previewExpenseReimbursement,
 } from '../../../../../actions/expense-approval';
-import { Day } from '../../../../../components/finance/day';
-import { DownloadPayments, PayMonth } from '../../../../../components/finance/month-payments';
+import { Day, dayValues } from '../../../../../components/finance/day';
+import {
+  DownloadPayments,
+  DownloadToPay,
+  PayMonth,
+} from '../../../../../components/finance/month-payments';
 import { MonthsPaid } from '../../../../../components/finance/months-paid';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { ListFilters } from '../../../../../components/shell/list-filters';
@@ -43,7 +47,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Pay a month (docs/03-roadmap-appendix/phase5.md §8.1, PRD FIN-07): the last month that is over,
- * or the one `?month=` (`YYYY-MM`) names, with who is paid what; what is approved in the month
+ * or the one `?month=` (`YYYY-MM`) names, with who is paid what and the list of it to pay from; what is approved in the month
  * still running; and the months paid, each with its file.
  */
 export default async function PayMonthPage({
@@ -88,12 +92,22 @@ export default async function PayMonthPage({
               shown: formatCount(due.claimCount),
               total: formatRupees(due.total),
             })
-          : `${company.name}.`
+          : run === undefined
+            ? `${company.name}.`
+            : t.rich('paidAbout', {
+                company: company.name,
+                count: run.claimCount,
+                shown: formatCount(run.claimCount),
+                total: formatRupees(run.total),
+                ...dayValues(run.createdAt),
+              })
       }
       secondary={
-        run === undefined ? null : (
+        run !== undefined ? (
           <DownloadPayments run={run} month={monthName(month)} fileMonth={month} />
-        )
+        ) : toPay && screen.can('reports.export', 'team') ? (
+          <DownloadToPay preview={due} />
+        ) : null
       }
       primary={toPay ? <PayMonth preview={due} month={monthName(month)} /> : null}
     >
@@ -138,7 +152,11 @@ export default async function PayMonthPage({
               total: formatRupees(soFar.data.total),
               above: toPay ? 'yes' : 'no',
             })}{' '}
-            {t('soFar.from', { day: formatDate(firstDayAfter(running)) })}
+            {t.rich('soFar.from', {
+              // A date stays on one line.
+              day: formatDate(firstDayAfter(running)),
+              nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+            })}
           </p>
         </Section>
       ) : null}

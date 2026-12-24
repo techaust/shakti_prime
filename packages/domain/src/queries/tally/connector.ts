@@ -322,6 +322,64 @@ const heldPaymentsQuery = (snapshotId: string) => sql`
    where s.id = ${snapshotId}::uuid and s.state = 'held'
      and not exists (select 1 from payments u where u.reverses_id = p.id)`;
 
+/** What confirming a held check would do now, as the person confirming it is told. */
+export interface HeldEffect {
+  /** The records it would mark removed; a purchase this viewer cannot read still counts. */
+  recordsMarked: number;
+  /** The receipts and credit notes among them that pay an order. */
+  paymentsUndone: number;
+}
+
+/**
+ * `HeldEffect` of a held snapshot, with how many of its records this viewer can see; undefined when
+ * it is not held in one of the request's companies. The page and the command that confirms it both
+ * ask here, so what the question says and what the command compares are one count.
+ */
+export async function readHeldEffect(
+  ctx: Pick<Ctx, 'tx' | 'entityIds'>,
+  snapshotId: string,
+): Promise<(HeldEffect & { total: number }) | undefined> {
+  const [snapshot] = (await ctx.tx.execute(sql`
+    select cardinality(held_guids) as held from tally_snapshots
+     where id = ${snapshotId}::uuid and state = 'held'
+       and entity_id = any (${`{${ctx.entityIds.join(',')}}`}::smallint[])`)) as unknown as {
+    held: number;
+  }[];
+  if (snapshot === undefined) return undefined;
+  const [counted] = (await ctx.tx.execute(sql`
+    select count(*)::int as total, count(*) filter (where held.spared)::int as spared
+      from (${heldVouchers(snapshotId)}) held`)) as unknown as {
+    total: number;
+    spared: number;
+  }[];
+  const [undone] = (await ctx.tx.execute(heldPaymentsQuery(snapshotId))) as unknown as {
+    payments: number;
+  }[];
+  return {
+    total: counted?.total ?? 0,
+    recordsMarked: snapshot.held - (counted?.spared ?? 0),
+    paymentsUndone: undone?.payments ?? 0,
+  };
+}
+
+/**
+ * How many receipts and credit notes pay an order among those a confirmation has just marked
+ * removed, before the platform undoes them: their rows are locked by then, so no match can be made
+ * or undone beside it.
+ */
+export async function readPaymentsOfMarked(ctx: Pick<Ctx, 'tx'>, snapshotId: string) {
+  const [marked] = (await ctx.tx.execute(sql`
+    select count(distinct p.tally_voucher_id)::int as payments
+      from tally_voucher_tombstones b
+      join tally_vouchers v on v.guid = b.voucher_guid and v.entity_id = b.entity_id
+      join payments p on p.tally_voucher_id = v.id and p.reverses_id is null
+     where b.snapshot_id = ${snapshotId}::uuid
+       and not exists (select 1 from payments u where u.reverses_id = p.id)`)) as unknown as {
+    payments: number;
+  }[];
+  return marked?.payments ?? 0;
+}
+
 /**
  * Tally checks: one page of the records a held snapshot of the request's companies would mark
  * removed, newest first, with their number, date, party and type, the order marking each changes
@@ -340,26 +398,12 @@ export async function listHeldTallyVouchers(
 ): Promise<HeldTallyVoucherPageDto> {
   const input = parseQueryInput(HeldTallyVouchersQuery, raw, 'listHeldTallyVouchers');
   const after = input.cursor === undefined ? undefined : decodeCursor(HeldCursorBody, input.cursor);
-  const [snapshot] = (await ctx.tx.execute(sql`
-    select cardinality(held_guids) as held from tally_snapshots
-     where id = ${input.snapshotId}::uuid and state = 'held'
-       and entity_id = any (${`{${ctx.entityIds.join(',')}}`}::smallint[])`)) as unknown as {
-    held: number;
-  }[];
-  if (snapshot === undefined) {
+  const effect = await readHeldEffect(ctx, input.snapshotId);
+  if (effect === undefined) {
     throw new DomainError('not_found', 'no such held snapshot', {
       reason: 'tally_snapshot_missing',
     });
   }
-  const [counted] = (await ctx.tx.execute(sql`
-    select count(*)::int as total, count(*) filter (where held.spared)::int as spared
-      from (${heldVouchers(input.snapshotId)}) held`)) as unknown as {
-    total: number;
-    spared: number;
-  }[];
-  const [undone] = (await ctx.tx.execute(heldPaymentsQuery(input.snapshotId))) as unknown as {
-    payments: number;
-  }[];
   const rows = (await ctx.tx.execute(sql`
     with page as (
       select * from (${heldVouchers(input.snapshotId)}) held
@@ -388,9 +432,7 @@ export async function listHeldTallyVouchers(
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return HeldTallyVoucherPageDto.parse({
-    total: counted?.total ?? 0,
-    recordsMarked: snapshot.held - (counted?.spared ?? 0),
-    paymentsUndone: undone?.payments ?? 0,
+    ...effect,
     items: page.map((r) =>
       HeldTallyVoucherDto.parse({
         guid: r.guid,

@@ -403,9 +403,14 @@ describe('the Executive home’s margins', () => {
           readJobCostSummary(ctx, { entityId: E, ...period, by: 'segment' }),
         );
         expect(home, `${role} ${String(reader)}`).toEqual(summary);
-        // The project margins are the summary's total: budget, material used and variance.
-        // J2's budget lacks an item's cost; J3 and J4 have none.
-        expect(home.total).toMatchObject({ jobs: 5, budget: '14000.00', budgetIncompleteJobs: 3 });
+        // The project margins are the summary's total: the budget, the material and the variance
+        // of J1 and J5 alone. J2's budget lacks an item's cost; J3 and J4 have none.
+        expect(home.total).toMatchObject({
+          jobs: 5,
+          budget: '9000.00',
+          budgetedMaterial: '10500.00',
+          budgetIncompleteJobs: 3,
+        });
         expect(home.total.costs.material).toBe('14500.00');
         expect(home.total.variance).toBe(summary.total.variance);
       }

@@ -99,6 +99,19 @@ describe('action results (review 3)', () => {
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
   });
 
+  it('carry what changed on a money page, only as the contract words it', () => {
+    const refused = (changed: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
+      );
+    const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
+    expect(refused(changed)).toEqual({ ok: false, error: 'expense_month_changed', changed });
+    for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
+      expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
+    }
+  });
+
   it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [

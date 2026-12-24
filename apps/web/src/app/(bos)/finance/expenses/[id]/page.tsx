@@ -102,7 +102,11 @@ export default async function ExpenseClaimPage({
         company: company.name,
         ...dayValues(claim.submittedAt),
       })}
-      secondary={claim.can.reject ? <TurnDownClaim claim={claim} /> : null}
+      secondary={
+        claim.can.reject && (claim.state === 'submitted' || claim.state === 'manager_approved') ? (
+          <TurnDownClaim claim={claim} step={claim.state} />
+        ) : null
+      }
       primary={step === undefined ? null : <ApproveClaim claim={claim} step={step} />}
     >
       <ClaimBand claim={claim} />

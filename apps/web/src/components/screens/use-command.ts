@@ -1,6 +1,11 @@
 'use client';
 
-import type { AsReadChange, CorrectedDayTimes, ScheduleConflictDto } from '@shakti/contracts';
+import type {
+  AsReadChange,
+  CorrectedDayTimes,
+  MoneyChangeDto,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
@@ -21,6 +26,8 @@ export interface CommandFailure {
   dayTimes?: CorrectedDayTimes | undefined;
   /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
   asRead?: AsReadChange | undefined;
+  /** What changed since the page was read, when the act was refused for that. */
+  changed?: MoneyChangeDto | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -150,6 +157,7 @@ export function useCommand<T, I = unknown>(
           conflicts: result.conflicts,
           dayTimes: result.dayTimes,
           asRead: result.asRead,
+          changed: result.changed,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

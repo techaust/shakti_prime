@@ -102,10 +102,19 @@ export interface JobCostGroup {
   readonly jobs: number;
   readonly costs: JobCostAmounts;
   readonly totalCost: bigint;
-  /** The budgets of the group's jobs that have one, and their material's variance from it. */
+  /**
+   * The budgets of the group's jobs that have a full one, the material of those same jobs, and how
+   * it stands to them. A job without a full budget is in none of the three, as it is never over
+   * (`overBudget()`): its material would count as over a budget that left items out.
+   */
   readonly budget: bigint;
+  readonly budgetedMaterial: bigint;
   readonly variance: bigint;
   readonly revenue: bigint;
+  /**
+   * The revenue less the costs of the jobs it came from. The costs of a job not billed yet are in
+   * `totalCost` and not in here, where they would make a loss of what was billed.
+   */
   readonly margin: bigint;
   readonly marginShareBp: number | null;
   /** How many of the group's jobs have no revenue yet, and how many an incomplete budget. */
@@ -126,8 +135,10 @@ interface MutableGroup {
   jobs: number;
   costs: Record<JobCostType, bigint>;
   budget: bigint;
-  variance: bigint;
+  budgetedMaterial: bigint;
   revenue: bigint;
+  /** What the jobs with revenue cost. */
+  billedCost: bigint;
   noRevenueJobs: number;
   budgetIncompleteJobs: number;
 }
@@ -143,8 +154,9 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
           jobs: 0,
           costs: zeroCosts(),
           budget: 0n,
-          variance: 0n,
+          budgetedMaterial: 0n,
           revenue: 0n,
+          billedCost: 0n,
           noRevenueJobs: 0,
           budgetIncompleteJobs: 0,
         };
@@ -153,23 +165,28 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
       const r = job.rollup;
       g.jobs += 1;
       for (const t of JOB_COST_TYPES) g.costs[t] += r.costs[t];
-      g.budget += r.budget ?? 0n;
-      g.variance += r.variance ?? 0n;
+      if (!r.budgetIncomplete && r.budget !== null) {
+        g.budget += r.budget;
+        g.budgetedMaterial += r.costs.material;
+      }
       g.revenue += r.revenue;
+      // Credit notes past a job's sales take from the revenue, so that job's costs count too.
+      if (r.revenue !== 0n) g.billedCost += r.totalCost;
       if (r.noRevenue) g.noRevenueJobs += 1;
       if (r.budgetIncomplete) g.budgetIncompleteJobs += 1;
     }
   }
   return [...groups].map(([key, g]) => {
     const totalCost = JOB_COST_TYPES.reduce((sum, t) => sum + g.costs[t], 0n);
-    const margin = g.revenue - totalCost;
+    const margin = g.revenue - g.billedCost;
     return {
       key,
       jobs: g.jobs,
       costs: g.costs,
       totalCost,
       budget: g.budget,
-      variance: g.variance,
+      budgetedMaterial: g.budgetedMaterial,
+      variance: g.budgetedMaterial - g.budget,
       revenue: g.revenue,
       margin,
       marginShareBp: marginShareBp(margin, g.revenue),

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MoneySchema, SignedMoneySchema } from '../catalogue/enums';
 import { SegmentSchema } from '../crm/enums';
 import { SalesOrderStateSchema } from '../dto/sales-order';
+import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
 import { JobCostTypeSchema } from './expense-approval';
@@ -60,6 +61,8 @@ export const ListJobCostsInput = z
     segment: JobCostSegmentFilterSchema.optional(),
     engineerId: JobCostEngineerFilterSchema.optional(),
     state: SalesOrderStateSchema.optional(),
+    /** Part of the order's number, or of the customer's name as the caller reads customers. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(JOB_COST_PAGE_SIZE).default(JOB_COST_PAGE_SIZE),
   })
@@ -274,9 +277,12 @@ export const JobCostGroupDto = z
     jobs: z.number().int().min(0),
     costs: JobCostAmountsDto,
     totalCost: SignedMoneySchema,
+    /** Of the jobs with a full budget alone, as are the two beside it. */
     budget: MoneySchema,
+    budgetedMaterial: SignedMoneySchema,
     variance: SignedMoneySchema,
     revenue: SignedMoneySchema,
+    /** The revenue less the costs of the jobs it came from; `totalCost` counts every job's. */
     margin: SignedMoneySchema,
     marginShareBp: z.number().int().nullable(),
     noRevenueJobs: z.number().int().min(0),

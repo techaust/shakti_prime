@@ -23,6 +23,7 @@ const actions = vi.hoisted(() => ({
   rejectExpenseClaim: vi.fn(),
   reimburseExpenses: vi.fn(),
   exportExpenseReimbursement: vi.fn(),
+  exportExpensesToPay: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -143,6 +144,22 @@ describe('Expense claims', () => {
     );
   });
 
+  it('finds claims by a name, with counts of what is found, and says when none is', async () => {
+    const page = await claims({ q: 'vikram', state: 'rejected' });
+    expect(actions.listExpenseClaims).toHaveBeenLastCalledWith(
+      expect.objectContaining({ view: 'rejected', q: 'vikram' }),
+    );
+    expect(actions.countExpenseClaims).toHaveBeenLastCalledWith({ entityId: 1, q: 'vikram' });
+    expect(page).toContain('Name of a person');
+    // The tabs keep the search, and so does the way into a claim.
+    expect(page).toContain('/finance/expenses?view=others&q=vikram');
+    expect(page).toContain(`/finance/expenses/${id}?state=rejected&q=vikram`);
+    actions.listExpenseClaims.mockReturnValue(ok({ items: [], nextCursor: null }));
+    const none = await claims({ q: 'zzz' });
+    expect(none).toContain('No claim found for “zzz”');
+    expect(none).toContain('Clear the search');
+  });
+
   it('keeps the page when the list or the counts did not load', async () => {
     actions.listExpenseClaims.mockResolvedValue({ ok: false, error: 'internal' });
     actions.countExpenseClaims.mockResolvedValue({ ok: false, error: 'internal' });
@@ -251,6 +268,7 @@ describe('Pay a month', () => {
       paid: false,
       claimCount: 0,
       total: '0.00',
+      fingerprint: 'abcdefghijkl',
       claims: [],
       ...change,
     });
@@ -293,10 +311,13 @@ describe('Pay a month', () => {
     expect(page).toContain(
       '5 approved claims, ₹8,160.00, counting those above that are not paid yet.',
     );
-    expect(page).toContain('The month can be paid from 01-01-2027.');
+    expect(page.replaceAll(/<[^>]*>/g, '')).toContain('The month can be paid from 01-01-2027.');
     expect(page).toContain('No month has been paid yet.');
-    // No file before the month is paid.
+    // The list to pay from is for whoever may take files.
     expect(page).not.toContain('Download');
+    as(APPROVES, PAYS, { key: 'reports.export', scope: 'team' });
+    months(TO_PAY, {});
+    expect(await pay()).toContain('Download the list');
   });
 
   it('has nothing to press for a month with nothing to pay, and the file of a paid one', async () => {
@@ -322,6 +343,9 @@ describe('Pay a month', () => {
     );
     const paid = await pay();
     expect(paid).toContain('This month is paid');
+    expect(paid).toMatch(
+      /Shakti Supreme\. 6 claims, ₹11,240\.00 in all, paid on <time[^>]*>02-12-2026<\/time>\./,
+    );
     expect(paid).toContain('Download the list');
     expect(paid).not.toContain('Pay ₹');
   });

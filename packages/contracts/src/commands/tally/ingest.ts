@@ -98,11 +98,21 @@ export const TallySnapshotRecordDto = z
   .strict();
 export type TallySnapshotRecordDto = z.infer<typeof TallySnapshotRecordDto>;
 
-/** `tally.snapshot.confirm`: Accounts confirms a held snapshot of a company it works for. */
+/**
+ * `tally.snapshot.confirm`: Accounts confirms a held snapshot of a company it works for. When it
+ * would no longer mark as many records, or undo as many payments, as the person was told, nothing
+ * is marked (`tally_snapshot_changed`).
+ */
 export const TallySnapshotConfirmInput = z
   .object({
     entityId: EntityIdSchema,
     snapshotId: IdSchema,
+    shown: z
+      .object({
+        recordsMarked: z.number().int().nonnegative(),
+        paymentsUndone: z.number().int().nonnegative(),
+      })
+      .strict(),
   })
   .strict();
 export type TallySnapshotConfirmInput = z.input<typeof TallySnapshotConfirmInput>;

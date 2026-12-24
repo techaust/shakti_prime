@@ -4,7 +4,7 @@ import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { formatRupees } from '../../screens/format';
 import { OrderName } from './order-name';
-import { recordWords } from './tally-record';
+import { isTooMuch, recordWords } from './tally-record';
 import { MatchRecord } from './tally-record-questions';
 
 /** An order a record may be matched to, from any of the three ways it was found. */
@@ -125,18 +125,29 @@ export async function OrdersToChoose({
       ]}
       actions={{
         label: t('match.open'),
-        cell: (o) => (
-          <MatchRecord
-            input={{
-              entityId: voucher.entityId,
-              voucherId: voucher.voucherId,
-              refType: o.refType,
-              refId: o.refId,
-            }}
-            to={back}
-            {...words.match(voucher, { soNo: o.order.soNo, customerName: o.customerName })}
-          />
-        ),
+        // One that owes less than the record says so in the button's place: the match is refused.
+        cell: (o) =>
+          voucher.version === null || isTooMuch(voucher, o.owed) ? (
+            <span className="text-text-muted text-body-dense">
+              {words.follows(voucher, o.owed)}
+            </span>
+          ) : (
+            <MatchRecord
+              input={{
+                entityId: voucher.entityId,
+                voucherId: voucher.voucherId,
+                refType: o.refType,
+                refId: o.refId,
+                shown: { version: voucher.version, amount: voucher.amount, owed: o.owed },
+              }}
+              to={back}
+              {...words.match(voucher, {
+                soNo: o.order.soNo,
+                customerName: o.customerName,
+                owed: o.owed,
+              })}
+            />
+          ),
       }}
     />
   );

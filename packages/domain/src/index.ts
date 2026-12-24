@@ -1491,6 +1491,7 @@ export {
 } from './commands/finance/expense-approval';
 export {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
