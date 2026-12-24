@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 18, Opus 5.6 at high, 24-12-2026 |
-| State | the early check is built and waits for the lead |
-| Next step | the lead reads the early check, then gives the lane for the screens |
+| State | the screens are built; the journeys are being mended; paused at the seat's word, 24-12-2026 08:35 UTC |
+| Next step | the builder goes on: the 15 journeys below, then phone and dark, the last checks and the report |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -275,5 +275,18 @@ The repeat's failure is `fail-closed.test.ts`, which counts the agent principals
 ### 24-12-2026, the lead's answers to the early check
 
 Approved: the six decisions stand, the last login of a message and the files waiting come when a read of them exists (a follow-up, not here). The screens follow, on `feat/vs-shell` as it stands on the line (its run file, lane 834).
+
+### 24-12-2026, seat 18, lane 862 (cloud worktree): paused, not done
+**Where it stands.** Every screen of the brief is built on `feat/vs-shell` as of `db8f2abb4` and pushed. The build of 08:20 UTC passes with every page within its limit in `js-budget.json` (which changed, so the pull request needs `checks-ok`). Two commits since then are neither built nor type-checked: the call notes' record and Print's sign, and `activity-names.ts` moved to `apps/web/src/observability`, which answers that build's one lint error.
+
+**The journeys, first run** (one project, `desktop-light`, no second try, 16 specs of this area, 08:22 to 08:28 UTC): **93 pass, 15 fail, 4 did not run.** What the failures show, none mended yet:
+| Failing | What the page shows |
+|---|---|
+| `agent-traces`, `concierge`, `copilot`, `phase6-reports` (2), `shadow-pack` (2) | the step looks for a Company box, which is not on the page once one company is chosen at the top; to settle: how the step reads the company |
+| `agents`, `assistants`, `autonomy`, `everything-working`, `tally-read-again` | the step looks for a dialog; the question is an alert dialog (read on the page for the first two, likely for the other three) |
+| `tally` | several computers with one trouble share one band now, so the computer's own sentence is not there |
+| `admin`, `triage` | not settled: Kavita Rawat is not on the first page of Team members, and a second new lead stands in the list; the suites ran on this database first, so its age is the likely cause |
+
+**Left:** these journeys; the same in `desktop-dark` and `phone`; `shell` and `leave-guard`; `lead-sources`, `uat`, `inventory-home`, `margins`, `reports`, `webhooks` and `ocr-trace`, not run yet; the pages with no signal and with nothing on them; the guards of the new tests taken out and seen to fail; later pushes of `feat/vs-shell`; the four security files that failed or changed since the suite's run; the whole typecheck, lint, format, copy, unit tests, build and limits; the report with the scores.
 
 ## Review
