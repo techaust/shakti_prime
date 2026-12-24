@@ -14,6 +14,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  createTestUser,
   createTestVoicePrincipal,
   type EntityMatrixFixture,
   entityMatrixFixture,
@@ -87,7 +88,7 @@ interface Rows {
 let owner: string;
 let stranger: string;
 let vendor: string;
-/** One of the staff in each company, managed by OWNER. */
+/** One of the staff in each company, whom nobody manages. */
 const staff = new Map<number, string>();
 const teams = new Map<number, string>();
 const rows = new Map<number, Rows>();
@@ -172,14 +173,12 @@ beforeAll(async () => {
       purchaseOrder: newId(),
     };
     rows.set(e, made);
-    const [manager, member] = [newId(), newId()];
+    const member = newId();
     staff.set(e, member);
-    await asMigrator(async (m) => {
-      await m`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
-        values (${manager}, ${e}, ${owner}, 'The manager', '2026-04-01', ${owner})`;
-      await m`insert into employees (id, entity_id, name, joined_on, manager_id, created_by)
-        values (${member}, ${e}, ${`${TAG} Sahayak`}, '2026-04-01', ${manager}, ${owner})`;
-    });
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, name, joined_on, created_by)
+               values (${member}, ${e}, ${`${TAG} Sahayak`}, '2026-04-01', ${owner})`,
+    );
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
@@ -266,7 +265,7 @@ const OWNER_FINDS: Record<StaffRoleKey, readonly Kind[]> = {
     'vendors',
     'staff',
   ],
-  sales_team_lead: ['customers', 'orders', 'staff'],
+  sales_team_lead: ['customers', 'orders'],
   tele_caller_cc: ['customers', 'orders'],
   tele_caller_lc: ['customers', 'orders', 'projects'],
   store_manager: ['customers', 'orders', 'dispatches', 'purchaseOrders', 'vendors'],
@@ -286,8 +285,6 @@ const STRANGER_FINDS: Record<StaffRoleKey, readonly Kind[]> = {
   store_manager: ['dispatches', 'purchaseOrders', 'vendors'],
   field_engineer: ['vendors'],
 };
-/** A team lead's customers and orders; the staff they manage are asked for apart. */
-const TEAM_FINDS = OWNER_FINDS.sales_team_lead.filter((kind) => kind !== 'staff');
 
 function expected(kinds: readonly Kind[], entityIds: readonly number[]): Record<Kind, string[]> {
   const all: Record<Kind, string[]> = {
@@ -538,11 +535,22 @@ describe('searchRecords: how a record is found', () => {
       [here, elsewhere].sort(),
     );
     // A team lead finds the people they manage; a caller opens no such screen and finds nobody.
-    expect(await people(as('sales_team_lead', [1]))).toEqual([]);
+    const user = await createTestUser([{ entityId: 1, roleKey: 'sales_team_lead' }]);
+    const lead = principalFor('sales_team_lead', [1], { id: user.id });
+    expect(await people(lead)).toEqual([]);
+    const manager = newId();
+    await asMigrator(async (m) => {
+      await m`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+        values (${manager}, 1, ${user.id}, 'Their manager', '2026-04-01', ${owner})`;
+      await m`update employees set manager_id = ${manager} where id = ${here}`;
+    });
+    expect(await people(lead)).toEqual([[here, 'Jaipur']]);
     expect(await people(as('tele_caller_cc', [1]))).toEqual([]);
     const [hit] = (await search(as('hr_admin', [1]), name)).staff;
     expect(Object.keys(hit ?? {}).sort()).toEqual(['entityId', 'id', 'name', 'office']);
-    await asMigrator((m) => m`delete from employees where id in ${m([here, gone, elsewhere])}`);
+    await asMigrator(
+      (m) => m`delete from employees where id in ${m([here, gone, elsewhere, manager])}`,
+    );
   });
 
   it('a project by its customer and a misspelling of the name', async () => {
@@ -779,11 +787,11 @@ describe('searchRecordsAcross: with All companies chosen', () => {
 
   it('a Sales Team Lead of several companies finds their teams’ customers in each', async () => {
     const both = await across(lead([1, 2], [1, 2]), TAG);
-    expect(idsOf(both.found)).toEqual(expected(TEAM_FINDS, [1, 2]));
+    expect(idsOf(both.found)).toEqual(expected(OWNER_FINDS.sales_team_lead, [1, 2]));
     expect(both.scopes).toEqual([[1], [2]]);
     // A company where they lead no team adds nothing, and one they are not in is never read.
     expect(idsOf((await across(lead([1, 2, 3], [2]), TAG)).found)).toEqual(
-      expected(TEAM_FINDS, [2]),
+      expected(OWNER_FINDS.sales_team_lead, [2]),
     );
   });
 

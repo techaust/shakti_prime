@@ -15059,8 +15059,9 @@
   },
   "help": {
     "open": "Help",
-    "panelIntro": "Help for the screen you are on. Press ? on any screen to open it.",
-    "panelIntroOwnKey": "Help for the screen you are on. Here the ? key shows the list of keys, so open help with its button.",
+    "panelIntro": "Help for the screen you are on.",
+    "panelKey": "Press ? on any screen to open it.",
+    "panelOwnKey": "Here the ? key shows the list of keys, so open help with its button.",
     "loading": "Getting the help for this screen",
     "readFailed": "We couldn't show the help for this screen",
     "close": "Close help",

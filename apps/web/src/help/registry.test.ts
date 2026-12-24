@@ -24,6 +24,12 @@ const files = [
   ...readdirSync(join(HELP, 'guides')).map((f) => join('guides', f)),
 ];
 
+/** The words a line on doing something starts with. */
+const WORK =
+  /^(?:Add|Adjust|Approve|Archive|Assign|Book|Cancel|Change|Choose for|Close|Confirm|Copy|Correct|Count|Decide|Draft|Edit|Enter|Export|Give|Hand|Identify|Link|Log|Make|Mark|Merge|Move|Pick|Post|Print|Propose|Publish|Put|Raise|Receive|Record|Reject|Release|Remove|Renew|Retire|Review|Save|Send|Set|Start|Stop|Turn down|Write off)\b/;
+
+const EVERYBODYS: readonly string[] = [];
+
 describe('the help registry (HP1)', () => {
   it('has a help file for every screen of the menu, and the general help', () => {
     const missing = NAV_ITEMS.filter((i) => !existsSync(join(HELP, `${i.id}.md`))).map((i) => i.id);
@@ -59,7 +65,7 @@ describe('the help registry (HP1)', () => {
   it('tells each role of its own part of Home and of no other (F35)', () => {
     const { blocks } = parseHelp(source('home.md'), isHelpRoute).document;
     const parts = (role: StaffRoleKey) => {
-      const list = helpFor(blocks, helpReader(grantsForRole(role), [role]))[2];
+      const list = helpFor(blocks, helpReader(grantsForRole(role), [role]), () => true)[2];
       // The first line, on the shortcuts, is everyone's.
       return list?.kind === 'list' ? list.items.slice(1).map((i) => plainText(i).slice(0, 14)) : [];
     };
@@ -76,6 +82,91 @@ describe('the help registry (HP1)', () => {
       accounts: ["Dealers' order"],
       hr_admin: [],
     });
+  });
+
+  /** What a role reads in the help of a screen, as the panel shows it (`loadHelp()`). */
+  const readBy = (role: StaffRoleKey, file: string) => {
+    const grants = grantsForRole(role);
+    const menu = visibleNav(grants).map((item): string => item.href);
+    return {
+      menu,
+      blocks: helpFor(
+        parseHelp(source(file), isHelpRoute).document.blocks,
+        helpReader(grants, [role]),
+        (href) => menu.includes(href),
+      ),
+    };
+  };
+  /** Every help file each role can come to: the general one and those of its menu. */
+  const read = STAFF_ROLE_KEYS.flatMap((role) => [
+    { role, id: GENERAL_HELP },
+    ...visibleNav(grantsForRole(role)).map((item) => ({ role, id: item.id })),
+  ]);
+
+  it('gives every role, on every screen of its menu, links to its own screens alone (P9)', () => {
+    const wrong = read.flatMap(({ role, id }) => {
+      const { menu, blocks } = readBy(role, `${id}.md`);
+      const lines = blocks.flatMap((b) => (b.kind === 'list' ? b.items : [b.content]));
+      return lines
+        .flat()
+        .filter((run) => run.kind === 'link' && !menu.includes(run.href))
+        .map((run) => `${role} on ${id}: ${run.text}`);
+    });
+    expect(wrong).toEqual([]);
+  });
+
+  it('leaves every role something it can do on every screen of its menu, under a heading (P9)', () => {
+    const empty = read.flatMap(({ role, id }) => {
+      const { blocks } = readBy(role, `${id}.md`);
+      const lists = blocks.filter((b) => b.kind === 'list');
+      const headings = blocks.filter((b) => b.kind === 'heading');
+      const before = parseHelp(source(`${id}.md`), isHelpRoute).document.blocks;
+      return lists.length > 0 &&
+        headings.length === before.filter((b) => b.kind === 'heading').length
+        ? []
+        : [`${role} on ${id}`];
+    });
+    expect(empty).toEqual([]);
+  });
+
+  it('tells no role of work that is not theirs: a line that starts with it names who may (P9)', () => {
+    // What everybody who opens a screen may do or see there. Any other line on what to do is marked
+    // with the permission its command asks for, or stands on a screen whose own grant is that one.
+    const open = read.flatMap(({ id }) =>
+      parseHelp(source(`${id}.md`), isHelpRoute).document.blocks.flatMap((b) =>
+        b.kind === 'list'
+          ? b.items
+              .filter((_, i) => (b.only?.[i] ?? []).length === 0)
+              .map((item) => ({ id, text: plainText(item) }))
+          : [],
+      ),
+    );
+    const roles = (id: string) => new Set(read.filter((r) => r.id === id).map((r) => r.role)).size;
+    const unmarked = open
+      .filter(({ id, text }) => WORK.test(text) && roles(id) > 1)
+      .map(({ id, text }) => `${id}: ${text.split(/[.,:]/)[0] ?? ''}`);
+    expect([...new Set(unmarked)].sort()).toEqual([...EVERYBODYS].sort());
+  });
+
+  it.each([
+    [
+      'field_engineer',
+      'projects',
+      ['hold', 'manager and engineers', 'Visit schedule', 'Project steps'],
+    ],
+    ['tele_caller_cc', 'leads', ['Duplicates']],
+    ['project_manager', 'leads', ['drag a card', 'Add a lead']],
+    ['inventory_manager', 'customers', ['quote', 'note or a task']],
+    ['store_manager', 'inventory-stock', ['Adjust', 'Move']],
+    ['general_manager', 'admin-privacy', ['Log a case', 'erase them']],
+    ['tele_caller_cc', 'hr-leave', ['Approve or reject']],
+  ] as const)('tells a %s nothing on %s of %j (P9)', (role, id, words) => {
+    const text = readBy(role, `${id}.md`)
+      .blocks.flatMap((b) => (b.kind === 'list' ? b.items : [b.content]))
+      .map(plainText)
+      .join('\n');
+    expect(text.length).toBeGreaterThan(80);
+    for (const word of words) expect(text).not.toContain(word);
   });
 
   it("titles each screen's help with the screen's name in the menu", async () => {

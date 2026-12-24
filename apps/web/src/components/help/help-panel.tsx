@@ -22,6 +22,7 @@ import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
 import { usesOwnHelpKey } from '../../screens/help';
 import { useOpenFile } from '../files/use-open-file';
 import { waitForFile } from '../files/wait-for-file';
+import { useBackCloses } from '../shell/back-closes';
 import { FailureMessage } from '../screens/failure';
 import { ReadFailed } from '../screens/read-failed';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -61,6 +62,9 @@ export function HelpPanel({
   const close = () => {
     onOpenChange(false);
   };
+  useBackCloses(open, close);
+  // What was written about a screen and not sent stays while the app is open, panel or no panel.
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -80,7 +84,10 @@ export function HelpPanel({
               : t('titleFor', { screen: view.title })}
           </SheetTitle>
           <SheetDescription>
-            {t(usesOwnHelpKey(pathname) ? 'panelIntroOwnKey' : 'panelIntro')}
+            {t('panelIntro')} {/* A phone has no such key: there the menu opens Help. */}
+            <span className="max-md:hidden">
+              {t(usesOwnHelpKey(pathname) ? 'panelOwnKey' : 'panelKey')}
+            </span>
           </SheetDescription>
         </SheetHeader>
         {view !== undefined ? null : help.failure === undefined ? (
@@ -106,7 +113,16 @@ export function HelpPanel({
             <p className="text-text-muted text-body">{t('noGuide')}</p>
           </section>
         )}
-        {view === undefined ? null : <FeedbackForm key={view.screen} screen={view.screen} />}
+        {view === undefined ? null : (
+          <FeedbackForm
+            key={view.screen}
+            screen={view.screen}
+            text={drafts[view.screen] ?? ''}
+            onText={(text) => {
+              setDrafts((all) => ({ ...all, [view.screen]: text }));
+            }}
+          />
+        )}
       </SheetContent>
     </Sheet>
   );
@@ -195,10 +211,18 @@ function GuideSection({ open }: { open: boolean }) {
 }
 
 /** Feedback about one help screen: what the person wrote goes to the Executives with their name. */
-function FeedbackForm({ screen }: { screen: string }) {
+function FeedbackForm({
+  screen,
+  text,
+  onText,
+}: {
+  screen: string;
+  /** What is written so far. */
+  text: string;
+  onText: (text: string) => void;
+}) {
   const t = useTranslations('help');
   const { run, pending, failure } = useCommand(sendFeedback, screen);
-  const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const id = `help-feedback-${screen}`;
 
@@ -215,7 +239,7 @@ function FeedbackForm({ screen }: { screen: string }) {
     }
     setProblem(undefined);
     run({ screen, text: words }, () => {
-      setText('');
+      onText('');
       toast.success(t('feedbackSent'));
     });
   }
@@ -243,7 +267,7 @@ function FeedbackForm({ screen }: { screen: string }) {
           maxLength={HELP_FEEDBACK_MAX_LENGTH}
           value={text}
           onChange={(event) => {
-            setText(event.target.value);
+            onText(event.target.value);
           }}
         />
       </Field>

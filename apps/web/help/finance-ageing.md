@@ -6,7 +6,7 @@ What each customer and dealer still owes the company today, grouped by how long 
 
 - Choose the company, and whether to see customers, dealers or both.
 - See each customer's total due, split by how many days ago each payment fell due.
-- Download the list as a file.
+- {reports.export} Download the list as a file.
 
 ## Good to know
 

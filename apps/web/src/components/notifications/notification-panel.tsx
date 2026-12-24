@@ -24,6 +24,7 @@ import {
 import { FailureMessage } from '../screens/failure';
 import { ReadFailed } from '../screens/read-failed';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useBackCloses } from '../shell/back-closes';
 import type { CompanyOption } from '../shell/menu-triggers';
 import { NoticeRow } from './notice-row';
 
@@ -76,6 +77,7 @@ export function NotificationPanel({
   const close = () => {
     onOpenChange(false);
   };
+  useBackCloses(open, close);
 
   /** Changes notices of the page as the server has them now. */
   function change(ids: readonly string[], to: (notice: NoticeView) => NoticeView) {

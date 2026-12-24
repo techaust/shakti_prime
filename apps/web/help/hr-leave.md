@@ -1,12 +1,12 @@
 # Leave
 
-Ask for leave and see your balance. If you approve leave, what waits for you is below.
+Ask for leave and see your balance.
 
 ## What you can do
 
 - Ask for leave: choose the kind of leave and the days, and give a reason.
 - See your balance for each kind of leave.
-- Approve or reject the leave waiting for you, if you approve leave.
+- {hr.leave.approve} Approve or reject the leave waiting for you, below your own.
 
 ## Good to know
 

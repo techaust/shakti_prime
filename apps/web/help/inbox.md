@@ -7,7 +7,7 @@ Suggestions from the agents, and enquiries passed to you, wait here for you. Not
 - **Approve** a suggestion to carry it out as it is.
 - **Change** it first, then approve it, when it is nearly right.
 - **Reject** it when it should not happen. Say why, so the agent learns.
-- Mark an enquiry passed to you **Done** once you have dealt with it.
+- {crm.lead.write} Mark an enquiry passed to you **Done** once you have dealt with it.
 
 ## Good to know
 

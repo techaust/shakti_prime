@@ -37,8 +37,11 @@ export interface HelpParse {
 const HEADING = /^(#{1,3}) (\S.*)$/;
 const BULLET = /^- (\S.*)$/;
 const NUMBERED = /^\d{1,2}\. (\S.*)$/;
-/** An item for some readers alone: `- {finance.cost.read} The margin …`, or two marks and a comma. */
-const ONLY = /^\{([a-z_.]+(?:, [a-z_.]+)*)\} (\S.*)$/;
+/**
+ * An item for some readers alone: `- {finance.cost.read} The margin …`, a permission held as widely as
+ * `{projects.write:entity}` says, or two marks and a comma.
+ */
+const ONLY = /^\{([a-z_.]+(?::[a-z]+)?(?:, [a-z_.]+(?::[a-z]+)?)*)\} (\S.*)$/;
 /** Marks of Markdown or HTML the subset does not have; in plain text each is a problem. */
 const OUTSIDE = /[*_`<>[\]|\\#~{}]/;
 
@@ -175,17 +178,29 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
 }
 
 /**
- * The help with only what is for its reader: an item stays when every mark on it holds, and a list
- * left with none goes with the marks themselves, so the browser is sent no line about another role.
+ * The help with only what is for its reader: an item stays when every mark on it holds and every
+ * screen it links to is one they may open, a link in a paragraph to any other screen reads as its
+ * words, and a list or a heading left with nothing under it goes. The marks go too, so the browser
+ * is sent no line about another role and no address of a screen of theirs.
  */
 export function helpFor(
   blocks: readonly HelpBlock[],
   holds: (mark: string) => boolean,
+  opens: (href: string) => boolean,
 ): HelpBlock[] {
-  return blocks.flatMap((block): HelpBlock[] => {
-    if (block.kind !== 'list' || block.only === undefined) return [block];
+  const closed = (run: HelpInline) => run.kind === 'link' && !opens(run.href);
+  const words = (content: readonly HelpInline[]): HelpInline[] =>
+    content.map((run) => (closed(run) ? { kind: 'text', text: run.text } : run));
+  const own = blocks.flatMap((block): HelpBlock[] => {
+    if (block.kind !== 'list') return [{ ...block, content: words(block.content) }];
     const { only, items, ...list } = block;
-    const own = items.filter((_, i) => (only[i] ?? []).every(holds));
-    return own.length === 0 ? [] : [{ ...list, items: own }];
+    const kept = items.filter((item, i) => (only?.[i] ?? []).every(holds) && !item.some(closed));
+    return kept.length === 0 ? [] : [{ ...list, items: kept }];
+  });
+  // A heading stays while something stands under it before the next one of its level or above.
+  return own.filter((block, i) => {
+    if (block.kind !== 'heading') return true;
+    const next = own.slice(i + 1).find((b) => b.kind !== 'heading' || b.level <= block.level);
+    return next !== undefined && next.kind !== 'heading';
   });
 }

@@ -7,7 +7,7 @@ What waits on the stores today, for each company, and the stock reports.
 - Choose a company and see its figures for dispatch, purchasing, stock counts, warranty claims and stock health.
 - Open a figure to see the list it counts.
 - Open Stock reports to see stock on hand, stock movements, stock ageing, backorders, purchase orders and receipts, and stock value, one company at a time.
-- Download a report as a file, if you may download reports.
+- {reports.export} Download a report as a file.
 - Press **Ctrl K**, or **⌘K** on a Mac, and type the last characters of a serial to find it.
 
 ## Good to know

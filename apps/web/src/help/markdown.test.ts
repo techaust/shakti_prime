@@ -129,7 +129,11 @@ describe('a line for some readers alone', () => {
     isRoute,
   );
   const shown = (...marks: string[]) =>
-    helpFor(document.blocks, (mark) => marks.includes(mark)).map((b) =>
+    helpFor(
+      document.blocks,
+      (mark) => marks.includes(mark),
+      () => true,
+    ).map((b) =>
       b.kind === 'list' ? b.items.map((item) => item.map((run) => run.text).join('')) : b.kind,
     );
 
@@ -143,7 +147,55 @@ describe('a line for some readers alone', () => {
   });
 
   it('reaches no reader with its marks', () => {
-    const sent = JSON.stringify(helpFor(document.blocks, () => true));
+    const sent = JSON.stringify(
+      helpFor(
+        document.blocks,
+        () => true,
+        () => true,
+      ),
+    );
     expect(sent).not.toMatch(/only|caller|finance\.cost/);
+  });
+
+  it('leads to no screen its reader may not open, and leaves no heading alone (P9)', () => {
+    const { document: doc, problems: none } = parseHelp(
+      [
+        '# Leads',
+        '',
+        'See [Calling](/calling) and [Leads](/leads).',
+        '',
+        '## What you can do',
+        '- Go to [Calling](/calling) first.',
+        '- {crm.lead.write:entity} Add a lead.',
+        '',
+        '### Steps',
+        '1. Open [Calling](/calling).',
+        '',
+        '## Good to know',
+        '- Newest first.',
+      ].join('\n'),
+      isRoute,
+    );
+    expect(none).toEqual([]);
+    const seen = helpFor(
+      doc.blocks,
+      () => false,
+      (href) => href === '/leads',
+    );
+    expect(seen).toEqual([
+      {
+        kind: 'paragraph',
+        content: [
+          { kind: 'text', text: 'See ' },
+          { kind: 'text', text: 'Calling' },
+          { kind: 'text', text: ' and ' },
+          { kind: 'link', text: 'Leads', href: '/leads' },
+          { kind: 'text', text: '.' },
+        ],
+      },
+      { kind: 'heading', level: 2, content: [{ kind: 'text', text: 'Good to know' }] },
+      { kind: 'list', ordered: false, items: [[{ kind: 'text', text: 'Newest first.' }]] },
+    ]);
+    expect(JSON.stringify(seen)).not.toContain('/calling');
   });
 });

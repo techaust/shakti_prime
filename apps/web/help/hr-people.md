@@ -5,11 +5,11 @@ The staff of your companies, with their shift, manager and leave.
 ## What you can do
 
 - Open a name to see their details, shift, manager and leave balance.
-- Add a person or change their details, if you work in HR.
-- Ask for leave for a person, such as one who doesn't sign in, if you work in HR. Their approver decides it.
-- Mark a person who has left.
+- {hr.employee.write} Add a person or change their details.
+- {hr.employee.write} Ask for leave for a person, such as one who doesn't sign in. Their approver decides it.
+- {hr.employee.write} Mark a person who has left.
 
 ## Good to know
 
 - Only HR sees a person's phone number.
-- Shifts, holidays and leave types are set on their own screens.
+- {hr.employee.write} Shifts, holidays and leave types are set on their own screens.

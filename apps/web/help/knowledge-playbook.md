@@ -6,7 +6,7 @@ The rules staff and the assistants follow, such as what to say about a subsidy o
 
 - Read the rules in use.
 - Draft a new rule, or draft rules from a Knowledge Vault file.
-- Approve or retire a rule, if you are an Executive.
+- {knowledge.playbook.approve} Approve or retire a rule.
 
 ## Good to know
 

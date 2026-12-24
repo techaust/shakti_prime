@@ -8,7 +8,7 @@ import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { saveNotificationSettings } from '../../actions/notifications';
 import { clockTime } from '../../screens/clock-time';
 import { byGroup } from '../../screens/notice-kinds';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -103,6 +103,7 @@ export function NotificationSettingsForm({
       title={t('title')}
       description={t('intro')}
       changes={changes}
+      failure={formFailure}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('save')}
@@ -114,6 +115,8 @@ export function NotificationSettingsForm({
             variant="secondary"
             onClick={() => {
               put(kept);
+              // This button goes with the changes; the keyboard's place is then the first box.
+              document.getElementById(FORM)?.querySelector('input')?.focus();
             }}
           >
             {t('undo')}
@@ -123,58 +126,57 @@ export function NotificationSettingsForm({
     >
       {guard.question}
       <form id={FORM} onSubmit={submit} className="flex flex-col gap-8" noValidate>
-        {/* With large text on a small phone the table moves inside itself, never the page. */}
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <caption className="sr-only">{t('kindsCaption')}</caption>
-            <thead className="text-text-muted text-body-dense">
+        {/* The two columns take a quarter of the screen at most, so that with large text on a small
+            phone the names break and nothing moves sideways. What each column is stays in sight. */}
+        <table className="w-full table-fixed">
+          <caption className="sr-only">{t('kindsCaption')}</caption>
+          <thead className="text-text-muted text-body-dense bg-surface top-topbar form-head:top-[calc(var(--topbar-height)+var(--page-header-room,0px))] sticky z-10">
+            <tr>
+              <th scope="col" className="py-2 text-left font-medium">
+                <span className="sr-only">{t('kind')}</span>
+              </th>
+              <th scope="col" className="w-[min(5rem,25vw)] py-2 text-center font-medium">
+                {t('inApp')}
+              </th>
+              <th scope="col" className="w-[min(5rem,25vw)] py-2 text-center font-medium">
+                {t('pushColumn')}
+              </th>
+            </tr>
+          </thead>
+          {byGroup(types).map(({ group, rows }) => (
+            <tbody key={group}>
               <tr>
-                <th scope="col" className="py-2 text-left font-medium">
-                  <span className="sr-only">{t('kind')}</span>
-                </th>
-                <th scope="col" className="w-20 py-2 text-center font-medium">
-                  {t('inApp')}
-                </th>
-                <th scope="col" className="w-20 py-2 text-center font-medium">
-                  {t('pushColumn')}
+                <th scope="rowgroup" colSpan={3} className="text-h3 pt-4 pb-1.5 text-left">
+                  {t(`groups.${group}`)}
                 </th>
               </tr>
-            </thead>
-            {byGroup(types).map(({ group, rows }) => (
-              <tbody key={group}>
-                <tr>
-                  <th scope="rowgroup" colSpan={3} className="text-h3 pt-4 pb-1.5 text-left">
-                    {t(`groups.${group}`)}
-                  </th>
-                </tr>
-                {rows.map((row) => {
-                  const kind = kinds(row.type);
-                  return (
-                    <tr key={row.type} className="border-border border-t">
-                      <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                        {kind}
-                      </th>
-                      <TickCell
-                        label={t('inAppLabel', { kind })}
-                        checked={row.inApp}
-                        onChange={(value) => {
-                          toggle(row.type, 'inApp', value);
-                        }}
-                      />
-                      <TickCell
-                        label={t('pushLabel', { kind })}
-                        checked={row.push}
-                        onChange={(value) => {
-                          toggle(row.type, 'push', value);
-                        }}
-                      />
-                    </tr>
-                  );
-                })}
-              </tbody>
-            ))}
-          </table>
-        </div>
+              {rows.map((row) => {
+                const kind = kinds(row.type);
+                return (
+                  <tr key={row.type} className="border-border border-t">
+                    <th scope="row" className="py-1.5 pr-3 text-left font-normal wrap-anywhere">
+                      {kind}
+                    </th>
+                    <TickCell
+                      label={t('inAppLabel', { kind })}
+                      checked={row.inApp}
+                      onChange={(value) => {
+                        toggle(row.type, 'inApp', value);
+                      }}
+                    />
+                    <TickCell
+                      label={t('pushLabel', { kind })}
+                      checked={row.push}
+                      onChange={(value) => {
+                        toggle(row.type, 'push', value);
+                      }}
+                    />
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
         <section aria-labelledby="quiet-hours" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="quiet-hours" className="text-h3">
@@ -187,7 +189,6 @@ export function NotificationSettingsForm({
             {timeBox('quietTo', 'quiet-to')}
           </div>
         </section>
-        <FailureMessage failure={formFailure} />
       </form>
       {children}
     </FormPage>
@@ -230,7 +231,8 @@ function TickCell({
 }) {
   return (
     <td className="p-0">
-      <label className="min-h-control max-md:min-h-control-phone flex cursor-pointer items-center justify-center">
+      {/* Clear of the names of the columns, which stay in sight over it. */}
+      <label className="[&_input]:scroll-mt-14 min-h-control max-md:min-h-control-phone flex cursor-pointer items-center justify-center">
         <Checkbox
           aria-label={label}
           checked={checked}

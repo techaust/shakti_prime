@@ -45,6 +45,8 @@ export interface FormHeader {
   noCount: ReactNode;
   /** A short line under the buttons; over them on a phone. */
   note?: ReactNode;
+  /** What Save could not do, at the buttons on every screen. */
+  failure: ReactNode;
   headerRef: Ref<HTMLDivElement>;
   barRef: Ref<HTMLDivElement>;
 }
@@ -158,6 +160,9 @@ export function PageLayout({
                       {form.note}
                     </p>
                   ) : null}
+                  <div className="min-w-0 empty:hidden md:max-w-72 md:text-right">
+                    {form.failure}
+                  </div>
                   <div className="flex items-center gap-2 max-md:items-stretch">{buttons}</div>
                 </>
               ) : (

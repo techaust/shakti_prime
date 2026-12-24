@@ -54,6 +54,7 @@ export function FormPreview({ tabs }: { tabs: ReactNode }) {
       tabs={tabs}
       changes={changes}
       note={t('note')}
+      failure={undefined}
       cancel={
         <Button
           variant="secondary"

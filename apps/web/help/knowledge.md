@@ -6,7 +6,7 @@ Search what the business knows, and see the files it learns from.
 
 - Type a question or a few words to search the Knowledge Vault.
 - Open a result to see the part of the file it comes from.
-- Add a file to the vault, if your role may, and choose who may read it.
+- {knowledge.vault.write} Add a file to the vault, and choose who may read it.
 
 ## Good to know
 

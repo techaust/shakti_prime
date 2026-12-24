@@ -12,5 +12,5 @@ This screen is part of a record you opened, or of your own settings. The help of
 
 ## Getting help
 
-- Press **?** on any screen, or Help at the top, to see the help of the screen you are on.
+- To see the help of the screen you are on, press Help at the top, or **?**. On a phone, Help is in the menu.
 - Send feedback from this panel when something is hard to use, wrong or missing. An Executive reads every message.

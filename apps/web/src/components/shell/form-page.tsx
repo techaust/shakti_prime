@@ -3,6 +3,8 @@
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { FailureMessage } from '../screens/failure';
+import type { CommandFailure } from '../screens/use-command';
 import { PageLayout, type PageProps } from './page';
 
 /** What the page keeps free at its top and its foot for the form's header and its bar (`globals.css`). */
@@ -35,7 +37,9 @@ function useRoom() {
 /**
  * A page that is one form, saved as a whole (docs/08-design-system.md §5): `Page`'s header, which
  * stays in sight while the form scrolls and says how many changes are not saved, with Save and
- * Cancel. On a phone the count and the buttons stand in the bar at the foot. The form asks before it
+ * Cancel. On a phone the count and the buttons stand in the bar at the foot. What Save could not do is
+ * said at the buttons, wherever they stand, and never only in the form, which may be scrolled away
+ * from it. The form asks before it
  * is left with `useLeaveGuard()`, and draws that question among its children.
  */
 export function FormPage({
@@ -43,6 +47,7 @@ export function FormPage({
   save,
   cancel,
   note,
+  failure,
   width = 'form',
   ...page
 }: Omit<PageProps, 'primary' | 'secondary' | 'actions'> & {
@@ -54,6 +59,8 @@ export function FormPage({
   cancel?: ReactNode;
   /** A short line at the buttons, such as what Save does: "Goes to an Executive for approval". */
   note?: ReactNode;
+  /** Why the last save did not go through, but for what a field of the form says itself. */
+  failure: CommandFailure | undefined;
 }) {
   const t = useTranslations('formPage');
   const room = useRoom();
@@ -66,7 +73,14 @@ export function FormPage({
       width={width}
       primary={save}
       secondary={cancel}
-      form={{ count, noCount, note, headerRef: room.header, barRef: room.bar }}
+      form={{
+        count,
+        noCount,
+        note,
+        failure: <FailureMessage failure={failure} />,
+        headerRef: room.header,
+        barRef: room.bar,
+      }}
     />
   );
 }

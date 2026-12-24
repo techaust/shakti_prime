@@ -13,6 +13,7 @@ Each month's days, leave, time beyond the shift, incentives and reimbursed claim
 ## Good to know
 
 - A sheet is never changed once made. The CA reads what changed on each later version.
-- Someone paid an incentive in the month who is not on the staff list stops the sheet. Add them under [Staff](/hr/people) first.
+- Someone paid an incentive in the month who is not on the staff list stops the sheet until HR adds them.
+- {hr.employee.write} Add a person under [Staff](/hr/people).
 - A check-in still waiting for review shows as not yet decided.
 - Each sheet made and each download is kept in the activity log.

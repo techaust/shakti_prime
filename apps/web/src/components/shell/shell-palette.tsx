@@ -47,6 +47,7 @@ import {
 } from '../../screens/palette';
 import { openHelp } from '../help/open-help';
 import { leaveIfSignedOut } from '../screens/use-command';
+import { useBackCloses } from './back-closes';
 import { leavePage } from './leave-page';
 import { entryIconId, MenuIcon } from './menu-icon';
 import type { ShellNavEntry } from './nav-entry';
@@ -159,6 +160,17 @@ export function ShellPalette({
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<Answer | undefined>();
   const [tries, setTries] = useState(0);
+
+  function change(isOpen: boolean) {
+    onOpenChange(isOpen);
+    if (!isOpen) {
+      setQuery('');
+      setAnswer(undefined);
+    }
+  }
+  useBackCloses(open, () => {
+    change(false);
+  });
 
   const typed = query.trim();
   const text = reach === 'pages' ? undefined : searchText(query);
@@ -321,13 +333,7 @@ export function ShellPalette({
   return (
     <CommandPalette
       open={open}
-      onOpenChange={(isOpen) => {
-        onOpenChange(isOpen);
-        if (!isOpen) {
-          setQuery('');
-          setAnswer(undefined);
-        }
-      }}
+      onOpenChange={change}
       groups={groups}
       title={t('paletteTitle')}
       inputLabel={t(INPUT_LABELS[reach])}

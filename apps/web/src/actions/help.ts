@@ -23,6 +23,7 @@ import { screenHelp } from '../help/content';
 import { helpFor, type HelpBlock } from '../help/markdown';
 import { helpReader } from '../help/reader';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
+import { visibleNav } from '../screens/menu-access';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -38,7 +39,8 @@ export interface HelpView {
 /**
  * The help of the screen at `pathname` (its menu item's, or the general help), read from the
  * repository's Markdown and checked on the server; the panel draws its blocks as React elements.
- * A line that is about another role is left out here, so the browser is never sent it.
+ * A line that is about another role, or leads to a screen that is not in the caller's menu, is left
+ * out here, so the browser is never sent it.
  * The path only picks a name of the registry, never a file.
  */
 export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView>> {
@@ -51,10 +53,12 @@ export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView
       principal.permissions,
       roles.filter((r) => principal.entityIds.includes(r.entityId)).map((r) => r.roleKey),
     );
+    const menu = visibleNav(principal.permissions).map((item): string => item.href);
+    const opens = (href: string) => menu.includes(href);
     return {
       screen,
       title: help.title,
-      blocks: helpFor(help.blocks, holds),
+      blocks: helpFor(help.blocks, holds, opens),
       guide: guideFor(principal.roleKey) !== undefined,
     };
   });

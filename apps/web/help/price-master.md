@@ -5,8 +5,8 @@ Selling prices on each price list. Quotes take their prices from here, and every
 ## What you can do
 
 - See the price of every item and kit on each list.
-- Change a price, if your role may. The new price applies to quotes made from then on.
-- Start a new list from a date, change its prices and approve it.
+- {pricing.write} Change a price. The new price applies to quotes made from then on.
+- {pricing.write} Start a new list from a date, change its prices and approve it.
 - Open the history to see every change.
 
 ## Good to know

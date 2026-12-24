@@ -1,13 +1,16 @@
 # Customers
 
-The people and businesses you deal with, with their contacts, sites, leads and history.
+The people and businesses you deal with, with their contacts, sites and history.
 
 ## What you can do
 
 - Search for a customer by name, village or phone number.
-- Open a customer to see their contacts, sites, leads, tasks, quotes, orders and history on one page.
-- Add a note, a task or another phone number, and make a new lead or quote from the page.
-- Raise a warranty claim from the customer's page.
+- Open a customer to see their contacts, sites, orders and history on one page.
+- {crm.lead.read} See their leads, tasks and quotes there too.
+- {crm.lead.write} Add a note or a task, and make a new lead from the page.
+- {crm.account.write} Add another phone number.
+- {sales.quote.create} Make a quote for one of their leads.
+- {inventory.warranty.write} Raise a warranty claim from the customer's page.
 
 ## Good to know
 

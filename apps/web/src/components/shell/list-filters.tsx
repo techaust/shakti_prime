@@ -13,7 +13,9 @@ import {
   useOptimistic,
   useRef,
   useState,
+  type ReactNode,
 } from 'react';
+import { formatCount } from '../../screens/format';
 import { addressWith, searchToKeep } from './list-filter-address';
 
 /** The search box of a list. */
@@ -53,7 +55,8 @@ const TYPING_REST_MS = 300;
 /**
  * The search box and the filters of a list, in one row (docs/08-design-system.md §6). Each applies at
  * once and is kept in the address, which the page reads: so the way back, a bookmark and a change
- * of company keep what was chosen. On a phone the row slides sideways inside itself.
+ * of company keep what was chosen. On a phone the row slides sideways inside itself, and how many
+ * are chosen stands beside it with "Clear".
  */
 export function ListFilters({
   label,
@@ -130,6 +133,9 @@ export function ListFilters({
     document.addEventListener('click', elsewhere, true);
     document.addEventListener('keydown', elsewhere, true);
     // The way back and forward has gone by the time it is heard of: words not asked for are dropped.
+    // A link pressed within the same moment has asked for them on the way out, and the browser may
+    // not have kept that address: the way back from its page can then show the list with no words.
+    // That is accepted: holding the link until the list has answered would make every press wait.
     const gone = () => {
       if (!waiting) return;
       stop();
@@ -145,7 +151,8 @@ export function ListFilters({
   }, [typed]);
 
   const names = filters.map((filter) => filter.param);
-  const anyOn = kept !== '' || names.some((name) => chosen(name) !== '');
+  const on = names.filter((name) => chosen(name) !== '').length + (kept === '' ? 0 : 1);
+  const anyOn = on > 0;
   const short =
     search !== undefined && typed.trim() !== '' && searchToKeep(typed, search.least) === '';
 
@@ -213,35 +220,52 @@ export function ListFilters({
     ),
   ];
 
+  const clear = (className: string, count?: ReactNode) => (
+    <Button
+      variant="ghost"
+      className={className}
+      onClick={() => {
+        setTyped('');
+        // This button goes with what it clears; the keyboard's place is then the first box.
+        row.current?.querySelector<HTMLElement>('input, select, button')?.focus();
+        ask(
+          Object.fromEntries(
+            [...names, ...(search === undefined ? [] : [search.param])].map((n) => [n, '']),
+          ),
+        );
+      }}
+    >
+      {t('clear')}
+      {count}
+    </Button>
+  );
+
   return (
     <div role="search" aria-label={label} className="flex min-w-0 flex-col">
-      <div
-        ref={row}
-        data-slides
-        className="flex min-w-0 items-center gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
-      >
-        {controls.slice(0, -1)}
-        {/* The last one and the button go to the next line together, so the button never stands alone
+      <div className="flex min-w-0 items-center max-md:-mr-4">
+        <div
+          ref={row}
+          data-slides
+          className="flex min-w-0 flex-1 items-center gap-2 max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
+        >
+          {controls.slice(0, -1)}
+          {/* The last one and the button go to the next line together, so the button never stands alone
             there. Its place is kept while there is nothing to clear, so the first choice moves none. */}
-        <span className="flex max-w-full min-w-0 items-center gap-2">
-          {controls.at(-1)}
-          <Button
-            variant="ghost"
-            className={anyOn ? undefined : 'invisible max-md:hidden'}
-            onClick={() => {
-              setTyped('');
-              // This button goes with what it clears; the keyboard's place is then the first box.
-              row.current?.querySelector<HTMLElement>('input, select, button')?.focus();
-              ask(
-                Object.fromEntries(
-                  [...names, ...(search === undefined ? [] : [search.param])].map((n) => [n, '']),
-                ),
-              );
-            }}
-          >
-            {t('clear')}
-          </Button>
-        </span>
+          <span className="flex max-w-full min-w-0 items-center gap-2">
+            {controls.at(-1)}
+            {clear(anyOn ? 'max-md:hidden' : 'invisible max-md:hidden')}
+          </span>
+        </div>
+        {/* On a phone most of the row is out of sight, so how much is chosen, and the way to clear
+            it, stand beside it and do not slide away. */}
+        {anyOn
+          ? clear(
+              'shrink-0 md:hidden',
+              <span className="bg-accent-soft text-accent-text text-caption rounded-full px-1.5">
+                {formatCount(on)}
+              </span>,
+            )
+          : null}
       </div>
       {/* Always here, so that a screen reader hears the words arrive. */}
       <div id={note} role="status" className="text-text-muted text-body-dense">

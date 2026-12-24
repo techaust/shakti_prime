@@ -1,12 +1,12 @@
 # CMC register
 
-The maintenance contracts of PM Surya Ghar installations, by status, and the ones to renew.
+The maintenance contracts of PM Surya Ghar installations, by status, and the ones that end soon.
 
 ## What you can do
 
 - Choose the company and see how many contracts are running, due for renewal, ended or renewed.
 - See the contracts of one status, the soonest end first, with each project's customer and village.
-- Renew a contract that is due or has ended, for 1 to 5 years, if you manage the company's projects.
+- {projects.write:entity} Renew a contract that is due or has ended, for 1 to 5 years.
 - Open a project to see its contract on its Handover tab, with its warranties and handover kit.
 
 ## Good to know
