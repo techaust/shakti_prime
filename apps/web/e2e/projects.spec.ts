@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { numberOnPage } from './support/sales';
 import { PROJECT_JOURNEY, PROJECTS, SNAPSHOT_COMPANY } from './support/users';
 
 // J1's project screens (docs/03-roadmap-appendix/phase4.md §6.1). The seed gives each journey
@@ -143,7 +144,7 @@ test.describe('as the Project Manager, an order with no project', () => {
     await expect(section.getByText('No projects with this company yet.')).toBeVisible();
 
     await page.goto(`/orders/${String(PROJECT_JOURNEY.entityId)}/${start.orderIds[project]}`);
-    await expect(page.getByRole('heading', { name: soNo, level: 1 })).toBeVisible();
+    expect(await numberOnPage(page, 'order')).toBe(soNo);
     await (await hydrated(page.getByRole('button', { name: 'Start project' }))).click();
     const dialog = page.getByRole('dialog', { name: `Start a project for ${soNo}` });
     await expect(dialog).toBeVisible();

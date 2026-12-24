@@ -28,7 +28,9 @@ test.describe("as a General Manager, a customer's loan on an order", () => {
   }) => {
     test.slow();
     const seed = seededUsers().loans.orders[projectName()];
-    await page.goto(`/orders/${String(QUOTE_JOURNEY_COMPANY.entityId)}/${seed.orderId}`);
+    await page.goto(
+      `/orders/${String(QUOTE_JOURNEY_COMPANY.entityId)}/${seed.orderId}?view=payments`,
+    );
     const loan = section(page, 'Loan');
     await expect(loan.getByText('No loan is recorded for this order.')).toBeVisible();
     await expect(loan.getByText('Dispatch does not wait for a loan')).toBeVisible();

@@ -7,6 +7,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { numberOnPage } from './support/sales';
 import { seededUsers } from './support/users';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1). The seed gives
@@ -35,8 +36,8 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
     test.setTimeout(180_000);
     const { entityId, orders } = seededUsers().finance;
     const order = orders[projectName()].accounts;
-    await page.goto(`/orders/${String(entityId)}/${order.orderId}`);
-    await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
+    await page.goto(`/orders/${String(entityId)}/${order.orderId}?view=payments`);
+    expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const tab = paymentsTab(page);
     await expect(tab).toBeVisible();
     // Planned from the standard terms when the order was confirmed: half now, half before dispatch.
@@ -82,8 +83,8 @@ test.describe('as the Lead Converter, her own order’s payments', () => {
   }) => {
     const { entityId, orders } = seededUsers().finance;
     const order = orders[projectName()].converter;
-    await page.goto(`/orders/${String(entityId)}/${order.orderId}`);
-    await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
+    await page.goto(`/orders/${String(entityId)}/${order.orderId}?view=payments`);
+    expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const tab = paymentsTab(page);
     const payments = rows(page, 'Payments of this order');
     await expect(payments.getByText('Advance')).toBeVisible();

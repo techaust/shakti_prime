@@ -107,7 +107,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
     test('makes it from the order, picks by scan, prints the challan and is told what it waits for', async ({
       page,
     }) => {
-      await page.goto(`/orders/1/${DISPATCH_IDS.orders[projectName()]}`);
+      await page.goto(`/orders/1/${DISPATCH_IDS.orders[projectName()]}?view=dispatch`);
       const tab = page.getByRole('region', { name: 'Dispatch' });
       await expect(tab.getByText('No dispatch is made for this order yet.')).toBeVisible();
       await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
@@ -268,7 +268,7 @@ test.describe('a split order across two godowns', () => {
   test.use(signedInAs('inventoryManager'));
 
   test('reaches Delivered only when both dispatches are delivered', async ({ page }) => {
-    const order = `/orders/1/${DISPATCH_IDS.splits[projectName()]}`;
+    const order = `/orders/1/${DISPATCH_IDS.splits[projectName()]}?view=dispatch`;
     for (const [index, hub] of ['Journey godown', DISPATCH_JOURNEY.secondHub.name].entries()) {
       await page.goto(order);
       const tab = page.getByRole('region', { name: 'Dispatch' });

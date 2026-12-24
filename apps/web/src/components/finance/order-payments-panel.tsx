@@ -4,6 +4,7 @@ import type { OrderPaymentsDto, PaymentMilestoneDto, ProformaDto } from '@shakti
 import { Button, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { getOrderPayments, issueProforma, planMilestones } from '../../actions/finance';
 import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
@@ -28,6 +29,7 @@ const PaymentDialog = dynamic(() => import('./payment-dialogs').then((m) => m.Pa
  */
 export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   const t = useTranslations('finance');
+  const router = useRouter();
   const [view, setView] = useState(initial);
   const [dialog, setDialog] = useState<PaymentDialogTarget | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
@@ -39,6 +41,8 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   async function reload(saved: string) {
     setDialog(undefined);
     toast.success(saved);
+    // The order's page says what it waits for above, which this may have changed.
+    router.refresh();
     const result = await settle(() => getOrderPayments(ref));
     if (result.ok) {
       setView(result.data);

@@ -75,9 +75,9 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
     await expect(page.getByRole('heading', { name: 'Orders waiting for this item' })).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await (
-      await hydrated(row.getByRole('button', { name: `Extend the hold on ${item.name}` }))
-    ).click();
+    const change = row.getByRole('button', { name: `Change the hold of ${item.name}` });
+    await (await hydrated(change)).click();
+    await page.getByRole('menuitem', { name: 'Extend' }).click();
     const dialog = page.getByRole('dialog', { name: 'Extend this hold' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Reason').fill('Site not ready, the customer asked to wait');
@@ -93,9 +93,9 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
     await expect(page.getByText('Hold extended.')).toBeVisible();
     await expect(row).toContainText('Extended once');
     // A hold is extended only once.
-    await expect(row.getByRole('button', { name: `Extend the hold on ${item.name}` })).toHaveCount(
-      0,
-    );
+    await change.click();
+    await expect(page.getByRole('menuitem', { name: 'Release' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Extend' })).toHaveCount(0);
   });
 });
 

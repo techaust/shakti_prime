@@ -4,6 +4,7 @@ import type { CustomerLoanDto, OrderLoansDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { getOrderLoans } from '../../actions/loans';
 import { ACTIVE_LOAN_STATE_VALUES } from '../../screens/contract-values';
@@ -41,6 +42,7 @@ function activeLoan(loans: readonly CustomerLoanDto[]): CustomerLoanDto | undefi
  */
 export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
   const t = useTranslations('loans');
+  const router = useRouter();
   const [view, setView] = useState(initial);
   const [dialog, setDialog] = useState<LoanDialogKind | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
@@ -55,6 +57,8 @@ export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
   async function reload(saved: string) {
     setDialog(undefined);
     toast.success(saved);
+    // The order's page says what it waits for above, which this may have changed.
+    router.refresh();
     const result = await settle(() =>
       getOrderLoans({ entityId: view.entityId, orderId: view.orderId }),
     );

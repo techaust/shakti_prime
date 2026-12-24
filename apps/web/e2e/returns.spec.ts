@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { pickMore } from './support/sales';
 import { RETURNS_IDS, RETURNS_JOURNEY } from './support/users';
 
 // R2 returns and the surplus pool (docs/03-roadmap-appendix/phase3.md §9.1). The Inventory Manager
@@ -114,7 +115,7 @@ test.describe('returns and leftover stock', () => {
     test('a later dispatch suggests the leftovers, takes them and leaves', async ({ page }) => {
       const project = projectName();
       const panel = RETURNS_JOURNEY.panel[project].name;
-      await page.goto(`/orders/1/${id(12)}`);
+      await page.goto(`/orders/1/${id(12)}?view=dispatch`);
       const tab = page.getByRole('region', { name: 'Dispatch' });
       await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
       await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
@@ -180,7 +181,7 @@ test.describe('returns and leftover stock', () => {
 
     test('cancels the order wholly returned', async ({ page }) => {
       await page.goto(`/orders/1/${id(13)}`);
-      await (await hydrated(page.getByRole('button', { name: 'Cancel the order' }))).click();
+      await pickMore(page, 'Cancel this order');
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Why it is cancelled').fill('The customer returned every item');
       await dialog.getByRole('button', { name: 'Cancel the order' }).click();
