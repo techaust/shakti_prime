@@ -357,3 +357,9 @@ Code under `apps/web/src` and `packages/*/src` is the same from `d05b2f6b9` to t
 2. `js-budget.json` has a new line for a lead's page (205 kB), which needs the owner's `checks-ok`.
 
 ## Review
+
+Under way (24-12-2026), on `d3947c34b`, on the production build with the journeys' seed. Findings so far, all met in the browser and compared with the database's rows:
+
+1. **High, confirmed.** A number key held down, or an outcome pressed twice, saves the outcome on the next customers too. A tele-caller held `3` for 1.8 seconds: six outcomes were saved on six customers, and Undo takes back the last one only. Two presses of Not reachable 200 to 700 ms apart saved two customers. `shortcutFor()` (`apps/web/src/screens/calling.ts`) does not look at `event.repeat`, and the next lead's outcomes can be pressed at once.
+
+Sound so far: fifty calls in a row by keyboard and by thumb (50 wanted, 50 saved, none lost or doubled, five taken back and none of those saved, about 185 ms to the next lead, the focus on its name each time); an outcome with the page reloaded, left or closed inside the ten seconds is saved once; an answer lost on the way is said, and the same outcome pressed again is saved once.
