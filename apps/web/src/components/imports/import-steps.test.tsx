@@ -35,6 +35,9 @@ vi.mock('./job-more', () => ({
   ),
 }));
 
+/** What the check finds in a row whose box is empty: a finding of a row, not an error of a press. */
+const EMPTY_BOX = 'required';
+
 const ID = '01990000-0000-7000-8000-00000000d001';
 const VENDOR = '01990000-0000-7000-8000-00000000d002';
 const at = '2026-12-23T06:00:00.000Z';
@@ -78,7 +81,7 @@ const counts: ImportReconciliationDto = {
   waiting: 2,
   undone: 0,
   suggested: 2,
-  refusedByReason: [{ reason: 'required', rows: 1 }],
+  refusedByReason: [{ reason: EMPTY_BOX, rows: 1 }],
 };
 
 const row = (over: Partial<ImportRowDto>): ImportRowDto => ({

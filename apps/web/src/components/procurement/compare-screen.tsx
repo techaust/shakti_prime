@@ -142,7 +142,7 @@ export function CompareScreen({
               title: (
                 <>
                   {row.itemName}
-                  <span className="text-text-muted block text-xs font-normal">
+                  <span className="text-text-muted text-caption block font-normal">
                     {`${row.sku}, ${t('perUnit', { unit: p(`perUnit.${row.unit}`) })}`}
                   </span>
                 </>

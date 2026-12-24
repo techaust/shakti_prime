@@ -82,9 +82,9 @@ export function ReorderRules({
       <h2 id="reorder-rules" ref={heading} tabIndex={-1} className="text-h3">
         {t('title')}
       </h2>
-      <p className="text-text-muted text-sm">{t('intro')}</p>
+      <p className="text-text-muted text-body-dense">{t('intro')}</p>
       {rules.length === 0 ? (
-        <p className="text-text-muted text-sm">{t('none')}</p>
+        <p className="text-text-muted text-body-dense">{t('none')}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {rules.map((rule) => (

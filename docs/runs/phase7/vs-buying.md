@@ -230,7 +230,7 @@ Approved, and good that you tested what you took over. Throw away as you have it
 - `components/imports/job-screen.test.tsx`: its ten cases are in `import-steps.test.tsx`.
 - `e2e/imports.spec.ts` is written anew for the new screens; what each old journey proved is still pressed.
 
-**Files of other areas touched:** `components/shell/record-place.test.ts` and `page-actions.test.ts` (this area's lines), `components/activity/activity-details.tsx` (one key), `screens/palette.ts` and its test, `i18n/client-namespaces.ts`, `docs/03-roadmap-appendix/phase3.md` (one line), `e2e/shell.spec.ts`, `returns.spec.ts`, `dispatch-gates.spec.ts`, `catalogue.spec.ts`, `uat.spec.ts`.
+**Files of other areas touched:** `components/shell/record-place.test.ts` and `page-actions.test.ts` (this area's lines), `style-rules.test.ts` (imports and procurement leave the list of old text sizes), `components/activity/activity-details.tsx` (one key), `screens/palette.ts` and its test, `i18n/client-namespaces.ts`, `docs/03-roadmap-appendix/phase3.md` (one line), `e2e/shell.spec.ts`, `returns.spec.ts`, `dispatch-gates.spec.ts`, `catalogue.spec.ts`, `uat.spec.ts`.
 
 **Decisions the brief did not settle**
 - A rate equal to the vendor's quote is sent as taken from that quote, so the order keeps which one.
@@ -278,7 +278,7 @@ Not measured: Lighthouse, which CI runs.
 CHECKS
 
 **For whoever integrates**
-- **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, among them `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendor-no-rates` and `imports-*`. Pictures whose names are gone need deleting. I looked at each screen myself, light, dark and on a phone, on a database of my own.
+- **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendors`, `procurement-vendor-no-rates`, `procurement-compare`, `imports-list`, `imports-kinds`, `imports-upload`, `imports-match`, `imports-identity-left-out`, `imports-check`, `imports-new-items`, `imports-row-counts`, and the shell's where its menu's words changed. `procurement-vendor-sheet-no-rates` and `imports-job` are no longer taken: delete them in the three folders. I looked at each screen myself, light, dark and on a phone, on a database of my own.
 - `feat/vs-shell` moved on after I took it in (fu-customers-across, fu-teams, fu-error-words); I did not take it again. `main` stands at #475, which is in.
 - The journeys' seed has two vendors named *Journey pump supplier* (`setup/warranty.ts` and `setup/purchase-orders.ts`); a journey that searches for that name finds both.
 
