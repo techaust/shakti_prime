@@ -403,7 +403,7 @@ describe('inventory.stock.adjust', () => {
     const bolt = newId();
     await asMigrator(
       (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked)
-        values (${bolt}, ${`AB-${f.tag}`}, ${`Bolt ${f.tag}`}, 'accessory', '7318', 'nos', false)`,
+        values (${bolt}, ${`AB-${f.tag}`}, ${`Bolt ${f.tag}`}, 'other', '7318', 'nos', false)`,
     );
     const cable = Number(await onHand(1, f.binA, f.cable));
     const found = { entityId: 1, binId: f.binA, adjustment: 'gain', note: 'Found in the bin' };

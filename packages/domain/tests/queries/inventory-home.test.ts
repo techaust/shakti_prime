@@ -24,6 +24,7 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
+import { listRunningLow, listStockItems } from '../../src/queries/inventory/stock-lists';
 import { listWarrantyClaims } from '../../src/queries/inventory/warranty';
 import { listPurchaseOrders } from '../../src/queries/procurement/order-queries';
 import { istCalendarDate } from '../../src/numbering/financial-year';
@@ -126,16 +127,16 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
         }),
       (p) => p.items,
     );
-  const report = (filters: Record<string, unknown>) =>
+  // Stock health opens the Stock list: Running low, and All items narrowed.
+  const stock = (only: 'no_movement' | 'in_quarantine') =>
     countPages(
       (c) =>
-        readStockOnHand(ctx, {
-          entityId: E,
-          limit: 100,
-          ...filters,
-          ...(c === undefined ? {} : { cursor: c }),
-        }),
-      (p) => p.rows,
+        listStockItems(
+          ctx,
+          { entityId: E, only, limit: 50, ...(c === undefined ? {} : { cursor: c }) },
+          now,
+        ),
+      (p) => p.items,
     );
   return {
     toPick: await dispatchCount('to_pick'),
@@ -152,17 +153,13 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
     claimsSerialIdentified: await claims(CLAIM_FIGURE_STATES.claimsSerialIdentified),
     claimsReplacementIssued: await claims(CLAIM_FIGURE_STATES.claimsReplacementIssued),
     supplierClaims: await claims(CLAIM_FIGURE_STATES.supplierClaims),
-    belowReorder: await report({ belowReorder: true }),
-    noMovement: await countPages(
+    belowReorder: await countPages(
       (c) =>
-        readStockAgeing(
-          ctx,
-          { entityId: E, noMovement: true, limit: 100, ...(c === undefined ? {} : { cursor: c }) },
-          now,
-        ),
-      (p) => p.rows,
+        listRunningLow(ctx, { entityId: E, limit: 50, ...(c === undefined ? {} : { cursor: c }) }),
+      (p) => p.items,
     ),
-    inQuarantine: await report({ binKind: 'quarantine' }),
+    noMovement: await stock('no_movement'),
+    inQuarantine: await stock('in_quarantine'),
   };
 }
 

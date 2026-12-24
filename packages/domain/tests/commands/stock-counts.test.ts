@@ -439,7 +439,7 @@ describe('what a counter saves', () => {
     const bolt = newId();
     await asMigrator(
       (m) => m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked)
-        values (${bolt}, ${`CB-${f.tag}`}, ${`Count bolt ${f.tag}`}, 'accessory', '7318', 'set', false)`,
+        values (${bolt}, ${`CB-${f.tag}`}, ${`Count bolt ${f.tag}`}, 'other', '7318', 'set', false)`,
     );
     const count = await run(manager, startStockCount, { entityId: 1, hubId: f.hub, scope: 'hub' });
     const at = { countId: count.id, binId: f.binA };
