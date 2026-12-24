@@ -162,4 +162,3 @@ const cardLook = (on: boolean, off: boolean) =>
         'cursor-pointer',
         on ? 'border-accent bg-accent-soft' : 'border-border-strong bg-surface hover:bg-surface-2',
       );
-
