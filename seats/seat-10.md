@@ -1,7 +1,15 @@
 seat: 10
 max_agents: 2
-updated: 24-12-2026 07:17 UTC
+updated: 24-12-2026 08:08 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 893
+role: fix
+branch: feat/vs-stock
+run_file: docs/runs/phase7/vs-stock.md
+wait_for: none
+done_when: report: vs-stock fixes
+note: First in line. You know this area from the returns. Seat 9's review stands in the run file with the lead's answers after it: all of its findings. Seat 17 built it and is on the buying screens; ask nothing of it. Take in origin/feat/vs-shell and origin/main first.
 
 lane: 872
 role: review
