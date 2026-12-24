@@ -20,3 +20,34 @@ export const PUBLIC_ERROR_KEYS: readonly string[] = [
     ...AUTH_FORM_ERRORS,
   ]),
 ].filter((key) => key in en.errors);
+
+/**
+ * The sentences only one form can show: what is wrong with a new password or its link, and with a
+ * code or the app that gives it. The other pages do not carry them (WEB-1).
+ */
+export const ONLY_FROM: Readonly<Record<string, readonly string[]>> = {
+  setPassword: [
+    'link_expired',
+    'password_breached',
+    'password_mismatch',
+    'password_too_long',
+    'password_too_short',
+  ],
+  twoFactor: [
+    'authenticator_already_set',
+    'authenticator_missing',
+    'backup_code_incorrect',
+    'code_attempts_exhausted',
+    'code_incorrect',
+    'code_session_expired',
+    'password_incorrect',
+  ],
+};
+
+/** The error sentences of the page whose form uses these groups of `auth`. */
+export function publicErrorKeys(authGroups: readonly string[]): string[] {
+  const elsewhere = Object.entries(ONLY_FROM).flatMap(([group, keys]) =>
+    authGroups.includes(group) ? [] : keys,
+  );
+  return PUBLIC_ERROR_KEYS.filter((key) => !elsewhere.includes(key));
+}

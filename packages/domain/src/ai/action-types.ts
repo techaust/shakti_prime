@@ -84,8 +84,9 @@ export interface AgentActionType {
   editable: readonly EditableField[];
   /**
    * The command input that takes the action's own id when a person approves it, so what it makes
-   * is marked as the agent's draft (`messaging.reply.send`'s `draftedByAgentActionId`). The
-   * proposal itself never names it: the approval fills it in.
+   * is marked as the agent's draft (`messaging.reply.send`'s `draftedByAgentActionId`), or is held
+   * to the agent's own rule although a person runs it (`projects.slot.propose`'s `agentActionId`).
+   * The proposal itself never names it: the approval fills it in.
    */
   actionIdKey?: string;
 }
@@ -218,6 +219,7 @@ export const AGENT_ACTION_TYPES: Readonly<Record<string, AgentActionType>> = Obj
           { name: 'startsAt', kind: 'date_time' },
           { name: 'endsAt', kind: 'date_time' },
         ],
+        actionIdKey: 'agentActionId',
       }),
       input: OrchestratorVisitProposalInput,
     },

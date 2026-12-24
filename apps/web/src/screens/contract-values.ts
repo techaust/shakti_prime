@@ -71,6 +71,7 @@ export {
   WHATSAPP_LIVE_MILESTONE_VALUES,
   WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_BUTTON_KINDS,
+  HIDDEN_AMOUNT_MARK,
 } from './contract-values-by-area/messaging';
 
 // Quotes, orders, targets and commission.

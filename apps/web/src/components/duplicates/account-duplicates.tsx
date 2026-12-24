@@ -18,8 +18,8 @@ const MergeDialog = dynamic(() => import('./merge-dialog').then((m) => m.MergeDi
 /**
  * The duplicate cards of Account 360 (CRM-03): the possible duplicates of this customer and of
  * its leads in the company, and the customers merged into it with the button that undoes each
- * merge. After a merge the page shows the customer kept; after an undo it reads this one again
- * (`onChanged`).
+ * merge, except one a person's erasure reached, which nothing undoes. After a merge the page shows
+ * the customer kept; after an undo it reads this one again (`onChanged`).
  */
 export function AccountDuplicates({
   initial,
@@ -99,7 +99,7 @@ export function AccountDuplicates({
                         when: formatDateTime(m.mergedAt),
                       })}
                 </span>
-                {view.canMerge ? (
+                {view.canMerge && m.undoable ? (
                   <Button
                     size="sm"
                     variant="secondary"

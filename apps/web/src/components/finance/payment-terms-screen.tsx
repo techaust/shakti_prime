@@ -13,9 +13,8 @@ import { useState } from 'react';
 import { listPaymentTerms } from '../../actions/finance';
 import { SEGMENTS } from '../../screens/contract-values';
 import { formatDate, formatRupees } from '../../screens/format';
-import { FailureMessage } from '../screens/failure';
-import { settle } from '../screens/settle';
-import type { CommandFailure } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useScopedList } from '../screens/use-scoped-list';
 import { RowsTable } from './rows-table';
 
 /** The editor loads on first use, so the page carries none of its code until then. */
@@ -31,6 +30,7 @@ interface Company {
  * company's terms for one kind of order at a time. The current version is shown with its
  * payments, or the standard terms where the company has published none; the Executive publishes a
  * changed version, which orders confirmed from then on follow. Earlier versions stay listed.
+ * While a company's terms are read, and when they do not load, nothing is shown or changed.
  */
 export function PaymentTermsScreen({
   companies,
@@ -40,26 +40,14 @@ export function PaymentTermsScreen({
   initial: PaymentTermsDto;
 }) {
   const t = useTranslations('finance.terms');
-  const [view, setView] = useState(initial);
+  const list = useScopedList(initial.entityId, initial, (entityId: number) =>
+    listPaymentTerms({ entityId }),
+  );
+  const { scope: company, data: view } = list;
   const [segment, setSegment] = useState<Segment>('farmer_pumps');
   const [editing, setEditing] = useState(false);
-  const [failure, setFailure] = useState<CommandFailure | undefined>();
-  const versions = view.templates.filter((x) => x.segment === segment);
+  const versions = (view?.templates ?? []).filter((x) => x.segment === segment);
   const current = versions[0];
-
-  async function load(entityId: number) {
-    const result = await settle(() => listPaymentTerms({ entityId }));
-    if (result.ok) {
-      setView(result.data);
-      setFailure(undefined);
-    } else {
-      setFailure((previous) => ({
-        error: result.error,
-        reference: result.reference,
-        attempt: (previous?.attempt ?? 0) + 1,
-      }));
-    }
-  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -67,9 +55,9 @@ export function PaymentTermsScreen({
         {companies.length > 1 ? (
           <Field id="terms-company" label={t('company')}>
             <Select
-              value={String(view.entityId)}
+              value={String(company)}
               onChange={(e) => {
-                void load(Number(e.target.value));
+                list.choose(Number(e.target.value));
               }}
             >
               {companies.map((c) => (
@@ -95,62 +83,72 @@ export function PaymentTermsScreen({
           </Select>
         </Field>
       </div>
-      <FailureMessage failure={failure} />
-
-      <section aria-labelledby="terms-current" className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="terms-current" className="text-h3">
-            {t('current')}
-          </h2>
-          <Button
-            onClick={() => {
-              setEditing(true);
-            }}
-          >
-            {t('edit')}
-          </Button>
-        </div>
-        {current === undefined ? (
-          <p className="text-text-muted">{t('defaultTerms')}</p>
-        ) : (
-          <p className="text-text-muted text-sm">{versionLine(current, t)}</p>
-        )}
-        <StepsTable steps={current?.steps ?? view.defaultSteps} />
-      </section>
-
-      <section aria-labelledby="terms-history" className="flex flex-col gap-2">
-        <h2 id="terms-history" className="text-h3">
-          {t('history')}
-        </h2>
-        {versions.length < 2 ? (
-          <p className="text-text-muted">{t('noHistory')}</p>
-        ) : (
-          versions.slice(1).map((version) => (
-            <details key={version.id} className="border-border rounded-lg border p-3">
-              <summary className="cursor-pointer">{versionLine(version, t)}</summary>
-              <div className="mt-3">
-                <StepsTable steps={version.steps} />
-              </div>
-            </details>
-          ))
-        )}
-      </section>
-
-      {editing ? (
-        <TermsEditor
-          entityId={view.entityId}
-          segment={segment}
-          initial={current?.steps ?? view.defaultSteps}
-          onClose={() => {
-            setEditing(false);
-          }}
-          onDone={() => {
-            setEditing(false);
-            toast.success(t('published'));
-            void load(view.entityId);
+      {view === undefined ? (
+        <ListWait
+          failure={list.failure}
+          boxId="terms-company"
+          onRetry={() => {
+            list.choose(company);
           }}
         />
-      ) : null}
+      ) : (
+        <>
+          <section aria-labelledby="terms-current" className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="terms-current" className="text-h3">
+                {t('current')}
+              </h2>
+              <Button
+                onClick={() => {
+                  setEditing(true);
+                }}
+              >
+                {t('edit')}
+              </Button>
+            </div>
+            {current === undefined ? (
+              <p className="text-text-muted">{t('defaultTerms')}</p>
+            ) : (
+              <p className="text-text-muted text-sm">{versionLine(current, t)}</p>
+            )}
+            <StepsTable steps={current?.steps ?? view.defaultSteps} />
+          </section>
+
+          <section aria-labelledby="terms-history" className="flex flex-col gap-2">
+            <h2 id="terms-history" className="text-h3">
+              {t('history')}
+            </h2>
+            {versions.length < 2 ? (
+              <p className="text-text-muted">{t('noHistory')}</p>
+            ) : (
+              versions.slice(1).map((version) => (
+                <details key={version.id} className="border-border rounded-lg border p-3">
+                  <summary className="cursor-pointer">{versionLine(version, t)}</summary>
+                  <div className="mt-3">
+                    <StepsTable steps={version.steps} />
+                  </div>
+                </details>
+              ))
+            )}
+          </section>
+
+          {editing ? (
+            <TermsEditor
+              entityId={view.entityId}
+              segment={segment}
+              initial={current?.steps ?? view.defaultSteps}
+              onClose={() => {
+                setEditing(false);
+              }}
+              onDone={() => {
+                setEditing(false);
+                toast.success(t('published'));
+                list.reload(view.entityId);
+              }}
+            />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

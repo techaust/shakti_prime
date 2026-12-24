@@ -1,3 +1,4 @@
+import { browserHistory } from './support/browser-history';
 import {
   dataGrid,
   expect,
@@ -100,7 +101,17 @@ test.describe('My expenses', () => {
   });
 
   test('leaving a claim with something unsaved asks first', async ({ page }) => {
-    await page.goto('/expenses');
+    // A phone's entries are in its menu, which closes as one is pressed.
+    const goTo = async (href: '/home' | '/expenses') => {
+      if (projectName() === 'phone') {
+        await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
+      }
+      const entry = page.locator(`nav a[href="${href}"]`).filter({ visible: true });
+      await (await hydrated(entry)).click();
+    };
+    // Reached inside the app, so Back has a page of the app to go to.
+    await page.goto('/home');
+    await goTo('/expenses');
     const start = await hydrated(page.getByRole('button', { name: 'New claim' }));
     const form = page.getByRole('heading', { name: 'New expense claim' });
     const back = page.getByRole('button', { name: 'Back to your claims' });
@@ -124,36 +135,52 @@ test.describe('My expenses', () => {
     await expect(back).toBeFocused();
     await expect(spent).toHaveValue('Tea for the office');
 
-    // The browser's Back asks too, each time, and a link of the app.
+    // Left by its own button: the person's claims, with nothing kept.
+    await back.click();
+    await leave.click();
+    await expect(page.getByRole('heading', { name: 'Your claims' })).toBeVisible();
+    await expect(start).toBeFocused();
+    await start.click();
+    await expect(spent).toHaveValue('');
+    await spent.fill('Tea for the office');
+
+    // The browser's Back asks too, each time, and so do a reload and a link of the app.
+    const history = await browserHistory(page);
     for (let i = 0; i < 2; i += 1) {
-      await page.goBack();
+      await history.back();
       await expect(question).toBeVisible();
       await keep.click();
       await expect(question).toHaveCount(0);
       await expect(spent).toHaveValue('Tea for the office');
     }
-    // A phone's entries are in its menu, which closes as one is pressed.
-    const goHome = async () => {
-      if (projectName() === 'phone') await page.getByRole('button', { name: 'Open menu' }).click();
-      await page.locator('nav a[href="/home"]').filter({ visible: true }).click();
-    };
-    await goHome();
+    let asked = 0;
+    page.once('dialog', (dialog) => {
+      asked += 1;
+      void dialog.dismiss();
+    });
+    await page.evaluate(() => {
+      window.location.reload();
+    });
+    await expect.poll(() => asked).toBe(1);
+    await expect(spent).toHaveValue('Tea for the office');
+    await goTo('/home');
     await expect(question).toBeVisible();
     await keep.click();
     await expect(page).toHaveURL(/\/expenses$/);
     await expect(spent).toHaveValue('Tea for the office');
 
-    // Left by Back: the person's claims, with nothing kept.
-    await page.goBack();
+    // Left by Back: the page before, and nothing is kept.
+    await history.back();
     await leave.click();
-    await expect(page.getByRole('heading', { name: 'Your claims' })).toBeVisible();
-    await expect(start).toBeFocused();
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await goTo('/expenses');
 
     // Left by a link: that page.
-    await start.click();
+    await (await hydrated(start)).click();
     await expect(spent).toHaveValue('');
     await spent.fill('Tea for the office');
-    await goHome();
+    await goTo('/home');
     await leave.click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -167,6 +194,8 @@ test.describe('My expenses', () => {
     await (await hydrated(page.getByRole('button', { name: 'New claim' }))).click();
     const spent = page.getByLabel('What you bought or paid for');
     await spent.fill('Tea for the office');
+    // The question's own code comes as the form opens, before it is asked.
+    await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Back to your claims' }).click();
     const question = page.getByRole('dialog', { name: 'Leave without saving?' });

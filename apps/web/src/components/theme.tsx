@@ -30,7 +30,6 @@ export function useThemeChoice(
   error: ErrorKey | undefined;
   reference: string | undefined;
 } {
-  const errors = useTranslations('errors');
   const { setTheme } = useTheme();
   const [chosen, setChosen] = useState<Theme>(saved);
   const [error, setError] = useState<ErrorKey | undefined>();
@@ -53,10 +52,9 @@ export function useThemeChoice(
       setChosen(before);
       setTheme(before);
       rememberOnThisDevice(before);
-      const known: ErrorKey = errors.has(result.error) ? result.error : 'internal';
-      setError(known);
+      setError(result.error);
       setReference(result.reference);
-      onError?.(known, result.reference);
+      onError?.(result.error, result.reference);
     });
   }
 
@@ -66,8 +64,6 @@ export function useThemeChoice(
 /** System, Light or Dark (docs/08-design-system.md §7). The screen switches at once; the profile keeps it. */
 export function ThemeSwitch({ saved }: { saved: Theme }) {
   const t = useTranslations('theme');
-  const errors = useTranslations('errors');
-  const app = useTranslations('app');
   const { chosen, choose, error, reference } = useThemeChoice(saved);
 
   return (
@@ -93,12 +89,9 @@ export function ThemeSwitch({ saved }: { saved: Theme }) {
           </label>
         ))}
       </div>
-      {error !== undefined && (
-        <p role="alert" className="text-danger text-sm">
-          {errors(error)}
-          {reference !== undefined && ` ${app('reference', { reference })}`}
-        </p>
-      )}
+      <FailureMessage
+        failure={error === undefined ? undefined : { error, reference, attempt: 0 }}
+      />
     </fieldset>
   );
 }
