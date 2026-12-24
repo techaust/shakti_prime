@@ -1,4 +1,5 @@
 import type { Principal } from '@shakti/contracts';
+import type { FileStore } from '../ports/file-store';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { RequestTx } from '@shakti/db';
 import type { z } from 'zod';
@@ -53,6 +54,13 @@ export interface CommandContext {
   hosted: boolean;
   /** The runtime's field cipher (`RunOptions.fieldCipher`), for a command that seals a field. */
   fieldCipher?: FieldCipher;
+  /**
+   * The runtime's file store (`RunOptions.fileStore`), for the few commands that must ask it or have
+   * it delete while they hold a file's row: whether the bytes are there before a file is made
+   * ready, and the deletion of bytes no row holds. Each call to it ends within the store's own
+   * time limits, well inside the transaction's.
+   */
+  fileStore?: FileStore;
   /**
    * Set when an import batch runs this command for one of its rows (`NestedRunOptions`): the
    * command then leaves out what only a person's own save needs, such as holding a new number.

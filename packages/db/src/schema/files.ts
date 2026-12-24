@@ -65,6 +65,12 @@ export const files = pgTable(
     capturedLat: numeric('captured_lat', { precision: 9, scale: 6 }),
     capturedLng: numeric('captured_lng', { precision: 9, scale: 6 }),
     capturedAccuracyM: integer('captured_accuracy_m'),
+    /**
+     * Since when the store has refused to delete the file's bytes, which are due: set at the first
+     * refusal and cleared when they go. After two days whoever looks after the system is told
+     * (`app.files_refused()`).
+     */
+    deleteRefusedSince: timestamp('delete_refused_since', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -124,6 +130,10 @@ export const files = pgTable(
     index('files_bytes_pending_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.bytesPending}`),
+    // The files the store will not delete, for the retry and the notice.
+    index('files_delete_refused_idx')
+      .on(t.entityId, t.deleteRefusedSince)
+      .where(sql`${t.deleteRefusedSince} is not null`),
     // The retired files' sweep: a company's files replaced by a newer one whose bytes are not yet
     // recorded deleted, oldest first.
     index('files_retired_kept_idx')

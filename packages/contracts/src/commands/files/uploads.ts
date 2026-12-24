@@ -165,11 +165,11 @@ export type SweepUploadsInput = z.infer<typeof SweepUploadsInput>;
 /** The most abandoned uploads one sweep refuses; the next run takes the rest. */
 export const SWEEP_UPLOADS_LIMIT = 500;
 
-/** The uploads one sweep refused, with the store keys whose bytes the worker deletes. */
+/** The uploads one sweep refused, whose bytes the worker then deletes (`files.file.drop_bytes`). */
 export const SweepUploadsDto = z
   .object({
     abandoned: z.number().int().min(0).max(SWEEP_UPLOADS_LIMIT),
-    keys: z.array(FileKeySchema).max(SWEEP_UPLOADS_LIMIT),
+    fileIds: z.array(IdSchema).max(SWEEP_UPLOADS_LIMIT),
   })
   .strict();
 export type SweepUploadsDto = z.infer<typeof SweepUploadsDto>;

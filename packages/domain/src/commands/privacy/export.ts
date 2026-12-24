@@ -1,5 +1,6 @@
 import {
   DomainError,
+  EXPORT_CONTENT_TYPE,
   ExpirePrivacyExportsInput,
   PrivacyExportRecordedDto,
   PrivacyExportsExpiredDto,
@@ -14,7 +15,7 @@ import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { assertEntityInScope } from '../imports/shared';
 
 /** The content type of an export, a ZIP archive. */
-export const PRIVACY_EXPORT_CONTENT_TYPE = 'application/zip';
+export const PRIVACY_EXPORT_CONTENT_TYPE = EXPORT_CONTENT_TYPE;
 
 /** Where an export's bytes are stored: `<company>/privacy_export/<file id>.zip`. */
 export function privacyExportKey(entityId: number, fileId: string): string {

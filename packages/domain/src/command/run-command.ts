@@ -15,6 +15,7 @@ import { inputHash } from '../idempotency/hash';
 import { databaseIdempotencyStore, type IdempotencyStore } from '../idempotency/store';
 import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
+import type { FileStore } from '../ports/file-store';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext } from './context';
 import type { AnyOfRequirement, Command, Requirement } from './define-command';
@@ -48,6 +49,8 @@ export interface RunOptions {
    * without it.
    */
   fieldCipher?: FieldCipher;
+  /** Where files are kept, for a command that acts on a file's bytes while it holds its row. */
+  fileStore?: FileStore;
 }
 
 /** Collects what an inner command writes, for its caller to write with its own rows. */
@@ -477,6 +480,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     inImportBatch,
     hosted: options.hosted !== false,
     ...(options.fieldCipher === undefined ? {} : { fieldCipher: options.fieldCipher }),
+    ...(options.fileStore === undefined ? {} : { fileStore: options.fileStore }),
     // Checked against the catalogue here, so a bad event fails the command that emits it.
     emit: (event) => {
       const parsed = parseEventPayload(event.type, event.payload);
@@ -521,6 +525,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
             ...(options.hosted === undefined ? {} : { hosted: options.hosted }),
             ...(options.idempotency === undefined ? {} : { idempotency: options.idempotency }),
             ...(options.fieldCipher === undefined ? {} : { fieldCipher: options.fieldCipher }),
+            ...(options.fileStore === undefined ? {} : { fileStore: options.fileStore }),
             ...(nested.idempotencyKey === undefined
               ? {}
               : { idempotencyKey: nested.idempotencyKey }),

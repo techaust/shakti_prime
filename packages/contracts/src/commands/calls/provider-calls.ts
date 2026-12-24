@@ -194,7 +194,8 @@ export type AttachCallRecordingInput = z.input<typeof AttachCallRecordingInput>;
 
 /**
  * What attaching did: `attached`, or `already` (the same file), and nothing for `other_file` (the
- * call has another recording), `not_ended` (the call has not ended) or `missing` (no such call).
+ * call has another recording), `not_ended` (the call has not ended), `missing` (no such call) or
+ * `erased` (the person or the lead was erased meanwhile: no recording of them is kept).
  */
 export const CALL_RECORDING_ATTACH_OUTCOMES = [
   'attached',
@@ -202,6 +203,7 @@ export const CALL_RECORDING_ATTACH_OUTCOMES = [
   'other_file',
   'not_ended',
   'missing',
+  'erased',
 ] as const;
 
 export const AttachCallRecordingDto = z
