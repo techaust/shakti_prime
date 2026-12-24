@@ -109,6 +109,20 @@ export const setUserRoles = defineCommand({
         payload: { roleId: r.roleId, revokedSessions: revoked.length },
       });
     }
+    // A new role in a company, or none there any more, may start or stop the person's visits: the
+    // schedule holds the leave only of people who go on visits.
+    for (const entityId of ctx.entityIds) {
+      const had = before.find((r) => r.entityId === entityId)?.roleId;
+      const has = rows.find((r) => r.entityId === entityId)?.roleId;
+      if (had === has) continue;
+      ctx.emit({
+        type: 'projects.visit_people.changed',
+        entityId,
+        aggregateType: 'user',
+        aggregateId: input.userId,
+        payload: { personId: input.userId },
+      });
+    }
     return loadUserDto(ctx.tx, input.userId);
   },
 });
