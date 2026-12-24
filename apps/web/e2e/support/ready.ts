@@ -1,10 +1,10 @@
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
 // A page a journey opens by its address is on the screen before React has taken it over, and
-// seconds before on a machine short of processors: a press then does nothing, typed text is lost
-// and a shortcut has nobody listening. `hydrated()` waits for one element, and a journey that
-// forgot it failed now and then. So `goto` and `reload` answer, in every browser the journeys
-// open, once the page is ready for the person.
+// seconds before on a machine short of processors. A shortcut pressed then has nobody listening
+// (the Calling page's `/` was lost every time), and a press may be lost too. `hydrated()` waits
+// for one element, and a journey that forgot it can fail now and then. So `goto` and `reload`
+// answer, in every browser the journeys open, once the page is ready for the person.
 
 /** How long a page may take to be ready after its load. */
 const READY_MS = 30_000;
