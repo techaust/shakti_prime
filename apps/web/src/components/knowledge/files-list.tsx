@@ -93,7 +93,7 @@ export function FilesList({
         <span className="flex min-w-0 flex-col items-start gap-0.5">
           <Link
             href={fileHref(file.id)}
-            className="max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline"
+            className="font-medium break-words underline-offset-4 hover:underline"
           >
             {file.title}
           </Link>

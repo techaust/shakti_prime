@@ -134,6 +134,7 @@ const poll = () =>
 const read = () => actions.recheckAnsweredMessages.mock.calls.length;
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   reads = heldAction();
   actions.recheckAnsweredMessages.mockImplementation(reads.action);

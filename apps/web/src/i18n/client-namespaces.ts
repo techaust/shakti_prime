@@ -146,6 +146,7 @@ export const CLIENT_SCOPES = {
     'customers',
     'documents',
     'holds',
+    'qualification',
     'quotes',
   ],
   '/knowledge': ['common', 'files', 'knowledge', 'knowledgePages', 'playbook', 'unsaved'],

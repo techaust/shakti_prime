@@ -273,7 +273,7 @@ export function KnowledgeFileScreen({
           ) : null}
           {readable ? (
             <Section
-              title={t(recording ? 'file.said' : 'file.text')}
+              title={t(correcting ? 'file.correct' : recording ? 'file.said' : 'file.text')}
               {...(recording || text.total === 0 ? {} : { note: t('file.textNote') })}
             >
               <div ref={said} id={WORDS_ID} tabIndex={-1} className="min-w-0 outline-none">

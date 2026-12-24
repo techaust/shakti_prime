@@ -91,9 +91,7 @@ test.describe('as an Executive', () => {
     await expect(page.getByText('Words corrected')).toBeVisible();
 
     await page.goto('/knowledge');
-    await (
-      await hydrated(page.getByLabel('Find a file, or words inside one'))
-    ).fill(`tank ${word} ki safai`);
+    await (await hydrated(page.getByLabel('Find files or words'))).fill(`tank ${word} ki safai`);
     const hit = page
       .getByRole('region', { name: 'Words inside files' })
       .getByRole('listitem')

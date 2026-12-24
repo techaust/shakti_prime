@@ -8470,7 +8470,7 @@
     "intro": "The company’s guides, terms, forms and recordings.",
     "filters": {
       "label": "Find files",
-      "findLabel": "Find a file, or words inside one",
+      "findLabel": "Find files or words",
       "kind": "Kind of file",
       "everyKind": "Every kind",
       "company": "Which company’s files",
@@ -9772,7 +9772,7 @@
     "composer": {
       "label": "Your question",
       "more": "Ask something more about this",
-      "next": "You can type your next question",
+      "next": "You can type your next question.",
       "askButton": "Ask"
     },
     "working": "Finding the answer",

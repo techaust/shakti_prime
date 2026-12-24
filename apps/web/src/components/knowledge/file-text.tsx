@@ -81,25 +81,30 @@ export function FileText({
       {parts.map((part) => {
         const number = part.position + 1;
         const here = number === opened;
+        // A short file is one part, which needs no number.
+        const name = [total > 1 ? t('part', { part: number, total }) : '', here ? t('opened') : '']
+          .filter((words) => words !== '')
+          .join('. ');
         return (
           <section
             key={part.position}
             id={partId(number)}
-            aria-labelledby={`${partId(number)}-name`}
+            aria-labelledby={name === '' ? undefined : `${partId(number)}-name`}
             className={cn(
               'flex min-w-0 scroll-mt-24 flex-col gap-1',
               here && 'border-accent bg-surface-2 rounded-md border-l-3 px-4 py-3',
             )}
           >
-            <h3
-              ref={here ? place : undefined}
-              id={`${partId(number)}-name`}
-              tabIndex={here ? -1 : undefined}
-              className="text-text-muted text-caption font-normal outline-none"
-            >
-              {t('part', { part: number, total })}
-              {here ? `. ${t('opened')}` : ''}
-            </h3>
+            {name === '' ? null : (
+              <h3
+                ref={here ? place : undefined}
+                id={`${partId(number)}-name`}
+                tabIndex={here ? -1 : undefined}
+                className="text-text-muted text-caption font-normal outline-none"
+              >
+                {name}
+              </h3>
+            )}
             <p className="break-words whitespace-pre-line">
               {here ? <Marked text={part.text} find={find} /> : part.text}
             </p>

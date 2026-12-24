@@ -425,10 +425,16 @@ export function ItemFacts({ item }: { item: InboxItemDto }) {
       {saved.length === 0 ? null : (
         <section className="flex flex-col gap-3">
           <h3 className="text-h3">{t('willSave')}</h3>
-          <Facts items={saved} />
+          <div className="max-w-md">
+            <Facts items={saved} />
+          </div>
         </section>
       )}
-      {facts.length === 0 ? null : <Facts items={facts} />}
+      {facts.length === 0 ? null : (
+        <div className="max-w-md">
+          <Facts items={facts} />
+        </div>
+      )}
       {/* A consent the form captured came with the enquiry and is recorded on the customer. */}
       {consent === null ? null : <p>{t('consent', { channel: consent })}</p>}
     </div>

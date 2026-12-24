@@ -304,6 +304,20 @@ export function AskScreen({
   const started = open !== undefined || working !== undefined;
   const steps = working?.lookups ?? [];
 
+  const under =
+    open === undefined ? (
+      started ? (
+        t('askedNow')
+      ) : (
+        t('intro')
+      )
+    ) : (
+      <>
+        {t.rich('asked', momentValues(open.conversation.updatedAt))}
+        {several ? ` ${t('covers', { companies: covers(open.conversation) })}` : ''}
+      </>
+    );
+
   return (
     <Page
       width="detail"
@@ -318,17 +332,13 @@ export function AskScreen({
         )
       }
       description={
-        open === undefined ? (
-          started ? (
-            t('askedNow')
-          ) : (
-            t('intro')
-          )
-        ) : (
+        earlier ? (
           <>
-            {t.rich('asked', momentValues(open.conversation.updatedAt))}
-            {several ? ` ${t('covers', { companies: covers(open.conversation) })}` : ''}
+            <span className="lg:hidden">{t('earlier.kept')}</span>
+            <span className="max-lg:hidden">{under}</span>
           </>
+        ) : (
+          under
         )
       }
       {...(started
@@ -352,7 +362,7 @@ export function AskScreen({
           {earlier ? t('earlier.back') : t('earlier.open')}
         </Button>
       }
-      {...(open === undefined
+      {...(open === undefined || earlier
         ? {}
         : {
             more: (
@@ -606,7 +616,7 @@ function EarlierQuestions({
       )}
       <FailureMessage failure={failure} />
       {more}
-      <p className="text-text-muted text-body-dense">{t('kept')}</p>
+      <p className="text-text-muted text-body-dense max-lg:hidden">{t('kept')}</p>
     </nav>
   );
 }

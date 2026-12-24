@@ -77,6 +77,7 @@ const sent = (action: { mock: { calls: unknown[][] } }) =>
   action.mock.calls.map(([input]) => input);
 
 beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   goTo('/inbox');
   actions.approveSuggestion.mockResolvedValue(done);

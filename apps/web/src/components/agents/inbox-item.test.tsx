@@ -34,7 +34,7 @@ function render(item: InboxItemDto, over: Partial<Parameters<typeof InboxItem>[0
 }
 
 const buttonsOf = (html: string) =>
-  [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
+  [...html.matchAll(/<button[^>]*>(.*?)<\/button>/gs)].map((m) => m[1]?.replace(/<[^>]*>/g, ''));
 
 describe('a drafted reply', () => {
   it('shows the message it answers as plain text, whatever the customer typed', () => {

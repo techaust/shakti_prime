@@ -116,7 +116,9 @@ export function RulePane({
       </Section>
       {draft ? <Beside review={review} /> : null}
       <Section level={3} title={t('review.about')}>
-        <Facts items={useFactsOf(review, people, companyName)} />
+        <div className="max-w-md">
+          <Facts items={useFactsOf(review, people, companyName)} />
+        </div>
         {review.source === null ? null : (
           <Fold title={t('review.passage')}>
             <p className="break-words whitespace-pre-line">

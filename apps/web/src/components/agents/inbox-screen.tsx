@@ -42,6 +42,7 @@ import {
   type InboxDraft,
   type InboxPress,
 } from '../../screens/inbox';
+import { dueFromLocal } from '../../screens/customers';
 import { KeysFold } from '../assistants/keys-fold';
 import { DateTime } from '../date-time';
 import type { DecisionQuestion } from '../screens/decision-dialog';
@@ -667,7 +668,7 @@ function Row({
     <>
       <span className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
         <span className="min-w-0 font-medium break-words">{words.whom(item)}</span>
-        <span className="text-text-subtle text-caption shrink-0 tabular-nums">
+        <span className="text-text-muted text-caption shrink-0 tabular-nums">
           <DateTime value={whenOf(item)} />
         </span>
       </span>
@@ -687,11 +688,23 @@ function Asked({ item, draft }: { item: InboxItemDto; draft: InboxDraft | undefi
   const words = useInboxWords();
   const body = item.fields.find((f) => f.name === 'body' || f.name === 'title');
   const typed = body === undefined ? null : (draft?.[body.name] ?? body.value);
+  const times = boxesOf(item).flatMap(({ kind, name, value }) => {
+    const local = draft?.[name];
+    const at = local === undefined ? value : dueFromLocal(local);
+    return kind === 'date_time' && at != null ? [{ name, at }] : [];
+  });
   return (
     <>
       <p className="font-medium">{words.whom(item)}</p>
       {typed === null || typed === '' ? null : (
         <p className="break-words whitespace-pre-line">{typed}</p>
+      )}
+      {times.length === 0 ? null : (
+        <p className="flex flex-wrap gap-x-4">
+          {times.map(({ name, at }) => (
+            <DateTime key={name} value={at} />
+          ))}
+        </p>
       )}
       <WroteAgain item={item} live newTab />
       <ItemFacts item={item} />

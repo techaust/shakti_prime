@@ -68,7 +68,7 @@ test.describe('as an Executive', () => {
     await expect(row.getByText('Being read')).toHaveCount(0, { timeout: 45_000 });
 
     // The words found inside it lead to their place in the file.
-    await page.getByLabel('Find a file, or words inside one').fill(`run the ${word} line`);
+    await page.getByLabel('Find files or words').fill(`run the ${word} line`);
     const inside = page.getByRole('region', { name: 'Words inside files' });
     const hit = inside.getByRole('listitem').filter({ hasText: title });
     await expect(hit).toBeVisible({ timeout: 45_000 });
@@ -82,9 +82,7 @@ test.describe('as an Executive', () => {
     await expectNoAxeViolations(page);
     // Back goes to the same words, still in the box.
     await page.getByRole('link', { name: 'Files with these words' }).click();
-    await expect(page.getByLabel('Find a file, or words inside one')).toHaveValue(
-      `run the ${word} line`,
-    );
+    await expect(page.getByLabel('Find files or words')).toHaveValue(`run the ${word} line`);
     await page.goBack();
 
     // The file itself, from its page: a Word document is saved, under the name it was added with.
@@ -169,7 +167,7 @@ test.describe('as a tele-caller of the snapshot company', () => {
     await expect(rowOf(tableOrCards(page, 'Files'), SNAPSHOT_VAULT.title)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add a file' })).toHaveCount(0);
 
-    const box = await hydrated(page.getByLabel('Find a file, or words inside one'));
+    const box = await hydrated(page.getByLabel('Find files or words'));
     await box.fill(SNAPSHOT_VAULT.question);
     const inside = page.getByRole('region', { name: 'Words inside files' });
     const hit = inside.getByRole('listitem').filter({ hasText: SNAPSHOT_VAULT.title }).first();
