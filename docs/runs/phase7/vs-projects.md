@@ -536,7 +536,7 @@ What keeps them from 10: the weight of `/projects`, at its limit; a mark for a s
 | Journeys on that build, on a new database, one project at a time, each picture taken anew: the eleven changed specs with `documents`, `orchestrator`, `schedule`, `visits`, `error-words`, `phase6-reports`, `reports`, `help`, `dispatch`, `content-policy`, `leave-guard`, `uat` and `shell` | desktop light 183 passed, 12 skipped, 1 failed; desktop dark 181, 14 skipped, the same 1 failed; phone 186 passed, 10 skipped. The one was `main`'s own journey of a cancelled visit, which looked for the old heading of a project; mended before the phone's run, and `project-visits` and `projects` then ran again in both desktops on fresh seeds: 52 passed |
 | Migrations 0474 to 0476 on an empty database, with everything of `main` before them | applied |
 | Real Postgres after the merge, on the database the journeys had used: db `grants`, `enum-sync`, `phase4-sweep`, `projects`, `subsidy`, `documents`, `schedule`, `app-reader`, `fail-closed`, `write-policies` and their neighbours | 1,351 passed |
-| DOMAINALL | |
+| The whole domain and web suites on real Postgres, on `9ce9f0909` and the same used database | domain 3,703 passed; web 973 passed, 3 skipped for the English OCR model that this VM has not, the same three as before |
 | `project-board-explain.ts`, again | as in [lists](../../04-architecture-appendix/lists.md#project-screens-at-volume), each within 10 % or 10 ms |
 | `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a branch, `status-23-12`, by a path |
 | The whole `pnpm test:security` | SUITE |
