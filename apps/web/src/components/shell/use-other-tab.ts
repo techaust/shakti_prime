@@ -5,6 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { companyInView, stayInCompany } from '../../actions/company';
 import { addressAfterSwitch } from '../../screens/company-switch';
+import { lookAgain } from '../screens/company-look';
 import {
   chooseHere,
   choseHere,
@@ -13,6 +14,7 @@ import {
   type InView,
 } from '../screens/company-tabs';
 import { afterPause, pressedSince, watchPresses } from '../screens/pause';
+import { backToPlace, reloadInPlace } from '../screens/reading-place';
 import { settle } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
 import { useCommand } from '../screens/use-command';
@@ -52,7 +54,7 @@ export function useOtherTab({ shown }: { shown: InView }) {
     );
     // Loaded afresh, not drawn again: a list or a form would keep what it holds of the company left.
     // The same address is loaded again in its place, which brings the person back to where they read.
-    if (address === path + search) window.location.reload();
+    if (address === path + search) reloadInPlace();
     else window.location.replace(address);
   }
 
@@ -73,7 +75,7 @@ export function useOtherTab({ shown }: { shown: InView }) {
         flushSync(() => {
           setTheirs(undefined);
         });
-        look();
+        lookAgain();
       });
       setTheirs({ company });
     }
@@ -87,7 +89,7 @@ export function useOtherTab({ shown }: { shown: InView }) {
       // Not answered (no signal, the sign-in ended): the next look or the next save says it.
       void settle(() => companyInView()).then((answer) => {
         if (!answer.ok) return;
-        if (theirs === undefined && pressedSince(asked)) look();
+        if (theirs === undefined && pressedSince(asked)) lookAgain();
         else inView(answer.data.company);
       });
     });
@@ -111,6 +113,7 @@ export function useOtherTab({ shown }: { shown: InView }) {
     [],
   );
   useEffect(() => {
+    backToPlace();
     const stop = watchPresses();
     return () => {
       stop();

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -24,6 +24,17 @@ const shows = (page: Page, company: string) =>
 /** What a tab with work in hand asks when another one has changed the company. */
 const question = (page: Page, company: string) =>
   page.getByRole('alertdialog', { name: `Another tab now shows ${company}` });
+
+/**
+ * Presses "Change this tab" until it is taken, which shows `then`: a press in the question's first
+ * moment is not taken as meant for it, since it may have been on its way before.
+ */
+const changeThisTab = (asks: Locator, then: Locator) =>
+  expect(async () => {
+    if (await then.isVisible()) return;
+    await asks.getByRole('button', { name: 'Change this tab' }).click({ timeout: 1_000 });
+    await expect(then).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 
 /** A tab that hears nothing from the others, as one the browser put to sleep. */
 const deaf = (page: Page) =>
@@ -65,6 +76,28 @@ test.describe('two tabs in two companies', () => {
     // And the other way round.
     await showCompany(page, 'All companies');
     await expect(shows(other, 'All companies')).toBeVisible();
+  });
+
+  test('a tab that follows on the same page stays where the person was reading', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/leads');
+    await showCompany(page, FIRST);
+    await page.setViewportSize({ width: 400, height: 400 });
+    await page.goto('/leads');
+    await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    const down = () => page.evaluate(() => window.scrollY);
+    await page.evaluate(() => {
+      window.scrollTo(0, 200);
+    });
+    expect(await down()).toBe(200);
+    const other = await context.newPage();
+    await other.goto('/leads');
+    await showCompany(other, SECOND);
+    await expect(shows(page, SECOND)).toBeVisible();
+    await expect.poll(down).toBe(200);
   });
 
   test('a tab that slept follows when it comes back, and asks when something is typed', async ({
@@ -114,6 +147,21 @@ test.describe('two tabs in two companies', () => {
     await expect(shows(other, FIRST)).toBeVisible();
   });
 
+  test('the question waits until the person has stopped typing', async ({ page, context }) => {
+    await page.goto('/leads');
+    await showCompany(page, FIRST);
+    await page.goto('/leads/new');
+    const name = await hydrated(page.getByLabel('Customer name'));
+    const other = await context.newPage();
+    await other.goto('/leads');
+    const words = 'Mohan Lal of Bikaner, his brother and their neighbour';
+    // Typed all the while the other tab changes. A question in the middle would take the rest.
+    await Promise.all([name.pressSequentially(words, { delay: 100 }), showCompany(other, SECOND)]);
+    await expect(name).toHaveValue(words);
+    await expect(question(page, SECOND)).toBeVisible();
+    await expect(name).toHaveValue(words);
+  });
+
   test('work in hand is given up when the person changes this tab too', async ({
     page,
     context,
@@ -125,8 +173,8 @@ test.describe('two tabs in two companies', () => {
     const other = await context.newPage();
     await other.goto('/leads');
     await showCompany(other, SECOND);
-    await question(page, SECOND).getByRole('button', { name: 'Change this tab' }).click();
-    await expect(shows(page, SECOND)).toBeVisible();
+    await expect(question(page, SECOND)).toBeVisible();
+    await changeThisTab(question(page, SECOND), shows(page, SECOND));
     await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
     await expect(page.getByLabel('Customer name')).toHaveValue('');
   });
@@ -151,15 +199,19 @@ test.describe('two tabs in two companies', () => {
     await panel.getByRole('button', { name: 'Send feedback' }).click();
     const asks = question(page, SECOND);
     await expect(asks).toBeVisible();
-    // Escape goes on here as well: it keeps what is in hand.
-    await page.keyboard.press('Escape');
-    await expect(asks).toBeHidden();
+    // Escape goes on here as well: it keeps what is in hand. One in the first moment does nothing.
+    await expect(async () => {
+      if (await asks.isVisible()) await page.keyboard.press('Escape');
+      await expect(asks).toBeHidden({ timeout: 3_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(panel.getByText(CHANGED)).toBeVisible();
     await expect(panel.getByLabel('Your feedback')).toHaveValue(words);
 
     // Back in its own company, the same press sends it.
     await panel.getByRole('button', { name: 'Send feedback' }).click();
-    await expect(panel.getByText('Thank you. Your feedback was sent')).toBeVisible();
+    await expect(page.getByText('Thank you. Your feedback was sent')).toBeVisible();
+    // A tab that hears nothing tells nothing either: the other one finds out at the front.
+    await wakes(other);
     await expect(shows(other, FIRST)).toBeVisible();
   });
 
@@ -185,7 +237,7 @@ test.describe('two tabs in two companies', () => {
     const panel = await openHelp(page);
     await panel.getByLabel('Your feedback').fill(`One tab ${String(Date.now())}`);
     await panel.getByRole('button', { name: 'Send feedback' }).click();
-    await expect(panel.getByText('Thank you. Your feedback was sent')).toBeVisible();
+    await expect(page.getByText('Thank you. Your feedback was sent')).toBeVisible();
   });
 });
 
@@ -204,7 +256,8 @@ test.describe('work a page guards itself', () => {
     await showCompany(other, SECOND);
     const asks = question(page, SECOND);
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
-    await asks.getByRole('button', { name: 'Change this tab' }).click();
+    await expect(asks).toBeVisible();
+    await changeThisTab(asks, leave);
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toBeHidden();
     // Nothing is decided yet, and nothing lost.
@@ -243,7 +296,7 @@ test.describe('a link with no signal', () => {
   test('leaves the page and says so, and works again with a signal', async ({ page, context }) => {
     await page.goto('/leads');
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
-    const link = page.getByRole('link', { name: 'New lead' }).first();
+    const link = page.getByRole('main').getByRole('link', { name: 'Add lead' });
     await expect(link).toBeVisible();
     // What keeps the page comes right after it.
     await page.waitForLoadState('networkidle');

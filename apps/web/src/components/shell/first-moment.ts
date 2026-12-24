@@ -7,7 +7,8 @@ const inQuestion = (target: EventTarget | null) =>
 /**
  * Looks after the moment in which a question nobody asked for appears over what the person is
  * doing: a key pressed in it was meant for the page. `putAway` takes the question away at once, and
- * the focus goes back to where it was, so that the key lands there and answers nothing.
+ * the focus goes back to where it was, so that the key lands there and answers nothing. Escape goes
+ * nowhere: there it could close a dialog with work in it.
  */
 export function firstMoment(putAway: () => void): {
   /** Whether the question has only just appeared, or is not here yet. */
@@ -30,12 +31,13 @@ export function firstMoment(putAway: () => void): {
     'keydown',
     (event) => {
       if (!isNow() || !inQuestion(event.target)) return;
-      if (from instanceof HTMLElement && from !== document.body && from.isConnected) {
+      const back = from instanceof HTMLElement && from !== document.body && from.isConnected;
+      if (back && event.key !== 'Escape') {
         putAway();
         from.focus();
       } else {
         event.preventDefault();
-        event.stopPropagation();
+        event.stopImmediatePropagation();
       }
     },
     options,

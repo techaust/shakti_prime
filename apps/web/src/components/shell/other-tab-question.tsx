@@ -31,6 +31,8 @@ export function OtherTabQuestion({ companies, shown }: OtherTabProps) {
       detail={t('detail', { company: name(mine) })}
       keepLabel={t('stay')}
       confirmLabel={t('change')}
+      // What is not saved does not come back.
+      serious
       pending={pending}
       error={
         failure === undefined ? undefined : words(failure.error, { reference: failure.reference })

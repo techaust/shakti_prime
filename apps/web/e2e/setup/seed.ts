@@ -247,8 +247,8 @@ async function ensureUser(
         await tx`insert into users (id, name, email, status)
                  values (${id}, ${name}, ${email}, 'invited')`;
       }
-      // Every run starts from the default look and name, so the screenshots compare like with like.
-      await tx`update users set theme = 'system', contrast = 'standard', name = ${name}
+      // Every run starts from the default look (no contrast chosen) and name, so the screenshots compare like with like.
+      await tx`update users set theme = 'system', contrast = null, name = ${name}
                where id = ${id}`;
       await tx`update principals set display_name = ${name} where id = ${id}`;
       await tx`delete from user_entity_roles where user_id = ${id}`;

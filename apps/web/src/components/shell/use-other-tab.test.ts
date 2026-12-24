@@ -75,9 +75,9 @@ class FakePlace extends EventTarget {
 const goOnHere = new FakePlace(true);
 
 /** Something happens on the page at `target`; whether it was let through. */
-function happens(type: string, target: EventTarget = goOnHere): boolean {
+function happens(type: string, target: EventTarget = goOnHere, key?: string): boolean {
   const event = new Event(type, { cancelable: true });
-  Object.defineProperty(event, 'target', { value: target });
+  Object.defineProperties(event, { target: { value: target }, key: { value: key } });
   return document.dispatchEvent(event);
 }
 
@@ -306,12 +306,21 @@ describe('a tab with work in hand', () => {
     await tab.leave();
   });
 
-  it('takes no hurried key where nothing had the focus', async () => {
+  it('takes no hurried key where nothing had the focus, and no hurried Escape', async () => {
     const tab = await openTab(1);
     done = keepTab();
     await tab.otherTabChooses(2);
     happens('focusin');
     expect(happens('keydown')).toBe(false);
+    expect(tab.current().theirs).toEqual({ company: 2 });
+    await tab.otherTabChooses(1);
+
+    const box = new FakePlace(false);
+    Object.assign(document, { activeElement: box });
+    await tab.otherTabChooses(2);
+    happens('focusin');
+    expect(happens('keydown', goOnHere, 'Escape')).toBe(false);
+    expect(box.focused).toBe(0);
     expect(tab.current().theirs).toEqual({ company: 2 });
     await tab.leave();
   });
