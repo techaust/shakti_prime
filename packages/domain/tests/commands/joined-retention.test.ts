@@ -1119,7 +1119,21 @@ describe('a join, an undo or a write that is running at the same time', () => {
       (e: unknown) => (e as { details?: { reason?: string } }).details?.reason ?? String(e),
     );
 
-  it.each(['uploading', 'filing'] as const)(
+  /** An upload's row by itself, as a job writes one: nothing before it looks at the customer. */
+  const writeFile = (account: string) =>
+    asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                  status, account_id, created_by)
+        values (${newId()}, 1, 'customer_document', 'memory', ${`1/customer_document/${newId()}`},
+                'New bill.jpg', 'image/jpeg', 120, ${'b'.repeat(64)}, 'pending', ${account}, ${exec.id})`,
+    ).catch((e: unknown) => {
+      const reason = (e as { constraint_name?: string }).constraint_name;
+      throw Object.assign(new Error('refused'), { details: { reason } });
+    });
+
+  it.each(['uploading', 'filing', 'writing'] as const)(
     '%s a paper while the clean-up holds the customer waits, and is refused; taken back, it is accepted',
     async (what) => {
       for (const end of ['commit', 'rollback'] as const) {
@@ -1151,19 +1165,21 @@ describe('a join, an undo or a write that is running at the same time', () => {
                     sha256: 'b'.repeat(64),
                     accountId: kept.account,
                   })
-                : asPrincipal(exec, (context) =>
-                    runCommand(
-                      fileDocument,
-                      { context, audit, outbox, hosted: false },
-                      {
-                        entityId: 1,
-                        accountId: kept.account,
-                        fileId: waiting,
-                        kind: 'site_photo',
-                        requirementKey: null,
-                      },
+                : what === 'writing'
+                  ? writeFile(kept.account)
+                  : asPrincipal(exec, (context) =>
+                      runCommand(
+                        fileDocument,
+                        { context, audit, outbox, hosted: false },
+                        {
+                          entityId: 1,
+                          accountId: kept.account,
+                          fileId: waiting,
+                          kind: 'site_photo',
+                          requirementKey: null,
+                        },
+                      ),
                     ),
-                  ),
             );
             // It waits for this transaction: nothing answers while the customer is held.
             const first = await Promise.race([
