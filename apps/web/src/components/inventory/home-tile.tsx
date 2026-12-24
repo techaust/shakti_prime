@@ -27,7 +27,7 @@ export function HomeFigures({
   return (
     <ul
       aria-label={label}
-      className="grid gap-x-9 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]"
+      className="grid grid-cols-1 gap-x-9 sm:grid-cols-[repeat(auto-fill,minmax(18rem,1fr))]"
     >
       {figures.map((figure) => (
         <li key={figure.key} className="border-border border-b">
@@ -40,7 +40,7 @@ export function HomeFigures({
             >
               {formatCount(figure.count)}
             </span>
-            <span className="min-w-0 flex-1">{figure.label}</span>
+            <span className="min-w-0 flex-1 break-words">{figure.label}</span>
             <OpenIcon aria-hidden className={`${ICON_SIZE.inline} text-text-muted shrink-0`} />
           </Link>
         </li>
