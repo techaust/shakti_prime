@@ -84,6 +84,7 @@ export function StepsOfLine({
                 {
                   id: 'asks',
                   header: t('asks'),
+                  phoneLabel: null,
                   cell: (s: (typeof rows)[number]) => (
                     <StepAsksCell
                       entityId={entityId}
@@ -100,8 +101,7 @@ export function StepsOfLine({
   );
 }
 
-const link =
-  'text-accent-text max-md:min-h-control-phone max-md:-my-2.75 inline-flex items-center underline-offset-4 hover:underline';
+const link = 'text-accent-text underline-offset-4 hover:underline';
 
 function StepAsksCell({
   entityId,

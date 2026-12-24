@@ -83,7 +83,7 @@ export function CommissionScreen({
                 </span>
               ),
             },
-            { id: 'basis', header: t('paidAs'), cell: (r) => basisName(r.basis) },
+            { id: 'basis', header: t('paidAs'), phoneLabel: null, cell: (r) => basisName(r.basis) },
             {
               id: 'amount',
               header: t('ruleAmount'),
@@ -97,6 +97,7 @@ export function CommissionScreen({
             {
               id: 'dates',
               header: t('ruleDates'),
+              phoneLabel: null,
               cell: (r) => (
                 <span className="text-text-muted">
                   {r.lastDay === null
