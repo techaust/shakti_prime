@@ -5,9 +5,9 @@
 | Branch | `feat/vs-projects` on GitHub, from `main`; part two on `feat/vs-visits` (confirmed: [borders §2](visual-borders.md#2-the-marked-choices), projects 1) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026 |
-| State | part one's early check done; no screen yet |
-| Next step | the lead reads the early check and answers the question of the allowed load; the screens wait for `vs-shell` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026 |
+| State | part one built; its last checks are in the report of seat 15 |
+| Next step | a review by another seat; the prep makes the Linux pictures; the pull request needs the owner's `checks-ok` (`js-budget.json`) |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.
@@ -261,3 +261,158 @@ The seven exported reads are in `reader-parity.test.ts`. No new command, so the 
 Read, and very good. **The load:** as built, an approval takes a load only when it equals the one recorded; when the company allows another, it is sent back and sent again, so the approver never locks a load nobody sent. The page says that in one sentence where the load is typed. **The time:** 472 ms for an Executive over 8,500 projects going on stands; the page draws its shape first and streams the list, and the figure is noted for the next look at volume. Every assumption stands. The screens wait for `vs-shell`; until then nothing is open here.
 
 ## Review
+
+### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
+In a cloud VM, in the worktree `vs-projects`, Postgres on 54331, the app on 3031. Skills loaded: `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`. The last one fetches its rules from an outside site a builder may not reach, so the design system's §5, §6 and §11 stood in for it.
+
+**Taken in,** each by a merge commit: `feat/vs-shell` (`951b83c9b`, `f065cc294`, `861c1a102`, `4cb24af20`) and `main` up to `4ca005c5c` (`28b7785bf`), with #478 through the shell. One conflict, the copy-lint word list, twice, where both sides' words stay. The migrations stand last: `0459_vs_projects_handed_in` and `0460_vs_projects_reads`; `pnpm db:generate` finds nothing to change.
+
+**One commit has no co-author lines** and stays as it is: `bc3a5d6d1` "wip: tests of the project screens' rules".
+
+**Built** (points 2 to 20)
+
+| Points | What | Files |
+|---|---|---|
+| 2 to 7 | Projects in five views, each with its count, filters, lines for a phone and a small window, Load more, and its own empty, loading and failed state; `/projects/cmc` leads to the contracts | `app/(bos)/projects/page.tsx`, `cmc/page.tsx`; `components/projects/`: `view-tabs`, `project-filters`, `board-list`, `held-list`, `finished-list`, `contracts-list`, `lanes`, `phone-rows`, `row-action`, `ask-papers`; `screens/project-list.ts`; `actions/project-board.ts` |
+| 7 to 11 | The project's header with one secondary button and More, the band, the line of steps, the six tabs, the visit, customer and people beside them | `[entityId]/[projectId]/page.tsx`; `project-more`, `project-band`, `project-line`, `project-beside`; `screens/project-page.ts`, `open-project.ts` |
+| 12 | Steps: the ticks, the portal's facts, the next steps' needs, what has happened | `steps-tab`, `step-act`, `ticks`, `happened` |
+| 13, 14, 15 | Their own pages: *Record the answer*, *Send for approval*, *Portal details*, *People on the project* | `answer/`, `send/`, `details/`, `people/`; `answer-form`, `send-form`, `gate-pack`, `details-form`, `people-form` |
+| 16 to 19 | Papers, Survey, Checks, Costs, Handover | `papers-tab`, `survey-tab`, `photos`, `checks-tab`, `check-form`, `costs-tab`, `charge-form`, `handover-tab`; `finance/job-costs-tab-summary.tsx` |
+| 20 | Loading, empty, failed and not found, each its own | the `loading.tsx` of each address, `not-found.tsx`, `read-failed` |
+
+Every form asks before unsaved work is lost. With no signal each form and each button says that nothing was saved, keeps what was typed, and works when the signal is back.
+
+**Changed in the domain since the early check**
+- `app.projects_missing_documents()` now counts a survey's site photo as filed, as `app.documents_missing()` does. The band and the list said a photo was missing while the Papers tab showed it: found by looking.
+- A project's papers no longer say "filed, but you may not open it" of a paper that only another kind of project asks for.
+- The board's reads stand in the list of reads over several companies.
+
+#### Every action of today, and where it went
+Nobody lost one. "Writes" is a person with `projects.write` for the company, or on their own project.
+
+| Today | Where it is now | Who |
+|---|---|---|
+| Change people | *Change* beside the people; *Change people* in More; its own page | Executive, General Manager, Project Manager |
+| Put on hold | More (never on a rooftop, whose steps have no hold) | the same |
+| Resume | the band of a project on hold | the same |
+| Complete the project | the band when every step is done; else More | the same |
+| Cancel the project; *Cancel* on the Subsidy tab | one line in More, last, behind the serious question; a rooftop's goes through its subsidy steps | the same |
+| Start subsidy steps | the band | who writes |
+| Mark done | Steps, under what the step needs; the band when it is all that is left | who writes |
+| Survey done, load increase started and sanctioned, agreement signed, material delivered, installation done | the band and Steps, behind one question | who writes |
+| Sign off quality check (rooftop) | the same place | who holds `projects.qc.signoff` |
+| Subsidy received | the band | who may record it today |
+| Send for approval, Send again | the band and the step's tick, to its own page | who writes |
+| Record approval; Record return | one page, *Record the answer*, from the band and the tick | who holds `projects.gate.approve`; the sender may record a return, never an approval |
+| Prepare, open and look back at the pack | the Send page, part 2; *What was sent* | who writes; opening as today |
+| Portal and bill details | shown on Steps; *Change* to its own page | who writes |
+| The papers a step needs; the link to the customer's papers | Papers: *File it*, *File another paper*, *Take off this project* | who holds `documents.write` |
+| Ask on WhatsApp | Papers, and the line of the list | who writes |
+| Fill in the check, fill it in again | Checks; the band | who writes, while the project goes on |
+| Sign off; Send back; earlier checks; open a photo | Checks: *Sign off and close step* when nothing else is needed, else *Sign off*; photos on the page, larger on a press | who holds `projects.qc.signoff`, never who filled it in |
+| Add a charge; Reverse | Costs | Accounts |
+| Open the kit; Prepare the kit again | Handover, once on the page | as today |
+| Renew a contract | the contract's line; Handover | Executive, General Manager, Project Manager |
+| Book a visit; the project's visits | the header, the band and the card beside the tabs, to the visit schedule | who holds `projects.schedule.write` |
+| Open the order; open the customer | More, or the header for a person who does not manage; the link beside *Customer* | who may read them |
+| Start project | the order's page, untouched | as today |
+| Change the steps; Change the papers asked for | the list's More, to Settings | as today |
+| The register's *Starts on* column | Handover, *Maintenance contract* | who reads the project |
+
+#### Beside the drawing
+Each screen was looked at beside its page of the drawing at 1440, 390 and 320 px, light and dark, with much, little and nothing, and with text at twice its size; the lists also at 1280, 1024 and 768 px. The differences, with their reason:
+
+| Difference | Why |
+|---|---|
+| The way in is *Needs attention* for who writes projects, *Going on* for who only reads | a reader has nothing to answer there |
+| *By step* and *Maintenance contracts* are not there for a person who reads only their own | the reads answer for the company |
+| *By step* names three projects a lane, then "N more" to the list | a lane with 200 would never end |
+| *Finished*: how it ended and the manager, no "Took" | the brief's columns; no read holds a length |
+| Contracts: a *Next reminder* column and no search | kept from today; the read finds by state alone |
+| Under 1280 px the list is lines, not a table | its six columns need 1,000 px; at 1024 px the names broke letter by letter |
+| The kind of work in place of "3 kW rooftop"; no planned hour; no names of photos | the brief's own table of what the product cannot do |
+| The visit, customer and people stand beside every tab; the drawing gives Survey, Checks and Costs the whole width | one place, whatever the tab |
+| On a phone the visit and the customer come before the tabs, the people after | the brief, point 10 |
+| *Directions* only where the place has coordinates; *Call* as `visitContact()` allows | point 10 |
+| *Record the answer*: what was sent stands under the form, not beside it; a load other than the one sent is to be recorded as a return; the load is typed, not filled in | the form page has one column; the application's command fixes the load that was sent; a figure from a letter should be read from it |
+| The sender sees *Approved* closed, with why | the drawing leaves it out; a closed choice says who can |
+| The handover's signature stands on Handover; the kit's messages say "Not sent", with no reason | the brief |
+| *Add a charge* under its heading; money with its paise | the kit's section holds one link at its head; the design system's money rule |
+| Photos one under another, each with *See it larger* | the kit's picture viewer; the drawing has a grid |
+| The people's page lists engineers until a name is searched | point 15 |
+| The menu's *Maintenance contracts* has the icon of Projects | it leads to a view of Projects |
+
+#### Scores, on the ten points of `visual-build.md`
+
+| Point | The five lists | A project and its tabs | The four form pages |
+|---|---|---|---|
+| 1 Tokens and parts | 10 | 9 | 10 |
+| 2 The one layout | 9 | 10 | 10 |
+| 3 One place for actions | 9 | 9 | 10 |
+| 4 The way in and back | 10 | 10 | 10 |
+| 5 Words and states | 9 | 9 | 9 |
+| 6 Accessibility | 9 | 9 | 9 |
+| 7 Weight | 8 | 9 | 9 |
+| 8 Journeys and pictures | 9 | 9 | 9 |
+| 9 The drawing | 9 | 9 | 9 |
+| 10 The eye | 9 | 9 | 9 |
+
+What keeps each from 10:
+- **1:** the ticks, the history and the photo are this area's own, as the brief says; no other area has seen them.
+- **2 and 3, lists:** the filter row takes two lines with five filters at 1280 px (the shell's); each line has one button, and the rest is one press away.
+- **3, a project:** on a phone the bar holds "…" alone when there is no secondary button (the shell's).
+- **5:** a date can break in two at a line's end on a phone ("24-" and "12-2026"); on *What was sent* the approval's name stands in the heading and in the line under it. The search box's hint is cut (the shell's width).
+- **6:** axe is clean in every journey, and focus goes to the first field that is wrong. No real screen reader and no real phone was used.
+- **7:** `/projects` stands 0.5 kB under its limit, so the next thing added there needs room made. Lighthouse was not run.
+- **8:** the Linux pictures are not made; mine were made in this VM to be looked at and thrown away.
+- **9 and 10:** the differences above; and I scored my own work, so the reviewer's eye counts for more.
+
+#### For the lead
+**Seen in the shell and the kit, not touched**
+- The kit's `PlainTable` gives its last column one pixel. A picture fixes the table's columns, so in every picture of a table with buttons and a changing value the button was cut off, though the page itself shows it whole. My lists give their buttons a least width; other areas will meet it. The remedy belongs in `plain-table.tsx` or `e2e/support/snap.ts`.
+- A changing value inside a closed fold is masked at a place where nothing stands, so a picture of a phone or a rooftop holds a few stray strips from *See every step*. `snap.ts` could leave out what a closed fold holds.
+- The filter row wraps *Clear them* alone onto a second line at 1280 and 1440 px with five filters, and cuts the search box's hint.
+- The form page leaves a gap between its title and a short line under it on a desktop. At 320 px the header's "…" drops under a long description. With large text the row of tabs scrolls.
+- `WaitBand` has no role of its own.
+- `cn()`'s short table knows no `row-start-*`; the project page uses a property instead.
+- In `components/shell` I took one line out of a list, as that test asks: `page-actions.test.ts`.
+
+**Read by nobody but their tests now:** the domain's `listCmcRegister`, `cmcRegisterCounts`, `listProjects`, `listProjectFilters` and `readProjectDocumentAsks`. Their server actions are gone; I left the queries, since their security tests stand on them.
+
+**`apps/web/js-budget.json`** gains four addresses (answer 203, send 199, people 196, details 196, each measured plus 5 %), `/projects/cmc` goes down from 205 to 185, and no limit rises. It is a checks file, so **the pull request needs the owner's `checks-ok`**.
+
+**For `vs-visits`:** the addresses of the schedule and the time of a visit moved from `screens/schedule.ts` to `screens/visit-links.ts`, and `schedule.ts` hands them on, so its callers stand. The tests of the project's visits moved from `schedule.test.tsx` to `project-beside.test.tsx` with the card.
+
+#### The Linux pictures, for the prep
+- **To delete** (three each): `project-documents`, `subsidy-tab`, `subsidy-return-dialog`, `discom-packs-card`, `cmc-register`.
+- **To make:** `projects-attention`, `projects-steps`, `projects-finished`, `projects-contracts`, `projects-nothing-found`, `project-people`, `project-papers`, `project-answer`, `project-answer-returned`, `project-send`, `subsidy-steps`, `subsidy-sent-back`.
+- **To make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `project-start-dialog`, `account-projects`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `project-handover`, `project-handover-before`, `project-cancel-visits-dialog`, `job-costs-tab`, `field-survey`, `field-signature`.
+- **Expected to stay, not compared:** `checklists`, `project-steps`, `job-costs-list`, `job-cost-sheet`, `job-costs-by-engineer`, `documents-to-check`, but for what the shell changes round them.
+
+#### Assumptions
+- A project's address keeps where the reader came from (`?from=`), so *Projects* leads back to that view.
+- A tab's count is what needs a person, not how many lines it holds.
+- A village is found by likeness, as the search's own rule has it, and the lines keep the order of what waits longest.
+- A stage's move asks one question first, since no stage is opened again.
+- *Load must be increased first* reads "No" where nothing is recorded, as the column's own default says.
+
+#### Plans at volume, measured again on 24-12-2026
+`packages/domain/tests/spike/project-board-explain.ts`: 10,000 projects over four companies, the third run; the whole table is in [lists.md](../../04-architecture-appendix/lists.md#project-screens-at-volume).
+
+| Read | `EXPLAIN (ANALYZE)` | Whole read |
+|---|---|---|
+| The facts, an Executive over four companies (8,600 going on or on hold) | 295 ms | 471 ms (Needs attention), 427 ms (Going on) |
+| The facts, a Project Manager of one company | 114 ms | 188 ms |
+| The facts, a Field Engineer's own | 8 ms | 22 ms |
+| The facts, found by a village | 26 ms | 62 ms |
+| One project's band | 2 ms | 12 ms |
+| Papers missing, 8,100 projects, with the survey's photos | 38 ms | |
+| Finished, a page and its count | 0.7 ms and 0.5 ms | 6 ms |
+| Maintenance contracts | | 18 ms |
+| The people of the filter; people on the project | 51 ms; 22 ms | |
+| A project's papers | 0.2 ms | 12 ms |
+
+The page draws its frame first and streams the tabs' counts, the filters and the list, as the early check asked.
+
+#### Checks
+Still to run when this was written, on an empty database: `pnpm test:security` in full, then the journeys on a fresh seed.
