@@ -365,6 +365,100 @@ A strong review. **All fifteen are mended in one round,** 1 first, and the owner
 
 Then `report: vs-returns fixes`, with the scores you would now give. The same reviewer looks again.
 
+### 24-12-2026, seat 10 (lane 903), in the cloud: the fifteen findings, the lead's rulings and the 15 days
+
+**A draft: vs-stock's fixes are still to be taken in, and the final checks run after that.** On `feat/vs-stock` at 58724a682 and `main` as it holds it. The failing tests were committed first, finding 1 before the rest.
+
+#### Finding by finding
+| No. | Mended | Tested |
+|---|---|---|
+| 1 | `app.warranty_product_came()` takes the serial's lock and then asks where it is: in stock in a hub's bin of the claim's company, on no draft return, picked for no dispatch that is not delivered, held as leftover for none. Else *This product isn't free in your stock*, beside its box, with the keyboard there. | written off, back with the vendor, on a draft return and one given up, picked, given to a customer, held as leftover; straight at the table, past the command; six races against the write-off and the vendor's return |
+| 2 | One rule over an item's lines: what is left of the item is handed down its lines in order, in the read the forms use; the command's bound is the same sum | one item on two lines, by quantity and by serial number: what is offered is taken, one more is refused |
+| 3 | Every form of the slice that is fetched opens through one part (`asked-form.tsx`), as *Turn down this claim* does: the page stays, *The question did not open. Check your signal and try again.*, and the next press fetches again. Also *Use leftover stock* and *Start a warranty claim* on a customer's page | a fetch that fails and one that comes; Escape; both journeys press with the network off, then on |
+| 4 | The products are read by a part of their own, keyed by the customer, so its failure is its own: said, with *Try again*. *Start the claim* says to wait for them and the keyboard goes to *Try again* | a failed first read, then the claim |
+| 5 | The day is the day the claim went to the vendor, from the claim itself, in the band and on the steps | no log at all |
+| 6 | Each action takes the rights held in the record's company, and nothing outside it. A read that names a company does the same; the customers and products of *Start a claim* are looked for in each company the person starts claims in | every one of the 16 changes and 20 reads, for a person with two roles in two companies, over all companies and with each chosen; a company not viewed; signed out |
+| 7 | The claim's forms read their own products, hubs, bins and vendors, and say when one did not come, with *Try again* | each of them failing |
+| 8 | Hub, then bin, both empty. The faulty one's hub follows the new one's until it is chosen; its bin never does | nothing is sent without them |
+| 9 | *Decide this first: {item}*, and a return of two items in the journey | axe on it |
+| 10 | The order is a link only for whoever opens orders | both |
+| 11 | A search by serial number or name over all of a customer's products, shown when there are more than eight; the sentence while there are more; the chosen one stays in sight; the list slides inside itself, so the button stays near | the 201st product, by its number |
+| 12 | The step, on a claim the seed made 20 days ago: one written off since is refused, the one that came ends it | the journey |
+| 13 | No ring while the place is empty | by eye |
+| 14 | The claim's page reads no hub, bin or vendor; a form reads the hubs' names, then one hub's bins | |
+| 15 | The search box takes the room there is on a phone | by eye at 320 px |
+
+**The rulings beside them.** Search over both lists (7) by the customer, a serial number or the number, in the filter row; also by the vendor for goods that go back, and by the item among leftovers. What went to leftovers during a count stays on the return (8), unchanged. The two indexes are dropped (9).
+
+**The owner's 15 days.** `WORKSHOP_DEFAULTS.warranty.vendorAnswerDays`, counted in days of India: 14 days say nothing, 15 do. The claim's band and its row then say to ask the vendor; the tab *With the vendor* counts those claims in the colour of what waits, for whoever records the answer. Such a claim is first in the list since the list stands by the day it was sent. No notice is sent.
+
+#### What a search tells
+- **A customer's name finds only rows that name the customer to the same person.** Accounts row security keeps customers from a Store Manager, though a return's row names its customer to them, so the returns' search asks a definer, `app.returned_from_customer(text)`: for whom `app.dispatch_order_facts()` is, only customers of dispatches that returns and leftovers came from, and orders only for who sees them. The policies' own answers are its oracle, for each staff role in each company, on both pools. Claims are searched under the customers' own policy, so a role that reads *Name not shown to you* finds nothing by a name.
+- A lot of leftovers hidden by a count is found by nothing. No amount is searched.
+
+#### Decided here
+- A search holds the text as typed, in any case, and does not guess at spelling, so the rows keep the list's order. The numbers beside the tabs stay those of the whole lists.
+- A serial number is looked for from three characters.
+- A list over *All companies* still takes the rights held in every one of them. A person who reads stock in some alone gets the first of those, named in the filter, as the finder does.
+- The search over a customer's products shows from the ninth, and *I do not know yet* then stands first, since below 200 products nobody would find it.
+- The empty search box holds *Name, serial, number*, which fits it on a phone and on a computer; its name to a screen reader is the whole sentence. The list's filter row has a word for that (`hint`), for whichever list needs it.
+
+#### Found and mended beside the findings
+- **The number boxes, tried one by one** (`number-boxes.test.tsx`, 41 cases): record a return, log a leftover, decide an item, write a leftover off, use a leftover, each with 12.5, 0.125, a number that is none, one too many. **Use leftover stock left a lot out in silence** when its number could not be read ("1,5"), took the others, and sent one past what the lot holds. Now it says so at the box, keeps what was typed and takes nothing. The other four were right.
+- **A search of returns by whoever counts stock took 0.6 seconds** at volume, since every serial number of the companies was asked whether a count hides it. Only the returned ones are asked now.
+
+#### Plans at volume
+The volumes of the early check, 100 runs of each on both pools under the viewer's policies, on 24-12-2026; all 23 rows are in [stock](../../04-architecture-appendix/stock.md#the-returns-leftovers-and-warranty-claims-screens-reads-vs-returns).
+
+| Search | Who | p95 (`app_user`, `app_reader`) |
+|---|---|---|
+| Finished returns, a word 2,000 customers have | an Inventory Manager | 118 ms, 113 ms |
+| the same, while hubs are counted | a Store Manager | 178 ms, 201 ms (591 ms and 613 ms before) |
+| Finished returns, nothing found | the same two | 77 ms and 81 ms; 151 ms and 151 ms |
+| Leftovers, a customer | an Inventory Manager | 147 ms, 148 ms |
+| Leftovers that were used, nothing found | the same | 159 ms, 169 ms |
+| Finished claims, a word 2,000 customers have | the same | 73 ms, 72 ms |
+| Finished claims, nothing found | a Store Manager | 140 ms, 139 ms |
+| The products of a dealer with 3,000, a serial number | an Inventory Manager | 16 ms, 16 ms |
+
+The rows of the open tab go by `stock_returns_entity_kind_state_idx`, `surplus_pool_entity_state_idx` and `warranty_claims_list_idx`, a returned serial by its key, a customer's products by `serials_account_idx`; no plan asked for an index. The lists with no search, their tab numbers and their first pages stand as before without the two indexes that went.
+
+#### Checks so far, before vs-stock's fixes are taken in
+The final run on the merged tree takes their place. The production build ran with vs-stock's two test files that did not typecheck at 58724a682 set aside; their mend is on its branch.
+- **Journeys**, from one newly seeded copy, retries off, axe on every page and question: `returns.spec` and `warranty.spec` whole, 33 of 33 (25 of them the sign-ins) on a computer in light and in dark and on a phone (in dark at the second go: the journey pressed a row before the search had answered, and now waits), with a return of two items and a claim that ends by the product that came. The ten older specs around these pages (`customers`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `job-costs`, `labels`, `orders`, `procurement`, `purchase-orders`): 86 of 86, in light.
+- **On Postgres:** the domain's files of returns, claims, leftovers and their reads, run in parts as they changed: 131 passed and 1 failed (a fixture, mended), then 42 and 56 passed; db 698 (grants, isolation, sweep, warranty and the lists of definers); web 9 (a person of two roles).
+- **Web:** `components/returns`, `inventory` and `shell` 119 of 119; the claim's forms 9 of 9. Lint of what was touched: clean but for vs-stock's `stock-counts.spec.ts`. Copy check clean. 140 pages within their budgets, no budget line changed.
+- **Not run yet:** the security suite whole, dbverify, the unit suites whole, the older specs in dark and on a phone.
+
+#### My scores now
+| | Returns and leftovers | Record a return, log leftovers | One return | Warranty claims | Start a claim | One claim |
+|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 9 | 10 | 9 | 9 |
+| 2 The one layout | 10 | 10 | 9 | 10 | 10 | 10 |
+| 3 Actions | 9 | 10 | 10 | 9 | 10 | 10 |
+| 4 Way in, way back | 10 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 9 | 9 | 9 | 9 | 9 | 9 |
+| 6 Accessibility | 9 | 10 | 9 | 9 | 10 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journey, pictures | 9 | 9 | 9 | 9 | 9 | 9 |
+| 9 Beside the drawing | 10 | 9 | 9 | 10 | 9 | 9 |
+| 10 Critique | 9 | 9 | 9 | 9 | 9 | 9 |
+
+What keeps each from 10:
+- **1 and 2:** the box in which an item is decided is that page's own; the list of products that slides inside itself is the claim's own, since the kit's radio buttons have no long list.
+- **3, the lists:** on a phone the row's button stands on the left under the card, as the kit draws it.
+- **5:** a quantity has no unit; a date can break over two lines on a narrow phone; a Store Manager reads *Name not shown to you* down the list of claims.
+- **6:** the names in a phone's list and the links beside a record are 22 and 19 px high, the kit's.
+- **7:** inside the limits, but Lighthouse did not run here.
+- **8:** the baselines are made in the Linux image by the lead's prep; I looked at pictures of my own.
+- **9:** *what the drawing shows and is not built*, in the table of the first report, without its line on the search and the one on the days.
+- **10:** the finder still shows deliveries with nothing left to return among the others, and the sentence *Ask {vendor} for an answer* fills two lines of its column.
+
+#### Open
+- **For vs-stock, which has said the same of its area:** nothing here sends what a person last read (`seen`); `fix/fu-read-then-done` was not on this branch's base. What this slice's commands take is bound by what is left at the moment of saving, and a step a claim or a return is past is refused (*Refresh the page to see where it stands*). Two people who each decide 2 of the same 5 metres still do so twice: that is what `seen` would catch.
+- **The lead's prep:** the Linux pictures of both specs. The new and changed ones: the two lists (their search box), `warranty-replace-dialog` (the hub, then the bin) and the first return, now of two items.
+- *Usage:* Opus 5.6 at high, seat 10 (lane 903).
+
 ## Review
 
 _Lane 885, seat 2, on `a47bc90f1`, and lane 886's change to it up to `6d06b8b57`: the slice's diff on `feat/vs-stock`, the cases by data on the slot's Postgres through the real commands and queries, and the production build in the browser with the journeys' own people._
