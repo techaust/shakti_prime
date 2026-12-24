@@ -17,11 +17,11 @@ import { deviceCapture, type Capture } from '../capture/device';
 import { useDraft } from '../capture/drafts';
 import { NotKept } from '../capture/not-kept';
 import { useCaptureRecords } from '../capture/records';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
+import { Body, Button, Choice, Field, Notice, Screen } from '../components/ui';
 import { t, type MessageKey } from '../i18n';
 import { PhotoState } from '../uploads/photo-state';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
-import { Choice, jobChoice } from './check-in-screen';
+import { jobChoice } from './check-in-screen';
 
 const STATE_KEYS: Record<string, MessageKey> = {
   draft: 'expenses.states.draft',
