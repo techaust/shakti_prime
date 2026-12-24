@@ -221,13 +221,13 @@ In work. The full security suite, the journeys and the pictures have **not** run
 #### What was taken in, each by its own merge commit
 | Branch | At | Its migrations here |
 |---|---|---|
-| `main` | `c02a70fa5` (#475) | |
-| `feat/vs-shell` | `db8f2abb4` | 0455 to 0460 |
-| `feat/vs-projects` | `063bc9a19` | 0461, 0462 |
+| `main` | `bbf2ef661` (#479) | |
+| `feat/vs-shell` | `831cac5fe` | 0455 to 0460 |
+| `feat/vs-projects` | `f2268ccce` | 0461, 0462 |
 | `fix/fu-leave-cancel` | `26733203f` (its last fixes, reported) | 0463 to 0465, 0468 |
 | `fix/fu-visit-cancelled` | `e2fbd6788` (its first report) | 0466, 0467 |
 
-`main` has moved on since (#479, #483), and `fix/fu-visit-cancelled` is being mended on another seat: neither is in. Compared: no function, check or policy is redefined on two sides; 0468 redefines `app.schedule_busy()`, `app.leave_meeting_visit()` and the policy `unavailability_read` after 0465, their latest text here.
+`fix/fu-visit-cancelled` is being mended on another seat; its later commits are not in. Compared: no function, check or policy is redefined on two sides; 0468 redefines `app.schedule_busy()`, `app.leave_meeting_visit()` and the policy `unavailability_read` after 0465, their latest text here.
 
 #### The lead's points
 - **A Field Engineer's queue** offers what the project's page offers, by name, for one of their own projects and not for a colleague's (`approvals-queue.test.ts`).
