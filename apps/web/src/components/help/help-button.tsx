@@ -4,7 +4,7 @@ import { Button } from '@shakti/ui';
 import { HelpIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
 import { preload, useShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
@@ -25,14 +25,25 @@ const preloadPanel = preload(loadPanel);
 export function HelpButton() {
   const t = useTranslations('help');
   const { open, setOpen, show, draw } = useShellPart('help', loadPanel);
+  // Set while the phone's menu, which is gone by then, opened the panel.
+  const [from, setFrom] = useState<HTMLElement | null>(null);
+  const showHere = () => {
+    setFrom(null);
+    show();
+  };
   const pathname = usePathname();
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!isHelpShortcut(event, otherDialogOpen(), pathname)) return;
     event.preventDefault();
     if (open) setOpen(false);
-    else show();
+    else showHere();
   });
-  const onOpen = useEffectEvent(show);
+  const onOpen = useEffectEvent((event: Event) => {
+    setFrom(
+      event instanceof CustomEvent && event.detail instanceof HTMLElement ? event.detail : null,
+    );
+    show();
+  });
 
   useEffect(() => {
     window.addEventListener('keydown', onKey);
@@ -56,11 +67,15 @@ export function HelpButton() {
         className="max-md:hidden"
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onClick={show}
+        onClick={showHere}
       >
         <HelpIcon aria-hidden />
       </Button>
-      {draw({ open, onOpenChange: setOpen })}
+      {draw({
+        open,
+        onOpenChange: setOpen,
+        returnFocusTo: from === null ? undefined : () => [from],
+      })}
     </>
   );
 }
