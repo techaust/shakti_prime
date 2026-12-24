@@ -76,6 +76,8 @@ describe('sending an approval’s papers', () => {
               flow: 'surya_ghar',
               state: 'active',
               milestones: [],
+              createdAt: '2026-12-01T06:00:00.000Z',
+              stateChangedAt: '2026-12-01T06:00:00.000Z',
             },
             people: [],
           },
