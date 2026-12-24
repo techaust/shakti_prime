@@ -92,7 +92,7 @@ export function MonthCalendar({
   }
 
   return (
-    <table ref={table} className="w-full table-fixed border-separate border-spacing-[3px]">
+    <table ref={table} className="w-full table-fixed border-collapse">
       <caption className="sr-only">{label}</caption>
       <thead>
         <tr>
@@ -156,7 +156,7 @@ export function MonthCalendar({
                 </>
               );
               return (
-                <td key={day} className="p-0">
+                <td key={day} className="max-md:p-px p-0.5">
                   {onChoose === undefined ? (
                     <span className={look} aria-current={day === today ? 'date' : undefined}>
                       {words}
