@@ -230,3 +230,11 @@ The other reads are in the early check.
 **Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
 
 ## Review
+
+### 24-12-2026, seat 10 (lane 851)
+Opus 5.6 at high, seat 10 (lane 851), in the cloud worktree `vs-field-2`. **In work: what stands here so far is confirmed by runs; the ranking, the verdict and the rest follow.**
+
+Found so far, with the real app, router, lock, sync and store, and the office in memory:
+- A spend, or a receipt's photo, is lost without a word when a claim the office already has is sent a second time as a new one.
+- A claim kept as the app went to the background hides the office's later one, and the next change writes over it.
+- The field app's whole suite failed once in one run: 658 passed, 1 failed (`capture-screens.test.tsx`, the first test of Check in).
