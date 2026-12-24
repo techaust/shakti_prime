@@ -8431,28 +8431,45 @@
     }
   },
   "knowledge": {
-    "title": "Knowledge",
-    "intro": "Search what the business knows, and see the files it learns from.",
-    "search": {
-      "heading": "Search",
-      "label": "What do you want to know?",
-      "hint": "Type a question or a few words, such as a pump size or a scheme name.",
-      "search": "Search",
-      "notSwitchedOn": "Search is not switched on yet. It will work once it is set up.",
-      "none": "Nothing in the files you can read matches this. Try other words.",
-      "found": "{count, plural, one {# passage found} other {# passages found}}",
-      "from": "From {title}"
+    "title": "Files",
+    "intro": "The company’s guides, terms, forms and recordings.",
+    "filters": {
+      "label": "Find files",
+      "find": "Find a file, or words inside one",
+      "kind": "Kind of file",
+      "everyKind": "Every kind",
+      "company": "Which company’s files",
+      "everyCompany": "All files",
+      "groupOnly": "For every company"
     },
-    "files": {
-      "heading": "Files",
-      "empty": "No files yet. Files added to the Knowledge Vault appear here.",
+    "list": {
+      "caption": "Files",
+      "file": "File",
       "for": "For",
       "everyCompany": "Every company",
-      "findBy": "Who can find it",
-      "kind": "Kind",
-      "added": "Added on",
-      "passages": "{count, plural, one {# passage} other {# passages}}",
-      "actions": "Actions for {title}"
+      "whoFinds": "Who can find it",
+      "added": "Added",
+      "empty": {
+        "title": "No files yet",
+        "message": "A file you may read is listed here once it is added."
+      },
+      "none": {
+        "title": "No file like this",
+        "message": "Take a filter off to see more files."
+      }
+    },
+    "found": {
+      "names": "Files with this name",
+      "noName": "No file has these words in its name.",
+      "inside": "Words inside files",
+      "looking": "Looking inside the files",
+      "count": "{count, plural, =0 {No file is close to these words.} one {Found in one file.} other {Found in # files.}}",
+      "allFiles": "This looks inside every file you can read, whatever filter is on.",
+      "place": "{title}, part {part}",
+      "noOther": "No other file is close to these words.",
+      "ask": "Ask this question",
+      "askHint": "Want an answer in a sentence?",
+      "notSwitchedOn": "Looking inside files is not switched on yet. Files are found by their name until it is."
     },
     "sensitivity": {
       "staff_ai_ok": "All staff",
@@ -8460,9 +8477,9 @@
       "exec_only": "Executives only"
     },
     "sensitivityHelp": {
-      "staff_ai_ok": "Everyone on the team can find it, and so can the assistants that help callers.",
-      "management": "Executives, General Managers and Accounts can find it.",
-      "exec_only": "Only Executives can find it."
+      "staff_ai_ok": "Everyone on the team, and the assistants that help callers.",
+      "management": "Executives, General Managers and Accounts.",
+      "exec_only": "No one else sees it in the list or the search."
     },
     "source": {
       "pdf": "PDF",
@@ -8475,53 +8492,92 @@
       "waiting": "Being read",
       "indexed": "Ready to search",
       "failed": "Could not be read",
-      "unavailable": "Waiting for search",
+      "unavailable": "Waiting to be read",
       "archived": "Archived"
     },
-    "add": "Add a file",
-    "addTitle": "Add a file to the Knowledge Vault",
-    "addIntro": "Give it a title and choose who can find it, then upload a PDF, a photo, a Word document, an Excel workbook or a recording. Numbers on photos are covered before they are read, and numbers in a recording's transcript before it is kept.",
-    "titleLabel": "Title",
-    "titleHint": "A name people will recognise in search results.",
-    "titleMissing": "Give the file a title.",
-    "forLabel": "For",
-    "forHint": "A file for every company can be added only while All companies is chosen at the top.",
-    "findByLabel": "Who can find it",
-    "fileLabel": "File",
-    "uploaded": "Uploaded and checked. Add it to the vault.",
-    "uploadFirst": "Upload the file before you add it.",
-    "addToVault": "Add to the vault",
-    "addedNotice": "Added. The file is being read for search.",
-    "readAgain": "Read again",
-    "readAgainNotice": "The file is being read again.",
-    "archive": "Archive",
-    "archiveTitle": "Archive this file?",
-    "archiveIntro": "{title} will no longer appear in search. This cannot be undone.",
-    "archivedNotice": "Archived. The file no longer appears in search.",
-    "fileHint": "{types} up to {size}, or a recording as a WAV file up to {recordingSize}, which holds about 13 minutes of a standard recording",
-    "fileWrongType": "This kind of file cannot be added. Choose a {types} file. Save a recording as a WAV file first: MP3, M4A and OGG recordings cannot be added.",
-    "fileTooLarge": "This file is too large. A document or photo can be up to {size}, and a WAV recording up to {recordingSize}.",
+    "add": {
+      "openButton": "Add a file",
+      "title": "Add a file",
+      "file": "The file",
+      "kinds": "A PDF, photo, Word or Excel file, or a WAV recording.",
+      "chosen": "To be added: {name}",
+      "wrongType": "This file cannot be added. Choose a PDF, photo, Word or Excel file. Save an MP3, M4A or OGG recording as a WAV file first.",
+      "tooLarge": "This file is too large. A document or photo can be up to {size}, and a WAV recording up to {recordingSize}.",
+      "uploaded": "Uploaded and checked.",
+      "uploadFirst": "Choose the file first, and wait until it is uploaded.",
+      "name": "Name",
+      "nameHint": "What people will look for.",
+      "nameMissing": "Give the file a name.",
+      "for": "For",
+      "forHint": "To add a file for every company, choose All companies at the top first.",
+      "whoFinds": "Who can find it?",
+      "addButton": "Add the file",
+      "done": "The file is added. It can be searched in a few minutes."
+    },
     "file": {
-      "title": "Knowledge Vault file",
-      "back": "Back to Knowledge",
-      "about": "About this file",
-      "open": "Open file",
+      "title": "File",
+      "backFound": "Files with these words",
+      "openButton": "Open file",
       "download": "Download file",
+      "downloadRecording": "Download recording",
+      "more": "More actions for {title}",
+      "readAgain": "Read the file again",
+      "readAgainWait": "It is being read now.",
+      "readAgainNotice": "The file is being read again.",
+      "correct": "Correct the words",
+      "correctWait": "It can be corrected once it has been read.",
+      "archive": {
+        "archiveButton": "Archive the file",
+        "title": "Archive this file?",
+        "detail": "“{title}” leaves the list and the search, and the assistants stop using it. This cannot be undone.",
+        "keepIt": "Keep it",
+        "done": "The file is archived.",
+        "failed": "This did not open. Check your connection and try again."
+      },
+      "about": "About this file",
+      "kind": "Kind",
+      "addedBy": "Added by",
+      "addedByGone": "No longer known",
+      "correctedOn": "Words corrected",
+      "waiting": {
+        "title": "The file is being read",
+        "detail": "Its text shows here when that is done, in a few minutes at most."
+      },
+      "notRead": "This file could not be read",
+      "waitsForSearch": "This file is not read yet",
+      "archived": {
+        "title": "This file is archived",
+        "detail": "It is in no list and no search, and the assistants do not use it."
+      },
+      "text": "What it says",
+      "textNote": "The text as Shakti read it. The file itself has its pictures and its layout.",
+      "part": "Part {part} of {total}",
+      "opened": "The place you opened",
+      "partGone": "The place you opened is no longer in this file. This is its text from the start.",
+      "before": "Show the parts before",
+      "after": "Show the next parts",
+      "noText": "There is no text to show yet.",
       "recording": "Recording",
       "player": "Play the recording {title}",
       "cannotPlay": "This recording cannot be played here. Ask your administrator to check file storage.",
       "notPlayable": "This browser cannot play this recording. Download it to play it on your device.",
-      "downloadRecording": "Download the recording",
-      "transcript": "Transcript",
-      "transcriptLabel": "What was said",
-      "transcriptHint": "Correct any words the speech service heard wrongly, such as Rajasthani or Marwari words. Write in English letters. Numbers like Aadhaar and phone numbers are covered when you save.",
-      "transcriptMissing": "Write what was said before you save.",
-      "save": "Save transcript",
-      "savedNotice": "Saved. The recording is being read again for search from your transcript.",
-      "correctedOn": "Corrected on",
-      "transcribing": "The recording is being turned into text. The transcript shows here when it is ready.",
-      "readingAgain": "This transcript is being read again for search. You can correct it once that is done.",
-      "noTranscript": "There is no transcript yet. The reason is shown above."
+      "said": "What was said",
+      "transcribing": "The recording is being turned into text. The words show here when that is done.",
+      "noTranscript": "The words of this recording are not written yet.",
+      "rules": {
+        "title": "Rules that come from it",
+        "none": "No rule comes from this file yet.",
+        "more": "The first {count} rules are shown. The Playbook has the rest.",
+        "openPlaybook": "Open the Playbook"
+      }
+    },
+    "correcting": {
+      "label": "What was said",
+      "hint": "Correct what was heard wrongly, in English letters. Phone and Aadhaar numbers are covered when you save.",
+      "missing": "Write what was said before you save.",
+      "saveButton": "Save the words",
+      "cancel": "Cancel",
+      "saved": "Saved. The search finds the new words in a few minutes."
     }
   },
   "notifications": {

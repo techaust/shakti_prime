@@ -137,8 +137,17 @@ export const CLIENT_SCOPES = {
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
-  '/inbox': ['activity', 'agentInbox', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
-  '/knowledge': ['common', 'files', 'knowledge', 'knowledgePages', 'playbook'],
+  '/inbox': [
+    'activity',
+    'agentInbox',
+    'agents',
+    'common',
+    'customers',
+    'documents',
+    'holds',
+    'quotes',
+  ],
+  '/knowledge': ['common', 'files', 'knowledge', 'knowledgePages', 'playbook', 'unsaved'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
   '/orders': [

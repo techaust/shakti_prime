@@ -1,72 +1,102 @@
-import { Button } from '@shakti/ui';
+import { KNOWLEDGE_WAITING_STALE_SECONDS, type KnowledgeFileTextDto } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getKnowledgeFile, playKnowledgeRecording } from '../../../../../actions/knowledge';
+import {
+  getKnowledgeFile,
+  getKnowledgeFileText,
+  playKnowledgeRecording,
+} from '../../../../../actions/knowledge';
+import { listRulesFromFile } from '../../../../../actions/playbook';
+import { readHolding } from '../../../../../components/knowledge/parts';
 import { KnowledgeFileScreen } from '../../../../../components/knowledge/knowledge-file-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
+import { filesHref, FIND_MAX, idParam, partParam } from '../../../../../screens/knowledge';
 import { firstFailure } from '../../../../../screens/result';
 import { PageErrorSentences } from '../../../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('knowledge'), (await getTranslations('knowledge'))('file.title'));
 }
 
 /**
- * One Knowledge Vault file (docs/03-roadmap-appendix/phase2.md §6.4): where it stands, and for a
- * recording (K3) its player, through the short-lived address the file checks' store signs, beside
- * its transcript, which a holder of `knowledge.vault.write` corrects. A file the caller may not
- * read, or an address that names none, shows the not-found screen.
+ * One Knowledge Vault file (docs/03-roadmap-appendix/phase2.md §6.4): its text at the place the
+ * address names (`?part=`, with the words it was found by in `?find=`), where it stands, for a
+ * recording (K3) its player, through the short-lived address the file checks' store signs, and for
+ * a person who writes rules the ones it gave. A file the caller may not read, or an address that
+ * names none, shows the not-found screen.
  */
 export default async function KnowledgeFilePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ knowledgeFileId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { principal, access, can } = await screenAccess(navRequires('knowledge'));
-  const { knowledgeFileId } = await params;
-  if (!UUID.test(knowledgeFileId)) notFound();
-  const t = await getTranslations('knowledge');
-  const file = await getKnowledgeFile(knowledgeFileId);
+  const id = idParam((await params).knowledgeFileId);
+  if (id === undefined) notFound();
+  const asked = await searchParams;
+  const part = partParam(asked.part);
+  const find = typeof asked.find === 'string' ? asked.find.trim().slice(0, FIND_MAX) : '';
+  const writesRules = can('knowledge.playbook.draft', 'all');
+  const textFrom = (from: number) => getKnowledgeFileText({ knowledgeFileId: id, from });
+  const [file, placed, rules] = await Promise.all([
+    getKnowledgeFile(id),
+    textFrom(part === undefined ? 0 : readHolding(part)),
+    writesRules ? listRulesFromFile({ knowledgeFileId: id }) : undefined,
+  ]);
   if (!file.ok && ['knowledge_file_missing', 'forbidden'].includes(file.error)) notFound();
-  const back = (
-    <Button asChild variant="secondary">
-      <Link href="/knowledge">{t('file.back')}</Link>
-    </Button>
-  );
   if (!file.ok) {
+    const t = await getTranslations('knowledge');
     return (
-      <Page title={t('file.title')} width="detail" actions={back}>
+      <Page
+        title={t('file.title')}
+        width="detail"
+        back={{ href: filesHref(find), label: t('title') }}
+      >
         <FailureMessage failure={firstFailure(file)} />
       </Page>
     );
   }
   const vault = file.data;
+  // A place that has gone since the address was made: the text from its start, and the page says so.
+  const text =
+    placed.ok && placed.data.parts.length === 0 && placed.data.total > 0
+      ? await textFrom(0)
+      : placed;
+  const none: KnowledgeFileTextDto = { knowledgeFileId: id, total: 0, parts: [], next: null };
   // A recording is played from its checked upload; one the store cannot sign shows a sentence.
   const played = vault.sourceType === 'audio' ? await playKnowledgeRecording(vault.id) : undefined;
   const archived = played?.ok === false && played.error === 'knowledge_file_archived';
   const names = companyNames(access);
+  const canWrite = can('knowledge.vault.write', 'all');
   return (
-    <Page title={vault.title} width="detail" actions={back}>
-      <PageErrorSentences keys={[vault.errorReason, archived ? 'knowledge_file_archived' : null]}>
-        <KnowledgeFileScreen
-          initial={vault}
-          company={vault.entityId === null ? undefined : (names[vault.entityId] ?? undefined)}
-          // A file of the whole group is changed in a request for every company (ADR 0016).
-          entityId={vault.entityId ?? principal.entityIds[0] ?? 0}
-          canCorrect={can('knowledge.vault.write', 'all')}
-          {...(played?.ok === true ? { audioUrl: played.data.url } : {})}
-          audioArchived={archived}
-        />
-      </PageErrorSentences>
-    </Page>
+    <PageErrorSentences keys={[vault.errorReason, archived ? 'knowledge_file_archived' : null]}>
+      <KnowledgeFileScreen
+        key={vault.id}
+        initial={vault}
+        text={text.ok ? text.data : none}
+        company={vault.entityId === null ? undefined : names[vault.entityId]}
+        {...(canWrite
+          ? {
+              keeper: {
+                // A file of the whole group is changed in a request for every company (ADR 0016).
+                entityId: vault.entityId ?? principal.entityIds[0] ?? 0,
+                waitingStaleSeconds: KNOWLEDGE_WAITING_STALE_SECONDS,
+              },
+            }
+          : {})}
+        {...(rules?.ok === true ? { rules: rules.data } : {})}
+        part={part}
+        find={find}
+        audio={{ ...(played?.ok === true ? { url: played.data.url } : {}), archived }}
+      />
+    </PageErrorSentences>
   );
 }

@@ -1,93 +1,341 @@
-import type { KnowledgeFileDetailDto } from '@shakti/contracts';
+// @vitest-environment jsdom
+import {
+  KNOWLEDGE_TEXT_PARTS,
+  type KnowledgeFileFactsDto,
+  type KnowledgeFileTextDto,
+} from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
 import { KnowledgeFileScreen } from './knowledge-file-screen';
+import { PARTS_PER_READ, readHolding } from './parts';
 
-vi.mock('../../actions/knowledge', () => ({
+const actions = vi.hoisted(() => ({
+  archiveKnowledgeFile: vi.fn(),
   correctKnowledgeTranscript: vi.fn(),
+  getKnowledgeFileText: vi.fn(),
   openKnowledgeFile: vi.fn(),
   playKnowledgeRecording: vi.fn(),
   recheckKnowledgeFile: vi.fn(),
+  recheckKnowledgeFileText: vi.fn(),
+  reindexKnowledgeFile: vi.fn(),
 }));
+vi.mock('../../actions/knowledge', () => actions);
+vi.mock('next/navigation', () => import('../../testing/navigation'));
 
-function render(
-  file: Partial<KnowledgeFileDetailDto>,
-  canCorrect = false,
-  audioArchived = false,
-): string {
-  return renderToStaticMarkup(
+const ID = '01990000-0000-7000-8000-00000000f001';
+const FILE: KnowledgeFileFactsDto = {
+  id: ID,
+  entityId: 1,
+  fileId: '01990000-0000-7000-8000-00000000f002',
+  title: 'Pump care guide',
+  sensitivity: 'staff_ai_ok',
+  sourceType: 'pdf',
+  state: 'indexed',
+  chunks: 3,
+  indexedAt: '2026-11-30T06:30:00.000Z',
+  errorReason: null,
+  createdAt: '2026-11-30T06:30:00.000Z',
+  updatedAt: '2026-11-30T06:30:00.000Z',
+  transcript: null,
+  transcriptCorrectedAt: null,
+  addedByName: null,
+};
+const KEEPER = { entityId: 1, waitingStaleSeconds: 900 };
+
+/** Parts from a place, each saying which it is. */
+const textOf = (from: number, count: number, total: number): KnowledgeFileTextDto => ({
+  knowledgeFileId: ID,
+  total,
+  parts: Array.from({ length: count }, (_, i) => ({
+    position: from + i,
+    text: `Words of place ${String(from + i + 1)}`,
+  })),
+  next: from + count < total ? from + count : null,
+});
+
+type Props = Partial<ComponentProps<typeof KnowledgeFileScreen>>;
+const screen = (file: Partial<KnowledgeFileFactsDto> = {}, props: Props = {}) => (
+  <KnowledgeFileScreen
+    initial={{ ...FILE, ...file }}
+    text={textOf(0, 3, 3)}
+    company="Shakti Supreme"
+    {...props}
+  />
+);
+const render = (file: Partial<KnowledgeFileFactsDto> = {}, props: Props = {}): string =>
+  renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <KnowledgeFileScreen
-        initial={{
-          id: '01990000-0000-7000-8000-00000000f001',
-          entityId: 1,
-          fileId: '01990000-0000-7000-8000-00000000f002',
-          title: 'Pump care guide',
-          sensitivity: 'staff_ai_ok',
-          sourceType: 'pdf',
-          state: 'indexed',
-          chunks: 3,
-          indexedAt: '2026-11-30T06:30:00.000Z',
-          errorReason: null,
-          createdAt: '2026-11-30T06:30:00.000Z',
-          updatedAt: '2026-11-30T06:30:00.000Z',
-          transcript: null,
-          transcriptCorrectedAt: null,
-          ...file,
-        }}
-        company="Shakti Supreme"
-        entityId={1}
-        canCorrect={canCorrect}
-        audioArchived={audioArchived}
-      />
+      {screen(file, props)}
     </NextIntlClientProvider>,
   );
+
+const words = en.knowledge.file;
+const more = () => document.querySelector(`[aria-label="More actions for ${FILE.title}"]`);
+/** Opens More and gives the item with these words; the menu loads when it is first used. */
+async function moreItem(name: string): Promise<HTMLElement> {
+  const trigger = more();
+  if (!(trigger instanceof HTMLElement)) throw new Error('no More button');
+  await acted(() => {
+    trigger.focus();
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    trigger.click();
+  });
+  return vi.waitFor(() => {
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((i) =>
+      i.textContent.startsWith(name),
+    );
+    if (item === undefined) throw new Error(`no item "${name}"`);
+    return item;
+  });
 }
 
-const { open, download } = en.knowledge.file;
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  for (const action of Object.values(actions)) action.mockReset();
+});
+afterEach(async () => {
+  await unmount();
+  vi.useRealTimers();
+});
 
-describe('a vault file’s page', () => {
+describe('a file’s page', () => {
   it.each(['pdf', 'photo'] as const)('opens a %s in the browser', (sourceType) => {
     const html = render({ sourceType });
-    expect(html).toContain(open);
-    expect(html).not.toContain(download);
+    expect(html).toContain(words.openButton);
+    expect(html).not.toContain(words.download);
   });
 
   it.each(['word', 'excel'] as const)('downloads a file of kind %s', (sourceType) => {
     const html = render({ sourceType });
-    expect(html).toContain(download);
-    expect(html).not.toContain(open);
+    expect(html).toContain(words.download);
+    expect(html).not.toContain(words.openButton);
   });
 
   it('offers nothing the server would refuse', () => {
     for (const html of [
       render({ state: 'archived' }),
-      render({ state: 'failed', errorReason: 'knowledge_file_rejected' }, true),
-      render({ sourceType: 'audio' }),
+      render({ state: 'failed', errorReason: 'knowledge_file_rejected' }, { keeper: KEEPER }),
     ]) {
-      expect(html).not.toContain(open);
-      expect(html).not.toContain(download);
+      expect(html).not.toContain(words.openButton);
+      expect(html).not.toContain(words.download);
     }
-    expect(render({ state: 'archived' }, true)).toContain(open);
+    expect(render({ state: 'archived' }, { keeper: KEEPER })).toContain(words.openButton);
   });
 
-  it('shows an archived recording’s player and transcript only to whoever may add files', () => {
+  it('keeps who can find it, who added it and its changes for those who may change it', () => {
+    const html = render();
+    expect(html).not.toContain(en.knowledge.list.whoFinds);
+    expect(html).not.toContain(words.addedBy);
+    expect(html).not.toContain('More actions');
+    const kept = render({ addedByName: 'An Executive' }, { keeper: KEEPER });
+    expect(kept).toContain(en.knowledge.sensitivity.staff_ai_ok);
+    expect(kept).toContain('An Executive');
+    expect(kept).toContain('More actions');
+  });
+
+  it('shows an archived recording’s player and words only to whoever may add files', () => {
     const recording = {
       sourceType: 'audio',
       state: 'archived',
       transcript: 'Pump ki service har chhe mahine.',
     } as const;
-    expect(render(recording)).not.toContain('Pump ki service');
-    expect(render(recording, true)).toContain('Pump ki service');
+    const none = { text: textOf(0, 0, 0) };
+    expect(render(recording, none)).not.toContain('Pump ki service');
+    expect(render(recording, { ...none, keeper: KEEPER })).toContain('Pump ki service');
   });
 
   it('says a recording is archived where its company is out of reach, not that storage failed', () => {
     const recording = { sourceType: 'audio', state: 'archived', entityId: null } as const;
-    const html = render(recording, true, true);
+    const html = render(recording, { keeper: KEEPER, audio: { archived: true } });
     expect(html).toContain(en.errors.knowledge_file_archived);
-    expect(html).not.toContain(en.knowledge.file.cannotPlay);
-    expect(render(recording, true)).toContain(en.knowledge.file.cannotPlay);
+    expect(html).not.toContain(words.cannotPlay);
+    expect(render(recording, { keeper: KEEPER })).toContain(words.cannotPlay);
+  });
+
+  it('writes what a file says as text, never as markup', () => {
+    const text = textOf(0, 1, 1);
+    const html = render(
+      { title: '<img src=x>' },
+      {
+        text: {
+          ...text,
+          parts: [{ position: 0, text: '<script>alert(1)</script> pump <b>on</b>' }],
+        },
+        part: 1,
+        find: 'pump',
+      },
+    );
+    expect(html).not.toMatch(/<script|<img src=x|<b>on/);
+    expect(html).toContain('&lt;script&gt;');
+  });
+});
+
+describe('a file opened at a place', () => {
+  it('reads as many parts at a time as the server answers', () => {
+    expect(PARTS_PER_READ).toBe(KNOWLEDGE_TEXT_PARTS);
+    expect([1, 20, 21, 45].map(readHolding)).toEqual([0, 0, 20, 40]);
+  });
+
+  it('goes to the part, says which it is, and marks there the words it was found by', async () => {
+    await mount(screen({}, { part: 2, find: 'place 2' }));
+    const place = document.getElementById('part-2');
+    expect(place?.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toBe('Part 2 of 3. The place you opened');
+    expect([...document.querySelectorAll('mark')].map((m) => m.textContent)).toEqual([
+      'place',
+      '2',
+    ]);
+    expect([...document.querySelectorAll('mark')].every((m) => place?.contains(m))).toBe(true);
+  });
+
+  it('says that a place has gone, and shows the text from its start', () => {
+    const html = render({}, { part: 9 });
+    expect(html).toContain(words.partGone);
+    expect(html).toContain('Words of place 1');
+    expect(html).not.toContain(words.opened);
+  });
+
+  it('reads on, before and after, without a part twice', async () => {
+    actions.getKnowledgeFileText.mockImplementation(({ from }: { from: number }) =>
+      Promise.resolve({ ok: true, data: textOf(from, Math.min(20, 45 - from), 45) }),
+    );
+    await mount(screen({}, { part: 25, text: textOf(20, 20, 45) }));
+    await click(button(words.after));
+    await click(button(words.before));
+    await settled();
+    expect(actions.getKnowledgeFileText.mock.calls.map(([sent]) => sent as unknown)).toEqual([
+      { knowledgeFileId: ID, from: 40 },
+      { knowledgeFileId: ID, from: 0 },
+    ]);
+    const parts = [...document.querySelectorAll('h3')].map((h) => h.textContent.split('.')[0]);
+    expect(parts).toEqual(Array.from({ length: 45 }, (_, i) => `Part ${String(i + 1)} of 45`));
+    expect(document.body.textContent).not.toContain(words.after);
+    expect(document.body.textContent).not.toContain(words.before);
+  });
+});
+
+describe('a file being read', () => {
+  it('shows its text by itself once it has been read', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    actions.recheckKnowledgeFile.mockResolvedValue({ ok: true, data: FILE });
+    actions.recheckKnowledgeFileText.mockResolvedValue({ ok: true, data: textOf(0, 1, 1) });
+    await mount(screen({ state: 'waiting' }, { text: textOf(0, 0, 0) }));
+    expect(document.body.textContent).toContain(words.waiting.title);
+    expect(document.body.textContent).toContain(words.noText);
+    vi.advanceTimersByTime(4_000);
+    await settled();
+    expect(document.body.textContent).toContain('Words of place 1');
+    expect(document.body.textContent).not.toContain(words.waiting.title);
+    vi.advanceTimersByTime(20_000);
+    expect(actions.recheckKnowledgeFile).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('correcting the words of a recording', () => {
+  const recording = { sourceType: 'audio', transcript: 'Pump ki sarvice.' } as const;
+
+  it('opens one box from More, saves it with the page’s button and shows the words as kept', async () => {
+    actions.correctKnowledgeTranscript.mockResolvedValue({
+      ok: true,
+      data: { ...FILE, ...recording, transcript: 'Pump ki service. [phone]', state: 'waiting' },
+    });
+    await mount(screen(recording, { keeper: KEEPER }));
+    expect(document.querySelector('textarea')).toBeNull();
+    await click(await moreItem(words.correct));
+    await vi.waitFor(() => {
+      expect(document.querySelector('textarea')).not.toBeNull();
+    });
+    const box = document.querySelector('textarea');
+    expect(box?.value).toBe('Pump ki sarvice.');
+    expect(document.activeElement).toBe(box);
+    await click(button(en.knowledge.correcting.saveButton));
+    await settled();
+    expect(actions.correctKnowledgeTranscript).toHaveBeenCalledWith(
+      { entityId: 1, knowledgeFileId: ID, transcript: 'Pump ki sarvice.' },
+      expect.anything(),
+    );
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.body.textContent).toContain('Pump ki service. [phone]');
+  });
+
+  it('keeps the box and its words when the save is refused', async () => {
+    actions.correctKnowledgeTranscript.mockResolvedValue({
+      ok: false,
+      error: 'knowledge_transcript_not_roman',
+    });
+    await mount(screen(recording, { keeper: KEEPER }));
+    await click(await moreItem(words.correct));
+    await vi.waitFor(() => {
+      expect(document.querySelector('textarea')).not.toBeNull();
+    });
+    await click(button(en.knowledge.correcting.saveButton));
+    await settled();
+    expect(document.querySelector('textarea')?.value).toBe('Pump ki sarvice.');
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      en.errors.knowledge_transcript_not_roman,
+    );
+  });
+
+  it('cannot be opened while the recording is being read', async () => {
+    await mount(screen({ ...recording, state: 'waiting' }, { keeper: KEEPER }));
+    const item = await moreItem(words.correct);
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.textContent).toContain(words.correctWait);
+  });
+});
+
+describe('archiving a file', () => {
+  it('asks once, and does nothing when it is kept', async () => {
+    await mount(screen({}, { keeper: KEEPER }));
+    await click(await moreItem(words.archive.archiveButton));
+    await click(await vi.waitFor(() => button(words.archive.keepIt)));
+    await settled();
+    expect(actions.archiveKnowledgeFile).not.toHaveBeenCalled();
+  });
+
+  it('archives it on the answer and goes back to Files', async () => {
+    actions.archiveKnowledgeFile.mockResolvedValue({ ok: true, data: FILE });
+    const { router } = await import('../../testing/navigation');
+    router.push.mockClear();
+    await mount(screen({}, { keeper: KEEPER }));
+    await click(await moreItem(words.archive.archiveButton));
+    await vi.waitFor(() => button(words.archive.keepIt));
+    await click(button(words.archive.archiveButton));
+    await settled();
+    expect(actions.archiveKnowledgeFile).toHaveBeenCalledWith(
+      { entityId: 1, knowledgeFileId: ID },
+      expect.anything(),
+    );
+    expect(router.push).toHaveBeenCalledWith('/knowledge');
+  });
+});
+
+describe('the rules a file gave', () => {
+  it('names each with its state and opens it in the Playbook', () => {
+    const html = render(
+      {},
+      {
+        rules: {
+          rules: [
+            {
+              id: ID,
+              entityId: null,
+              type: 'policy',
+              title: 'No promise about subsidy',
+              state: 'approved',
+              sourcePosition: 0,
+            },
+          ],
+          more: false,
+        },
+      },
+    );
+    expect(html).toContain(`/knowledge/playbook?rule=${ID}`);
+    expect(html).toContain('No promise about subsidy');
+    expect(render()).not.toContain(words.rules.title);
   });
 });
