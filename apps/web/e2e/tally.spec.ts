@@ -307,9 +307,9 @@ test.describe('the daily check as Accounts', () => {
     await expect(page.getByText('No daily check waits')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'tally-checks-empty', {
-      // What the other journeys match moves the counts.
+      // What the other journeys match moves the counts, and one figure more moves the tabs.
       mask: [
-        page.getByRole('navigation', { name: 'Parts of Tally work' }).locator('span'),
+        page.getByRole('navigation', { name: 'Parts of Tally work' }),
         page.getByText(/^Read from Tally|^Nothing has been read/),
       ],
     });

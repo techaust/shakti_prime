@@ -27,11 +27,16 @@ async function openPaymentsDue(page: Page, query = ''): Promise<Locator> {
   return dataGrid(page, 'Everyone who owes');
 }
 
-/** What other journeys' orders and the clock move: the company's sums, the chart and the counts. */
+/**
+ * What other journeys' orders and the clock move: the company's sums, the records that wait
+ * to be matched, the chart, and the tabs, whole, since a count of one figure more moves the tabs
+ * after it.
+ */
 const moving = (page: Page) => [
   page.getByText(/is past its day/),
+  page.getByText(/ from Tally waits? to be matched$/),
   page.getByRole('figure'),
-  page.getByRole('navigation', { name: 'Payments due by how late they are' }).locator('span'),
+  page.getByRole('navigation', { name: 'Payments due by how late they are' }),
   page.getByText(/^Last on /),
 ];
 
