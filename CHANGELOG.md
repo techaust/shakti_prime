@@ -17,6 +17,9 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#491** (25-12-2026) Two slices, and one journey that failed in the last half hour of a day:
+  - fu-read-then-done, the shared part: a press does what the person read, or is refused with what changed since, by whom and when (`assertAsRead()`, `useAsRead()`, AGENTS §5); the commands follow in two halves;
+  - vs-field-2: the field app's attendance and spending claims in the approved look; a claim changed on both sides asks which one to keep and exactly that one is sent, a check-in is never doubled or lost, the office's clock counts, and a spend of a day still to come is refused.
 - **#490** (25-12-2026) Two slices:
   - vs-kit-rows: a list on a phone is a row in place of a card (the name, one line under it, the figure or the state at its right with its own name beneath, buttons a thumb can press), with the shared parts the areas build on: units, steps, switches, choices as cards, a list beside a record, a form's page;
   - fu-small-ones: small points left by earlier reviews; an approver's note on a leave is out of the answers that need not carry it, and the notice after moving leads tells whoever cannot see every lead that some may be left.
