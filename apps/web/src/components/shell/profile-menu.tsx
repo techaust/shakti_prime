@@ -16,11 +16,13 @@ import { CalendarCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import type { Route } from 'next';
-import { useRouter } from 'next/navigation';
-import { type ComponentProps, type ReactNode } from 'react';
+import { unstable_rethrow, useRouter } from 'next/navigation';
+import type { ComponentProps, ReactNode, TransitionStartFunction } from 'react';
+import { signOut } from '../../actions/auth';
 import type { ErrorKey } from '../../i18n/types';
 import { isTheme, THEMES } from '../../screens/theme-values';
 import { useSayError } from '../../i18n/use-error-words';
+import { connectionDropped } from '../screens/settle';
 import { useContrastChoice, useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
 import type { CompanyOption } from './menu-triggers';
 import { leavePage } from './leave-page';
@@ -102,7 +104,7 @@ export function ProfileItems({
   myWork,
   theme,
   onNavigate,
-  onSignOut,
+  startSignOut,
 }: {
   name: string;
   role: string;
@@ -115,8 +117,8 @@ export function ProfileItems({
   theme: Theme;
   /** Closes the phone's sheet when a line leads elsewhere. */
   onNavigate: (() => void) | undefined;
-  /** Signs out, once the person has agreed to; it is handed what takes their theme off this device. */
-  onSignOut: (forgetTheme: () => void) => void;
+  /** Runs the sign-out, so that the person's button shows it is on its way. */
+  startSignOut: TransitionStartFunction;
 }) {
   const t = useTranslations('shell');
   const person = useTranslations('shell.person');
@@ -144,6 +146,27 @@ export function ProfileItems({
     leavePage(() => {
       onNavigate?.();
       router.push(href);
+    }, onNavigate);
+  };
+  // Signs out, once the person has agreed to leave what is not saved.
+  const leave = () => {
+    leavePage((stayed) => {
+      startSignOut(async () => {
+        try {
+          await signOut();
+        } catch (error) {
+          try {
+            unstable_rethrow(error);
+          } catch (signedOut) {
+            // The answer to a sign-out is the way to the sign-in page, which arrives as an error.
+            // The next person at a shared desk starts from the device's own theme.
+            forgetTheme();
+            throw signedOut;
+          }
+          toast.error(sayError(connectionDropped(error) ? 'connection_lost' : 'internal'));
+          stayed();
+        }
+      });
     }, onNavigate);
   };
 
@@ -208,11 +231,7 @@ export function ProfileItems({
         />
       </DropdownMenuGroup>
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        onSelect={() => {
-          onSignOut(forgetTheme);
-        }}
-      >
+      <DropdownMenuItem onSelect={leave}>
         <SignOutIcon aria-hidden />
         {t('signOut')}
       </DropdownMenuItem>
