@@ -718,7 +718,7 @@ export type { ListItemsOptions } from './queries/catalogue/list-items';
 export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries';
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
-export { listUsers, listUserSessions } from './queries/admin/list-users';
+export { countUsers, listUsers, listUserSessions, readUser } from './queries/admin/list-users';
 export { getRoleGrants, listRoles } from './queries/admin/roles';
 export { listPipelines, listLeadSources } from './queries/crm/list-pipelines';
 export {
@@ -1736,5 +1736,6 @@ export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
 export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { missingPaperDetails } from './queries/org/missing-paper-details';
 export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

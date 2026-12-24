@@ -1,0 +1,147 @@
+import { hasGrant, UserStatusSchema, type PersonNeed, type UserStatus } from '@shakti/contracts';
+import { schema, type RequestContext } from '@shakti/db';
+import { and, desc, eq, gt, gte, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
+import { LOCKOUT_MAX_WAIT_SECONDS } from '../../auth/lockout';
+import { openLeadsByPerson } from '../crm/open-leads';
+
+type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
+
+/** What the needs of a person are read from, beside the audit trail and their leads. */
+export interface PersonFacts {
+  id: string;
+  status: UserStatus;
+  lastLoginAt: Date | null;
+  createdAt: Date;
+}
+
+/** The columns of `PersonFacts`, for the select that reads them. */
+export const personFactColumns = {
+  id: schema.users.id,
+  status: schema.users.status,
+  lastLoginAt: schema.users.lastLoginAt,
+  createdAt: schema.users.createdAt,
+};
+
+export function toPersonFacts(row: Omit<PersonFacts, 'status'> & { status: string }): PersonFacts {
+  return { ...row, status: UserStatusSchema.parse(row.status) };
+}
+
+/** Someone who may sign in; the others are refused whatever the sign-in lock says. */
+const maySignIn = (p: PersonFacts) => p.status === 'active' || p.status === 'invited';
+
+/**
+ * What each of these people needs of an administrator (`PersonNeedSchema`), the one rule for the
+ * list, its counts and a person's own page, so the three never disagree. A person who needs
+ * nothing has no entry.
+ */
+export async function personNeeds(
+  ctx: AdminContext,
+  people: readonly PersonFacts[],
+  now: Date,
+): Promise<Map<string, PersonNeed[]>> {
+  const refused = await lastRefusedByLock(
+    ctx,
+    people.filter(maySignIn).map((p) => p.id),
+    now,
+  );
+  const leads = await openLeadsOf(
+    ctx,
+    people.filter((p) => !maySignIn(p)).map((p) => p.id),
+  );
+  return new Map(
+    people.flatMap((p) => {
+      const needs: PersonNeed[] = [];
+      const at = refused.get(p.id);
+      if (at !== undefined) needs.push({ kind: 'sign_in_refused', at: at.toISOString() });
+      const left = (leads?.get(p.id) ?? []).reduce((total, row) => total + row.leads, 0);
+      if (left > 0) needs.push({ kind: 'leaves_open_leads', leads: left });
+      if (p.status === 'invited' && p.lastLoginAt === null) {
+        needs.push({ kind: 'never_signed_in', since: p.createdAt.toISOString() });
+      }
+      return needs.length === 0 ? [] : [[p.id, needs] as const];
+    }),
+  );
+}
+
+/**
+ * The open leads each of these people looks after, by company, or null for a reader who does not
+ * see every lead of the companies: a count of fewer leads than there are would send an
+ * administrator away too soon.
+ */
+export async function openLeadsOf(
+  ctx: AdminContext,
+  ownerIds: readonly string[],
+): Promise<Map<string, { entityId: number; leads: number }[]> | null> {
+  if (!hasGrant(ctx.principal.permissions, 'crm.lead.read', 'entity')) return null;
+  const byOwner = new Map<string, { entityId: number; leads: number }[]>();
+  if (ownerIds.length === 0) return byOwner;
+  for (const { ownerId, ...row } of await openLeadsByPerson(ctx, { ownerIds })) {
+    byOwner.set(ownerId, [...(byOwner.get(ownerId) ?? []), row]);
+  }
+  return byOwner;
+}
+
+/**
+ * When the sign-in lock last refused each of these people within the past hour, the longest one
+ * refusal can stand, unless they have signed in or an administrator has let them in again since.
+ * The lock itself is kept per account and address outside the database, so the audit trail is what
+ * can say this (docs/07-security.md §2). Its rows name no company: `audit_logs_read` shows them to
+ * `audit.read:all` alone, and anyone else is told of nobody.
+ */
+async function lastRefusedByLock(
+  ctx: AdminContext,
+  userIds: readonly string[],
+  now: Date,
+): Promise<Map<string, Date>> {
+  if (userIds.length === 0 || !hasGrant(ctx.principal.permissions, 'audit.read', 'all')) {
+    return new Map();
+  }
+  const rows = await refusedByLockQuery(ctx, userIds, now);
+  return new Map(rows.map((row) => [row.userId, row.at]));
+}
+
+/** The query `lastRefusedByLock` runs, unexecuted, so the plan can be read. */
+export function refusedByLockQuery(ctx: AdminContext, userIds: readonly string[], now: Date) {
+  const u = schema.users;
+  const l = schema.auditLogs;
+  // One look-up a person: an account under attack has many refused tries, of which one is read.
+  const refusal = ctx.tx
+    .select({ at: sql<Date>`${l.createdAt}`.mapWith(l.createdAt).as('refused_at') })
+    .from(l)
+    .where(
+      and(
+        eq(l.actorPrincipalId, u.id),
+        gt(l.createdAt, new Date(now.getTime() - LOCKOUT_MAX_WAIT_SECONDS * 1000)),
+        eq(l.command, 'auth.sign_in'),
+        eq(l.outcome, 'denied'),
+        // The two details of a refusal by the lock: from one address, and of the whole account.
+        inArray(sql`${l.inputJson} ->> 'detail'`, ['locked', 'account_capped']),
+      ),
+    )
+    .orderBy(desc(l.createdAt))
+    .limit(1)
+    .as('refusal');
+  const lift = ctx.tx
+    .select({ one: sql`1` })
+    .from(l)
+    .where(
+      and(
+        eq(l.aggregateType, 'user'),
+        eq(l.aggregateId, sql`${u.id}::text`),
+        eq(l.command, 'admin.user.lock.clear'),
+        eq(l.outcome, 'ok'),
+        gte(l.createdAt, refusal.at),
+      ),
+    );
+  return ctx.tx
+    .select({ userId: u.id, at: refusal.at })
+    .from(u)
+    .innerJoinLateral(refusal, sql`true`)
+    .where(
+      and(
+        inArray(u.id, [...userIds]),
+        or(isNull(u.lastLoginAt), gt(refusal.at, u.lastLoginAt)),
+        notExists(lift),
+      ),
+    );
+}
