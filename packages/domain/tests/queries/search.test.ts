@@ -114,6 +114,7 @@ describe('searchLeads (docs/08-design-system.md §6, Command palette)', () => {
       pipelineKey: 'farmer_pumps',
       state: 'open',
       customerName: `Ramesh ${tag}`,
+      askedBy: `Ramesh ${tag}`,
       village: `Village ${tag}`,
     });
   });

@@ -44,7 +44,8 @@ function backwards(digits: string): string {
 
 /**
  * The oracle: the lead search as it was before 0052, one query under the policies with no
- * candidate lookup (search-leads.ts at b48eb2f). Kept here unchanged.
+ * candidate lookup (search-leads.ts at b48eb2f). Kept here unchanged but for
+ * the name it also shows.
  */
 async function previousLeadSearchQuery(ctx: SearchContext, rawInput: unknown) {
   const input = SearchInput.parse(rawInput);
@@ -102,6 +103,10 @@ async function previousLeadSearchQuery(ctx: SearchContext, rawInput: unknown) {
       state: o.state,
       pipelineKey: pl.key,
       customerName: a.name,
+      // Shown since a lead names who asked; it was never part of the match.
+      askedBy: sql<
+        string | null
+      >`(select asker.name from contacts asker where asker.id = ${o.contactId})`,
       village: cs.village,
     })
     .from(o)
