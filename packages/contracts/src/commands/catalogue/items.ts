@@ -174,7 +174,7 @@ export type CreateItemInput = z.input<typeof CreateItemInput>;
 
 /** What an item's form opened with: every field it saves, as the item held it. */
 export const ItemAsRead = z.object({
-  sku: z.string(),
+  sku: SkuSchema,
   name: z.string(),
   category: ItemCategorySchema,
   hsn: z.string(),
@@ -185,7 +185,7 @@ export const ItemAsRead = z.object({
   specs: z.record(z.string(), z.json()),
   warrantyMonths: z.number().int().nullable(),
   supplierWarrantyMonths: z.number().int().nullable(),
-  barcode: z.string().nullable(),
+  barcode: BarcodeSchema.nullable(),
   purchaseUnit: ItemUnitSchema.nullable(),
   purchaseUnitFactor: z.string().nullable(),
   serialPattern: z.string().nullable(),
@@ -232,7 +232,7 @@ export type CreateKitInput = z.input<typeof CreateKitInput>;
 /** One item of a kit as its form shows it. */
 export const KitComponentAsRead = z.object({
   itemId: IdSchema,
-  sku: z.string(),
+  sku: SkuSchema,
   name: z.string(),
   unit: ItemUnitSchema,
   qty: z.string(),
@@ -241,7 +241,7 @@ export type KitComponentAsRead = z.infer<typeof KitComponentAsRead>;
 
 /** What a kit's form opened with: its code, its name and what it held, in no order. */
 export const KitAsRead = z.object({
-  sku: z.string(),
+  sku: SkuSchema,
   name: z.string(),
   components: z
     .array(KitComponentAsRead)
