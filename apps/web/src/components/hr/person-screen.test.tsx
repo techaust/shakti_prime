@@ -74,6 +74,23 @@ describe("asking for leave on a person's page", () => {
   });
 });
 
+describe('leaving and coming back', () => {
+  const BACK = 'Put back on the staff list';
+  it('offers HR Mark as left for a person on the staff, and Put back for one who left', () => {
+    expect(page(true, true)).toContain('Mark as left');
+    expect(page(true, true)).not.toContain(BACK);
+    expect(page(false, true)).toContain(BACK);
+    expect(page(false, true)).not.toContain('Mark as left');
+  });
+
+  it('offers neither to anyone else', () => {
+    for (const active of [true, false]) {
+      expect(page(active, false)).not.toContain('Mark as left');
+      expect(page(active, false)).not.toContain(BACK);
+    }
+  });
+});
+
 const leave = (over: Partial<LeaveRequestRowDto>): LeaveRequestRowDto => ({
   id: '01990000-0000-7000-8000-00000000d503',
   entityId: 1,
