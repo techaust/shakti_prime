@@ -266,6 +266,42 @@ describe('help.guide.request', () => {
     expect((await ask(caller, anEdition())).fileId).not.toBe(fileId);
   });
 
+  it('asks for the same file while it is being printed, and after its print was given up', async () => {
+    const edition = anEdition();
+    const { fileId } = await ask(caller, edition);
+    const events = async () => (await askedFor(fileId)).length;
+    expect(await events()).toBe(1);
+    // The worker has written the row and not yet stored the page, or died there.
+    await run(workers(), recordRenderedFile, {
+      entityId: E,
+      fileId,
+      purpose: 'role_guide',
+      bucket: 'local',
+      key: uploadKey(E, 'role_guide', fileId, 'application/pdf'),
+      name: 'Guide for tele-callers.pdf',
+      size: 2048,
+      sha256: 'd'.repeat(64),
+      documentVersion: 1,
+      awaitingBytes: true,
+    });
+    const second = await createTestUser([{ entityId: E, roleKey: 'tele_caller_cc' }]);
+    expect(
+      await ask(principalFor('tele_caller_cc', [E], { id: second.id }), edition),
+    ).toMatchObject({ fileId });
+    expect(await events()).toBe(2);
+    // A day later the sweep has refused the row: the edition's few ids are not used up by it.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select set_config('app.permissions', 'files.process:entity', true)`;
+        await tx`update files set status = 'rejected',
+                        scan_result = '{"rejectReason": "file_upload_abandoned"}'::jsonb
+                  where id = ${fileId}`;
+      }),
+    );
+    expect(await ask(caller, edition)).toMatchObject({ fileId });
+    expect(await events()).toBe(3);
+  });
+
   it('prints a guide again when the file printed before is in another store, where none opens it', async () => {
     const edition = anEdition();
     const ids = guideFileIds(E, 'tele-caller', edition);

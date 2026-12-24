@@ -259,7 +259,7 @@ export async function handleFileUploaded(
     // Deleted meanwhile, the checked copy goes with the rest; otherwise the next delivery stores the
     // same copy again.
     const now = await read();
-    if (now !== undefined && now.deletedAt === null) throw error;
+    if (now?.deletedAt === null) throw error;
     await dropBytes();
     return { status: 'skipped' };
   }

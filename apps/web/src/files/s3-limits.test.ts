@@ -15,7 +15,10 @@ afterEach(async () => {
   server?.closeAllConnections();
   await new Promise<void>((done) => {
     if (server === undefined) done();
-    else server.close(() => done());
+    else
+      server.close(() => {
+        done();
+      });
   });
   server = undefined;
 });

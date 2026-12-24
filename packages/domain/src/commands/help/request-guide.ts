@@ -10,6 +10,7 @@ import { inArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { guideFileIds } from '../../help/guide-file';
 import { requireEntity } from '../crm/opportunity-shared';
+import { isAbandoned } from '../files/stored-bytes';
 
 /**
  * `help.guide.request` (HP1, docs/03-roadmap-appendix/phase7.md §4, BLUEPRINT §15): the caller asks
@@ -44,15 +45,25 @@ export const requestGuide = defineCommand({
     const f = schema.files;
     const ids = guideFileIds(input.entityId, guide, input.edition);
     const made = await ctx.tx
-      .select({ id: f.id, status: f.status, bucket: f.bucket })
+      .select({
+        id: f.id,
+        status: f.status,
+        bucket: f.bucket,
+        deletedAt: f.deletedAt,
+        scanResult: f.scanResult,
+      })
       .from(f)
       .where(inArray(f.id, ids));
     const ready = made.find((file) => file.status === 'ready' && file.bucket === input.bucket);
     if (ready !== undefined) return { fileId: ready.id, guide };
 
-    // Every file made is one a later edition replaced, whose bytes are deleted, or one of another
-    // store: the next id.
-    const used = new Set(made.map((file) => file.id));
+    // One still to be printed, or whose print was given up (its row comes before its page), is asked
+    // for again under its own id. Every other file made is one a later edition replaced, whose bytes
+    // are deleted, or one of another store: the next id.
+    const waits = (file: (typeof made)[number]) =>
+      file.bucket === input.bucket &&
+      ((file.status === 'pending' && file.deletedAt === null) || isAbandoned(file));
+    const used = new Set(made.filter((file) => !waits(file)).map((file) => file.id));
     const fileId = ids.find((id) => !used.has(id));
     if (fileId === undefined) {
       throw new DomainError('internal', `edition of the ${guide} guide printed too many times`);
