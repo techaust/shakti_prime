@@ -41,6 +41,7 @@
     "./suggest-box": "./src/suggest-box.tsx",
     "./switch": "./src/switch.tsx",
     "./todo-list": "./src/todo-list.tsx",
+    "./unit-input": "./src/unit-input.tsx",
     "./wait-band": "./src/wait-band.tsx",
     "./icons": "./src/icons.ts"
   },

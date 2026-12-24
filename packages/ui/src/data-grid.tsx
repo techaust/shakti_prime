@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown, ChevronUp, Columns3 } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Button } from './button';
 import { cn } from './cn';
 import { useScrolls } from './scroll-region';
@@ -21,9 +21,11 @@ import {
   type GridSort,
 } from './data-grid-state';
 import { DeferredMenu } from './deferred-menu';
+import { phoneField, PhoneRow, type PhoneColumn } from './phone-rows';
 import { Skeleton } from './skeleton';
+import { useDrawnParts } from './use-is-phone';
 
-export interface DataGridColumn<T> extends GridColumnShape<T> {
+export interface DataGridColumn<T> extends GridColumnShape<T>, PhoneColumn {
   id: string;
   header: ReactNode;
   cell: (row: T) => ReactNode;
@@ -32,12 +34,10 @@ export interface DataGridColumn<T> extends GridColumnShape<T> {
   /** Tabular numerals, so digits line up down the column. */
   numeric?: boolean;
   /**
-   * On phones the card shows this column as its title instead of as a labelled line. The column
-   * chooser never hides it, so a grid always keeps at least one column.
+   * The row's own name, which leads it on a phone. The column chooser never hides it, so a grid
+   * always keeps at least one column.
    */
   primary?: boolean;
-  /** Left out of the phone card, for a column that repeats the title or an action. */
-  hideOnPhone?: boolean;
   className?: string;
 }
 
@@ -247,8 +247,9 @@ function ChooserMenu<T>({
 }
 
 /**
- * Data grid (docs/08-design-system.md §5, §6): a table with a sticky header on wider screens and a list of cards
- * below `md`, so no page scrolls sideways on a phone. Paging is by "Load more", never numbered
+ * Data grid (docs/08-design-system.md §5, §6): a table with a sticky header on wider screens and compact rows
+ * (`PhoneRow`) below `md`, so no page scrolls sideways on a phone; only the one the screen shows is
+ * drawn. A column without a name in words, such as the row's buttons, is the row's action there. Paging is by "Load more", never numbered
  * pages, because the lists are keyset-paginated. Optional parts, each keyboard operable: sortable
  * headers, a column chooser with the row height, row selection, and a toolbar slot for saved views.
  */
@@ -271,6 +272,7 @@ export function DataGrid<T>({
   className,
 }: DataGridProps<T>) {
   const [tableBox, tableScrolls] = useScrolls();
+  const drawn = useDrawnParts();
   const showSkeleton = loading && rows.length === 0;
   if (!showSkeleton && rows.length === 0) return <>{empty}</>;
   const columns = visibleColumns(allColumns, columnChooser?.hidden ?? []);
@@ -280,6 +282,11 @@ export function DataGrid<T>({
       ? 'h-row-compact text-body-dense [&_button]:h-7 [&_button]:min-h-0'
       : 'h-row';
   const primary = primaryColumn(columns);
+  // What a phone's row holds beside its name: the values, and what has no name in words, such as
+  // the column of the row's buttons.
+  const onPhone = columns.filter((c) => c !== primary && c.hideOnPhone !== true);
+  const named = onPhone.filter((c) => columnLabel(c) !== undefined);
+  const unnamed = onPhone.filter((c) => columnLabel(c) === undefined);
   const placeholders = Array.from({ length: skeletonRows }, (_, i) => i);
   const keys = rows.map(rowKey);
   const ticked = selectable === undefined ? 'none' : selectionState(selectable.selected, keys);
@@ -346,152 +353,142 @@ export function DataGrid<T>({
         </div>
       ) : null}
 
-      <div
-        ref={tableBox}
-        // A table that scrolls takes focus, so the keyboard can scroll it (WCAG 2.1.1).
-        role="region"
-        aria-label={caption}
-        tabIndex={tableScrolls ? 0 : undefined}
-        className="border-border bg-surface focus-visible:outline-focus hidden max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2 md:block"
-      >
-        <table className="w-full border-collapse" aria-busy={loading || undefined}>
-          <caption className="sr-only">{caption}</caption>
-          <thead>
-            <tr>
-              {selectable === undefined ? null : (
-                <th
-                  scope="col"
-                  className="bg-surface-2 border-border sticky top-0 z-10 h-9 w-10 border-b px-3 text-left"
-                >
-                  {selectAll}
-                </th>
-              )}
-              {columns.map((c) => {
-                const sortable = onSortChange !== undefined && isSortable(c);
-                return (
+      {drawn.table ? (
+        <div
+          ref={tableBox}
+          // A table that scrolls takes focus, so the keyboard can scroll it (WCAG 2.1.1).
+          role="region"
+          aria-label={caption}
+          tabIndex={tableScrolls ? 0 : undefined}
+          className={cn(
+            'border-border bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2',
+            drawn.rows && 'hidden md:block',
+          )}
+        >
+          <table className="w-full border-collapse" aria-busy={loading || undefined}>
+            <caption className="sr-only">{caption}</caption>
+            <thead>
+              <tr>
+                {selectable === undefined ? null : (
                   <th
-                    key={c.id}
                     scope="col"
-                    aria-sort={ariaSort(sortable, sort, c.id)}
-                    className={cn(
-                      'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-caption font-medium whitespace-nowrap',
-                      alignClass(c.align),
-                      c.className,
-                    )}
+                    className="bg-surface-2 border-border sticky top-0 z-10 h-9 w-10 border-b px-3 text-left"
                   >
-                    {sortable ? (
-                      <SortButton column={c} sort={sort} onSortChange={onSortChange} />
-                    ) : (
-                      c.header
-                    )}
+                    {selectAll}
                   </th>
-                );
-              })}
-            </tr>
-          </thead>
-          <tbody>
-            {showSkeleton
-              ? placeholders.map((i) => (
-                  <tr key={i} className={cn('border-border border-b last:border-b-0', rowHeight)}>
-                    {selectable === undefined ? null : <td className="px-3" />}
-                    {columns.map((c) => (
-                      <td key={c.id} className="px-3">
-                        <Skeleton className="h-4 w-3/4" />
-                      </td>
-                    ))}
-                  </tr>
-                ))
-              : rows.map((row) => {
-                  const key = rowKey(row);
-                  const isTicked = selectable?.selected.has(key) === true;
+                )}
+                {columns.map((c) => {
+                  const sortable = onSortChange !== undefined && isSortable(c);
                   return (
-                    <tr
-                      key={key}
-                      data-selected={isTicked || undefined}
+                    <th
+                      key={c.id}
+                      scope="col"
+                      aria-sort={ariaSort(sortable, sort, c.id)}
                       className={cn(
-                        'border-border hover:bg-surface-2 border-b last:border-b-0',
-                        isTicked && 'bg-accent-soft',
-                        rowHeight,
+                        'bg-surface-2 text-text-muted border-border sticky top-0 z-10 h-9 border-b px-3 text-caption font-medium whitespace-nowrap',
+                        alignClass(c.align),
+                        c.className,
                       )}
                     >
-                      {selectable === undefined ? null : (
-                        <td className="w-10 px-3 align-middle">{selectRow(row, key)}</td>
+                      {sortable ? (
+                        <SortButton column={c} sort={sort} onSortChange={onSortChange} />
+                      ) : (
+                        c.header
                       )}
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {showSkeleton
+                ? placeholders.map((i) => (
+                    <tr key={i} className={cn('border-border border-b last:border-b-0', rowHeight)}>
+                      {selectable === undefined ? null : <td className="px-3" />}
                       {columns.map((c) => (
-                        <td
-                          key={c.id}
-                          className={cn(
-                            'px-3 align-middle',
-                            alignClass(c.align),
-                            c.numeric && 'font-medium tabular-nums',
-                            c.className,
-                          )}
-                        >
-                          {c.cell(row)}
+                        <td key={c.id} className="px-3">
+                          <Skeleton className="h-4 w-3/4" />
                         </td>
                       ))}
                     </tr>
-                  );
-                })}
-          </tbody>
-        </table>
-      </div>
-
-      <ul
-        className="flex flex-col gap-2 md:hidden"
-        aria-label={caption}
-        aria-busy={loading || undefined}
-      >
-        {showSkeleton
-          ? placeholders.map((i) => (
-              <li
-                key={i}
-                className="border-border bg-surface flex flex-col gap-2 rounded-lg border p-4"
-              >
-                <Skeleton className="h-5 w-1/2" />
-                <Skeleton className="h-4 w-3/4" />
-              </li>
-            ))
-          : rows.map((row) => {
-              const key = rowKey(row);
-              return (
-                <li
-                  key={key}
-                  className={cn(
-                    'border-border bg-surface flex flex-col gap-2 rounded-lg border p-4',
-                    selectable?.selected.has(key) === true && 'bg-accent-soft',
-                  )}
-                >
-                  {primary === undefined && selectable === undefined ? null : (
-                    <div className="flex items-start gap-3">
-                      {selectable === undefined ? null : (
-                        // The box keeps its place; the margin of the card around it can be
-                        // pressed too, 44 px each way (docs/08-design-system.md §9).
-                        <label className="-my-3.5 -mr-3 -ml-4 flex cursor-pointer py-3.5 pr-3 pl-4">
-                          {selectRow(row, key)}
-                        </label>
-                      )}
-                      {primary === undefined ? null : (
-                        <div className="min-w-0 font-medium">{primary.cell(row)}</div>
-                      )}
-                    </div>
-                  )}
-                  <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1.5">
-                    {columns
-                      .filter((c) => c !== primary && c.hideOnPhone !== true)
-                      .map((c) => (
-                        <div key={c.id} className="contents">
-                          <dt className="text-text-muted text-body">{c.header}</dt>
-                          <dd className={cn('min-w-0 break-words', c.numeric && 'tabular-nums')}>
+                  ))
+                : rows.map((row) => {
+                    const key = rowKey(row);
+                    const isTicked = selectable?.selected.has(key) === true;
+                    return (
+                      <tr
+                        key={key}
+                        data-selected={isTicked || undefined}
+                        className={cn(
+                          'border-border hover:bg-surface-2 border-b last:border-b-0',
+                          isTicked && 'bg-accent-soft',
+                          rowHeight,
+                        )}
+                      >
+                        {selectable === undefined ? null : (
+                          <td className="w-10 px-3 align-middle">{selectRow(row, key)}</td>
+                        )}
+                        {columns.map((c) => (
+                          <td
+                            key={c.id}
+                            className={cn(
+                              'px-3 align-middle',
+                              alignClass(c.align),
+                              c.numeric && 'font-medium tabular-nums',
+                              c.className,
+                            )}
+                          >
                             {c.cell(row)}
-                          </dd>
-                        </div>
-                      ))}
-                  </dl>
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+
+      {drawn.rows ? (
+        <ul
+          className={cn('flex flex-col', drawn.table && 'md:hidden')}
+          aria-label={caption}
+          aria-busy={loading || undefined}
+        >
+          {showSkeleton
+            ? placeholders.map((i) => (
+                <li key={i} className="border-border flex flex-col gap-2 border-b py-3">
+                  <Skeleton className="h-5 w-1/2" />
+                  <Skeleton className="h-4 w-3/4" />
                 </li>
-              );
-            })}
-      </ul>
+              ))
+            : rows.map((row) => {
+                const key = rowKey(row);
+                return (
+                  <PhoneRow
+                    key={key}
+                    title={primary?.cell(row)}
+                    fields={named.map((c) => phoneField(c, c.cell(row)))}
+                    actions={
+                      unnamed.length === 0
+                        ? undefined
+                        : unnamed.map((c) => <Fragment key={c.id}>{c.cell(row)}</Fragment>)
+                    }
+                    chosen={selectable?.selected.has(key) === true}
+                    tick={
+                      selectable === undefined ? undefined : (
+                        // The box keeps its place; the space of the row around it can be pressed
+                        // too, 44 px each way (docs/08-design-system.md §9).
+                        <label className="-mx-3.5 -my-3 flex cursor-pointer px-3.5 py-3">
+                          <span className="flex h-lh items-center">{selectRow(row, key)}</span>
+                        </label>
+                      )
+                    }
+                  />
+                );
+              })}
+        </ul>
+      ) : null}
 
       {loadMore === undefined || showSkeleton ? null : (
         <Button

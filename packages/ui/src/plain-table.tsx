@@ -1,7 +1,7 @@
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
-import { CardList, type CardField } from './card-list';
 import { ICON_SIZE, OpenDownIcon, RisingIcon, SortableIcon } from './icons';
-import { join, roomForButtons } from './join';
+import { join } from './join';
+import { phoneField, PhoneRow, type PhoneColumn } from './phone-rows';
 
 /** Sorting by a column. The table never sorts its rows itself: the caller gives them in order. */
 export interface ColumnSort {
@@ -19,7 +19,7 @@ export interface ColumnSort {
 }
 
 /** A column of a plain table: a `DataGrid` column, whose sorting is the caller's link or button. */
-export interface PlainTableColumn<T> {
+export interface PlainTableColumn<T> extends PhoneColumn {
   id: string;
   header: ReactNode;
   cell: (row: T) => ReactNode;
@@ -27,10 +27,8 @@ export interface PlainTableColumn<T> {
   align?: 'start' | 'end';
   /** Tabular numerals, so digits line up down the column. */
   numeric?: boolean;
-  /** The card's title on a phone, and the row's own name; the first column when none is marked. */
+  /** The row's own name, which leads it on a phone; the first column when none is marked. */
   primary?: boolean;
-  /** Left out of the phone card, for a column that repeats the title. */
-  hideOnPhone?: boolean;
 }
 
 /** A column of a table that sorts, which one of its columns at least does. */
@@ -76,7 +74,7 @@ function SortHeading({
 }
 
 /**
- * The orders to choose from above the cards, which have no headings: the same links or buttons,
+ * The orders to choose from above a phone's rows, which have no headings: the same links or buttons,
  * and the one in force says its order in words, since no heading carries `aria-sort` there.
  */
 function CardOrders<T>({ label, columns }: { label: string; columns: readonly SortedColumn<T>[] }) {
@@ -129,9 +127,10 @@ const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 /**
  * A small table (docs/08-design-system.md §6): a few columns that fit, no paging and no script, so
  * a server component draws it. Where it has less room than a small page, by its own width and not
- * the screen's, each row is a card (`CardList`); one that is still too wide for its place slides
- * inside itself instead of running into what is beside it. A heading that sorts is the caller's
- * own link or button (`sort`), and the same ones stand above the cards. A list with many columns,
+ * the screen's, each row is its name with a line under it, its figure at the right and its button
+ * (`PhoneRow`); each column says what it is there (`PhoneColumn`). A table that is still too wide
+ * for its place slides inside itself instead of running into what is beside it. A heading that
+ * sorts is the caller's own link or button (`sort`), and the same ones stand above the rows. A list with many columns,
  * or one a person pages or ticks, is a `DataGrid`.
  */
 export function PlainTable<T>({
@@ -154,7 +153,7 @@ export function PlainTable<T>({
   | { columns: readonly (PlainTableColumn<T> & { sort?: undefined })[]; sortLabel?: undefined }
   | {
       columns: readonly SortedColumn<T>[];
-      /** Names the orders above the cards: "Sort by". */
+      /** Names the orders above a phone's rows: "Sort by". */
       sortLabel: string;
     }
 )) {
@@ -165,24 +164,6 @@ export function PlainTable<T>({
   // Headings of one line and of 44 px stand level by their middles.
   const level = sorts && 'max-md:align-middle';
   const end = (c: PlainTableColumn<T>) => c.align === 'end' && 'text-right';
-  const field = (c: PlainTableColumn<T>, value: ReactNode): CardField => ({
-    id: c.id,
-    label: c.header,
-    value,
-    ...(c.numeric === undefined ? {} : { numeric: c.numeric }),
-  });
-  const totals =
-    foot === undefined
-      ? []
-      : [
-          {
-            key: 'foot',
-            title: foot.label,
-            fields: columns
-              .filter((c) => foot.values[c.id] !== undefined)
-              .map((c) => field(c, foot.values[c.id])),
-          },
-        ];
   return (
     <div className="@container">
       {/* The margin keeps the ring of a button at its edge, which the sliding box would cut. */}
@@ -277,25 +258,23 @@ export function PlainTable<T>({
       {sortLabel === undefined || !sorts ? null : (
         <CardOrders label={sortLabel} columns={columns} />
       )}
-      <CardList
-        label={caption}
-        className="md:flex @md:hidden"
-        items={[
-          ...rows.map((row) => ({
-            key: rowKey(row),
-            title: title?.cell(row),
-            fields: lines.map((c) => field(c, c.cell(row))),
-            ...(actions === undefined
-              ? {}
-              : {
-                  actions: (
-                    <div className={join('max-w-full', roomForButtons)}>{actions.cell(row)}</div>
-                  ),
-                }),
-          })),
-          ...totals,
-        ]}
-      />
+      <ul className="flex flex-col @md:hidden" aria-label={caption}>
+        {rows.map((row) => (
+          <PhoneRow
+            key={rowKey(row)}
+            title={title?.cell(row)}
+            fields={lines.map((c) => phoneField(c, c.cell(row)))}
+            actions={actions?.cell(row)}
+          />
+        ))}
+        {foot === undefined ? null : (
+          <PhoneRow
+            total
+            title={foot.label}
+            fields={columns.map((c) => phoneField(c, foot.values[c.id]))}
+          />
+        )}
+      </ul>
     </div>
   );
 }

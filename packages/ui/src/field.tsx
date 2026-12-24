@@ -39,9 +39,9 @@ export function Field({
       .filter(Boolean)
       .join(' ') || undefined;
   return (
-    <FieldContext.Provider value={{ id, describedBy, invalid: hasError }}>
+    <FieldContext.Provider value={{ id, labelId: ids.label, describedBy, invalid: hasError }}>
       <div className={cn('flex flex-col gap-1.5', className)}>
-        <label htmlFor={id} className="text-text-muted text-body font-medium">
+        <label id={ids.label} htmlFor={id} className="text-text-muted text-body font-medium">
           {label}
         </label>
         {actions === undefined ? (
