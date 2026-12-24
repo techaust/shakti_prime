@@ -91,7 +91,9 @@ export default async function ImportJobPage({ params }: { params: Promise<Params
   return (
     <Page title={t('job.title', { file: job.file.name })} actions={back} width="detail">
       {templates.ok && top.ok && options.ok && rows.ok && reconciliation.ok ? (
-        <PageErrorSentences keys={job.validRows === job.committedRows ? ['import_nothing_to_commit'] : []}>
+        <PageErrorSentences
+          keys={job.validRows === job.committedRows ? ['import_nothing_to_commit'] : []}
+        >
           <JobScreen
             key={job.id}
             job={job}
