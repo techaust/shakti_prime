@@ -75,7 +75,8 @@ const SpendFacts = z.object({
  */
 export const ExpenseClaimFacts = z.object({
   lines: z
-    .array(SpendFacts)
+    // An amount may come with zeros before it (`0640.50`), which the office does not keep.
+    .array(SpendFacts.extend({ amount: MoneySchema.transform((a) => a.replace(/^0+(?=\d)/, '')) }))
     .transform((lines) => [...lines].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))),
 });
 

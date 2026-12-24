@@ -100,7 +100,9 @@ async function seed(hr: string): Promise<string> {
                f.id, e.user_id, f.created_at
           from files f join employees e on f.key like 'efx/' || e.id || '/%'
          where f.key like 'efx/%'`;
-      // Each person's check-ins at one project: in and out in turn, the newest an in.
+      // Each person's check-ins at one project: in and out in turn, the newest an in. They are
+      // append-only, so the trigger is set aside for the rows made here.
+      await tx`set local session_replication_role = replica`;
       await tx`
         update attendance_events ev
            set project_id = p.id, customer_site_id = p.site_id,
