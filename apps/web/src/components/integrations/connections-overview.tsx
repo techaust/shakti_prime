@@ -90,13 +90,18 @@ export async function ConnectionsOverview({
                         <span data-dynamic>{t.rich('silentSince', momentValues(task.since))}</span>
                       ),
                     })}
-                detail={t(`detail.${task.problem}`, {
-                  connection: t(`names.${task.connection}`),
-                  companies: format.list(
-                    task.companies.map((id) => companies[id] ?? t('otherCompany')),
-                    { type: 'conjunction' },
-                  ),
-                })}
+                detail={
+                  <>
+                    {t(`detail.${task.problem}`, {
+                      connection: t(`names.${task.connection}`),
+                      companies: format.list(
+                        task.companies.map((id) => companies[id] ?? t('otherCompany')),
+                        { type: 'conjunction' },
+                      ),
+                    })}
+                    {onlyRead(task) ? <span className="block">{t('chooseAll')}</span> : null}
+                  </>
+                }
                 action={<Act task={task} health={health} first={place === 0} />}
               />
             ))}
@@ -155,6 +160,9 @@ const wordsOf = (task: ConnectionTask, companies: Record<number, string>) => ({
   company: task.entityId === null ? '' : (companies[task.entityId] ?? ''),
 });
 
+/** Messages that came in for the whole group are not handled again from one company. */
+const onlyRead = (task: ConnectionTask) => task.problem === 'deliveries_failed' && !task.canAct;
+
 /** The one button of a row: it does it, or opens the page where it is done. */
 async function Act({
   task,
@@ -168,7 +176,7 @@ async function Act({
 }) {
   const t = await getTranslations('systems.connections');
   if (task.problem === 'deliveries_failed') {
-    if (!task.canAct) return <span className="text-text-muted">{t('chooseAll')}</span>;
+    if (onlyRead(task)) return null;
     const from = PROVIDERS_OF[task.connection] ?? [];
     return (
       <ProcessAgain

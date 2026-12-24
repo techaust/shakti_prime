@@ -82,7 +82,12 @@ export function ConnectionDetails({
     {
       id: 'since',
       header: t('columns.since'),
-      cell: (r) => (r.oldestPendingAt === null ? '' : <DateTime value={r.oldestPendingAt} />),
+      cell: (r) =>
+        r.oldestPendingAt === null ? (
+          <span className="text-text-muted">{t('nothingWaits')}</span>
+        ) : (
+          <DateTime value={r.oldestPendingAt} />
+        ),
     },
   ];
 

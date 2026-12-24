@@ -61,7 +61,11 @@ export function WebhooksHealth({
       header: t('columns.since'),
       cell: (r) => (
         <span data-dynamic>
-          {r.oldestWaitingAt === null ? '' : <DateTime value={r.oldestWaitingAt} />}
+          {r.oldestWaitingAt === null ? (
+            <span className="text-text-muted">{t('nothingWaits')}</span>
+          ) : (
+            <DateTime value={r.oldestWaitingAt} />
+          )}
         </span>
       ),
     },

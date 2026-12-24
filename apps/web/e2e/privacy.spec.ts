@@ -76,6 +76,7 @@ test.describe('as the Executive, privacy cases', () => {
     await snap(page, 'privacy-case-copy-ready', {
       mask: [
         page.getByText(/Received \d/),
+        page.getByText(/^Due by \d/),
         page.getByText(/^\d{2}-\d{2}-\d{4}$/),
         page.getByText(asked),
         page.getByText(/Ready to download until/),

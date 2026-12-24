@@ -6126,6 +6126,7 @@
   },
   "integrations": {
     "otherUpdate": "Another kind of update",
+    "nothingWaits": "Nothing waits",
     "waiting": {
       "heading": "Updates waiting to go out",
       "caption": "Updates waiting to go out, by kind",
