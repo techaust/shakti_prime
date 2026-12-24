@@ -197,8 +197,12 @@ jobs:
       # - the pnpm that `packageManager` asks for, in a document of its own before the last one, with
       #   its own programs (`@pnpm/exe.linux-x64`) at the same version and nothing beside them.
       # A package of the scope `@jsr` is never plain: pnpm takes it from another registry by itself.
-      # On the list too, as "`vitest` brings `vite`", is a peer that a workspace package gets through
-      # a dependency of its own: pnpm puts its commands into that package's `node_modules/.bin`, on
+      # On the list too, as "`esbuild` has commands", is each package with commands, again without its
+      # version: pnpm puts those of every package the lockfile installs on the path of the install
+      # scripts that `allowBuilds` lets run, before the machine's own programs, so one called `node`
+      # would run in its place while the checks install their packages.
+      # And so is, as "`vitest` brings `vite`", a peer with commands that a workspace package gets
+      # through a dependency of its own: pnpm puts them into that package's `node_modules/.bin`, on
       # the path of its scripts, by the lockfile's word alone (`autoInstallPeers`). One that is a
       # dependency of its own anyway, at the same version, is not, nor one marked optional: pnpm adds
       # nothing for either there.
@@ -292,15 +296,17 @@ jobs:
             def pnpms_own($doc; $entry):
               ($entry | capture("\\A(?<package>.[^@]*)@(?<at>.*)\\z") // {}) as {$package, $at}
               | pnpms($doc; $package // ""; $at);
-          # Each package that has an entry: whether it is one of the registry's, by its integrity alone, and
-          # its peers.
+          # Each package that has an entry: whether it is one of the registry's, by its integrity alone,
+          # whether it has commands, whatever `hasBin` says (pnpm reads `'true'` and `yes` as true too),
+          # and its peers.
             (reduce ($leaves[] | select(.path[0] == "packages")) as
                 {$doc, path: [$top, $package, $field, $more, $last], $value} ({};
               .["\($doc) \($package)"] |=
                 (.plain = (.plain or ($field == "resolution" and $more == null
                     and ($package | plain("\($name)@\($version)")) and pnpms_own($doc; $package)
                     and ($value // "" | test("\\A\\{integrity: sha512-[A-Za-z0-9+/]{86}==\\}\\z"))))
-                  | if $field == "peerDependencies" and $more != null then .peers[$more] = true
+                  | if $field == "hasBin" then .commands = true
+                    elif $field == "peerDependencies" and $more != null then .peers[$more] = true
                     elif $field == "peerDependenciesMeta" and $last == "optional" and $value == "true" then
                       .optional[$more] = true
                     else . end))) as $registry
@@ -327,7 +333,7 @@ jobs:
                 | $registry[$is | without_peers] as $entry
                 | $entry.peers // {} | keys[]
                 | $snapshots[$is][.] as $held
-                | select($held and ($entry.optional[.] or $own[$in][.] == $held | not))
+                | select($held and $registry[$held].commands and ($entry.optional[.] or $own[$in][.] == $held | not))
                 | ["\($dep) brings \(.)", true]),
               ($leaves[]
               | . as {$doc, $path, $value}
@@ -336,6 +342,7 @@ jobs:
               | def entry($at):
                   (if $doc == $main then "" else "document \($doc) > " end) as $where
                   | [$where + ($at | map(if test("[ \"]") then tojson else . end) | join(" > ")), [$path, $value]];
+                def commands: ["\(if $doc == $main then "" else "document \($doc) > " end)\($of | capture("\\A(?<package>\($name))@").package) has commands", true];
                 def dependency:
                   ($value // "" | bare) as $to
                   | if ($dep | plain($name) | not) or (pnpms($doc; $dep; $to) | not) then entry([$of, $dep])
@@ -352,7 +359,8 @@ jobs:
                     else entry($path) end
                 elif $top == "packages" and $deep > 1 then
                   if $registry["\($doc) \($of)"].plain | not then entry([$top, $of])
-                  elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "hasBin", "deprecated", "bundledDependencies") then
+                  elif $kind == "hasBin" then commands
+                  elif $kind | IN("resolution", "engines", "cpu", "os", "libc", "deprecated", "bundledDependencies") then
                     empty
                   # The two that say which peers there are, only as pnpm writes them.
                   elif $kind == "peerDependencies" and $deep == 4 then empty
