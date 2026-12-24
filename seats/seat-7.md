@@ -1,6 +1,6 @@
 seat: 7
 max_agents: 2
-updated: 24-12-2026 22:52 UTC
+updated: 24-12-2026 23:45 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1067
@@ -10,6 +10,14 @@ run_file: docs/runs/phase7/vs-settings.md
 wait_for: none
 done_when: review: vs-settings check
 note: Moved here from seat 4, whose account waits for its limit; what it had written stands in the run file, go on from there. Start now; the reviews you follow stand in the run file with their scenarios, take each one again as it was found. The findings by the ways you found them, H1 through the engine on the day itself, then what the fixes brought with them, and your scores. An excellent review.
+
+lane: 1074
+role: fix
+branch: feat/vs-visits
+run_file: docs/runs/phase7/vs-visits.md
+wait_for: none
+done_when: report: vs-visits fixes
+note: Your own slice, first in line once a place is free. Seat 10's review and the lead's ruling on each finding stand in the run file: do them all.
 
 lane: 951
 role: review
