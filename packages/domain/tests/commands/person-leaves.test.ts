@@ -185,6 +185,12 @@ const waiting = async (who: Principal, userId: string, now?: Date) =>
   );
 
 beforeAll(async () => {
+  // People earlier runs on this database left open: the list holds only its first page.
+  await asMigrator(
+    (m) => m`update users set status = 'offboarded'
+              where id in (select user_id from app.left_staff(
+                ${day(1)}::date, array['active', 'invited'], null))`,
+  );
   exec = await createTestExecutive(undefined, { name: `Every company ${TAG}` });
   single = await createTestExecutive([E], { name: `One company ${TAG}` });
   const h = await createTestUser([
