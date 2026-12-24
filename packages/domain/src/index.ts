@@ -658,6 +658,7 @@ export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
   bankCipherContext,
+  bankFacts,
   mayReadBankDetails,
   openBankDetails,
   readEntityBankDetails,

@@ -101,12 +101,26 @@ export const BANK_PARTS = {
 } as const satisfies Record<keyof BankDetails, string>;
 
 /**
+ * What the bank account form showed (`seen`, AGENTS.md §5): one mark for each part of the account
+ * (`markOf()`), null where none is recorded. A mark tells whether a part changed and never what it
+ * is, so a refusal has no digit of an account in it.
+ */
+const BankMark = z.string().min(1).max(64).nullable();
+export const BankSeenSchema = z.object({
+  bankName: BankMark,
+  accountNumber: BankMark,
+  ifsc: BankMark,
+  branch: BankMark,
+} satisfies Record<keyof BankDetails, typeof BankMark>);
+export type BankSeen = z.infer<typeof BankSeenSchema>;
+
+/**
  * Fields an Executive may change on an entity from Settings › Companies: the brand name, the UPI
  * id, the GSTIN, the registered address (workshop pack SALE-2) and how to reach the company: its
  * phone, email and website, printed on its papers once recorded. The GSTIN starts with the
  * company's GST state code; when only one of the two is sent, the command checks it against the
  * other as stored. `null` clears a field that may be empty. `bankDetails` replaces the bank account
- * as a whole, or clears it with `null`.
+ * as a whole, or clears it with `null`, and comes with what the form showed of it (`seen`).
  */
 export const UpdateEntityInput = z
   .object({
@@ -128,6 +142,7 @@ export const UpdateEntityInput = z
     email: EmailSchema.nullable().optional(),
     website: CompanyWebsiteSchema.nullable().optional(),
     bankDetails: BankDetailsSchema.nullable().optional(),
+    seen: BankSeenSchema.strict().optional(),
   })
   .strict()
   .refine(
@@ -137,7 +152,11 @@ export const UpdateEntityInput = z
       v.stateCode === undefined ||
       v.gstin.startsWith(v.stateCode),
     { path: ['gstin'], error: 'gstin_state_mismatch' },
-  );
+  )
+  .refine((v) => (v.bankDetails === undefined) === (v.seen === undefined), {
+    path: ['seen'],
+    error: 'the bank account goes with what its form showed',
+  });
 
 export type UpdateEntityInput = z.infer<typeof UpdateEntityInput>;
 
@@ -147,6 +166,11 @@ export type ReadBankDetailsInput = z.infer<typeof ReadBankDetailsInput>;
 
 /** A company's bank account in clear, for an Executive and the print loader only; null when unset. */
 export const EntityBankDetailsDto = z
-  .object({ entityId: EntityIdSchema, bankDetails: BankDetailsSchema.nullable() })
+  .object({
+    entityId: EntityIdSchema,
+    bankDetails: BankDetailsSchema.nullable(),
+    /** Sent back with the change, so that an older form never replaces a newer account. */
+    seen: BankSeenSchema,
+  })
   .strict();
 export type EntityBankDetailsDto = z.infer<typeof EntityBankDetailsDto>;

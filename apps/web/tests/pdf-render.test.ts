@@ -141,6 +141,8 @@ beforeAll(async () => {
     (m) => m<{ bank: unknown }[]>`select bank_json as bank from entities where id = ${ENTITY}`,
   );
   savedBank = row?.bank ?? null;
+  // Another suite's account is sealed under another key, which this one cannot open.
+  await asMigrator((m) => m`update entities set bank_json = null where id = ${ENTITY}`);
   const executive = await createTestPrincipal('executive', [ENTITY]);
   await asPrincipal(executive, (context) =>
     runCommand(
@@ -151,7 +153,7 @@ beforeAll(async () => {
         outbox: databaseOutboxSink,
         fieldCipher: cipher,
       },
-      { entityId: ENTITY, bankDetails: ACCOUNT },
+      { entityId: ENTITY, bankDetails: ACCOUNT, seen: bankFacts(null) },
     ),
   );
 
