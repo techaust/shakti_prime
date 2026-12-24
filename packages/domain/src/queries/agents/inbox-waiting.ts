@@ -1,7 +1,8 @@
-import { InboxWaitingDto } from '@shakti/contracts';
+import { InboxWaitingDto, type Principal } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { checkInbox, inboxScope } from './inbox';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { checkInbox, inboxGrants, inboxScope } from './inbox';
 import { decidable } from './inbox-rights';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -37,4 +38,19 @@ export function inboxWaitingQuery(ctx: Ctx) {
 export async function countInboxWaiting(ctx: Ctx): Promise<InboxWaitingDto> {
   checkInbox(ctx);
   return InboxWaitingDto.parse({ groups: await inboxWaitingQuery(ctx) });
+}
+
+/** The same counts for a whole request: a team reader's are those of each of their companies. */
+export async function countInboxWaitingAcross(
+  principal: Principal,
+  read: CompanyRead,
+): Promise<InboxWaitingDto> {
+  const parts = await readAcrossCompanies(
+    principal,
+    inboxGrants(),
+    undefined,
+    read,
+    countInboxWaiting,
+  );
+  return { groups: parts.flatMap((p) => p.groups) };
 }

@@ -26,6 +26,8 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
+import { listInboxDecidedAcross } from '../../src/queries/agents/inbox-decided';
+import { countInboxWaitingAcross } from '../../src/queries/agents/inbox-waiting';
 import {
   listCallQueue,
   listTeamQueues,
@@ -479,6 +481,52 @@ describe('the other reads of a team lead of two companies (All companies)', () =
         expect(ids, `pages of ${String(limit)}`).toEqual(expected);
       }
       expect((await countInboxAcross(f.lead, readOf(f.lead))).open).toBe(6);
+    } finally {
+      await asMigrator((m) => m`delete from inbox_items where id = any(${made}::uuid[])`);
+    }
+  });
+
+  it('the groups of the inbox and what was decided hold the teams’ items of each company', async () => {
+    const now = new Date('2026-11-20T06:00:00.000Z');
+    const at = '2026-11-18T06:00:00.123456Z';
+    const teamOf = (n: number) => f.teams[n]?.teamId ?? '';
+    const made: string[] = [];
+    await asMigrator(async (m) => {
+      for (const n of [0, 1, 2, 3]) {
+        const [entityId, lead, team] =
+          n % 2 === 0 ? [1, f.leads.A, teamOf(0)] : [2, f.leads.B, teamOf(1)];
+        const id = newId();
+        made.push(id);
+        await m`insert into inbox_items (id, entity_id, kind, subject_type, subject_id, team_id, segment, created_by, created_at, state, done_by, done_at)
+          values (${id}, ${entityId}, 'routed_work', 'opportunity', ${lead}, ${team}, 'farmer_pumps', ${f.lead.id}, ${at}::timestamptz, 'done', ${f.callers.one.id}, ${at}::timestamptz)`;
+      }
+    });
+    try {
+      const groups = async (who: Principal) =>
+        (await countInboxWaitingAcross(who, readOf(who))).groups;
+      const one = { entityId: 1, group: 'routed_work', open: 1 };
+      expect(await views(f.lead, groups)).toEqual([[one], [one], []]);
+
+      const expected = made.toSorted().reverse();
+      for (const limit of [1, 3, 50]) {
+        const ids: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await listInboxDecidedAcross(
+            f.lead,
+            readOf(f.lead),
+            { limit, ...(cursor === undefined ? {} : { cursor }) },
+            now,
+          );
+          ids.push(...page.items.map((i) => i.id));
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor !== undefined);
+        expect(ids, `pages of ${String(limit)}`).toEqual(expected);
+      }
+      const alone = inCompany(f.lead, 1);
+      const inOne = await listInboxDecidedAcross(alone, readOf(alone), { limit: 50 }, now);
+      expect(inOne.items.map((i) => i.id)).toEqual(expected.filter((_, n) => n % 2 === 1));
+      expect(inOne.items[0]).toMatchObject({ outcome: 'completed', edited: false, entityId: 1 });
     } finally {
       await asMigrator((m) => m`delete from inbox_items where id = any(${made}::uuid[])`);
     }

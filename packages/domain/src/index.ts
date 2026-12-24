@@ -1162,8 +1162,8 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
-export { listInboxDecided } from './queries/agents/inbox-decided';
-export { countInboxWaiting } from './queries/agents/inbox-waiting';
+export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
+export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';

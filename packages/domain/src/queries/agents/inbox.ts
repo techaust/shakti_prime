@@ -150,10 +150,10 @@ export async function listInboxAcross(
 
 /**
  * What an item is read under: the inbox's own grant, those of the work a suggestion proposes
- * (`decidable()`), and those of the customer and the chat its card names. The list and its count
- * go by the same ones.
+ * (`decidable()`), and those of the customer and the chat its card names. The list, its counts and
+ * what was decided go by the same ones.
  */
-const inboxGrants = (): readonly PermissionKey[] => [
+export const inboxGrants = (): readonly PermissionKey[] => [
   'agents.inbox.act',
   'crm.account.read',
   'crm.lead.read',
@@ -162,7 +162,8 @@ const inboxGrants = (): readonly PermissionKey[] => [
   ),
 ];
 
-const INBOX_ORDER: MergeOrder = {
+/** Newest first; what was decided is merged in the same order. */
+export const INBOX_ORDER: MergeOrder = {
   key: { type: 'timestamptz', nullable: false },
   direction: 'desc',
 };

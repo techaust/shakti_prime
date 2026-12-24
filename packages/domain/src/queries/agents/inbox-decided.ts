@@ -1,17 +1,21 @@
 import {
   IdSchema,
   INBOX_DECIDED_DAYS,
-  InboxDecidedPageDto,
+  InboxDecidedItemDto,
   ListInboxDecidedInput,
   PgTimeTextSchema,
+  type InboxDecidedPageDto,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { istDayStart } from '../../numbering/financial-year';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { mergeParts, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { checkInbox, inboxScope } from './inbox';
+import { checkInbox, INBOX_ORDER, inboxGrants, inboxScope } from './inbox';
 import { decidable } from './inbox-rights';
 import { inboxGroup } from './inbox-waiting';
 
@@ -95,32 +99,75 @@ export async function listInboxDecided(
   now: Date = new Date(),
 ): Promise<InboxDecidedPageDto> {
   const input = parseQueryInput(ListInboxDecidedInput, rawInput, 'agents.inbox.decided');
+  return decidedPage(input, [await readDecided(ctx, input, now)]);
+}
+
+/**
+ * The same page for a whole request (`/inbox`): a team reader's is read company by company
+ * (`readAcrossCompanies()`), so it holds what was decided of their teams' items of each.
+ */
+export async function listInboxDecidedAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<InboxDecidedPageDto> {
+  const input = parseQueryInput(ListInboxDecidedInput, rawInput, 'agents.inbox.decided');
+  return decidedPage(
+    input,
+    await readAcrossCompanies(principal, inboxGrants(), undefined, read, (ctx) =>
+      readDecided(ctx, input, now),
+    ),
+  );
+}
+
+interface DecidedItems {
+  rows: { place: RowPlace; item: InboxDecidedItemDto }[];
+  more: boolean;
+}
+
+function decidedPage(
+  input: ListInboxDecidedInput,
+  parts: readonly DecidedItems[],
+): InboxDecidedPageDto {
+  const { rows, more } = mergeParts(INBOX_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of decided items after the cursor, in order. */
+async function readDecided(
+  ctx: Ctx,
+  input: ListInboxDecidedInput,
+  now: Date,
+): Promise<DecidedItems> {
   checkInbox(ctx);
   const after = input.cursor === undefined ? undefined : decodeCursor(DecidedCursor, input.cursor);
   const from = new Date(istDayStart(now).getTime() - (INBOX_DECIDED_DAYS - 1) * DAY_MS);
   const rows = await inboxDecidedQuery(ctx, from, input.limit, after);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
-  return InboxDecidedPageDto.parse({
-    items: page.map((r) => ({
-      id: r.id,
-      entityId: r.entityId,
-      group: r.group,
-      agent: r.agent,
-      outcome: r.outcome,
-      edited: r.edited,
-      subjectType: r.subjectType,
-      subjectId: r.subjectId,
-      subjectName: r.subjectName,
-      accountId: r.accountId,
-      projectNo: r.projectNo,
-      decidedBy: r.decidedBy,
-      decidedByName: r.decidedByName,
-      decidedAt: r.decidedAt?.toISOString(),
+  return {
+    rows: rows.slice(0, input.limit).map((r) => ({
+      place: { value: r.doneText, id: r.id },
+      item: InboxDecidedItemDto.parse({
+        id: r.id,
+        entityId: r.entityId,
+        group: r.group,
+        agent: r.agent,
+        outcome: r.outcome,
+        edited: r.edited,
+        subjectType: r.subjectType,
+        subjectId: r.subjectId,
+        subjectName: r.subjectName,
+        accountId: r.accountId,
+        projectNo: r.projectNo,
+        decidedBy: r.decidedBy,
+        decidedByName: r.decidedByName,
+        decidedAt: r.decidedAt?.toISOString(),
+      }),
     })),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.doneText, id: last.id })
-        : null,
-  });
+    more: rows.length > input.limit,
+  };
 }
