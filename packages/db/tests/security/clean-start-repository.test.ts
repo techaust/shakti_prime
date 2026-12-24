@@ -26,7 +26,8 @@ import { closeDb } from '../../src/testing/index';
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const TOOL = 'packages/db/src/clean-start';
 const TESTS = 'packages/db/tests/security';
-const DOCUMENTS = ['docs/runs/phase7/production-only.md'];
+/** The brief, and the owner's steps. */
+const DOCUMENTS = ['docs/runbooks/deploy.md', 'docs/runs/phase7/production-only.md'];
 
 /** Every file of the repository, new ones too, whose text has a match. */
 function filesWith(pattern: string): string[] {
@@ -165,7 +166,11 @@ describe('the clean start', () => {
     expect(files).toEqual([
       // Where its copy is kept for 30 days, and the test of that.
       'apps/web/src/backups-template.test.ts',
-      ...DOCUMENTS,
+      // The two pages that say what must never be put back after it.
+      'docs/05-database.md',
+      'docs/runbooks/deploy.md',
+      'docs/runbooks/incidents.md',
+      'docs/runs/phase7/production-only.md',
       'infra/aws/backups.yaml',
       // What the owner starts it with.
       'tools/secrets/clean-start.ps1',

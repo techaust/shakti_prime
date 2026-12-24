@@ -8,7 +8,7 @@ How the BOS reaches a hosted environment: the outside services, the database and
 - Production changes only through a release the owner starts and approves (§2 step 10, the owner's decision of 15-10-2026); its GitHub environment (with the variables `SUPABASE_PROJECT_REF` and `AWS_DEPLOY_ROLE_ARN`), the deploy role `shakti-prime-github-deploy`, the branch rule and the backup are set up once, in §1 steps 4, 9 and 10.
 
 ## Contents
-1. [Before the first deploy](#1-before-the-first-deploy-once-per-environment) · 2. [Every deploy](#2-every-deploy) · 3. [A migration that builds an index concurrently](#3-a-migration-that-builds-an-index-concurrently) · 4. [The first Executive](#4-the-first-executive) · 5. [Rotating a secret](#5-rotating-a-secret)
+1. [Before the first deploy](#1-before-the-first-deploy-once-per-environment) · 2. [Every deploy](#2-every-deploy) · 3. [A migration that builds an index concurrently](#3-a-migration-that-builds-an-index-concurrently) · 4. [The first Executive](#4-the-first-executive) · 5. [Rotating a secret](#5-rotating-a-secret) · 6. [The clean start](#6-the-clean-start-once-before-the-groups-first-real-record)
 
 ## 1. Before the first deploy (once per environment)
 The owner does these steps, once for `preview` and once for `production` when it is opened, each on the owner's go-ahead. `<env>` is the Amplify environment's name: `production` runs with `BOS_ENVIRONMENT=production` at `https://shaktiprime.com`, and `preview` with `BOS_ENVIRONMENT=staging` at `https://preview.shaktiprime.com`; there is no `dev` ([design §2](../03-roadmap-appendix/new-deployment.md#2-the-stack)).
@@ -287,3 +287,80 @@ Who: the lead session runs these commands; the owner types any secret value into
   3. after another 30 minutes (the longest token life twice over), remove `BOS_JWT_NEXT_KEY` from the secret (the Secrets Manager console) and deploy again. The steps and their checks are in `docs/04-architecture-appendix/realtime.md` §5.
 - **Any other value of the app's secret** (step 11 of §1): change it in the environment's secret (the part of `set-production-secrets.ps1` that sets it, or part 9 from a file), then deploy again. No AWS access key exists to rotate: the app's AWS access is the execution role's short-lived credentials ([ADR 0023](../adr/0023-secrets-manager-and-the-execution-role.md)).
 - **`BETTER_AUTH_SECRET`:** never replace it outright; it also encrypts stored authenticator secrets. Follow SECURITY §10.
+
+## 6. The clean start (once, before the group's first real record)
+Production has one database. Everything before go-live is tested on it with made-up data, and then it is emptied once and made again as on its first day (the owner, 24-12-2026). **The owner does each step; the lead reads back** what stands in the last column before the next one begins. No step has been run yet. The tool is `tools/secrets/clean-start.ps1`, and it takes one of three words: `look` only looks and changes nothing, `empty` empties, `back` makes room to put the copy back. Every refusal says what is so and what to do, and whether anything was changed.
+
+**The mark** is what allows it. On the empty database of the first day the owner sets it in the SQL editor, and nothing in the repository can:
+
+```sql
+comment on database postgres is 'shakti pre-launch: made-up data only';
+```
+
+It is read back with `select shobj_description(oid, 'pg_database') from pg_database where datname = 'postgres';`.
+
+**A week before, and the day before:** run the script with `look`. It lists everything that would stop the clean start, all of it at once. The site may serve meanwhile; that it serves is then the one line left.
+
+**On the day**, the testers told and nothing else planned:
+
+| # | What | Read back |
+|---|---|---|
+| 1 | **Shut the site:** `aws amplifygen3 var set --env production --name BOS_SITE_SHUT --value yes --region ap-south-1 --profile shakti`, then start the current deployment again in the Amplify console (as in §5) | `https://shaktiprime.com/api/v1/health` answers 503 with `"status":"closed"`; the front page says that the site is closed |
+| 2 | **QStash:** pause every schedule; empty the queue and the dead letters (Upstash console › QStash) | every schedule *Paused*, no message waiting, none among the dead letters |
+| 3 | **A copy:** AWS › CodeBuild › `shakti-prime-production-backup` › **Start build** | its last line, `Kept backups/production/…` |
+| 4 | **Keep it for 30 days** (every other copy goes after a day): the command below, with the key and version of that line | the second command names a day 30 days ahead |
+| 5 | **The commit the site runs**, which step 1's answer names, in a folder with nothing changed: `git fetch`, `git checkout <commit>`, `pnpm install --frozen-lockfile` | `git status` says *nothing to commit* |
+| 6 | The script with `look` | *Nothing here would stop the clean start now* |
+| 7 | The script with `empty`, within the hour of step 3. It shows what it would remove and who made the last of each, and asks for the number. When the database is as on its first day it asks for the **files** to go: S3 › `shakti-prime-production-files` › **Empty**, never the bucket `shakti-prime-production-backups` beside it | the script counts the files itself, and ends with *The clean start is done* |
+| 8 | **Redis:** empty the store (Upstash console › Redis › the database › CLI, `FLUSHDB`) | `DBSIZE` answers 0 |
+| 9 | **New secrets**, so that every tester's session and phone ends: `BETTER_AUTH_SECRET` (here it may be replaced outright, against §5's rule, since the database holds no authenticator any more; the vault's own value is taken out first, or the script puts the old one back) and the field app's key pair. **Keep the old ones** in the password store until step 14: without them the copy lets no one with an authenticator app in | the deployment started again answers *closed* still |
+| 10 | **The vendors' test values** out of the app's secret (Exotel, WhatsApp, LiveKit) | none of their names is left in the secret |
+| 11 | **The first Executive** (§4) | one row in `select count(*) from users;` |
+| 12 | **Open the site:** step 1 with `--value no`; then the schedules on again | `/api/v1/health` answers 200 with `"status":"ok"`, `/api/v1/health/ready` answers 200; every schedule *Active*; the nine jobs in `select jobname from cron.job where active;` |
+| 13 | **A copy by hand** of the fresh database, and the backup login's own next copy | its last line |
+| 14 | The lead: `look` answers that this database was started fresh already; the demo data's loader and the load seed refuse it; `select count(*)` of `accounts`, `opportunities` and `files` is 0 | written into the record, with the day and time of the clean start |
+
+Step 4's two commands (PowerShell, one line each):
+
+```
+aws s3api copy-object --bucket shakti-prime-production-backups --copy-source "shakti-prime-production-backups/<key>?versionId=<version>" --key "clean-start/production/<the key's last part>" --object-lock-mode GOVERNANCE --object-lock-retain-until-date (Get-Date).AddDays(30).ToString("yyyy-MM-ddTHH:mm:ssZ") --region ap-south-1 --profile shakti
+```
+
+```
+aws s3api head-object --bucket shakti-prime-production-backups --key "clean-start/production/<the key's last part>" --query ObjectLockRetainUntilDate --region ap-south-1 --profile shakti
+```
+
+**Stopped in the middle** (a closed window, a lost connection): the site stays shut, because the app's logins are barred in the database itself. Run `empty` again; it reads where things stand and ends it, and asks for no new copy.
+
+**The way back**, until the group's first real record, and for the 30 days the copy is kept. It brings the database back as it was at step 3; files that step 7 removed do not come back.
+1. The site is shut (step 1), or still is.
+2. The script with `back`. It refuses if one record stands in the database.
+3. The copy: `aws s3api get-object --bucket shakti-prime-production-backups --key "clean-start/production/<name>" copy.dump --region ap-south-1 --profile shakti`; `Get-FileHash copy.dump -Algorithm SHA256` must show the SHA-256 of step 3's line.
+4. The copy goes in, whole or not at all. `<address>` is the owner's session pooler address followed by `?sslmode=verify-full&sslrootcert=<the certificate's file>`; the list leaves out what every database has already:
+
+   ```
+   pg_restore --list copy.dump | Where-Object { $_ -notmatch ' SCHEMA - public | DEFAULT ACL .* supabase_admin$' } | Set-Content -Encoding ascii list.txt
+   ```
+
+   ```
+   pg_restore --dbname="<address>" --single-transaction --no-owner --role=postgres --use-list=list.txt copy.dump
+   ```
+
+5. In the SQL editor: the day of the clean start off, the owner's mark on again, the app's logins in.
+
+   ```sql
+   comment on schema public is null;
+   comment on database postgres is 'shakti pre-launch: made-up data only';
+   alter role app_user login;
+   alter role auth_service login;
+   alter role outbox_publisher login;
+   alter role app_reader login;
+   alter role webhook_receiver login;
+   ```
+
+6. `select jobname from cron.job where active;` lists nine jobs; one that is missing is scheduled again as [DATABASE §10](../05-database.md#10-backups-and-recovery) says.
+7. The old secrets of step 9 back, the deployment started again, then `look`: it finds nothing. Open the site (step 12).
+
+**Never put back a day before the clean start** once the group works here: not one of Supabase's daily backups, which reach 7 days back, nor an older copy. It would bring the made-up data in place of the group's own.
+
+**At go-live** the owner writes the group's own mark over the day of the clean start, as the go-live list says: `comment on schema public is 'shakti live: the group works here';`. The first release after the clean start takes the tool out of the repository.
