@@ -7,7 +7,7 @@ import { FIGURE_GROUPS, figureHref, LATER_GROUP } from '../../screens/inventory-
 import { firstFailure } from '../../screens/result';
 import { FailureMessage } from '../screens/failure';
 import { HomeStockHealth } from './home-stock-health';
-import { HomeTile, TILE_LIST } from './home-tile';
+import { HomeFigures, type HomeFigure } from './home-tile';
 
 /** A company of the home: its name and the figures whose lists open for the person there. */
 export interface HomeCompany {
@@ -52,6 +52,13 @@ export async function InventoryHome({
       {companies.map((company, i) => {
         const answer = answers[i];
         const headingId = `inventory-home-${String(company.entityId)}`;
+        const read = (figures: readonly InventoryHomeFigure[]): HomeFigure[] =>
+          figures.flatMap((f) => {
+            const count = answer?.ok === true ? answer.data.figures[f] : undefined;
+            return count === undefined
+              ? []
+              : [{ key: f, label: label(f), count, href: figureHref(f, company.entityId) }];
+          });
         return (
           <section
             key={company.entityId}
@@ -69,8 +76,8 @@ export async function InventoryHome({
               if (figures.length === 0) return null;
               const groupId = `${headingId}-${group.id}`;
               return (
-                <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-2">
-                  <GroupHeading id={groupId} className="text-text-muted text-sm font-semibold">
+                <section key={group.id} aria-labelledby={groupId} className="flex flex-col gap-1">
+                  <GroupHeading id={groupId} className="text-text-muted font-semibold">
                     {t(`groups.${group.id}`)}
                   </GroupHeading>
                   {group.id === LATER_GROUP ? (
@@ -83,22 +90,11 @@ export async function InventoryHome({
                       )}
                       loading={t('loading')}
                       hiddenByCount={t('hiddenByCount')}
+                      title={t(`groups.${group.id}`)}
                     />
-                  ) : answer?.ok === true ? (
-                    <ul className={TILE_LIST}>
-                      {figures.map((f) => {
-                        const count = answer.data.figures[f];
-                        return count === undefined ? null : (
-                          <HomeTile
-                            key={f}
-                            label={label(f)}
-                            count={count}
-                            href={figureHref(f, company.entityId)}
-                          />
-                        );
-                      })}
-                    </ul>
-                  ) : null}
+                  ) : (
+                    <HomeFigures label={t(`groups.${group.id}`)} figures={read(figures)} />
+                  )}
                 </section>
               );
             })}

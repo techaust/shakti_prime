@@ -1,19 +1,16 @@
 'use client';
 
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import { Button, Field, Input, toast, type ReturnFocusTo } from '@shakti/ui';
 import { Camera, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { scanOnce, type ScanOutcome, type ScanResolve } from './scan-state';
 
 /**
@@ -45,7 +42,7 @@ export function ScanField({
   resolve: ScanResolve;
   /** How many codes the screen expects; the field refuses more and counts towards it. */
   expected?: number;
-  error?: string | undefined;
+  error?: ReactNode;
   disabled?: boolean;
   /**
    * The screen's own sentence for a code of the wrong shape, when its codes are not an item's
@@ -55,24 +52,10 @@ export function ScanField({
 }) {
   const t = useTranslations('scan');
   const [typed, setTyped] = useState('');
-  const [outcome, setOutcome] = useState<ScanOutcome | undefined>();
   const [camera, setCamera] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const cameraButton = useRef<HTMLButtonElement>(null);
-  // The codes as last handed back, so a fast scanner's second code builds on the first.
-  const latest = useRef<readonly string[]>(codes);
-  useEffect(() => {
-    latest.current = codes;
-  }, [codes]);
-
-  async function take(raw: string) {
-    const result = await scanOnce(latest.current, raw, resolve, expected);
-    latest.current = result.codes;
-    if (result.codes.length !== codes.length || result.outcome.kind === 'taken') {
-      onCodesChange(result.codes);
-    }
-    setOutcome(result.outcome);
-  }
+  const { take, outcome, forget } = useScannedCodes({ codes, onCodesChange, resolve, expected });
 
   function onKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key !== 'Enter') return;
@@ -84,7 +67,7 @@ export function ScanField({
 
   function remove(code: string) {
     onCodesChange(codes.filter((c) => c !== code));
-    setOutcome(undefined);
+    forget();
     input.current?.focus();
   }
 
@@ -133,12 +116,10 @@ export function ScanField({
       <p className="text-text-muted text-sm" aria-live="polite">
         <span className="font-medium">{count}</span>
         {outcome === undefined || outcome.kind === 'empty' ? null : (
-          <span className={outcome.kind === 'taken' ? 'text-success' : 'text-danger'}>
+          <>
             {' · '}
-            {outcome.kind === 'wrong_pattern' && wrongPattern !== undefined
-              ? wrongPattern(outcome.code)
-              : outcomeText(outcome, t)}
-          </span>
+            <ScanSaid outcome={outcome} wrongPattern={wrongPattern} />
+          </>
         )}
       </p>
       {codes.length === 0 ? null : (
@@ -178,6 +159,65 @@ export function ScanField({
   );
 }
 
+/**
+ * The codes a screen takes one at a time, whatever reads them: what the last one came to, and
+ * `take()` for the next. For a screen that draws its own box; `ScanField` is the usual one.
+ */
+export function useScannedCodes({
+  codes,
+  onCodesChange,
+  resolve,
+  expected,
+}: {
+  codes: readonly string[];
+  onCodesChange: (codes: string[]) => void;
+  resolve: ScanResolve;
+  expected?: number | undefined;
+}) {
+  const [outcome, setOutcome] = useState<ScanOutcome | undefined>();
+  // The codes as last handed back, so a fast scanner's second code builds on the first.
+  const latest = useRef<readonly string[]>(codes);
+  useEffect(() => {
+    latest.current = codes;
+  }, [codes]);
+
+  async function take(raw: string): Promise<readonly string[]> {
+    const result = await scanOnce(latest.current, raw, resolve, expected);
+    latest.current = result.codes;
+    if (result.codes.length !== codes.length || result.outcome.kind === 'taken') {
+      onCodesChange(result.codes);
+    }
+    setOutcome(result.outcome);
+    return result.codes;
+  }
+  return {
+    take,
+    outcome,
+    /** Nothing is said of the last code any more. */
+    forget: () => {
+      setOutcome(undefined);
+    },
+  };
+}
+
+/** What the last code came to, in words. It stands inside a live region of the screen's. */
+export function ScanSaid({
+  outcome,
+  wrongPattern,
+}: {
+  outcome: Exclude<ScanOutcome, { kind: 'empty' }>;
+  wrongPattern?: ((code: string) => string) | undefined;
+}) {
+  const t = useTranslations('scan');
+  return (
+    <span className={outcome.kind === 'taken' ? 'text-success' : 'text-danger'}>
+      {outcome.kind === 'wrong_pattern' && wrongPattern !== undefined
+        ? wrongPattern(outcome.code)
+        : outcomeText(outcome, t)}
+    </span>
+  );
+}
+
 function outcomeText(
   outcome: Exclude<ScanOutcome, { kind: 'empty' }>,
   t: ReturnType<typeof useTranslations<'scan'>>,
@@ -193,137 +233,46 @@ function outcomeText(
       return t('unknown', { code: outcome.code });
     case 'wrong_pattern':
       return t('wrongPattern', { code: outcome.code });
+    case 'unchecked':
+      return t('unchecked', { code: outcome.code });
     case 'full':
       return t('full');
   }
 }
 
-interface DetectedBarcode {
-  rawValue: string;
-}
-interface BarcodeReader {
-  detect(source: CanvasImageSource): Promise<DetectedBarcode[]>;
-}
-type BarcodeReaderClass = new (options?: { formats?: string[] }) => BarcodeReader;
-
-/** The browser's own barcode reader, where it has one. */
-function browserReader(): BarcodeReader | undefined {
-  const Reader = (globalThis as { BarcodeDetector?: BarcodeReaderClass }).BarcodeDetector;
-  return Reader === undefined ? undefined : new Reader();
-}
-
-const FRAME_MS = 250;
-
-/**
- * The camera, read a frame at a time until a code is found; the dialog stays open for the next
- * one, so a box of serials is read without reopening it.
- */
-function CameraDialog({
-  returnFocusTo,
-  onClose,
-  onCode,
-}: {
+export interface CameraDialogProps {
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onCode: (code: string) => void;
-}) {
+}
+
+/**
+ * The camera's dialog (`camera-dialog.tsx`), fetched when it is first opened. With no signal the
+ * page says that it did not open and keeps what was scanned.
+ */
+export function CameraDialog(props: CameraDialogProps) {
   const t = useTranslations('scan');
-  const common = useTranslations('common');
-  const video = useRef<HTMLVideoElement>(null);
-  const [problem, setProblem] = useState<'denied' | 'none' | undefined>();
-  const [qrOnly, setQrOnly] = useState(false);
-  const onCodeRef = useRef(onCode);
+  const [Opened, setOpened] = useState<ComponentType<CameraDialogProps>>();
+  const failed = useRef<() => void>(() => undefined);
   useEffect(() => {
-    onCodeRef.current = onCode;
-  }, [onCode]);
-
+    failed.current = () => {
+      toast.error(t('cameraNotOpened'));
+      props.onClose();
+    };
+  });
   useEffect(() => {
-    let stream: MediaStream | undefined;
-    let timer: ReturnType<typeof setInterval> | undefined;
-    let stopped = false;
-    let last = '';
-    const canvas = document.createElement('canvas');
-
-    async function start() {
-      if (!('mediaDevices' in navigator)) {
-        setProblem('none');
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
-          audio: false,
-        });
-      } catch {
-        setProblem('denied');
-        return;
-      }
-      if (stopped || video.current === null) return;
-      video.current.srcObject = stream;
-      await video.current.play().catch(() => undefined);
-      const reader = browserReader();
-      setQrOnly(reader === undefined);
-      const jsqr = reader === undefined ? (await import('jsqr')).default : undefined;
-      timer = setInterval(() => {
-        const v = video.current;
-        if (v === null || v.videoWidth === 0) return;
-        void (async () => {
-          let code: string | undefined;
-          if (reader !== undefined) {
-            const found = await reader.detect(v).catch(() => []);
-            code = found[0]?.rawValue;
-          } else if (jsqr !== undefined) {
-            canvas.width = v.videoWidth;
-            canvas.height = v.videoHeight;
-            const context = canvas.getContext('2d', { willReadFrequently: true });
-            if (context === null) return;
-            context.drawImage(v, 0, 0);
-            const image = context.getImageData(0, 0, canvas.width, canvas.height);
-            code = jsqr(image.data, image.width, image.height)?.data;
-          }
-          if (code !== undefined && code !== '' && code !== last) {
-            last = code;
-            onCodeRef.current(code);
-          }
-        })();
-      }, FRAME_MS);
-    }
-    void start();
+    let left = false;
+    import('./camera-dialog').then(
+      (part) => {
+        if (!left) setOpened(() => part.CameraDialog);
+      },
+      () => {
+        if (!left) failed.current();
+      },
+    );
     return () => {
-      stopped = true;
-      if (timer !== undefined) clearInterval(timer);
-      for (const track of stream?.getTracks() ?? []) track.stop();
+      left = true;
     };
   }, []);
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <DialogHeader>
-          <DialogTitle>{t('cameraTitle')}</DialogTitle>
-          <DialogDescription>{qrOnly ? t('cameraQrOnly') : t('cameraIntro')}</DialogDescription>
-        </DialogHeader>
-        {problem === undefined ? (
-          <video
-            ref={video}
-            muted
-            playsInline
-            className="bg-surface-2 aspect-video w-full rounded-md object-cover"
-          />
-        ) : (
-          <p role="alert" className="text-danger text-sm">
-            {problem === 'denied' ? t('cameraDenied') : t('cameraNone')}
-          </p>
-        )}
-        <Button variant="secondary" onClick={onClose}>
-          {t('closeCamera')}
-        </Button>
-      </DialogContent>
-    </Dialog>
-  );
+  return Opened === undefined ? null : <Opened {...props} />;
 }

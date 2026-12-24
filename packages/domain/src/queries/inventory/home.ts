@@ -2,6 +2,7 @@ import {
   InventoryHomeDto,
   ReadInventoryHomeInput,
   type InventoryHomeFigure,
+  type Principal,
   CLAIM_FIGURE_STATES,
   COUNT_FIGURE_STATES,
 } from '@shakti/contracts';
@@ -19,7 +20,7 @@ import { countInState } from './counts';
 import { dispatchSection, lapsingDispatchWhere } from './dispatch';
 import {
   balanceShown,
-  belowReorder,
+  belowReorderFor,
   heldItem,
   noMovementCutoff,
   noMovementSince,
@@ -39,7 +40,12 @@ import { claimInState } from './warranty';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /** Each figure's count, for one company, as a scalar select. */
-function figureSql(figure: InventoryHomeFigure, entityId: number, now: Date): SQL {
+function figureSql(
+  principal: Principal,
+  figure: InventoryHomeFigure,
+  entityId: number,
+  now: Date,
+): SQL {
   const count = (from: SQL, where: SQL) => sql`(select count(*)::int from ${from} where ${where})`;
   switch (figure) {
     case 'toPick':
@@ -84,7 +90,10 @@ function figureSql(figure: InventoryHomeFigure, entityId: number, now: Date): SQ
         sql`c.entity_id = ${entityId} and ${claimInState(CLAIM_FIGURE_STATES[figure])}`,
       );
     case 'belowReorder':
-      return count(sql`reorder_rules rr`, sql`rr.entity_id = ${entityId} and ${belowReorder}`);
+      return count(
+        sql`reorder_rules rr`,
+        sql`rr.entity_id = ${entityId} and ${belowReorderFor(principal)}`,
+      );
     case 'noMovement':
       return count(
         sql`items i`,
@@ -110,7 +119,9 @@ export async function readInventoryHome(
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   const figures = [...new Set(input.figures)];
   const columns = sql.join(
-    figures.map((f) => sql`${figureSql(f, input.entityId, now)} as ${sql.identifier(f)}`),
+    figures.map(
+      (f) => sql`${figureSql(ctx.principal, f, input.entityId, now)} as ${sql.identifier(f)}`,
+    ),
     sql`, `,
   );
   const [row] = (await ctx.tx.execute(sql`

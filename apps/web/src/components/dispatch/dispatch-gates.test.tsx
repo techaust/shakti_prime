@@ -25,11 +25,9 @@ async function settled(node: ReactNode): Promise<ReactNode> {
   if (Array.isArray(node)) return Promise.all((node as ReactNode[]).map(settled));
   if (!isValidElement(node)) return node;
   const element = node as ReactElement<{ children?: ReactNode }>;
-  if (typeof element.type === 'function') {
-    const made = (element.type as (props: unknown) => ReactNode | Promise<ReactNode>)(
-      element.props,
-    );
-    if (made instanceof Promise) return settled(await made);
+  // Only the server's own, which are async; React draws the rest, whose hooks need its render.
+  if (typeof element.type === 'function' && element.type.constructor.name === 'AsyncFunction') {
+    return settled(await (element.type as (props: unknown) => Promise<ReactNode>)(element.props));
   }
   if (element.props.children === undefined) return element;
   return {
@@ -66,7 +64,7 @@ beforeEach(() => read.mockReset());
 describe('the dispatch sheet', () => {
   it('names the payment it waits for and the e-way bill, each with no amount', async () => {
     const html = await sheet({ payment: 'open', eway: { hold: 'eway_bill_expired' } });
-    expect(html).toContain('Checks before it leaves');
+    expect(html).toContain('Before it leaves');
     expect(html).toContain('Waits for a payment due before dispatch');
     expect(html).toContain('once the payment is in');
     expect(html).toContain('Waits: the e-way bill has lapsed');

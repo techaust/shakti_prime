@@ -49,3 +49,70 @@
 The five lines with a difference include the found serial's two lines (−1 in its recorded bin, +1 where it was found), which net to nothing for its item. The full output, each line's bin, item, serial, ledger quantity when counted, count and difference, is in [results/g3-2026-12-05/audit-rehearsal-local.txt](results/g3-2026-12-05/audit-rehearsal-local.txt). `remove` then wrote off the 56 balances left with its reason and archived both hubs and the 40 items; the movements and the Activity log keep the rows. The same core runs in `apps/web/tests/stock-audit-rehearsal.test.ts` on every security suite run.
 
 **Preview:** not run; the lead runs it once the owner says yes.
+
+## The stock, dispatch and count screens' reads (vs-stock)
+
+**Measured on 24-12-2026 in a cloud VM** (4 processors, 16 GB), with the heavy-command lock held. Each read is timed over 100 runs after a warm-up, without `EXPLAIN`; the plans were read apart. The data was in a second database on the slice's own Postgres, with the same migrations and policies, and was dropped with it, so the database the suites run on never held it. The scripts are not in the repository. The code is that of 8b416f8d7.
+
+**The data, over four companies and ten hubs:** 20,000 items, 200 bins, 1,000,000 balances and 2,020,000 movements; 24,000 reorder levels, 2,400 of them not met; 2,000 lines of orders waiting for stock and 12,000 holds; 12,000 purchase orders, 1,200 of them open or drafted; 10,000 customers and 70,000 orders; 68,000 dispatches, 400 to pick, 1,200 ready, 400 on the road and 66,000 delivered; 4,000 posted counts and 8 live ones, two in each company.
+
+| Read | As | p50 ms (`app_user`, `app_reader`) | p95 ms (`app_user`, `app_reader`) | 300 ms at p95 |
+|---|---|---|---|---|
+| All items, first page, four companies | an Inventory Manager | 11.8, 11.5 | 16.1, 14.9 | met |
+| The same, one company | an Inventory Manager | 11.0, 11.1 | 13.4, 16.3 | met |
+| The same, a later page | an Inventory Manager | 11.1, 11.3 | 14.5, 17.4 | met |
+| The same, four companies, while two hubs of each are counted | a Store Manager | 23.1, 24.2 | 26.5, 27.6 | met |
+| All items, one company, while two of its hubs are counted | a Store Manager | 26.3, 26.3 | 33.3, 32.6 | met |
+| All items, one hub and one category | an Inventory Manager | 7.9, 7.9 | 9.5, 9.6 | met |
+| All items, a word searched (2,500 items match) | an Inventory Manager | 69.0, 68.5 | 73.4, 73.9 | met |
+| All items, a longer text searched | an Inventory Manager | 32.1, 31.9 | 36.0, 36.3 | met |
+| Running low, first page with its number, four companies | an Inventory Manager | 181.7, 185.3 | 190.6, 193.4 | met |
+| The same | the Executive | 184.0, 186.9 | 191.9, 201.0 | met |
+| The same, one company | an Inventory Manager | 62.8, 64.1 | 69.5, 72.7 | met |
+| The same, the next page | an Inventory Manager | 181.3, 176.2 | 190.3, 181.7 | met |
+| Running low at one hub | an Inventory Manager | 32.9, 34.0 | 35.2, 36.4 | met |
+| Running low, a word searched | an Inventory Manager | 182.9, 188.3 | 190.4, 194.5 | met |
+| Running low, one company, while two of its hubs are counted | a Store Manager | 190.5, 193.0 | 199.4, 198.1 | met |
+| The same, four companies, 24,000 levels | a Store Manager | 669.8, 656.2 | 687.7, 676.3 | **not met** |
+| The same, four companies, 8,000 levels | a Store Manager | 258.8, 246.6 | 267.5, 260.0 | met |
+| Running low, first page, four companies, 8,000 levels | an Inventory Manager | 80.7, 83.6 | 84.8, 89.6 | met |
+| The same | the Executive | 78.4, 85.2 | 83.4, 91.1 | met |
+| Stock's two tab numbers | an Inventory Manager | 4.6, 4.7 | 5.3, 5.5 | met |
+| The same | a Store Manager | 18.4, 19.1 | 19.9, 20.8 | met |
+| Who waits for an item, who holds it, what is due | an Inventory Manager | 12.5, 13.8 | 15.3, 15.7 | met |
+| An item's vendors | an Inventory Manager | 2.2, 2.4 | 3.0, 2.9 | met |
+| An item's live quotes | an Inventory Manager | 2.5, 2.5 | 3.5, 3.4 | met |
+| An item's value at each hub | Accounts | 2.8, 2.7 | 3.7, 3.6 | met |
+| Dispatch, To do, first page | an Inventory Manager | 43.3, 43.3 | 46.8, 46.2 | met |
+| The same | the Executive | 40.4, 41.3 | 43.4, 50.7 | met |
+| The same, one company | a Store Manager | 34.4, 37.2 | 37.4, 43.5 | met |
+| Dispatch, 50 ready ones with everything each waits for | an Inventory Manager | 65.5, 65.9 | 71.5, 70.1 | met |
+| Dispatch, On the road, first page | an Inventory Manager | 49.7, 47.5 | 52.8, 51.1 | met |
+| Dispatch, Delivered, first page | an Inventory Manager | 30.8, 31.1 | 33.0, 33.7 | met |
+| The same, up to a day long past | an Inventory Manager | 31.1, 31.6 | 33.4, 34.4 | met |
+| Dispatch, Delivered, the next page | an Inventory Manager | 31.1, 31.1 | 33.2, 33.3 | met |
+| Dispatch, Delivered, one hub | an Inventory Manager | 32.0, 32.5 | 34.4, 34.2 | met |
+| Dispatch's three tab numbers | an Inventory Manager | 12.3, 12.3 | 13.7, 13.2 | met |
+| Dispatches found by a customer's name | an Inventory Manager | 56.8, 56.3 | 61.5, 59.0 | met |
+| The same, the name misspelt | an Inventory Manager | 59.8, 62.0 | 63.8, 66.9 | met |
+| The same, a word 2,000 customers have | an Inventory Manager | 151.6, 153.8 | 162.2, 160.2 | met |
+| Dispatches found by an order's number | an Inventory Manager | 47.6, 47.4 | 52.7, 51.2 | met |
+| Dispatches found by a part 68,000 numbers hold | an Inventory Manager | 250.8, 261.1 | 259.7, 279.9 | met |
+| Dispatches found by a dispatch's number, one company | an Inventory Manager | 30.8, 36.7 | 33.0, 39.9 | met |
+| Dispatches searched, nothing found | an Inventory Manager | 23.6, 31.5 | 24.7, 33.8 | met |
+| A dispatch's bins to pick from | an Inventory Manager | 12.4, 15.7 | 13.6, 17.6 | met |
+| Stock counts, the open ones with their progress | an Inventory Manager | 12.8, 12.9 | 14.3, 14.5 | met |
+| Stock counts, the finished ones with their results | an Inventory Manager | 11.4, 11.3 | 12.6, 12.8 | met |
+| The same | a Store Manager | 17.1, 16.3 | 18.5, 17.8 | met |
+| How many items differ in a count of 2,500 lines | an Inventory Manager | 97.5, 97.6 | 102.8, 105.4 | met |
+| Stock counts' two tab numbers | an Inventory Manager | 1.4, 1.6 | 1.7, 2.1 | met |
+| The hubs in use by name | an Inventory Manager | 0.9, 1.1 | 1.4, 1.7 | met |
+| One hub with its bins | an Inventory Manager | 2.3, 2.2 | 2.8, 3.2 | met |
+
+- **Running low misses the target for one reader: a Store Manager over four companies with 6,000 reorder levels in each.** While counts are blind to a person, the policy `stock_balances_count_blind` asks `app.stock_count_hidden()` of every balance read, about 15 microseconds each, and a level needs its hub's balances. In one company the same reader waits 199 ms, and with 2,000 levels a company 268 ms over all four. A policy that asks the function only where a hub has a live count should take most of it away (not tried); that is a change of the policy, not of this read, and is not made here.
+- **Three indexes were added, each asked for by a plan.** The figures before a change, here and below, are the worse pool's in shorter measures of 5 to 20 runs.
+  - `items (name, id)`: a page of All items is read in order and stops, where it sorted 80,000 pairs of company and item before (p95 229 ms; 1,528 ms for a Store Manager).
+  - `stock_balances (entity_id, item_id, warehouse_id)`, in place of `(entity_id, item_id)`: a level's stock is one probe at its hub, where every hub's balances of the item were read (Running low, p95 317 ms before it and 201 ms after).
+  - `dispatches (entity_id, delivered_at, id)` where delivered: the newest deliveries are read backwards and stop, where every delivery of a company was sorted (p95 101 ms before, and growing with each day).
+- **What is below its level (`belowReorder`) looks the storage bins up** where it joined them again for every level (p95 641 ms before, 317 ms after). It is the rule the reports and the overview use, and its answers are unchanged.
+- **A part that thousands of numbers hold** ("26-27") takes the 500 newest of them, the number itself before all, since weighing 136,000 numbers took 779 ms. It is the read nearest the target after the one above: 280 ms over the 100 runs, and 302 ms in a shorter measure of 20.

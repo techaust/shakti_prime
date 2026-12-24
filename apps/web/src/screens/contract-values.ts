@@ -160,6 +160,7 @@ export {
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
+  TAB_COUNT_LIMIT,
 } from './contract-values-by-area/lists';
 
 // Items, kits and price lists.

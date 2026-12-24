@@ -3326,6 +3326,20 @@
       "when": 1798075164233,
       "tag": "0474_vs_buying_import_discard_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 475,
+      "version": "7",
+      "when": 1798075165233,
+      "tag": "0475_vs_stock_dispatch_find_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 476,
+      "version": "7",
+      "when": 1798075166233,
+      "tag": "0476_vs_stock_list_indexes",
+      "breakpoints": true
     }
   ]
 }

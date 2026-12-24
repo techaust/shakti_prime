@@ -5,6 +5,7 @@
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import type { DISPATCH_STATES } from './contract-values';
+import { istDay } from './ist';
 
 export type DispatchStateView = (typeof DISPATCH_STATES)[number];
 
@@ -17,13 +18,67 @@ export const DISPATCH_STATE_TONE: Record<DispatchStateView, StatusTone> = {
   cancelled: 'danger',
 };
 
-/** The list's sections, in the order its tabs show them. */
-export const DISPATCH_VIEWS = ['to_pick', 'ready', 'in_transit', 'delivered_today'] as const;
-export type DispatchView = (typeof DISPATCH_VIEWS)[number];
+/** The list's tabs, in their order. */
+export const DISPATCH_TABS = ['to_do', 'on_the_road', 'delivered'] as const;
+export type DispatchTab = (typeof DISPATCH_TABS)[number];
+
+/** What the address asks the list for. */
+export interface DispatchListAsk {
+  view: DispatchTab;
+  /** Only what is to be picked, or only what is ready, on *To do*. */
+  kind?: 'to_pick' | 'ready';
+}
+
+/** The list's tab and kind of work from its address. */
+export function dispatchAsk(
+  view: string | string[] | undefined,
+  kind: string | string[] | undefined,
+): DispatchListAsk {
+  if (view === 'on_the_road' || view === 'delivered') return { view };
+  return kind === 'to_pick' || kind === 'ready' ? { view: 'to_do', kind } : { view: 'to_do' };
+}
+
+/**
+ * What the four sections the list had before are today, for notices, bookmarks and the overview's
+ * figures, which link to them: each opens exactly what it named. Undefined for any other address.
+ */
+export function formerSection(
+  view: string | string[] | undefined,
+): { view: DispatchTab; kind?: 'to_pick' | 'ready'; since?: DeliveredSince } | undefined {
+  switch (view) {
+    case 'to_pick':
+    case 'ready':
+      return { view: 'to_do', kind: view };
+    case 'in_transit':
+      return { view: 'on_the_road' };
+    case 'delivered_today':
+      return { view: 'delivered', since: 'today' };
+    default:
+      return undefined;
+  }
+}
+
+/** How far back *Delivered* looks, by the choices of its filter. */
+export const DELIVERED_SINCE = { today: 0, week: 6, month: 29 } as const;
+export type DeliveredSince = keyof typeof DELIVERED_SINCE;
+
+/** The first day in India of a choice of `DELIVERED_SINCE`. */
+export function deliveredFrom(since: DeliveredSince, now: Date): string {
+  return istDay(new Date(now.getTime() - DELIVERED_SINCE[since] * 86_400_000));
+}
 
 /** A dispatch's sheet. */
 export function dispatchHref(id: string): Route {
   return `/inventory/dispatch/${id}` as Route;
+}
+
+/** The forms a dispatch's page opens by its address, for the buttons of the list. */
+export const DISPATCH_ACTS = ['ready', 'eway', 'depart', 'deliver'] as const;
+export type DispatchAct = (typeof DISPATCH_ACTS)[number];
+
+/** A dispatch's page with one of its forms open. */
+export function dispatchActHref(id: string, act: DispatchAct): Route {
+  return `/inventory/dispatch/${id}?act=${act}` as Route;
 }
 
 /** A dispatch's picking screen. */

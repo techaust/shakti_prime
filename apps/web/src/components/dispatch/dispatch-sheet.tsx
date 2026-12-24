@@ -1,230 +1,363 @@
-import type { ArrivalRecordDto, DispatchSheetDto } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
+import type {
+  ArrivalRecordDto,
+  DispatchLineDto,
+  DispatchSheetDto,
+  PickBinsDto,
+} from '@shakti/contracts';
+import type { CardField } from '@shakti/ui';
+import { Facts } from '@shakti/ui/facts';
+import { Fold } from '@shakti/ui/fold';
+import { PlainTable } from '@shakti/ui/plain-table';
+import { Section } from '@shakti/ui/section';
+import { StepLine, type StepState } from '@shakti/ui/step-line';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { screenAccess } from '../../screens/access';
-import { DISPATCH_STATE_TONE, plainQty } from '../../screens/dispatch';
+import { plainQty } from '../../screens/dispatch';
 import { formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { PhotoPlace } from '../files/photo-place';
-import { ScrollTable } from '../home/scroll-table';
+import { linesLeft } from './dispatch-band';
 import { DispatchGates } from './dispatch-gates';
-import { Time } from './dispatch-table';
+import { dayWords } from './dispatch-words';
+
+/** This many serial numbers stand under a line; more are behind their count. */
+const SERIALS_SHOWN = 6;
+
+type TripFact =
+  | 'order'
+  | 'from'
+  | 'to'
+  | 'value'
+  | 'vehicle'
+  | 'driver'
+  | 'challan'
+  | 'ewayNeeded'
+  | 'made'
+  | 'arrival';
+
+const muted = 'text-text-muted text-body-dense';
 
 /**
- * The dispatch sheet's details, lines, packages and e-way bills (docs/03-roadmap-appendix/phase3.md
- * §8.1), rendered on the server. A delivery's values are the order's prices with GST, each line's
- * only for whoever reads an order's amounts; a transfer's
- * consignment value arrives only for a holder of `finance.cost.read`, its lines never with one.
+ * The steps of a dispatch, with the times the record holds: when it left and when it arrived. Who
+ * picked it and when is not recorded, so that step says neither.
+ */
+export async function DispatchSteps({
+  dispatch,
+  held,
+  now,
+}: {
+  dispatch: DispatchSheetDto;
+  /** Something still keeps the ready dispatch from leaving. */
+  held: boolean;
+  now: Date;
+}) {
+  const t = await getTranslations('dispatch.steps');
+  const day = await dayWords(now);
+  const { state } = dispatch;
+  if (state === 'cancelled') return null;
+  // How many steps are behind it: picked, cleared to leave, on the road, delivered.
+  const done = { draft: 0, ready: held ? 1 : 2, in_transit: 3, delivered: 4 }[state];
+  const left = linesLeft(dispatch);
+  const details: (string | undefined)[] = [
+    done === 0 ? (left === 0 ? t('allPicked') : t('left', { count: left })) : undefined,
+    done === 1 ? t('waits') : undefined,
+    dispatch.departedAt === null ? undefined : day(dispatch.departedAt),
+    dispatch.deliveredAt === null ? undefined : day(dispatch.deliveredAt),
+  ];
+  const names = [
+    t('picked'),
+    t('cleared'),
+    dispatch.kind === 'collect' ? t('handedOver') : t('onTheRoad'),
+    t('delivered'),
+  ];
+  const stateOf = (i: number): StepState => (i < done ? 'done' : i === done ? 'now' : 'next');
+  const at = Math.min(done, names.length - 1);
+  const next = names[done + 1];
+  return (
+    <StepLine
+      label={t('label')}
+      steps={names.map((name, i) => {
+        const detail = details[i];
+        return {
+          id: String(i),
+          name,
+          state: stateOf(i),
+          stateText: t(`state.${stateOf(i)}`),
+          ...(detail === undefined ? {} : { detail }),
+        };
+      })}
+      progressText={t('progress', {
+        step: at + 1,
+        steps: names.length,
+        name: names[at] ?? '',
+      })}
+      {...(next === undefined ? {} : { nextText: t('next', { name: next }) })}
+      allLabel={t('all')}
+    />
+  );
+}
+
+/** What a dispatch carries: each line with its serial numbers, and how much of it is picked. */
+async function Carries({
+  dispatch,
+  bins,
+}: {
+  dispatch: DispatchSheetDto;
+  /** Where each line is picked from, while it is being picked. */
+  bins: PickBinsDto | undefined;
+}) {
+  const t = await getTranslations('dispatch.sheet');
+  const picking = dispatch.state === 'draft';
+  const valued = dispatch.lines.some((line) => line.value !== null);
+  const binsOf = (line: DispatchLineDto) =>
+    (bins?.lines.find((entry) => entry.lineId === line.id)?.bins ?? [])
+      .map((bin) => bin.code)
+      .join(', ');
+  return (
+    <Section title={t('linesCaption')} note={String(dispatch.lines.length)}>
+      <PlainTable
+        caption={t('linesCaption')}
+        rows={dispatch.lines}
+        rowKey={(line) => line.id}
+        columns={[
+          {
+            id: 'item',
+            header: t('item'),
+            primary: true,
+            cell: (line) => (
+              <span className="flex flex-col">
+                <span className="font-semibold">{line.itemName}</span>
+                <span className={muted}>
+                  {line.kitName === null
+                    ? line.sku
+                    : t('partOf', { kit: line.kitName, sku: line.sku })}
+                  {line.hsn === null ? null : `, ${t('hsnOf', { code: line.hsn })}`}
+                </span>
+                {line.serials.length === 0 ? null : line.serials.length <= SERIALS_SHOWN ? (
+                  <span className={muted}>{line.serials.join(', ')}</span>
+                ) : (
+                  <Fold
+                    title={
+                      <span className={muted}>
+                        {t('serialCount', { count: line.serials.length })}
+                      </span>
+                    }
+                  >
+                    <span className={muted}>{line.serials.join(', ')}</span>
+                  </Fold>
+                )}
+              </span>
+            ),
+          },
+          ...(picking && bins !== undefined
+            ? [
+                {
+                  id: 'bin',
+                  header: t('bin'),
+                  cell: (line: DispatchLineDto) => {
+                    const from = binsOf(line);
+                    return from === '' ? (
+                      <span className="text-text-muted">{t('noBin')}</span>
+                    ) : (
+                      from
+                    );
+                  },
+                },
+              ]
+            : []),
+          ...(valued
+            ? [
+                {
+                  id: 'value',
+                  header: t('lineValue'),
+                  align: 'end' as const,
+                  numeric: true,
+                  cell: (line: DispatchLineDto) =>
+                    line.value === null ? '' : formatRupees(line.value),
+                },
+              ]
+            : []),
+          {
+            id: 'qty',
+            header: picking ? t('picked') : t('qty'),
+            align: 'end',
+            numeric: true,
+            cell: (line) =>
+              picking || Number(line.qtyPicked) < Number(line.qty)
+                ? t('pickedOf', { picked: plainQty(line.qtyPicked), qty: plainQty(line.qty) })
+                : plainQty(line.qty),
+          },
+        ]}
+      />
+    </Section>
+  );
+}
+
+/**
+ * A dispatch's facts (docs/03-roadmap-appendix/phase3.md §8.1), rendered on the server: what it
+ * carries, what is checked before it leaves, the trip, its e-way bills and packages. A delivery's
+ * values are the order's prices with GST, each line's only for whoever reads an order's amounts; a
+ * transfer's consignment value arrives only for a holder of `finance.cost.read`, its lines never
+ * with one.
  */
 export async function DispatchSheet({
   dispatch,
-  arrival = null,
+  arrival,
+  bins,
+  opensOrder,
+  now,
+  children,
 }: {
   dispatch: DispatchSheetDto;
   /** F3: the arrival, when the engineer recorded it in the field app. */
-  arrival?: ArrivalRecordDto | null;
+  arrival: ArrivalRecordDto | null;
+  bins: PickBinsDto | undefined;
+  /** Whether the reader opens the dispatch's order. */
+  opensOrder: boolean;
+  now: Date;
+  /** What stands under the lines: leftover stock to use. */
+  children?: ReactNode;
 }) {
   const t = await getTranslations('dispatch');
-  const { can } = await screenAccess();
-  // Whoever sends goods opens every order of the company, in full or without its prices.
-  const opensOrder = can('inventory.dispatch.write', 'entity') && can('crm.account.read', 'own');
-  const details: [string, ReactNode][] = [
-    [t('sheet.kind'), t(`kinds.${dispatch.kind}`)],
-    [
-      dispatch.kind === 'transfer' ? t('sheet.route') : t('sheet.from'),
-      dispatch.kind === 'transfer'
-        ? t('transferTo', { from: dispatch.fromHubName, to: dispatch.toHubName ?? '' })
-        : dispatch.fromHubName,
-    ],
+  const day = await dayWords(now);
+  const { challan } = dispatch;
+  const order = dispatch.soNo ?? t('orderHidden');
+  const goesTo = [dispatch.customerName, ...dispatch.addressLines]
+    .filter((part) => part !== null)
+    .join(', ');
+  const fact = (id: TripFact, value: ReactNode, numeric = false): CardField => ({
+    id,
+    label: t(`trip.${id}`),
+    value,
+    ...(numeric ? { numeric } : {}),
+  });
+  const trip: CardField[] = [
     ...(dispatch.kind === 'transfer'
       ? []
-      : ([
-          [
-            t('sheet.order'),
-            dispatch.soNo === null ? (
-              t('orderHidden')
-            ) : opensOrder && dispatch.salesOrderId !== null ? (
+      : [
+          fact(
+            'order',
+            opensOrder && dispatch.salesOrderId !== null && dispatch.soNo !== null ? (
               <Link
-                key="order"
                 href={orderHref(dispatch.entityId, dispatch.salesOrderId)}
-                className="text-accent-text tabular-nums hover:underline"
+                className="text-accent-text hover:underline"
               >
-                {dispatch.soNo}
+                {order}
               </Link>
             ) : (
-              dispatch.soNo
+              order
             ),
-          ],
-          [
-            t('sheet.goesTo'),
-            [dispatch.customerName, ...dispatch.addressLines]
-              .filter((p) => p !== null)
-              .join(', ') || t('orderHidden'),
-          ],
-        ] as [string, ReactNode][])),
-    [t('sheet.challan'), dispatch.challan?.challanNo ?? t('noChallan')],
-    [t('sheet.vehicle'), dispatch.vehicleNo ?? t('sheet.noVehicle')],
-    ...(dispatch.driverName === null
-      ? []
-      : ([
-          [
-            t('sheet.driver'),
-            [dispatch.driverName, dispatch.driverPhone].filter((p) => p !== null).join(' · '),
-          ],
-        ] as [string, ReactNode][])),
+            true,
+          ),
+        ]),
+    fact('from', dispatch.fromHubName),
+    fact(
+      'to',
+      dispatch.kind === 'transfer'
+        ? (dispatch.toHubName ?? '')
+        : dispatch.kind === 'collect'
+          ? t('work.collects')
+          : goesTo || t('orderHidden'),
+    ),
     ...(dispatch.consignmentValue === null
       ? []
-      : ([[t('sheet.value'), formatRupees(dispatch.consignmentValue)]] as [string, ReactNode][])),
+      : [fact('value', formatRupees(dispatch.consignmentValue), true)]),
+    fact('vehicle', dispatch.vehicleNo ?? t('trip.notRecorded'), true),
+    ...(dispatch.driverName === null && dispatch.driverPhone === null
+      ? []
+      : [
+          fact(
+            'driver',
+            [dispatch.driverName, dispatch.driverPhone].filter((p) => p !== null).join(', '),
+          ),
+        ]),
+    ...(challan === null
+      ? []
+      : [
+          fact(
+            'challan',
+            <>
+              <span className="tabular-nums">{challan.challanNo}</span>
+              {challan.pdfFileId === null ? (
+                <span role="status" className={`${muted} block font-normal`}>
+                  {t('trip.challanPrinting')}
+                </span>
+              ) : null}
+            </>,
+          ),
+        ]),
     ...(dispatch.needsEwayBill === null
       ? []
-      : ([[t('sheet.ewayNeeded'), dispatch.needsEwayBill ? t('sheet.yes') : t('sheet.no')]] as [
-          string,
-          ReactNode,
-        ][])),
-    [t('sheet.created'), <Time key="created" value={dispatch.createdAt} />],
-    ...(dispatch.departedAt === null
-      ? []
-      : ([[t('sheet.departed'), <Time key="departed" value={dispatch.departedAt} />]] as [
-          string,
-          ReactNode,
-        ][])),
-    ...(dispatch.deliveredAt === null
-      ? []
-      : ([[t('sheet.delivered'), <Time key="delivered" value={dispatch.deliveredAt} />]] as [
-          string,
-          ReactNode,
-        ][])),
+      : [fact('ewayNeeded', dispatch.needsEwayBill ? t('trip.yes') : t('trip.no'))]),
+    fact('made', <time dateTime={dispatch.createdAt}>{day(dispatch.createdAt)}</time>, true),
     // F3: who recorded the arrival in the field app, and where and when the photo was taken.
     ...(arrival?.recordedInApp === true
-      ? ([
-          [
-            t('sheet.arrivalInApp'),
-            <span key="arrival" className="flex flex-col gap-0.5">
-              <span>{arrival.recordedByName ?? t('sheet.arrivalSomeone')}</span>
+      ? [
+          fact(
+            'arrival',
+            <span className="flex flex-col gap-0.5">
+              <span>{arrival.recordedByName ?? t('trip.someone')}</span>
               <PhotoPlace capture={arrival.capture} />
             </span>,
-          ],
-        ] as [string, ReactNode][])
+          ),
+        ]
       : []),
-    ...(dispatch.cancelReason === null
-      ? []
-      : ([[t('sheet.cancelReason'), dispatch.cancelReason]] as [string, ReactNode][])),
   ];
-  const valued = dispatch.lines.some((l) => l.value !== null);
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge tone={DISPATCH_STATE_TONE[dispatch.state]}>
-          {t(`states.${dispatch.state}`)}
-        </StatusBadge>
+    <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+      <div className="flex min-w-0 flex-col gap-8">
+        <Carries dispatch={dispatch} bins={bins} />
+        {children}
       </div>
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-        {details.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-0.5">
-            <dt className="text-text-muted text-sm">{label}</dt>
-            <dd className="text-text">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {/* J8: the loan and panel checks before it leaves. */}
-      <DispatchGates dispatch={dispatch} />
-      <ScrollTable label={t('sheet.linesCaption')}>
-        <table className="w-full text-sm">
-          <caption className="sr-only">{t('sheet.linesCaption')}</caption>
-          <thead className="bg-surface-2 text-text-muted text-left">
-            <tr>
-              <th scope="col" className="px-3 py-2 font-medium">
-                {t('sheet.item')}
-              </th>
-              <th scope="col" className="px-3 py-2 font-medium">
-                {t('sheet.hsn')}
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                {t('sheet.toSend')}
-              </th>
-              <th scope="col" className="px-3 py-2 text-right font-medium">
-                {t('sheet.picked')}
-              </th>
-              {valued ? (
-                <th scope="col" className="px-3 py-2 text-right font-medium">
-                  {t('sheet.lineValue')}
-                </th>
-              ) : null}
-            </tr>
-          </thead>
-          <tbody>
-            {dispatch.lines.map((line) => (
-              <tr key={line.id} className="border-border border-t">
-                <td className="px-3 py-2">
-                  <span className="font-medium">{line.itemName}</span>
-                  <span className="text-text-muted block text-xs">
-                    {line.kitName === null
-                      ? line.sku
-                      : t('sheet.partOf', { kit: line.kitName, sku: line.sku })}
-                  </span>
-                  {line.serials.length > 0 ? (
-                    <span className="text-text-muted block text-xs">
-                      {t('sheet.serials', { serials: line.serials.join(', ') })}
+      <div className="flex min-w-0 flex-col gap-8">
+        {/* J8: the bill, payment, loan and panel checks before it leaves. */}
+        <DispatchGates dispatch={dispatch} />
+        <Section title={t('trip.title')}>
+          <Facts items={trip} />
+        </Section>
+        {dispatch.ewayBills.length === 0 ? null : (
+          <Section title={t('sheet.ewayBills')}>
+            <Facts
+              items={dispatch.ewayBills.map((bill, i) => ({
+                id: bill.id,
+                label: (
+                  <>
+                    <span className="tabular-nums">{bill.ewbNo}</span>
+                    <span className="text-body-dense block">
+                      {[
+                        ...(i === 0 ? [t('sheet.latest')] : []),
+                        ...(bill.vehicleNo === null ? [] : [bill.vehicleNo]),
+                      ].join(', ')}
                     </span>
-                  ) : null}
-                </td>
-                <td className="px-3 py-2 tabular-nums">{line.hsn ?? ''}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{plainQty(line.qty)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{plainQty(line.qtyPicked)}</td>
-                {valued ? (
-                  <td className="px-3 py-2 text-right tabular-nums">
-                    {line.value === null ? '' : formatRupees(line.value)}
-                  </td>
-                ) : null}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </ScrollTable>
-      {dispatch.packages.length > 0 ? (
-        <section aria-labelledby="dispatch-packages" className="flex flex-col gap-2">
-          <h2 id="dispatch-packages" className="text-h3">
-            {t('sheet.packages')}
-          </h2>
-          <ul className="flex flex-col gap-1 text-sm">
-            {dispatch.packages.map((p) => (
-              <li key={p.packageNo}>
-                {t('sheet.package', {
-                  number: p.packageNo,
-                  lines: p.lines.length,
-                  weight: p.weightKg === null ? '' : plainQty(p.weightKg),
-                  hasWeight: p.weightKg === null ? 'no' : 'yes',
-                })}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      <section aria-labelledby="dispatch-eway" className="flex flex-col gap-2">
-        <h2 id="dispatch-eway" className="text-h3">
-          {t('sheet.ewayBills')}
-        </h2>
-        {dispatch.ewayBills.length === 0 ? (
-          <p className="text-text-muted text-sm">{t('sheet.noEwayBills')}</p>
-        ) : (
-          <ul className="flex flex-col gap-1 text-sm">
-            {dispatch.ewayBills.map((b, index) => (
-              <li key={b.id}>
-                <span className="font-medium tabular-nums">{b.ewbNo}</span>
-                {index === 0 ? (
-                  <span className="text-text-muted"> · {t('sheet.latest')}</span>
-                ) : null}
-                <span className="text-text-muted block text-xs">
-                  {t('sheet.validUntil')} <Time value={b.validUntil} />
-                  {b.vehicleNo === null ? '' : ` · ${b.vehicleNo}`}
-                </span>
-              </li>
-            ))}
-          </ul>
+                  </>
+                ),
+                value: (
+                  <time dateTime={bill.validUntil}>
+                    {t('sheet.until', { when: day(bill.validUntil) })}
+                  </time>
+                ),
+              }))}
+            />
+          </Section>
         )}
-      </section>
+        {dispatch.packages.length === 0 ? null : (
+          <Section title={t('sheet.packages')}>
+            <ul className="flex flex-col gap-1.5">
+              {dispatch.packages.map((p) => (
+                <li key={p.packageNo}>
+                  {t('sheet.package', {
+                    number: p.packageNo,
+                    lines: p.lines.length,
+                    weight: p.weightKg === null ? '' : plainQty(p.weightKg),
+                    hasWeight: p.weightKg === null ? 'no' : 'yes',
+                  })}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </div>
     </div>
   );
 }

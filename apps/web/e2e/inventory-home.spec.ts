@@ -42,19 +42,23 @@ function counts(page: Page): Locator {
   return page.locator('section[aria-labelledby^="inventory-home-"] li > a > span:first-child');
 }
 
-/**
- * How many rows a list shows (a list of cards on the phone): none when its empty sentence shows,
- * or, for a list drawn only when it has rows (`empty` undefined), when it is not on the page.
- */
-async function rowsShown(page: Page, caption: string, empty: string | undefined): Promise<number> {
+/** A list a figure opens. */
+interface FigureList {
+  heading: string;
+  caption: string;
+  /** What it says when it holds nothing. */
+  empty: RegExp;
+  /** The rows the figure counts, of a list that shows others under them. */
+  only?: RegExp;
+}
+
+/** How many of a list's rows are the figure's (cards on the phone), none when it says so. */
+async function rowsShown(page: Page, { caption, empty, only }: FigureList): Promise<number> {
   const grid = dataGrid(page, caption);
-  if (empty === undefined) {
-    if ((await grid.count()) === 0) return 0;
-  } else {
-    await expect(grid.or(page.getByText(empty, { exact: true })).first()).toBeVisible();
-    if (await page.getByText(empty, { exact: true }).isVisible()) return 0;
-  }
-  return grid.locator('tbody tr').or(grid.getByRole('listitem')).count();
+  await expect(grid.or(page.getByText(empty)).first()).toBeVisible();
+  if (await page.getByText(empty).first().isVisible()) return 0;
+  const rows = grid.locator('tbody tr').or(grid.getByRole('listitem'));
+  return (only === undefined ? rows : rows.filter({ hasText: only })).count();
 }
 
 /** A row's cell under a column heading: in the table, or the card's field on the phone. */
@@ -76,43 +80,51 @@ async function downloaded(page: Page): Promise<{ name: string; text: string }> {
 }
 
 const PAGE_ROWS = 50;
-const REPORT_EMPTY = 'Nothing matches these filters.';
+/** The lists the figures open. */
+const report = (name: string): FigureList => ({
+  heading: name,
+  caption: name,
+  empty: /^Nothing matches these filters\.$/,
+});
+const DISPATCHES = {
+  heading: 'Dispatch',
+  empty: /^(No dispatch matches|Nothing to pick or send|Nothing is on the road)$/,
+};
+const ORDERS = report('Purchase orders and receipts');
+const COUNTS: FigureList = {
+  heading: 'Stock counts',
+  caption: 'Open counts',
+  empty: /^(No count matches|No count is open)$/,
+};
+const CLAIMS: FigureList = {
+  heading: 'Warranty claims',
+  caption: 'Warranty claims, newest first',
+  empty: /^No warranty claims here\.$/,
+};
 
-/** The heading, the table caption and the empty sentence of the lists the figures open. */
-const ORDERS = [
-  'Purchase orders and receipts',
-  'Purchase orders and receipts',
-  REPORT_EMPTY,
-] as const;
-const COUNTS = ['Stock counts', 'Stock counts, newest first', 'No stock counts match.'] as const;
-const CLAIMS = [
-  'Warranty claims',
-  'Warranty claims, newest first',
-  'No warranty claims here.',
-] as const;
-
-/**
- * Each figure on the home, then the heading and table caption of the list it opens and that
- * list's empty sentence (undefined for the lapsing e-way bills, drawn only when there are some).
- */
-const FIGURE_LISTS: readonly [RegExp, string, string, string | undefined][] = [
-  [/Dispatches to pick$/, 'Dispatch', 'To pick', 'Nothing waits to be picked.'],
-  [/Ready to leave$/, 'Dispatch', 'Ready', 'Nothing is ready to leave.'],
-  [/E-way bills running out$/, 'Dispatch', 'Dispatches whose e-way bill lapses soon', undefined],
-  [/Reorder alerts$/, ...ORDERS],
-  [/Orders waiting for approval$/, ...ORDERS],
-  [/Purchase orders overdue$/, ...ORDERS],
-  [/Goods received today$/, ...ORDERS],
-  [/Stock counts not started$/, ...COUNTS],
-  [/Stock counts being counted$/, ...COUNTS],
-  [/Stock counts in review$/, ...COUNTS],
-  [/Claims raised$/, ...CLAIMS],
-  [/Claims with the serial identified$/, ...CLAIMS],
-  [/Claims with a replacement given$/, ...CLAIMS],
-  [/Claims with the supplier$/, ...CLAIMS],
-  [/Below reorder level$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
-  [/No movement in \d+ days$/, 'Stock ageing', 'Stock ageing', REPORT_EMPTY],
-  [/Held in quarantine$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
+/** Each figure on the home, then the list it opens. */
+const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
+  [/Dispatches to pick$/, { ...DISPATCHES, caption: 'To do' }],
+  [/Ready to leave$/, { ...DISPATCHES, caption: 'To do' }],
+  // On the road, the ones whose bill runs out stand first.
+  [
+    /E-way bills running out$/,
+    { ...DISPATCHES, caption: 'On the road', only: /E-way bill (runs|has run) out/ },
+  ],
+  [/Reorder alerts$/, ORDERS],
+  [/Orders waiting for approval$/, ORDERS],
+  [/Purchase orders overdue$/, ORDERS],
+  [/Goods received today$/, ORDERS],
+  [/Stock counts not started$/, COUNTS],
+  [/Stock counts being counted$/, COUNTS],
+  [/Stock counts in review$/, COUNTS],
+  [/Claims raised$/, CLAIMS],
+  [/Claims with the serial identified$/, CLAIMS],
+  [/Claims with a replacement given$/, CLAIMS],
+  [/Claims with the supplier$/, CLAIMS],
+  [/Below reorder level$/, report('Stock on hand')],
+  [/No movement in \d+ days$/, report('Stock ageing')],
+  [/Held in quarantine$/, report('Stock on hand')],
 ];
 
 test.describe('the Inventory home', () => {
@@ -134,17 +146,15 @@ test.describe('the Inventory home', () => {
       // Each figure opens the list it counts, which shows as many rows (a page of them at most).
       // The journeys beside these may change a list between the two reads, so a pair is read
       // again until it agrees.
-      for (const [label, heading, caption, empty] of FIGURE_LISTS) {
+      for (const [label, list] of FIGURE_LISTS) {
         await expect(async () => {
           await page.goto('/home');
           const link = figure(page, label);
           await expect(link).toBeVisible({ timeout: 30_000 });
           const count = await countOf(link);
           await link.click();
-          await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
-          expect(await rowsShown(page, caption, empty), String(label)).toBe(
-            Math.min(count, PAGE_ROWS),
-          );
+          await expect(page.getByRole('heading', { name: list.heading, level: 1 })).toBeVisible();
+          expect(await rowsShown(page, list), String(label)).toBe(Math.min(count, PAGE_ROWS));
         }).toPass({ timeout: 90_000 });
       }
 
