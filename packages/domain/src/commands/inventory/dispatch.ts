@@ -1,5 +1,7 @@
 import {
   CancelDispatchInput,
+  CHALLAN_PDF_AS_READY,
+  CHALLAN_PDF_CANCELLED,
   CreateDispatchInput,
   DeliverDispatchInput,
   DepartDispatchInput,
@@ -22,6 +24,7 @@ import { salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { dispatchMachine, type DispatchRecord } from '../../state-machines/machines/dispatch';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
+import { requestChallanPrint } from '../../stock/challan-print';
 import { emitDispatchMoves } from '../../stock/dispatch-moves';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
@@ -253,14 +256,7 @@ export const readyDispatch = defineCommand({
         packageCount: input.packages.length,
       },
     });
-    // The render worker prints the challan on the company's letterhead and attaches its PDF.
-    ctx.emit({
-      type: 'print.document.requested',
-      entityId: d.entityId,
-      aggregateType: 'dispatch',
-      aggregateId: d.id,
-      payload: { documentType: 'delivery_challan', documentId: row.challanId, version: 1 },
-    });
+    requestChallanPrint(ctx, d, row.challanId, CHALLAN_PDF_AS_READY);
     return changed(ctx, d);
   },
 });
@@ -457,7 +453,8 @@ export const deliverDispatch = defineCommand({
 
 /**
  * `inventory.dispatch.cancel`: a dispatch not yet gone is cancelled with a reason; its picks go
- * back to their bins and their reservations hold the stock again. `inventory.dispatch.write`.
+ * back to their bins and their reservations hold the stock again. A challan it had is printed once
+ * more, marked cancelled, since the driver may hold the first. `inventory.dispatch.write`.
  */
 export const cancelDispatch = defineCommand({
   name: 'inventory.dispatch.cancel',
@@ -478,11 +475,15 @@ export const cancelDispatch = defineCommand({
       ctx.tx,
       sql`select app.dispatch_cancel(${d.id}::uuid, ${input.reason}) as ids`,
     );
+    // The definer waited for whoever held the dispatch, and a `ready` that went first numbered a
+    // challan which `d`, read before that, does not know.
+    const { challanId } = await readDispatch(ctx, d.entityId, d.id);
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
       entityId: d.entityId,
-      before: { dispatchState: d.state },
+      // A challan is numbered at `ready`, so a dispatch that has one was ready.
+      before: { dispatchState: challanId === null ? d.state : 'ready' },
       after: { dispatchState: cancelled.to, cancelReason: input.reason },
     });
     ctx.emit({
@@ -492,6 +493,7 @@ export const cancelDispatch = defineCommand({
       aggregateId: d.id,
       payload: { dispatchId: d.id, salesOrderId: d.salesOrderId },
     });
+    if (challanId !== null) requestChallanPrint(ctx, d, challanId, CHALLAN_PDF_CANCELLED);
     await emitDispatchMoves(ctx, d.entityId, row?.ids ?? []);
     return changed(ctx, d);
   },

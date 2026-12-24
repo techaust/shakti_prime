@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { DeviceEventEmitter, Linking } from 'react-native';
 import { t } from '../i18n';
+import { CoveredContext } from '../components/overlay';
 import { BarProvider } from '../navigation/tab-bar';
 import type { TakenPhoto } from './capture';
 import { deviceCapture, type CameraPage } from './device';
@@ -51,21 +52,23 @@ function opened({ refuses = false } = {}) {
     onCancel: jest.fn(),
     onUse: jest.fn(),
   };
-  const view = (place: CameraPage['place']) => (
-    <BarProvider>
-      <Camera
-        facing="back"
-        onTaken={onTaken}
-        onCancel={does.onCancel}
-        page={{
-          title: 'Photo of the site',
-          who: 'Bhanwar Lal, Kishangarh',
-          note: 'Show the whole site.',
-          onUse: does.onUse,
-          place,
-        }}
-      />
-    </BarProvider>
+  const view = (place: CameraPage['place'], covered = false) => (
+    <CoveredContext value={covered}>
+      <BarProvider>
+        <Camera
+          facing="back"
+          onTaken={onTaken}
+          onCancel={does.onCancel}
+          page={{
+            title: 'Photo of the site',
+            who: 'Bhanwar Lal, Kishangarh',
+            note: 'Show the whole site.',
+            onUse: does.onUse,
+            place,
+          }}
+        />
+      </BarProvider>
+    </CoveredContext>
   );
   return { does, replaced, view };
 }
@@ -120,6 +123,18 @@ describe('the camera over the whole screen', () => {
     await phoneBack();
     expect([does.onCancel, does.onUse].map((f) => f.mock.calls.length)).toEqual([1, 1]);
     await first.unmount();
+  });
+
+  it('leaves the phone’s Back alone while the code page covers it, and answers it again after', async () => {
+    const { does, view } = opened();
+    const app = await render(view('pending', true));
+    // Drawn again beneath the page, as when the place is found.
+    await app.rerender(view(undefined, true));
+    await phoneBack();
+    expect(does.onCancel).not.toHaveBeenCalled();
+    await app.rerender(view(undefined));
+    await phoneBack();
+    expect(does.onCancel).toHaveBeenCalledTimes(1);
   });
 
   it('says when a photo could not be kept, and takes the next one', async () => {
