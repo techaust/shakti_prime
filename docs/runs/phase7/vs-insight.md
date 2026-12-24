@@ -440,3 +440,69 @@ The slice is built as the brief says; the sections above hold what, where and wh
 - `main` and `feat/vs-shell` after `394618bde` are not taken in.
 
 ## Review
+
+### 24-12-2026, seat 7 (lane 996, Opus 5.6 at high): the review
+
+**One high finding, which holds the merge: F1. F2 is a one-line mend and should go with it.** Every figure tried agrees with its own second calculation, and no cost figure or margin reached anyone without its permission.
+
+**What was judged.** The slice's own diff: `git merge-tree --write-tree ec89cccf5 b5176ecab` (tree `421afc164`, the shell and `main` as the slice took them in) against the head `43dd964cc`, without `docs/runs`: 153 files. The last code is `567a2bdea`. A merge with today's `origin/main` (`63a819c69`, `vs-shell` as #487) was tried without writing it: it conflicts in `inventory-report-stock-on-hand.png` (desktop-light), `help/targets.md`, `en.json`, `queries/sales/targets.ts` and `tests/spike/targets-explain.ts`. That is the prep's work.
+
+**Findings**
+
+| No. | Severity | Where | What is wrong, and when | How it is known | The mend |
+|---|---|---|---|---|---|
+| F1 | **High** | `components/targets/target-row.tsx:46,106`, `targets-grid.tsx:284` | The grid's four columns begin at 768 px, beside the menu, where there is no room for them. From 768 to about 960 px "0 so far" stands one letter under another, "No target" lies under the next box, and the words of kW sold run out of the page. With text at twice its size at 1280 px the boxes lie over each other (1,250 reads "1,2") and the page scrolls 138 px sideways. A tablet, half a window, or a 1366 px laptop at 150 % meets it. At 400 px with twice the text, "Leads qualified" runs into "0 so far". | Confirmed. Chromium at nine widths and with the root's text at 200 %: at 768 px 30 of 51 words stand under a box; at 820 and 900 px 41 of 51 are narrower than 25 px and 2 run past the page; at 1024 px it holds | Let the grid's own width decide, not the window's: a container query in rem, with the phone's rows until about 56rem. A picture at 820 px would keep it |
+| F2 | Medium, one line | `components/reports/report-choices.tsx:107`, from `stock-report-page.tsx` (`backorders` has no choices) | Orders waiting for stock, on a phone, for whoever sees one company: a full-width button with no word on it, which opens an empty sheet. A screen reader says only "button". | Confirmed. Store Manager at 400 and 320 px, light and dark: axe `button-name`, and the picture. No journey audits this report on a phone | Draw no choices when there is no period and no list |
+| F3 | Medium | `components/reports/leads-report.tsx:191`, `en.json` `figures.orders`, `figures.ordersValue` | Under "Shakti Supreme, 01-12-2026 to 24-12-2026", Orders and Value of orders are those **of the leads that came in** during these days, not the orders confirmed in them, and no line says so. An Executive reads 8 orders and ₹29,596.37 here, and 105 orders on Home and in Time to deliver orders for the same company and days. Of the orders that do have a lead, 9 were confirmed in those days (₹30,948.87); in Shakti Motor Pumps 8 against the report's 5. The count itself is right and is what `ad_roi` always gave. | Confirmed. The three pages read as the Executive, and the orders counted in the database | One note under the figures: these are the orders of the leads that came in during these days, whenever they were confirmed |
+| F4 | Medium | `queries/reports/project-cycle.ts:102,167-189` | "Waiting there now" counts projects whenever they started, but a step is a row only when a project that started **in the chosen days** has it. So where projects wait now depends on the period. With Last month chosen for farmer pumps, 27 projects waiting at the site survey are nowhere on the page; on the 1st of a month, or in a company that started nothing, there is no table and the page says only that no projects started. | Confirmed. The second calculation lists the steps left out; the page of RCREF, where one project waits | Add the steps somebody waits at to the rows, with no days |
+| F5 | Medium, **older** | `actions/targets.ts:36,52`, `app/(bos)/targets/page.tsx:82` | A manager of one company who leads a team in another, with both in view, opens Targets of the company they manage: no rows, and "You are not in a team yet. Ask an Executive to add you to one.", which is untrue. Choosing that company alone shows all 10 rows. `main` reads the same way; the slice mended this for the reports (`signedInIn()`) and left Targets. | Confirmed. The General Manager given a team lead's role in company 2, in the browser; and `targetsGrid()` as that person: 0 rows with both, 10 with one | `signedInIn(input.entityId)` in both actions, and the sentence chosen by that company's grants |
+| F6 | Low | `app/(bos)/reports/[report]/page.tsx:43` | The tab's title names a report the person may not read, while the page says it was not found: a Team Lead at `/reports/project_cycle` reads "Days for each project step" in the tab. Decided above is that its name is not told. Job costs keep it to themselves. | Confirmed, as Team Lead, Store Manager and HR Admin | Ask `opensReport()` in `generateMetadata`, as job costs do |
+| F7 | Low | `components/reports/standing-report.tsx:135` | "The oldest has waited 337 days" stands beside loans that are Paid out or Turned down, and beside completed and cancelled applications. Those wait for nobody. | Confirmed, by eye | A dash for the places that are an end |
+| F8 | Low | `components/reports/period-report-page.tsx:191`, `job-tabs.tsx:48` | With no signal a choice of days keeps the page and says why, but a tab (Campaign, Caller, All jobs) leaves it for the browser's own error page. Every link of the app does so; here the tabs stand in the row of choices that says it does not. | Confirmed: `chrome-error://` after pressing Campaign | The same question of `navigator.onLine` on the tabs |
+| F9 | Low | `components/reports/report-choices.tsx:211` with `report-page.tsx:47` | Pressing Choose dates puts the query's own bounds in the address: `&start=2026-12-01T00%3A00%3A00%2B05%3A30&end=...`. Nothing reads them; a link sent on carries them. | Confirmed, from the address | Hand on `from` and `to` alone |
+| F10 | Low | `report-page.tsx:47`, `queries/reports/report-page.ts` | The days in the header, the figures and the earlier days each ask the clock for themselves. A page opened as midnight passes can name one day and count another. | Plausible, read only | Ask the clock once, and send the days |
+| F11 | Low | `components/reports/jobs-report.tsx`, By business line and By engineer; the kit's `PlainTable` | At 820 px the table is cut exactly after "Material against budget", so it looks whole, and Other costs, Invoiced and Margin are out of sight. The builder names the same at 1024 px. | Confirmed, by eye | The kit's sign that more stands at the side, or rows that open, as the jobs have |
+| F12 | Low | the library's rows, `find-report.tsx`; the Targets header | With twice the text at 1280 px a report's name has a column of about 65 px, a word to a line. On Targets a second line, 8 px wider than the page on each side, stands above the tabs' own; the drawing has one. | Confirmed, by eye | The kind of dates under the name when it is narrow; no line where tabs follow |
+
+**A, the figures.** 400 made-up leads in each of companies 1 and 2 over 13 months, with leads on each side of midnight in India at the first and last day of months, of the financial year and of the comparison, and their quotes, orders, deliveries, projects with steps, loans, subsidy applications, budgets, costs and Tally invoices. A script worked every figure out again from the raw rows, in JavaScript and not in SQL, and compared it: **21,696 comparisons, none differs.**
+- **For:** the Executive in companies 1, 2 and 4, a General Manager and Accounts in company 1, and two Team Leads in companies 1 and 2.
+- **At eight moments:** now, the last and the first instant of a month and of the financial year, the first of a calendar year and of a day, and the last day of May, all by Indian time; and over seven choices of days, a single day and two whole financial years among them.
+- **What was compared:** the totals and each row of leads and orders by source, campaign, caller and business line; quotes; delivery with its usual and slow days; every step and who waits there; loans; subsidies; each job's budget, material, margin and order in the list; the earlier days; and the leads' and adverts' files.
+- **The pages the figures lead to:** each "waiting there now" against the Projects list, in the queries and in the browser (27, 6, 3, 6, 4 and 5); the first five jobs of each choice of days against the job costs list and their own sheets; Targets against the team's leaderboard for a day, a week and a month; orders confirmed this month against Home (105 and 10).
+- **A month not closed** is set beside the same days of the month before, and says that those have had longer. **A company with nothing** says so in a sentence, with no figure made up.
+
+**What a person may not see.** Job costs are refused to the General Manager in the query, on the page, in the title and in the library's page source. A company out of view is not found, on every report and on Targets. The library lists what each role reads: the Team Lead 4, the Store Manager 5, the General Manager 12, the HR Admin 1, the tele-caller a sentence and a way to Home. The one thing told is F6.
+
+**B, the screens**, on a fresh database: 43 scenes at 1280, 400 and 320 px, light and dark, and again in light at 1280 and 400 px with twice the text (the scene that saves two targets worked only the first time, since the first save changed what the next ones found), beside the drawing opened in the same browser. axe finds nothing but F2; no page scrolls sideways at the usual text size; no error in the console. By keyboard every control is reached in its order with its ring to be seen, and the arrows change the days without losing the place. With no signal, a choice, a download and saving a target each say so and keep what is there. A box changed on Targets is asked about before a tab or the next month takes it.
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| The library | 9 | F6, and the narrow names at twice the text |
+| Leads and orders | 8 | F3; on a phone four figures one under another put the chart on the second screen; a source does not open its leads yet (named above) |
+| Quotes to orders | 9 | the same figures on a phone; the names of the bars take half the width |
+| Time to deliver orders | 9 | the same |
+| Project steps | 8 | F4; "Under a day" in the chart is 0 in the table under it |
+| Customer loans, subsidy applications | 8 | F7; "20" with "20 of 33" under it says the same thing twice |
+| Job costs against budget | 9 | F11; on a phone the first tab opens cut at its left edge |
+| The five stock reports | 7 | F2; at 1280 px a long code breaks over two lines in a row made for one; an empty company is told "Nothing matches these filters" when none is set |
+| Wrong dates; a report that did not open | 9 | on a phone the dates to mend are one press away |
+| Targets | 6 | F1, F5; 9 at 1280 px and on a phone |
+
+The differences from the drawing that the builder names are true, and each has its reason.
+
+**Run here**
+- `pnpm db:migrate` and `pnpm build`: pass.
+- Journeys `reports margins targets inventory-home` in this VM's Chromium, desktop-light and phone, pictures not compared: 92 passed with the sign-ins.
+- On the made-up rows: `report-pages`, `targets`, `margins`, `several-company-reads` 88 passed; `report-companies` 111; 32 unit tests of the grid, the sentences and the report parts.
+
+**Read and found sound:** each report asks for its own grant before it reads; job costs ask for a person and both money grants; every read and write goes through `executeQuery()` and `executeCommand()`; no table, no migration, no new command; the old addresses keep their choices; words in `en.json`.
+
+**Not checked**
+- The three security suites whole, desktop-dark's journeys, the Linux pictures compared, Lighthouse, `js-budget`, a screen reader, a real phone.
+- The page itself at midnight: the queries were given the moments, the page's own clock was not moved.
+- The stock reports' quantities were not worked out a second time: the slice does not change those queries. Their pages were looked at and two files opened.
+- Stock value, payments due and incentive statements, which the library links to and other slices own.
+- `EXPLAIN` was not run again; the builder's figures were read.
+- The merge with today's `main`.
+
+**The slot's database** holds the made-up rows, some people of the tests and changed targets: the next journeys need a fresh one.
