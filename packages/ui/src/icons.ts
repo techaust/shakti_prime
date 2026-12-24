@@ -53,8 +53,8 @@ export {
   Menu as MenuIcon,
 } from 'lucide-react';
 
-// A thing on a screen.
-export { Package as ItemIcon } from 'lucide-react';
+// A thing on a screen: an item, what an assistant wrote or does, a PIN code and its place.
+export { Package as ItemIcon, Bot as AssistantIcon, MapPin as PinCodeIcon } from 'lucide-react';
 
 // What a button does.
 export {
@@ -69,6 +69,7 @@ export {
   Eye as LookIcon,
   Navigation as DirectionsIcon,
   RefreshCw as TryAgainIcon,
+  RotateCcw as UndoIcon,
   SlidersHorizontal as FiltersIcon,
   LogOut as SignOutIcon,
   Minus as LessIcon,

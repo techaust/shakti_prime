@@ -4,10 +4,15 @@
 // template that prints it, and, once the document has a record of its own (a quote, with S1), the
 // command that attaches the PDF to it. A type with no entry here is refused by the worker.
 import {
+  CHALLAN_PDF_AS_READY,
+  CHALLAN_PDF_CANCELLED,
   DomainError,
   guideOfVersion,
   PO_PDF_AS_APPROVED,
+  PROFORMA_PDF_AS_ISSUED,
+  PROFORMA_PDF_CANCELLED,
   type ChallanForPrint,
+  type ChallanPdfVersion,
   type Guide,
   type HandoverKitForPrint,
   PO_PDF_CANCELLED,
@@ -17,6 +22,7 @@ import {
   type PdfDocumentType,
   type PdfRenderJob,
   type Principal,
+  type ProformaPdfVersion,
   type PurchaseOrderPdfVersion,
   type RenderedFilePurpose,
 } from '@shakti/contracts';
@@ -29,6 +35,7 @@ import {
   executeCommand,
   executeQuery,
   guideFileIds,
+  isListedPayment,
   labelPayload,
   loadChallanForPrint,
   loadCompanyForPrint,
@@ -38,9 +45,12 @@ import {
   loadProformaForPrint,
   loadQuoteForPrint,
   openBankDetails,
+  proformaAsk,
   purchaseOrderForPrint,
   purchaseOrderPdfFileId,
   retireRenderedFiles,
+  taxByRate,
+  upiIntentLink,
   type CompanyForPrint,
   type FieldCipher,
   type FileStore,
@@ -48,6 +58,7 @@ import {
   type PurchaseOrderPrintData,
   type ProformaForPrint,
   type QuoteForPrint,
+  type RatedLine,
   type StoredFile,
 } from '@shakti/domain';
 import { guideHelp } from '../help/content';
@@ -71,7 +82,8 @@ import { renderLetterheadProof, type LetterheadProofPrint } from './letterhead-p
 import { purchaseOrderPdfFileName } from './purchase-order-file';
 import { renderPurchaseOrder } from './purchase-order-template';
 import { renderProforma, type ProformaPrint } from './proforma-template';
-import { renderQuote, type PrintDocument, type QuotePrint } from './quote-template';
+import type { PrintDocument, TaxRatePrint } from './paper';
+import { renderQuote, type QuotePrint } from './quote-template';
 import { rupeesInWords } from './words';
 
 /** A job's document: `kind: 'document'` of `PdfRenderJob`. */
@@ -89,6 +101,9 @@ export interface LoadContext {
   /** Today in IST, "YYYY-MM-DD". */
   today: string;
 }
+
+/** What a read of the job's own record needs. */
+export type ReadContext = Pick<LoadContext, 'principal' | 'entityId' | 'requestId'>;
 
 /** What an attach step is given: the worker principal of the job's company and the runtime. */
 export interface AttachContext {
@@ -111,9 +126,10 @@ export interface DocumentType<D> {
   render: (data: D) => Promise<PrintDocument> | PrintDocument;
   /**
    * Whether the job asks for a file this app would now fill with something else (a guide's edition
-   * of another release): the worker then finishes it without printing.
+   * of another release, a challan whose dispatch was cancelled before it printed): the worker then
+   * finishes it without printing.
    */
-  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
+  outdated?: (target: DocumentTarget, ctx: ReadContext) => Promise<boolean>;
   /**
    * Attaches the recorded file to the document's own record, for a document that has one (a
    * quote's PDF on the quote); run after the file is recorded, again on a delivery that runs
@@ -290,7 +306,7 @@ const roleGuide: DocumentType<GuidePrint> = {
   render: (data) => renderGuide(data),
   // A job asked for before a release, or by one since taken back, names another edition's file,
   // which must never hold these words: nothing is printed, and asking again gets the current guide.
-  outdated: async (target, entityId) => {
+  outdated: async (target, { entityId }) => {
     const guide = guideOfVersion(target.version);
     return guide !== undefined && !(await currentGuideFile(entityId, guide, target.documentId));
   },
@@ -318,9 +334,9 @@ function siteLines(site: QuoteForPrint['site'] | ProformaForPrint['site']): stri
   ].filter((line) => line !== '');
 }
 
-/** A GST rate as the line prints it: its own rate, or the goods and services rates of a split. */
+/** A GST rate as it is printed: a line's own rate, or the goods and services rates of a split. */
 function lineRate(
-  line: QuoteForPrint['lines'][number] | ProformaForPrint['lines'][number],
+  line: Pick<QuoteForPrint['lines'][number], 'taxRatePct' | 'goodsRatePct' | 'servicesRatePct'>,
   t: PrintCopy,
 ): string {
   if (line.taxRatePct !== null) return t('quote.gstRate', { rate: Number(line.taxRatePct) });
@@ -328,6 +344,17 @@ function lineRate(
     goods: Number(line.goodsRatePct ?? '0'),
     services: Number(line.servicesRatePct ?? '0'),
   });
+}
+
+/** The tax for each GST rate, added up from the lines by the domain. */
+function taxRates(lines: readonly RatedLine[], t: PrintCopy): TaxRatePrint[] {
+  return taxByRate(lines).map((row) => ({
+    rate: lineRate(row, t),
+    taxable: row.taxableValue,
+    cgst: row.cgst,
+    sgst: row.sgst,
+    igst: row.igst,
+  }));
 }
 
 /** A stored quantity as printed: `5.000` becomes `5`. */
@@ -344,7 +371,6 @@ export function quotePrintOf(quote: QuoteForPrint, company: CompanyPrint): Quote
   const t = printCopy();
   const stateKey = `states.${quote.placeOfSupplyState}` as 'states.08';
   const validUntil = istDay(new Date(quote.validUntil));
-  const intra = quote.supplyKind === 'intra';
   return {
     company,
     number: quote.quoteNo,
@@ -371,14 +397,10 @@ export function quotePrintOf(quote: QuoteForPrint, company: CompanyPrint): Quote
       gstRate: lineRate(line, t),
       amount: line.taxableValue,
     })),
+    taxRates: taxRates(quote.lines, t),
     totals: {
       taxable: quote.subtotal,
-      taxes: intra
-        ? [
-            { tax: 'CGST', amount: quote.cgst },
-            { tax: 'SGST', amount: quote.sgst },
-          ]
-        : [{ tax: 'IGST', amount: quote.igst }],
+      taxes: taxHeads(quote),
       rounding: quote.roundOff,
       total: quote.grandTotal,
       totalInWords: rupeesInWords(quote.grandTotal, t),
@@ -435,14 +457,23 @@ function taxHeads(doc: {
 /**
  * A proforma as the proforma template prints it (docs/03-roadmap-appendix/phase5.md §6.1): the
  * amounts exactly as the proforma holds them, copied from its order; this only places and words
- * them, with the order's payments and the company's UPI ID.
+ * them, with the order's payments and the company's UPI ID. What to pay now is what is unpaid of the
+ * payments due on `asOn`, the day it is printed; the code to pay it by UPI is made only for that
+ * amount, so a proforma with nothing due, no payment plan, no UPI ID or a cancelled one has none.
  */
 export function proformaPrintOf(
   proforma: ProformaForPrint,
   company: CompanyPrint,
   upiId: string | null,
+  asOn: string,
 ): ProformaPrint {
   const t = printCopy();
+  const cancelled = proforma.state === 'cancelled';
+  const ask = proformaAsk({
+    cancelled,
+    grandTotal: proforma.grandTotal,
+    payments: proforma.milestones,
+  });
   const stateKey = `states.${proforma.placeOfSupplyState}` as 'states.08';
   return {
     company,
@@ -450,7 +481,19 @@ export function proformaPrintOf(
     number: proforma.proformaNo,
     date: istDay(new Date(proforma.createdAt)),
     orderNumber: proforma.soNo,
-    cancelled: proforma.state === 'cancelled',
+    ask,
+    asOn,
+    cancelledOn:
+      cancelled && proforma.cancelledAt !== null ? istDay(new Date(proforma.cancelledAt)) : null,
+    payLink:
+      ask.kind === 'now' && upiId !== null
+        ? upiIntentLink({
+            upiId,
+            payee: company.brandName,
+            amount: ask.amount,
+            note: proforma.proformaNo,
+          })
+        : null,
     customer: {
       name: proforma.customerName,
       addressLines: siteLines(proforma.site),
@@ -472,6 +515,7 @@ export function proformaPrintOf(
       gstRate: lineRate(line, t),
       amount: line.taxableValue,
     })),
+    taxRates: taxRates(proforma.lines, t),
     totals: {
       taxable: proforma.subtotal,
       taxes: taxHeads(proforma),
@@ -479,15 +523,38 @@ export function proformaPrintOf(
       total: proforma.grandTotal,
       totalInWords: rupeesInWords(proforma.grandTotal, t),
     },
-    payments: proforma.milestones
-      .filter((m) => m.state !== 'waived')
-      .map((m) => ({
+    payments: proforma.milestones.filter(isListedPayment).map((m) => {
+      const rule = t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 });
+      return {
         label: m.label,
-        due: t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 }),
+        due:
+          m.waitsForLoan === null ? rule : t('proforma.afterLoan', { rule, loan: m.waitsForLoan }),
         amount: m.amount,
-      })),
+      };
+    }),
+    // Nobody is asked for anything against a cancelled proforma, waived or not.
+    restNotAsked: !cancelled && proforma.milestones.some((m) => !isListedPayment(m)),
     preparedBy: proforma.preparedBy ?? '',
   };
+}
+
+/** A job's version of a proforma's PDF; any other number is a type no loader prints. */
+function proformaVersion(target: DocumentTarget): ProformaPdfVersion {
+  if (target.version === PROFORMA_PDF_AS_ISSUED || target.version === PROFORMA_PDF_CANCELLED) {
+    return target.version;
+  }
+  throw new DomainError('not_found', `a proforma has no version ${target.version}`, {
+    reason: 'document_type_unknown',
+  });
+}
+
+function readProforma(target: DocumentTarget, ctx: ReadContext): Promise<ProformaForPrint> {
+  return executeQuery(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    (q) => loadProformaForPrint(q, target.documentId),
+    { name: 'print.proforma.load' },
+  );
 }
 
 const proformaDocument: DocumentType<ProformaPrint> = {
@@ -497,33 +564,36 @@ const proformaDocument: DocumentType<ProformaPrint> = {
   fileName: (data) =>
     printCopy()('proforma.fileName', { number: data.number.replaceAll('/', '-') }),
   load: async (target, ctx) => {
-    const scope = { entityIds: [ctx.entityId], requestId: ctx.requestId };
-    const proforma = await executeQuery(
-      ctx.principal,
-      scope,
-      (q) => loadProformaForPrint(q, target.documentId),
-      { name: 'print.proforma.load' },
-    );
+    const proforma = await readProforma(target, ctx);
     if (proforma.entityId !== ctx.entityId) {
       throw new DomainError('internal', 'the print loader read another company');
     }
-    const read: CompanyForPrint = await executeQuery(
-      ctx.principal,
-      scope,
-      (q) => loadCompanyForPrint(q, ctx.entityId),
-      { name: 'print.company.load' },
-    );
-    return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId);
+    const read = await readCompanyForPrint(ctx);
+    return proformaPrintOf(proforma, await companyPrintOf(read, ctx), read.entity.upiId, ctx.today);
   },
   render: (data) => renderProforma(data),
+  // Cancelled before the first print: only the marked one is printed, by the job of the cancel.
+  outdated: async (target, ctx) =>
+    proformaVersion(target) === PROFORMA_PDF_AS_ISSUED &&
+    (await readProforma(target, ctx)).state === 'cancelled',
   attach: async (target, fileId, ctx) => {
-    await executeCommand(
+    const { attached } = await executeCommand(
       ctx.principal,
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachProformaPdf,
-      { entityId: ctx.entityId, proformaId: target.documentId, fileId },
+      {
+        entityId: ctx.entityId,
+        proformaId: target.documentId,
+        fileId,
+        version: proformaVersion(target),
+      },
       { hosted: ctx.hosted },
     );
+    // Cancelled while it was printing, or delivered again after the cancel: the job is done, and
+    // the proforma opens the one marked cancelled.
+    if (!attached) {
+      ctx.logger.log('info', 'print.superseded', { requestId: ctx.requestId, fileId });
+    }
   },
 };
 
@@ -536,7 +606,7 @@ export interface RegisteredDocument {
     target: DocumentTarget,
     ctx: LoadContext,
   ) => Promise<{ document: PrintDocument; fileName: string }>;
-  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
+  outdated?: (target: DocumentTarget, ctx: ReadContext) => Promise<boolean>;
   attach?: (target: DocumentTarget, fileId: string, ctx: AttachContext) => Promise<void>;
 }
 
@@ -614,6 +684,25 @@ interface ChallanPrint {
   printedOn: string;
 }
 
+/** A job's version of a challan's PDF; any other number is a type no loader prints. */
+function challanVersion(target: DocumentTarget): ChallanPdfVersion {
+  if (target.version === CHALLAN_PDF_AS_READY || target.version === CHALLAN_PDF_CANCELLED) {
+    return target.version;
+  }
+  throw new DomainError('not_found', `a delivery challan has no version ${target.version}`, {
+    reason: 'document_type_unknown',
+  });
+}
+
+function readChallan(target: DocumentTarget, ctx: ReadContext): Promise<ChallanForPrint> {
+  return executeQuery(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    (q) => loadChallanForPrint(q, target.documentId),
+    { name: 'print.challan.load' },
+  );
+}
+
 const challanDocument: DocumentType<ChallanPrint> = {
   purpose: 'challan_pdf',
   // One file per request to print: a delivery that runs again finds the file it recorded.
@@ -621,24 +710,35 @@ const challanDocument: DocumentType<ChallanPrint> = {
   fileName: (print) =>
     printCopy()('challan.fileName', { number: print.data.challanNo.replaceAll('/', '-') }),
   load: async (target, ctx) => {
-    const data = await executeQuery(
-      ctx.principal,
-      { entityIds: [ctx.entityId], requestId: ctx.requestId },
-      (q) => loadChallanForPrint(q, target.documentId),
-      { name: 'print.challan.load' },
-    );
+    const version = challanVersion(target);
+    const data = await readChallan(target, ctx);
     if (data.entityId !== ctx.entityId) {
       throw new DomainError('internal', 'the print loader read another company');
+    }
+    if (version === CHALLAN_PDF_CANCELLED && data.state !== 'cancelled') {
+      throw new DomainError('not_found', 'only a cancelled dispatch prints its challan again', {
+        reason: 'dispatch_missing',
+      });
     }
     return { data, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
   },
   render: (print) => renderChallan(print.data, print.company, print.printedOn),
+  // Its dispatch was cancelled before the challan printed: only the marked one is printed, by the
+  // job of the cancel, so nobody is told of an earlier paper that nobody had.
+  outdated: async (target, ctx) =>
+    challanVersion(target) === CHALLAN_PDF_AS_READY &&
+    (await readChallan(target, ctx)).state === 'cancelled',
   attach: async (target, fileId, ctx) => {
     await executeCommand(
       ctx.principal,
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachChallanPdf,
-      { entityId: ctx.entityId, challanId: target.documentId, fileId },
+      {
+        entityId: ctx.entityId,
+        challanId: target.documentId,
+        fileId,
+        version: challanVersion(target),
+      },
       { hosted: ctx.hosted },
     );
   },
