@@ -50,6 +50,8 @@ const GROUP_SETTING =
 const TALLY = 'A Tally connector and its releases serve every company.';
 const ERASED =
   "An erasure or the retention of old leads covers the customer's leads in every company, though asked for from one (docs/05-database.md §4.1).";
+const RANG =
+  'Whoever has the number that rang counts as in contact for the clean-up of old customers, in every company; the day of their number’s row moves, and the call is of the company rung.';
 const RETENTION = 'The record of a retention job, filed under the company it ran for, or none.';
 
 /**
@@ -189,8 +191,10 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   record_import_files_deleted: { rule: 'platform', reason: RETENTION },
   record_import_identity_check: { rule: 'platform', reason: RETENTION },
   record_import_purge_failure: { rule: 'platform', reason: RETENTION },
+  record_inbound_call: { rule: 'platform', reason: RANG },
   record_knowledge_index: { rule: 'platform', reason: 'The index of a vault file it was given.' },
   record_knowledge_transcript: { rule: 'platform', reason: 'The transcript of a vault recording.' },
+  record_missed_call: { rule: 'platform', reason: RANG },
   record_notice_push: { rule: 'platform', reason: 'A push sent to a person of the company named.' },
   record_phone_dnd: { rule: 'platform', reason: CUSTOMER },
   record_playbook_check: { rule: 'platform', reason: 'The conflict check of a playbook rule.' },
