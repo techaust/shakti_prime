@@ -103,7 +103,7 @@ export default async function PeoplePage({
       initial={page.data}
       selfId={principal.id}
       companies={companies}
-      companyNames={names}
+      companyNames={Object.fromEntries(companies.map((c) => [c.id, c.name]))}
       roles={STAFF_ROLE_KEYS.map((key) => ({ value: key, label: roles(key) }))}
       teamNames={Object.fromEntries(teams.data.teams.map((team) => [team.id, team.name]))}
       canOpenRoles={canOpenRoles}
