@@ -52,6 +52,24 @@ export const ChoosePrivacyItemInput = z
   .strict();
 export type ChoosePrivacyItemInput = z.input<typeof ChoosePrivacyItemInput>;
 
+/** The most others who asked that one enquiry tells. */
+export const PRIVACY_ASKED_SHOWN = 10;
+
+/**
+ * Somebody besides the person an enquiry names, as far as it is known: one of the customer's people
+ * who `asked` on it, a name `given` that is nobody's of the customer, somebody `unknown`, or whom it
+ * named `before` a person said who asked. With their number's ending and when.
+ */
+export const PrivacyAskedSchema = z
+  .object({
+    how: z.enum(['asked', 'given', 'unknown', 'before']),
+    name: z.string().nullable(),
+    phoneLast4: z.string().nullable(),
+    at: z.iso.datetime(),
+  })
+  .strict();
+export type PrivacyAsked = z.infer<typeof PrivacyAskedSchema>;
+
 /** What the choice answers: how many records of the request still have none. */
 export const PrivacyItemChosenDto = z
   .object({
@@ -125,10 +143,8 @@ export const PrivacyItemDto = z
         theirs: z.boolean(),
         /** Whom it names; null for nobody, or a person the viewer may not read. */
         names: z.string().nullable(),
-        /** The last other person who asked again on it. */
-        again: z.string().nullable(),
-        /** Somebody nobody can name asked on it. */
-        unnamed: z.boolean(),
+        /** Who else asked on it, or was named on it before, the earliest first. */
+        asked: z.array(PrivacyAskedSchema),
       })
       .strict()
       .nullable(),
@@ -186,3 +202,11 @@ export const PrivacySeenSchema = z
   })
   .strict();
 export type PrivacySeen = z.infer<typeof PrivacySeenSchema>;
+
+/** `privacy.request.left_out`: what an access case's copy leaves out because others asked on it. */
+export const PrivacyLeftOutInput = z
+  .object({ entityId: EntityIdSchema, requestId: IdSchema })
+  .strict();
+export type PrivacyLeftOutInput = z.input<typeof PrivacyLeftOutInput>;
+export const PrivacyLeftOutDto = z.object({ items: z.array(PrivacyItemDto) }).strict();
+export type PrivacyLeftOutDto = z.infer<typeof PrivacyLeftOutDto>;

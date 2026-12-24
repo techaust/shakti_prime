@@ -67,11 +67,19 @@ export function ItemAbout({
 export function ItemEnquiry({ item }: { item: PrivacyItemDto }) {
   const t = useTranslations('privacy.choices.enquiry');
   if (item.enquiry === null) return null;
-  const { theirs, names, again, unnamed } = item.enquiry;
+  const { theirs, names, asked } = item.enquiry;
   const said = [
     theirs ? t('theirs') : names === null ? undefined : t('names', { name: names }),
-    again === null ? undefined : t('again', { name: again }),
-    unnamed ? t('unnamed') : undefined,
+    // Whom it named before is not told where their name is gone.
+    ...asked
+      .filter((a) => a.how !== 'before' || a.name !== null)
+      .map((a) =>
+        t(`asked.${a.name === null ? 'unknown' : a.how}`, {
+          name: a.name ?? '',
+          digits: a.phoneLast4 ?? 'none',
+          when: formatDate(a.at),
+        }),
+      ),
   ].filter((words) => words !== undefined);
   return said.length === 0 ? null : <p className="break-words">{said.join(' ')}</p>;
 }

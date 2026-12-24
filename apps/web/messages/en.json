@@ -6159,7 +6159,7 @@
       },
       "anotherAsked": "Another person asked on this number",
       "askerUnknown": "We don't know who asked",
-      "nameGiven": "The name they gave",
+      "askedAs": "Another person asked on this number, as {name}",
       "tagDetail": "Tag: {name}",
       "callDetail": "Outcome: {outcome}",
       "sizingInBounds": "{kind} sizing, within limits",
@@ -7531,7 +7531,7 @@
       "customerIs": "Customer: {name}.",
       "askerUnknown": "We don't know who asked.",
       "anotherAsked": "Another person asked on this number.",
-      "anotherAskedNamed": "Another person asked on this number, and gave the name {name}.",
+      "anotherAskedNamed": "Another person asked on this number, as {name}.",
       "whoseNumber": "This is {name}'s number.",
       "noPhone": "We have no phone number for {name}.",
       "addNumber": "Add a number",
@@ -7911,7 +7911,8 @@
       "goesTo": "It goes to {whose}.",
       "chatOf": "{name}, phone ending {digits}",
       "chatEnding": "the phone ending {digits}",
-      "asked": "{name} asked.",
+      "asked": "{name} asked. {other} is another person of this customer.",
+      "askedElsewhere": "{name} asked, and has another phone.",
       "theirReasons": {
         "whatsapp_opted_out": "Not on WhatsApp: the chat is with {whose}, who asked not to get WhatsApp messages.",
         "whatsapp_quote_no_consent": "Not on WhatsApp: the chat is with {whose}, who has not agreed to get WhatsApp messages."
@@ -14343,6 +14344,7 @@
       "intro": "This is a copy of the records we hold about you, made on {date}. Each file below opens in a spreadsheet.",
       "part": "{file}: {rows, plural, one {# record} other {# records}}",
       "none": "We hold no other records about you.",
+      "askedByOthers": "Some enquiries on your phone number were made by somebody else, so they are not here. Ask us if you need to know about them.",
       "masked": "To keep your details safe in this copy, phone numbers and identity numbers show only their last four digits, and Aadhaar numbers are never shown. Prices are the ones you were quoted.",
       "questions": "If anything here is wrong, tell us and we will correct it."
     },
@@ -14837,7 +14839,10 @@
       "checkAgain": "Check again",
       "prepareCopy": "Prepare a copy",
       "prepareNewCopy": "Prepare a new copy",
-      "downloadCopy": "Download the copy"
+      "downloadCopy": "Download the copy",
+      "leftOutTitle": "What is not in the copy",
+      "leftOut": "{count, plural, one {Somebody else asked on this enquiry, or we can't say who did. What was written on it since then is not in the copy, and neither is an enquiry that is not theirs. The copy says so without naming anybody.} other {Somebody else asked on these enquiries, or we can't say who did. What was written on them since then is not in the copy, and neither are enquiries that are not theirs. The copy says so without naming anybody.}}",
+      "leftOutHidden": "You can't open this enquiry. An Executive can."
     },
     "erasure": {
       "title": "Erasing their records",
@@ -15065,8 +15070,12 @@
       "enquiry": {
         "theirs": "Names this person.",
         "names": "Names {name}.",
-        "again": "{name} asked again on it.",
-        "unnamed": "Somebody we can't name asked on it."
+        "asked": {
+          "asked": "{digits, select, none {{name} asked on {when}.} other {{name}, phone ending {digits}, asked on {when}.}}",
+          "given": "{digits, select, none {Somebody who gave the name {name} asked on {when}.} other {Somebody who gave the name {name}, phone ending {digits}, asked on {when}.}}",
+          "unknown": "{digits, select, none {Somebody we can't name asked on {when}.} other {Somebody we can't name, phone ending {digits}, asked on {when}.}}",
+          "before": "It named {name} before {when}."
+        }
       },
       "hidden": "You can't open this record. An Executive who can open it needs to choose.",
       "hiddenIn": "You can't open this record. An Executive who also works in {company} needs to choose.",

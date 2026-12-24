@@ -10,6 +10,7 @@ import {
   GetPrivacyRequestInput,
   ListPrivacyIncidentsInput,
   ListPrivacyItemsInput,
+  PrivacyLeftOutInput,
   ListPrivacyRequestsInput,
   LogPrivacyRequestInput,
   NotePrivacyIncidentInput,
@@ -26,6 +27,7 @@ import {
   type PrivacyIncidentPageDto,
   type PrivacyItemChosenDto,
   type PrivacyItemsDto,
+  type PrivacyLeftOutDto,
   type PrivacyRequestChangedDto,
   type PrivacyRequestDto,
   type PrivacyRequestPageDto,
@@ -45,6 +47,7 @@ import {
   getPrivacyRequest as getRequestQuery,
   listPrivacyIncidents as listIncidentsQuery,
   listPrivacyItems as listItemsQuery,
+  listPrivacyLeftOut as listLeftOutQuery,
   listPrivacyRequests as listRequestsQuery,
   logPrivacyRequest as logCommand,
   notePrivacyIncident as noteIncidentCommand,
@@ -308,6 +311,23 @@ export async function listPrivacyItems(rawInput: unknown): Promise<ActionResult<
       { entityIds: principal.entityIds, requestId },
       (context) => listItemsQuery(context, input),
       { name: 'listPrivacyItems' },
+    );
+  });
+}
+
+/** The enquiries an access case's copy leaves out because somebody else asked on them. */
+export async function listPrivacyLeftOut(
+  rawInput: unknown,
+): Promise<ActionResult<PrivacyLeftOutDto>> {
+  return toResult('listPrivacyLeftOut', async () => {
+    const principal = await signedIn();
+    const input = parseInput(PrivacyLeftOutInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => listLeftOutQuery(context, input),
+      { name: 'listPrivacyLeftOut' },
     );
   });
 }

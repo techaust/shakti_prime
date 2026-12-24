@@ -2188,6 +2188,11 @@ begin
                       and (o.account_id = any (v_accounts || v_people)
                            or app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
   return jsonb_build_object(
+    -- Enquiries another person made, or somebody nobody can name, are not in the copy; its note says so.
+    'askedByOthers', exists (select 1 from public.opportunities o
+                              where o.entity_id = p_entity and v_since ? o.id::text)
+      or exists (select 1 from app.privacy_asked_elsewhere(v_accounts || v_people, v_contacts) e
+                  where e.kind = 'lead' and e.entity_id = p_entity),
     'people', (select coalesce(jsonb_agg(jsonb_build_object(
                  'name', c.name, 'email', c.email, 'language', c.preferred_language,
                  'addedAt', c.created_at) order by c.created_at, c.id), '[]'::jsonb)

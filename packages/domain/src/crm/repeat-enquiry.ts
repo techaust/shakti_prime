@@ -335,7 +335,7 @@ export async function attachEnquiry(
       sourceCode: input.sourceCode ?? null,
       consent: input.consent !== undefined,
       // Else the entry says so, with the number: what it brings is not the lead's person's
-      // (`app.privacy_asked_since()`).
+      // (`app.privacy_shared_records()`).
       ...(asker === undefined
         ? { asker: 'unknown', ...(holder === undefined ? {} : { askedOn: holder.phoneId }) }
         : { contactId: asker.id }),

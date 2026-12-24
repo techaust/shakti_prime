@@ -1,11 +1,14 @@
 import {
   ListPrivacyItemsInput,
+  PRIVACY_ASKED_SHOWN,
   PRIVACY_THEIRS_SHOWN,
   type PrivacyItemDto,
   type PrivacyItemChoice,
   type PrivacyItemClosed,
   type PrivacyItemKind,
   PrivacyItemsDto,
+  PrivacyLeftOutDto,
+  PrivacyLeftOutInput,
   type PrivacyOpenOrder,
   type PrivacyOwnCount,
 } from '@shakti/contracts';
@@ -42,6 +45,40 @@ const ORDER = sql`
   end`;
 
 /**
+ * Who else asked on the enquiry `o`, or was named on it before: what its history says and nothing
+ * more, under the caller's own policies. An enquiry nobody could name is told until somebody who
+ * works it says who asked (`person_set`); its number is the one it came from, and a named person's
+ * is their main one.
+ */
+const ASKED = sql`
+  coalesce((
+    select json_agg(json_build_object('how', w.how, 'name', w.name, 'phoneLast4', w.last4, 'at', w.at)
+                    order by w.at, w.id)
+      from (select a.id, a.created_at as at, coalesce(nullif(e.name, ''), g.body) as name,
+                   case when a.type = 'person_set' then 'before' when e.id is not null then 'asked'
+                        when g.body is not null then 'given' else 'unknown' end as how,
+                   right(n.e164, 4) as last4
+              from activities a
+              left join contacts e
+                on e.id = (a.payload_json ->> case a.type when 'person_set' then 'personBefore' else 'contactId' end)::uuid
+              left join activities g
+                on g.opportunity_id = a.opportunity_id and g.type = 'note' and g.created_at = a.created_at
+               and g.payload_json ->> 'nameGiven' = 'true' and a.payload_json ? 'asker'
+              left join contact_phones n
+                on case when a.payload_json ? 'asker' then n.id = (a.payload_json ->> 'askedOn')::uuid
+                        else n.contact_id = e.id and n.is_primary end
+             where a.opportunity_id = o.id
+               and case when a.type = 'person_set' then a.payload_json ->> 'personBefore' <> a.payload_json ->> 'contactId'
+                        when a.type not in ('lead_created', 'enquiry_repeated') then false
+                        when a.payload_json ? 'asker'
+                          then not exists (select 1 from activities s
+                                            where s.opportunity_id = o.id and s.type = 'person_set'
+                                              and s.created_at > a.created_at)
+                        else (a.payload_json ->> 'contactId')::uuid is distinct from o.contact_id
+                             and a.payload_json ? 'contactId' end
+             order by a.created_at, a.id limit ${PRIVACY_ASKED_SHOWN}::int) w), '[]'::json)`;
+
+/**
  * Records of an erasure request, named by `source` with the columns of
  * `app.privacy_erasure_items()`, each read under the caller's own row security: one they may not
  * open has no words and says why it is `closed`.
@@ -61,14 +98,7 @@ export const privacyItemsFrom = (source: SQL) => sql`
            case when x.kind = 'lead' and r.visible then (
              select json_build_object(
                       'theirs', x.names_asker, 'names', nullif(n.name, ''),
-                      'again', (select e.name from activities a
-                                  join contacts e on e.id = (a.payload_json ->> 'contactId')::uuid
-                                 where a.opportunity_id = o.id and a.type = 'enquiry_repeated' and e.name <> ''
-                                   and e.id is distinct from o.contact_id
-                                 order by a.created_at desc, a.id desc limit 1),
-                      'unnamed', exists (select 1 from activities a
-                                          where a.opportunity_id = o.id and a.payload_json ? 'asker'
-                                            and a.type in ('lead_created', 'enquiry_repeated')))
+                      'asked', ${ASKED})
                from opportunities o left join contacts n on n.id = o.contact_id
               where o.id = x.record_id) end as enquiry,
            ${ORDER} as "order"
@@ -129,7 +159,17 @@ interface Told {
 const listed = (source: SQL) =>
   sql`coalesce((select json_agg(i) from (${privacyItemsFrom(source)}) i), '[]'::json)`;
 
-const dto = (r: PrivacyItemRow) => ({ ...r, at: new Date(r.at).toISOString() });
+const dto = (r: PrivacyItemRow) => ({
+  ...r,
+  at: new Date(r.at).toISOString(),
+  enquiry:
+    r.enquiry === null
+      ? null
+      : {
+          ...r.enquiry,
+          asked: r.enquiry.asked.map((a) => ({ ...a, at: new Date(a.at).toISOString() })),
+        },
+});
 
 /** What the case tells beside the records to choose about, of the rows `x`. */
 const TOLD = sql`
@@ -180,4 +220,23 @@ export async function listPrivacyItems(ctx: Ctx, rawInput: unknown): Promise<Pri
     orders: found?.orders ?? [],
     version: found?.version ?? '',
   });
+}
+
+/**
+ * `privacy.request.left_out`: the enquiries an access case's copy leaves out, or leaves out from a
+ * day on, because somebody else asked on them or nobody can say who did
+ * (`app.privacy_copy_left_out()`), each with whom it names and who asked, by name, number's ending
+ * and when, as far as the caller may read them. The copy itself says only that there are some.
+ */
+export async function listPrivacyLeftOut(ctx: Ctx, rawInput: unknown): Promise<PrivacyLeftOutDto> {
+  const input = parseQueryInput(PrivacyLeftOutInput, rawInput, 'privacy.request.left_out');
+  checkPermission(ctx.principal, 'privacy.write', 'entity');
+  assertEntityInScope(ctx.entityIds, input.entityId);
+  const rows = (await ctx.tx.execute(
+    privacyItemsFrom(sql`(
+      select k.*, null::text as choice, null::uuid as uploaded_by, null::uuid as joined_into,
+             null::uuid as order_id, null::text as order_no
+        from app.privacy_copy_left_out(${input.entityId}::smallint, ${input.requestId}::uuid) k)`),
+  )) as unknown as PrivacyItemRow[];
+  return PrivacyLeftOutDto.parse({ items: rows.map(dto) });
 }

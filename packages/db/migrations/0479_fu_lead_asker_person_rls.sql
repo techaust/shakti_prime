@@ -105,3 +105,55 @@ revoke execute on function app.set_lead_person(smallint, uuid, uuid, text, text,
   from public, app_reader, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.set_lead_person(smallint, uuid, uuid, text, text, text) to app_user;
+--> statement-breakpoint
+-- The enquiries a person's copy leaves out because somebody else asked on them, or somebody nobody
+-- can name, for the case that made it: their ids only, which the caller then reads under their own
+-- policies. The people and customers are those app.privacy_export_records() goes by.
+create or replace function app.privacy_copy_left_out(p_entity smallint, p_request uuid)
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean)
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  r public.privacy_requests%rowtype;
+  v_people uuid[];
+  v_accounts uuid[];
+begin
+  if app.user_id() is null or not app.has_perm('privacy.write:entity') then
+    raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  select * into r from public.privacy_requests pr where pr.id = p_request and pr.entity_id = p_entity;
+  if not found or r.kind <> 'access' or r.state not in ('in_progress', 'answered')
+     or r.subject_kind = 'employee' then
+    return;
+  end if;
+  if r.subject_kind = 'lead' then
+    v_accounts := array(select o.account_id from public.opportunities o
+                         where o.id = r.opportunity_id and o.entity_id = p_entity);
+    v_people := app.same_person(
+      (select coalesce(o.contact_id, (select ac.contact_id from public.account_contacts ac
+                                       where ac.account_id = o.account_id order by 1 limit 1))
+         from public.opportunities o where o.id = r.opportunity_id), p_entity);
+  else
+    v_people := app.same_person(r.contact_id, p_entity);
+    v_accounts := array(select distinct ac.account_id from public.account_contacts ac
+                         where ac.contact_id = any (v_people));
+  end if;
+  return query
+    select 'lead'::text, o.id, o.entity_id, o.created_at, coalesce(o.contact_id = any (v_people), false)
+      from public.opportunities o
+     where o.entity_id = p_entity and o.anonymised_at is null
+       and (r.subject_kind <> 'lead' or o.id = r.opportunity_id)
+       and (o.id in (select s.record_id from app.privacy_shared_records(v_accounts, v_people) s
+                      where s.kind = 'asked_since')
+            or o.id in (select e.record_id from app.privacy_asked_elsewhere(v_accounts, v_people) e
+                         where e.kind = 'lead'))
+     order by o.created_at, o.id;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_copy_left_out(smallint, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.privacy_copy_left_out(smallint, uuid) to app_user, app_reader;

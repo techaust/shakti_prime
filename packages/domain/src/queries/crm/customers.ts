@@ -22,7 +22,21 @@ import {
   type TimelinePageDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, exists, ilike, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  not,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
@@ -319,6 +333,9 @@ const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set([
   'enquiry_repeated',
   'person_set',
 ]);
+/** A note that belongs to an entry of its own step, by its payload. */
+const isBeside = (payload: AnyPgColumn) =>
+  sql`(${payload} ->> 'nameGiven' = 'true' or ${payload} ->> 'reasonFor' = 'person_set')`;
 const TimelineCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
@@ -338,6 +355,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
     });
   }
   const act = schema.activities;
+  const beside = alias(act, 'beside');
   const p = schema.principals;
   const after = input.cursor === undefined ? undefined : decodeCursor(TimelineCursor, input.cursor);
   if (after !== undefined && !PG_TIME.test(after.t)) {
@@ -354,6 +372,16 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
       body: act.body,
       createdAt: act.createdAt,
       createdText: sql<string>`${act.createdAt}::text`,
+      // The words written in an entry's own step: the name an enquiry was made under, when that is
+      // nobody's of the customer, and why somebody was named on the lead. They are notes, which an
+      // erasure and the retention take, and are shown on their entry.
+      beside: sql<
+        string | null
+      >`case when ${act.type} in ('lead_created', 'enquiry_repeated', 'person_set')
+        then (select ${beside.body} from ${beside}
+               where ${beside.opportunityId} = ${act.opportunityId} and ${beside.type} = 'note'
+                 and ${beside.createdAt} = ${act.createdAt} and ${isBeside(beside.payloadJson)}
+               limit 1) end`,
     })
     .from(act)
     .leftJoin(p, eq(p.id, act.actorPrincipalId))
@@ -363,6 +391,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
         input.accountId === undefined
           ? eq(act.opportunityId, input.opportunityId ?? '')
           : eq(act.accountId, input.accountId),
+        not(sql`(${act.type} = 'note' and ${isBeside(act.payloadJson)})`),
         after === undefined
           ? undefined
           : sql`(${act.createdAt}, ${act.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,
@@ -486,7 +515,12 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
         opportunityId: r.opportunityId,
         actorId: r.actorId,
         actorName: r.actorName,
-        payload: withNames(r.payload),
+        payload: {
+          ...withNames(r.payload),
+          ...(r.beside === null
+            ? {}
+            : { [r.type === 'person_set' ? 'reasonGiven' : 'nameGiven']: r.beside }),
+        },
         body: r.body,
         createdAt: r.createdAt.toISOString(),
       }),

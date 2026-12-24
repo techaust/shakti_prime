@@ -99,7 +99,9 @@ export function SendDialog({
             whose === undefined ? undefined : t('goesTo', { whose }),
             typeof chat?.askedBy !== 'string' || chat.askedBy === to?.name
               ? undefined
-              : t('asked', { name: chat.askedBy }),
+              : typeof to?.name === 'string'
+                ? t('asked', { name: chat.askedBy, other: to.name })
+                : t('askedElsewhere', { name: chat.askedBy }),
             t('whatsappHelper'),
           ]
             .filter((words) => words !== undefined)

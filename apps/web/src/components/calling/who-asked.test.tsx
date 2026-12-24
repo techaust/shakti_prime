@@ -20,7 +20,7 @@ vi.mock('../../actions/calling', () => ({ searchCallLeads: vi.fn(), planCall: vi
 vi.mock('../../actions/dialling', () => ({ playRecording: vi.fn() }));
 vi.mock('../../actions/documents', () => ({ openDocument: vi.fn() }));
 
-const { WhoAsked, customerAndAsker } = await import('./calling-parts');
+const { LeadNamesInList, nameOver, WhoAsked } = await import('./who-asked');
 const { TimelineRow } = await import('../customers/timeline-row');
 const { ItemEnquiry } = await import('../privacy/item-parts');
 const { SendDialog } = await import('../quotes/send-dialog');
@@ -58,6 +58,7 @@ describe('on Calling and Converting', () => {
   const said = (over: Partial<CallLeadDto>) =>
     words(
       <WhoAsked
+        onSet={() => undefined}
         lead={
           {
             customerName: 'Hariram Farmer',
@@ -65,44 +66,51 @@ describe('on Calling and Converting', () => {
             askedBy: null,
             anotherAsked: null,
             phoneLast4: '7181',
+            canSayWhoAsked: false,
             ...over,
           } as CallLeadDto
         }
       />,
     );
 
-  it('says whom to ask for, or whose number it is while that is not known', async () => {
+  it('says under who asked which customer they are of, or whose number it is while that is not known', async () => {
     const mukesh = { id: ID, name: 'Mukesh Farmer' };
     expect(await said({ contactName: mukesh.name, askedBy: mukesh })).toBe(
-      'Ask for Mukesh Farmer.',
+      'Customer: Hariram Farmer.',
     );
-    expect(await said({})).toBe("Not known who asked. This is Hariram Farmer's number.");
-    expect(await said({ phoneLast4: null })).toBe('Not known who asked.');
-    expect(await said({ contactName: null })).toBe('Not known who asked.');
+    expect(await said({ askedBy: { id: ID, name: 'Hariram Farmer' } })).toBe('');
+    expect(await said({})).toBe("We don't know who asked. This is Hariram Farmer's number.");
+    expect(await said({ phoneLast4: null })).toBe("We don't know who asked.");
+    expect(await said({ contactName: null })).toBe("We don't know who asked.");
   });
 
   it('says that another person asked on the number, with the name they gave while it is kept', async () => {
     const [another, whose] = [
-      'Another person asked on this number, and gave the name Vikas.',
+      'Another person asked on this number, as Vikas.',
       "This is Hariram Farmer's number.",
     ];
-    expect(await said({ anotherAsked: { name: 'Vikas' } })).toBe(`${another} ${whose}`);
+    const unknown = "We don't know who asked.";
+    expect(await said({ anotherAsked: { name: 'Vikas' } })).toBe(`${unknown} ${whose} ${another}`);
     expect(await said({ anotherAsked: { name: null } })).toBe(
-      `Another person asked on this number. ${whose}`,
+      `${unknown} ${whose} Another person asked on this number.`,
     );
     const hariram = { id: ID, name: 'Hariram Farmer' };
-    expect(await said({ askedBy: hariram, anotherAsked: { name: 'Vikas' } })).toBe(
-      `Ask for Hariram Farmer. ${another}`,
-    );
+    expect(await said({ askedBy: hariram, anotherAsked: { name: 'Vikas' } })).toBe(another);
   });
 
-  it('puts the person after the customer in a list, only under another name', () => {
+  it('offers "Who asked?" to whoever works the lead, and to nobody else', async () => {
+    expect(await said({ canSayWhoAsked: true })).toContain('Who asked?');
+    expect(await said({})).not.toContain('Who asked?');
+  });
+
+  it('puts who asked first in a list, with the customer under them when that is another', async () => {
     const customerName = 'Hariram Farmer';
-    expect(customerAndAsker({ customerName, askedBy: 'Mukesh Farmer' })).toBe(
-      'Hariram Farmer · Mukesh Farmer',
-    );
-    expect(customerAndAsker({ customerName, askedBy: customerName })).toBe(customerName);
-    expect(customerAndAsker({ customerName, askedBy: null })).toBe(customerName);
+    const listed = (askedBy: string | null) =>
+      words(<LeadNamesInList lead={{ customerName, askedBy }} />);
+    expect(nameOver({ customerName, askedBy: 'Mukesh Farmer' })).toBe('Mukesh Farmer');
+    expect(await listed('Mukesh Farmer')).toBe('Mukesh FarmerCustomer: Hariram Farmer.');
+    expect(await listed(customerName)).toBe(customerName);
+    expect(await listed(null)).toBe("Hariram FarmerWe don't know who asked.");
   });
 });
 
@@ -136,16 +144,22 @@ describe('in the history', () => {
     expect(await row('enquiry_repeated', { asker: 'other' }, null)).toContain(
       'Another person asked on this number',
     );
-    expect(await row('lead_created', { asker: 'unknown' }, null)).toContain('Not known who asked');
-    const given = await row('note', { nameGiven: true }, 'Vikas');
-    expect(given).toContain('The name they gave');
-    expect(given).toContain('Vikas');
+    expect(await row('lead_created', { asker: 'unknown' }, null)).toContain(
+      "We don't know who asked",
+    );
+    expect(await row('enquiry_repeated', { asker: 'other', nameGiven: 'Vikas' }, null)).toContain(
+      'Another person asked on this number, as Vikas',
+    );
+    const set = await row('person_set', { askedByName: name, reasonGiven: 'She said so' }, null);
+    expect(set).toContain('Who asked was recorded: Mukesh Farmer');
+    expect(set).toContain('She said so');
     // An older entry says no more than it did.
     expect(await row('enquiry_repeated', {}, null)).toMatch(/^Enquired againSomeone/);
   });
 });
 
-describe('on an erasure case', () => {
+describe('on a privacy case', () => {
+  const at = '2030-03-05T10:00:00.000Z';
   it('says whom an enquiry names and who else asked on it', async () => {
     const said = (enquiry: PrivacyItemDto['enquiry']) =>
       words(<ItemEnquiry item={{ enquiry } as PrivacyItemDto} />);
@@ -153,14 +167,29 @@ describe('on an erasure case', () => {
       await said({
         theirs: true,
         names: 'Naresh Privacy',
-        again: 'Mahesh Privacy',
-        unnamed: false,
+        asked: [
+          { how: 'asked', name: 'Mahesh Privacy', phoneLast4: '7192', at },
+          { how: 'before', name: 'Suresh Privacy', phoneLast4: '7193', at },
+        ],
       }),
-    ).toBe('Names this person. Mahesh Privacy asked again on it.');
-    expect(await said({ theirs: false, names: 'Naresh Privacy', again: null, unnamed: true })).toBe(
-      "Names Naresh Privacy. Somebody we can't name asked on it.",
+    ).toBe(
+      'Names this person. Mahesh Privacy, phone ending 7192, asked on 05-03-2030. It named Suresh Privacy before 05-03-2030.',
     );
-    expect(await said({ theirs: false, names: null, again: null, unnamed: false })).toBe('');
+    expect(
+      await said({
+        theirs: false,
+        names: 'Naresh Privacy',
+        asked: [
+          { how: 'given', name: 'Vikas', phoneLast4: '7191', at },
+          { how: 'unknown', name: null, phoneLast4: null, at },
+          // Whose details are gone: nobody is named.
+          { how: 'before', name: null, phoneLast4: null, at },
+        ],
+      }),
+    ).toBe(
+      "Names Naresh Privacy. Somebody who gave the name Vikas, phone ending 7191, asked on 05-03-2030. Somebody we can't name asked on 05-03-2030.",
+    );
+    expect(await said({ theirs: false, names: null, asked: [] })).toBe('');
     expect(await said(null)).toBe('');
   });
 });
@@ -181,7 +210,7 @@ describe('before a quote is sent on WhatsApp', () => {
 
   it('names whose chat it goes to, and who asked when that is somebody else', async () => {
     expect(await dialog({ whatsapp: 'ready', to, askedBy: 'Lokesh Convert' })).toContain(
-      'It goes to Bhanwar Convert, phone ending 7189. Lokesh Convert asked.',
+      'It goes to Bhanwar Convert, phone ending 7189. Lokesh Convert asked. Bhanwar Convert is another person of this customer.',
     );
   });
 

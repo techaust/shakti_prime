@@ -2,9 +2,14 @@ import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { getPrivacyRequest, listPrivacyItems } from '../../../../../actions/privacy';
+import {
+  getPrivacyRequest,
+  listPrivacyItems,
+  listPrivacyLeftOut,
+} from '../../../../../actions/privacy';
 import { CaseFacts } from '../../../../../components/privacy/case-facts';
 import { ErasureAfter, ErasureBefore } from '../../../../../components/privacy/erasure-told';
+import { CopyLeftOut } from '../../../../../components/privacy/left-out';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
@@ -59,6 +64,10 @@ export default async function PrivacyCasePage({
     : undefined;
   // Undefined when it could not be read: the page then says so and erases nothing.
   const before = read?.ok === true ? read.data : undefined;
+  const copied =
+    canWrite && data.kind === 'access' && data.subject.kind !== 'employee'
+      ? await listPrivacyLeftOut({ entityId, requestId: id })
+      : undefined;
   const companies = companyNames(access);
   return (
     <PrivacyCaseScreen
@@ -68,6 +77,12 @@ export default async function PrivacyCasePage({
       told={
         before !== undefined ? (
           <ErasureBefore request={data} before={before} companies={companies} />
+        ) : copied !== undefined ? (
+          copied.ok ? (
+            <CopyLeftOut request={data} items={copied.data.items} companies={companies} />
+          ) : (
+            <FailureMessage failure={firstFailure(copied)} />
+          )
         ) : data.erasure !== null ? (
           <ErasureAfter request={data} />
         ) : null
