@@ -377,6 +377,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getEmployee getEmployee',
         'getHrChoices getHrChoices',
         'getLeaveScreen getLeaveScreen',
+        'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
       ],
     },

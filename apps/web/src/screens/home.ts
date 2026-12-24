@@ -1,5 +1,11 @@
-import type { StaffRoleKey, TargetMetric, TargetPeriod } from '@shakti/contracts';
+import type {
+  LeaderboardRowDto,
+  StaffRoleKey,
+  TargetMetric,
+  TargetPeriod,
+} from '@shakti/contracts';
 import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
+import { formatDate } from './format';
 
 /** The parts of the home page a role adds to the shortcuts (docs/03-roadmap-appendix/phase1.md §9). */
 // H4: the Inventory Manager's section, the Inventory home's figures.
@@ -106,6 +112,31 @@ export function metricNumber(metric: TargetMetric, value: number): string {
   const options: Intl.NumberFormatOptions =
     metric === 'kw' ? { maximumFractionDigits: 2 } : { maximumFractionDigits: 0 };
   return new Intl.NumberFormat('en-IN', options).format(value);
+}
+
+/** The words under a name on the leaderboard (`home.lead.stay` in the catalogue), with their dates. */
+export type TeamStay =
+  | { words: 'joined' | 'left' | 'cameBack' | 'oneDay'; date: string }
+  | { words: 'between'; from: string; to: string };
+
+/**
+ * When somebody came into the team or left it inside the period, or null when they did neither:
+ * their figures are then for the whole of it. Who left and is back joined later than they left. It
+ * never reads `inTeam`: somebody in the team now whose role logs no calls has not left it.
+ */
+export function teamStay({
+  joinedAt,
+  leftAt,
+}: Pick<LeaderboardRowDto, 'joinedAt' | 'leftAt'>): TeamStay | null {
+  if (joinedAt === null)
+    return leftAt === null ? null : { words: 'left', date: formatDate(leftAt) };
+  const joined = formatDate(joinedAt);
+  if (leftAt === null) return { words: 'joined', date: joined };
+  if (Date.parse(joinedAt) > Date.parse(leftAt)) return { words: 'cameBack', date: joined };
+  const left = formatDate(leftAt);
+  return joined === left
+    ? { words: 'oneDay', date: joined }
+    : { words: 'between', from: joined, to: left };
 }
 
 /** The metrics in the order the screens list them. */

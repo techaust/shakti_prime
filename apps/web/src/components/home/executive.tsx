@@ -124,6 +124,7 @@ export async function CompaniesTable({ companies }: { companies: Record<number, 
           {
             id: 'orders',
             header: t('orders'),
+            phonePlace: 'end',
             align: 'end',
             numeric: true,
             cell: (id) => {
@@ -265,10 +266,7 @@ export async function LateProjects() {
               key={r.id}
               icon={<ProjectsIcon />}
               title={
-                <Link
-                  href={projectHref(r.entityId, r.id)}
-                  className={join(PRESS, 'underline-offset-4 hover:underline')}
-                >
+                <Link href={projectHref(r.entityId, r.id)} className={PRESS}>
                   {words.who(r)}
                 </Link>
               }

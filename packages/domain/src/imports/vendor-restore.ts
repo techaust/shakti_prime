@@ -31,25 +31,26 @@ export type VendorUndo = z.infer<typeof VendorUndo>;
 /**
  * Restores the vendors a job's rows updated (review M5), each through the vendor commands: its
  * details as they were and, when the row added a person, its people as they were. A vendor changed
- * since the row's change, or archived, is kept as it is. Answers how many were restored and kept.
+ * since the row's change, or archived, is kept as it is. Answers how many were restored, and the
+ * rows whose vendor was kept.
  */
 export async function restoreVendorUpdates(
   ctx: CommandContext,
   tx: RequestTx,
   jobId: string,
-): Promise<{ restored: number; kept: number }> {
+): Promise<{ restored: number; keptRows: number[] }> {
   const r = schema.importRows;
   const rows = await tx
-    .select({ createdId: r.createdId, undo: r.undoJson })
+    .select({ rowNo: r.rowNo, createdId: r.createdId, undo: r.undoJson })
     .from(r)
     .where(and(eq(r.jobId, jobId), eq(r.state, 'committed'), eq(r.createdType, 'vendor_update')));
   let restored = 0;
-  let kept = 0;
+  const keptRows: number[] = [];
   const nested = { tx, auditedByCaller: true };
   for (const row of rows) {
     const parsed = VendorUndo.safeParse(row.undo);
     if (row.createdId === null || !parsed.success) {
-      kept += 1;
+      keptRows.push(row.rowNo);
       continue;
     }
     const undo = parsed.data;
@@ -59,7 +60,7 @@ export async function restoreVendorUpdates(
       .where(eq(schema.vendors.id, row.createdId))
       .limit(1);
     if (!current?.isActive || current.updatedAt.toISOString() !== undo.changedAt) {
-      kept += 1;
+      keptRows.push(row.rowNo);
       continue;
     }
     const before = { vendorId: row.createdId, ...undo.before };
@@ -70,5 +71,5 @@ export async function restoreVendorUpdates(
     }
     restored += 1;
   }
-  return { restored, kept };
+  return { restored, keptRows };
 }

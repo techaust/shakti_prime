@@ -2,13 +2,14 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
   tableOrCards,
   test,
 } from './support/fixtures';
-import { SNAPSHOT_TEAM } from './support/users';
+import { SNAPSHOT_TEAM, TEAM_DAY_JOURNEY } from './support/users';
 
 // Targets and the home pages (docs/03-roadmap-appendix/phase1.md §9, PRD TEL-06 and RPT-01). The
 // tele-caller and the team lead share the seed's calling team in company 1, and the seed logs two
@@ -149,6 +150,61 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
           .or(page.getByRole('heading', { name: "We couldn't find this screen" })),
       ).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Targets', level: 1 })).toHaveCount(0);
+    });
+  });
+});
+
+test.describe('the lead of a team people joined and left this month', () => {
+  test.use(signedInAs('teamDayLead'));
+
+  test('sees each person’s work in the team, and the day they came or left', async ({ page }) => {
+    const { here, joined, left, passing, back } = TEAM_DAY_JOURNEY.people;
+    await page.goto('/home?period=month&metric=calls');
+    await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
+    await expect(
+      page.getByText("Each person's figures here are for the time they were in this team."),
+    ).toBeVisible();
+    const board = tableOrCards(page, 'Callers of your team, This month');
+    const date = String.raw`\d{2}-\d{2}-\d{4}`;
+    for (const [name, words] of [
+      [joined, `Joined on ${date}`],
+      [left, `Left on ${date}`],
+      [passing, `In the team on ${date}`],
+      [back, `Came back on ${date}`],
+    ] as const) {
+      await expect(rowOf(board, name)).toContainText(new RegExp(words));
+    }
+    // One call in every place each of them was, and only those of this team are counted here.
+    for (const [name, calls] of [
+      [here, '1'],
+      [joined, '1'],
+      [left, '1'],
+      [passing, '1'],
+      [back, '2'],
+    ] as const) {
+      // The first figure of the table's row, and the one at the right of a phone's.
+      await expect(
+        rowOf(board, name)
+          .locator(projectName() === 'phone' ? '.phone-end dd' : 'td')
+          .first(),
+      ).toHaveText(calls);
+    }
+    await expect(rowOf(board, here)).not.toContainText(new RegExp(date));
+    // No target is set in this team: said of who is in it now, and nothing of one of who left.
+    for (const name of [here, joined, back]) {
+      await expect(rowOf(board, name)).toContainText('No target set');
+    }
+    for (const name of [left, passing]) {
+      await expect(rowOf(board, name)).not.toContainText('No target set');
+    }
+    await expectNoAxeViolations(page);
+    // The dates are this month's, and the queues wait on the hour of the day.
+    await snap(page, 'home-team-changed', {
+      mask: [
+        page.getByText(new RegExp(date)),
+        page.getByRole('list', { name: 'What waits for you' }),
+        page.getByRole('group', { name: 'Today, hour by hour' }),
+      ],
     });
   });
 });

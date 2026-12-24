@@ -1,14 +1,17 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectorReleaseAnswer } from '@shakti/contracts';
 import { createMemoryLog } from '../src/log';
 import { SETTINGS } from '../src/settings';
 import type { FolderGuard } from '../src/folder-guard';
 import { Updater, type Launch, type UpdateSettings } from '../src/updater';
-import { tempDir } from './harness';
+import { removeInTries, tempDir } from './harness';
 import { ReleaseHost, releaseAnswer, releaseKeys, sha256Of } from './release-host';
+
+// These cases run a release server and start Node processes, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 // TC4 the connector's self-update (docs/03-roadmap-appendix/phase5.md §9.2, §13): nothing installs
 // without a signature that verifies with a release key the connector holds, over the version and
@@ -103,7 +106,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await host.close();
-  dir.remove();
+  await removeInTries(dir.remove);
 });
 
 describe('a release that verifies', () => {

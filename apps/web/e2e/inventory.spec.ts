@@ -7,6 +7,7 @@ import {
   projectName,
   rowOf,
   showCompany,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -65,6 +66,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(rowOf(movements, gainNote)).toContainText('Found (gain)');
 
     // Two metres from the first bin to the second: the newest movement of this project's item.
+    await savedMessagesGone(page);
     await page.getByRole('button', { name: 'Move between bins' }).click();
     const move = page.getByRole('dialog', { name: `Move ${item.name} between bins` });
     await move.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });
@@ -82,6 +84,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(moved).toContainText(`${toBin} in ${STOCK_JOURNEY.hub.code}`);
 
     // Made in error: reversed from its row, with a note of this run.
+    await savedMessagesGone(page);
     await moved.getByRole('button', { name: 'Reverse' }).click();
     const reverse = page.getByRole('dialog', { name: 'Reverse this movement' });
     await snap(page, 'stock-reverse-dialog', { element: reverse });
