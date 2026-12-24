@@ -367,3 +367,10 @@ By the builder's own eyes, from opened pictures beside the drawing: each page in
 4. The parts missing in the frame and the kit, above. The first two would bring most of these screens closer to the drawing.
 
 ## Review
+
+**In progress** (seat 2, 24-12-2026). First results, from tests run on the slot's Postgres through the real commands; the full table replaces this when the browser pass ends.
+
+- Two people who save the lead score at the same moment both succeed and both sets of points stay (25 tries of 25): a lead of 50 + 10 or 50 + 20 scores 80.
+- Moving a paper from a page opened earlier puts back "must have" that somebody else had just changed.
+- Moving Qualified to the top of a pipeline takes its leads, and every new lead, out of the callers' queue, and the page says nothing.
+- `crm.pipeline.save` held in 30 races of 30: one saved, one was told the pipeline changed.
