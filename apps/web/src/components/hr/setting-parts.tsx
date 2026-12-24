@@ -335,7 +335,7 @@ export function SettingForm({
         aria-label={title}
         tabIndex={-1}
         noValidate
-        className="flex flex-col gap-5 focus:outline-none"
+        className="flex flex-col gap-5 outline-none!"
         onSubmit={(event) => {
           event.preventDefault();
           if (!pending) onSubmit();
