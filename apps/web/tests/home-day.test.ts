@@ -17,8 +17,8 @@ import {
   homeCaller,
   listCallQueue,
   listExpenseClaims,
+  listPurchaseWork,
   listTeamQueues,
-  readPurchaseOrderReport,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -431,25 +431,25 @@ describe('a figure shows the number its list holds', () => {
     }
   });
 
-  it('purchase orders late and to approve are the rows of their report', async () => {
+  it('purchase orders late and to approve are the rows of Buying’s list', async () => {
     const lineOf = async (kind: HomeWaitingKind) =>
       waitingLines(await data(homeWaiting())).find((l) => l.kind === kind);
-    const rowsOf = async (person: Principal, view: 'overdue' | 'awaiting_approval') => {
-      const report = await inCompany(person, E, (c) =>
-        readPurchaseOrderReport(c, { entityId: E, view, limit: 50 }, NOW),
+    const rowsOf = async (person: Principal, only: 'late' | 'approve') => {
+      const page = await inCompany(person, E, (c) =>
+        listPurchaseWork(c, { entityId: E, view: 'attention', only, limit: 50 }, NOW),
       );
-      expect(report.nextCursor).toBeNull();
-      return report.rows.length;
+      expect(page.nextCursor).toBeNull();
+      return page.items.length;
     };
     as([E, d.people.executive]);
     const toApprove = await lineOf('purchase_orders_to_approve');
     // The small and the large draft; a reorder the system wrote is an alert, not an order to approve.
     expect(toApprove?.count).toBeGreaterThanOrEqual(2);
-    expect(await rowsOf(d.people.executive, 'awaiting_approval')).toBe(toApprove?.count);
+    expect(await rowsOf(d.people.executive, 'approve')).toBe(toApprove?.count);
     as([E, d.people.general_manager]);
     const late = await lineOf('purchase_orders_late');
     expect(late?.count).toBeGreaterThanOrEqual(1);
-    expect(await rowsOf(d.people.general_manager, 'overdue')).toBe(late?.count);
+    expect(await rowsOf(d.people.general_manager, 'late')).toBe(late?.count);
   });
 
   it('leave and claims of a team lead are the rows waiting on their screens', async () => {

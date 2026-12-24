@@ -85,9 +85,10 @@ describe('the table of kinds', () => {
     }
   });
 
-  it('gives each of the five roles kinds its own grants let it read', () => {
+  it('gives each role kinds of its own, once, but the engineer, whose work is in the field app', () => {
     for (const section of DAY_SECTIONS) {
-      expect(KINDS_OF_SECTION[section].length, section).toBeGreaterThan(0);
+      if (section === 'field') expect(KINDS_OF_SECTION[section]).toEqual([]);
+      else expect(KINDS_OF_SECTION[section].length, section).toBeGreaterThan(0);
       expect(new Set(KINDS_OF_SECTION[section]).size).toBe(KINDS_OF_SECTION[section].length);
     }
   });
@@ -218,18 +219,23 @@ describe('where a line leads', () => {
     );
   });
 
-  it('opens a company’s own report for one company and Home’s list for several', () => {
+  it('opens Buying’s list of just those, for one company or for every one viewed', () => {
     const both = reach({ 2: 'executive', 3: 'executive' });
     const one = only([
       part('purchase_orders_to_approve', 2, 0),
       part('purchase_orders_to_approve', 3, 4),
     ]);
-    expect(lineHref(one, both, NOW)).toContain('company=3&view=awaiting_approval');
+    expect(lineHref(one, both, NOW)).toBe(
+      '/procurement/orders?company=3&view=attention&only=approve',
+    );
     const two = only([
       part('purchase_orders_to_approve', 2, 1),
       part('purchase_orders_to_approve', 3, 4),
     ]);
-    expect(lineHref(two, both, NOW)).toBe('/home?list=purchase_orders_to_approve');
+    expect(lineHref(two, both, NOW)).toBe('/procurement/orders?view=attention&only=approve');
+    // A company viewed and not asked would stand in that list too, so Home shows its own.
+    const third = reach({ 2: 'executive', 3: 'executive', 4: 'executive' });
+    expect(lineHref(two, third, NOW)).toBe('/home?list=purchase_orders_to_approve');
   });
 
   it.each<[HomeWaitingKind, StaffRoleKey, string]>([

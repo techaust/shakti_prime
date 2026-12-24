@@ -438,7 +438,9 @@ describe('one person’s leave', () => {
       approvedToDate: '2026-12-29',
     });
     expect(cancelled).toContain('Cancelled');
-    expect(cancelled).toContain('On 22-12-2026. He was at work on both days.');
+    expect(cancelled).toContain(
+      'On <span class="whitespace-nowrap">22-12-2026</span>. He was at work on both days.',
+    );
     expect(await one({ ...answered, state: 'cancelled' })).toContain('Taken back');
   });
 

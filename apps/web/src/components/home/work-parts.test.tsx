@@ -45,9 +45,15 @@ vi.mock('../../actions/home-work', () => {
     ]),
   );
 });
-vi.mock('../../actions/home-day', () => ({}));
-vi.mock('../../actions/home', () => ({}));
-vi.mock('../../actions/agents', () => ({}));
+// The reads of the other homes, which these parts never call.
+vi.mock('../../actions/home-day', () => ({
+  homeDayLanes: vi.fn(),
+  homeSteps: vi.fn(),
+  homeTeamQueues: vi.fn(),
+  homeWaiting: vi.fn(),
+}));
+vi.mock('../../actions/home', () => ({ homeCaller: vi.fn() }));
+vi.mock('../../actions/agents', () => ({ inboxCount: vi.fn() }));
 vi.mock('../../actions/support', () => ({ testNow: () => Promise.resolve(NOW) }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: () => undefined }),
@@ -339,7 +345,7 @@ describe('the Project Manager', () => {
     ]);
     const shown = await html(<Clashes />);
     expect(shown).toContain('Mukesh has 2 visits that clash');
-    expect(shown).toContain('Survey, Sikar, 14:00 to 15:30, and Survey, Renwal, 15:15 to 16:30.');
+    expect(shown).toContain('Survey, Sikar, 14:00 to 15:30, and Survey, Renwal, 15:15 to 16:30');
     expect(shown).toContain('/projects/schedule?company=1&amp;tab=day&amp;day=2026-12-23');
     expect(shown).not.toMatch(/free/);
   });
