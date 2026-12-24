@@ -10,6 +10,7 @@ import {
   type ItemWaitingDto,
   type LowStockNeed,
   type RunningLowRowDto,
+  type StockItemsOnly,
   type StockItemRowDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -20,7 +21,13 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { openPurchaseOrder, purchaseOrderOverdueSql } from '../procurement/order-queries';
 import { containsPattern, startsWithPattern } from '../search-text';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
-import { belowReorderFor, freeAtRule, freeQty } from './reports';
+import {
+  belowReorderFor,
+  freeAtRule,
+  freeQty,
+  noMovementCutoff,
+  noMovementSince,
+} from './reports';
 import {
   companiesOf,
   companyArray,
@@ -69,8 +76,31 @@ const heldBy = (hubId: string | undefined): SQL => sql`exists (
          ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
       offset 0)`;
 
+/** An item with a balance above zero in a quarantine bin of the company of `e`, over `i` and `e`. */
+const inQuarantine = (hubId: string | undefined): SQL => sql`exists (
+      select 1 from stock_balances b
+       where b.entity_id = e.id and b.item_id = i.id and b.qty_on_hand > 0
+         and b.bin_id in (select bn.id from bins bn where bn.kind = 'quarantine')
+         ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}
+      offset 0)`;
+
+/**
+ * An item on the All items list, over `i` (items) and `e` (the companies): held, and of what the
+ * overview counts when only that is asked for.
+ */
+const itemListed = (
+  hubId: string | undefined,
+  only: StockItemsOnly | undefined,
+  now: Date,
+): SQL => {
+  if (only === 'in_quarantine') return inQuarantine(hubId);
+  return only === 'no_movement'
+    ? sql`${heldBy(hubId)} and ${noMovementSince(sql`e.id`, noMovementCutoff(now))}`
+    : heldBy(hubId);
+};
+
 /** A reorder rule that says its item runs low to this person, over `rr`, at one hub when asked. */
-const lowRule = (ctx: Ctx, hubId: string | undefined): SQL => sql`${belowReorderFor(ctx.principal)}
+const lowRule = (ctx: Pick<Ctx, 'principal'>, hubId: string | undefined): SQL => sql`${belowReorderFor(ctx.principal)}
     ${hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${hubId}`}`;
 
 interface Figures {
@@ -144,8 +174,13 @@ async function lowAmong(
  * Stock › All items: each item a company holds, once, by name, with what is on hand, held for
  * orders and free, and the hubs it stands in; at one hub when it is named. The page's items are
  * found first and only theirs are summed, so no company's balances are added up as a whole.
+ * `only` leaves what the overview counts: what has not moved, or stands in quarantine.
  */
-export async function listStockItems(ctx: Ctx, rawInput: unknown): Promise<StockItemPageDto> {
+export async function listStockItems(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<StockItemPageDto> {
   const input = parseQueryInput(ListStockItemsInput, rawInput, 'inventory.stock.items');
   const companies = companiesOf(ctx, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
@@ -153,7 +188,7 @@ export async function listStockItems(ctx: Ctx, rawInput: unknown): Promise<Stock
   const rows = (await ctx.tx.execute(sql`
     select e.id as "entityId", ${ITEM_COLUMNS}
       from items i cross join unnest(${companyArray(companies)}) as e(id)
-     where ${heldBy(input.hubId)} ${itemFilters(input)}
+     where ${itemListed(input.hubId, input.only, now)} ${itemFilters(input)}
        ${
          after === undefined
            ? sql``
@@ -179,9 +214,32 @@ export async function listStockItems(ctx: Ctx, rawInput: unknown): Promise<Stock
 }
 
 /** The items below a reorder level, once each, over the companies given. */
-const lowItems = (ctx: Ctx, companies: readonly number[], hubId?: string): SQL => sql`
+const lowItems = (ctx: Pick<Ctx, 'principal'>, companies: readonly number[], hubId?: string): SQL => sql`
       select distinct rr.entity_id, rr.item_id from reorder_rules rr
        where rr.entity_id = any(${companyArray(companies)}) and ${lowRule(ctx, hubId)}`;
+
+/** What runs low in these companies: below a level, or waited for by an order; each item once. */
+const runningLowItems = (ctx: Pick<Ctx, 'principal'>, companies: readonly number[]): SQL => sql`(
+      select n.entity_id, n.item_id from reservation_needs n
+       where n.entity_id = any(${companyArray(companies)}) and n.qty_backordered > 0
+      union ${lowItems(ctx, companies)})`;
+
+/**
+ * How many rows each list the overview's stock health opens has in a company, by the list's own
+ * rule: a figure and the list it opens count the same.
+ */
+export function listedInStock(
+  ctx: Pick<Ctx, 'principal'>,
+  list: 'running_low' | StockItemsOnly,
+  entityId: number,
+  now: Date,
+): SQL {
+  const companies = [entityId];
+  return list === 'running_low'
+    ? sql`(select count(*)::int from ${runningLowItems(ctx, companies)} y)`
+    : sql`(select count(*)::int from items i cross join unnest(${companyArray(companies)}) as e(id)
+            where ${itemListed(undefined, list, now)})`;
+}
 
 /** Where a need stands in the list, for the SQL that ranks it. */
 const rankOf = (need: LowStockNeed): SQL => sql.raw(String(LOW_STOCK_NEEDS.indexOf(need)));
@@ -333,7 +391,6 @@ export async function readStockTabs(ctx: Ctx, rawInput: unknown): Promise<StockT
   const input = parseQueryInput(ReadStockTabsInput, rawInput, 'inventory.stock.tabs');
   const companies = companiesOf(ctx, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
-  const mine = companyArray(companies);
   const counted = (tab: ReadStockTabsInput['tabs'][number], rows: SQL): SQL =>
     input.tabs.includes(tab)
       ? sql`(select count(*)::int from (${rows} limit ${TAB_COUNT_LIMIT}) x)`
@@ -341,14 +398,12 @@ export async function readStockTabs(ctx: Ctx, rawInput: unknown): Promise<StockT
   const [row] = (await ctx.tx.execute(sql`
     select ${counted(
       'running_low',
-      sql`select 1 from (
-            select n.entity_id, n.item_id from reservation_needs n
-             where n.entity_id = any(${mine}) and n.qty_backordered > 0
-            union ${lowItems(ctx, companies)}) y`,
+      sql`select 1 from ${runningLowItems(ctx, companies)} y`,
     )} as "runningLow",
     ${counted(
       'items',
-      sql`select 1 from items i cross join unnest(${mine}) as e(id) where ${heldBy(undefined)}`,
+      sql`select 1 from items i cross join unnest(${companyArray(companies)}) as e(id)
+           where ${itemListed(undefined, undefined, new Date())}`,
     )} as items`)) as unknown as StockTabsDto[];
   return StockTabsDto.parse(row);
 }

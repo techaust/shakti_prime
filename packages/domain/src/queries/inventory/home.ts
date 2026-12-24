@@ -18,14 +18,8 @@ import {
 } from '../procurement/order-queries';
 import { countInState } from './counts';
 import { dispatchSection, lapsingDispatchWhere } from './dispatch';
-import {
-  balanceShown,
-  belowReorderFor,
-  heldItem,
-  noMovementCutoff,
-  noMovementSince,
-  receivedToday,
-} from './reports';
+import { receivedToday } from './reports';
+import { listedInStock } from './stock-lists';
 import { claimInState } from './warranty';
 
 /**
@@ -89,22 +83,13 @@ function figureSql(
         sql`warranty_claims c`,
         sql`c.entity_id = ${entityId} and ${claimInState(CLAIM_FIGURE_STATES[figure])}`,
       );
+    // The lists of Stock: what runs low, and the items of All items it is narrowed to.
     case 'belowReorder':
-      return count(
-        sql`reorder_rules rr`,
-        sql`rr.entity_id = ${entityId} and ${belowReorderFor(principal)}`,
-      );
+      return listedInStock({ principal }, 'running_low', entityId, now);
     case 'noMovement':
-      return count(
-        sql`items i`,
-        sql`${heldItem(entityId)} and ${noMovementSince(entityId, noMovementCutoff(now))}`,
-      );
+      return listedInStock({ principal }, 'no_movement', entityId, now);
     case 'inQuarantine':
-      // Report 1's rows at the quarantine bins: an item at a hub.
-      return sql`(select count(*)::int from (
-        select 1 from stock_balances b join bins bn on bn.id = b.bin_id
-         where b.entity_id = ${entityId} and ${balanceShown({ binKind: 'quarantine' })}
-         group by b.item_id, b.warehouse_id) q)`;
+      return listedInStock({ principal }, 'in_quarantine', entityId, now);
   }
 }
 

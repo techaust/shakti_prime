@@ -15,14 +15,12 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
-import { varianceMilli } from '../../commands/inventory/counts-plan';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import {
   COUNT_ROW_JOINS,
   COUNT_ROW_SELECT,
   countInState,
-  readReviewLines,
   toRowDto,
   type CountRowRaw,
 } from './counts';
@@ -157,8 +155,8 @@ export async function readCountTabs(ctx: Ctx, rawInput: unknown): Promise<CountT
 
 /**
  * How many items differ in each of these counts while it waits for review, for a holder of
- * `inventory.stock.adjust` alone: the review's own lines and its own rule (`varianceMilli()`). An
- * item counted in two bins is two, as everywhere in a count. A count in another state (one with an
+ * `inventory.stock.adjust` alone: the review's own lines and its own rule (`varianceMilli()`), in
+ * one statement for all of them. An item counted in two bins is two, as everywhere in a count. A count in another state (one with an
  * item asked for again is being counted), or of a company outside the request, is left out.
  */
 export async function readCountDifferences(
@@ -167,20 +165,16 @@ export async function readCountDifferences(
 ): Promise<CountDifferencesDto> {
   const input = parseQueryInput(ReadCountDifferencesInput, rawInput, 'inventory.count.differences');
   checkPermission(ctx.principal, 'inventory.stock.adjust', 'entity');
-  const waiting = (await ctx.tx.execute(sql`
-    select c.id from stock_counts c
+  // A line nobody counted has no variance.
+  const counts = (await ctx.tx.execute(sql`
+    select c.id as "countId", x.differ as "itemsDiffer"
+      from stock_counts c
+      cross join lateral (
+        select count(distinct (l.bin_id, l.item_id))::int as differ
+          from app.stock_count_review(c.id) l
+         where l.final_qty <> l.expected_at_count) x
      where c.id = any(${idArray(input.countIds)}) and ${countInState('review')}
        and c.entity_id = any(${companyArray(ctx.entityIds)})
-     order by c.started_at desc, c.id desc`)) as unknown as { id: string }[];
-  const counts: CountDifferencesDto['counts'] = [];
-  for (const { id } of waiting) {
-    const lines = await readReviewLines(ctx.tx, id);
-    // A line nobody counted has no variance.
-    const differ = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0);
-    counts.push({
-      countId: id,
-      itemsDiffer: new Set(differ.map((l) => `${l.binId}/${l.itemId}`)).size,
-    });
-  }
+     order by c.started_at desc, c.id desc`)) as unknown as CountDifferencesDto['counts'];
   return CountDifferencesDto.parse({ counts });
 }

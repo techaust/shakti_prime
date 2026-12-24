@@ -282,7 +282,7 @@ describe('Running low', () => {
 
   it('pages without repeating or losing a row while orders are placed', async () => {
     const before = named((await lowOf(both)).items);
-    const other = await namedItem(TAG, 'india');
+    const other = await namedItem(TAG, 'sierra');
     const rows = await everyPage(
       (cursor) => lowOf(both, { limit: 2, cursor }),
       async (page) => {
@@ -290,7 +290,7 @@ describe('Running low', () => {
         if (page === 1) await reorderLevel(exec.id, TWO, w.s.hub, other, '1');
       },
     );
-    expect(named(rows).filter((n) => !n.startsWith('india'))).toEqual(before);
+    expect(named(rows).filter((n) => !n.startsWith('sierra'))).toEqual(before);
     expect(new Set(named(rows)).size).toBe(rows.length);
     await asMigrator((m) => m`delete from reorder_rules where item_id = ${other}`);
   });
@@ -678,7 +678,7 @@ describe('what the overview counts', () => {
       (m) => m`insert into bins (id, warehouse_id, code, kind, created_by)
         values (${quarantine}, ${w.s.otherHub}, ${`Q${TAG}`}, 'quarantine', ${exec.id})`,
     );
-    const broken = await namedItem(TAG, 'india');
+    const broken = await namedItem(TAG, 'sierra');
     await stockIn(exec, ONE, quarantine, broken, '2');
     const items = async (only: string, by: Date, search?: string) =>
       everyPage((cursor) =>
@@ -687,8 +687,8 @@ describe('what the overview counts', () => {
         ),
       );
     expect(named(await items('no_movement', new Date(), TAG))).toEqual([]);
-    expect(named(await items('no_movement', later, TAG))).toContain('india 1');
-    expect(named(await items('in_quarantine', later, TAG))).toEqual(['india 1']);
+    expect(named(await items('no_movement', later, TAG))).toContain('sierra 1');
+    expect(named(await items('in_quarantine', later, TAG))).toEqual(['sierra 1']);
 
     const low = await everyPage((cursor) =>
       read(manager, (ctx) => listRunningLow(ctx, { entityId: ONE, limit: 100, cursor }, later)),

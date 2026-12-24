@@ -46,6 +46,7 @@ const item = (facts: Partial<StockItemDto>): StockItemDto => ({
   sku: 'PUMP-5',
   name: 'Pump 5 HP',
   unit: 'nos',
+  category: 'pump',
   isSerialTracked: false,
   isActive: true,
   ...facts,

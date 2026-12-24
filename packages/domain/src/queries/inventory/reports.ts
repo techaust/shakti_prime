@@ -170,7 +170,7 @@ export function lastMovement(entityId: number): SQL {
  * join over every movement of the window, so a counter's blind-count policy is weighed on that
  * one row.
  */
-export function noMovementSince(entityId: number, cutoff: string): SQL {
+export function noMovementSince(entityId: number | SQL, cutoff: string): SQL {
   return sql`not exists (select 1 from stock_movements m
                           where m.entity_id = ${entityId} and m.item_id = i.id
                             and m.moved_at >= ${cutoff}::timestamptz

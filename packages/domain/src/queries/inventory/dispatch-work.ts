@@ -22,6 +22,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { dispatchNumber, matchesBySimilarity } from '../search-text';
 import {
   ewayWarnBefore,
+  lapsingDispatchWhere,
   readsDispatches,
   ROW_COLUMNS,
   ROW_JOINS,
@@ -29,7 +30,7 @@ import {
   type RowFacts,
 } from './dispatch';
 import { dispatchHoldsOf } from './dispatch-holds';
-import { companiesOf, companyArray, idArray } from './work-scope';
+import { companiesOf, companyArray, countsBlind, idArray, liveCount } from './work-scope';
 
 /**
  * The Dispatch screen's list, tabs and search, and the bins a picker walks to (vs-stock), for a
@@ -134,7 +135,7 @@ function onTheRoadQuery(input: WorkInput, scope: SQL, asOf: Date): SQL {
            where e.dispatch_id = d.id and e.recorded_at <= ${asOf.toISOString()}::timestamptz
            order by e.recorded_at desc, e.id desc
            limit 1) b on true
-       where ${scope} and d.state = 'in_transit'),
+       where ${scope} and ${input.billEnds === true ? lapsingDispatchWhere(asOf) : sql`d.state = 'in_transit'`}),
     sorted as (
       select r.id, r.lapsing, case when r.lapsing then r.valid_until else r.departed_at end as at
         from road r)
@@ -261,14 +262,23 @@ export async function findDispatches(
  * The bins each line of a dispatch is picked from at its hub (vs-stock, the picking screen), for a
  * holder of `inventory.stock.read`: for an order's dispatch, the bins its line's active holds are
  * in with what each holds, which is what `app.dispatch_pick()` takes; for a transfer, which has no
- * holds, the hub's storage bins with free stock of the item, the fullest first.
+ * holds, the hub's storage bins with free stock of the item, the fullest first. While a live count
+ * hides the item's bins there from the reader, the line says so.
  */
 export async function readPickBins(ctx: Ctx, rawInput: unknown): Promise<PickBinsDto> {
   const input = parseQueryInput(ReadPickBinsInput, rawInput, 'inventory.dispatch.pick_bins');
   companiesOf(ctx, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   const lines = (await ctx.tx.execute(sql`
-    select l.id as "lineId", coalesce(x.bins, '[]') as bins
+    select l.id as "lineId", coalesce(x.bins, '[]') as bins,
+           ${
+             countsBlind(ctx.principal)
+               ? sql`exists (select 1 from stock_counts c
+                              where c.entity_id = d.entity_id and c.warehouse_id = d.from_warehouse_id
+                                and ${liveCount}
+                                and (c.scope_item_ids is null or l.item_id = any(c.scope_item_ids)))`
+               : sql`false`
+           } as counted
       from dispatches d
       join dispatch_lines l on l.dispatch_id = d.id
       left join lateral (

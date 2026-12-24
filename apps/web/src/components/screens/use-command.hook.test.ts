@@ -45,7 +45,7 @@ describe('useCommand on a page', () => {
       { ok: true, data: 'the next one' },
     ];
     const keys: unknown[] = [];
-    const action = vi.fn((_input: unknown, key?: unknown) => {
+    const action = vi.fn((_input: unknown, key?: unknown): Promise<ActionResult<string>> => {
       keys.push(key);
       return Promise.resolve(answers[keys.length - 1] ?? { ok: true, data: 'more' });
     });
