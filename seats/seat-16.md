@@ -1,6 +1,6 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 17:14 UTC
+updated: 24-12-2026 17:21 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 944
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-shell-panels.md
 wait_for: report: vs-shell-panels fixes
 done_when: review: vs-shell-panels people check
 note: Your points by the ways you found them, thirty new words typed by five roles, and the scores.
+
+lane: 1025
+role: review
+branch: feat/vs-people-hr
+run_file: docs/runs/phase7/vs-people-hr.md
+wait_for: none
+done_when: review: vs-people-hr done
+note: Start now. HR's own side, after you know My people best: an HR Admin at the month's end, a new HR Admin on the first day, an Executive who reads one figure. Does each number say what it counts and lead to its people; what may HR of one company see of a person who is in two; two HR Admins on one salary sheet; the scores by the ten points.
