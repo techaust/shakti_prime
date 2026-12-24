@@ -9,6 +9,7 @@
       "The backup role may read that one secret, add a copy under backups/ and write its own log group, and nothing more: it cannot read, list or delete a copy, and each copy is locked for a day in governance mode, which only an administrator may lift.",
       "The execution role of production's Amplify environment (infra/aws/app.yaml) may list the copies (never read one), so the hourly jobs check tells the owner when the newest copy is late. Create the app stack first.",
       "A copy is made every 6 hours (00:23, 06:23, 12:23 and 18:23 UTC) and kept about a day, so the newest is never older than about 7 hours.",
+      "One copy is kept for 30 days: the one the owner puts under clean-start/ before the clean start (docs/runbooks/deploy.md), the only way back from it. The backup role may not write there.",
       "ProjectRef has no default: the owner names production's Supabase project when creating the stack, and no file of the repository names it.",
       "ReadOnlyUserName stays empty until a read-only IAM user exists; with it empty, no permission is given to any user."
     ]
@@ -159,7 +160,17 @@
             {
               "Id": "remove-after-a-day",
               "Status": "Enabled",
+              "Prefix": "backups/",
               "ExpirationInDays": 1,
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 1
+              }
+            },
+            {
+              "Id": "remove-the-clean-starts-copy-after-30-days",
+              "Status": "Enabled",
+              "Prefix": "clean-start/",
+              "ExpirationInDays": 30,
               "NoncurrentVersionExpiration": {
                 "NoncurrentDays": 1
               }

@@ -118,9 +118,19 @@ describe('the production backup template', () => {
     });
     const rules = (bucket.LifecycleConfiguration as { Rules: Record<string, unknown>[] }).Rules;
     expect(rules.find((r) => r.Id === 'remove-after-a-day')).toMatchObject({
+      Prefix: 'backups/',
       ExpirationInDays: 1,
       NoncurrentVersionExpiration: { NoncurrentDays: 1 },
     });
+    // The one copy the owner keeps by hand before the clean start: the way back from it.
+    expect(rules.filter((r) => 'ExpirationInDays' in r).map((r) => r.Prefix)).toEqual([
+      'backups/',
+      'clean-start/',
+    ]);
+    expect(rules.find((r) => r.Prefix === 'clean-start/')).toMatchObject({ ExpirationInDays: 30 });
+    expect(JSON.stringify(resource('BackupRunnerRole', 'AWS::IAM::Role'))).not.toContain(
+      'clean-start',
+    );
     const policy = resource('BackupBucketPolicy', 'AWS::S3::BucketPolicy');
     expect(statements(policy.PolicyDocument)).toContainEqual(
       expect.objectContaining({ Sid: 'TlsOnly', Effect: 'Deny', Action: 's3:*' }),

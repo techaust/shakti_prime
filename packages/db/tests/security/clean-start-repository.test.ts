@@ -162,7 +162,12 @@ describe('the clean start', () => {
 
   it('is named by no workflow, action, script, seed, migration, setting or app', () => {
     const files = filesWith(names).filter((f) => !ownTest(f) && !inFolder(TOOL)(f));
-    expect(files).toEqual(DOCUMENTS);
+    expect(files).toEqual([
+      // Where its copy is kept for 30 days, and the test of that.
+      'apps/web/src/backups-template.test.ts',
+      ...DOCUMENTS,
+      'infra/aws/backups.yaml',
+    ]);
   });
 
   it('has a switch for its rehearsal that only the tests set', () => {
