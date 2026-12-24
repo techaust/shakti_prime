@@ -44,9 +44,9 @@ export const ProjectViewDto = z
     customerName: z.string().nullable(),
     village: z.string().nullable(),
     district: z.string().nullable(),
-    /** The owner, the people on it and whoever marked a step done, by id. */
     /** The site's saved point, for a link to a map; null while no point is saved. */
     mapPoint: z.object({ lat: z.number(), lng: z.number() }).strict().nullable(),
+    /** The owner, the people on it and whoever marked a step done, by id. */
     people: z.array(ProjectPersonDto),
   })
   .strict();

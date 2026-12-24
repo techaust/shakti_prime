@@ -128,7 +128,7 @@ export function GatePack({
       ) : (
         line(latest)
       )}
-      {slow ? <p role="status">{t('slow')}</p> : null}
+      {slow ? <p role="status">{t(canPrepare ? 'slow' : 'slowReader')}</p> : null}
       {canPrepare ? (
         <Button
           type="button"

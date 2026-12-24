@@ -14,7 +14,7 @@ import { parseQueryInput } from '../parse-input';
 
 /*
  * People on the project (docs/runs/phase7/vs-projects.md, point 15): the company's people a
- * project can be given to, engineers first, with how many projects each works on now and who is
+ * project can be given to, engineers first, with how many other projects each works on now and who is
  * away on the day of the project's next visit.
  */
 
@@ -24,12 +24,14 @@ type StaffContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 const ENGINEER_ROLE = 'field_engineer';
 
 /**
- * The company's people by name, engineers first, each with the active projects of the company they
- * run or are on, and whether they are away at any time from `day` 00:00 to 24:00 in India (null
+ * The company's people by name, engineers first, each with the other active projects of the
+ * company they run or are on, and whether they are away at any time from `day` 00:00 to 24:00 in India (null
  * when no day is given). Unexecuted, so its plan can be read (tests/spike/project-board-explain.ts).
  */
 export function projectStaffQuery(input: {
   entityId: number;
+  /** The project the people are chosen for, which is not one of their others. */
+  projectId: string;
   q?: string | undefined;
   day: string | null;
 }): SQL {
@@ -52,7 +54,7 @@ export function projectStaffQuery(input: {
     ),
     active as materialized (
       select p.id, p.owner_id from projects p
-       where p.entity_id = ${input.entityId} and p.state = 'active'
+       where p.entity_id = ${input.entityId} and p.state = 'active' and p.id <> ${input.projectId}::uuid
     ),
     works as (
       select o.person_id, count(*)::int as n
@@ -114,6 +116,7 @@ export async function listProjectStaff(
   const people = (await ctx.tx.execute(
     projectStaffQuery({
       entityId: input.entityId,
+      projectId: project.id,
       q: input.q,
       day: readsSchedule ? visitDay : null,
     }),

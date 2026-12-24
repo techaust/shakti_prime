@@ -197,6 +197,16 @@ async function recordAnswer(
   }
   if (answer.answeredOn === undefined && answer.sanctionedLoadKw === undefined) return;
   requirePastDay(ctx, { answeredOn: answer.answeredOn });
+  if (
+    answer.answeredOn !== undefined &&
+    row.handedInOn !== null &&
+    answer.answeredOn < row.handedInOn
+  ) {
+    throw new DomainError('validation_failed', 'an answer before the papers were handed in', {
+      reason: 'subsidy_answer_before_sent',
+      issues: [{ path: 'answeredOn', message: 'before the day handed in' }],
+    });
+  }
   const { application: app } = await lockFlow(ctx, row.entityId, row.projectId);
   requireRunning(app);
   if (

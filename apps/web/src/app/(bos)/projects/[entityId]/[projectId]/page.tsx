@@ -46,7 +46,6 @@ import { Page } from '../../../../../components/shell/page';
 import { companyNames } from '../../../../../screens/access';
 import { PROJECT_ORDER_CANCELLED_REASON } from '../../../../../screens/contract-values';
 import { customerHref } from '../../../../../screens/customers';
-import { PAPER_GIVERS } from '../../../../../screens/document-values';
 import { formatCount, formatDate } from '../../../../../screens/format';
 import { openProject, projectTitle, type ProjectParams } from '../../../../../screens/open-project';
 import { orderHref } from '../../../../../screens/orders';
@@ -55,6 +54,8 @@ import {
   projectMove,
   type ProjectMove,
   type ProjectRights,
+  tabWaits,
+  type TabWait,
 } from '../../../../../screens/project-page';
 import {
   PROJECT_STATE_TONE,
@@ -207,27 +208,30 @@ export default async function ProjectPage({
         flow={flow}
         surveyedAt={valueOf(survey)?.survey?.submittedAt ?? null}
       />
-      {/* On a phone the visit and the customer come before the tabs and the people after them. */}
-      <div className="grid grid-cols-1 gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[auto_1fr]">
-        <aside aria-label={t('beside.label')} className="min-w-0 lg:col-start-2">
-          <ProjectBeside
-            view={view}
-            visits={shown.visits}
-            contact={valueOf(contact) ?? null}
-            customer={
-              rights.readsCustomers ? customerHref(project.accountId, ids.entityId) : undefined
-            }
-            schedules={rights.schedules}
-          />
-        </aside>
-        <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:[grid-row:1/span_2]">
-          <ProjectTabs tabs={tabs} tab={tab} {...shown} />
-          <Suspense key={tab} fallback={<ListSkeleton label={t('page.loading')} rows={4} />}>
-            <TabBody tab={tab} {...shown} survey={survey} subsidyFailed={subsidy} />
-          </Suspense>
-        </div>
-        <div className="min-w-0 lg:col-start-2">
-          <ProjectPeople view={view} change={people} />
+      {/* Where there is no room beside, as on a phone or with large text, the visit and the customer
+          come before the tabs and the people after them: the columns follow the page's own width. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-x-10 gap-y-6 @3xl:grid-cols-[minmax(0,1fr)_17rem] @3xl:grid-rows-[auto_1fr]">
+          <aside aria-label={t('beside.label')} className="min-w-0 @3xl:col-start-2">
+            <ProjectBeside
+              view={view}
+              visits={shown.visits}
+              contact={valueOf(contact) ?? null}
+              customer={
+                rights.readsCustomers ? customerHref(project.accountId, ids.entityId) : undefined
+              }
+              schedules={rights.schedules}
+            />
+          </aside>
+          <div className="flex min-w-0 flex-col gap-6 @3xl:col-start-1 @3xl:[grid-row:1/span_2]">
+            <ProjectTabs tabs={tabs} tab={tab} {...shown} />
+            <Suspense key={tab} fallback={<ListSkeleton label={t('page.loading')} rows={4} />}>
+              <TabBody tab={tab} {...shown} survey={survey} subsidyFailed={subsidy} />
+            </Suspense>
+          </div>
+          <div className="min-w-0 @3xl:col-start-2">
+            <ProjectPeople view={view} change={people} />
+          </div>
         </div>
       </div>
     </Page>
@@ -331,23 +335,11 @@ async function ProjectTabs({
   rights,
 }: Shown & { tabs: readonly ProjectTab[]; tab: ProjectTab }) {
   const t = await getTranslations('projects.tabs');
-  // Marked for whoever can do something there; for everybody else it is a plain count.
-  const mine: Partial<Record<ProjectTab, boolean>> = {
-    papers:
-      papers !== undefined &&
-      (papers.mayFile ||
-        (rights.writes &&
-          papers.neededNow.some((need) => PAPER_GIVERS[need.requirementKey] === 'customer'))),
-    checks: row?.waiting.action !== null,
-  };
-  const waits: Partial<Record<ProjectTab, number>> = {
-    papers: papers === undefined ? 0 : papers.neededNow.length + papers.toFile,
-    checks: row?.waiting.kind === 'check_to_sign' || row?.waiting.kind === 'check_returned' ? 1 : 0,
-  };
+  const waits: Partial<Record<ProjectTab, TabWait>> = tabWaits(papers, row, rights);
   return (
     <PageTabs label={t('label')}>
       {tabs.map((key) => {
-        const count = waits[key] ?? 0;
+        const { count, mine } = waits[key] ?? { count: 0, mine: false };
         return (
           <PageTab
             key={key}
@@ -356,7 +348,7 @@ async function ProjectTabs({
               ? {}
               : {
                   count: formatCount(count),
-                  ...(mine[key] === true
+                  ...(mine
                     ? { urgentText: t(key === 'checks' ? 'checksWait' : 'papersWait', { count }) }
                     : {}),
                 })}

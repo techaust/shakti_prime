@@ -965,7 +965,7 @@ describe('the people a project can be given to', () => {
   const staff = (who: Principal, p: Made, input: Record<string, unknown> = {}, entityId = E) =>
     asPrincipal(who, (ctx) => listProjectStaff(ctx, { entityId, projectId: p.id, ...input }));
 
-  it('engineers first, then by name, each with the active projects they run or are on', async () => {
+  it('engineers first, then by name, each with the other active projects they run or are on', async () => {
     const read = await staff(manager, ours.late, { q: 'board ' });
     const roles = read.people.map((x) => x.roleKey === 'field_engineer');
     expect(roles).toEqual([...roles].sort((a, b) => Number(b) - Number(a)));
@@ -973,7 +973,7 @@ describe('the people a project can be given to', () => {
       const [row] = await asMigrator(
         (m) => m<{ n: number }[]>`
           select count(*)::int as n from projects p
-           where p.entity_id = ${E} and p.state = 'active'
+           where p.entity_id = ${E} and p.state = 'active' and p.id <> ${ours.late.id}
              and (p.owner_id = ${id} or exists (select 1 from project_assignments a
                                                   where a.project_id = p.id and a.person_id = ${id}))`,
       );
@@ -982,6 +982,11 @@ describe('the people a project can be given to', () => {
     for (const who of [engineer, manager, converter, strangerEngineer]) {
       expect(read.people.find((x) => x.id === who.id)?.projects).toBe(await count(who.id));
     }
+    // The engineer is on this one, which is not one of their others.
+    const elsewhere = await staff(manager, ours.fill, { q: 'board ' });
+    const other = await staff(manager, ours.booked, { q: 'board ' });
+    const of = (from: typeof read) => from.people.find((x) => x.id === engineer.id)?.projects ?? 0;
+    expect(of(other)).toBe(of(elsewhere) + 1);
     expect(read.people.some((x) => x.id === otherManager.id)).toBe(false);
     expect(read.visitDay).toBeNull();
     expect(read.people.every((x) => x.away === null)).toBe(true);

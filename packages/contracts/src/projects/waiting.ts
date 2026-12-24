@@ -393,7 +393,7 @@ export const ProjectStaffDto = z
           id: IdSchema,
           name: z.string(),
           roleKey: z.string(),
-          /** The company's active projects they run or are on. */
+          /** The company's other active projects they run or are on. */
           projects: z.number().int().min(0),
           /** Away on the day of the next visit; null when the reader may not read the schedule. */
           away: z.boolean().nullable(),

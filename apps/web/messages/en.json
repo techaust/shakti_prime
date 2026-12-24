@@ -187,6 +187,7 @@
     "dcr_serials_unvalidated": "Some panel serial numbers are not checked yet. Check every serial before the material goes out.",
     "arrival_photo_missing": "Add a photo of the material at the site to confirm it arrived.",
     "milestone_out_of_order": "Finish the earlier steps of this project first.",
+    "milestone_already_done": "Somebody has already marked this step done. Load the page again to see where the project stands now.",
     "documents_missing": "Some required documents are missing. Collect them, then try again.",
     "milestones_open": "Some project steps are not finished yet. Finish them before closing the project.",
     "load_enhancement_not_needed": "The survey shows the current load is enough, so no load increase is needed.",
@@ -780,6 +781,8 @@
     "sanctioned_load_locked": "The sanctioned load was fixed when feasibility was approved, so it can no longer change.",
     "sanctioned_load_under_review": "The feasibility approval is waiting for its decision, so the sanctioned load can't change now. Record the return first if it must change.",
     "subsidy_date_in_future": "This date can't be later than today.",
+    "subsidy_date_too_early": "This date can't be before 13-02-2024, the day the PM Surya Ghar scheme began. Check the year.",
+    "subsidy_answer_before_sent": "The answer can't be dated before the day the papers were handed in. Check the day.",
     "subsidy_load_decided": "Whether the load must be increased is decided during the survey. It can no longer change.",
     "subsidy_modules_missing": "This order has no solar panels, so the material can't be marked as delivered. Check the order.",
     "subsidy_modules_not_dcr": "Some solar panels on this order are not made-in-India (DCR) panels, so the subsidy material can't be marked as delivered. Check the order's panels.",
@@ -11244,6 +11247,7 @@
         "preparing": "The kit is being prepared. This takes a minute.",
         "preparingAgain": "A new kit is being prepared. You can open the earlier one until it is ready.",
         "slow": "The kit is taking longer than usual. Prepare it again, or come back later.",
+        "slowReader": "The kit is taking longer than usual. Come back later.",
         "open": "Open the kit",
         "prepareAgain": "Prepare the kit again",
         "asked": "The kit is being prepared again. The customer is not sent it again."
@@ -11275,6 +11279,8 @@
         "years": "{count, plural, one {# year} other {# years}}"
       },
       "signedTitle": "Signed by the customer",
+      "notSigned": "The customer has not signed for this handover.",
+      "signatureUnread": "The customer's signature could not be read just now. Load the page again.",
       "notYetTitle": "Not handed over yet"
     },
     "cmc": {
@@ -11822,7 +11828,7 @@
       "notFiled": "Not filed yet",
       "openPapers": "Open the papers",
       "part": {
-        "papers": "The papers are complete",
+        "papers": "The papers this approval needs",
         "pack": "Look at the pack",
         "day": "Hand it in, then record the day",
         "dayPortal": "Enter it on the portal, then record the day"
@@ -15262,6 +15268,7 @@
     "requested": "{reason, select, submitted {Prepared when sent} resubmitted {Prepared when sent again} other {Prepared by hand}} by {name}, <time>{date}</time>",
     "preparing": "Being prepared",
     "slow": "This pack is taking longer than usual. Prepare it again, or check back later.",
+    "slowReader": "This pack is taking longer than usual. Check back later.",
     "prepared": "The pack is being prepared.",
     "preparePack": "Prepare the pack",
     "openPack": "Open the pack",

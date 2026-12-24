@@ -342,7 +342,7 @@ async function main(): Promise<void> {
   await explain('Finished, its count', executive, () => finishedCountQuery(four));
   await explain('the people of the filter', executive, () => boardPeopleQuery(four));
   await explain('People on the project', manager, () =>
-    projectStaffQuery({ entityId: 1, day: '2026-12-24' }),
+    projectStaffQuery({ entityId: 1, projectId: sample.id, day: '2026-12-24' }),
   );
   await explain('a project’s filed papers', manager, (ctx) =>
     filedPapersQuery(ctx, {

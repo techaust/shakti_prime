@@ -577,6 +577,10 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
     expect(
       await failure(manager, completeMilestone, { ...ref(), milestoneKey: 'no_such_step' }),
     ).toMatchObject({ code: 'not_found', reason: 'milestone_missing' });
+    // The second of two people who press at once is told that it is done, not to do another first.
+    expect(
+      await failure(manager, completeMilestone, { ...ref(), milestoneKey: first }),
+    ).toMatchObject({ code: 'conflict', reason: 'milestone_already_done' });
     const otherCompany = principalFor('project_manager', [OTHER], { id: manager.id });
     expect(
       await failure(otherCompany, completeMilestone, { ...ref(), milestoneKey: second }),

@@ -61,15 +61,16 @@ export function ProjectLine({
   if (steps.length === 0) return null;
   const at = steps.findIndex((step) => step.state === 'now');
   const next = steps[at + 1];
+  const done = steps.filter((step) => step.state === 'done').length;
   return (
     <StepLine
       label={t('label')}
       steps={steps}
       progressText={
         at < 0
-          ? t(steps.some((step) => step.state === 'done') ? 'allDone' : 'notStarted', {
-              total: steps.length,
-            })
+          ? done > 0
+            ? t('allDone', { total: done })
+            : t('notStarted', { total: steps.length })
           : t('progress', { number: at + 1, total: steps.length, step: steps[at]?.name ?? '' })
       }
       nextText={at >= 0 && next !== undefined ? t('following', { step: next.name }) : undefined}

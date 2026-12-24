@@ -49,6 +49,7 @@ export function HandoverTab({
   manages,
 }: {
   initial: ProjectHandoverDto;
+  /** The customer's signature; undefined when it could not be read. */
   signature: HandoverSignatureViewDto | undefined;
   /** The customer and village, as the page names the project. */
   name: string;
@@ -104,10 +105,17 @@ export function HandoverTab({
     };
   }, [waiting, slow, view.entityId, view.projectId]);
 
+  // Not signed is said once the project is handed over; a signature that could not be read, always.
   const signed =
-    signature === undefined || signature.signature === null ? null : (
+    signature?.signature === null && handover === null ? null : (
       <Section title={t('signedTitle')}>
-        <HandoverSignature view={signature} />
+        {signature === undefined ? (
+          <p>{t('signatureUnread')}</p>
+        ) : signature.signature === null ? (
+          <p className="text-text-muted">{t('notSigned')}</p>
+        ) : (
+          <HandoverSignature view={signature} />
+        )}
       </Section>
     );
 
@@ -155,7 +163,7 @@ export function HandoverTab({
             {!waiting
               ? t('kit.ready')
               : slow
-                ? t('kit.slow')
+                ? t(manages ? 'kit.slow' : 'kit.slowReader')
                 : t(kitFileId === null ? 'kit.preparing' : 'kit.preparingAgain')}
           </p>
           {manages ? (

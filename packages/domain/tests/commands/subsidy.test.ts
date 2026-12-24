@@ -749,6 +749,12 @@ describe('the day the papers went in, and the answer in one change', () => {
     expect(
       await failure(manager, submitSubsidyGate, { ...registration, handedInOn: '23-12-2026' }),
     ).toMatchObject({ code: 'validation_failed' });
+    // Nor before the scheme began, a year mistyped.
+    for (const handedInOn of ['0001-01-01', '2024-02-12']) {
+      expect(
+        await failure(manager, submitSubsidyGate, { ...registration, handedInOn }),
+      ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_too_early' });
+    }
     expect((await gateNow('portal_registration')).gate.state).toBe('pending');
 
     await run(manager, submitSubsidyGate, { ...registration, handedInOn: today() });
@@ -787,6 +793,13 @@ describe('the day the papers went in, and the answer in one change', () => {
         code: 'validation_failed',
       });
     }
+    // An answer never comes before the papers were handed in, on 01-04-2026.
+    expect(
+      await failure(gm, approveSubsidyGate, { ...registration, answeredOn: '2026-03-31' }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_answer_before_sent' });
+    expect(
+      await failure(gm, approveSubsidyGate, { ...registration, answeredOn: '0001-01-01' }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_too_early' });
     // A refused second half leaves the first undone.
     expect((await gateNow('portal_registration')).gate.state).toBe('submitted');
     expect((await flowOf(manager, projectId)).registeredOn).toBeNull();

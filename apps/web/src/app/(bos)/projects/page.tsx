@@ -198,6 +198,10 @@ function View(props: Shown & { canRenew: boolean }) {
   }
 }
 
+/** What a list is read by: another search is another list, and starts at its first line. */
+const listKey = (input: unknown, companies: Shown['companies']) =>
+  JSON.stringify([input, Object.keys(companies ?? {})]);
+
 /** Whether the address narrows the list, so that an empty one is a search that found nothing. */
 const narrowed = ({ address: { filters, step } }: Shown) =>
   Object.keys(filters).length + Object.keys(step).length > 0;
@@ -224,6 +228,7 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
   const { rows, nextCursor, held, heldCursor } = read.data;
   const t = await getTranslations('projects');
   const list = { read: shown.boardInput, companies: shown.companies };
+  const key = listKey(shown.boardInput, shown.companies);
   if (rows.length === 0 && held.length === 0) {
     if (narrowed({ view, ...shown })) return <NothingFound view={view} />;
     return view === 'attention' ? (
@@ -250,11 +255,11 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
       {rows.length === 0 ? (
         <p className="text-text-muted">{t('empties.goingTitle')}</p>
       ) : (
-        <BoardList view={view} first={rows} cursor={nextCursor} {...list} />
+        <BoardList key={key} view={view} first={rows} cursor={nextCursor} {...list} />
       )}
       {held.length === 0 ? null : (
         <Section title={t('onHold.title')} note={read.data.counts.held}>
-          <HeldList first={held} cursor={heldCursor} {...list} />
+          <HeldList key={key} first={held} cursor={heldCursor} {...list} />
         </Section>
       )}
     </div>
@@ -280,6 +285,7 @@ async function FinishedView(shown: Shown) {
   }
   return (
     <FinishedList
+      key={listKey(input, shown.companies)}
       first={read.data.items}
       cursor={read.data.nextCursor}
       read={input}
@@ -307,6 +313,7 @@ async function ContractsView({ address, companies, canRenew }: Shown & { canRene
   }
   return (
     <ContractsList
+      key={listKey(input, companies)}
       first={read.data.items}
       cursor={read.data.nextCursor}
       read={input}
