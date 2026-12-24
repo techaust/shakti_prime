@@ -12,23 +12,28 @@ import { FormDialog } from '../companies/form-dialog';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useFarStart } from './use-far-start';
 
-const FIELDS = ['hsn', 'itemId', 'ratePct', 'effectiveFrom', 'effectiveTo', 'sourceRef'] as const;
+const FIELDS = ['hsn', 'itemId', 'ratePct', 'effectiveFrom', 'lastDay', 'sourceRef'] as const;
 
-type Problem = 'hsn' | 'item' | 'rate' | 'from' | 'to';
+type Problem = 'hsn' | 'item' | 'rate' | 'from' | 'to' | 'order';
 
 /** Adds a GST rate for an HSN code or one item, from a date (`tax.rate.set`). */
 export function RateDialog({
+  today,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
+  /** The day in India, as `YYYY-MM-DD`. */
+  today: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const t = useTranslations('taxSettings.rateDialog');
   const { run, pending, failure } = useCommand(setTaxRate);
+  const { ask, question } = useFarStart(today, run);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [target, setTarget] = useState<'hsn' | 'item'>('hsn');
   const [item, setItem] = useState<ItemDto | undefined>();
@@ -40,22 +45,23 @@ export function RateDialog({
     const hsn = formText(data, 'hsn').trim();
     const ratePct = percentFromTyped(formText(data, 'ratePct'));
     const effectiveFrom = formText(data, 'effectiveFrom');
-    const effectiveTo = formText(data, 'effectiveTo');
+    const lastDay = formText(data, 'lastDay');
     const sourceRef = formText(data, 'sourceRef').trim();
     const found = new Set<Problem>();
     if (target === 'hsn' && !/^(\d{4}|\d{6}|\d{8})$/.test(hsn)) found.add('hsn');
     if (target === 'item' && item === undefined) found.add('item');
     if (ratePct === undefined) found.add('rate');
     if (effectiveFrom === '') found.add('from');
-    if (toText.trim() !== '' && effectiveTo === '') found.add('to');
+    if (toText.trim() !== '' && lastDay === '') found.add('to');
+    if (effectiveFrom !== '' && lastDay !== '' && lastDay < effectiveFrom) found.add('order');
     setProblems(found);
     if (found.size > 0 || ratePct === undefined) return;
-    run(
+    ask(
       {
         ...(target === 'hsn' ? { hsn } : { itemId: item?.id }),
         ratePct,
         effectiveFrom,
-        ...(effectiveTo === '' ? {} : { effectiveTo }),
+        ...(lastDay === '' ? {} : { lastDay }),
         ...(sourceRef === '' ? {} : { sourceRef }),
       },
       () => {
@@ -75,6 +81,7 @@ export function RateDialog({
       returnFocusTo={returnFocusTo}
       onSubmit={submit}
       onClose={onClose}
+      asks={question}
       changed={item !== undefined}
     >
       <RadioField
@@ -151,10 +158,16 @@ export function RateDialog({
           id="rate-to"
           label={t('to')}
           helper={t('toHelper')}
-          error={problems.has('to') ? t('dateWrong') : fieldError('effectiveTo')}
+          error={
+            problems.has('to')
+              ? t('dateWrong')
+              : problems.has('order')
+                ? t('lastDayTooSoon')
+                : fieldError('lastDay')
+          }
         >
           <DateInput
-            name="effectiveTo"
+            name="lastDay"
             onValueChange={(_iso, text) => {
               setToText(text);
             }}

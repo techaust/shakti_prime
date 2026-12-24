@@ -11,6 +11,7 @@ import { FormDialog } from '../companies/form-dialog';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useFarStart } from './use-far-start';
 
 const FIELDS = [
   'segment',
@@ -19,19 +20,22 @@ const FIELDS = [
   'goodsRatePct',
   'servicesRatePct',
   'effectiveFrom',
-  'effectiveTo',
+  'lastDay',
 ] as const;
 
 const PERCENTS = ['goodsSharePct', 'servicesSharePct', 'goodsRatePct', 'servicesRatePct'] as const;
 type PercentField = (typeof PERCENTS)[number];
-type Problem = PercentField | 'shares' | 'from' | 'to';
+type Problem = PercentField | 'shares' | 'from' | 'to' | 'order';
 
 /** Adds the goods and services split of a composite supply for a business line (`tax.composite.set`). */
 export function RuleDialog({
+  today,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
+  /** The day in India, as `YYYY-MM-DD`. */
+  today: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: () => void;
@@ -39,6 +43,7 @@ export function RuleDialog({
   const t = useTranslations('taxSettings.ruleDialog');
   const activity = useTranslations('activity');
   const { run, pending, failure } = useCommand(setCompositeRule);
+  const { ask, question } = useFarStart(today, run);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [problems, setProblems] = useState<ReadonlySet<Problem>>(new Set());
   const [toText, setToText] = useState('');
@@ -68,9 +73,10 @@ export function RuleDialog({
       found.add('shares');
     }
     const effectiveFrom = formText(data, 'effectiveFrom');
-    const effectiveTo = formText(data, 'effectiveTo');
+    const lastDay = formText(data, 'lastDay');
     if (effectiveFrom === '') found.add('from');
-    if (toText.trim() !== '' && effectiveTo === '') found.add('to');
+    if (toText.trim() !== '' && lastDay === '') found.add('to');
+    if (effectiveFrom !== '' && lastDay !== '' && lastDay < effectiveFrom) found.add('order');
     setProblems(found);
     if (
       found.size > 0 ||
@@ -81,7 +87,7 @@ export function RuleDialog({
     ) {
       return;
     }
-    run(
+    ask(
       {
         segment: formText(data, 'segment') as Segment,
         goodsSharePct,
@@ -89,7 +95,7 @@ export function RuleDialog({
         goodsRatePct,
         servicesRatePct,
         effectiveFrom,
-        ...(effectiveTo === '' ? {} : { effectiveTo }),
+        ...(lastDay === '' ? {} : { lastDay }),
       },
       () => {
         toast.success(t('done'));
@@ -114,6 +120,7 @@ export function RuleDialog({
       returnFocusTo={returnFocusTo}
       onSubmit={submit}
       onClose={onClose}
+      asks={question}
     >
       <Field id="rule-segment" label={t('segment')} error={fieldError('segment')}>
         <Select name="segment" defaultValue={SEGMENTS[0]}>
@@ -155,10 +162,16 @@ export function RuleDialog({
           id="rule-to"
           label={t('to')}
           helper={t('toHelper')}
-          error={problems.has('to') ? t('dateWrong') : fieldError('effectiveTo')}
+          error={
+            problems.has('to')
+              ? t('dateWrong')
+              : problems.has('order')
+                ? t('lastDayTooSoon')
+                : fieldError('lastDay')
+          }
         >
           <DateInput
-            name="effectiveTo"
+            name="lastDay"
             onValueChange={(_iso, text) => {
               setToText(text);
             }}

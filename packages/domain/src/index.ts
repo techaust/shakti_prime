@@ -800,6 +800,7 @@ export {
   computeLine,
   compositeSplit,
   effectiveOn,
+  endAfterLastDay,
   placeOfSupply,
   resolveCompositeRule,
   resolveRate,

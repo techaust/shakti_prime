@@ -1218,19 +1218,19 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
     };
     const rule = ok(
       await setCompositeRule(
-        { ...split, effectiveFrom: farDay(10), effectiveTo: farDay(20) },
+        { ...split, effectiveFrom: farDay(10), lastDay: farDay(19) },
         newId(),
       ),
     );
     created.rules.push(rule.id);
-    expect(rule).toMatchObject({ goodsSharePct: '70.00', effectiveTo: farDay(20) });
+    expect(rule).toMatchObject({ goodsSharePct: '70.00', lastDay: farDay(19) });
     await expect(
       setCompositeRule({ ...split, servicesSharePct: '20.00', effectiveFrom: farDay(30) }),
     ).resolves.toMatchObject({ ok: false, error: 'validation_failed' });
 
     request.principal = await createTestPrincipal('general_manager', [1]);
     await expect(
-      setCompositeRule({ ...split, effectiveFrom: farDay(40), effectiveTo: farDay(50) }),
+      setCompositeRule({ ...split, effectiveFrom: farDay(40), lastDay: farDay(49) }),
     ).resolves.toEqual({ ok: false, error: 'forbidden' });
   });
 

@@ -33,6 +33,7 @@ export function FormDialog({
   onClose,
   changed = false,
   canSubmit = true,
+  asks,
   children,
 }: {
   title: ReactNode;
@@ -48,6 +49,8 @@ export function FormDialog({
   changed?: boolean;
   /** Not while what the form needs is still being read. */
   canSubmit?: boolean;
+  /** A question about what was typed, over the form: outside it, since it is a form of its own. */
+  asks?: ReactNode;
   children: ReactNode;
 }) {
   const common = useTranslations('common');
@@ -90,6 +93,7 @@ export function FormDialog({
             </Button>
           </DialogFooter>
         </form>
+        {asks}
         {guard.question}
       </DialogContent>
     </Dialog>

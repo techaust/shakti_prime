@@ -192,7 +192,9 @@ const ACTIONS = {
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
+  'tax.rate.take_back': 'taxRateTakenBack',
   'tax.composite.set': 'compositeRuleSet',
+  'tax.composite.take_back': 'compositeRuleTakenBack',
   'imports.job.create': 'importCreate',
   'imports.job.map': 'importMap',
   'imports.job.preview': 'importPreview',
@@ -1127,6 +1129,8 @@ const FIELD_KINDS = [
   ['servicesRatePct', 'percent'],
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
+  ['lastDay', 'date'],
+  ['takenBackReason', 'text'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
