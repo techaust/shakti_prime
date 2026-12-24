@@ -956,6 +956,50 @@ describe('the referral commission (CRM-09)', () => {
     expect(await accrualOf(none.id)).toBeUndefined();
   });
 
+  it('counts the last day a person typed, to midnight in India, and no day after it', async () => {
+    // Typed and read as the page has it, for a partner whose earlier rule counted to yesterday.
+    const rule = await run<CommissionRuleDto>(exec, setCommissionRule, {
+      partnerId: ids.partnerEnded,
+      basis: 'percent',
+      amount: '2.35',
+      effectiveFrom: today(),
+      lastDay: today(),
+    });
+    expect(rule.lastDay).toBe(today());
+    const order = await acceptedOrder(ids.partnerEnded);
+    try {
+      await run(lc, confirmSalesOrder, { entityId: E, orderId: order.id });
+      // 2.35% of 60,855.00 = 1,430.0925.
+      expect(await accrualOf(order.id)).toMatchObject({
+        commission_rule_id: rule.id,
+        amount: '1430.09',
+      });
+      /** The rule for the same order, had it been confirmed at this time of a day in India. */
+      const ruleAt = async (day: string, time: string) => {
+        await asMigrator(
+          (m) => m`update sales_orders
+                      set confirmed_at = ${`${day} ${time}`}::timestamp at time zone 'Asia/Kolkata'
+                    where id = ${order.id}`,
+        );
+        const rows = (await asPrincipal(lc, ({ tx }) =>
+          tx.execute(sqlTag`select rule_id from app.order_commission_rule(${order.id}::uuid)`),
+        )) as unknown as { rule_id: string }[];
+        return rows[0]?.rule_id;
+      };
+      expect(await ruleAt(today(), '00:00:00')).toBe(rule.id);
+      expect(await ruleAt(today(), '23:59:59.999')).toBe(rule.id);
+      expect(await ruleAt(tomorrow(), '00:00:00')).toBeUndefined();
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await withoutTriggers(tx);
+          await tx`delete from commission_accruals where sales_order_id = ${order.id}`;
+          await tx`delete from commission_rules where id = ${rule.id}`;
+        }),
+      );
+    }
+  });
+
   /** The database's message for a refused statement (drizzle wraps it as the cause). */
   async function refusal(promise: Promise<unknown>): Promise<string> {
     try {
@@ -1073,50 +1117,6 @@ describe('the referral commission (CRM-09)', () => {
     } finally {
       await asMigrator(
         (m) => m`update commission_rules set archived_at = null where id = ${ids.rulePercent}`,
-      );
-    }
-  });
-
-  it('counts the last day a person typed, to midnight in India, and no day after it', async () => {
-    // Typed and read as the page has it, for a partner whose earlier rule counted to yesterday.
-    const rule = await run<CommissionRuleDto>(exec, setCommissionRule, {
-      partnerId: ids.partnerEnded,
-      basis: 'percent',
-      amount: '2.35',
-      effectiveFrom: today(),
-      lastDay: today(),
-    });
-    expect(rule.lastDay).toBe(today());
-    const order = await acceptedOrder(ids.partnerEnded);
-    try {
-      await run(lc, confirmSalesOrder, { entityId: E, orderId: order.id });
-      // 2.35% of 60,855.00 = 1,430.0925.
-      expect(await accrualOf(order.id)).toMatchObject({
-        commission_rule_id: rule.id,
-        amount: '1430.09',
-      });
-      /** The rule for the same order, had it been confirmed at this time of a day in India. */
-      const ruleAt = async (day: string, time: string) => {
-        await asMigrator(
-          (m) => m`update sales_orders
-                      set confirmed_at = ${`${day} ${time}`}::timestamp at time zone 'Asia/Kolkata'
-                    where id = ${order.id}`,
-        );
-        const rows = (await asPrincipal(lc, ({ tx }) =>
-          tx.execute(sqlTag`select rule_id from app.order_commission_rule(${order.id}::uuid)`),
-        )) as unknown as { rule_id: string }[];
-        return rows[0]?.rule_id;
-      };
-      expect(await ruleAt(today(), '00:00:00')).toBe(rule.id);
-      expect(await ruleAt(today(), '23:59:59.999')).toBe(rule.id);
-      expect(await ruleAt(tomorrow(), '00:00:00')).toBeUndefined();
-    } finally {
-      await asMigrator((m) =>
-        m.begin(async (tx) => {
-          await withoutTriggers(tx);
-          await tx`delete from commission_accruals where sales_order_id = ${order.id}`;
-          await tx`delete from commission_rules where id = ${rule.id}`;
-        }),
       );
     }
   });
