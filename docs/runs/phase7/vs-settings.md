@@ -783,3 +783,7 @@ The two forms that can overwrite a newer change (a person's roles, a company's b
 ### Check of the fixes (seat 4, lane 1052)
 
 Under way since 24-12-2026, 19:52 UTC, on the code of `d8e46fb0e` (built once at `a223e679b`, whose only differences are in this file). Everything below is added to as it is found; the verdict comes last.
+
+### Check of the fixes, taken over (seat 7, lane 1067)
+
+Under way since 24-12-2026, 22:50 UTC, on the code of `64038e321` (the branch at `a9edfd9e9`; what follows it is in this file alone). Seat 4 had written nothing to take over, so every point is tried anew. Tried so far, on the local Postgres, migrated and seeded for this check: **H1, D1, D2, D3 and H2 are settled.** The verdict comes last.
