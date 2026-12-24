@@ -51,7 +51,7 @@
 }
 
 /* The figure at the right. An amount broken between its digits reads as another one, so where it has
-   no room it gets smaller instead. */
+   no room it gets smaller instead, as those in the line do. */
 @utility phone-end {
   @apply ml-auto max-w-full min-w-0 text-right;
   & > dd {
@@ -66,7 +66,8 @@
 /* The line under the name, last for the eye; the figure's name is at its right, under the figure,
    and the values flow beside it. */
 @utility phone-line {
-  @apply text-body-dense order-last flow-root basis-full font-normal;
+  @apply text-body-dense order-last flow-root min-w-0 basis-full font-normal;
+  font-size: min(var(--font-body-dense-size), 12cqi);
   & > span {
     @apply text-text-muted float-right ml-3;
   }
