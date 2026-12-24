@@ -84,8 +84,8 @@ describe('SizingResult', () => {
     expect(html).toContain('18,000 litres an hour');
     expect(html).toContain('It should give from 16,200 litres an hour to 27,000 litres an hour');
     expect(html).toContain(en.sizing.result.ratedHp);
-    expect(html).toMatch(
-      /<time dateTime="2026-09-30T04:30:00\.000Z" class="whitespace-nowrap">30-09-2026 10:00<\/time>/,
+    expect(html).toContain(
+      '<time dateTime="2026-09-30T04:30:00.000Z"><span class="whitespace-nowrap">30-09-2026</span> 10:00</time>',
     );
     // 2.55 m/s in the 50 mm pipe: advice in plain words, while the result stays within limits.
     expect(html).toContain(en.sizing.result.advice);
