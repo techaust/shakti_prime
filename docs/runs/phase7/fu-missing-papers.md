@@ -176,4 +176,8 @@ Approved: the definer and its proof stand; go straight on. Point 3 whole, with t
 - On a developer's machine Integration Health's "Last run" shows the nudge's last pass, which found nothing. Hosted it is unchanged.
 - `channels.spec.ts` runs once in each project, by the lead, not five times: this slice changes nothing in it.
 
+### 24-12-2026, the lead: one more test fault, for this slice
+
+Six files of `packages/domain/tests/commands` write rows out with their random ids and refuse a bare run of digits, which an id can hold: `warranty.test.ts:572` (seen to fail: the id ended in 12000) and `dispatch.test.ts:1388` (seen: 01a2a500), and by reading `purchase-orders.test.ts`, `project-qc-costs.test.ts`, `inventory-report-export.test.ts`, `dcr-loan-gates.test.ts`. Take the ids out before the look, as `packages/db/tests/security/handover-cmc.test.ts` does; one helper for all, beside that one or in its place. Each still fails when the amount itself is in the text.
+
 ## Review
