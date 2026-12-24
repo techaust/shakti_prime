@@ -13,6 +13,7 @@ import {
   asPrincipalOn,
   closeDb,
   createTestPrincipal,
+  createTestVoicePrincipal,
   principalFor,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -372,15 +373,26 @@ describe('who reads the returns', () => {
   });
 
   it('no agent, whatever stock it reads', async () => {
-    const agent = principalFor('agent:procurement', [ONE], {
-      id: AGENT_PRINCIPAL_IDS['agent:procurement'],
-    });
-    for (const call of [
-      () => list(agent, { view: 'to_do' }),
-      () => leftovers(agent),
-      () => sources(agent, { kind: 'customer' }),
+    const permissions = principalFor('executive', [ONE]).permissions;
+    for (const who of [
+      {
+        ...principalFor('agent:chief', [ONE], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
+        permissions,
+      },
+      await createTestVoicePrincipal('executive', [ONE]),
     ]) {
-      await expect(call()).rejects.toMatchObject({ code: 'forbidden' });
+      for (const call of [
+        () => list(who, { view: 'to_do' }),
+        () => leftovers(who),
+        () => sources(who, { kind: 'customer' }),
+        () => asPrincipal(who, (ctx) => readReturnTabs(ctx, {})),
+        () =>
+          asPrincipal(who, (ctx) =>
+            readReturnWaiters(ctx, { entityId: ONE, returnId: id('toDecide') }),
+          ),
+      ]) {
+        await expect(call()).rejects.toMatchObject({ code: 'forbidden' });
+      }
     }
   });
 
@@ -520,7 +532,7 @@ describe('what a return is started from', () => {
       kind: 'transfer',
       hubId: worldOf(ONE).s.hub,
       toHubId: worldOf(ONE).s.otherHub,
-      lines: [{ itemId: moved, qty: '1' }],
+      lines: [{ itemId: moved, qty: '1.000' }],
     });
     const [no] = await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -608,8 +620,6 @@ describe('an order that waits for a returned item', () => {
     asPrincipal(both, (ctx) => readReturnWaiters(ctx, { entityId: ONE, returnId }));
 
   it('is told on the lines still to decide, without the return’s own order, and holds nothing', async () => {
-    // The return's own order waits for its goods again, and that is no tip.
-    expect(await waiters(id('toDecide'))).toEqual({ returnId: id('toDecide'), items: [] });
     const w = worldOf(ONE);
     const waiting = await freshItem(w);
     const { dispatchId } = await delivered(ONE, [waiting], '2');
@@ -618,11 +628,13 @@ describe('an order that waits for a returned item', () => {
     await confirmedOrder(w, [{ itemId: waiting, qty: '1.5', total: '100.00' }]);
     const told = { returnId, items: [{ itemId: waiting, orders: 2, qty: '4.500' }] };
     expect(await waiters(returnId)).toEqual(told);
+    // Received, its own order waits for the goods again, and that is no tip.
     await run(w.manager, receiveReturn, { entityId: ONE, returnId });
     const before = await asMigrator(
       (m) =>
         m`select id, qty_backordered from reservation_needs where item_id = ${waiting} order by id`,
     );
+    expect(before).toHaveLength(3);
     expect(await waiters(returnId)).toEqual(told);
     const after = await asMigrator(
       (m) =>
@@ -646,7 +658,10 @@ describe('an order that waits for a returned item', () => {
     const w = worldOf(ONE);
     await confirmedOrder(w, [{ itemId: items.pump ?? '', qty: '500', total: '100.00' }]);
     expect((await waiters(id('toSend'))).items).toEqual([]);
-    expect((await waiters(id('toReceive'))).items.map((i) => i.itemId)).toEqual([items.pump]);
+    // The two orders whose goods came back wait for them again.
+    expect((await waiters(id('toReceive'))).items.map((i) => i.itemId).sort()).toEqual(
+      [items.pump, items.cable].sort(),
+    );
   });
 });
 
