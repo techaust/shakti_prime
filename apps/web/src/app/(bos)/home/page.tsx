@@ -81,11 +81,6 @@ const VIEW_HREF: Record<HomeView, Route> = {
   inventory: '/home?view=inventory',
 };
 
-/** The morning card's checks whose records a line of the role's own list already names. */
-const SAID_ABOVE: Partial<Record<DaySection, readonly string[]>> = {
-  manager: ['leads_unassigned', 'orders_credit_held'],
-  executive: ['orders_credit_held'],
-};
 /** The menu screens behind the checks Home has no list of its own for. */
 const CHECK_SCREENS = {
   quotes_expiring: 'quotes',
@@ -94,14 +89,11 @@ const CHECK_SCREENS = {
 } as const;
 
 /** Where each check of the morning card opens: Home's own list of the same records, or the area. */
-function checkLinks(
-  { permissions }: Access['principal'],
-  sections: readonly DaySection[],
-): ComponentProps<typeof BriefingPart>['links'] {
+function checkLinks({
+  permissions,
+}: Access['principal']): ComponentProps<typeof BriefingPart>['links'] {
   const open = visibleNav(permissions);
-  const above = new Set(sections.flatMap((s) => SAID_ABOVE[s] ?? []));
   return (check, entityId) => {
-    if (above.has(check)) return undefined;
     if (check === 'leads_unassigned') return homeListHref('leads_without_owner', { entityId });
     if (check === 'orders_credit_held') return homeListHref('orders_held', { entityId });
     return open.find((screen) => screen.id === CHECK_SCREENS[check])?.href;
@@ -315,7 +307,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         />
       ) : view === 'figures' ? (
         <>
-          <BriefingPart companies={companies} links={checkLinks(access.principal, [])} />
+          <BriefingPart companies={companies} links={checkLinks(access.principal)} />
           {steers.includes('manager') ? <ManagerPart companies={companies} /> : null}
           {steers.includes('executive') ? (
             <>
@@ -344,7 +336,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
                   <HomePart part="briefing" rows={2}>
                     <BriefingPart
                       companies={companies}
-                      links={checkLinks(access.principal, sections)}
+                      links={checkLinks(access.principal)}
                       short
                     />
                   </HomePart>
