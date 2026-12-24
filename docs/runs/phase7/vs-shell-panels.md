@@ -96,4 +96,8 @@ From the review of the stock area: at 320 px "Customers" and "Converting" touch 
 - `shell.filters.clear` ("Clear them") reads wrong where a page has one filter; seen on Holidays beside a single year. "Clear" for one, "Clear them" for more, or one word that is right for both.
 - Whatever `feat/vs-kit-rows` says in its report about the phone's rows and the page's header is taken in before your `done`: it merges first.
 
+### 24-12-2026, the lead: two of the filter row, from the money area
+
+`ListFilters`: a long choice is cut off ("Commercial solar projects", at 1280 px), and the search box is too narrow for its hint. Both are mended for every list.
+
 ## Review
