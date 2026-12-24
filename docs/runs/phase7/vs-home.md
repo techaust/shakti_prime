@@ -583,6 +583,13 @@ The shared rows, with their review's mends, are on `main` (`feat/vs-kit-rows` is
 
 The pictures are in (8a7834f2a); name those that change. `report: vs-home ready`. Seat 20 looks at N1 to N4 alone.
 
+### 25-12-2026, the lead: what the browser part adds, into the same round
+
+- **N1b, with N1.** A screen's name is not enough: `opens()` is true only where the scope held in every company viewed is as wide as the one held in that company, for each grant the screen asks. Then a record read at *team* or *all* in one company is no dead link behind an *own* of the other. The walk over the 20 pairs follows the rows of Home's lists too, all 506 links.
+- **N5.** For a General Manager and an Executive *Needs you* stands before the day, on a computer too, and a lane of the day draws three rows at most, then "and n more" (a link where the area's list opens). What waits then begins on the first screen with four companies.
+- **N10.** The page itself holds the parts in the order they are read: the keyboard never goes back up. What stands elsewhere on a computer is moved by the layout there.
+- **N6** here too: the figure is a link only where its list holds just these. **N7:** the quote's number and amount. **N9:** the place first. **N8** goes with N4. **N11** is the kit's, for `feat/vs-shell-panels`.
+
 ## Review
 
 ### 24-12-2026, seat 17
