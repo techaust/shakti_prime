@@ -9420,6 +9420,7 @@
     "name": "Name shown here",
     "pipeline": "Line of business",
     "pipelineHelper": "Every lead from this form goes to this line of business.",
+    "sitePipelineHelper": "Its leads go to this line of business, unless the enquiry names another one.",
     "questions": "Questions of the form",
     "questionsIntro": "These are the questions of the newest lead the form sent. Choose what each one fills in.",
     "siteQuestions": "A website sends its details by fixed names, so there is nothing to match. Add a question here only to choose it as the consent question.",

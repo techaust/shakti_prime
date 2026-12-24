@@ -239,7 +239,7 @@ export function SourceForm({
           <Field
             id={`${id}-pipeline`}
             label={t('pipeline')}
-            helper={t('pipelineHelper')}
+            helper={t(form.provider === 'website' ? 'sitePipelineHelper' : 'pipelineHelper')}
             error={fieldError('pipelineId')}
           >
             <Select

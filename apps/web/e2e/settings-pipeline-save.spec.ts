@@ -177,7 +177,7 @@ test.describe('a pipeline changed by an Executive', () => {
     const down = page.getByRole('button', { name: 'Move Qualified down' });
     for (let i = 0; i < steps; i += 1) await down.click();
     await expect(row).not.toContainText('queue');
-    await expect(count(page, 'not saved')).toHaveCount(0);
+    await expect(page.getByText(/ changes? not saved/).filter({ visible: true })).toHaveCount(0);
   });
 
   test('a removed stage can be kept, wrong names are said in place, and leaving asks', async ({

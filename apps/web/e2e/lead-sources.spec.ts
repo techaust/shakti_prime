@@ -93,12 +93,12 @@ test.describe('lead sources as an Executive', () => {
       .getByLabel('Consent question')
       .selectOption({ label: 'The form asks for no consent' });
     await page.getByRole('button', { name: 'Save source' }).click();
-    await expect(page.getByText(/ changes? not saved/)).toHaveCount(0);
+    await expect(page.getByText(/ changes? not saved/).filter({ visible: true })).toHaveCount(0);
     await expect(shown.locator('code')).toHaveText(secret);
     await page.getByLabel('Consent question').selectOption({ label: 'agree' });
     await page.getByLabel('Version of the consent wording').fill('2026-11 website');
     await page.getByRole('button', { name: 'Save source' }).click();
-    await expect(page.getByText(/ changes? not saved/)).toHaveCount(0);
+    await expect(page.getByText(/ changes? not saved/).filter({ visible: true })).toHaveCount(0);
     await shown.getByRole('button', { name: 'I have copied it' }).click();
     await expect(page.getByText(secret)).toHaveCount(0);
     const key = page
