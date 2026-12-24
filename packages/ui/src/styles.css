@@ -63,9 +63,13 @@
   }
 }
 
-/* The figure's name under it: the values of the line flow beside it. */
-@utility phone-end-name {
-  @apply text-text-muted float-right ml-3;
+/* The line under the name, last for the eye; the figure's name is at its right, under the figure,
+   and the values flow beside it. */
+@utility phone-line {
+  @apply text-body-dense order-last flow-root basis-full font-normal;
+  & > span {
+    @apply text-text-muted float-right ml-3;
+  }
 }
 
 /* The box that chooses the row keeps its place; the space of the row around it can be pressed too. */

@@ -847,12 +847,12 @@ test('a row on a phone says each value with its name, and can be pressed by a fi
   await expect(orders.getByRole('listitem')).toHaveCount(3);
   const first = orders.getByRole('listitem').first();
   // What shows no name there is still said with its column's own.
-  await expect(first.getByRole('term')).toHaveText(['Total', 'Order', 'Waits for', 'Waits since']);
+  await expect(first.getByRole('term')).toHaveText(['Order', 'Waits for', 'Waits since', 'Total']);
   await expect(first.getByRole('definition')).toHaveText([
-    '₹2,40,000',
     'SO-1184',
     'Credit decision',
     '21-12-2026',
+    '₹2,40,000',
   ]);
   await expect(first.getByRole('link')).toHaveCount(1);
   expect(await heightOf(first.getByRole('link'))).toBeGreaterThanOrEqual(44);

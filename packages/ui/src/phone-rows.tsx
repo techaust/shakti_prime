@@ -122,22 +122,13 @@ export function PhoneRow({
     >
       <div className="flex min-w-0 grow-999 basis-48 items-start gap-3">
         {tick}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-start gap-x-3">
-            {nothing(title) ? null : <div className="phone-name">{title}</div>}
-            {end === undefined ? null : (
-              <dl className="phone-end">
-                <dt className="sr-only">{end.label}</dt>
-                <dd className={end.numeric === true ? 'tabular-nums' : undefined}>{end.value}</dd>
-              </dl>
-            )}
-          </div>
-          <div className="text-body-dense flow-root font-normal">
+        {/* Read in the order of the columns: the figure stands beside the name for the eye alone. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-3">
+          {nothing(title) ? null : <div className="phone-name">{title}</div>}
+          <div className="phone-line">
             {end === undefined || end.labelHidden === true ? null : (
               // Its name under the figure, where the eye looks for it; the values flow beside it.
-              <span aria-hidden className="phone-end-name">
-                {end.label}
-              </span>
+              <span aria-hidden>{end.label}</span>
             )}
             {line.length === 0 ? null : (
               <dl>
@@ -147,6 +138,12 @@ export function PhoneRow({
               </dl>
             )}
           </div>
+          {end === undefined ? null : (
+            <dl className="phone-end">
+              <dt className="sr-only">{end.label}</dt>
+              <dd className={end.numeric === true ? 'tabular-nums' : undefined}>{end.value}</dd>
+            </dl>
+          )}
         </div>
       </div>
       {nothing(actions) ? null : (
