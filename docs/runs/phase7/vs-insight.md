@@ -439,6 +439,19 @@ The slice is built as the brief says; the sections above hold what, where and wh
 - Lighthouse; a screen reader; `phase6-reports` and `help` in the Linux image since the pictures were made at `1028069b6`.
 - `main` and `feat/vs-shell` after `394618bde` are not taken in.
 
+### 24-12-2026, the lead: the review, and the fix round
+
+21,696 figures worked out again and none differs: the hard part of this area is right. **F1 to F12 now,** by the reviewer's fixes, with these words where a choice was left:
+
+- **F1.** The grid goes by the room its own box has, not by the screen's width; from the room it needs downwards, a person's targets stand under each other. Seen at the nine widths and at twice the text.
+- **F3.** The two figures keep their meaning and get its name: "Orders from these leads" and "Value of orders from these leads", with one line that leads to the orders confirmed in the days, with their own count. An Executive must be able to lay it beside Home and understand the difference in one reading.
+- **F4.** Where somebody waits now never depends on the days chosen: every step at which a project waits is a row.
+- **F5.** `signedInIn()` in both places of Targets.
+- **F10.** One clock for the whole page.
+- From the scores: "0" where the chart says "Under a day" is said in the same words; "Nothing matches these filters" only where a filter is set; a source opens its leads.
+
+Take `main` in when #490 is there (its rows and #487's frame), the suites once, and the list of pictures: `report: vs-insight fixes`. Seat 7 looks at the points again, not at the figures.
+
 ## Review
 
 ### 24-12-2026, seat 7 (lane 996, Opus 5.6 at high): the review
