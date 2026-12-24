@@ -801,7 +801,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   // TC2: the connectors are an Executive's, and a held Tally snapshot is confirmed by Accounts.
   ...TC2_CONNECTOR_INPUTS,
-  'tally.snapshot.confirm': { entityId: 1, snapshotId: newId() },
+  'tally.snapshot.confirm': {
+    entityId: 1,
+    snapshotId: newId(),
+    shown: { recordsMarked: 1, paymentsUndone: 0 },
+  },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -939,6 +943,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     voucherId: newId(),
     refType: 'sales_order',
     refId: newId(),
+    shown: { version: 1, amount: '1000.00', owed: '1000.00' },
   },
   'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.

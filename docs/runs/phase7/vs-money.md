@@ -462,7 +462,7 @@ By keyboard: every control is reached in order with its ring seen, the search ke
 | Journeys, eight specs | desktop-dark 62 and phone 62 passed, 1 skipped each (only desktop-light pays); desktop-light 60, then the pay file again whole after its mend, 26 with the sign-ins; month-end stock again on all three after the last change |
 | `db:docs`, `machines:docs`, `db:generate` | no change |
 | `check-doc-links.py` | one bad link, in `fu-label-files.md`, not this slice's |
-| `pnpm test:security` on a new database, in three turns | db 3,906 passed (121 files); domain and web follow |
+| `pnpm test:security` on a new database, in three turns | db 3,906 passed (121 files); domain 3,500 passed and 10 failed in one file, for the inputs below; web follows |
 
 **For the lead**
 - `components/date-time.tsx` is changed on the same line here and on `feat/vs-home-work` (above): one of the two is kept, with its tests.
