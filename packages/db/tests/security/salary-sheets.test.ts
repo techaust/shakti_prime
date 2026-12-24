@@ -698,7 +698,7 @@ describe('nothing private in a definer’s answer or a line', () => {
     });
     try {
       const facts = sql`select * from app.salary_sheet_attendance(${E}::smallint, ${lastDay(MAIN)}::date)`;
-      const accounts = principalFor('accounts', [E]);
+      const accounts = await createTestPrincipal('accounts', [E]);
       for (const [who, reader] of [
         [hr, false],
         [accounts, true],
@@ -720,7 +720,10 @@ describe('nothing private in a definer’s answer or a line', () => {
       expect(await as(accounts, sql`select id from leave_requests where id = ${asked}`)).toEqual(
         [],
       );
-      for (const who of [principalFor('general_manager', [E]), principalFor('hr_admin', [OTHER])]) {
+      for (const who of [
+        await createTestPrincipal('general_manager', [E]),
+        await createTestPrincipal('hr_admin', [OTHER]),
+      ]) {
         expect(await failure(as(who, facts))).toMatch(/hr\.export for the company is required/);
       }
     } finally {
