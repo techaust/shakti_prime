@@ -6,7 +6,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
-import { assertAsRead } from '../../command/as-read';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dto';
@@ -85,7 +85,7 @@ export const cancelSalesOrder = defineCommand({
         seen: input.seen,
         now: { state: row.state },
         dto: SalesOrderAsRead,
-        by: { id: row.updatedBy, at: row.updatedAt },
+        by: lastChangeOf([row]),
       });
     }
     // R2 (cancellation after dispatch, BLUEPRINT §16): an order with a dispatch in draft, ready or

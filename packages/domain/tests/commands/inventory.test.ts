@@ -11,7 +11,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   archiveBin,
@@ -24,7 +24,8 @@ import {
 import { adjustStock, reverseStock, transferStock } from '../../src/commands/inventory/stock';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { listStockBalances } from '../../src/queries/inventory/stock';
-import { readBefore, toldOf } from '../as-read-press';
+import { expectUntold, readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import {
   onHand,
   removeHubAtEnd,
@@ -491,6 +492,40 @@ describe('what the form of an adjustment showed (AGENTS.md §5)', () => {
     // Five more, said on purpose of what the bin holds now, are taken off.
     expect((await press(told.now)).movementIds).toHaveLength(1);
     expect(Number(await onHand(1, f.binA, f.cable))).toBe(start + 10);
+  });
+
+  it('a loss being saved is waited for, and then told', async () => {
+    const other = await createTestPrincipal('inventory_manager', [1]);
+    const line = { entityId: 1, itemId: f.cable, binId: f.binA, qty: '5' };
+    await run(manager, adjustStock, { ...line, adjustment: 'gain', note: 'Stock for the test' });
+    const seen = await executeQuery(manager, {}, held(f.cable));
+    const loss = { ...line, adjustment: 'loss' as const, note: 'Five broken in unloading' };
+    const met = await meets(await heldCommand(other, adjustStock, loss), () =>
+      executeCommand(manager, {}, adjustStock, { ...loss, seen }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
+
+  it('who may not read stock is told nothing of it, and their press changes nothing', async () => {
+    const unread: Principal = {
+      ...manager,
+      permissions: manager.permissions.filter((g) => g.key !== 'inventory.stock.read'),
+    };
+    const start = await onHand(1, f.binA, f.cable);
+    const gain = {
+      entityId: 1,
+      itemId: f.cable,
+      binId: f.binA,
+      adjustment: 'gain' as const,
+      qty: '1',
+      note: 'Found behind the shelf',
+    };
+    await expectUntold(
+      executeCommand(unread, {}, adjustStock, { ...gain, seen: { onHand: '1.000' } }),
+    );
+    expect(await onHand(1, f.binA, f.cable)).toBe(start);
+    await executeCommand(unread, {}, adjustStock, gain);
+    expect(Number(await onHand(1, f.binA, f.cable))).toBe(Number(start) + 1);
   });
 
   it('serials count one each, in a gain as in a loss', async () => {

@@ -1,5 +1,5 @@
 import { OrderCreditAsRead, ReleaseCreditInput, SalesOrderDto } from '@shakti/contracts';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -9,26 +9,24 @@ import { creditFactsOf, mayReadOrderCredit } from '../../sales/credit-facts';
 import { ORDER_AUDIT_FIELDS } from '../../sales/save-order';
 import { transition } from '../../state-machines/define-machine';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
-import {
-  lockDealerCredit,
-  lockSalesOrder,
-  writeSalesOrder,
-  type LockedSalesOrder,
-} from './order-shared';
+import { lockDealerCredit, lockSalesOrder, writeSalesOrder } from './order-shared';
 
 /**
  * Holds a release to the credit its page showed, worked out again as the confirmation would: what
  * the dealer owes may have grown since, or been paid. Nobody is named, since the figure is made of
  * the dealer's terms, what they owe and their other orders. Who may not read the dealer's credit
- * had no such page and is told nothing of it.
+ * had no such page: what it sent is refused as another page's, and they are told nothing of it.
  */
 async function assertCreditAsRead(
   ctx: CommandContext,
-  { row, accountType }: LockedSalesOrder,
+  { row, accountType }: Awaited<ReturnType<typeof lockSalesOrder>>,
   seen: z.input<typeof OrderCreditAsRead>,
 ): Promise<void> {
-  if (!(await mayReadOrderCredit(ctx.tx, row.id))) return;
-  await lockDealerCredit(ctx, row);
+  if (!(await mayReadOrderCredit(ctx.tx, row.id))) {
+    await assertAsRead(ctx, { seen: {}, now: {}, dto: z.object({}), by: {} });
+    return;
+  }
+  await lockDealerCredit(ctx, row.entityId, row.accountId);
   const facts = await creditFactsOf(ctx.tx, row, accountType);
   const check = creditCheck(facts, null, ctx.now);
   await assertAsRead(ctx, {

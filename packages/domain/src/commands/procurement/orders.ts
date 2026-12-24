@@ -18,7 +18,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
-import { assertAsRead } from '../../command/as-read';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { toPaise } from '../../money/paise';
@@ -258,7 +258,7 @@ export const updatePurchaseOrder = defineCommand({
         },
         dto: readsRates(ctx.principal) ? PurchaseOrderWithRatesAsRead : PurchaseOrderAsRead,
         // Every change of a draft's lines writes the order too.
-        by: { id: row.updatedBy, at: row.updatedAt },
+        by: lastChangeOf([row]),
       });
     }
     orderTransition(
@@ -467,7 +467,7 @@ export const cancelPurchaseOrder = defineCommand({
         seen: input.seen,
         now: { state: row.state },
         dto: PurchaseOrderStateAsRead,
-        by: { id: row.updatedBy, at: row.updatedAt },
+        by: lastChangeOf([row]),
       });
     }
     const to = orderTransition(ctx, await orderRecord(ctx, row), 'cancel', {

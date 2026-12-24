@@ -15,7 +15,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   approvePurchaseOrder,
@@ -46,6 +46,7 @@ import { notifyEvent } from '../../src/commands/notifications/notify';
 import { purchaseOrderPdfFileId } from '../../src/procurement/po-pdf';
 import { stockMove } from '../../src/stock/move';
 import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import { orderSeen } from '../fixtures/seen';
 import {
   averageOf,
@@ -387,6 +388,26 @@ describe('what the page of a purchase order showed (AGENTS.md §5)', () => {
     // The other line is not in it, and no rate, no note and none of the facts sent with the press.
     expect(JSON.stringify(trail)).not.toContain(meter + '","sku');
     expect(JSON.stringify(trail)).not.toMatch(/seen|unitRate|"88|"900|"100/);
+  });
+
+  it('a colleague’s change being saved is waited for, and then told', async () => {
+    const po = await run<Ref>(manager, createPurchaseOrder, twoLines());
+    const seen = await executeQuery(manager, {}, formOf(po.id));
+    const met = await meets(
+      await heldCommand(checker, updatePurchaseOrder, {
+        purchaseOrderId: po.id,
+        lines: [{ itemId: f.cable, qty: '60', rate: '88' }],
+      }),
+      () =>
+        executeCommand(manager, {}, updatePurchaseOrder, {
+          purchaseOrderId: po.id,
+          notes: 'Deliver before noon',
+          seen: seen as {
+            lines: { itemId: string; qty: string; unitRate: string | null }[];
+          } & typeof seen,
+        }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
   });
 
   it('a line put in or taken out is in the trail with its quantity, an unchanged set is not', async () => {

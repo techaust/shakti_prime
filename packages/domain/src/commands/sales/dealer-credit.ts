@@ -111,7 +111,7 @@ export const recordDealerOutstanding = defineCommand({
   auditFields: ['outstanding', 'oldestUnpaidInvoiceDate', 'oldestUnpaidInvoiceNo', 'asOf'],
   async handler(ctx: CommandContext, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
-    await lockDealerCredit(ctx, input);
+    await lockDealerCredit(ctx, input.entityId, input.accountId);
     // TC3: a dealer whose ledger the company's synced Tally books hold takes Tally's figure
     // (question 11 (a)); a dealer Tally has no ledger for keeps the entry made here.
     const [fromTally] = (await ctx.tx.execute(

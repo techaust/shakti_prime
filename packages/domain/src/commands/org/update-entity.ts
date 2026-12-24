@@ -7,7 +7,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
-import { assertAsRead } from '../../command/as-read';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { canonicalJson } from '../../idempotency/hash';
@@ -81,8 +81,9 @@ async function recordedBank(
  * the two this call leaves alone. The bank account is sealed by the runtime's field cipher before
  * it is stored (`integration_unavailable` without one) and is audited as the last four digits of
  * its number. Its form saves it whole, so it sends the account it opened with (`seen`): one a
- * colleague put in its place meanwhile is told, never replaced unread. RLS hides entities outside the request scope, so the command answers `not_found`
- * there rather than confirming the entity exists.
+ * colleague put in its place meanwhile is told, never replaced unread. RLS hides entities outside
+ * the request scope, so the command answers `not_found` there rather than confirming the entity
+ * exists.
  */
 export const updateEntity = defineCommand({
   name: 'org.entity.update',
@@ -146,7 +147,13 @@ export const updateEntity = defineCommand({
 
     const e = schema.entities;
     const [before] = await ctx.tx
-      .select({ ...ENTITY_COLUMNS, updatedBy: e.updatedBy, updatedAt: e.updatedAt })
+      .select({
+        ...ENTITY_COLUMNS,
+        createdBy: e.createdBy,
+        createdAt: e.createdAt,
+        updatedBy: e.updatedBy,
+        updatedAt: e.updatedAt,
+      })
       .from(e)
       .where(eq(e.id, input.entityId))
       .limit(1)
@@ -164,7 +171,7 @@ export const updateEntity = defineCommand({
         seen: input.seen,
         now: { bankDetails: now.bankDetails },
         dto: BankAccountAsRead,
-        by: { id: before.updatedBy, at: before.updatedAt },
+        by: lastChangeOf([before]),
       });
     }
     const gstin = patch.gstin === undefined ? before.gstin : patch.gstin;

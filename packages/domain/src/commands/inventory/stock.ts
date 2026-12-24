@@ -11,7 +11,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, desc, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -206,7 +206,7 @@ const ADJUSTMENT_REASON = {
  * Posts an adjustment, held to what its form showed the bin to hold. Only `app.stock_move()` may
  * lock a balance, so what the bin held is worked back from its balance after the movement, while no
  * other movement of it can be written; a refusal takes the adjustment back. Who may not read stock
- * had no such form and is told nothing of it.
+ * had no such form: what it sent is refused as another page's, and they are told nothing of it.
  */
 async function postAdjustment(
   ctx: CommandContext,
@@ -216,7 +216,11 @@ async function postAdjustment(
 ): ReturnType<typeof postStockMoves> {
   const moved = await postStockMoves(ctx, input.entityId, lines, audited, input.note);
   const reads = hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity');
-  if (input.seen === undefined || !reads) return moved;
+  if (input.seen === undefined) return moved;
+  if (!reads) {
+    await assertAsRead(ctx, { seen: {}, now: {}, dto: z.object({}), by: {} });
+    return moved;
+  }
   const b = schema.stockBalances;
   const [balance] = await ctx.tx
     .select({ onHand: b.qtyOnHand })

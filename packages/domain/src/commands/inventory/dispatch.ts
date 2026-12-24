@@ -14,7 +14,7 @@ import {
   RecordEwayBillInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { desc, eq, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
@@ -206,7 +206,7 @@ async function companyCode(ctx: CommandContext, entityId: number): Promise<strin
 /**
  * Holds the readied dispatch to the picks its page showed. Only `app.dispatch_ready()` may lock a
  * dispatch, so they are read after it, while it keeps every other pick waiting; a refusal takes back
- * the number and all it wrote.
+ * the number and all it wrote. Nobody is named: leftovers freed from a line leave no row of who did.
  */
 async function assertPicksAsRead(
   ctx: CommandContext,
@@ -219,14 +219,7 @@ async function assertPicksAsRead(
     .from(l)
     .where(eq(l.dispatchId, dispatchId))
     .orderBy(l.position);
-  const p = schema.dispatchPicks;
-  const [last] = await ctx.tx
-    .select({ id: p.createdBy, at: p.createdAt })
-    .from(p)
-    .where(eq(p.dispatchId, dispatchId))
-    .orderBy(desc(p.createdAt), desc(p.id))
-    .limit(1);
-  await assertAsRead(ctx, { seen, now: { lines }, dto: DispatchAsRead, by: last ?? {} });
+  await assertAsRead(ctx, { seen, now: { lines }, dto: DispatchAsRead, by: {} });
 }
 
 /**

@@ -25,8 +25,7 @@ export async function readBefore<T>(
   return shown;
 }
 
-/** What a press is told when its page is no longer true; fails when it was not refused for that. */
-export async function toldOf(pressed: Promise<unknown>): Promise<AsReadChange> {
+async function refusalOf(pressed: Promise<unknown>): Promise<DomainError> {
   const error: unknown = await pressed.then(
     () => undefined,
     (e: unknown) => e,
@@ -34,6 +33,19 @@ export async function toldOf(pressed: Promise<unknown>): Promise<AsReadChange> {
   if (!(error instanceof DomainError)) {
     throw new Error('the press was not refused', { cause: error });
   }
+  return error;
+}
+
+/** What a press is told when its page is no longer true; fails when it was not refused for that. */
+export async function toldOf(pressed: Promise<unknown>): Promise<AsReadChange> {
+  const error = await refusalOf(pressed);
   expect(error).toMatchObject({ code: 'conflict', details: { reason: 'changed_since_read' } });
   return AsReadChange.parse(error.details?.asRead);
+}
+
+/** Holds a press of somebody who may not read its facts: refused, and told nothing of them. */
+export async function expectUntold(pressed: Promise<unknown>): Promise<void> {
+  const error = await refusalOf(pressed);
+  expect(error).toMatchObject({ code: 'conflict', details: { reason: 'conflict' } });
+  expect(error.details).not.toHaveProperty('asRead');
 }

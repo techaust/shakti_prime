@@ -34,6 +34,7 @@ import { stockMove } from '../../src/stock/move';
 import { transition } from '../../src/state-machines/define-machine';
 import { serialMachine } from '../../src/state-machines/machines/serial';
 import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import { countSeen } from '../fixtures/seen';
 import { onHand, serialOf } from '../stock/stock-fixture';
 
@@ -518,7 +519,7 @@ describe('what the review of a count showed (AGENTS.md §5)', () => {
       input: line,
     });
     await run(counter, recordStockCount, { ...line, qty: '10' });
-    await run(other, submitStockCount, { countId });
+    const sending = await heldCommand(other, submitStockCount, { countId });
     const seen = {
       changes: page.lines
         .filter((l) => Number(l.variance ?? 0) !== 0)
@@ -534,6 +535,11 @@ describe('what the review of a count showed (AGENTS.md §5)', () => {
         note: 'Two metres short',
       });
 
+    // Pressed while the new review is being sent: it is waited for, and then told.
+    expect(await meets(sending, () => press(seen))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
     const told = await toldOf(press(seen));
     expect(told).toMatchObject({
       changed: ['changes'],

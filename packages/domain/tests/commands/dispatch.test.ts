@@ -699,7 +699,7 @@ describe('what the page of a dispatch showed picked (AGENTS.md §5)', () => {
     const told = await toldOf(press({ lines }));
     expect(told).toMatchObject({
       changed: ['lines'],
-      by: { kind: 'person', name: 'test inventory_manager' },
+      by: null,
       now: { lines: [lines[0], { lineId: second, qtyPicked: '1.000' }] },
     });
     expect(await dispatchRow(dispatchId)).toMatchObject({ state: 'draft', consignmentValue: null });

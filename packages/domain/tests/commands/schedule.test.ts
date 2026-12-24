@@ -68,6 +68,7 @@ import {
 import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
 import { syncPull, type SyncPullOutcome } from '../../src/sync/pull';
 import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -760,6 +761,14 @@ describe('what the board showed of a visit (AGENTS.md §5)', () => {
       visit(project, { engineerId: engineer.id }, '10:00', '12:00'),
     );
     const moved = { startsAt: at('16:00', '2097-03-12'), endsAt: at('18:00', '2097-03-12') };
+    const moveTo = (engineerId: string, times: typeof moved) => ({
+      entityId: E,
+      slotId: slot.id,
+      engineerId,
+      crewId: null,
+      ...times,
+      overrideReason: null,
+    });
     const seen = await readBefore(
       manager,
       async (ctx) => {
@@ -773,18 +782,7 @@ describe('what the board showed of a visit (AGENTS.md §5)', () => {
         const { startsAt, endsAt, engineerId, crewId } = shown;
         return { startsAt, endsAt, engineerId, crewId };
       },
-      {
-        by: other,
-        command: moveSlot,
-        input: {
-          entityId: E,
-          slotId: slot.id,
-          engineerId: second.id,
-          crewId: null,
-          ...moved,
-          overrideReason: null,
-        },
-      },
+      { by: other, command: moveSlot, input: moveTo(second.id, moved) },
     );
     expect(seen).toMatchObject({ startsAt: at('10:00'), engineerId: engineer.id });
     const press = (shown: unknown) =>
@@ -811,7 +809,17 @@ describe('what the board showed of a visit (AGENTS.md §5)', () => {
       now: { ...moved, engineerId: second.id, crewId: null },
     });
     expect(await stands()).toEqual({ state: 'proposed', confirmed_by: null, told: 0 });
-    expect(await press(told.now)).toMatchObject({ state: 'confirmed', engineerId: second.id });
+    // Moved once more as it is pressed: the press waits, and is told again.
+    const earlier = { ...moved, startsAt: at('15:00', '2097-03-12') };
+    const moving = await heldCommand(other, moveSlot, moveTo(second.id, earlier));
+    expect(await meets(moving, () => press(told.now))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
+    expect(await press({ ...told.now, ...earlier })).toMatchObject({
+      state: 'confirmed',
+      engineerId: second.id,
+    });
     expect(await stands()).toEqual({ state: 'confirmed', confirmed_by: manager.id, told: 1 });
   });
 });

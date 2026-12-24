@@ -11,7 +11,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
-import { assertAsRead } from '../../command/as-read';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { isAgent } from '../../command/run-command';
@@ -179,7 +179,7 @@ export const confirmSlot = defineCommand({
         seen: input.seen,
         now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },
         dto: SlotAsRead,
-        by: { id: row.updatedBy, at: row.updatedAt },
+        by: lastChangeOf([row]),
       });
     }
     const moved = transition(

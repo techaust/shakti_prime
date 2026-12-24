@@ -5,9 +5,20 @@ import type { CommandContext } from '../../command/context';
 
 export type SalesOrderRow = typeof schema.salesOrders.$inferSelect;
 
-export interface LockedSalesOrder {
-  row: SalesOrderRow;
-  accountType: AccountType;
+/**
+ * What decides a dealer's credit in one company takes turns here, to the end of the transaction: a
+ * second confirmation reads the first's order as confirmed, and a confirmation reads the terms and
+ * the dues Accounts were entering, or is done before they count.
+ */
+export async function lockDealerCredit(
+  ctx: Pick<CommandContext, 'tx'>,
+  entityId: number,
+  accountId: string,
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(
+          pg_catalog.hashtextextended('dealer-credit:' || ${entityId}::text || ':' || ${accountId}::text, 0))`,
+  );
 }
 
 /**
@@ -20,7 +31,7 @@ export async function lockSalesOrder(
   ctx: CommandContext,
   entityId: number,
   orderId: string,
-): Promise<LockedSalesOrder> {
+): Promise<{ row: SalesOrderRow; accountType: AccountType }> {
   if (!ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
   }
@@ -37,20 +48,6 @@ export async function lockSalesOrder(
     });
   }
   return { row, accountType: AccountTypeSchema.parse(row.accountType) };
-}
-
-/**
- * What changes how one dealer stands in one company waits here for its turn, held to the end of the
- * transaction: of two confirmations the second reads the first's order as confirmed.
- */
-export async function lockDealerCredit(
-  ctx: Pick<CommandContext, 'tx'>,
-  dealer: { entityId: number; accountId: string },
-): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(
-          pg_catalog.hashtextextended('dealer-credit:' || ${dealer.entityId}::text || ':' || ${dealer.accountId}::text, 0))`,
-  );
 }
 
 /** The one write of a move: the update policy holds the caller to their scope over the order. */

@@ -45,7 +45,7 @@ import {
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
 import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
-import { readBefore, toldOf } from '../as-read-press';
+import { expectUntold, readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
@@ -1223,6 +1223,27 @@ describe('what the page of an order showed (AGENTS.md §5)', () => {
       { outcome: 'failed', error_code: 'conflict' },
     ]);
     expect(await press(told.now)).toMatchObject({ creditHold: null });
+  });
+
+  it('who may not read the credit is told nothing of it, and the hold stays', async () => {
+    const { orderId } = await heldOrder();
+    const unread: Principal = {
+      ...exec,
+      permissions: exec.permissions.filter((g) => g.key !== 'sales.order.confirm'),
+    };
+    const release = { entityId: E, orderId, reason: 'A little over, a good dealer' };
+    const shown = {
+      hold: 'credit_limit_exceeded' as const,
+      limit: '1.00',
+      creditDays: 1,
+      exposure: '1.00',
+      oldestInvoiceNo: null,
+    };
+    await expectUntold(executeCommand(unread, {}, releaseCredit, { ...release, seen: shown }));
+    expect(await executeQuery(exec, {}, page(orderId))).toMatchObject({ creditRelease: null });
+    expect(await executeCommand(unread, {}, releaseCredit, release)).toMatchObject({
+      creditHold: null,
+    });
   });
 
   it('a release waits for an entry of the dealer being saved, and is then told of it', async () => {
