@@ -66,7 +66,7 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 | Group | Commands | Where the company comes from | Opened for 1, sent with 2 in view, before | After the role in 1 was taken away | Now |
 |---|---|---|---|---|---|
 | Money, stock, orders, consent, customers and the rest that name their company | 257 | the form's `entityId`; the action narrows the request to it or the handler checks it (`requireEntity`, `assertEntityInScope`) | all refused, nothing written: 250 tried with a whole input, 7 more once they had one | refused, the same way | refused, `company_changed`. The sentence before was "You don't have access to this. Ask your manager" |
-| Of one record: pipelines and stages 5, tag, referral code, price and price lists 3, stock counts 5, purchase orders 6, goods received 2, reorder rule, supplier quote withdrawn, employees 2, leave 5, attendance corrections 4 and review, phone and sign-in 2, team members 4, vault file, conversation deleted, dead letter, voice proposal confirmed or discarded 2 | 48 | the record's own row, read under row security | all "not found", nothing written | the same | refused, `company_changed` |
+| Of one record: pipelines and stages 5, tag, referral code, price and price lists 3, stock counts 5, purchase orders 6, goods received 2, reorder rule, supplier quote withdrawn, employees 2, leave 5, attendance corrections 4 and review, phone and sign-in 2, team members 4, vault file, conversation deleted, dead letter, voice proposal confirmed or discarded 2 | 48 | the record's own row, read under row security | refused, nothing written: 43 "not found", 5 "works in a company you are not viewing" | the same | 43 refused with `company_changed`; the 5 of a person's account (suspend, reactivate, end a sign-in, reset the two-step sign-in, clear a lock) keep "This person also works in a company you are not viewing. Switch to all companies and try again.", which is true and names the way |
 | Of the whole group: catalogue 7, hubs and bins 6, GST 2, Tally connectors and release 5, group price list, referral commission, role permissions, voice stop, feature switch | 25 | the group; needs every company in view | all refused | refused | refused, `company_changed` |
 | Companies chosen in the form: an invitation | 1 | the roles in the form | refused | refused | refused |
 | **The companies in view**: roles, all notices, a question, a talk | 4 | the request | **landed** (above) | **landed** | run in the form's own companies, or refused |
@@ -78,7 +78,7 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 - **Reads whose answer feeds a write.** Prices, tax, numbers, the pipeline and its stage are read inside the command for the company the form names. To try what a list of the other company can put into a form, the first run also sent every company form for company 2 with company 1's records, both in view: 38 were accepted. 35 of them name no record of a company. The other three (a vault file indexed again or archived, a directive retired) act on the record's own company and file their audit row there.
 - **A customers import** may name any company in view, row by row; a row that names none goes to the job's own company (`preview-job.ts:694`).
 - **How I know none is left out.** The test walks the registry. A second part reads the source with the scanner of `command-writes.ts`, which now also finds every place that takes a company from the request: 29 places, each listed with why it is safe. A new command, or a new such place, fails until it is listed.
-- **In numbers:** looked at 454; safe before 448; landed 6, mended 6; open 0. The 331 of the first four rows are to answer with the new sentence (two of them, feedback and the guide, are among the six); the run that counts them on the final test waits for the lock, below.
+- **In numbers:** looked at 454; safe before 448; landed 6, mended 6; open 0. **On the final test:** 334 are sent by a page for a company (the 331 of the first four rows but `agents.run.record`, which an agent sends, and the four that take the view). 329 are refused with `company_changed`, and 5 with a sentence of their own that already names the way (the second row).
 
 #### The mend
 **A form says which companies it was opened for, and the one entry point compares.** `useCommand()` sends `{ key, openedFor }` where it sent the key; `commandOptions()` reads it; `executeCommand()` answers `company_changed` ("This was opened for a company you are not viewing now. Choose that company at the top of the screen, then try again."). The six writes that took the view run in exactly `openedFor`, and are refused when it is not said. The companies sent are only compared: the request context still refuses any that the person does not have in view (tried: a person of one company naming another).
@@ -94,14 +94,14 @@ The registry holds **454** commands; all were looked at. `packages/domain/tests/
 #### Checks (measured so far; the VM's lock is held by another seat's `pnpm test:security`)
 | Check | Result |
 |---|---|
-| Typecheck, all 12 tasks | passed, before the last small edits; to run again |
+| Typecheck, all 12 tasks | passed |
 | `two-tabs`, `notifications`, `ask-route`, `guide-request`, `actions`, `list-actions` on Postgres | 95 of 96; the one failure was a wrong variable name in the test, mended since; to run again |
-| `company-of-a-write` and `shared-writes` on Postgres | 370 of 371; the one failure was `agents.run.record`, sent by no page, listed so since. The test then got real records of company 1 for the writes that name only a record; to run again |
+| `company-of-a-write` on Postgres, each write that names only its record with a real one of company 1 | 337 of 337 |
 | Unit tests of the parts touched | the first run 198 of 199, `opened-for` 4 of 4 after its mend; `session-gate` and `proxy` 20 of 20; `print-sheet` 1 of 1 |
 | `pnpm copy-lint`, `pnpm format:check` | clean, before the last edits; to run again |
 | Lint of the folders touched | 11 errors, all mended; to run again |
 | `check-doc-links.py` | 1 bad link, on `main` before this slice: `docs/runs/phase7/fu-label-files.md` names `docs/status-23-12` |
-| `pnpm test:security` in full, all unit tests, build, js-budget, journeys | not run yet, waiting for the lock |
+| `pnpm test:security` in full, all unit tests, build, js-budget, journeys | the suite is running since 01:01 UTC; the rest waits behind it |
 
 Written meanwhile, not part of the early check and not tested yet: the server and stylesheet part of point 3 (one migration: `users.contrast` is empty until the person has chosen; its backfill, tried in a transaction undone after, emptied 43 of 44 people and kept the one who had chosen) and a guard for links pressed with no signal, both outside `components/shell`.
 
