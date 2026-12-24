@@ -415,6 +415,8 @@ export const ReturnSourceDto = z
     kind: ReturnKindSchema,
     sourceId: IdSchema,
     sourceNo: z.string(),
+    /** The customer, or the vendor; null where the reader may not know. */
+    party: z.string().nullable(),
     hubName: z.string(),
     /** Whether a return may be made from it now (delivered and the order open; posted and open). */
     open: z.boolean(),

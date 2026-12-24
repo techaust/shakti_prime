@@ -359,6 +359,7 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
       kind: 'customer',
       sourceId: d.id,
       sourceNo: d.no,
+      party: (await dispatchOrders(ctx, [d.id])).get(d.id)?.customerName ?? null,
       hubName: d.hubName,
       open: d.open,
       lines,
@@ -366,14 +367,16 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
     });
   }
   const [g] = (await ctx.tx.execute(sql`
-    select g.id, g.grn_no as no, w.name as "hubName", g.warehouse_id as "hubId",
+    select g.id, g.grn_no as no, v.name as party, w.name as "hubName", g.warehouse_id as "hubId",
            (g.state = 'posted' and po.state in ('partially_received', 'received')) as open
       from goods_receipts g
       join warehouses w on w.id = g.warehouse_id
       join purchase_orders po on po.id = g.po_id
+      join vendors v on v.id = po.vendor_id
      where g.id = ${input.goodsReceiptId} and g.entity_id = ${input.entityId}`)) as unknown as {
     id: string;
     no: string;
+    party: string;
     hubName: string;
     hubId: string;
     open: boolean;
@@ -409,6 +412,7 @@ export async function readReturnSource(ctx: Ctx, rawInput: unknown): Promise<Ret
     kind: 'supplier',
     sourceId: g.id,
     sourceNo: g.no,
+    party: g.party,
     hubName: g.hubName,
     open: g.open,
     lines,

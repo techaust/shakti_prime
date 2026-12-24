@@ -1,17 +1,19 @@
-import { hasGrant, type ReturnSourceDto } from '@shakti/contracts';
+import type { ReturnSourceDto } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { ActionResult } from '../../../../../actions/result';
 import { readReturnSource } from '../../../../../actions/returns';
-import { ReturnForm } from '../../../../../components/returns/return-form';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { SourceClosed, sourceCompanies, SourceFinder } from '../../../../../components/returns/source-finder';
+import { SourceForm } from '../../../../../components/returns/source-form';
+import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { companyParam } from '../../../../../screens/customers';
+import { withQuery } from '../../../../../screens/grown-list';
 import { firstFailure } from '../../../../../screens/result';
-import { stockCompanies } from '../companies';
+import { RETURN_NEW_PATH } from '../../../../../screens/returns';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,15 +22,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(
     navRequires('inventory-returns'),
-    (await getTranslations('returns'))('form.title'),
+    (await getTranslations('returns'))('find.returnTitle'),
   );
 }
 
 /**
- * Record a return (docs/03-roadmap-appendix/phase3.md §9.1): from a delivered dispatch
- * (`?dispatch=`, with `inventory.stock.adjust`) or a posted receipt (`?receipt=`, with
- * `procurement.grn.write`), in the company named by `?company=`. Anything else shows the not-found
- * screen; the command checks every line again.
+ * Record a return (docs/03-roadmap-appendix/phase3.md §9.1): the last deliveries to choose from, or
+ * with `?to=vendor` the last receipts, and then what comes back of the one chosen (`?dispatch=`,
+ * with `inventory.stock.adjust`, or `?receipt=`, with `procurement.grn.write`, in the company named
+ * by `?company=`). The command checks every line again.
  */
 export default async function NewReturnPage({
   searchParams,
@@ -37,51 +39,62 @@ export default async function NewReturnPage({
 }) {
   const { principal, access } = await screenAccess(navRequires('inventory-returns'));
   const query = await searchParams;
-  const companies = stockCompanies(principal, access.entities);
+  const id = query.dispatch ?? query.receipt;
+  const vendor = query.dispatch === undefined && (query.receipt ?? query.to) !== undefined;
+  const purpose = vendor ? 'supplier' : 'customer';
+  if (id === undefined) {
+    // A person who may start only one of the two is shown that one.
+    const may = (each: 'customer' | 'supplier') =>
+      Object.keys(sourceCompanies(each, principal, access)).length > 0;
+    return (
+      <SourceFinder
+        purpose={vendor || (query.to === undefined && !may('customer')) ? 'supplier' : 'customer'}
+        query={query}
+        principal={principal}
+        access={access}
+      />
+    );
+  }
   const entityId = companyParam(query.company);
-  if (entityId === undefined || !(entityId in companies)) notFound();
-  const grants = access.entities.find((e) => e.entityId === entityId)?.grants ?? [];
-  const dispatchId = typeof query.dispatch === 'string' ? query.dispatch : undefined;
-  const receiptId = typeof query.receipt === 'string' ? query.receipt : undefined;
-  let result: ActionResult<ReturnSourceDto>;
-  if (dispatchId !== undefined && UUID.test(dispatchId)) {
-    if (!hasGrant(grants, 'inventory.stock.adjust', 'entity')) notFound();
-    result = await readReturnSource({ entityId, kind: 'customer', dispatchId });
-  } else if (receiptId !== undefined && UUID.test(receiptId)) {
-    if (!hasGrant(grants, 'procurement.grn.write', 'entity')) notFound();
-    result = await readReturnSource({ entityId, kind: 'supplier', goodsReceiptId: receiptId });
-  } else {
+  if (
+    entityId === undefined ||
+    !(entityId in sourceCompanies(purpose, principal, access)) ||
+    typeof id !== 'string' ||
+    !UUID.test(id)
+  ) {
     notFound();
   }
+  const result: ActionResult<ReturnSourceDto> = await readReturnSource(
+    vendor
+      ? { entityId, kind: 'supplier', goodsReceiptId: id }
+      : { entityId, kind: 'customer', dispatchId: id },
+  );
   const t = await getTranslations('returns');
+  const back = {
+    href: withQuery(RETURN_NEW_PATH, { to: vendor ? 'vendor' : undefined }),
+    label: vendor ? t('form.anotherReceipt') : t('form.anotherDelivery'),
+  };
   if (!result.ok) {
     if (result.error === 'dispatch_missing' || result.error === 'return_receipt_invalid')
       notFound();
     return (
-      <Page title={t('form.title')}>
-        <FailureMessage failure={firstFailure(result)} />
+      <Page width="form" title={t('find.returnTitle')} back={back}>
+        <ReadFailed
+          title={t('form.failed')}
+          failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
+        />
       </Page>
     );
   }
   const source = result.data;
-  return (
-    <Page
-      title={
-        source.kind === 'customer'
-          ? t('form.customerHeading', { number: source.sourceNo })
-          : t('form.supplierHeading', { number: source.sourceNo })
-      }
-      description={
-        source.kind === 'customer'
-          ? t('form.customerIntro', { hub: source.hubName })
-          : t('form.supplierIntro', { hub: source.hubName })
-      }
-    >
-      {source.open ? (
-        <ReturnForm source={source} />
-      ) : (
-        <p className="text-text-muted">{t(`form.closed.${source.kind}`)}</p>
-      )}
-    </Page>
-  );
+  if (!source.open) {
+    return (
+      <SourceClosed
+        title={t(`form.heading.${purpose}`, { number: source.sourceNo })}
+        message={t(`form.closed.${purpose}`)}
+        back={back}
+      />
+    );
+  }
+  return <SourceForm source={source} purpose={purpose} back={back} />;
 }
