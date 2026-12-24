@@ -381,4 +381,13 @@ O1 to O10 are with the owner; nothing of O1 to O3 is built before the owner's an
 
 All as advised, read with one database (above): the load test and the pentest on production behind the mark, before the clean start; named testers of the group on made-up data; no point-in-time recovery; the EC2 fallback decided at the end of stage 3; the kept accounts; Amplify Pro and Small compute from stage 5; the vendors' test accounts in stages 5 to 7; a copy by hand before every release. Rows in DECISIONS, 24-12-2026. Nothing is open for the build but that every other slice merges first.
 
+### 24-12-2026, the lead: the code opens now, the documents at the end
+
+The areas are still merging, but nothing they touch is here, so this slice is built in two halves:
+
+**Now (part one):** section 2, points 1 to 5, with the early check of its own section; and **the clean start** as the owner's decision and the lead's six points above say it: the tool, the mark, every refusal, what goes with it in its order, and its rehearsal on the local Postgres and in CI. It is the one tool that can empty the group's database, so the refusals are built and tested first, each alone and each in the wrong order: no mark; the site still serving; no copy within the hour, or one whose key does not open; another project's reference; a mark of go-live; two people at once; the tool stopped in the middle (the site must stay shut, and a second run must end it). It says what it would remove before it asks, by number and by the last person who made one. Nothing in the repository, no workflow and no secret of CI can set the mark or start it by itself.
+**At the end (part two):** the documents of section 1, and what the last merges bring.
+
+A change to a workflow is in commits of its own, for the owner's `checks-ok`. No hosted service is touched. Take `main` in first. `report: production-only early check` with part one's refusals and their tests, then `report: production-only part one`.
+
 ## Review
