@@ -67,5 +67,25 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 13 | `serial-pattern`: under 50 ms by the wall clock | Another program's turn of 50 ms is counted | The processor's own time, same 50 ms |
 | 14 | `lead-anonymise`, `fail-closed` (db), in the second round | They met another suite's rows: a quote on this file's price list; agents made by `createTestPrincipal()` | The list stays, as the file's actor does; the seeded agents are counted, still exactly six |
 | 15 | Journeys: `goto` answered before React had the page | A page's own shortcuts were lost: `/` pressed straight after `goto('/calling')` did nothing in 6 of 6, on a slowed browser and on a plain one; two journeys already repeated the key for it. Clicks and typed text I could **not** make fail (0 of 34 with scripts 1.5 s late or a browser 12 times slower), so for those the mend is a precaution | `e2e/support/ready.ts`: `goto` and `reload` answer once every box and button is taken over, in every page a journey opens; no journey had to be edited |
+| 16 | `shadow-pack`: a month free of agent runs, taken by `freePeriod()` | The journeys' seed dates every run of its picture company to tomorrow and leaves the proposals where they were: the month looks free and holds an earlier run's proposals. Every round after a seed, on a used database; never in CI | A free period is free of proposals too |
+| 17 | A day in India worked out when the file is read or its fixture is made, and rows read back by "today" later: `phase3-isolation` (domain, 14 s; web, 2.5 s), `job-costs`, `inventory-home`, `inventory`, `shadow-report`, `price-lists` | The file stands across 18:30 UTC: about 25 seconds a day for all of them, 3 runs in 10,000, and every time for a run that does | Both come from one clock: `databaseNow()` (new in `@shakti/db/testing`), or the time on the row itself |
+| 18 | The same with a month: `home`, `home-reports`, the lists of `job-costs`, `inventory`, `inventory-home` | The file stands across the month's last midnight: seconds a month | The same |
+
+**Point 4: the clocks.** Runs with node's clock moved; the database's cannot be moved here (its login is not a superuser), so each was compared with a control at an ordinary hour.
+| Run | Node's clock | Result |
+|---|---|---|
+| Unit tests of every package | 27-12 and 31-12 just after India's midnight, 31-01 just before it | All passed |
+| 58 suite files that count days | 31-12, 08:00 UTC (the control) | 91 failed: hours and minutes measured between the two clocks, 7 days apart (a voice session's end, a chat's 24 hours, a file's 7 minutes, a stamp that must lie near `now()`), and the day tests of row 17 |
+| The same | 27-12, a Sunday, 06:00 in India | 8 more: `shadow-pack` alone, row 16 |
+| The same | 1 January, 00:10 in India | 20 more, below |
+
+The 20 on 1 January, each with its reason:
+| Tests | Reason | With both clocks true on that day |
+|---|---|---|
+| `shadow-pack`, 8 | Row 16 | Passes; the date plays no part |
+| `ask` and `ask-route`, 1 each | A key is kept 7 days from the database's `now()`; node stood 7 days and 4 hours ahead | Passes |
+| `promotion-path`, 3 (a person's undo) | An undo counts for 7 days (`demotion.windowDays`) | Passes |
+| `inventory`, the stock card | A movement may be reversed for 7 days (`stock.reversalDays`) | Passes |
+| `home` 1, `home-reports` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
 
 ## Review
