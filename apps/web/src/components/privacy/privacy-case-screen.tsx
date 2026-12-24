@@ -2,19 +2,30 @@
 
 import type { PrivacyRequestDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast, type ReturnFocusTo } from '@shakti/ui';
+import { Facts } from '@shakti/ui/facts';
+import { Section } from '@shakti/ui/section';
+import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { openFile } from '../../actions/files';
 import { exportPrivacyRequest, startPrivacyRequest } from '../../actions/privacy';
 import { PRIVACY_ERASED_RECORDS, PRIVACY_EXPORT_SECTIONS } from '../../screens/contract-values';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
-import { PRIVACY_STATE_TONE, privacyListHref, privacySubjectHref } from '../../screens/privacy';
+import {
+  daysUntilDue,
+  isClosed,
+  PRIVACY_STATE_TONE,
+  privacyCaseWait,
+  privacyListHref,
+  privacySubjectHref,
+} from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
+import { DueWords } from './due-words';
 import { usePrivacyText } from './use-privacy-text';
 
 // The dialogs load on first use, so the page ships only what it shows.
@@ -24,18 +35,9 @@ const EraseDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.Eras
 
 type Open = { kind: 'answer' | 'refuse' | 'erase'; returnFocusTo: ReturnFocusTo } | undefined;
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-text-muted text-sm">{label}</dt>
-      <dd className="break-words whitespace-pre-line">{children}</dd>
-    </div>
-  );
-}
-
 /**
  * A privacy case's page (DP1): what the person asked and when, the day it is due, where it
- * stands and who handles it; an access case's copy of the person's records (asked for, being
+ * stands, what it waits for and who handles it; an access case's copy of the person's records (asked for, being
  * prepared, ready to download until it expires); an erasure case's erasure, with its confirmation
  * and what a law kept with why; and, for the Executive, the case's next steps.
  */
@@ -43,9 +45,12 @@ export function PrivacyCaseScreen({
   request,
   company,
   canWrite,
+  today,
 }: {
   request: PrivacyRequestDto;
   company: string;
+  /** Today in India, as the server read it. */
+  today: string;
   canWrite: boolean;
 }) {
   const t = useTranslations('privacy');
@@ -60,7 +65,9 @@ export function PrivacyCaseScreen({
   const download = useQuery<{ url: string }>();
   const ref = { entityId: request.entityId, requestId: request.id };
   const inHand = request.state === 'in_progress';
-  const closed = request.state === 'answered' || request.state === 'refused';
+  const closed = isClosed(request.state);
+  const wait = privacyCaseWait(request);
+  const days = daysUntilDue(request, today);
   const subjectHref = privacySubjectHref(request.subject, request.entityId);
   const person =
     request.subject.name === null
@@ -75,114 +82,134 @@ export function PrivacyCaseScreen({
     router.refresh();
   }
 
-  const actions = (
-    <>
-      <Button asChild variant="secondary">
-        <Link href={privacyListHref(request.entityId)}>{t('back')}</Link>
-      </Button>
-      {canWrite && request.state === 'received' ? (
-        <Button
-          pending={start.pending}
-          onClick={() => {
-            start.run(ref, () => {
-              toast.success(t('case.started'));
-              router.refresh();
-            });
-          }}
-        >
-          {t('case.startWork')}
-        </Button>
-      ) : null}
-      {canWrite && inHand ? (
-        <Button
-          ref={answerButton}
-          onClick={() => {
-            setOpen({ kind: 'answer', returnFocusTo: () => [answerButton.current] });
-          }}
-        >
-          {t('case.markAnswered')}
-        </Button>
-      ) : null}
-      {canWrite && !closed ? (
-        <Button
-          ref={refuseButton}
-          variant="secondary"
-          onClick={() => {
-            setOpen({ kind: 'refuse', returnFocusTo: () => [refuseButton.current] });
-          }}
-        >
-          {t('case.refuseCase')}
-        </Button>
-      ) : null}
-    </>
-  );
-
   return (
     <Page
       width="detail"
-      title={t('case.title', { kind: text.kind(request.kind) })}
-      description={
-        <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone={PRIVACY_STATE_TONE[request.state]}>
-            {text.state(request.state)}
-          </StatusBadge>
-          {request.overdue ? <StatusBadge tone="danger">{t('overdue')}</StatusBadge> : null}
-          <span>{t('case.receivedBy', { date: formatDate(request.receivedOn), company })}</span>
-        </span>
+      back={{ href: privacyListHref(request.entityId), label: t('back') }}
+      title={text.kind(request.kind)}
+      badge={
+        <StatusBadge tone={PRIVACY_STATE_TONE[request.state]}>
+          {text.state(request.state)}
+        </StatusBadge>
       }
-      actions={actions}
+      description={t('case.receivedBy', { date: formatDate(request.receivedOn), company })}
+      primary={
+        !canWrite || closed ? undefined : inHand ? (
+          <Button
+            ref={answerButton}
+            onClick={() => {
+              setOpen({ kind: 'answer', returnFocusTo: () => [answerButton.current] });
+            }}
+          >
+            {t('case.markAnswered')}
+          </Button>
+        ) : (
+          <Button
+            pending={start.pending}
+            onClick={() => {
+              start.run(ref, () => {
+                toast.success(t('case.started'));
+                router.refresh();
+              });
+            }}
+          >
+            {t('case.startWork')}
+          </Button>
+        )
+      }
+      secondary={
+        !canWrite || closed ? undefined : (
+          <Button
+            ref={refuseButton}
+            variant="secondary"
+            onClick={() => {
+              setOpen({ kind: 'refuse', returnFocusTo: () => [refuseButton.current] });
+            }}
+          >
+            {t('case.refuseCase')}
+          </Button>
+        )
+      }
     >
       <FailureMessage failure={start.failure} />
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <Fact label={t('case.person')}>
-          {subjectHref === null ? (
-            person
-          ) : (
-            <Link href={subjectHref} className="text-accent-text hover:underline">
-              {person}
-            </Link>
-          )}
-          <span className="text-text-muted block text-sm">
-            {text.subject(request.subject.kind)}
-          </span>
-        </Fact>
-        <Fact label={t('case.due')}>{formatDate(request.dueOn)}</Fact>
-        <Fact label={t('case.details')}>{request.details}</Fact>
-        <Fact label={t('case.handledBy')}>{request.handledBy ?? t('case.notTaken')}</Fact>
-        {request.answer === null ? null : (
-          <Fact label={t('case.answerShown')}>{request.answer}</Fact>
-        )}
-        {request.refusedReason === null ? null : (
-          <Fact label={t('case.refusedReason')}>{request.refusedReason}</Fact>
-        )}
-      </dl>
-      <p className="text-text-muted text-sm">{t('case.dueNote')}</p>
-      {request.kind === 'correction' && !closed ? (
-        <p className="text-sm">{t('case.correctionNote')}</p>
-      ) : null}
+      {wait === undefined ? null : (
+        <WaitBand
+          tone={canWrite && wait !== 'copyComing' ? 'you' : 'others'}
+          title={t(`waits.${wait}.title`)}
+          detail={t(`waits.${wait}.detail`)}
+          who={
+            days === undefined ? (
+              t('dueBy', { date: formatDate(request.dueOn) })
+            ) : (
+              <DueWords days={days} />
+            )
+          }
+        />
+      )}
+      <Facts
+        items={[
+          {
+            id: 'person',
+            label: t('case.person'),
+            value: (
+              <>
+                {subjectHref === null ? person : <Link href={subjectHref}>{person}</Link>}
+                <span className="text-text-muted block">{text.subject(request.subject.kind)}</span>
+              </>
+            ),
+          },
+          { id: 'due', label: t('case.due'), value: formatDate(request.dueOn) },
+          {
+            id: 'details',
+            label: t('case.details'),
+            value: <span className="whitespace-pre-line">{request.details}</span>,
+          },
+          {
+            id: 'handledBy',
+            label: t('case.handledBy'),
+            value: request.handledBy ?? t('case.notTaken'),
+          },
+          ...(request.answer === null
+            ? []
+            : [
+                {
+                  id: 'answer',
+                  label: t('case.answerShown'),
+                  value: <span className="whitespace-pre-line">{request.answer}</span>,
+                },
+              ]),
+          ...(request.refusedReason === null
+            ? []
+            : [
+                {
+                  id: 'refused',
+                  label: t('case.refusedReason'),
+                  value: <span className="whitespace-pre-line">{request.refusedReason}</span>,
+                },
+              ]),
+        ]}
+      />
+      <p className="text-text-muted">{t('case.dueNote')}</p>
       {request.kind === 'access' ? (
-        <section className="flex flex-col gap-2" aria-labelledby="case-copy">
-          <h2 id="case-copy" className="text-lg font-semibold">
-            {t('copy.title')}
-          </h2>
+        <Section title={t('copy.title')}>
           {exported === null ? (
-            <p className="text-sm">{inHand ? t('copy.none') : t('copy.startFirst')}</p>
+            <p>{inHand ? t('copy.none') : t('copy.startFirst')}</p>
           ) : exported.expired ? (
-            <p className="text-sm">
+            <p>
               {t('copy.expired', {
                 date: formatDateTime(exported.expiresAt ?? exported.requestedAt),
               })}
             </p>
           ) : exported.fileId === null ? (
-            <p role="status" className="text-sm">
+            <p role="status">
               {t('copy.preparing', { at: formatDateTime(exported.requestedAt) })}
             </p>
           ) : (
             <>
-              <p className="text-sm">
+              <p>
                 {t('copy.ready', { until: formatDateTime(exported.expiresAt ?? '') })}
               </p>
-              <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
+              <ul className="flex list-disc flex-col gap-1 ps-6">
                 {PRIVACY_EXPORT_SECTIONS.filter((s) => (exported.counts?.[s] ?? 0) > 0).map((s) => (
                   <li key={s}>
                     {t('copy.part', {
@@ -229,6 +256,7 @@ export function PrivacyCaseScreen({
             inHand &&
             (exported === null || exported.expired || exported.fileId !== null) ? (
               <Button
+                variant="secondary"
                 pending={ask.pending}
                 onClick={() => {
                   ask.run(ref, () => {
@@ -241,16 +269,13 @@ export function PrivacyCaseScreen({
               </Button>
             ) : null}
           </div>
-        </section>
+        </Section>
       ) : null}
       {request.kind === 'erasure' ? (
-        <section className="flex flex-col gap-2" aria-labelledby="case-erasure">
-          <h2 id="case-erasure" className="text-lg font-semibold">
-            {t('erasure.title')}
-          </h2>
+        <Section title={t('erasure.title')}>
           {request.erasure === null || request.erasedAt === null ? (
             <>
-              <p className="text-sm">{inHand ? t('erasure.notYet') : t('erasure.startFirst')}</p>
+              <p>{inHand ? t('erasure.notYet') : t('erasure.startFirst')}</p>
               {canWrite && inHand ? (
                 <Button
                   ref={eraseButton}
@@ -266,12 +291,12 @@ export function PrivacyCaseScreen({
             </>
           ) : (
             <>
-              <p className="text-sm">
+              <p>
                 {t('erasure.done', { at: formatDateTime(request.erasedAt) })}
               </p>
               <h3 className="font-medium">{t('erasure.erasedTitle')}</h3>
               {PRIVACY_ERASED_RECORDS.some((r) => (request.erasure?.erased[r] ?? 0) > 0) ? (
-                <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
+                <ul className="flex list-disc flex-col gap-1 ps-6">
                   {PRIVACY_ERASED_RECORDS.filter((r) => (request.erasure?.erased[r] ?? 0) > 0).map(
                     (r) => (
                       <li key={r}>
@@ -284,10 +309,10 @@ export function PrivacyCaseScreen({
                   )}
                 </ul>
               ) : (
-                <p className="text-sm">{t('erasure.nothingErased')}</p>
+                <p>{t('erasure.nothingErased')}</p>
               )}
               <h3 className="font-medium">{t('erasure.keptTitle')}</h3>
-              <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
+              <ul className="flex list-disc flex-col gap-1 ps-6">
                 {request.erasure.kept.map((k) => (
                   <li key={`${k.record}:${k.reason}`}>
                     {t('erasure.keptLine', {
@@ -299,7 +324,7 @@ export function PrivacyCaseScreen({
               </ul>
             </>
           )}
-        </section>
+        </Section>
       ) : null}
       {open?.kind === 'answer' ? (
         <AnswerDialog

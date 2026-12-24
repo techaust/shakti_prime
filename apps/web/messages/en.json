@@ -3136,12 +3136,14 @@
       "outcome": "Result",
       "action": "What happened",
       "person": "Person",
-      "any": "Any",
-      "apply": "Show",
-      "dateHelper": "DD-MM-YYYY",
+      "dateHelper": "Type the dates as DD-MM-YYYY.",
       "dateMissing": "Enter both dates as DD-MM-YYYY.",
       "windowBackwards": "The From date must be on or before the To date.",
-      "windowTooLong": "Choose at most 93 days at a time."
+      "windowTooLong": "Choose at most 93 days at a time.",
+      "label": "Narrow the activity log",
+      "anyOutcome": "Any result",
+      "anyAction": "Anything",
+      "anyPerson": "Anyone"
     },
     "caption": "Activity log",
     "empty": "Nothing was recorded between these dates. Try a wider range of dates.",
@@ -14377,35 +14379,36 @@
     "mediaFile": "WhatsApp files/{n}-{date}.{ext}"
   },
   "privacy": {
-    "title": "Privacy",
-    "intro": "What people ask about their own records, privacy incidents, and who people can complain to.",
+    "title": "Privacy cases",
+    "intro": "What people ask about their own records, and leaks or losses of personal details.",
     "caption": "Privacy cases",
     "companiesLabel": "Company",
     "viewsLabel": "Which cases",
     "views": {
-      "open": "Open ({shown})",
-      "all": "All ({shown})"
+      "open": "Open",
+      "all": "All"
     },
     "incidentsLink": "Incidents",
     "emptyOpen": "No open cases. A case appears here when you log one.",
     "empty": "No cases yet. Log one when someone asks about their records.",
     "back": "All cases",
-    "overdue": "Overdue",
     "receivedOn": "Received {date}",
     "personHidden": "Not shown to you",
     "personErased": "Details erased",
     "columns": {
-      "case": "Case",
+      "case": "They ask to",
       "person": "About",
       "due": "Due by",
       "state": "Status"
     },
     "contact": {
       "title": "Grievance officer",
-      "missing": "{company} has not named its grievance officer yet, so the privacy notice shows no one to contact. Add the person the company has named.",
+      "missing": "{company} has not named its grievance officer yet",
       "shown": "{name}, {email}, {phone}. Shown on the privacy notice and the home page.",
       "addOfficer": "Add grievance officer",
-      "editOfficer": "Change"
+      "editOfficer": "Change",
+      "missingDetail": "The privacy notice shows no one to contact until the person is added here.",
+      "failed": "The grievance officer could not be read"
     },
     "kinds": {
       "access": "See their records",
@@ -14529,7 +14532,6 @@
       "notices": "{count, plural, one {# notice to staff} other {# notices to staff}}"
     },
     "case": {
-      "title": "{kind}",
       "receivedBy": "Received {date} by {company}",
       "started": "Work on this case has started.",
       "person": "About",
@@ -14540,7 +14542,6 @@
       "answerShown": "What they were told",
       "refusedReason": "Why it was refused",
       "dueNote": "The due date is a working period the company has set until its legal adviser confirms it.",
-      "correctionNote": "Make each correction on the person's own record, then mark this case answered with what you changed.",
       "markAnswered": "Mark answered",
       "refuseCase": "Refuse",
       "startWork": "Start work"
@@ -14663,8 +14664,6 @@
       "title": "Privacy incidents",
       "intro": "Leaks or losses of personal details, who has been told, and every step taken.",
       "caption": "Privacy incidents",
-      "companiesLabel": "Company",
-      "casesLink": "Back to privacy cases",
       "record": "Record incident",
       "deadlinesNote": "The times to tell the Data Protection Board and the people affected are working periods the company has set until its legal adviser confirms them.",
       "empty": "No privacy incidents recorded.",
@@ -14695,9 +14694,57 @@
       },
       "stepsTitle": "Steps taken",
       "noSteps": "No steps recorded yet.",
-      "stepBy": "{at}, {name}"
+      "stepBy": "{at}, {name}",
+      "more": "More for this incident",
+      "waits": {
+        "board": "Tell the Data Protection Board",
+        "people": "Tell the people affected",
+        "close": "Everyone is told. Close it once nothing more is to be done",
+        "closeDetail": "The last step is recorded with the close. A closed incident cannot change."
+      }
     },
-    "logCase": "Log a case"
+    "logCase": "Log a case",
+    "dueBy": "Due by {date}",
+    "due": {
+      "late": "{count, plural, one {# day late} other {# days late}}",
+      "today": "Due today",
+      "tomorrow": "Due tomorrow",
+      "inDays": "{count, plural, one {In # day} other {In # days}}"
+    },
+    "waits": {
+      "start": {
+        "title": "Waits for someone to start work on it",
+        "detail": "Whoever starts it handles it, and the person is told when it is done."
+      },
+      "prepareCopy": {
+        "title": "Waits for the copy of their records",
+        "detail": "Prepare it below, then send it to the person."
+      },
+      "copyComing": {
+        "title": "The copy is being prepared",
+        "detail": "This takes a minute or two."
+      },
+      "sendCopy": {
+        "title": "The copy is ready to send",
+        "detail": "Download it, send it to the person, then mark this case answered."
+      },
+      "erase": {
+        "title": "Waits for their records to be erased",
+        "detail": "Records we need to keep stay. Each is listed here with its reason."
+      },
+      "tellErased": {
+        "title": "Their records are erased. Tell the person",
+        "detail": "Say what was erased and what was kept, then mark this case answered."
+      },
+      "correct": {
+        "title": "Waits for the correction",
+        "detail": "Make each correction on the person’s own record, then mark this case answered with what you changed."
+      },
+      "answer": {
+        "title": "Waits for an answer",
+        "detail": "Tell the person what was done, then mark this case answered with what they were told."
+      }
+    }
   },
   "privacyNotice": {
     "metaTitle": "Privacy notice · Shakti Prime",

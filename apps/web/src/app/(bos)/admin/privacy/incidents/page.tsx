@@ -3,12 +3,17 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listPrivacyIncidents } from '../../../../../actions/privacy';
-import { PrivacyIncidentsScreen } from '../../../../../components/privacy/privacy-incidents-screen';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { FailedRead } from '../../../../../components/integrations/failed-read';
+import {
+  PrivacyIncidentsScreen,
+  RecordIncident,
+} from '../../../../../components/privacy/privacy-incidents-screen';
+import { CompanyTabs, PrivacyViews } from '../../../../../components/privacy/privacy-tabs';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { companyParam } from '../../../../../screens/customers';
+import { privacyIncidentsHref } from '../../../../../screens/privacy';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -35,19 +40,28 @@ export default async function PrivacyIncidentsPage({
   const names = companyNames(access);
   const page = await listPrivacyIncidents({ entityId, limit: 50 });
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {page.ok ? (
-        <PrivacyIncidentsScreen
-          key={String(entityId)}
-          initial={page.data}
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      tabs={
+        <CompanyTabs
+          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }))}
           entityId={entityId}
-          canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
-          companies={Object.fromEntries(
-            principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
-          )}
+          hrefOf={privacyIncidentsHref}
         />
+      }
+      primary={
+        hasGrant(principal.permissions, 'privacy.write', 'entity') ? (
+          <RecordIncident entityId={entityId} />
+        ) : undefined
+      }
+    >
+      <PrivacyViews entityId={entityId} current="incidents" />
+      {page.ok ? (
+        <PrivacyIncidentsScreen key={entityId} initial={page.data} entityId={entityId} />
       ) : (
-        <FailureMessage failure={firstFailure(page)} />
+        <FailedRead failure={firstFailure(page)} />
       )}
     </Page>
   );

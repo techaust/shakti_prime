@@ -13,14 +13,18 @@ import {
   type DataGridColumn,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { Facts } from '@shakti/ui/facts';
+import { MoreMenu } from '@shakti/ui/more-menu';
+import { Section } from '@shakti/ui/section';
+import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { listPrivacyIncidents } from '../../actions/privacy';
 import { formatCount, formatDateTime } from '../../screens/format';
-import { privacyIncidentHref, privacyIncidentsHref, privacyListHref } from '../../screens/privacy';
+import { privacyIncidentHref, privacyIncidentsHref } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
@@ -32,8 +36,6 @@ const NotifyDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.Not
 const StepDialog = dynamic(() => import('./privacy-dialogs').then((m) => m.StepDialog));
 
 const PAGE_SIZE = 50;
-const CHIP =
-  'text-text-muted hover:bg-highlight hover:text-text aria-[current=page]:bg-highlight aria-[current=page]:text-text rounded-md px-3 py-1.5 font-medium';
 
 /** When a party was told, or by when they are to be, marked once that time has passed. */
 function Told({ told, due, late }: { told: string | null; due: string; late: boolean }) {
@@ -47,30 +49,55 @@ function Told({ told, due, late }: { told: string | null; due: string; late: boo
   );
 }
 
+/** Records an incident as soon as it is found, then opens its page. */
+export function RecordIncident({ entityId }: { entityId: number }) {
+  const t = useTranslations('privacy.incidents');
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={button}
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {t('record')}
+      </Button>
+      {open ? (
+        <RecordIncidentDialog
+          entityId={entityId}
+          returnFocusTo={() => [button.current]}
+          onClose={() => {
+            setOpen(false);
+          }}
+          onRecorded={(id) => {
+            setOpen(false);
+            router.push(privacyIncidentHref(entityId, id));
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /**
  * `/admin/privacy/incidents` (DP1): a company's privacy incidents, the latest found first, each
- * with by when the Board and the people affected are to be told and whether they were; the
- * Executive records a new one.
+ * with by when the Board and the people affected are to be told and whether they were.
  */
 export function PrivacyIncidentsScreen({
   initial,
   entityId,
-  companies,
-  canWrite,
 }: {
   initial: PrivacyIncidentPageDto;
   entityId: number;
-  companies: Record<number, string>;
-  canWrite: boolean;
 }) {
   const t = useTranslations('privacy.incidents');
   const common = useTranslations('common');
-  const router = useRouter();
   const [rows, setRows] = useState(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const { load, pending, failure } = useQuery<PrivacyIncidentPageDto>();
-  const [open, setOpen] = useState(false);
-  const recordButton = useRef<HTMLButtonElement>(null);
 
   const columns: DataGridColumn<PrivacyIncidentDto>[] = [
     {
@@ -85,7 +112,7 @@ export function PrivacyIncidentsScreen({
           >
             {formatDateTime(i.detectedAt)}
           </Link>
-          <span className="text-text-muted line-clamp-2 text-xs break-words">{i.nature}</span>
+          <span className="text-text-muted line-clamp-2 break-words">{i.nature}</span>
         </span>
       ),
     },
@@ -116,39 +143,9 @@ export function PrivacyIncidentsScreen({
     },
   ];
 
-  const ids = Object.keys(companies).map(Number);
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {ids.length > 1 ? (
-        <nav aria-label={t('companiesLabel')} className="flex flex-wrap gap-2 text-sm">
-          {ids.map((id) => (
-            <Link
-              key={id}
-              href={privacyIncidentsHref(id)}
-              aria-current={id === entityId ? 'page' : undefined}
-              className={CHIP}
-            >
-              {companies[id]}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Link href={privacyListHref(entityId)} className="text-accent-text text-sm hover:underline">
-          {t('casesLink')}
-        </Link>
-        {canWrite ? (
-          <Button
-            ref={recordButton}
-            onClick={() => {
-              setOpen(true);
-            }}
-          >
-            {t('record')}
-          </Button>
-        ) : null}
-      </div>
-      <p className="text-text-muted text-sm">{t('deadlinesNote')}</p>
+      <p className="text-text-muted">{t('deadlinesNote')}</p>
       <FailureMessage failure={failure} />
       <DataGrid
         caption={t('caption')}
@@ -175,28 +172,6 @@ export function PrivacyIncidentsScreen({
               }
         }
       />
-      {open ? (
-        <RecordIncidentDialog
-          entityId={entityId}
-          returnFocusTo={() => [recordButton.current]}
-          onClose={() => {
-            setOpen(false);
-          }}
-          onRecorded={(id) => {
-            setOpen(false);
-            router.push(privacyIncidentHref(entityId, id));
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-text-muted text-sm">{label}</dt>
-      <dd className="break-words whitespace-pre-line">{children}</dd>
     </div>
   );
 }
@@ -221,13 +196,17 @@ export function PrivacyIncidentScreen({
   canWrite: boolean;
 }) {
   const t = useTranslations('privacy.incidents');
+  const shell = useTranslations('shell');
   const router = useRouter();
   const [open, setOpen] = useState<Open>();
   const boardButton = useRef<HTMLButtonElement>(null);
   const peopleButton = useRef<HTMLButtonElement>(null);
-  const noteButton = useRef<HTMLButtonElement>(null);
-  const closeButton = useRef<HTMLButtonElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
   const live = incident.closedAt === null;
+  const peopleTold = incident.peopleNotifiedAt !== null;
+  /** Who is to be told next; no one once both know, and then the incident waits for its close. */
+  const next: PrivacyIncidentParty | undefined =
+    incident.boardNotifiedAt === null ? 'board' : peopleTold ? undefined : 'people';
   const ref = { entityId: incident.entityId, incidentId: incident.id };
 
   function saved() {
@@ -238,103 +217,128 @@ export function PrivacyIncidentScreen({
     setOpen(undefined);
   };
 
-  const actions = (
-    <>
-      <Button asChild variant="secondary">
-        <Link href={privacyIncidentsHref(incident.entityId)}>{t('back')}</Link>
-      </Button>
-      {canWrite && live && incident.boardNotifiedAt === null ? (
-        <Button
-          ref={boardButton}
-          onClick={() => {
-            setOpen({ kind: 'told', party: 'board', returnFocusTo: () => [boardButton.current] });
-          }}
-        >
-          {t('tellBoard')}
-        </Button>
-      ) : null}
-      {canWrite && live && incident.peopleNotifiedAt === null ? (
-        <Button
-          ref={peopleButton}
-          onClick={() => {
-            setOpen({ kind: 'told', party: 'people', returnFocusTo: () => [peopleButton.current] });
-          }}
-        >
-          {t('tellPeople')}
-        </Button>
-      ) : null}
-      {canWrite && live ? (
-        <Button
-          ref={noteButton}
-          variant="secondary"
-          onClick={() => {
-            setOpen({ kind: 'note', returnFocusTo: () => [noteButton.current] });
-          }}
-        >
-          {t('addStep')}
-        </Button>
-      ) : null}
-      {canWrite && live ? (
-        <Button
-          ref={closeButton}
-          variant="secondary"
-          onClick={() => {
-            setOpen({ kind: 'close', returnFocusTo: () => [closeButton.current] });
-          }}
-        >
-          {t('close')}
-        </Button>
-      ) : null}
-    </>
+  const tell = (party: PrivacyIncidentParty) => (
+    <Button
+      ref={party === 'board' ? boardButton : peopleButton}
+      variant={party === next ? 'primary' : 'secondary'}
+      onClick={() => {
+        setOpen({
+          kind: 'told',
+          party,
+          returnFocusTo: () => [
+            (party === 'board' ? boardButton : peopleButton).current,
+            more.current,
+          ],
+        });
+      }}
+    >
+      {t(party === 'board' ? 'tellBoard' : 'tellPeople')}
+    </Button>
   );
+  const under = (kind: 'note' | 'close') => () => {
+    setOpen({ kind, returnFocusTo: () => [more.current] });
+  };
 
   return (
     <Page
       width="detail"
+      back={{ href: privacyIncidentsHref(incident.entityId), label: t('back') }}
       title={t('pageTitle')}
-      description={
-        <span className="flex flex-wrap items-center gap-2">
-          {live ? (
-            <StatusBadge tone="warning">{t('open')}</StatusBadge>
-          ) : (
-            <StatusBadge tone="neutral">{t('closed')}</StatusBadge>
-          )}
-          <span>{t('foundAt', { at: formatDateTime(incident.detectedAt), company })}</span>
-        </span>
+      badge={
+        live ? (
+          <StatusBadge tone="warning">{t('open')}</StatusBadge>
+        ) : (
+          <StatusBadge tone="neutral">{t('closed')}</StatusBadge>
+        )
       }
-      actions={actions}
+      description={t('foundAt', { at: formatDateTime(incident.detectedAt), company })}
+      primary={
+        !canWrite || !live ? undefined : next === undefined ? (
+          <Button onClick={under('close')}>{t('close')}</Button>
+        ) : (
+          tell(next)
+        )
+      }
+      secondary={canWrite && live && next === 'board' && !peopleTold ? tell('people') : undefined}
+      more={
+        canWrite && live ? (
+          <MoreMenu
+            label={t('more')}
+            buttonRef={more}
+            failed={shell('moreFailed')}
+            items={[
+              { id: 'note', label: t('addStep'), onSelect: under('note') },
+              ...(next === undefined
+                ? []
+                : [{ id: 'close', label: t('close'), serious: true, onSelect: under('close') }]),
+            ]}
+          />
+        ) : undefined
+      }
     >
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <Fact label={t('fields.nature')}>{incident.nature}</Fact>
-        <Fact label={t('fields.records')}>{formatCount(incident.recordsAffected)}</Fact>
-        <Fact label={t('fields.board')}>
-          <Told
-            told={incident.boardNotifiedAt}
-            due={incident.boardDueAt}
-            late={incident.boardLate}
-          />
-        </Fact>
-        <Fact label={t('fields.people')}>
-          <Told
-            told={incident.peopleNotifiedAt}
-            due={incident.peopleDueAt}
-            late={incident.peopleLate}
-          />
-        </Fact>
-      </dl>
-      <p className="text-text-muted text-sm">{t('deadlinesNote')}</p>
-      <section className="flex flex-col gap-2" aria-labelledby="incident-steps">
-        <h2 id="incident-steps" className="text-lg font-semibold">
-          {t('stepsTitle')}
-        </h2>
+      {!live ? null : (
+        <WaitBand
+          tone={canWrite ? 'you' : 'others'}
+          title={t(`waits.${next ?? 'close'}`)}
+          detail={
+            next === undefined ? (
+              t('waits.closeDetail')
+            ) : (
+              <Told
+                told={null}
+                due={next === 'board' ? incident.boardDueAt : incident.peopleDueAt}
+                late={next === 'board' ? incident.boardLate : incident.peopleLate}
+              />
+            )
+          }
+        />
+      )}
+      <Facts
+        items={[
+          {
+            id: 'nature',
+            label: t('fields.nature'),
+            value: <span className="whitespace-pre-line">{incident.nature}</span>,
+          },
+          {
+            id: 'records',
+            label: t('fields.records'),
+            value: formatCount(incident.recordsAffected),
+          },
+          {
+            id: 'board',
+            label: t('fields.board'),
+            value: (
+              <Told
+                told={incident.boardNotifiedAt}
+                due={incident.boardDueAt}
+                late={incident.boardLate}
+              />
+            ),
+          },
+          {
+            id: 'people',
+            label: t('fields.people'),
+            value: (
+              <Told
+                told={incident.peopleNotifiedAt}
+                due={incident.peopleDueAt}
+                late={incident.peopleLate}
+              />
+            ),
+          },
+        ]}
+      />
+      <p className="text-text-muted">{t('deadlinesNote')}</p>
+      <Section title={t('stepsTitle')}>
         {incident.steps.length === 0 ? (
-          <p className="text-sm">{t('noSteps')}</p>
+          <p>{t('noSteps')}</p>
         ) : (
           <ol className="flex list-decimal flex-col gap-2 ps-6">
             {incident.steps.map((s) => (
               <li key={s.at}>
                 <span className="break-words whitespace-pre-line">{s.note}</span>
-                <span className="text-text-muted block text-sm">
+                <span className="text-text-muted block">
                   {s.by === null
                     ? formatDateTime(s.at)
                     : t('stepBy', { at: formatDateTime(s.at), name: s.by })}
@@ -343,7 +347,7 @@ export function PrivacyIncidentScreen({
             ))}
           </ol>
         )}
-      </section>
+      </Section>
       {open?.kind === 'told' ? (
         <NotifyDialog
           {...ref}

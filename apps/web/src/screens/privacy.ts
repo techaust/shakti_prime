@@ -1,6 +1,12 @@
 // Addresses and display rules of Admin › Privacy (DP1, docs/runs/phase7/dp1-privacy-rights.md).
 // Browser code: types only from the contracts.
-import type { PrivacyRequestState, PrivacyRequestView, PrivacySubjectDto } from '@shakti/contracts';
+import type {
+  PrivacyRequestDto,
+  PrivacyRequestRowDto,
+  PrivacyRequestState,
+  PrivacyRequestView,
+  PrivacySubjectDto,
+} from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import { customerHref } from './customers';
@@ -46,6 +52,57 @@ export const PRIVACY_STATE_TONE: Record<PrivacyRequestState, StatusTone> = {
   answered: 'success',
   refused: 'neutral',
 };
+
+/** From how many days before it is due a case says the days left rather than the date alone. */
+const NEAR_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The days until a case is due while that is near or past: 0 today, below it for each day late.
+ * Undefined for a day further off, and for a case that is answered or refused.
+ */
+export function daysUntilDue(
+  { dueOn, state }: Pick<PrivacyRequestRowDto, 'dueOn' | 'state'>,
+  today: string,
+): number | undefined {
+  if (isClosed(state)) return undefined;
+  const days = Math.round((Date.parse(dueOn) - Date.parse(today)) / DAY_MS);
+  return days <= NEAR_DAYS ? days : undefined;
+}
+
+/** Whether a case is answered or refused, after which nothing of it changes. */
+export function isClosed(state: PrivacyRequestState): boolean {
+  return state === 'answered' || state === 'refused';
+}
+
+/** What an open case waits for, in the order its work goes; none once it is closed. */
+export type PrivacyCaseWait =
+  | 'start'
+  | 'prepareCopy'
+  | 'copyComing'
+  | 'sendCopy'
+  | 'erase'
+  | 'tellErased'
+  | 'correct'
+  | 'answer';
+
+export function privacyCaseWait(
+  c: Pick<PrivacyRequestDto, 'kind' | 'state' | 'export' | 'erasedAt'>,
+): PrivacyCaseWait | undefined {
+  if (isClosed(c.state)) return undefined;
+  if (c.state === 'received') return 'start';
+  switch (c.kind) {
+    case 'access':
+      if (c.export === null || c.export.expired) return 'prepareCopy';
+      return c.export.fileId === null ? 'copyComing' : 'sendCopy';
+    case 'erasure':
+      return c.erasedAt === null ? 'erase' : 'tellErased';
+    case 'correction':
+      return 'correct';
+    default:
+      return 'answer';
+  }
+}
 
 /**
  * A `datetime-local` value (the person's own clock, India for the staff) as the instant the
