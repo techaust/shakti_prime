@@ -152,4 +152,69 @@ describe('mergeParts', () => {
     expect(() => mergeParts(order('name', 'asc'), parts, 2)).toThrow(/not merged/);
     expect(() => mergeParts(bySeenDown, parts, 2)).toThrow(/not merged/);
   });
+
+  it('takes a row two parts hold once, as the first part has it', () => {
+    const parts = [
+      {
+        rows: [
+          { ...row('9', 'a'), from: 1 },
+          { ...row('7', 'b'), from: 1 },
+        ],
+        more: false,
+      },
+      {
+        rows: [
+          { ...row('9', 'a'), from: 2 },
+          { ...row('5', 'c'), from: 2 },
+        ],
+        more: false,
+      },
+    ];
+    const merged = mergeParts(order('score', 'desc'), parts, 3);
+    expect(merged.rows.map((r) => [r.place.id, r.from])).toEqual([
+      ['a', 1],
+      ['b', 1],
+      ['c', 2],
+    ]);
+    // Three rows are the whole page, not the four the parts brought.
+    expect(merged.more).toBe(false);
+  });
+
+  it('orders by further columns before the id, each by its own type', () => {
+    const at = (value: string, seen: string, rowId: string) => ({
+      place: { value, then: [seen], id: rowId },
+    });
+    const surest = { key: mergeable.score, direction: 'desc', then: ['timestamptz'] } as const;
+    const parts = [
+      {
+        rows: [at('90', '2026-12-22 10:00:00+00', 'a'), at('9', '2026-12-22 12:00:00+00', 'd')],
+        more: false,
+      },
+      {
+        rows: [at('90', '2026-12-22 09:00:00+00', 'c'), at('90', '2026-12-22 09:00:00+00', 'b')],
+        more: false,
+      },
+    ];
+    expect(idsOf(mergeParts(surest, parts, 10).rows)).toEqual(['a', 'c', 'b', 'd']);
+  });
+
+  it('puts texts where the database put them, and refuses a row it did not place', () => {
+    const parts = [
+      { rows: [row('Élan', 'a'), row('Zed', 'b')], more: false },
+      { rows: [row('obrien', 'c')], more: false },
+    ];
+    const places = new Map([
+      ['a', 0],
+      ['c', 1],
+      ['b', 2],
+    ]);
+    expect(idsOf(mergeParts(order('name', 'asc'), parts, 10, places).rows)).toEqual([
+      'a',
+      'c',
+      'b',
+    ]);
+    expect(() => mergeParts(order('name', 'asc'), parts, 10, new Map([['a', 0]]))).toThrow(
+      /no place/,
+    );
+  });
 });

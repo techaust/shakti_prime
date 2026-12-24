@@ -15,7 +15,7 @@ import { useFailureText } from './use-failure-text';
  * it says why the act was refused and stays while the act is on its way. Each opening starts anew,
  * with a key of its own and no word of the last refusal. Once the act is done the page is read
  * again, or `to` opened; a refused one reads it again as the question is put away, since somebody
- * else may have changed the record.
+ * else may have changed the record. With no signal nothing is read, which would lose the page.
  */
 export function useAsking<T, I>(action: (input: I, key?: unknown) => Promise<ActionResult<T>>) {
   const common = useTranslations('common');
@@ -57,7 +57,7 @@ export function useAsking<T, I>(action: (input: I, key?: unknown) => Promise<Act
       open,
       onOpenChange: (next: boolean) => {
         setOpen(next);
-        if (!next && failure !== undefined) router.refresh();
+        if (!next && failure !== undefined && failure.error !== 'connection_lost') router.refresh();
       },
       pending,
       error: failureText(failure),

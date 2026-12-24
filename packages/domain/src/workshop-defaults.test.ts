@@ -428,6 +428,7 @@ describe('workshop defaults', () => {
         exportExpiryDays: 7,
         incidentBoardHours: 72,
         incidentPeopleHours: 72,
+        noticeInForceOn: null,
       },
     });
   });

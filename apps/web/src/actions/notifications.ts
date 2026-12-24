@@ -21,7 +21,7 @@ import {
   countNotices as countNoticesQuery,
   executeCommand,
   executeQuery,
-  listNotices as listNoticesQuery,
+  listNoticesAcross,
   loadNotificationSettings as loadSettingsQuery,
   loadPushBrowser as loadPushBrowserQuery,
   markAllNoticesRead as markAllCommand,
@@ -43,6 +43,7 @@ import { noticeCounts } from './notice-count-cache';
 import { toResult, type ActionResult } from './result';
 import {
   commandOptions,
+  companyRead,
   parseInput,
   requestMeta,
   signedIn,
@@ -68,11 +69,10 @@ export async function listNotices(
     const principal = await signedIn();
     const input = parseInput(ListNoticesInput, rawInput);
     const { requestId } = await requestMeta();
-    const page: NoticePageDto = await executeQuery(
+    const page: NoticePageDto = await listNoticesAcross(
       principal,
-      { requestId },
-      (context) => listNoticesQuery(context, input),
-      { name: 'listNotices' },
+      companyRead(principal, requestId, 'listNotices'),
+      input,
     );
     const t = createTranslator({ locale: 'en', messages: en, namespace: 'notifications' });
     return {

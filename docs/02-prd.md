@@ -128,7 +128,7 @@ Each requirement states what the product does, then its acceptance criteria (*AC
   - *AC:* the quote is valid for 15 days, to the end of the day in IST; afterwards it reads as expired, and a re-quote supersedes it at current prices.
   - *AC:* the quote number comes from the company's series for the financial year in the workshop format (SALE-1), with no gaps; the total rounds to the rupee with the round-off shown.
 - **SAL-04 Quote validations.** Sizing complete (TDH, kW); pump-curve bounds; sanctioned-load and DCR rules; stock availability shown.
-  - *AC:* an out-of-bounds sizing result blocks the quote and routes to review: a review task goes to the team lead.
+  - *AC:* an out-of-bounds sizing result blocks the quote and routes to review: a review task goes to the team lead, or to a manager when the lead has none.
   - *AC:* a quote without a recorded sizing is refused; only a person records the sizing a quote relies on.
   - *AC:* sizing results come from the pure, tested functions in `packages/domain`, never from a model.
   - *AC:* stock availability per line is shown once the stock ledger exists (Phase 3).
