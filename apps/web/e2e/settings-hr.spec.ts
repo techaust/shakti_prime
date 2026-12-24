@@ -567,7 +567,13 @@ test('sets a holiday for one company, sees it in its year and takes it off again
   await page.route('**/hr/holidays**', async (route) => {
     if (route.request().method() !== 'POST') return route.continue();
     const response = await route.fetch();
-    const group = { id: null, entityId: null, date: iso, name: `${name} of the group` };
+    const group = {
+      id: null,
+      entityId: null,
+      date: iso,
+      updatedAt: null,
+      name: `${name} of the group`,
+    };
     const body = (await response.text()).replace(
       new RegExp(`"holidays":\\[(?=.*"${name}")`),
       `"holidays":[${JSON.stringify(group)},`,
