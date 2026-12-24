@@ -1,11 +1,8 @@
 'use client';
 
 import type { Theme } from '@shakti/contracts';
-import { DeferredMenu, toast } from '@shakti/ui';
-import { CompanyIcon } from '@shakti/ui/icons';
+import { DeferredMenu } from '@shakti/ui';
 import type { Route } from 'next';
-import { useTranslations } from 'next-intl';
-import { unstable_rethrow } from 'next/navigation';
 import {
   useRef,
   useState,
@@ -14,18 +11,17 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import { signOut } from '../../actions/auth';
-import { leavePage } from './leave-page';
+import { useFocusAfterSwitch } from './focus-after-switch';
 import { CompanyTriggerButton, PersonTriggerButton, type CompanyOption } from './menu-triggers';
 import { PartBoundary, usePartFailure, type ShellPartName } from './shell-part';
-import { useCompanySwitch, useFocusAfterSwitch } from './use-company-switch';
+import { ShellIcon } from './shell-icon';
 
 /**
  * The company switcher in the top bar and the person's menu at the foot of the side menu: the shell
- * draws their buttons at once, and the menu
- * and its items load on first use, as every menu does (`DeferredMenu`), so one that arrives after
- * the person went elsewhere stays shut. What a choice starts is kept here, since the items are gone
- * once the menu closes, and the button shows that it is on its way.
+ * draws their buttons at once, and the menu and its items load on first use, as every menu does
+ * (`DeferredMenu`), so one that arrives after the person went elsewhere stays shut. What a choice
+ * starts runs in a transition of the button's, since the items are gone once the menu closes, and
+ * the button shows that it is on its way.
  */
 const loadCompanyChoices = () => import('./company-switcher').then((m) => m.CompanyChoices);
 const loadProfileItems = () => import('./profile-menu').then((m) => m.ProfileItems);
@@ -83,14 +79,14 @@ export function DeferredCompanySwitcher({
   companies: readonly CompanyOption[];
   active: number | undefined;
 }) {
-  const { pending, switchTo } = useCompanySwitch();
+  const [pending, start] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
   useFocusAfterSwitch(active, button);
   const only = companies.length === 1 ? companies[0] : undefined;
   if (only !== undefined) {
     return (
       <span className="flex max-w-64 min-w-0 items-center gap-2 px-2.5 font-medium max-md:px-1.5">
-        <CompanyIcon aria-hidden className="text-text-muted size-4 shrink-0" />
+        <ShellIcon name="company" className="text-text-muted size-4 shrink-0" />
         <span className="truncate">{only.label}</span>
       </span>
     );
@@ -102,7 +98,7 @@ export function DeferredCompanySwitcher({
       trigger={<CompanyTriggerButton ref={button} current={current} />}
       button={button}
       load={loadCompanyChoices}
-      items={{ companies, current, switchTo }}
+      items={{ companies, current, start }}
       pending={pending}
       align="start"
       className="w-68 min-w-0 max-w-(--radix-dropdown-menu-content-available-width)"
@@ -137,29 +133,8 @@ export function DeferredProfileMenu({
   /** Closes the phone's sheet this stands in, when a line of the menu leads elsewhere. */
   onNavigate?: () => void;
 }) {
-  const errors = useTranslations('errors');
   const [signingOut, startSignOut] = useTransition();
   const button = useRef<HTMLButtonElement>(null);
-  const leave = (forgetTheme: () => void) => {
-    leavePage((stayed) => {
-      startSignOut(async () => {
-        try {
-          await signOut();
-        } catch (error) {
-          try {
-            unstable_rethrow(error);
-          } catch (signedOut) {
-            // The answer to a sign-out is the way to the sign-in page, which arrives as an error.
-            // The next person at a shared desk starts from the device's own theme.
-            forgetTheme();
-            throw signedOut;
-          }
-          toast.error(errors('internal'));
-          stayed();
-        }
-      });
-    }, onNavigate);
-  };
   return (
     <DeferredItems
       name="account"
@@ -174,7 +149,7 @@ export function DeferredProfileMenu({
       }
       button={button}
       load={loadProfileItems}
-      items={{ ...person, companies, onNavigate, onSignOut: leave }}
+      items={{ ...person, companies, onNavigate, startSignOut }}
       pending={signingOut}
       align="start"
       // On a short screen the menu scrolls inside itself.

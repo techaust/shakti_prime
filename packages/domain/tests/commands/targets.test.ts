@@ -350,7 +350,11 @@ describe('progress', () => {
 
   it('shows a team lead the team and its callers, ranked, and no other team’s', async () => {
     const [team] = await asPrincipal(leadA, (ctx) => teamProgress(ctx, { period: 'day' }, NOW));
-    expect(team).toMatchObject({ teamId: teamA, teamName: 'target team A', metric: 'calls' });
+    expect(team).toMatchObject({
+      teamId: teamA,
+      teamName: expect.stringMatching(/^target team A /) as unknown,
+      metric: 'calls',
+    });
     const names = team?.leaderboard.map((r) => r.callerName) ?? [];
     expect(names).toContain('Progress Caller');
     expect(names).toContain('Progress Colleague');

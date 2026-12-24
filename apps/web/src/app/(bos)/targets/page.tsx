@@ -7,6 +7,7 @@ import { targetsGrid } from '../../../actions/targets';
 import { ReportOf } from '../../../components/reports/report-parts';
 import { Page } from '../../../components/shell/page';
 import { ChangedLately } from '../../../components/targets/changed-lately';
+import { NobodyHere } from '../../../components/targets/nobody-here';
 import { targetBars } from '../../../components/targets/target-bars';
 import { TargetChoices } from '../../../components/targets/target-choices';
 import { TargetsGrid } from '../../../components/targets/targets-grid';
@@ -30,7 +31,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * team's; the General Manager and an Executive the company's.
  */
 export default async function TargetsPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('targets'));
+  const { principal, access, activeEntityId, can } = await screenAccess(navRequires('targets'));
   const query = await searchParams;
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
@@ -76,6 +77,17 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
       company={names[entityId] ?? ''}
       tabs={tabs}
       bars={await targetBars(answer.data)}
+      nobody={
+        <NobodyHere
+          why={
+            can('admin.users.write', 'all')
+              ? 'make_team'
+              : can('sales.targets.write', 'entity')
+                ? 'ask_executive'
+                : 'not_in_team'
+          }
+        />
+      }
       changedLately={<ChangedLately history={answer.data.history} />}
     />
   );

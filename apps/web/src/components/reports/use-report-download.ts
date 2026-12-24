@@ -4,7 +4,7 @@ import type { ExportReportInput, ReportDto } from '@shakti/contracts';
 import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { exportReport } from '../../actions/reports';
-import type { ErrorKey } from '../../i18n/types';
+import { useSayError } from '../../i18n/use-error-words';
 import { saveFile } from '../screens/save-file';
 import { useCommand } from '../screens/use-command';
 
@@ -18,7 +18,7 @@ export function useReportDownload(
   file: (answer: ReportDto) => { name: string; text: string } | undefined,
 ) {
   const t = useTranslations('reports');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const app = useTranslations('app');
   const download = useCommand(exportReport);
   return {
@@ -34,7 +34,7 @@ export function useReportDownload(
         },
         {
           onFailed: ({ error, reference }) => {
-            toast.error(errors(error as ErrorKey), {
+            toast.error(sayError(error, reference), {
               ...(reference === undefined ? {} : { description: app('reference', { reference }) }),
             });
           },

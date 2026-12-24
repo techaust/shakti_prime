@@ -1,7 +1,7 @@
 'use client';
 
 import type { TargetMetric, TargetsGridDto } from '@shakti/contracts';
-import { Button, EmptyState, toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -54,6 +54,7 @@ export function TargetsGrid({
   company,
   tabs,
   bars,
+  nobody,
   changedLately,
 }: {
   data: TargetsGridDto;
@@ -64,6 +65,8 @@ export function TargetsGrid({
   tabs: ReactNode;
   /** What was done against each target, drawn on the server. */
   bars: TargetBars;
+  /** What stands in the grid's place when there is nobody to set a target for. */
+  nobody: ReactNode;
   /** The part under the grid, drawn on the server. */
   changedLately: ReactNode;
 }) {
@@ -248,7 +251,7 @@ export function TargetsGrid({
     >
       <TargetChoices chosen={chosen} companies={companies} />
       {rows.length === 0 ? (
-        <EmptyState message={t('empty')} />
+        nobody
       ) : (
         <div className="flex min-w-0 flex-col gap-2">
           {gone === null || !drawn ? null : (

@@ -19,7 +19,7 @@ const SNAP_CSS = join(import.meta.dirname, 'snap.css');
  *   of a screen never depends on the menu; and with it the bar at a phone's foot and the person's
  *   button, which differ by role as well;
  * - the top bar's notification bell and Agent Inbox, whose counts (shown, or not shown at none)
- *   move as other journeys file notices and suggestions;
+ *   move as other journeys file notices and suggestions (`snap.css` leaves the counts themselves out);
  * - the bot check's widget.
  */
 function alwaysMasked(page: Page): Locator[] {

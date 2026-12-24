@@ -8,14 +8,59 @@ import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 
+/** What the team trigger answers when a team was archived or moved under this very change. */
+export const ROLE_TEAM_REASONS = {
+  user_entity_roles_team_company: 'team_missing',
+  user_entity_roles_team_live: 'team_missing',
+};
+
 /**
- * Resolves role keys to ids and checks that every entity is in the caller's scope and every team
- * belongs to its entity (or is shared). Shared by invite and role-set.
+ * A role row as it is written, and as it was read before the change, with the role's key and the
+ * team's name of that moment beside their ids: the audit row keeps both, so the Activity log says
+ * which team somebody left or joined, whatever is renamed later.
+ */
+export interface EntityRoleRow {
+  entityId: number;
+  roleId: string;
+  roleKey: string;
+  teamId: string | null;
+  teamName: string | null;
+}
+
+/** A person's roles in the request's companies, in the order of the companies. */
+export async function readEntityRoles(
+  ctx: CommandContext,
+  userId: string,
+): Promise<EntityRoleRow[]> {
+  const uer = schema.userEntityRoles;
+  const r = schema.roles;
+  const t = schema.teams;
+  return ctx.tx
+    .select({
+      entityId: uer.entityId,
+      roleId: uer.roleId,
+      roleKey: r.key,
+      teamId: uer.teamId,
+      teamName: t.name,
+    })
+    .from(uer)
+    .innerJoin(r, eq(r.id, uer.roleId))
+    .leftJoin(t, eq(t.id, uer.teamId))
+    .where(and(eq(uer.userId, userId), inArray(uer.entityId, [...ctx.entityIds])))
+    .orderBy(uer.entityId);
+}
+
+/**
+ * Resolves role keys to ids and checks that every entity is in the caller's scope and every team is
+ * a live one of its entity (or is shared). The team is held until the command commits, so it cannot
+ * be archived under the person joining it. A role sent with no word on the team keeps the team the
+ * person is in there now (`current`); null takes them out of it. Shared by invite and role-set.
  */
 export async function resolveEntityRoles(
   ctx: CommandContext,
   entityRoles: readonly EntityRoleInput[],
-): Promise<{ entityId: number; roleId: string; teamId: string | null }[]> {
+  current: readonly EntityRoleRow[] = [],
+): Promise<EntityRoleRow[]> {
   const outside = entityRoles.filter((r) => !ctx.entityIds.includes(r.entityId));
   if (outside.length > 0) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
@@ -30,33 +75,42 @@ export async function resolveEntityRoles(
     .where(and(inArray(schema.roles.key, keys), isNull(schema.roles.archivedAt)));
   const roleIds = new Map(roleRows.map((r) => [r.key, r.id]));
 
-  const resolved: { entityId: number; roleId: string; teamId: string | null }[] = [];
-  for (const r of entityRoles) {
+  const resolved: EntityRoleRow[] = [];
+  for (const [index, r] of entityRoles.entries()) {
     const roleId = roleIds.get(r.roleKey);
     if (roleId === undefined) {
       throw new DomainError('validation_failed', `role ${r.roleKey} is not available`, {
         reason: 'role_missing',
       });
     }
-    if (r.teamId !== undefined) {
+    const teamId =
+      r.teamId === undefined
+        ? (current.find((c) => c.entityId === r.entityId)?.teamId ?? null)
+        : r.teamId;
+    let teamName: string | null = null;
+    if (teamId !== null) {
       const [team] = await ctx.tx
-        .select({ id: schema.teams.id })
+        .select({ name: schema.teams.name })
         .from(schema.teams)
         .where(
           and(
-            eq(schema.teams.id, r.teamId),
+            eq(schema.teams.id, teamId),
             isNull(schema.teams.archivedAt),
             or(isNull(schema.teams.entityId), eq(schema.teams.entityId, r.entityId)),
           ),
         )
-        .limit(1);
+        .limit(1)
+        .for('share');
       if (!team) {
-        throw new DomainError('validation_failed', 'team does not belong to the entity', {
+        throw new DomainError('validation_failed', 'team is not a live one of the entity', {
           reason: 'team_missing',
+          // Which of the roles it is, so the form names the company it is about.
+          issues: [{ path: `entityRoles.${String(index)}` }],
         });
       }
+      teamName = team.name;
     }
-    resolved.push({ entityId: r.entityId, roleId, teamId: r.teamId ?? null });
+    resolved.push({ entityId: r.entityId, roleId, roleKey: r.roleKey, teamId, teamName });
   }
   return resolved;
 }
@@ -174,7 +228,7 @@ export async function livePhoneCount(
 export async function insertEntityRoles(
   ctx: CommandContext,
   userId: string,
-  rows: readonly { entityId: number; roleId: string; teamId: string | null }[],
+  rows: readonly EntityRoleRow[],
 ): Promise<void> {
   await ctx.tx.insert(schema.userEntityRoles).values(
     rows.map((r) => ({
@@ -186,4 +240,40 @@ export async function insertEntityRoles(
       createdBy: ctx.principal.id,
     })),
   );
+}
+
+/** How much of a person's work took their new team (`app.move_work_to_team()`). */
+export interface MovedWork {
+  leads: number;
+  customers: number;
+  tasks: number;
+  inboxItems: number;
+}
+
+/**
+ * A person's work follows them into their team: in each company given, the leads they own, the
+ * customers they look after and their open tasks and inbox items take the team their role row now
+ * names, or none. The definer reads that row itself and moves whatever differs, so saving a
+ * person's roles unchanged puts right work written meanwhile. Nothing is written on a lead's
+ * timeline and its last change stays as it was; the counts go on the command's one audit row.
+ * Call it after the role rows are written.
+ */
+export async function moveWorkToTeam(
+  ctx: CommandContext,
+  userId: string,
+  entityIds: readonly number[],
+): Promise<MovedWork> {
+  const total: MovedWork = { leads: 0, customers: 0, tasks: 0, inboxItems: 0 };
+  for (const entityId of [...entityIds].sort((a, b) => a - b)) {
+    const [moved] = (await ctx.tx.execute(
+      sql`select leads, customers, tasks, inbox_items as "inboxItems"
+            from app.move_work_to_team(${userId}::uuid, ${entityId}::smallint)`,
+    )) as unknown as MovedWork[];
+    if (moved === undefined) throw new DomainError('internal', 'the work of a person did not move');
+    total.leads += moved.leads;
+    total.customers += moved.customers;
+    total.tasks += moved.tasks;
+    total.inboxItems += moved.inboxItems;
+  }
+  return total;
 }

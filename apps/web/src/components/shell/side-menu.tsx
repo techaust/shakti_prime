@@ -1,13 +1,13 @@
 'use client';
 
 import { cn } from '@shakti/ui';
-import { OpenIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { MenuAreaKey } from '../../menu';
 import { areaIconId, entryIconId, MenuIcon } from './menu-icon';
+import { ShellIcon } from './shell-icon';
 import { areaToOpen, markedEntry, type StaffMenu, type StaffMenuEntry } from './staff-menu';
 
 const row = cn(
@@ -131,8 +131,8 @@ export function SideMenu({
                         {areas(area.key)}
                       </span>
                       {collapsed ? null : (
-                        <OpenIcon
-                          aria-hidden
+                        <ShellIcon
+                          name="open"
                           className={cn(
                             'size-4! transition-transform duration-(--motion-fast) ease-out',
                             shown && 'rotate-90',
