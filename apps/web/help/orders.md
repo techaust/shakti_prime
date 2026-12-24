@@ -8,6 +8,7 @@ Orders made from accepted quotes, and dealers' own orders. The list opens on the
 - Press **New dealer order** to order for a dealer without a quote. What the dealer owes and their limit stand beside the total.
 - **Confirm the order** once it is ready, so stock is held and its payments are planned.
 - **Release the hold** of a dealer's order the credit check stopped, if you may, giving a reason.
+- Record the customer's loan under **Payments**. Before the order is confirmed, press **Record a loan** under the three dots.
 - Under the three dots, **Cancel this order** ends one that will not go ahead, with a reason.
 
 ## Good to know

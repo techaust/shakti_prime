@@ -65,7 +65,7 @@ import {
 } from '../../../../../screens/order-record';
 import { projectHref } from '../../../../../screens/projects';
 import { firstFailure } from '../../../../../screens/result';
-import type { AddressParams } from '../../../../../screens/sales-lists';
+import { one, type AddressParams } from '../../../../../screens/sales-lists';
 
 export const dynamic = 'force-dynamic';
 
@@ -205,9 +205,12 @@ export default async function OrderPage({
       : undefined,
     projectOf(principal, ref, data),
   ]);
+  const hasLoan = draftLoans?.ok === true && draftLoans.data.loans.length > 0;
+  // A draft with no loan has no Payments view, but a person may start one: from More, by its address.
+  const startsLoan = draftLoans?.ok === true && !hasLoan && draftLoans.data.canWrite;
   const views = viewsOf(data.state, reach, {
     money: true,
-    draftLoan: draftLoans?.ok === true && draftLoans.data.loans.length > 0,
+    draftLoan: hasLoan || (startsLoan && one(query, 'view') === 'payments'),
   });
   const open = openOrderView(query, views);
   return (
@@ -220,6 +223,7 @@ export default async function OrderPage({
       recordsPayments={reach.recordsPayments}
       sendsGoods={reach.sendsGoods}
       onDispatchView={open === 'dispatch'}
+      startsLoan={startsLoan && open !== 'payments'}
       project={project}
       tabs={<OrderTabs {...ref} views={views} open={open} counts={{ items: data.lines.length }} />}
       aside={

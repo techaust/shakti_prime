@@ -18,7 +18,7 @@ import { RESERVATION_JOURNEY, STOCK_JOURNEY, seededUsers } from './support/users
 // card and extends it; the Lead Converter reads the third and sees each line's status, never a
 // count. No quantity here is a client figure.
 
-const LINES = 'Items on this order';
+const LINES = 'Items';
 const HOLDS = 'Stock held for orders';
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
 

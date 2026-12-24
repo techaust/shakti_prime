@@ -3,6 +3,7 @@
 import type { OrderViewWait, SalesOrderDto, SalesOrderReasonInput } from '@shakti/contracts';
 import { Button, StatusBadge, toast } from '@shakti/ui';
 import { DispatchIcon } from '@shakti/ui/icons';
+import type { MoreItem } from '@shakti/ui/more-menu';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -34,6 +35,7 @@ export function OrderScreen({
   recordsPayments = false,
   sendsGoods = false,
   onDispatchView = false,
+  startsLoan = false,
   project,
   tabs,
   aside,
@@ -47,6 +49,8 @@ export function OrderScreen({
   sendsGoods?: boolean;
   /** The Dispatch view is open, whose own buttons make one: the header then offers none. */
   onDispatchView?: boolean;
+  /** A draft with no loan yet, to a person who may record one: its Payments view opens from More. */
+  startsLoan?: boolean;
   /** J1: the order's project, its link or Start project, from the page. */
   project?: ReactNode;
   tabs?: ReactNode;
@@ -89,6 +93,30 @@ export function OrderScreen({
     </Button>
   ) : null;
 
+  const more: MoreItem[] = [
+    ...(startsLoan
+      ? [
+          {
+            id: 'loan',
+            label: t('page.recordLoan'),
+            href: orderViewHref(order.entityId, order.id, 'payments'),
+          },
+        ]
+      : []),
+    ...(order.canCancel
+      ? [
+          {
+            id: 'cancel',
+            label: t('page.cancel'),
+            serious: true,
+            onSelect: () => {
+              setAsking('cancel');
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <Page
       width="detail"
@@ -126,23 +154,7 @@ export function OrderScreen({
       }
       primary={primary}
       secondary={project}
-      more={
-        order.canCancel ? (
-          <PageMore
-            label={moreLabel}
-            items={[
-              {
-                id: 'cancel',
-                label: t('page.cancel'),
-                serious: true,
-                onSelect: () => {
-                  setAsking('cancel');
-                },
-              },
-            ]}
-          />
-        ) : null
-      }
+      more={more.length === 0 ? null : <PageMore label={moreLabel} items={more} />}
     >
       <FailureMessage failure={confirm.failure} />
       <OrderStanding

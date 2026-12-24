@@ -182,7 +182,7 @@ test.describe('returns and leftover stock', () => {
     test('cancels the order wholly returned', async ({ page }) => {
       await page.goto(`/orders/1/${id(13)}`);
       await pickMore(page, 'Cancel this order');
-      const dialog = page.getByRole('dialog');
+      const dialog = page.getByRole('alertdialog');
       await dialog.getByLabel('Why it is cancelled').fill('The customer returned every item');
       await dialog.getByRole('button', { name: 'Cancel the order' }).click();
       await expect(page.getByText('Order cancelled.')).toBeVisible();

@@ -65,9 +65,8 @@ async function openLead(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { name, level: 2 })).toBeFocused();
 }
 
-/** The quote builder's word for a customer with no price tier yet. */
-const TIER_MISSING =
-  "This customer has no price tier yet. Ask an Executive to set it on the customer's page.";
+/** The quote builder's word for a customer with no price list yet. */
+const TIER_MISSING = 'No price list is chosen for this customer';
 
 /** S opens the lead's sizing on the rooftop's figures; they are typed and Enter saves. */
 async function sizeRooftop(page: Page): Promise<void> {

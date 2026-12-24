@@ -8939,6 +8939,7 @@
       "confirmed": "Order confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel this order",
+      "recordLoan": "Record a loan",
       "cancelled": "Order cancelled.",
       "questionFailed": "The question could not open. Check your internet connection and try again.",
       "failedTitle": "We could not show this order",

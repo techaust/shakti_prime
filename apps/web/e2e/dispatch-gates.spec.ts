@@ -147,7 +147,10 @@ test.describe('a dispatch waiting for a payment', () => {
     // Whoever has no finance.read learns that a payment is due, never how much.
     await expect(before.getByText(/₹|4,000/)).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Dispatch', exact: true }).last().click();
+    await page
+      .getByRole('navigation', { name: 'Views of this order' })
+      .getByRole('link', { name: 'Dispatch', exact: true })
+      .click();
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
     await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();

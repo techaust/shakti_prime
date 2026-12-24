@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { pickMore } from './support/sales';
 import { QUOTE_JOURNEY_COMPANY, seededUsers } from './support/users';
 
 // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2, PRD CRM-08). The seed gives each
@@ -28,9 +29,13 @@ test.describe("as a General Manager, a customer's loan on an order", () => {
   }) => {
     test.slow();
     const seed = seededUsers().loans.orders[projectName()];
-    await page.goto(
-      `/orders/${String(QUOTE_JOURNEY_COMPANY.entityId)}/${seed.orderId}?view=payments`,
-    );
+    await page.goto(`/orders/${String(QUOTE_JOURNEY_COMPANY.entityId)}/${seed.orderId}`);
+    // An order not confirmed yet has nothing to pay, so it has no Payments view until a loan is
+    // recorded: that starts from More.
+    const views = page.getByRole('navigation', { name: 'Views of this order' });
+    await expect(views.getByRole('link', { name: 'Payments' })).toHaveCount(0);
+    await pickMore(page, 'Record a loan');
+    await expect(views.getByRole('link', { name: 'Payments' })).toBeVisible();
     const loan = section(page, 'Loan');
     await expect(loan.getByText('No loan is recorded for this order.')).toBeVisible();
     await expect(loan.getByText('Dispatch does not wait for a loan')).toBeVisible();
