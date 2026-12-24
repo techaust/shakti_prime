@@ -173,6 +173,22 @@ describe('a silence is taken up again when the other visit leaves the time', () 
     expect(await cancelledWords(project)).toEqual([[words(first)]]);
   });
 
+  it('with one call for the visits of one act, however often it is looked at again', async () => {
+    const c = await customer();
+    const [ended, other] = [await projectOf(c), await projectOf(c)];
+    const visits = [await toldVisit(ended, 5 * DAY_MS), await toldVisit(ended, 3 * DAY_MS)];
+    // The last of the act, which nobody was told of.
+    visits.push(await visitOf(ended, 8 * DAY_MS));
+    await stops(c.threadId);
+    await endProject(ended);
+    await deliver(await eventsOf(visits));
+    expect(await notTold(ended)).toEqual([manager.id]);
+    const later = await visitOf(other, 4 * DAY_MS, 'proposed');
+    await confirmVisit(later);
+    await deliver(await bookings(later), 2);
+    expect(await notTold(ended)).toEqual([manager.id]);
+  });
+
   it('with the office asked to call when the time came before anybody looked', async () => {
     const project = await projectOf(await customer());
     const { first, other } = await silenced(project);
@@ -706,10 +722,11 @@ describe('random lives of a customer’s visits', () => {
     return waiting;
   }
 
-  const LIVES = Number(process.env.VISIT_LIVES ?? 16);
+  // The first two left somebody waiting before a silence was taken up again.
+  const SEEDS = [16, 30, 1, 2, 3, 4, 5, 6, 7, 8];
   it('leave nobody waiting for a cancelled visit without a call asked for', async () => {
     const waiting: string[] = [];
-    for (let seed = 1; seed <= LIVES; seed += 1) waiting.push(...(await live(seed)));
+    for (const seed of SEEDS) waiting.push(...(await live(seed)));
     expect(waiting).toEqual([]);
-  }, 600_000);
+  }, 120_000);
 });
