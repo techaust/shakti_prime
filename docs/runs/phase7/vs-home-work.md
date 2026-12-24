@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads inside one company at a time, and no new write. It becomes A if any read is made to cross companies in one statement |
 | Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026 |
-| State | the early check is built: the reads, their tests and the table of lines; no screen |
+| State | the early check is built and waits for the whole security run on a new database; no screen |
 | Next step | the lead reads the early check; then the screens |
 
 ## Brief
@@ -92,23 +92,25 @@ One new file a role in `apps/web/src/components/home/`, `apps/web/src/actions/` 
 ### 24-12-2026, seat 1: early check
 Opus 5.6 at high. Reads, counts and their tests only: no screen, no command, no table, no policy, no definer and no migration of this slice's own. It stays Tier B: every read refuses a request over more than one company (`oneCompany()`), so none crosses companies in one statement.
 
-**Branches taken in,** each by a merge commit with a typecheck after it, all in `packages`, `apps/web` and the documents. The migrations of each moved after those already here; each stands once, the journal's times rise, `db:generate` reports no change, and no two branches redefine one function.
+**Branches taken in,** each by a merge commit with a typecheck after it. Each migration stands once, the journal's times rise, `db:generate` reports no change, and no two branches redefine one function.
 
 | Branch | At | Migrations here | Why |
 |---|---|---|---|
-| `feat/vs-people` | `7b340aad0` | 0459 to 0461 | M23, the attendance to decide; it holds the reads of `feat/vs-money` (M19, M21, Tally's counts), whose later commits are tests alone, so that branch was not taken by itself |
-| `feat/vs-projects` | `f95f9a274` | 0462, 0463 | the stages, the rule of what a project waits for |
+| `feat/vs-people` | `7b340aad0` | 0466 to 0468 | M23, the attendance to decide; it holds the reads of `feat/vs-money` (M19, M21, Tally's counts), whose later commits were tests alone, so that branch was not taken by itself |
+| `feat/vs-projects` | `f95f9a274` | 0469, 0470 | the stages, the rule of what a project waits for |
 | `feat/vs-visits` | `4b1946ef2` | none more | the queue of checks, approvals and papers (M17's rule); the schedule's count |
-| `feat/vs-prices` | `712116dab` | 0464 to 0466 | M22, the dealers' positions. Its typing of price lists was still being mended |
-| `feat/vs-buying` | `c0538e208` | 0467 to 0474 | M14's rule; it brought `vs-shell` `db8f2abb4` with it |
-| `feat/vs-stock` | `c829f41df` | 0475, 0476 | M15, M16, the dispatches with what holds them |
-| `feat/vs-home` | `bc16c5719` | none | this slice's frame, as it stood then |
+| `feat/vs-prices` | `712116dab` | 0471 to 0473 | M22, the dealers' positions. Its typing of price lists was still being mended |
+| `feat/vs-buying` | `c0538e208` | 0474, 0475 | M14's rule |
+| `feat/vs-stock` | `c829f41df` | 0476, 0477 | M15, M16, the dispatches with what holds them |
+| `feat/vs-home` | `bc16c5719`, `87398edc9` | none | this slice's frame, as its review began |
+| `main` | `b5176ecab` | to 0465, its own | the tests that a used database failed, and one that `fu-calls-lists` needed |
 
-The seven moved on while this was built (most now stand on `vs-shell` `db8f2abb4`); their later commits are not here.
+The areas moved on while this was built; their later commits are not here.
 
 **What two branches said differently,** mended here so that the whole compiles and its tests pass, for the area to look at when the second of them merges:
 - *An item an undone import took out of sale* (`fu-calls-lists` through `vs-buying`) could be kept out in the item's sheet, which `vs-prices` replaced by a page: the page has it now (`ItemUndone` in `catalogue/record-more.tsx`), with the same test.
 - *A serial counted in another bin than the records had it* (`fu-stock-lists`) was said in the review screen `vs-stock` rewrote: the new review says it (`found` in `screens/stock-counts.ts`), with the test's cases moved there. **Its journey** (`e2e/stock-counts.spec.ts`, "of a bin holding a unit the records have in another") still walks through the old counting screen and will fail: `vs-stock` rewrites it when it takes that line.
+- *The list of reads over several companies* (`several-company-reads.ts`) did not know the reads of `vs-buying`, `vs-prices` and `vs-stock`: each stands there now under the reason that is true of it, three of the stock's under the one for reads that name a customer by the order's own rule. The two ids an undone import leaves (`archived_by_import`) are decided in the test of joined customers, as on `main`.
 - The errors of `vs-stock`'s screens now come from the one file of error sentences (`FailureWords`, the arrival's photo).
 
 **Built** (19 reads, exported from `@shakti/domain`; contracts in `packages/contracts/src/dto/home-work.ts` and twelve kinds in `home-day.ts`)
@@ -213,6 +215,22 @@ In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-wai
 | `homeRolesOf` | 1.9 | 1.9 | |
 
 **The indexes: none made (lead to confirm), as `vs-home` did with I1 and I2.** With I3 the checks' statement falls from 1.7 to 1.0 ms and the read stays the same (9.4 and 9.2 ms). With I4 the statement with the reminders falls from 7.3 to 3.6 ms, the read from 14.4 to 9.6 ms. Without I4 the day's reminders are found through `payment_reminders_milestone_day_unique`, whose second column the day is, over all companies, so this statement grows with their history; at two years it does not need it. M23 needs no index by days.
+
+**Checks,** on the code as it is here unless a row says otherwise
+
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, on a new database | **the lead's to run**: the migrations were renumbered after `main` was taken in, so this slot's database no longer takes them |
+| Domain suite on this slot's used database, before `main` was taken in | 4,153 of 4,157 passed. Of the four, one was this slice's (a list read past its first page; mended, 72 of 72 since), one the two ids above, and two `main` has mended since (`admin-lists`, `lead-guard`) |
+| Web suite on the same | 959 of 963 passed, 3 skipped; `sync.test.ts` failed as `vs-home` reported it does on a used database |
+| 20 files of the db suite (roles by company, grants, policies, isolation) | 1,636 passed |
+| Typecheck; `pnpm lint`, whole; `pnpm format:check`; `pnpm copy-lint` | passed |
+| Unit tests contracts 382, db 249, domain 4,648 and web 3,900 passed, 1 skipped |
+| `pnpm build` | passed, before `main` was taken in |
+| `js-budget` | `/home` 183.6 of 185 kB. **Over, by the areas meeting and not by this slice:** `/customers/[accountId]` 193.2 of 193, `/projects` 193.2 of 192, `/procurement/orders/[id]/edit` 188.0 of 188 |
+| `check-doc-links.py` | one, `fu-label-files.md`, which came with the line |
+
+**Not run:** the journeys and pictures (no screen; and the one journey named above); the reads by several people at once.
 
 **Assumptions**
 - *Goods coming in* are the orders sent and not whole, Buying's *Due in*; one approved and not sent is work for whoever sends it, and is late among the late ones only. A receipt that was reversed is not on the day's line.
