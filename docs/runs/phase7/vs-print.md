@@ -5,9 +5,9 @@
 | Branch | `feat/vs-print` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for the papers (part A), B for labels and emails (part B) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)); lead to confirm |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), taken over and finished on seat 14 (lane 791), Opus 5.6 at high |
-| State | part A built and checked; the screen of point 9 waits for `vs-shell` |
-| Next step | the lead reads the report and its five questions; the review; the prep; the screen of point 9 once `vs-shell` is on `main` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), taken over and finished on seat 14 (lane 791), the review's fixes on seat 15 (lane 853), Opus 5.6 at high |
+| State | part A built, reviewed and its six findings fixed, with migrations and pictures ready; the screen of point 9 waits for `vs-shell` |
+| Next step | the lead checks the fixes, takes `main` in and merges; the screen of point 9 once `vs-shell` is on `main` |
 
 ## Brief
 Every paper, label and email that leaves the system looks like one company's, says first what its reader came for, and can be signed, paid or answered. The owner approved the direction on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), then [the audit of the papers and emails](../../14-reviews/2026-12-ux-audit/print-mail.md) whole (its findings are F1 to F43 below), [the design system](../../08-design-system.md) §6 and §11, [ADR 0009](../../adr/0009-chromium-html-pdf-and-print.md) and [the print notes](../../04-architecture-appendix/print.md). The drawing's part is `pages/public.js` and `pages/public.css` in `origin/docs/design-proposal:docs/13-client-packs/design-proposal/`: open `paper-quote`, `paper-proforma`, `paper-challan`, `paper-labels` and `mail-invite`, and read the lane `public` in its report (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`).
@@ -378,6 +378,35 @@ The six findings of the review, as the lead answered them, then `main` (#478, an
 4. The marked challan's file has the same name as the first, as the order's has.
 5. The test's record of the figures before the slice (`figures-before.json`) was read again for the five challans, from the old template at `6595a94ca`, because their fixture's values changed. The other papers' records are untouched.
 6. `render-job.ts`, the dispatch sheet's page and `dispatch-actions.tsx` are outside the files this slice owns; finding 2 needs them.
+
+**Checks,** on `main` at `69f78ed67` (#483) taken into the branch; `main` was not taken in again
+| Check | Result |
+|---|---|
+| `pnpm test:security`, whole, once and unbroken, on an empty database, on the code of `61018de53` (28 min 51 s) | db 3,912 passed (121 files); domain 3,451 passed (209); web 875 passed and 3 skipped (79): the three need the OCR model, which CI has (one in `phase4-identity`, two in `customer-documents`) |
+| Unit tests of the papers and their worker (`src/print`, `src/workers/pdf`); domain `src/finance` | 289 passed (16 files); 54 passed (6 files) |
+| `pnpm typecheck`; ESLint on the files changed, in four groups; `format:check`; `copy-lint` | passed |
+| `pnpm build`; `js-budget` | passed; 138 pages within their budget |
+| Journeys `print`, `print-pdf`, `help`, `dispatch`, three projects, pictures not compared (before #483; the runs of the pictures below repeat them after it) | 81 passed, 58 skipped (light only, or another width) |
+| `check-doc-links.py` | 1 finding, a path in `fu-label-files.md`, which stands so on `main` |
+
+**The pictures** were made with `e2e:snap` in the Linux image, one project at a time, each on its own fresh database, for the specs `design`, `discom-packs`, `dispatch`, `finance`, `help`, `print`, `print-pdf`, `project-handover`, `quotes` and `subsidy`. Each one changed was opened beside its old one.
+| Project | Made | Compared, second seeded run |
+|---|---|---|
+| Light | 13 changed, 6 new; 113 passed | 108 passed, 2 failed; `help`, `print` and `print-pdf` once more: 58 passed, 1 skipped |
+| Dark | 4 changed; 88 passed, 33 skipped | 83 passed, 33 skipped, 2 failed |
+| Phone | 4 changed; 89 passed, 32 skipped | 84 passed, 32 skipped, 2 failed |
+
+- **New, in light:** `print-purchase-order`, `print-challan-delivery`, `print-count-sheet-no-values`, and the cancelled order, challan and proforma. **Changed in all three projects:** `discom-packs-card`, `project-handover`, `quote-page`, `subsidy-tab`. The other nine changed ones are papers.
+- **The two failures of each second run** come from the used database: `dispatch.spec.ts` needs an order with no dispatch yet, and `finance-payment-terms` shows one more published version. Both passed on the fresh database, with their pictures unchanged. No comparison on a second fresh database was made for them.
+- `design-parts` was drawn anew in the three projects, and no pixel differs.
+- `project-handover` on the phone shows the tab "Documents" darker, because the journey's pointer rests on it: the same in two runs, and inside the allowance. The spec is another slice's and was left.
+- The narrow item column of `print-quote-real` comes from the pictures' own stylesheet, which fixes the widths of a masked table; the paper itself is not so.
+
+**Not run or not known**
+- The whole journey set, and the whole-repository lint in one go (it was run on the files changed).
+- Nothing was printed on real paper, and no code was scanned with a phone.
+- No `EXPLAIN`: there is no new list or search.
+- `vs-projects` also holds migrations 0461 and 0462: whichever merges second moves its own.
 
 ### 24-12-2026, the lead's answers to the five questions
 
