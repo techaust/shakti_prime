@@ -121,7 +121,11 @@ for (const { path, what } of [
       const answer = reads.hold();
       await tab('RCREF').click();
       await expect(tab('RCREF')).not.toHaveAttribute('aria-current', 'page');
+      // The press is seen at once, however long the answer takes.
+      const words = tab('RCREF').getByText('RCREF');
+      await expect(words).toHaveClass(/text-accent-text/);
       answer();
+      await expect(words).not.toHaveClass(/text-accent-text/);
       await expect(tab('RCREF')).toHaveAttribute('aria-current', 'page');
       await expect(page).toHaveURL(/company=4/);
     });
