@@ -27,11 +27,14 @@ const DAILY_TARGET = '40';
  * target", which is pressed first.
  */
 async function box(page: Page, name: string, metric: string): Promise<Locator> {
-  const input = page.getByRole('textbox', { name: `${name}, ${metric}: target`, exact: true });
-  await hydrated(input.or(page.locator(`[aria-label="${name}, ${metric}: target"]`)).first());
-  if (!(await input.isVisible())) {
-    await page.getByRole('button', { name: `Add a target for ${name}` }).click();
+  const input = page.locator(`input[aria-label="${name}, ${metric}: target"]`);
+  await input.waitFor({ state: 'attached' });
+  if (projectName() === 'phone' && !(await input.isVisible())) {
+    await (
+      await hydrated(page.getByRole('button', { name: `Add a target for ${name}`, exact: true }))
+    ).click();
   }
+  await hydrated(input);
   await expect(input).toBeVisible();
   return input;
 }

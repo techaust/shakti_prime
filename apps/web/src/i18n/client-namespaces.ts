@@ -211,6 +211,8 @@ export type ClientScope = keyof typeof CLIENT_SCOPES;
  * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
  */
 export const PAGE_WORDS = {
+  // The words of job costs and margins, which a reader of the other reports is not sent.
+  '/reports/job-cost-variance': { scope: '/reports', group: 'reports', part: 'jobCostVariance' },
   '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
   '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
   '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },

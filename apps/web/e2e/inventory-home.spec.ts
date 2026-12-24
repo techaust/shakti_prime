@@ -113,7 +113,12 @@ const FIGURE_LISTS: readonly [RegExp, string, string, string | undefined][] = [
   [/Claims with a replacement given$/, ...CLAIMS],
   [/Claims with the supplier$/, ...CLAIMS],
   [/Below reorder level$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
-  [/No movement in \d+ days$/, 'Stock ageing', 'Stock ageing', REPORT_EMPTY],
+  [
+    /No movement in \d+ days$/,
+    'Stock that has not moved',
+    'Stock that has not moved',
+    REPORT_EMPTY,
+  ],
   [/Held in quarantine$/, 'Stock on hand', 'Stock on hand', REPORT_EMPTY],
 ];
 

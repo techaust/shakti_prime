@@ -188,7 +188,7 @@ test.describe('as the Executive, the reports', () => {
   test('say beside the date what is wrong with it, and take the cursor there', async ({ page }) => {
     await page.goto('/reports/funnel?company=1&from=2024-10-01&to=2025-12-23');
     const wrong = 'A report covers one year at most. Choose a start date from 23-12-2024.';
-    await expect(page.getByText(wrong)).toBeVisible();
+    await expect(page.getByText(wrong).filter({ visible: true })).toBeVisible();
     await expect(
       page.getByText('The figures appear here as soon as the dates are right.'),
     ).toBeVisible();
@@ -322,7 +322,9 @@ test.describe('as the General Manager', () => {
     await expect(listed(page, 'Quotes to orders')).toBeVisible();
     await expect(listed(page, 'Stock value')).toHaveCount(0);
     await expect(listed(page, 'Job costs against budget')).toHaveCount(0);
-    expect(await page.content()).not.toMatch(/margin|Job costs against budget/i);
+    // Nor in what the browser was sent, but for the styles, whose margins are of another kind.
+    const sent = (await page.content()).replaceAll(/<style.*?<\/style>/gs, '');
+    expect(/.{0,60}(?:margin|job costs? against).{0,60}/i.exec(sent)?.[0]).toBeUndefined();
     await expectNoAxeViolations(page);
   });
 
