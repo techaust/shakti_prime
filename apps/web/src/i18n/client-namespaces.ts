@@ -159,16 +159,20 @@ export const CLIENT_SCOPES = {
   // sizing form's labels, and a photo's place and time. J10: the gate cards' packs for the
   // electricity company.
   '/projects': [
+    'approvals',
     'common',
     'discomPacks',
     'documents',
     'fieldPhotos',
     'files',
+    'formPage',
     'paperGaps',
+    'pictureViewer',
     'projects',
     'schedule',
     'sizing',
     'subsidy',
+    'unsaved',
   ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by

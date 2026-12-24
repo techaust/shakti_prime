@@ -3,15 +3,12 @@
 import {
   DomainError,
   FileDocumentIntakeInput,
-  ListDocumentQueueInput,
   OpenWaitingDocumentInput,
   ProjectDocumentAsksInput,
   RejectDocumentIntakeInput,
   RequestDocumentsInput,
   SetDocumentTrialInput,
   type DocumentIntakeMoved,
-  type DocumentQueueDto,
-  type WaitingDocumentCountsDto,
   type DocumentSettingsDto,
   type DocumentRequestDto,
   type ProjectDocumentAsksDto,
@@ -21,8 +18,6 @@ import {
   executeQuery,
   fileDocumentIntake,
   getStoredFile,
-  listDocumentQueue,
-  waitingDocumentCounts,
   readDocumentSettings,
   readProjectDocumentAsks,
   rejectDocumentIntake,
@@ -73,34 +68,6 @@ export async function loadProjectDocumentAsks(
       (ctx) => readProjectDocumentAsks(ctx, input),
       { name: 'loadProjectDocumentAsks' },
     );
-  });
-}
-
-/** Documents waiting for a person, one page, oldest first. */
-export async function loadDocumentQueue(
-  rawInput: unknown,
-): Promise<ActionResult<DocumentQueueDto>> {
-  return toResult('loadDocumentQueue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListDocumentQueueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (ctx) => listDocumentQueue(ctx, input),
-      { name: 'loadDocumentQueue' },
-    );
-  });
-}
-
-/** How many documents wait in each of the person's companies, so one company's queue names the others. */
-export async function loadWaitingDocumentCounts(): Promise<ActionResult<WaitingDocumentCountsDto>> {
-  return toResult('loadWaitingDocumentCounts', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => waitingDocumentCounts(ctx), {
-      name: 'loadWaitingDocumentCounts',
-    });
   });
 }
 

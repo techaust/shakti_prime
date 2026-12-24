@@ -1165,14 +1165,13 @@
     "financeAgeing": "Payments due by age",
     "settingsDocumentRequirements": "Document requirements",
     "stockValuationChecks": "Month-end stock check",
-    "projectsSubsidy": "Subsidy approvals",
     "reports": "Reports",
     "inventoryDispatch": "Dispatch",
     "myExpenses": "My expenses",
     "settingsChecklists": "Quality checklists",
     "financeExpenses": "Expense claims",
     "reconciliation": "Reconciliation",
-    "projectsDocuments": "Documents to check",
+    "projectsApprovals": "Papers and approvals",
     "adminPrivacy": "Privacy",
     "hrAttendance": "My attendance",
     "hrAttendanceTeam": "Team attendance",
@@ -16093,5 +16092,125 @@
   },
   "formPage": {
     "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
+  },
+  "approvals": {
+    "title": "Papers and approvals",
+    "loading": "Loading the papers and approvals",
+    "sides": {
+      "label": "Papers and approvals",
+      "todo": "For you to do",
+      "waiting": "Waiting for others",
+      "todoUrgent": "{count, plural, one {# thing for you to do} other {# things for you to do}}"
+    },
+    "find": {
+      "label": "Narrow the list",
+      "search": "Customer, village or project number",
+      "kind": "Kind",
+      "anyKind": "Papers, approvals and checks",
+      "kinds": {
+        "approval": "Approvals",
+        "paper": "Papers",
+        "check": "Checks"
+      },
+      "company": "Company",
+      "anyCompany": "All companies"
+    },
+    "list": {
+      "todoCaption": "For you to do, the longest waiting first",
+      "waitingCaption": "Waiting for others, the longest waiting first",
+      "customer": "Customer",
+      "what": "What it is",
+      "since": "Here since",
+      "waited": "Waiting",
+      "action": "What to do",
+      "today": "Today, {time}",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "what": {
+      "paper": "A paper",
+      "check": "{step}, check"
+    },
+    "badge": {
+      "approval_returned": "Sent back",
+      "approval_to_send": "Ready to send",
+      "authority": "Electricity company",
+      "portal": "Subsidy portal",
+      "paper_to_check": "Paper",
+      "check_to_sign": "Sign-off",
+      "customer_asked": "Customer"
+    },
+    "about": {
+      "returned": "No reason was written down",
+      "toSend": "All papers are here",
+      "handedIn": "Handed in on {date}",
+      "sentBy": "Sent by {name} on {date}",
+      "sent": "Sent on {date}",
+      "ownApproval": "You sent it, so someone else records the answer",
+      "whatsapp": "Sent on WhatsApp",
+      "otherNumber": "Sent on WhatsApp from another number",
+      "protected": "Someone who may see identity and bank papers checks it",
+      "filledIn": "Filled in by {name}",
+      "filledInOn": "Filled in on {date}",
+      "ownCheck": "You filled it in, so someone else signs it off",
+      "asked": "Asked on WhatsApp on {date}"
+    },
+    "button": {
+      "put_right": "Put it right",
+      "send": "Send",
+      "record_answer": "Record answer",
+      "file_papers": "Check",
+      "sign_off": "Check",
+      "named": "{action}: {name}, {what}"
+    },
+    "empties": {
+      "todoTitle": "Nothing waits for you",
+      "todo": "Papers to check, approvals to send and checks to sign off appear here.",
+      "seeWaiting": "See what others do",
+      "waitingTitle": "Nothing waits for others",
+      "waiting": "What lies with the electricity company, the portal, a customer or a colleague appears here.",
+      "foundTitle": "Nothing matches",
+      "found": "Try another name or number, or clear the filters.",
+      "clear": "Clear the filters"
+    },
+    "paper": {
+      "tab": "Check a paper, {name}",
+      "title": "Check a paper",
+      "about": "{left, plural, =1 {The last paper to check.} other {# papers to check, with this one.}} {own, select, yes {Sent on WhatsApp on {date} at {time} from the customer’s own number.} other {Sent on WhatsApp on {date} at {time} from another number than the customer’s.}}",
+      "hidden": "Identity and bank account numbers are hidden on this copy.",
+      "picture": "The paper that {name} sent",
+      "question": "What is this paper?",
+      "sure": "We are fairly sure it is this one.",
+      "unsure": "It may be this one. Look at it closely.",
+      "needed": "Asked for, not here yet",
+      "neededOnly": "Needed for this step, not here yet",
+      "another": "Another paper",
+      "anotherDetail": "Choose from the full list",
+      "anotherKind": "Which paper it is",
+      "choose": "Choose a paper",
+      "missing": "Choose what the paper is.",
+      "where": "Where it goes",
+      "project": "Project",
+      "neededFor": "Asked for",
+      "counts": "Counts for",
+      "countsNothing": "No paper of this step. It is kept with the customer’s papers.",
+      "countsWhich": "Counts for",
+      "file": "File this paper",
+      "filed": "The paper is filed.",
+      "reject": "Reject",
+      "rejected": "The paper is rejected.",
+      "ask": {
+        "title": "Reject this paper?",
+        "detail": "Our copy of it is removed. The message stays in the chat, and the customer is not told.",
+        "reason": "Why is it rejected?",
+        "reasonHelper": "Say what is wrong with it, such as a photo that is not clear.",
+        "reasonMissing": "Write why it is rejected.",
+        "confirm": "Reject the paper"
+      },
+      "protectedTitle": "You cannot open this paper",
+      "protected": "It shows an identity or bank number. Someone who may see such papers checks it.",
+      "goneTitle": "This paper no longer waits",
+      "gone": "Someone has filed or rejected it already.",
+      "backToList": "Papers and approvals"
+    }
   }
 }

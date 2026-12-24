@@ -5,6 +5,7 @@
 import type { ProjectFlow, ProjectState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import { approvalsHref } from './approvals';
 import type { ProjectView } from './project-list';
 
 /** Where on a project's page an address opens, and the view of the list its way back returns to. */
@@ -38,9 +39,9 @@ export function projectFormHref(
   return withPlace(`/projects/${String(entityId)}/${projectId}/${form}`, { from });
 }
 
-/** Documents to check of one company: the choice stays in the address. */
+/** The papers of one company that wait to be checked, on Papers and approvals. */
 export function documentQueueHref(entityId: number): Route {
-  return `/projects/documents?company=${String(entityId)}` as Route;
+  return approvalsHref('todo', { entityId, group: 'paper' });
 }
 
 /** How each state of a project reads as a badge. */

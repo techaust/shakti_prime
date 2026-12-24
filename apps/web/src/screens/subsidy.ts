@@ -5,7 +5,6 @@
 
 import type { SubsidyGateKey, SubsidyGateState, SubsidyStage } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
-import type { Route } from 'next';
 
 /** How each state of a gate reads as a badge. */
 export const GATE_STATE_TONE: Record<SubsidyGateState, StatusTone> = {
@@ -14,11 +13,6 @@ export const GATE_STATE_TONE: Record<SubsidyGateState, StatusTone> = {
   approved: 'success',
   rejected: 'warning',
 };
-
-/** `/projects/subsidy` of one company. */
-export function subsidyQueueHref(entityId: number): Route {
-  return `/projects/subsidy?company=${String(entityId)}` as Route;
-}
 
 /** The stages with a gate of their own: the project leaves them by the gate's approval. */
 const GATED: ReadonlySet<SubsidyStage> = new Set<SubsidyGateKey>([
