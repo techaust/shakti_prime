@@ -14226,78 +14226,6 @@
     "prepareAgain": "Prepare again"
   },
   "incentives": {
-    "title": "Incentives",
-    "intro": "What each person and referral partner earned in a month that has closed, and what has been released for payment.",
-    "filters": "Choose the month",
-    "company": "Company",
-    "month": "Month",
-    "apply": "Show",
-    "noMonths": "No month has been worked out yet. A month's incentives are worked out the day after it ends, once the company has an incentive rule.",
-    "confirmed": "HR has confirmed this month.",
-    "notConfirmed": "HR has not confirmed this month yet.",
-    "confirmMonth": "Confirm the month",
-    "confirmTitle": "Confirm {month}",
-    "confirmIntro": "This releases the month's incentives that wait for HR, such as those for calls and leads qualified. It cannot be undone.",
-    "submit": "Confirm",
-    "confirmDone": "{month} confirmed. {count, plural, =0 {Nothing was waiting for it.} one {# incentive released.} other {# incentives released.}}",
-    "payeesCaption": "What each person and partner earned in {month}",
-    "columns": {
-      "name": "Name",
-      "earned": "Earned",
-      "released": "Released",
-      "waiting": "Waiting",
-      "withdrawn": "Taken back"
-    },
-    "partner": "Referral partner",
-    "unnamed": "Name not shown",
-    "noPayees": "Nobody earned an incentive in this month.",
-    "nextPage": "Next page",
-    "firstPage": "First page",
-    "statement": {
-      "title": "Statement for {name}",
-      "own": "Your statement for {month}",
-      "of": "{month}",
-      "leftOn": "Left on {date}",
-      "phone": "Phone {phone}",
-      "phoneEnding": "Phone ending {digits}",
-      "totals": "Earned {earned}. Released {released}. Waiting {waiting}. Taken back {withdrawn}.",
-      "caption": "What each line earned",
-      "empty": "You earned no incentive in this month.",
-      "emptyPayee": "Nothing was earned in this month.",
-      "columns": {
-        "what": "For",
-        "order": "Order",
-        "target": "Monthly target",
-        "actual": "Done",
-        "slab": "Slab reached",
-        "rate": "Rate",
-        "units": "Counted",
-        "amount": "Amount",
-        "state": "Status"
-      },
-      "commission": "Referral commission",
-      "noTarget": "No monthly target was set, so nothing was earned.",
-      "belowSlab": "The month did not reach the first slab, so nothing was earned.",
-      "slab": "From {pct} %",
-      "settledByCreditNote": "Settled with a credit note",
-      "releaseOn": {
-        "order_paid": "Released when the order is paid in full",
-        "month_confirmed": "Released when HR confirms the month"
-      },
-      "cancelCommission": "Cancel",
-      "cancelTitle": "Cancel this commission",
-      "cancelIntro": "A credit note settled this order, so no payment will release this commission. Say why you are cancelling it.",
-      "reason": "Reason",
-      "reasonMissing": "Say why you are cancelling this commission.",
-      "cancelSubmit": "Cancel commission",
-      "cancelDone": "Commission cancelled."
-    },
-    "state": {
-      "accrued": "Waiting",
-      "released": "Released",
-      "withdrawn": "Taken back",
-      "cancelled": "Cancelled"
-    },
     "metric": {
       "calls": "Calls",
       "qualified": "Leads qualified",
@@ -14354,32 +14282,25 @@
       "stopSubmit": "Stop rule",
       "stopDone": "Rule stopped."
     },
-    "lines": {
-      "for": "For",
-      "done": "Done",
-      "each": "Each",
-      "earned": "Earned",
-      "paidOut": "Paid out",
-      "total": "Total",
-      "notYet": "Not yet",
-      "commission": "Referral commission",
-      "ofTarget": "{actual} of {target} for the month",
-      "order": "Order {number}",
-      "orderKw": "Order {number}, {kw} kW",
-      "slab": "from {pct} % of the target",
-      "creditNote": "Settled with a credit note, so no payment releases it.",
-      "outcome": {
-        "no_target": "No target was set for the month, so nothing was earned.",
-        "below_slab": "Too little was done for the target to pay."
-      },
-      "waits": {
-        "order_paid": "Paid out once the order is paid in full.",
-        "month_confirmed": "Paid out once HR confirms the month."
-      },
-      "state": {
-        "withdrawn": "Taken back, as the order is no longer paid in full.",
-        "cancelled": "Cancelled by HR."
-      }
+    "confirm": {
+      "open": "Confirm the month",
+      "question": "Confirm {month}?",
+      "detail": "{people, plural, =0 {Nothing waits for it, so nothing is paid out.} one {{amount} for # person is paid out.} other {{amount} for # people is paid out.}} It cannot be undone.",
+      "confirm": "Confirm it",
+      "done": "{month} is confirmed. {count, plural, =0 {Nothing was waiting for it.} one {# incentive is paid out.} other {# incentives are paid out.}}"
+    },
+    "cancel": {
+      "more": "More about {name}",
+      "open": "Cancel this commission",
+      "openOrder": "Cancel the commission of {order}",
+      "question": "Cancel the commission of {amount}?",
+      "detail": "A credit note settled order {order}, so no payment will ever pay it out. {name} does not get it. It cannot be undone.",
+      "reason": "Why",
+      "reasonHelper": "Kept with the commission.",
+      "reasonMissing": "Say why you cancel it.",
+      "confirm": "Cancel commission",
+      "keep": "Keep it",
+      "done": "The commission is cancelled."
     }
   },
   "fieldPhotos": {
@@ -16314,6 +16235,128 @@
       "changesCaption": "Changes to the leave left, newest first",
       "when": "When",
       "why": "Why"
+    }
+  },
+  "incentiveMonth": {
+    "title": "Incentives",
+    "intro": "What each person and referral partner earned in a month that has ended.",
+    "filters": "Choose the month and the company, or find a name",
+    "month": "Month",
+    "company": "Company",
+    "findPerson": "Find a person",
+    "findPartner": "Find a partner",
+    "tabsLabel": "Who earned",
+    "tabs": {
+      "person": "Staff",
+      "partner": "Referral partners"
+    },
+    "more": "More about incentives",
+    "rules": "Incentive rules",
+    "failed": "The incentives did not load",
+    "listFailed": "The names did not load",
+    "emptyTitle": "No month has been worked out yet",
+    "emptyNote": "A month's incentives show here the day after it ends, once the company has an incentive rule.",
+    "waitsYou": "{month} waits for you to confirm it",
+    "waitsHr": "{month} is not confirmed yet",
+    "waitsNote": "{people, plural, =0 {Nothing waits for it.} one {{amount} for # person is paid out when you do.} other {{amount} for # people is paid out when you do.}} Orders and kW are paid out by themselves as customers pay.",
+    "waitsHrNote": "{people, plural, =0 {Nothing waits for it.} one {{amount} for # person waits for it.} other {{amount} for # people waits for it.}}",
+    "waitsWho": "HR or the Executive confirms it.",
+    "earned": "Earned",
+    "paidOut": "Paid out",
+    "waiting": "Waiting",
+    "withdrawn": "Taken back",
+    "moreThan": "{amount} more than in {month}",
+    "lessThan": "{amount} less than in {month}",
+    "sameAs": "the same as in {month}",
+    "inMonth": "in {month}",
+    "paidOutConfirmed": "the month is confirmed",
+    "paidOutNot": "the month is not confirmed yet",
+    "waitingNone": "nothing is left to pay out",
+    "waitingCustomers": "for customers to pay in full",
+    "waitingMonth": "for the month to be confirmed",
+    "waitingBoth": "{amount} for the month to be confirmed, the rest for customers",
+    "withdrawnNote": "an order is no longer paid in full",
+    "caption": {
+      "person": "Staff in {month}",
+      "partner": "Referral partners in {month}"
+    },
+    "person": "Person",
+    "partner": "Partner",
+    "waitsFor": "What it waits for",
+    "together": "Together",
+    "leftOn": "Left on {date}",
+    "unnamed": "Name not shown",
+    "nothing": "Nothing",
+    "forYou": "Your confirmation",
+    "forHr": "HR's confirmation",
+    "forOrders": "{count, plural, one {# order to be paid} other {# orders to be paid}}",
+    "forSettled": "{count, plural, one {# order to look at} other {# orders to look at}}",
+    "separator": ", ",
+    "none": {
+      "personTitle": "Nobody on the staff earned an incentive",
+      "partnerTitle": "No referral partner earned a commission",
+      "note": "Choose another month to see who did.",
+      "foundTitle": "Nobody by that name in this month",
+      "foundNote": "Try fewer letters, another month, or the other heading."
+    },
+    "next": "{month} is worked out on {day}, the day after it ends.",
+    "one": {
+      "line": "{kind, select, partner {Referral partner} other {Staff}}, {company}. {month}.",
+      "phone": "Phone {phone}.",
+      "phoneEnding": "Phone ends in {digits}.",
+      "left": "Left on {date}.",
+      "nothing": "Nothing was earned in this month.",
+      "stuckTitle": "{amount} will never be paid out by itself",
+      "stuckNote": "{count, plural, one {A credit note settled order {orders}, so no payment comes for it.} other {Credit notes settled orders {orders}, so no payment comes for them.}} {canCancel, select, yes {Cancel it under More, and say why.} other {HR cancels it.}}",
+      "earnedIn": "in {month}",
+      "paidOutNote": "counted on the salary sheet",
+      "partnerPaidNote": "can be paid to the partner",
+      "waitingOrders": "{count, plural, one {for # order to be paid in full} other {for # orders to be paid in full}}",
+      "how": "How it was worked out",
+      "target": "{actual} of {target}",
+      "metText": "Target reached",
+      "percent": "{pct} % of the target.",
+      "step": "{metric, select, calls {Reached the step from {pct} % of the target, at {rate} for each call. Earned {amount}.} qualified {Reached the step from {pct} % of the target, at {rate} for each lead qualified. Earned {amount}.} orders {Reached the step from {pct} % of the target, at {rate} for each order. Earned {amount}.} other {Reached the step from {pct} % of the target, at {rate} for each kW. Earned {amount}.}}",
+      "stepPaid": "{amount} is paid out.",
+      "noTarget": "No target was set for the month, so nothing was earned.",
+      "belowSlab": "Too little was done for the target to pay.",
+      "still": "What still waits",
+      "stillNote": "Paid out by itself when the customer has paid in full.",
+      "stillCaption": "Orders that are not paid in full",
+      "order": "Order",
+      "forWhat": "For",
+      "kw": "kW",
+      "then": "Paid out then",
+      "commission": "Commission on each order",
+      "all": "Every line",
+      "allCaption": "What each result earned in {month}"
+    },
+    "lines": {
+      "for": "For",
+      "done": "Done",
+      "each": "Each",
+      "earned": "Earned",
+      "paidOut": "Paid out",
+      "total": "Total",
+      "notYet": "Not yet",
+      "commission": "Referral commission",
+      "ofTarget": "{actual} of {target} for the month",
+      "order": "Order {number}",
+      "orderKw": "Order {number}, {kw} kW",
+      "slab": "from {pct} % of the target",
+      "creditNote": "Settled with a credit note, so no payment releases it.",
+      "outcome": {
+        "no_target": "No target was set for the month, so nothing was earned.",
+        "below_slab": "Too little was done for the target to pay."
+      },
+      "waits": {
+        "order_paid": "Paid out once the order is paid in full.",
+        "month_confirmed": "Paid out once HR confirms the month."
+      },
+      "state": {
+        "withdrawn": "Taken back, as the order is no longer paid in full.",
+        "cancelled": "Cancelled by HR."
+      }
     }
   }
 }
