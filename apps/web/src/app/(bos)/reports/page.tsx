@@ -3,15 +3,21 @@ import { Button, EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { ReportList } from '../../../components/reports/find-report';
 import { Page } from '../../../components/shell/page';
+import { navAnyOf, navRequires } from '../../../nav';
+import { screenAccess, screenTitle } from '../../../screens/access';
 import { reportPath } from '../../../screens/report-library';
-import { reportsAccess, reportsTitle } from '../../../screens/reports-access';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return reportsTitle((await getTranslations('reports'))('title'));
+  return screenTitle(
+    navRequires('reports'),
+    (await getTranslations('reports'))('title'),
+    navAnyOf('reports'),
+  );
 }
 
 /**
@@ -20,7 +26,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * person without `finance.cost.read` reads of no stock value and no job costs.
  */
 export default async function ReportsPage() {
-  const { principal } = await reportsAccess();
+  const { principal, can } = await screenAccess(navRequires('reports'));
+  if (!navAnyOf('reports').some((g) => can(g.key, g.scope))) notFound();
   const t = await getTranslations('reports');
   const words = await getTranslations('reportPages.library');
   const groups = reportLibrary(principal.permissions).map(({ group, reports }) => ({

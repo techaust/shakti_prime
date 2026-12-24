@@ -24,7 +24,6 @@ const STILL_IN_ONE_LUMP = [
   'imports/[entityId]/[jobId]/page.tsx',
   'imports/page.tsx',
   'inventory/dispatch/[id]/page.tsx',
-  'inventory/reports/[report]/page.tsx',
   'inventory/returns/[id]/page.tsx',
   'inventory/stock/[entityId]/[itemId]/page.tsx',
   'inventory/surplus/page.tsx',
@@ -39,9 +38,6 @@ const STILL_IN_ONE_LUMP = [
   'projects/[entityId]/[projectId]/page.tsx',
   'quotes/[entityId]/[quoteId]/page.tsx',
   'quotes/new/page.tsx',
-  'reports/[report]/page.tsx',
-  'reports/job-cost-variance/page.tsx',
-  'targets/page.tsx',
 ];
 
 const pages = (dir: string): string[] =>
