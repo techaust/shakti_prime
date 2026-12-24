@@ -1,4 +1,3 @@
-import type { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 
@@ -22,45 +21,30 @@ export function emitVisitPeopleChanged(
   }
 }
 
-type SlotPeople = Pick<
-  typeof schema.scheduleSlots.$inferSelect,
-  'entityId' | 'engineerId' | 'crewId'
->;
-
 /**
- * After a visit is made, given to somebody else, cancelled or done: the people on it as it was or
- * as it is who go on visits for no other reason, so that the visit alone puts their leave on the
- * board and takes it off. A Field Engineer's leave, or that of a member of a crew on the board, is
- * there either way, and a usual save raises nothing.
+ * The people on these visits, by name or in their crew, who go on visits for no other reason
+ * (`app.visit_only_people()`), so that the visit alone puts their leave on the board and takes it
+ * off. The leave of a Field Engineer, or of a member of a crew on the board, is there either way,
+ * and a usual save raises nothing.
  */
+export async function peopleOfVisitsAlone(
+  ctx: CommandContext,
+  entityId: number,
+  slotIds: readonly string[],
+): Promise<string[]> {
+  if (slotIds.length === 0) return [];
+  const rows = (await ctx.tx.execute(
+    sql`select person_id::text as person_id
+          from app.visit_only_people(${entityId}::smallint, ${`{${slotIds.join(',')}}`}::uuid[])`,
+  )) as unknown as { person_id: string }[];
+  return rows.map((r) => r.person_id);
+}
+
+/** After visits of a company are made, cancelled or done: tells of the people on them. */
 export async function visitPeopleChanged(
   ctx: CommandContext,
-  visits: readonly SlotPeople[],
+  entityId: number,
+  slotIds: readonly string[],
 ): Promise<void> {
-  const [first] = visits;
-  if (first === undefined) return;
-  const list = (ids: (string | null)[]) => `{${ids.filter((x) => x !== null).join(',')}}`;
-  const rows = (await ctx.tx.execute(sql`
-    with people as (
-      select p.id from unnest(${list(visits.map((v) => v.engineerId))}::uuid[]) as p(id)
-      union
-      select cm.person_id from crew_members cm
-       where cm.crew_id = any (${list(visits.map((v) => v.crewId))}::uuid[])
-    )
-    select people.id::text as id from people
-     where not exists (
-       select 1 from user_entity_roles uer
-         join roles ro on ro.id = uer.role_id
-        where uer.user_id = people.id and uer.entity_id = ${first.entityId}
-          and (ro.key = 'field_engineer'
-               or exists (select 1 from crew_members cm
-                            join crews c on c.id = cm.crew_id
-                           where cm.person_id = people.id and c.entity_id = ${first.entityId}
-                             and c.archived_at is null)))
-     order by people.id`)) as unknown as { id: string }[];
-  emitVisitPeopleChanged(
-    ctx,
-    first.entityId,
-    rows.map((r) => r.id),
-  );
+  emitVisitPeopleChanged(ctx, entityId, await peopleOfVisitsAlone(ctx, entityId, slotIds));
 }

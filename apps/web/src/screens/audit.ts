@@ -1549,6 +1549,7 @@ const FIELD_KINDS = [
   ['decisionNote', 'text'],
   ['movementKind', 'leaveMovementKind'],
   ['onlyApprover', 'yesNo'],
+  ['cancelReasonGiven', 'yesNo'],
   // F4 attendance and expense capture (never a position, never a line's amount)
   ['siteKind', 'attendanceSiteKind'],
   ['radiusMetres', 'number'],

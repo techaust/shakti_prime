@@ -470,3 +470,10 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
   if (!/^\d{2}:\d{2}$/.test(plan.start)) return 'start';
   return undefined;
 }
+
+/**
+ * Whether a save was refused for a clash the check before it did not name: the save alone reads
+ * approved leave the schedule does not hold yet, so nobody looks a person's leave up day by day.
+ */
+export const clashAtSave = (failure: { error: string } | undefined): boolean =>
+  failure?.error === 'schedule_conflict';

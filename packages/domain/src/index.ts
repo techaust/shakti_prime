@@ -1639,6 +1639,7 @@ export {
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
   boardSlotsQuery,
   checkScheduleVisit,

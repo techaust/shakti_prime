@@ -10,7 +10,13 @@ import { and, asc, eq, gt, inArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import type { CommandContext } from '../../command/context';
-import { assessVisit, lockPeople, overrideFor, peopleOfCompany } from './schedule-shared';
+import {
+  assessVisit,
+  leaveMeeting,
+  lockPeople,
+  overrideFor,
+  peopleOfCompany,
+} from './schedule-shared';
 import { emitVisitPeopleChanged } from '../../projects/visit-people';
 
 /** The most visits still to come of one crew that a change of its people is checked against. */
@@ -19,7 +25,8 @@ const CREW_VISITS_CHECKED = 200;
 /**
  * The clashes the people joining a crew get from its visits not cancelled and not yet over,
  * each checked by `findScheduleConflicts()` (through `assessVisit()`) with the crew's new members,
- * with every member held until the transaction ends.
+ * with every member held until the transaction ends. Their approved leave is named too, though the
+ * schedule holds it only once they go on visits (`leaveMeeting()`).
  */
 async function joiningConflicts(
   ctx: CommandContext,
@@ -49,10 +56,18 @@ async function joiningConflicts(
     .limit(CREW_VISITS_CHECKED);
   const found: ScheduleConflictDto[] = [];
   for (const v of visits) {
+    const plan = {
+      ...v,
+      slotId: v.id,
+      entityId: crew.entityId,
+      engineerId: null,
+      crewId: crew.id,
+    };
     const { conflicts } = await assessVisit(
       ctx.tx,
-      { ...v, slotId: v.id, entityId: crew.entityId, engineerId: null, crewId: crew.id },
+      plan,
       members,
+      await leaveMeeting(ctx.tx, plan, joining),
     );
     found.push(...conflicts.filter((c) => joining.includes(c.personId)));
   }

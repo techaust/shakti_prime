@@ -442,7 +442,7 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     },
   },
   // A sign-in linked late, corrected or taken away, and a person who starts or stops going on
-  // visits: all their leave moves, on the schedule as it is read now.
+  // visits: all their leave moves, in every company that holds any, as it is read now.
   'hr.employee.sign_in_changed': {
     ordering: 'every',
     handle: async (event, ctx) => {

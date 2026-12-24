@@ -31,6 +31,7 @@ import { useCommand, useQuery } from '../screens/use-command';
 import {
   companyName,
   LEAVE_STATE_TONE,
+  useLeaveNote,
   useLeaveRequestStateText,
   type CompanyOption,
 } from './hr-text';
@@ -43,7 +44,7 @@ interface Decision {
 
 /**
  * HR › Leave (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02): a person asks for leave, sees
- * their balances and requests and takes back one that waits; an approver decides the requests of
+ * their balances and requests, with why HR cancelled days of one, and takes back one that waits; an approver decides the requests of
  * the people they may decide for, never their own, seeing each person's balance. One they asked for
  * on the person's behalf they may turn down; someone else approves it.
  */
@@ -59,6 +60,7 @@ export function LeaveScreen({
   const t = useTranslations('hr.leave');
   const hr = useTranslations('hr');
   const stateText = useLeaveRequestStateText();
+  const noteOf = useLeaveNote();
   const [screen, setScreen] = useState(initial);
   const [deciding, setDeciding] = useState<Decision | undefined>();
   const { load, failure } = useQuery<LeaveScreenDto>();
@@ -75,7 +77,11 @@ export function LeaveScreen({
       id: 'dates',
       header: t('columns.dates'),
       primary: true,
-      cell: (r) => hr('span', { from: formatDate(r.fromDate), to: formatDate(r.toDate) }),
+      cell: (r) => (
+        <span className="whitespace-nowrap">
+          {hr('span', { from: formatDate(r.fromDate), to: formatDate(r.toDate) })}
+        </span>
+      ),
     },
     ...(several
       ? [
@@ -91,14 +97,14 @@ export function LeaveScreen({
       id: 'days',
       header: t('columns.days'),
       numeric: true,
-      cell: (r) => hr('days', { count: r.days }),
+      cell: (r) => <span className="whitespace-nowrap">{hr('days', { count: r.days })}</span>,
     },
     {
       id: 'state',
       header: t('columns.state'),
       cell: (r) => <StatusBadge tone={LEAVE_STATE_TONE[r.state]}>{stateText(r)}</StatusBadge>,
     },
-    { id: 'note', header: t('columns.decisionNote'), cell: (r) => r.decisionNote ?? '' },
+    { id: 'note', header: t('columns.ownNote'), cell: noteOf },
     {
       id: 'actions',
       header: <span className="sr-only">{t('columns.actions')}</span>,

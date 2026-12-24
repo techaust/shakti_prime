@@ -558,13 +558,15 @@ const CLOSED: Readonly<Record<string, string>> = {
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
-  'app.goes_on_visits(smallint,uuid)':
+  'app.goes_on_visits(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.handover_certificate_file(uuid,text)':
     'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.on_visit_board(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.sync_leave_unavailability(smallint,uuid[])':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
 };
@@ -1013,6 +1015,25 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.settle_leave_unavailability(smallint)': {
     of: "J5, HR1's approved leave",
     control: { by: 'system:workers' },
+  },
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    of: "J5, HR1's approved leave",
+    // A visit on the fixture's day of approved leave.
+    args: () => ({
+      1: sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+      2: sql`'2098-02-02T04:00:00Z'::timestamptz`,
+      3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
+    }),
+  },
+  'app.person_leave_companies(uuid)': {
+    of: "J5, HR1's approved leave",
+    group: 'company ids alone: a visit of one company moves the person’s leave in each',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(PHASE5_RECORDS.otherUser) }),
+  },
+  'app.visit_only_people(smallint,uuid[])': {
+    of: "J5, HR1's approved leave",
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
   },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',

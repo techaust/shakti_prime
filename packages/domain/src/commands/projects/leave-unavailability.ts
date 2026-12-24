@@ -14,10 +14,10 @@ import { requireEntity } from '../crm/opportunity-shared';
  * §6.4). The commands are the platform's, two for the event workers and one for the daily run, as
  * `system:workers` with the platform-only `projects.unavailability.process`, and write only through
  * a definer (ADR 0020) that reads the person, the days and the state from the leave itself and
- * makes the time away equal it: midnight to midnight in India for approved leave of a person who
- * signs in and goes on visits in the company (a Field Engineer, a member of a crew on the board, or
- * anybody with a visit there still ahead), and nothing otherwise. So a repeat delivery, or events
- * in any order, end the same.
+ * makes the time away equal it: midnight to midnight in India, from today on, for approved leave of
+ * a person who signs in and goes on visits in any company (a Field Engineer, a member of a crew on
+ * the board, or anybody with a visit still ahead), and nothing otherwise. So a repeat delivery, or
+ * events in any order, end the same.
  *
  * No visit is moved: the board names one already booked on those days as a clash
  * (`findScheduleConflicts()`), and a cancelled leave's clash goes.
@@ -81,7 +81,7 @@ export const recordLeaveUnavailability = defineCommand({
 });
 
 /**
- * `projects.unavailability.record_person_leave`: every leave of one person, past leave too, after
+ * `projects.unavailability.record_person_leave`: every leave of one person in the company, after
  * their sign-in changed (named by their staff record) or after they may have started or stopped
  * going on visits (named by their sign-in).
  */
@@ -107,7 +107,7 @@ export const recordPersonLeaveUnavailability = defineCommand({
 /**
  * `projects.unavailability.settle_leave`: the daily run over a company. A visit passes with no
  * event, so the leave of a person whose last visit is over, and who has no other reason to be on
- * the board, comes off it here.
+ * the board, comes off it here, as does leave that is over.
  */
 export const settleLeaveUnavailability = defineCommand({
   name: 'projects.unavailability.settle_leave',

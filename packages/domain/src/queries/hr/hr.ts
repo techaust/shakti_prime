@@ -208,6 +208,7 @@ async function needSecondApprover(
 export async function getLeaveWithdrawal(
   ctx: QueryContext,
   rawInput: unknown,
+  now: Date = new Date(),
 ): Promise<LeaveWithdrawalDto> {
   const input = parseQueryInput(LeaveWithdrawalInput, rawInput, 'hr.leave.withdrawal');
   checkPermission(ctx.principal, 'hr.employee.write', 'all');
@@ -223,12 +224,7 @@ export async function getLeaveWithdrawal(
       reason: 'leave_request_transition_not_allowed',
     });
   }
-  const { daysReturned, daysKept, balanceAfter, sheetMonths } = await planLeaveWithdrawal(
-    ctx,
-    leave,
-    input.lastDayKept,
-  );
-  return LeaveWithdrawalDto.parse({ daysReturned, daysKept, balanceAfter, sheetMonths });
+  return LeaveWithdrawalDto.parse(await planLeaveWithdrawal(ctx, leave, input.lastDayKept, now));
 }
 
 /**

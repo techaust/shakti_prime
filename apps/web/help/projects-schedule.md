@@ -13,8 +13,8 @@ The visits to project sites by day and by week, who is away, and the crews.
 
 ## Good to know
 
-- A clash with another visit, time away or the road is named before you save, and asks for a reason. On the visit's page you may be offered the first time that is free.
+- A clash with another visit, time away or the road is named before you save, and asks for a reason. Approved leave of someone new to visits is named only when you save. On the visit's page you may be offered the first time that is free.
 - The road between two sites is counted when free times are offered.
-- Approved leave shows as time away by itself, so there is no need to record it. It stays while HR shows the leave as approved, and goes when HR cancels it. A visit you moved for that leave stays where you put it.
+- Approved leave shows as time away by itself, so there is no need to record it. It shows from today on, and goes when HR cancels the leave. A visit you moved for that leave stays where you put it.
 - The customer is not told when a visit is cancelled, so call them.
 - A PM Surya Ghar project is visited for its survey, installation, quality check and net meter.

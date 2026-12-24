@@ -12,6 +12,7 @@ import { istDay } from '../../screens/ist';
 import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { ActButton, ActQuestion } from '../projects/act-question';
 import { PageMore } from '../shell/page-more';
+import { useClashAtSave } from './use-clash-at-save';
 import { useVisitName } from './use-visit-words';
 
 /** The longest note a finished visit keeps, and the longest reason (`DoneSlotInput`, `CancelSlotInput`). */
@@ -50,28 +51,19 @@ export function ConfirmVisit({
     from: istTime(visit.startsAt),
     to: istTime(visit.endsAt),
   });
+  const clash = useClashAtSave('schedule.visit.confirm', clashes !== undefined);
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof confirmSlot>[0]>
       {...look}
+      {...clash.question}
       action={confirmSlot}
       input={(reason) => ({
         entityId,
         slotId: visit.id,
-        overrideReason: clashes === undefined ? null : reason,
+        overrideReason: clash.overrideReason(reason),
       })}
       title={t('confirm.title', { name: nameOf(visit) })}
       detail={clashes === undefined ? told : `${t('confirm.clash', { clashes })} ${told}`}
-      {...(clashes === undefined
-        ? {}
-        : {
-            reason: {
-              label: t('confirm.reason'),
-              helper: t('confirm.reasonHelper'),
-              missingText: t('confirm.reasonMissing'),
-              required: true,
-              maxLength: REASON_MAX,
-            },
-          })}
       confirmLabel={t('confirm.submit')}
       done={t('confirm.done')}
     >
@@ -118,17 +110,19 @@ export function MoveTo({
   const nameOf = useVisitName();
   const [day, time] = [istDay(new Date(to.startsAt)), istTime(to.startsAt)];
   const sameDay = day === istDay(new Date(visit.startsAt));
+  const clash = useClashAtSave('schedule.form');
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof moveSlot>[0]>
       {...look}
+      {...clash.question}
       action={moveSlot}
-      input={() => ({
+      input={(reason) => ({
         entityId,
         slotId: visit.id,
         engineerId: visit.engineerId,
         crewId: visit.crewId,
         ...to,
-        overrideReason: null,
+        overrideReason: clash.overrideReason(reason),
       })}
       title={t('drop.title', { weekday: weekdayOf(day), date: formatDate(day), time, who })}
       detail={t(visit.state === 'confirmed' ? 'drop.booked' : 'drop.kept', {

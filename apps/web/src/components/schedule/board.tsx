@@ -46,6 +46,7 @@ import { useQuery } from '../screens/use-command';
 import { DayColumns, type Ghost } from './day-columns';
 import type { Names } from './use-conflict-words';
 import { useNow } from './use-now';
+import { useClashAtSave } from './use-clash-at-save';
 import { useVisitName } from './use-visit-words';
 import { DraggedVisit } from './visit-card';
 import { WaitingCard, WaitingList, type WaitingCardProps } from './waiting-list';
@@ -360,6 +361,7 @@ function MoveQuestion({
   const t = useTranslations('schedule.drop');
   const someone = useTranslations('schedule')('someone');
   const name = useVisitName()(visit);
+  const clash = useClashAtSave('schedule.form');
   const who = (to.engineerId === null ? crews[to.crewId ?? ''] : names[to.engineerId]) ?? someone;
   return (
     <ActQuestion
@@ -367,8 +369,14 @@ function MoveQuestion({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
+      {...clash.question}
       action={moveSlot}
-      input={() => ({ entityId, slotId: visit.id, ...to, overrideReason: null })}
+      input={(reason) => ({
+        entityId,
+        slotId: visit.id,
+        ...to,
+        overrideReason: clash.overrideReason(reason),
+      })}
       title={t('title', {
         weekday: weekdayOf(istDay(new Date(to.startsAt))),
         date: formatDate(to.startsAt),

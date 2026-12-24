@@ -2,6 +2,7 @@ import { DomainError, hasGrant, type LeaveWithdrawalDto } from '@shakti/contract
 import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
+import { istDay } from '../projects/schedule';
 import { holidaysBetween } from './calendar';
 import { countLeaveDays, datesBetween, isCalendarDate, shortenLeaveDays } from './leave-days';
 import type { LeaveRequestRow } from './rows';
@@ -27,9 +28,22 @@ export async function workingDaysOf(
   return countLeaveDays({ fromDate, toDate, weeklyOffDays, holidays });
 }
 
-/** What a cancellation of approved leave comes to, with the last day the leave then has. */
-export interface LeaveWithdrawalPlan extends LeaveWithdrawalDto {
-  toDate: string;
+/** Which cancelled days are gone or today, and count as Absent when there is no check-in. */
+async function daysAbsentOf(
+  tx: RequestTx,
+  person: { entityId: number; shiftId: string | null },
+  firstCut: string,
+  lastCut: string,
+  now: Date,
+): Promise<LeaveWithdrawalDto['daysAbsent']> {
+  const today = istDay(now);
+  // Attendance judges nobody without a shift, and no day still to come.
+  if (person.shiftId === null || firstCut > today) return 'none';
+  const upToToday = lastCut < today ? lastCut : today;
+  const all = await workingDaysOf(tx, person, firstCut, upToToday);
+  const atToday = lastCut < today ? 0 : await workingDaysOf(tx, person, today, today);
+  if (atToday === 0) return all > 0 ? 'gone' : 'none';
+  return all > atToday ? 'gone_and_today' : 'today';
 }
 
 /**
@@ -37,14 +51,23 @@ export interface LeaveWithdrawalPlan extends LeaveWithdrawalDto {
  * confirms before it, so the figures shown are the command's own (phase5.md §6.4).
  *
  * Cancelled whole, exactly the days still taken go back, never a new count, so a holiday added
- * since the approval leaves none behind. Shortened, the working days after the last day kept go
- * back, by the shift and the holidays as they stand now, and the leave keeps the rest.
+ * since the approval leaves none behind. Shortened, the leave keeps the working days up to the last
+ * day kept, by the shift and the holidays as they stand now, and everything else of it goes back
+ * (`shortenLeaveDays()`).
  */
 export async function planLeaveWithdrawal(
   ctx: Pick<CommandContext, 'tx' | 'principal'>,
   leave: LeaveRequestRow,
   lastDayKept: string | null,
-): Promise<LeaveWithdrawalPlan> {
+  now: Date,
+): Promise<LeaveWithdrawalDto> {
+  const e = schema.employees;
+  const [person] = await ctx.tx
+    .select({ entityId: e.entityId, shiftId: e.shiftId })
+    .from(e)
+    .where(eq(e.id, leave.employeeId))
+    .limit(1);
+  if (!person) throw new DomainError('internal', `employee ${leave.employeeId} is not readable`);
   const b = schema.leaveBalances;
   const [taken] = await ctx.tx
     .select({ days: sql<string>`coalesce(-sum(${b.days}), 0)` })
@@ -71,16 +94,9 @@ export async function planLeaveWithdrawal(
       });
     }
     firstCut = datesBetween(lastDayKept, leave.toDate)[1] ?? leave.toDate;
-    const e = schema.employees;
-    const [person] = await ctx.tx
-      .select({ entityId: e.entityId, shiftId: e.shiftId })
-      .from(e)
-      .where(eq(e.id, leave.employeeId))
-      .limit(1);
-    if (!person) throw new DomainError('internal', `employee ${leave.employeeId} is not readable`);
     const split = shortenLeaveDays(
       Number(leave.days),
-      await workingDaysOf(ctx.tx, person, firstCut, leave.toDate),
+      await workingDaysOf(ctx.tx, person, leave.fromDate, lastDayKept),
     );
     if (!split) {
       throw new DomainError('validation_failed', 'no working day would stay leave', {
@@ -93,8 +109,15 @@ export async function planLeaveWithdrawal(
     .select({ days: sql<string>`coalesce(sum(${b.days}), 0)` })
     .from(b)
     .where(and(eq(b.employeeId, leave.employeeId), eq(b.leaveTypeId, leave.leaveTypeId)));
+  const schedule = (await ctx.tx.execute(
+    sql`select app.leave_on_schedule(${leave.id}::uuid) as on_schedule`,
+  )) as unknown as { on_schedule: boolean }[];
   return {
-    toDate: lastDayKept ?? leave.toDate,
+    leaveToDate: leave.toDate,
+    cancelledFrom: firstCut,
+    cancelledTo: leave.toDate,
+    daysAbsent: await daysAbsentOf(ctx.tx, person, firstCut, leave.toDate, now),
+    onSchedule: schedule[0]?.on_schedule === true,
     daysReturned,
     daysKept,
     balanceAfter: Number(balance?.days ?? 0) + daysReturned,

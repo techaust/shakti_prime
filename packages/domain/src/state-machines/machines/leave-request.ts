@@ -147,7 +147,8 @@ export const leaveRequestMachine = defineMachine<
       effects: [
         {
           key: 'return_balance',
-          description: 'give back the working days after the last day kept',
+          description:
+            'keep the working days up to the last day kept, by today’s calendar and shift, and give back the rest',
         },
         {
           key: 'record_withdrawal',

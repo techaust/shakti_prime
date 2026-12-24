@@ -1048,6 +1048,31 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.leave_balances_return_guard()': { slice: 'HR1', kind: 'trigger' },
   'app.leave_stretches(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
+  // Whether the leave HR is about to cancel stands on the visit schedule.
+  'app.leave_on_schedule(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.employee.write', 'all'),
+    with: { p_request: 'approvedLeave' },
+  },
+  // Leave that meets a visit about to be saved, before the schedule holds it: who, and no date.
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('projects.schedule.write', 'entity'),
+  },
+  // Which companies hold a person's leave, for the platform alone: a visit of one moves them all.
+  'app.person_leave_companies(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('projects.unavailability.process', 'all'),
+    with: { p_person: 'otherUser' },
+    caller:
+      'company ids alone, in every company: the worker then puts each one right as that company’s own',
+  },
   'app.sync_leave_unavailability(smallint,uuid[])': { slice: 'HR1', kind: 'internal' },
   // Approved leave as time away on J5's schedule, written by the workers principal alone.
   'app.record_leave_unavailability(smallint,uuid)': {
@@ -1829,7 +1854,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   LeaveWithdrawalDto: {
     slice: 'HR1',
-    fields: words('balanceAfter daysKept daysReturned sheetMonths'),
+    fields:
+      words(`balanceAfter cancelledFrom cancelledTo daysAbsent daysKept daysReturned leaveToDate
+      onSchedule sheetMonths`),
   },
   ShiftListDto: {
     slice: 'HR1',

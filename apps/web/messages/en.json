@@ -1043,8 +1043,8 @@
     "slot_step_required": "Choose the step this visit is for.",
     "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
     "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
-    "leave_second_approver": "You asked for this leave, so someone else approves it: the Sales Team Lead they report to, the General Manager, another HR Admin or an Executive.",
-    "leave_own_cancel": "You cannot cancel your own approved leave. Another HR Admin or an Executive can.",
+    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
+    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
     "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
     "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
     "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
@@ -4411,7 +4411,8 @@
       "movedInboxItems": "Agent Inbox items moved",
       "website": "Website",
       "feature": "Feature",
-      "onlyApprover": "Approved by the only person who could"
+      "onlyApprover": "Approved by the only person who could",
+      "cancelReasonGiven": "A reason was given"
     },
     "values": {
       "percent": "{value}%",
@@ -11861,6 +11862,7 @@
     "wholeGroup": "All companies",
     "archived": "Archived",
     "inUse": "In use",
+    "cutShort": "Ended early, it was to {date}. {reason}",
     "noDaysOff": "None",
     "listSeparator": ", ",
     "weekday": {
@@ -12006,7 +12008,6 @@
       "takeBackLabel": "Take back the leave from {from}",
       "cancelLeave": "Cancel leave",
       "cancelLeaveLabel": "Cancel leave from {from}",
-      "cutShort": "Ended early, it was to {date}. {reason}",
       "takeBackForm": {
         "title": "Take back this leave",
         "intro": "{type} for {name}, {span}, is still waiting for a decision. Taken back, it is no longer asked for. This can't be undone, but the same days can be asked for again.",
@@ -12023,25 +12024,33 @@
         "lastDayKeptHelper": "As DD-MM-YYYY, from {from} to {to}.",
         "lastDayMissing": "Type the last day that stays leave, as DD-MM-YYYY.",
         "reason": "Why",
-        "reasonHelper": "Kept with the leave, where the person can read it.",
+        "reasonHelper": "Kept with the leave. {readers, select, both {The person, their manager, the General Manager, HR and the Executive can read it.} person {The person, the General Manager, HR and the Executive can read it.} manager {Their manager, the General Manager, HR and the Executive can read it.} other {The General Manager, HR and the Executive can read it.}}",
         "reasonMissing": "Say why the leave is cancelled.",
         "effect": "What happens",
         "working": "Counting the days.",
         "chooseDay": "Type the last day to keep to see what is given back.",
+        "tryAgain": "Try again",
+        "cancelledDays": "Cancelled: {from} to {to}.",
+        "cancelledDay": "Cancelled: {day}.",
         "returned": "Days given back: {days}. The balance of {type} is then {balance}.",
         "noneReturned": "Only days off are cancelled, so no day is given back. The balance of {type} stays {balance}.",
         "kept": "Days that stay leave: {days}.",
         "attendance": "Attendance then goes by the person's own check-ins on the cancelled days.",
-        "sheets": "The salary sheet is already made for {months} and does not change by itself. Afterwards, check it and make its next version.",
+        "absent": {
+          "gone": "A cancelled day that is over, with no check-in, then shows as Absent, on the salary sheet too.",
+          "today": "Today is cancelled: with no check-in by the end of the day, it shows as Absent, on the salary sheet too.",
+          "gone_and_today": "Today and days that are over are cancelled: each one with no check-in then shows as Absent, on the salary sheet too."
+        },
+        "sheets": "The salary sheet is already made for {months} and does not change by itself. Check it afterwards, and make its next version if the figures changed.",
         "sheetsUnknown": "A salary sheet already made for these days does not change by itself.",
-        "visits": "A visit that was moved because of this leave stays where it is now.",
+        "visits": "The days are free for visits again. A visit already moved stays where it is.",
         "submit": "Cancel leave",
         "keep": "Keep the leave",
         "saved": "Leave cancelled. Days given back: {days}.",
         "savedNone": "Leave cancelled. No day was given back.",
         "doneTitle": "Leave cancelled",
         "doneIntro": "Days given back: {days}. The balance of {type} is now {balance}.",
-        "doneSheets": "The salary sheet of these months still counts the cancelled days as leave. Check each month and make its next version."
+        "doneSheets": "The salary sheet of these months is already made. Check each month, and make its next version if the figures changed."
       }
     },
     "leave": {
@@ -12070,7 +12079,7 @@
         "leaveType": "Leave type",
         "days": "Days",
         "state": "Status",
-        "decisionNote": "Note from the approver",
+        "ownNote": "Note",
         "actions": "Actions",
         "person": "Person",
         "balance": "Their balance",
@@ -12102,7 +12111,7 @@
       "takeBackLabel": "Take back the leave from {from}",
       "approveLabel": "Approve {name}'s leave",
       "rejectLabel": "Turn down {name}'s leave",
-      "someoneElseApproves": "You asked for it, so their Sales Team Lead, the General Manager, another HR Admin or an Executive approves it."
+      "someoneElseApproves": "You asked for it, so someone else who approves leave approves it."
     },
     "shifts": {
       "title": "Shifts",

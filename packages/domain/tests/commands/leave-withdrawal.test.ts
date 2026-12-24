@@ -361,7 +361,7 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
           state: 'cancelled',
           toDate: '2035-03-13',
           leaveDays: 8,
-          cancelReason: 'The plans changed',
+          cancelReasonGiven: true,
         },
       },
       {
@@ -439,10 +439,10 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
       daysReturned: 3,
       daysKept: 0,
     });
-    // After Wednesday: Friday alone is a working day now; the rest of the six stays taken.
+    // After Wednesday: Monday to Wednesday are the working days kept; the other three go back.
     const cut = await run<LeaveWithdrawnDto>(hr, withdrawLeave, withdrawal(part, '2035-05-16'));
-    expect(cut).toMatchObject({ daysReturned: 1, daysKept: 5 });
-    expect(await balanceOf(employee.id)).toBe(-5);
+    expect(cut).toMatchObject({ daysReturned: 3, daysKept: 3 });
+    expect(await balanceOf(employee.id)).toBe(-3);
     // And the whole of what stood goes back at the end.
     await run(hr, withdrawLeave, withdrawal(cut.request));
     expect(await balanceOf(employee.id)).toBe(0);
@@ -596,6 +596,11 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
     const shown = (lastDayKept: string | null) =>
       asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id: leave.id, lastDayKept }));
     expect(await shown(null)).toEqual({
+      leaveToDate: '2035-08-24',
+      cancelledFrom: '2035-08-13',
+      cancelledTo: '2035-08-24',
+      daysAbsent: 'none',
+      onSchedule: false,
       daysReturned: 11,
       daysKept: 0,
       balanceAfter: 0,
@@ -959,7 +964,7 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
     });
   const signInEvents = (employeeId: string) => eventsOf('hr.employee.sign_in_changed', employeeId);
 
-  it('linked late, corrected to another person, and taken away; past leave too', async () => {
+  it('linked late, corrected to another person, and taken away; leave gone by stays off', async () => {
     const [first, second] = [await person('field_engineer'), await person('field_engineer')];
     const helper = await onStaff('Linked late', { joinedOn: '2020-01-01' });
     // A leave long over, and one to come.
@@ -973,15 +978,14 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
     expect(await signInEvents(helper.id)).toEqual([
       { entity: E, payload: { v: 1, employeeId: helper.id } },
     ]);
-    expect(await followEmployee(helper.id)).toEqual({ recorded: 2, removed: 0 });
-    const pastDays = ['2021-02-28T18:30:00.000Z', '2021-03-02T18:30:00.000Z'];
+    expect(await followEmployee(helper.id)).toEqual({ recorded: 1, removed: 0 });
     const comingDays = ['2035-04-02T18:30:00.000Z', '2035-04-04T18:30:00.000Z'];
-    expect(await awayOf(past.id)).toEqual([[first.id, ...pastDays]]);
+    expect(await awayOf(past.id)).toEqual([]);
     expect(await awayOf(coming.id)).toEqual([[first.id, ...comingDays]]);
 
     const corrected = await update(linked, { userId: second.id });
-    expect(await followEmployee(helper.id)).toEqual({ recorded: 2, removed: 2 });
-    expect(await awayOf(past.id)).toEqual([[second.id, ...pastDays]]);
+    expect(await followEmployee(helper.id)).toEqual({ recorded: 1, removed: 1 });
+    expect(await awayOf(past.id)).toEqual([]);
     expect(await awayOf(coming.id)).toEqual([[second.id, ...comingDays]]);
     // The board shows it on the second person alone.
     const { away } = await asPrincipal(manager, (ctx) =>
@@ -992,7 +996,7 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
     ).toEqual([second.id]);
 
     await update(corrected, { userId: null });
-    expect(await followEmployee(helper.id)).toEqual({ recorded: 0, removed: 2 });
+    expect(await followEmployee(helper.id)).toEqual({ recorded: 0, removed: 1 });
     expect([await awayOf(past.id), await awayOf(coming.id)]).toEqual([[], []]);
     expect(await signInEvents(helper.id)).toHaveLength(3);
   });

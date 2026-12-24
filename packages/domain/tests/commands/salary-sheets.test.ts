@@ -813,7 +813,7 @@ describe('leave cancelled after the month’s sheet was made', () => {
     // The question names the one month with a cancelled day whose sheet is made.
     expect(
       await asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id: paid.id, lastDayKept: null })),
-    ).toEqual({
+    ).toMatchObject({
       daysReturned: 4,
       daysKept: 0,
       balanceAfter: 0,

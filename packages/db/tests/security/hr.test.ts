@@ -394,7 +394,8 @@ describe('approved leave cancelled by HR, straight through the table', () => {
       'the same last day with fewer days': { to_date: '2034-01-20', days: 3 },
       'a last day before the first': { to_date: '2034-01-15', days: 1 },
       'more days': { days: 6 },
-      'fewer days than were cut off': { days: 2 },
+      'more days than the dates kept': { to_date: '2034-01-17', days: 3 },
+      'no day left': { days: 0 },
       'the approver changed': { decided_by: hr.id },
       'the note changed': { decision_note: 'rewritten' },
       'someone else named': { withdrawn_by: exec.id },
@@ -412,6 +413,15 @@ describe('approved leave cancelled by HR, straight through the table', () => {
     expect(await refused(write(hr, leave, { days: 4, updated_by: hr.id }))).toBe('42501');
     expect(await refused(write(hr, leave, { from_date: '2034-01-17' }))).toBe('42501');
     expect(await shorter({})).toBe(1);
+    // A holiday added since inside the days kept goes back as well.
+    const holiday = await approvedLeave('2034-07-17');
+    expect(
+      await write(
+        hr,
+        holiday,
+        cancelling(hr, { state: 'approved', to_date: '2034-07-19', days: 2 }),
+      ),
+    ).toBe(1);
   });
 
   it('the columns of a cancellation are set on no waiting request, nor by a decision', async () => {

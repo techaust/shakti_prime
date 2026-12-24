@@ -23,13 +23,21 @@ import {
   StatusBadge,
   Textarea,
   toast,
+  useDeferredPart,
   type DataGridColumn,
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { adjustLeave, deactivateEmployee } from '../../actions/hr';
 import { formatDate, formatDateTime, formatPhone } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -38,6 +46,7 @@ import { useCommand } from '../screens/use-command';
 import {
   companyName,
   LEAVE_STATE_TONE,
+  useLeaveNote,
   useLeaveRequestStateText,
   useWeekdayText,
   type CompanyOption,
@@ -51,14 +60,10 @@ const AskLeaveForPersonDialog = dynamic(() =>
   import('./leave-request-form').then((m) => m.AskLeaveForPersonDialog),
 );
 
-// Its page's budget is small, so each question about a leave loads when it is first asked.
-const TakeBackDialog = dynamic(() => import('./take-back-dialog').then((m) => m.TakeBackDialog), {
-  loading: () => null,
-});
-const CancelLeaveDialog = dynamic(
-  () => import('./cancel-leave-dialog').then((m) => m.CancelLeaveDialog),
-  { loading: () => null },
-);
+// Its page's budget is small, so each question about a leave loads when it is first asked. One that
+// cannot be fetched says so, and the next press tries again.
+const loadTakeBack = () => import('./take-back-dialog').then((m) => m.TakeBackDialog);
+const loadCancelLeave = () => import('./cancel-leave-dialog').then((m) => m.CancelLeaveDialog);
 
 type Open = 'edit' | 'ask' | 'left' | 'balance';
 
@@ -80,13 +85,24 @@ export function PersonScreen({
 }) {
   const t = useTranslations('hr.person');
   const hr = useTranslations('hr');
+  const common = useTranslations('common');
   const router = useRouter();
   const weekdays = useWeekdayText();
   const stateText = useLeaveRequestStateText();
+  const noteOf = useLeaveNote();
   const [open, setOpen] = useState<Open | undefined>();
   const [leave, setLeave] = useState<LeaveRequestRowDto | undefined>();
+  const [asked, setAsked] = useState<string | undefined>();
+  const takeBack = useDeferredPart(loadTakeBack);
+  const cancelLeave = useDeferredPart(loadCancelLeave);
+  const [TakeBackDialog, setTakeBackDialog] =
+    useState<ComponentType<ComponentProps<Awaited<ReturnType<typeof loadTakeBack>>>>>();
+  const [CancelLeaveDialog, setCancelLeaveDialog] =
+    useState<ComponentType<ComponentProps<Awaited<ReturnType<typeof loadCancelLeave>>>>>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const requestsHeading = useRef<HTMLHeadingElement | null>(null);
+  /** The leave's own button goes with the leave, once the page has read itself again. */
+  const actionGone = useRef(false);
   const { employee, shift } = sheet;
   const editable = canEdit && employee.active;
 
@@ -104,11 +120,41 @@ export function PersonScreen({
   const closeLeave = () => {
     setLeave(undefined);
   };
-  const leaveSaved = () => {
+  const leaveSaved = (whole: boolean) => {
+    actionGone.current = whole;
     setLeave(undefined);
     router.refresh();
   };
+  const askLeave = (request: LeaveRequestRowDto, button: HTMLButtonElement) => {
+    opener.current = button;
+    actionGone.current = false;
+    setAsked(request.id);
+    const failed = () => {
+      toast.error(common('openFailed'));
+    };
+    if (request.canTakeBack) {
+      takeBack.request(
+        [button],
+        (part) => {
+          setTakeBackDialog(() => part);
+          setLeave(request);
+        },
+        failed,
+      );
+      return;
+    }
+    cancelLeave.request(
+      [button],
+      (part) => {
+        setCancelLeaveDialog(() => part);
+        setLeave(request);
+      },
+      failed,
+    );
+  };
   const returnFocusTo: ReturnFocusTo = () => [opener.current, requestsHeading.current];
+  const returnLeaveFocusTo: ReturnFocusTo = () =>
+    actionGone.current ? [requestsHeading.current] : [opener.current, requestsHeading.current];
 
   const details: [string, ReactNode][] = [
     // The phone is HR's alone: the page shows it only when the read carries it (review finding 2).
@@ -155,11 +201,6 @@ export function PersonScreen({
       cell: (b) => hr('days', { count: b.days }),
     },
   ];
-  /** Why HR cancelled days of it, else what the approver said, else what was asked. */
-  const noteOf = (r: LeaveRequestRowDto) =>
-    r.state === 'approved' && r.approvedToDate !== null
-      ? t('cutShort', { date: formatDate(r.approvedToDate), reason: r.withdrawReason ?? '' })
-      : (r.withdrawReason ?? r.decisionNote ?? r.note ?? '');
   const leaveAction = (r: LeaveRequestRowDto) =>
     r.canTakeBack || r.canCancel ? (
       <Button
@@ -168,9 +209,9 @@ export function PersonScreen({
         aria-label={t(r.canTakeBack ? 'takeBackLabel' : 'cancelLeaveLabel', {
           from: formatDate(r.fromDate),
         })}
+        pending={asked === r.id && (takeBack.pending || cancelLeave.pending)}
         onClick={(e) => {
-          opener.current = e.currentTarget;
-          setLeave(r);
+          askLeave(r, e.currentTarget);
         }}
       >
         {r.canTakeBack ? t('takeBack') : t('cancelLeave')}
@@ -181,14 +222,18 @@ export function PersonScreen({
       id: 'dates',
       header: t('columns.dates'),
       primary: true,
-      cell: (r) => hr('span', { from: formatDate(r.fromDate), to: formatDate(r.toDate) }),
+      cell: (r) => (
+        <span className="whitespace-nowrap">
+          {hr('span', { from: formatDate(r.fromDate), to: formatDate(r.toDate) })}
+        </span>
+      ),
     },
     { id: 'type', header: t('columns.leaveType'), cell: (r) => r.leaveTypeName },
     {
       id: 'days',
       header: t('columns.days'),
       numeric: true,
-      cell: (r) => hr('days', { count: r.days }),
+      cell: (r) => <span className="whitespace-nowrap">{hr('days', { count: r.days })}</span>,
     },
     {
       id: 'state',
@@ -312,21 +357,25 @@ export function PersonScreen({
           empty={<EmptyState message={t('noMovements')} />}
         />
       </section>
-      {leave === undefined ? null : leave.canTakeBack ? (
+      {leave?.canTakeBack === true && TakeBackDialog !== undefined ? (
         <TakeBackDialog
           request={leave}
-          returnFocusTo={returnFocusTo}
+          returnFocusTo={returnLeaveFocusTo}
           onClose={closeLeave}
-          onSaved={leaveSaved}
+          onSaved={() => {
+            leaveSaved(true);
+          }}
         />
-      ) : (
+      ) : null}
+      {leave?.canTakeBack === false && CancelLeaveDialog !== undefined ? (
         <CancelLeaveDialog
           request={leave}
-          returnFocusTo={returnFocusTo}
+          readers={{ person: employee.userId !== null, manager: employee.managerId !== null }}
+          returnFocusTo={returnLeaveFocusTo}
           onClose={closeLeave}
           onSaved={leaveSaved}
         />
-      )}
+      ) : null}
       {open === 'edit' ? (
         <EmployeeFormDialog
           employee={employee}

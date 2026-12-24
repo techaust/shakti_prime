@@ -22,6 +22,7 @@ import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import {
   addDays,
+  clashAtSave,
   istTime,
   planProblem,
   VISIT_LENGTHS,
@@ -33,7 +34,7 @@ import {
 } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
 import { useFieldFailure } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { ConflictList } from './conflict-list';
@@ -130,6 +131,9 @@ export function VisitForm({
   const { values, set } = form;
   const [free, setFree] = useState({ from: today, times: firstFree });
   const [conflicts, setConflicts] = useState(clashes);
+  // The save alone names approved leave the schedule does not hold yet: it asks the reason too.
+  const [refused, setRefused] = useState(false);
+  const clashing = refused || conflicts.length > 0;
   const [wrong, setWrong] = useState<'who' | 'day' | 'start' | 'pick' | 'reason' | undefined>();
   const [ending, setEnding] = useState<'book' | 'keep'>('book');
   const check = useQuery<VisitCheckDto>();
@@ -146,6 +150,7 @@ export function VisitForm({
   const change = (next: Partial<typeof values>) => {
     set(next);
     setConflicts([]);
+    setRefused(false);
     setWrong(undefined);
   };
 
@@ -185,7 +190,7 @@ export function VisitForm({
     if (visit === undefined) return;
     setEnding(ends);
     const reason = values.reason.trim();
-    if (conflicts.length > 0) {
+    if (clashing) {
       if (reason === '') setWrong('reason');
       else send(ends, visit, reason);
       return;
@@ -211,14 +216,20 @@ export function VisitForm({
       toast.success(t(words));
       form.done(visitHref(entityId, saved.id));
     };
+    const options = {
+      onFailed: (failure: CommandFailure) => {
+        if (clashAtSave(failure)) setRefused(true);
+      },
+    };
     if (target.mode === 'move') {
-      move.run({ entityId, slotId: target.slotId, ...visit, overrideReason }, done('moved'));
+      const { slotId } = target;
+      move.run({ entityId, slotId, ...visit, overrideReason }, done('moved'), options);
       return;
     }
     const { projectId, milestoneId, subsidyStage } = target;
     const input = { entityId, projectId, milestoneId, subsidyStage, ...visit, overrideReason };
-    if (ends === 'book') book.run(input, done('booked'));
-    else keep.run(input, done('kept'));
+    if (ends === 'book') book.run(input, done('booked'), options);
+    else keep.run(input, done('kept'), options);
   }
 
   const who = chosen === undefined ? (other ? values.who : '') : `e:${chosen.engineerId}`;
@@ -381,7 +392,7 @@ export function VisitForm({
               </Field>
             </div>
           ) : null}
-          {conflicts.length === 0 ? null : (
+          {clashing ? (
             <>
               <ConflictList conflicts={conflicts} names={names} />
               <Field
@@ -401,14 +412,17 @@ export function VisitForm({
                 />
               </Field>
             </>
-          )}
+          ) : null}
           <p className="text-text-muted">
             {target.mode === 'book'
               ? t('tellsBoth', { customer, who: told })
               : t(target.confirmed ? 'tellsMove' : 'tellsNobody', { customer, who: told })}
           </p>
           <ActFailure failure={check.failure} />
-          <ActFailure failure={formFailure} />
+          <ActFailure
+            // The time that was refused is no longer the one chosen.
+            failure={clashAtSave(formFailure) && !refused ? undefined : formFailure}
+          />
           {/* Enter in a box of the form saves it, as the button in the header does. */}
           <button type="submit" hidden />
         </form>
