@@ -247,6 +247,20 @@ GitHub has never drawn `put-back`: the journey before it failed there. Until the
 - `feat/vs-home`: `home/page.tsx`, one placed part, `LeavingPart`.
 - Whoever merges second: anything that asks who is on the staff list asks `app.on_staff()`, `isOnStaff()` or `onStaffSql()`, never `active`.
 
+### 25-12-2026, the lead: the check's findings, ruled
+
+All ten are done before the merge but PC8, each of PC1, PC2, PC3 and PC5 with a test that fails without the mend. The setting stays at `tell`; `close` waits for the owner's word.
+
+- **PC1:** a definer answers whether the caller has any staff record that ended, whatever the company, taken-off ones included, by yes or no and nothing else. SECURITY then says what is true. Test it with a request of fewer companies, and with the sign-in taken off the record.
+- **PC2:** whoever the night closed is named until they are put back and their sign-in is open again, for seven days at the most.
+- **PC3:** `useDeferredPart()` for every question of this slice, *Change details* on the same page too.
+- **PC4, PC6, PC9, PC10:** as the check proposes.
+- **PC5:** refused in plain words when the person is back on a list since the page was read; use `seen` of #491, no second way.
+- **PC7:** *Put back* on Home leads to the person's page, where the day and the leave are named.
+- **PC8** is the kit's: it goes to `feat/vs-shell-panels`. Nothing here.
+
+`main` is at #491 and its last migration at 0476. Then lint, types, the unit tests, the suites of the area, the journeys you touched, and `report: fu-person-leaves ready`. The pictures are the lead's.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
