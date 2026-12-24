@@ -14,14 +14,17 @@ import { LEAD_PAGE_TABS, leadPageHref, type LeadPageTab } from '../../screens/le
 import { useLoadedAhead } from '../calling/loaded-ahead';
 import { CallArea, LeadBand, loadLastCall, loadOutcomes, Outcomes } from '../calling/parts-beside';
 import type { LeadCall } from '../calling/use-lead-call';
+import { whenHere } from '../calling/when-here';
 
-const loadSizing = () => import('../sizing/sizing-panel').then((m) => m.SizingPanel);
-const loadQuote = () => import('../converting/quote-panel').then((m) => m.QuotePanel);
-const loadChats = () =>
-  import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats);
-const loadQualification = () => import('./qualification-card').then((m) => m.QualificationCard);
-const loadCalls = () => import('./calls-so-far').then((m) => m.CallsSoFar);
-const loadAside = () => import('./lead-aside').then((m) => m.LeadAside);
+const loadSizing = whenHere(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel));
+const loadQuote = whenHere(() => import('../converting/quote-panel').then((m) => m.QuotePanel));
+const loadChats = whenHere(() =>
+  import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
+);
+const loadQualification = whenHere(() =>
+  import('./qualification-card').then((m) => m.QualificationCard),
+);
+const loadCalls = whenHere(() => import('./calls-so-far').then((m) => m.CallsSoFar));
 /** What a tab or a button may open next, which must be here should the signal go. */
 const OPENS_LATER = [
   loadSizing,
@@ -43,10 +46,16 @@ const QualificationCard = dynamic(loadQualification, {
   loading: () => <Skeleton className="h-40 w-full" />,
 });
 const CallsSoFar = dynamic(loadCalls, { loading: () => <Skeleton className="h-20 w-full" /> });
-const Stages = dynamic(() => import('./lead-stages').then((m) => m.LeadStages), {
-  loading: () => <Skeleton className="h-16 w-full" />,
-});
-const LeadAside = dynamic(loadAside, { loading: () => <Skeleton className="h-60 w-full" /> });
+const Stages = dynamic(
+  whenHere(() => import('./lead-stages').then((m) => m.LeadStages)),
+  {
+    loading: () => <Skeleton className="h-16 w-full" />,
+  },
+);
+const LeadAside = dynamic(
+  whenHere(() => import('./lead-aside').then((m) => m.LeadAside)),
+  { loading: () => <Skeleton className="h-60 w-full" /> },
+);
 
 /**
  * One lead as the lead's own page and Converting show it (docs/runs/phase7/vs-leads.md, point 2).

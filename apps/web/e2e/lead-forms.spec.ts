@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { browserHistory } from './support/browser-history';
+import { callingHours, setClocks } from './support/clock';
 import {
   accountButton,
   expect,
@@ -9,7 +10,8 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
-import { openLead, addLead } from './support/lead-work';
+import { openLead } from './support/lead-work';
+import { WHATSAPP } from './support/users';
 
 // The forms of the leads area ask before what was typed is lost (docs/runs/phase7/vs-leads.md, the
 // lead's note of 24-12-2026): by a link, Back, another company and Sign out, and by another part
@@ -47,6 +49,16 @@ for (const form of [
       // Typed and taken out again, nothing is lost and nothing is asked.
       await name.fill(words);
       await name.fill('');
+      // The page hears it a moment after the box: until then the browser too would ask.
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const leaving = new Event('beforeunload', { cancelable: true });
+            window.dispatchEvent(leaving);
+            return leaving.defaultPrevented;
+          }),
+        )
+        .toBe(false);
       await browserHistory(page).then((history) => history.back());
       await expect(page).toHaveURL(/\/leads$/);
       await page.goForward();
@@ -126,11 +138,17 @@ for (const form of [
 test.describe('the size of a lead, half filled', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('is asked about before another part of the lead takes its place', async ({ page }) => {
-    const name = await addLead(page, `Gopal Lal ${projectName().slice(0, 1).toUpperCase()}`);
+  test('is asked about before another part of the lead takes its place', async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    await setClocks(context, callingHours('inside'));
     await page.goto('/calling');
-    await openLead(page, name);
-    const address = await page.getByRole('link', { name: 'Message' }).getAttribute('href');
+    // A lead with a chat, whose Message button holds the address of the lead's own page.
+    await openLead(page, WHATSAPP.customers[projectName()].name);
+    const message = page.getByRole('main').getByRole('link', { name: 'Message', exact: true });
+    const address = await message.getAttribute('href');
     await page.goto((address ?? '').replace('tab=messages', 'tab=size'));
     const box = await hydrated(page.getByLabel(/^Water level at rest/));
     await box.fill('32');

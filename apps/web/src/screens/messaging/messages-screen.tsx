@@ -20,6 +20,7 @@ import { listChats, recheckChats } from '../../actions/messaging';
 import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { ShortTime } from '../../components/calling/near-time';
 import { PartFailure, SignalPlace } from '../../components/calling/signal';
+import { whenHere } from '../../components/calling/when-here';
 import { askFirst } from '../../components/leads/ask-first';
 import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
@@ -29,9 +30,12 @@ import { ChatSkeleton } from './chat-skeleton';
 import { chatHref } from './links';
 import { refreshed, refreshInput, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
 
-const loadChat = () => import('./whatsapp-thread').then((m) => m.WhatsAppThread);
+const loadChat = whenHere(() => import('./whatsapp-thread').then((m) => m.WhatsAppThread));
 /** A phone shows the list alone, so a chat's code comes beside the page's own. */
-const WhatsAppThread = dynamic(loadChat, { loading: () => <ChatSkeleton /> });
+const WhatsAppThread = dynamic(
+  whenHere(() => import('./whatsapp-thread').then((m) => m.WhatsAppThread)),
+  { loading: () => <ChatSkeleton /> },
+);
 /** A chat opened next must open with the signal gone. */
 const OPENS_LATER = [loadChat];
 
@@ -283,17 +287,25 @@ export function MessagesScreen({
   );
   const name = items.find((item) => item.id === asked?.threadId)?.customerName;
 
+  const empty = (
+    <EmptyState
+      icon={<MessagesIcon />}
+      title={t(`none.${view}.title`)}
+      message={t(`none.${view}.message`)}
+    />
+  );
+  // Nothing to choose from: one sentence, not one for the list and one for the chat.
+  if (items.length === 0 && asked === undefined && opened === undefined) {
+    return <SignalPlace>{empty}</SignalPlace>;
+  }
+
   return (
     <SignalPlace>
       <ListBeside
         listLabel={t(`list.${view}`)}
         list={
           items.length === 0 ? (
-            <EmptyState
-              icon={<MessagesIcon />}
-              title={t(`none.${view}.title`)}
-              message={t(`none.${view}.message`)}
-            />
+            empty
           ) : (
             <div className="flex min-w-0 flex-col gap-3">
               <BesideRows label={t(`list.${view}`)}>

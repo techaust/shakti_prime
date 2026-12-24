@@ -11,8 +11,11 @@ import { useRef, useState } from 'react';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
 import { customerHref, isOneOf } from '../../screens/customers';
 import { useLoadedAhead } from './loaded-ahead';
+import { whenHere } from './when-here';
 
-const loadFacts = () => import('../leads/qualification-card').then((m) => m.QualificationDialog);
+const loadFacts = whenHere(() =>
+  import('../leads/qualification-card').then((m) => m.QualificationDialog),
+);
 const QualificationDialog = dynamic(loadFacts, { loading: () => null });
 const OPENS_LATER = [loadFacts];
 

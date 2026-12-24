@@ -48,14 +48,15 @@ import { PartFailure, SignalPlace } from './signal';
 import { useLeadCall } from './use-lead-call';
 import { useNumberKeys } from './use-number-keys';
 import { useOpenLead } from './use-open-lead';
+import { whenHere } from './when-here';
 
-const loadDetails = () => import('./calling-details').then((m) => m.CallingDetails);
-const loadStopCalls = () => import('../leads/stop-calls').then((m) => m.StopCallsDialog);
+const loadStopCalls = whenHere(() => import('../leads/stop-calls').then((m) => m.StopCallsDialog));
 
 /** What stands below the outcomes; its code comes beside the page's own. */
-const CallingDetails = dynamic(loadDetails, {
-  loading: () => <Skeleton className="h-60 w-full" />,
-});
+const CallingDetails = dynamic(
+  whenHere(() => import('./calling-details').then((m) => m.CallingDetails)),
+  { loading: () => <Skeleton className="h-60 w-full" /> },
+);
 const StopCallsDialog = dynamic(loadStopCalls, { loading: () => null });
 const OPENS_LATER = [loadStopCalls, loadLastCall];
 

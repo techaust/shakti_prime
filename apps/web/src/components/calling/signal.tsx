@@ -19,8 +19,9 @@ import {
 import { answerLost } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
 import { useLoadedAhead } from './loaded-ahead';
+import { whenHere } from './when-here';
 
-const loadMessage = () => import('../screens/failure').then((m) => m.FailureMessage);
+const loadMessage = whenHere(() => import('../screens/failure').then((m) => m.FailureMessage));
 /** Its code comes beside the page's own, and before it is needed where the signal may go. */
 const FailureMessage = dynamic(loadMessage, { loading: () => null });
 const OPENS_LATER = [loadMessage];

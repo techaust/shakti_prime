@@ -193,7 +193,7 @@ function SizingForm({
         </fieldset>
         <FailureMessage failure={formFailure} />
         <div className="flex justify-end">
-          <Button type="submit" pending={pending}>
+          <Button type="submit" variant="secondary" pending={pending}>
             {t('submit')}
           </Button>
         </div>

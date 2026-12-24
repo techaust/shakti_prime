@@ -13,10 +13,11 @@ import { customerHref } from '../../screens/customers';
 import { CallButton } from '../calling/call-button';
 import { useLoadedAhead } from '../calling/loaded-ahead';
 import type { LeadCall } from '../calling/use-lead-call';
+import { whenHere } from '../calling/when-here';
 import { PageMore } from '../shell/page-more';
 import type { AskedLead, LeadQuestion } from './lead-questions';
 
-const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
+const loadQuestion = whenHere(() => import('./answered-question').then((m) => m.AnsweredQuestion));
 const LeadQuestionDialog = dynamic(loadQuestion, { loading: () => null });
 const OPENS_LATER = [loadQuestion];
 
@@ -63,8 +64,8 @@ export function useLeadQuestions(
 /** The words of the buttons and of More. */
 export const useLeadWords = () => useTranslations('leadPage.actions');
 
-/** Where a customer's messages open: here, as a tab, or on the lead's own page. */
-export type MessagesPlace = { onSelect: () => void } | { href: Route };
+/** Where a customer's messages open: here, as a tab that may be open, or on the lead's own page. */
+export type MessagesPlace = { onSelect: () => void; open: boolean } | { href: Route };
 
 /**
  * What a person can do on a lead, for the page's header (docs/runs/phase7/vs-leads.md, points 2 and
@@ -103,7 +104,8 @@ export function leadHeader({
   const { can } = lead;
   const open = lead.state === 'open';
   const live = open || lead.state === 'nurture';
-  const chats = lead.counts.chats > 0;
+  // While they are open here, nothing offers to open them.
+  const chats = lead.counts.chats > 0 && !('open' in messages && messages.open);
   const quotes = quote !== undefined && can.quote && open;
   const calls = call.way !== 'none';
   const again = lead.state === 'lost' && lead.reopenUntil !== null && can.write;
@@ -128,7 +130,13 @@ export function leadHeader({
       ? []
       : [{ id: 'summary', label: t('summary'), onSelect: askSummary }]),
     ...(chats && !messageBeside
-      ? [{ id: 'message', label: t(can.message ? 'message' : 'readMessages'), ...messages }]
+      ? [
+          {
+            id: 'message',
+            label: t(can.message ? 'message' : 'readMessages'),
+            ...('href' in messages ? messages : { onSelect: messages.onSelect }),
+          },
+        ]
       : []),
     { id: 'customer', label: t('customer'), href: customerHref(lead.accountId, lead.entityId) },
     ...item('callBack', calling === undefined && can.write && live),

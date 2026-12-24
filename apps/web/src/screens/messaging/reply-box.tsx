@@ -43,9 +43,15 @@ export function NotSent({ failure }: { failure: CommandFailure | undefined }) {
 }
 
 /** The frame round the reply: at the foot of a phone's screen, in reach of the thumb. */
-export function ReplyFrame({ children }: { children: ReactNode }) {
+export function ReplyFrame({ inSight, children }: { inSight: boolean; children: ReactNode }) {
   return (
-    <div className="max-md:bg-surface max-md:border-border max-md:bottom-phone-bar min-w-0 max-md:sticky max-md:z-10 max-md:-mx-4 max-md:border-t max-md:px-4 max-md:py-3">
+    <div
+      className={
+        inSight
+          ? 'max-md:bg-surface max-md:border-border max-md:bottom-phone-bar min-w-0 max-md:sticky max-md:z-10 max-md:-mx-4 max-md:border-t max-md:px-4 max-md:py-3'
+          : 'min-w-0'
+      }
+    >
       {children}
     </div>
   );

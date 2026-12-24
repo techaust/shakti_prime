@@ -112,6 +112,7 @@ export function LeadPageScreen({
           },
         },
         messages: {
+          open: tab === 'messages' && !quoting,
           onSelect: () => {
             onTab('messages');
           },

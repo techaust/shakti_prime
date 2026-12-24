@@ -11,6 +11,7 @@ import { loadThread, recheckThread, returnThread, takeOverThread } from '../../a
 import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { nearDay, useToday } from '../../components/calling/near-time';
 import { PartFailure } from '../../components/calling/signal';
+import { whenHere } from '../../components/calling/when-here';
 import { useCommand, useQuery } from '../../components/screens/use-command';
 import { PageMore } from '../../components/shell/page-more';
 import { EndedDraft, SuggestedDraft, useDraft } from '../concierge/draft-line';
@@ -23,9 +24,11 @@ import { istDay } from '../ist';
 import { ChatSkeleton } from './chat-skeleton';
 import { ReplyBox, ReplyFrame } from './reply-box';
 
-const loadReady = () => import('./ready-message').then((m) => m.ReadyMessage);
-const loadFile = () => import('./customer-file').then((m) => m.CustomerFile);
-const loadOffers = () => import('../concierge/visit-offers').then((m) => m.VisitOffersLine);
+const loadReady = whenHere(() => import('./ready-message').then((m) => m.ReadyMessage));
+const loadFile = whenHere(() => import('./customer-file').then((m) => m.CustomerFile));
+const loadOffers = whenHere(() =>
+  import('../concierge/visit-offers').then((m) => m.VisitOffersLine),
+);
 /** What a chat may show next, which must be here should the signal go. */
 const OPENS_LATER = [loadReady, loadFile];
 
@@ -75,7 +78,10 @@ export const WhatsAppThread = forwardRef<
     initial?: ThreadViewDto | undefined;
     /** The chat's company, for a reader of several. */
     company?: string | undefined;
-    /** The chat is a screen of its own on a phone, which opens at the newest message. */
+    /**
+     * The chat is a screen of its own on a phone: it opens at the newest message, with the reply box
+     * in sight. On a customer's or a lead's page the page's own buttons stand there.
+     */
     startsAtEnd?: boolean;
     /** The heading's level: 3 under a heading of the page's part. */
     level?: 2 | 3;
@@ -237,7 +243,7 @@ export const WhatsAppThread = forwardRef<
         aria-label={t('messagesLabel')}
         // It scrolls inside itself beside its list, so the keyboard must reach it.
         tabIndex={0}
-        className="flex min-w-0 flex-col gap-2 max-md:scroll-mb-64 md:max-h-[55dvh] md:overflow-y-auto md:pr-1"
+        className={`flex min-w-0 flex-col gap-2 md:max-h-[55dvh] md:overflow-y-auto md:pr-1 ${startsAtEnd ? 'max-md:scroll-mb-64' : ''}`}
       >
         {byDay(messages).flatMap(({ day, messages: ofDay }) =>
           ofDay.map((message, index) => (
@@ -270,7 +276,7 @@ export const WhatsAppThread = forwardRef<
           ) : (
             <SuggestedDraft draft={found} />
           )}
-          <ReplyFrame>
+          <ReplyFrame inSight={startsAtEnd}>
             {thread.windowOpen && !ready ? (
               <ReplyBox
                 ref={replyRef}

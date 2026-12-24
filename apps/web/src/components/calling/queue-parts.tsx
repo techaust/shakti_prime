@@ -140,7 +140,7 @@ export function QueueRow({
         </span>
         <span
           className={cn(
-            'text-body-dense min-w-0 break-words',
+            'text-body-dense inline-block min-w-0 break-words first-letter:uppercase',
             chosen ? 'text-text' : 'text-text-muted',
           )}
         >

@@ -59,10 +59,14 @@ export function LastContact({ lead }: { lead: LeadPageDto }) {
             {contact.kind === 'call' ? contact.outcome : t('wrote')}
           </p>
           <p className="text-text-muted break-words">
-            {contact.kind === 'call' && contact.callerName !== null
-              ? `${contact.callerName}, `
-              : null}
-            <NearTime value={contact.at} />
+            {contact.kind === 'call' && contact.callerName !== null ? (
+              <>
+                {`${contact.callerName}, `}
+                <NearTime value={contact.at} />
+              </>
+            ) : (
+              <Moment value={contact.at} />
+            )}
           </p>
         </div>
       )}

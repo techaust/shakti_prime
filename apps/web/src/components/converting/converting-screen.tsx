@@ -32,6 +32,7 @@ import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
+import { whenHere } from '../calling/when-here';
 import { askFirst } from '../leads/ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { LeadBody } from '../leads/lead-body';
@@ -41,9 +42,12 @@ import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
 
-const KeysHelp = dynamic(() => import('./keys-help').then((m) => m.KeysHelp), {
-  loading: () => <Skeleton className="h-9 w-40" />,
-});
+const KeysHelp = dynamic(
+  whenHere(() => import('./keys-help').then((m) => m.KeysHelp)),
+  {
+    loading: () => <Skeleton className="h-9 w-40" />,
+  },
+);
 
 /** How often the list is read again while the page is in sight. */
 const BOARD_READ_MS = 60_000;
@@ -491,6 +495,7 @@ export function ConvertingScreen({
                     },
                   },
                   messages: {
+                    open: tab === 'messages' && !quoting,
                     onSelect: () => {
                       onTab('messages');
                     },
