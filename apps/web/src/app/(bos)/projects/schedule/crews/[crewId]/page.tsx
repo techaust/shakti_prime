@@ -8,7 +8,7 @@ import { ReadFailed } from '../../../../../../components/projects/read-failed';
 import { CrewForm } from '../../../../../../components/schedule/crew-form';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
-import { screenTitle } from '../../../../../../screens/access';
+import { screenTitle, screenAccess } from '../../../../../../screens/access';
 import { istDay } from '../../../../../../screens/ist';
 import { firstFailure } from '../../../../../../screens/result';
 import { scheduleHref } from '../../../../../../screens/schedule';
@@ -29,7 +29,10 @@ export default async function CrewPage({
   params: Promise<{ crewId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { entityId, now } = await openSchedule(searchParams);
+  const { entityId, now } = await openSchedule(
+    await screenAccess(navRequires('projects-schedule')),
+    searchParams,
+  );
   const { crewId } = await params;
   const t = await getTranslations('schedule');
   const back = {

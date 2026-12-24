@@ -34,7 +34,7 @@ import { WaitingList } from '../../../../components/schedule/waiting-list';
 import { Page } from '../../../../components/shell/page';
 import { PageMore } from '../../../../components/shell/page-more';
 import { navRequires } from '../../../../nav';
-import { companyNames, screenTitle } from '../../../../screens/access';
+import { companyNames, screenTitle, screenAccess } from '../../../../screens/access';
 import { istDay } from '../../../../screens/ist';
 import { firstFailure } from '../../../../screens/result';
 import {
@@ -76,7 +76,10 @@ export default async function SchedulePage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, access, query, entityId, now } = await openSchedule(searchParams);
+  const { principal, access, query, entityId, now } = await openSchedule(
+    await screenAccess(navRequires('projects-schedule')),
+    searchParams,
+  );
   const today = istDay(now);
   const address: ScheduleAddress = { entityId, ...scheduleAddress(query, today) };
   if (query.tab === 'queue') {

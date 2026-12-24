@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * place on the board it was dropped on, whose clash is then named and asks for the reason.
  */
 export default async function MoveVisitPage({ params, searchParams }: Props) {
-  const { read, ref, now, principal } = await openVisit(params);
+  const { read, ref, now, principal, can } = await openVisit(params);
   const place = placeOf(await searchParams);
   const t = await getTranslations('schedule.form');
   const { entityId, slotId } = ref;
@@ -124,7 +124,7 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
           view={view.data}
           contact={contact.ok ? contact.data : undefined}
           customer={
-            projectRights(principal, view.data.project).readsCustomers
+            projectRights(principal.id, can, view.data.project).readsCustomers
               ? customerHref(view.data.project.accountId, entityId)
               : undefined
           }

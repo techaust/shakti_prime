@@ -23,7 +23,13 @@ import { VisitBand, VisitFacts } from './visit-parts';
 import { WaitingList } from './waiting-list';
 import { WeekTable } from './week-table';
 
-vi.mock('../../actions/schedule', () => ({}));
+vi.mock('../../actions/schedule', () => ({
+  cancelSlot: vi.fn(),
+  confirmSlot: vi.fn(),
+  doneSlot: vi.fn(),
+  moveSlot: vi.fn(),
+  removeUnavailability: vi.fn(),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
@@ -403,9 +409,11 @@ describe('the crews', () => {
       name: 'Pumps',
       leadId: RAVI,
       memberIds: [ASHA, RAVI],
-      archived: false,
+      archivedAt: null,
       nextVisit: {
         id: slot.id,
+        state: 'confirmed' as const,
+        projectNo: 'PRJ/0001',
         startsAt: slot.startsAt,
         endsAt: slot.endsAt,
         customerName: 'Kamla Devi',
@@ -469,14 +477,18 @@ describe('one visit', () => {
   });
 
   it('a clash comes with the first free time, or the way to look for one', () => {
-    const at1 = { startsAt: at('14:00'), endsAt: at('15:00') };
+    const at1 = { startsAt: at('14:00'), endsAt: at('15:00'), travelMin: null };
     const clashing = visit({ moveTo: at1 }, { conflicts: [clash()] });
     const words = read(band(clashing, true));
     expect(words).toContain('Ravi already has a visit for PRJ/0002 at this time.');
     expect(words).toContain('It is not confirmed yet.');
     expect(words).toContain('Move it to 14:00');
     const nextDay = visit({
-      moveTo: { startsAt: at('2026-12-03T09:00'), endsAt: at('2026-12-03T10:00') },
+      moveTo: {
+        startsAt: at('2026-12-03T09:00'),
+        endsAt: at('2026-12-03T10:00'),
+        travelMin: 20,
+      },
     });
     expect(read(band(nextDay, true))).toContain('Move it to 03-12-2026, 09:00');
     expect(render(band(visit(), true))).toContain(`href="/projects/schedule/1/${slot.id}/move"`);

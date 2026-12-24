@@ -5,7 +5,7 @@ import { ReadFailed } from '../../../../../../components/projects/read-failed';
 import { AwayForm } from '../../../../../../components/schedule/away-form';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
-import { screenTitle } from '../../../../../../screens/access';
+import { screenTitle, screenAccess } from '../../../../../../screens/access';
 import { istDay } from '../../../../../../screens/ist';
 import { firstFailure } from '../../../../../../screens/result';
 import { scheduleHref } from '../../../../../../screens/schedule';
@@ -24,7 +24,10 @@ export default async function RecordAwayPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { entityId, now } = await openSchedule(searchParams);
+  const { entityId, now } = await openSchedule(
+    await screenAccess(navRequires('projects-schedule')),
+    searchParams,
+  );
   const today = istDay(now);
   const t = await getTranslations('schedule');
   const back = { href: scheduleHref({ entityId, tab: 'away', day: today }), label: t('tabs.away') };

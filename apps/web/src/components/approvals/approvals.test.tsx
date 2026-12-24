@@ -8,8 +8,13 @@ import { ApprovalsList } from './approvals-list';
 import { PaperForm } from './paper-form';
 import { SideTabs } from './side-tabs';
 
-vi.mock('../../actions/approvals', () => ({}));
-vi.mock('../../actions/document-collection', () => ({}));
+vi.mock('../../actions/approvals', () => ({ loadApprovalsQueue: vi.fn() }));
+vi.mock('../../actions/document-collection', () => ({
+  askForDocuments: vi.fn(),
+  fileWaitingDocument: vi.fn(),
+  openWaitingDocument: vi.fn(),
+  rejectWaitingDocument: vi.fn(),
+}));
 vi.mock('../../actions/files', () => ({}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),

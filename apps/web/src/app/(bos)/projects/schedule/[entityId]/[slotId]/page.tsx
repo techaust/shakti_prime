@@ -53,7 +53,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * around it of whoever goes, and the customer with Call and Directions.
  */
 export default async function VisitPage({ params }: Props) {
-  const { read, ref, now, principal, access } = await openVisit(params);
+  const { read, ref, now, principal, access, can } = await openVisit(params);
   const t = await getTranslations('schedule');
   if (!read.ok) {
     return (
@@ -139,7 +139,7 @@ export default async function VisitPage({ params }: Props) {
                 view={view.data}
                 contact={contact.ok ? contact.data : undefined}
                 customer={
-                  projectRights(principal, view.data.project).readsCustomers
+                  projectRights(principal.id, can, view.data.project).readsCustomers
                     ? customerHref(view.data.project.accountId, entityId)
                     : undefined
                 }

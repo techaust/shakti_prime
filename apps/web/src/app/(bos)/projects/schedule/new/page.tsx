@@ -21,7 +21,7 @@ import { StepWords } from '../../../../../components/schedule/visit-parts';
 import { WaitingList } from '../../../../../components/schedule/waiting-list';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
-import { screenTitle } from '../../../../../screens/access';
+import { screenTitle, screenAccess } from '../../../../../screens/access';
 import { customerHref } from '../../../../../screens/customers';
 import { formatDate } from '../../../../../screens/format';
 import { istDay } from '../../../../../screens/ist';
@@ -58,7 +58,10 @@ export default async function BookVisitPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { principal, query, entityId, now } = await openSchedule(searchParams);
+  const { principal, can, query, entityId, now } = await openSchedule(
+    await screenAccess(navRequires('projects-schedule')),
+    searchParams,
+  );
   const today = istDay(now);
   const place = placeOf(query);
   const schedule = await getTranslations('schedule');
@@ -180,7 +183,7 @@ export default async function BookVisitPage({
           view={view.data}
           contact={contact.ok ? contact.data : undefined}
           customer={
-            projectRights(principal, view.data.project).readsCustomers
+            projectRights(principal.id, can, view.data.project).readsCustomers
               ? customerHref(view.data.project.accountId, entityId)
               : undefined
           }

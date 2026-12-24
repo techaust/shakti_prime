@@ -3,7 +3,7 @@
 import type { DocumentKind, PaperToCheckDto } from '@shakti/contracts';
 import { Button, Field, Select, toast } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
-import { ApproveIcon } from '@shakti/ui/icons';
+import { DoneIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { RadioField } from '@shakti/ui/radio-field';
 import { Section } from '@shakti/ui/section';
@@ -141,7 +141,7 @@ export function PaperForm({
       save={
         paper.mayFile ? (
           <Button pending={file.pending} onClick={save}>
-            <ApproveIcon aria-hidden />
+            <DoneIcon aria-hidden />
             {t('file')}
           </Button>
         ) : undefined
