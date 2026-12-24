@@ -54,11 +54,11 @@ export function assertPerson(env: Environment, terminal: Terminal): void {
 
 /** The terminal of this process: a person's only when both what is read and what is written are one. */
 export function processTerminal(
-  input: NodeJS.ReadStream = process.stdin,
-  output: NodeJS.WriteStream = process.stdout,
+  input: NodeJS.ReadableStream & { isTTY?: boolean } = process.stdin,
+  output: NodeJS.WritableStream & { isTTY?: boolean } = process.stdout,
 ): Terminal {
   return {
-    isPerson: input.isTTY && output.isTTY,
+    isPerson: input.isTTY === true && output.isTTY === true,
     say: (line) => void output.write(`${line}\n`),
     async ask(question) {
       const lines = createInterface({ input, output });

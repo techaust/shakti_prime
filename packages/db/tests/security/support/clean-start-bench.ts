@@ -27,9 +27,10 @@ const TABLES = `
     (t) => `create table public.${t} (id uuid primary key default gen_random_uuid(),
       created_at timestamptz not null default now(), created_by uuid);`,
   ).join('\n')}
+  create table public.audit_logs (id uuid default gen_random_uuid(),
+    created_at timestamptz not null default now()) partition by range (created_at);
   create schema audit_partitions;
-  create table audit_partitions.audit_logs_default (id uuid default gen_random_uuid(),
-    created_at timestamptz not null default now());`;
+  create table audit_partitions.audit_logs_default partition of public.audit_logs default;`;
 
 export interface BenchSpec {
   url: string;
@@ -43,11 +44,11 @@ type Step = 'empty' | 'migrate' | 'seed' | 'problems';
 
 export interface BenchHooks {
   /** What the person types, by what is asked. */
-  answer?: (question: string) => string | Promise<string>;
-  said?: (line: string) => void;
+  answer?: ((question: string) => string | Promise<string>) | undefined;
+  said?: ((line: string) => void) | undefined;
   /** Called as each part of the work ends (inside its transaction, for `empty` and `problems`). */
-  worked?: (step: Step) => void | Promise<void>;
-  problems?: () => string[];
+  worked?: ((step: Step) => void | Promise<void>) | undefined;
+  problems?: (() => string[]) | undefined;
 }
 
 /** The number the question names, typed as it asks. */
@@ -88,7 +89,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
       async empty(tx) {
         await own(tx);
         await tx.unsafe(
-          `drop schema audit_partitions cascade;
+          `drop table public.audit_logs cascade; drop schema audit_partitions;
            drop table public.principals, public.entities, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
         );
         await worked('empty');
@@ -260,7 +261,8 @@ esac
       const sha = createHash('sha256').update(bytes).digest('hex');
       const tables = await admin<{ schema: string; name: string }[]>`
         select schemaname as schema, tablename as name from pg_tables
-         where schemaname in ('public', 'audit_partitions') order by 1, 2`;
+         where schemaname in ('public', 'audit_partitions') and tablename <> 'audit_logs'
+         order by 1, 2`;
       writeFileSync(
         join(pgTools, 'list'),
         [

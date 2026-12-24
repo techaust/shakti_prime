@@ -24,8 +24,20 @@ const KEPT_LINE =
 export function readKeptLine(line: string, kind: 'hosted' | 'local'): NamedCopy {
   const match = KEPT_LINE.exec(line.trim());
   if (match === null) refuse('copy-not-named');
-  const [, key = '', place, year, month, day, date, hours, minutes, seconds, version = '', sha = ''] =
-    match;
+  const [
+    ,
+    key = '',
+    place,
+    year,
+    month,
+    day,
+    date,
+    hours,
+    minutes,
+    seconds,
+    version = '',
+    sha = '',
+  ] = match;
   const keptAt = new Date(
     `${String(year)}-${String(month)}-${String(day)}T${String(hours)}:${String(minutes)}:${String(seconds)}Z`,
   );
@@ -109,12 +121,11 @@ export async function checkCopy(
   if (found.state === 'missing') refuse('copy-missing');
   if (found.state === 'shut') refuse('copy-does-not-open');
   try {
+    const sha256 = await sha256Of(found.file).catch(() => undefined);
+    if (sha256 !== copy.sha256) refuse('copy-does-not-open', 'its SHA-256 differs');
     let list: string;
     let entities: string;
     try {
-      if ((await sha256Of(found.file)) !== copy.sha256) {
-        refuse('copy-does-not-open', 'its SHA-256 differs');
-      }
       list = await from.read(['--list', found.file]);
       entities = await from.read([
         '--data-only',

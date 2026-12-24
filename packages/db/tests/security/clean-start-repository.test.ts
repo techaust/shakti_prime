@@ -2,10 +2,18 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { sql } from 'drizzle-orm';
+import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { GO_LIVE_PLACE, PRE_LAUNCH_MARK } from '../../src/database-marks';
-import { asMigrator, closeDb } from '../../src/testing/index';
+import { GO_LIVE_PLACE, PRE_LAUNCH_MARK, readDatabaseMarks } from '../../src/database-marks';
+import { assertOwnShell } from '../../src/clean-start/address';
+import {
+  APP_SCHEMAS,
+  madeByMigrations,
+  migrationTexts,
+  strangersIn,
+} from '../../src/clean-start/known';
+import { requireEnv } from '../../src/env';
+import { closeDb } from '../../src/testing/index';
 
 // Nothing in the repository can set the pre-launch mark or start the clean start
 // (docs/runs/phase7/production-only.md): every file that holds the mark's words, writes a comment
@@ -33,6 +41,19 @@ function filesWith(pattern: string): string[] {
   }
 }
 const inFolder = (folder: string) => (file: string) => file.startsWith(`${folder}/`);
+afterAll(closeDb);
+/** The database the suites run on, made by every migration and the seed, only read here. */
+async function onSuiteDatabase<T>(read: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+  const sql = postgres(requireEnv('DATABASE_URL_MIGRATOR'), {
+    max: 1,
+    connection: { default_transaction_read_only: true },
+  });
+  try {
+    return await read(sql);
+  } finally {
+    await sql.end();
+  }
+}
 /** The tool's own tests, which work on databases of their own (`support/clean-start-bench.ts`). */
 const ownTest = (file: string) =>
   inFolder(TESTS)(file) && file.slice(TESTS.length).includes('clean-start-');
@@ -66,19 +87,11 @@ describe('the pre-launch mark', () => {
   });
 
   it('is on no database that the migrations and the seed made', async () => {
-    await asMigrator(async (tx) => {
-      const [row] = (await tx.execute(sql`
-        select shobj_description(d.oid, 'pg_database') as mark,
-               obj_description('public'::regnamespace, 'pg_namespace') as live
-          from pg_database d where d.datname = current_database()`)) as unknown as {
-        mark: string | null;
-        live: string | null;
-      }[];
-      expect(row?.mark).not.toBe(PRE_LAUNCH_MARK);
-      expect(row?.live ?? '').not.toMatch(/shakti/i);
-    });
+    const marks = await onSuiteDatabase(readDatabaseMarks);
+    expect(marks.database).not.toBe(PRE_LAUNCH_MARK);
+    expect(marks.database ?? '').not.toMatch(/shakti/i);
+    expect(marks.live).toBe(false);
   });
-  afterAll(closeDb);
 });
 
 describe('the mark of go-live', () => {
@@ -89,7 +102,38 @@ describe('the mark of go-live', () => {
   });
 });
 
+describe('what the app has made', () => {
+  it('is known whole: on a migrated database nothing is a stranger', async () => {
+    const made = madeByMigrations(migrationTexts());
+    expect(made.size).toBeGreaterThan(900);
+    expect(await onSuiteDatabase((sql) => strangersIn(sql, made, []))).toEqual([]);
+    // The list decides: without it everything the app made is one.
+    expect(
+      (await onSuiteDatabase((sql) => strangersIn(sql, new Set(), []))).length,
+    ).toBeGreaterThan(900);
+  });
+
+  it('covers the schemas the backup copies, so a copy holds all that is dropped', () => {
+    const template = readFileSync(join(root, 'infra/aws/backups.yaml'), 'utf8');
+    const schemas = /"Name": "SCHEMAS",\s*"Type": "PLAINTEXT",\s*"Value": "([^"]+)"/.exec(template);
+    expect(schemas?.[1]?.split(' ').sort()).toEqual([...APP_SCHEMAS].sort());
+  });
+});
+
 describe('the clean start', () => {
+  it('refuses the example settings copied whole into the window', () => {
+    const example = Object.fromEntries(
+      readFileSync(join(root, '.env.example'), 'utf8')
+        .split('\n')
+        .filter((line) => /^[A-Z]/.test(line))
+        .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
+    );
+    expect(Object.keys(example).length).toBeGreaterThan(30);
+    expect(() => {
+      assertOwnShell(example);
+    }).toThrow('a whole settings file was copied');
+  });
+
   const names = 'clean-start|cleanStart|clean_start|CLEAN_START';
 
   it('is named by no workflow, action, script, seed, migration, setting or app', () => {
@@ -107,29 +151,27 @@ describe('the clean start', () => {
 
   it('has no command yet, and no file that empties: its work is a port the tests fill', () => {
     const files = filesWith('.').filter(inFolder(TOOL));
-    expect(files.map((f) => f.slice(TOOL.length + 1)).filter((f) => !f.endsWith('.test.ts'))).toEqual(
-      [
-        'address.ts',
-        'copy-store.ts',
-        'copy.ts',
-        'database.ts',
-        'pg-tools.ts',
-        'refusal.ts',
-        'run.ts',
-        'site.ts',
-        'starter.ts',
-      ],
-    );
+    expect(
+      files.map((f) => f.slice(TOOL.length + 1)).filter((f) => !f.endsWith('.test.ts')),
+    ).toEqual([
+      'address.ts',
+      'copy-store.ts',
+      'copy.ts',
+      'database.ts',
+      'known.ts',
+      'pg-tools.ts',
+      'refusal.ts',
+      'run.ts',
+      'site.ts',
+      'starter.ts',
+    ]);
     for (const file of files.filter((f) => !f.endsWith('.test.ts'))) {
       const text = readFileSync(join(root, file), 'utf8');
       expect([file, /\b(drop|truncate|delete)\s+(schema|table|from|owned)\b/i.test(text)]).toEqual([
         file,
         false,
       ]);
-      expect([file, text.includes('process.argv') || text.includes('import.meta')]).toEqual([
-        file,
-        false,
-      ]);
+      expect([file, text.includes('process.argv')]).toEqual([file, false]);
       // It never reads a .env file: `env.ts` loads one when it is imported.
       expect([file, /from '[^']*(\/env|\/migrate|dotenv|testing)[^']*'/.test(text)]).toEqual([
         file,

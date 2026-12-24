@@ -1,10 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { assertNamed, assertOwnShell, cleanStartTarget } from './address';
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const [refA, refB] = ['a'.repeat(20), 'b'.repeat(20)];
 const pooler = (login: string, ref: string, rest = ':5432/postgres') =>
   `postgresql://${login}.${ref}:made-up@aws-0-ap-south-1.pooler.supabase.com${rest}`;
@@ -27,7 +23,11 @@ describe('cleanStartTarget', () => {
     const target = cleanStartTarget({ DATABASE_URL_MIGRATOR: pooler('postgres', refA) });
     expect(target).toMatchObject({ kind: 'hosted', site: 'https://shaktiprime.com' });
     assertNamed(target, ` ${refA}\n`);
-    expect(codeOf(() => { assertNamed(target, refB); })).toBe('project-differs');
+    expect(
+      codeOf(() => {
+        assertNamed(target, refB);
+      }),
+    ).toBe('project-differs');
   });
 
   it('takes a database, a site and copies of this machine', () => {
@@ -38,7 +38,6 @@ describe('cleanStartTarget', () => {
 
   it('refuses every other form of a hosted address', () => {
     for (const address of [
-      pooler('postgres', refA, ':6543/postgres'),
       pooler('postgres', refA, '/postgres'),
       pooler('postgres', refA, ':5432/other'),
       pooler('postgres', refA, ':5432/postgres?sslmode=disable'),
@@ -51,10 +50,20 @@ describe('cleanStartTarget', () => {
       'postgres://postgres:made-up@localhost:54399/bench?host=example.com',
       'https://localhost:54399/bench',
     ]) {
-      expect([address, codeOf(() => cleanStartTarget({ DATABASE_URL_MIGRATOR: address }))]).toEqual([
-        address,
-        'address-unreadable',
-      ]);
+      expect([address, codeOf(() => cleanStartTarget({ DATABASE_URL_MIGRATOR: address }))]).toEqual(
+        [address, 'address-unreadable'],
+      );
+    }
+  });
+
+  it('refuses the transaction pooler by its port', () => {
+    for (const address of [
+      pooler('postgres', refA, ':6543/postgres'),
+      'postgres://postgres:made-up@127.0.0.1:6543/bench',
+    ]) {
+      expect(codeOf(() => cleanStartTarget({ DATABASE_URL_MIGRATOR: address }))).toBe(
+        'address-pooled',
+      );
     }
   });
 
@@ -79,33 +88,47 @@ describe('cleanStartTarget', () => {
       DATABASE_URL: pooler('app_user', refA, ':6543/postgres'),
       DATABASE_URL_WEBHOOKS: pooler('webhook_receiver', refB, ':6543/postgres'),
     });
-    expect(codeOf(() => { assertNamed(target, refA); })).toBe('project-differs');
-    expect(codeOf(() => { assertNamed(target, refB); })).toBe('project-differs');
-    expect(codeOf(() => { assertNamed(target, ''); })).toBe('project-not-typed');
+    expect(
+      codeOf(() => {
+        assertNamed(target, refA);
+      }),
+    ).toBe('project-differs');
+    expect(
+      codeOf(() => {
+        assertNamed(target, refB);
+      }),
+    ).toBe('project-differs');
+    expect(
+      codeOf(() => {
+        assertNamed(target, '');
+      }),
+    ).toBe('project-not-typed');
   });
 });
 
 describe('assertOwnShell', () => {
-  it('refuses the example file copied whole, and each setting a hosted environment must have', () => {
-    const example = Object.fromEntries(
-      readFileSync(join(root, '.env.example'), 'utf8')
-        .split('\n')
-        .filter((line) => /^[A-Z]/.test(line))
-        .map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]),
-    );
-    expect(Object.keys(example).length).toBeGreaterThan(30);
-    expect(codeOf(() => { assertOwnShell(example); })).toBe('app-settings');
+  it('refuses the settings of a site, and a window that skips certificate checks', () => {
     for (const name of ['BETTER_AUTH_URL', 'BOS_HOSTING', 'TURNSTILE_SECRET_KEY', 'MAILER']) {
-      expect(codeOf(() => { assertOwnShell({ [name]: 'x' }); })).toBe('app-settings');
+      expect(
+        codeOf(() => {
+          assertOwnShell({ [name]: 'x' });
+        }),
+      ).toBe('app-settings');
     }
-    expect(codeOf(() => { assertOwnShell({ BOS_ENVIRONMENT: 'production' }); })).toBe(
-      'environment-named',
-    );
-    expect(codeOf(() => { assertOwnShell({ NODE_TLS_REJECT_UNAUTHORIZED: '0' }); })).toBe(
-      'app-settings',
-    );
-    expect(codeOf(() => { assertOwnShell({ ...local, PATH: '/bin', BOS_ENVIRONMENT: '' }); })).toBe(
-      undefined,
-    );
+    expect(
+      codeOf(() => {
+        assertOwnShell({ BOS_ENVIRONMENT: 'production' });
+      }),
+    ).toBe('environment-named');
+    expect(
+      codeOf(() => {
+        assertOwnShell({ NODE_TLS_REJECT_UNAUTHORIZED: '0' });
+      }),
+    ).toBe('app-settings');
+    expect(
+      codeOf(() => {
+        assertOwnShell({ ...local, PATH: '/bin', BOS_ENVIRONMENT: '' });
+      }),
+    ).toBe(undefined);
   });
 });

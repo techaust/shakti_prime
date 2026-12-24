@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CleanStartRefused } from '../../src/clean-start/refusal';
 import { cleanStart } from '../../src/clean-start/run';
@@ -148,7 +149,6 @@ describe('the end of the run', () => {
 
   it("ends the app's open sessions before it starts again", async () => {
     const [role = ''] = bench.spec.loginRoles;
-    const { default: postgres } = await import('postgres');
     const url = new URL(bench.spec.url);
     url.username = role;
     url.password = 'bench-login-password';

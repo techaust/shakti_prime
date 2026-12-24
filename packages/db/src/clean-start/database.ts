@@ -1,0 +1,422 @@
+import postgres from 'postgres';
+import { connectionOptions } from '../connection';
+import { madeUpDataOnly, readDatabaseMarks } from '../database-marks';
+import type { NamedCopy } from './copy';
+import { APP_SCHEMAS, madeByMigrations, migrationTexts, strangersIn } from './known';
+import { CleanStartRefused, refuse } from './refusal';
+
+/** What the person is told of by name, each with its table. */
+const KINDS = [
+  ['Customers', 'accounts'],
+  ['Leads', 'opportunities'],
+  ['Orders', 'sales_orders'],
+  ['Payments', 'payments'],
+  ['Files', 'files'],
+  ['Team members', 'users'],
+] as const;
+
+export interface DatabaseCount {
+  kinds: { name: string; rows: number; last?: { by: string; at: Date } }[];
+  total: number;
+  /** The newest record anywhere, no later than now. */
+  newest: Date | undefined;
+  /** Every table with its number of rows and its newest record: two alike mean nothing was written. */
+  tables: string[];
+}
+
+/** Where the database stands: marked and full, or emptied by a run that never ended. */
+export type Phase = { kind: 'first' } | { kind: 'again'; copy: string };
+
+const NOTE = 'shakti clean start under way: ';
+const WHOLE_NOTE =
+  /^shakti clean start under way: since \d{4}-\d{2}-\d{2}T[\d:.]+Z, copy (backups\/\S+\.dump), version \S+, SHA-256 [0-9a-f]{64}$/;
+
+/** Postgres gave up a lock that another session holds. */
+const BUSY = new Set(['55P03', '40P01']);
+/** Postgres refused a right, or does not know the role named. */
+const NOT_ALLOWED = new Set(['42501', '42704']);
+
+const codeOf = (error: unknown): string | undefined => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' ? code : undefined;
+};
+
+/** A database error as a refusal: what was refused already stays, a lock says so, else unreadable. */
+function asRefusal(error: unknown, otherwise: 'database-unreadable' | 'work-failed'): never {
+  if (error instanceof CleanStartRefused) throw error;
+  const code = codeOf(error);
+  if (code !== undefined && BUSY.has(code)) refuse('database-busy', undefined, error);
+  // The error's code alone: its text can quote a value or an address.
+  refuse(otherwise, code, error);
+}
+
+/** Runs a part of the work itself, so that whatever it throws stops the run in plain words. */
+export async function working<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    return asRefusal(error, 'work-failed');
+  }
+}
+
+/** Refuses unless every transaction was given the same session: a pooler gives each its own. */
+export function assertOneSession(sessions: readonly number[]): void {
+  if (sessions.length < 2 || new Set(sessions).size !== 1) refuse('session-not-one');
+}
+
+async function phaseIn(tx: postgres.ISql): Promise<Phase> {
+  const marks = await readDatabaseMarks(tx);
+  if (marks.live) refuse('live');
+  if (madeUpDataOnly(marks)) return { kind: 'first' };
+  if (marks.database === null || marks.database === '') refuse('no-mark');
+  const note = WHOLE_NOTE.exec(marks.database);
+  if (note?.[1] === undefined) refuse('other-mark');
+  return { kind: 'again', copy: note[1] };
+}
+
+interface Table {
+  /** Quoted, for a statement. */
+  name: string;
+  plain: string;
+  leaf: boolean;
+  dated: boolean;
+}
+
+/** Every table of the app's schemas but an extension's own, as the backup counts them. */
+async function tablesIn(tx: postgres.ISql): Promise<Table[]> {
+  return tx<Table[]>`
+    select format('%I.%I', n.nspname, c.relname) as name, n.nspname || '.' || c.relname as plain,
+           c.relkind = 'r' as leaf,
+           exists (select 1 from pg_attribute a where a.attrelid = c.oid and not a.attisdropped
+                      and a.attname = 'created_at' and a.atttypid = 'timestamptz'::regtype) as dated
+      from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = any (${[...APP_SCHEMAS]}) and c.relkind in ('r', 'p')
+       and not exists (select 1 from pg_depend d
+                        where d.classid = 'pg_class'::regclass and d.objid = c.oid and d.deptype = 'e')
+     order by 1`;
+}
+
+const literal = (text: string) => `'${text.replaceAll("'", "''")}'`;
+
+export async function countIn(tx: postgres.ISql): Promise<DatabaseCount> {
+  const tables = await tablesIn(tx);
+  const known = new Set(tables.map((t) => t.plain));
+  const needed = ['entities', 'principals', ...KINDS.map(([, table]) => table)];
+  const lacking = needed.filter((table) => !known.has(`public.${table}`));
+  if (lacking.length > 0) refuse('not-the-app', lacking.join(', '));
+
+  // One statement, so every table is read at the same moment. The names come from the catalogue.
+  const rows = await tx.unsafe<{ plain: string; n: string; newest: Date | null }[]>(
+    tables
+      .filter((t) => t.leaf)
+      .map(
+        (t) =>
+          `select ${literal(t.plain)} as plain, count(*)::text as n, ${
+            t.dated ? 'max(created_at) filter (where created_at <= now())' : 'null::timestamptz'
+          } as newest from ${t.name}`,
+      )
+      .join(' union all '),
+  );
+  const count = new Map(rows.map((r) => [r.plain, Number(r.n)]));
+  const kinds: DatabaseCount['kinds'] = [];
+  for (const [name, table] of KINDS) {
+    const [last] = await tx<{ by: string | null; at: Date }[]>`
+      select p.display_name as by, x.created_at as at
+        from ${tx(`public.${table}`)} x left join public.principals p on p.id = x.created_by
+       order by x.created_at desc limit 1`;
+    kinds.push({
+      name,
+      rows: count.get(`public.${table}`) ?? 0,
+      ...(last === undefined ? {} : { last: { by: last.by ?? 'nobody named', at: last.at } }),
+    });
+  }
+  const newest = Math.max(0, ...rows.map((r) => r.newest?.getTime() ?? 0));
+  return {
+    kinds,
+    total: rows.reduce((sum, r) => sum + Number(r.n), 0),
+    newest: newest === 0 ? undefined : new Date(newest),
+    tables: rows.map((r) => `${r.plain} ${r.n} ${r.newest?.toISOString() ?? ''}`).sort(),
+  };
+}
+
+/** The customers, leads, orders, payments, files and people there are; a missing table holds none. */
+export async function recordsIn(tx: postgres.ISql): Promise<number> {
+  const tables = new Set((await tablesIn(tx)).map((t) => t.plain));
+  let records = 0;
+  for (const [, table] of KINDS) {
+    if (!tables.has(`public.${table}`)) continue;
+    const [row] = await tx<{ n: number }[]>`
+      select count(*)::int as n from ${tx(`public.${table}`)}`;
+    records += row?.n ?? 0;
+  }
+  return records;
+}
+
+/** Refuses when something stands here that neither the app nor Supabase made. */
+export async function assertNoStrangers(
+  tx: postgres.ISql,
+  logins: readonly string[],
+): Promise<void> {
+  const found = await strangersIn(tx, madeByMigrations(migrationTexts()), logins);
+  if (found.length === 0) return;
+  const more = found.length > 5 ? ` and ${String(found.length - 5)} more` : '';
+  refuse('stranger', `${found.slice(0, 5).join(', ')}${more}`);
+}
+
+/**
+ * Refuses unless this login may do everything the run will need, so that no run finds out after the
+ * emptying that it may not. What the catalogue can tell is read there; the marks and the logins are
+ * changed for real, with the run's own statements, and taken back at once.
+ */
+async function assertRights(tx: postgres.TransactionSql, logins: readonly string[]): Promise<void> {
+  const [may] = await tx<{ schemas: boolean; tables: boolean; sessions: boolean }[]>`
+    select has_database_privilege(current_database(), 'create') as schemas,
+           has_schema_privilege('public', 'create') as tables,
+           pg_has_role('pg_signal_backend', 'usage')
+             or not exists (select 1 from pg_roles r where r.rolname = any (${[...logins]})
+                               and not pg_has_role(r.oid, 'usage')) as sessions`;
+  const lacking: string[] = [];
+  if (may?.schemas !== true) lacking.push('make a schema');
+  if (may?.tables !== true) lacking.push('make a table');
+  if (may?.sessions !== true) lacking.push("end the app's sessions");
+
+  // Only an object's owner may drop it.
+  const others = await tx<{ name: string }[]>`
+    with app as (select oid, nspname, nspowner from pg_namespace
+                  where nspname = any (${[...APP_SCHEMAS]})),
+    standing as (
+      select 'pg_namespace'::regclass as catalogue, oid, nspowner as owner, nspname::text as name from app
+      union all
+      select 'pg_class'::regclass, c.oid, c.relowner, app.nspname || '.' || c.relname
+        from pg_class c join app on app.oid = c.relnamespace
+      union all
+      select 'pg_proc'::regclass, p.oid, p.proowner, app.nspname || '.' || p.proname
+        from pg_proc p join app on app.oid = p.pronamespace
+      union all
+      select 'pg_type'::regclass, t.oid, t.typowner, app.nspname || '.' || t.typname
+        from pg_type t join app on app.oid = t.typnamespace
+    )
+    select distinct name from standing s
+     where not pg_has_role(s.owner, 'usage')
+       and not exists (select 1 from pg_depend d
+                        where d.classid = s.catalogue and d.objid = s.oid and d.deptype = 'e')
+     order by 1 limit 5`;
+  if (others.length > 0) lacking.push(`drop ${others.map((o) => o.name).join(', ')}`);
+
+  const takenBack = new Error('the trial is taken back');
+  const attempts: [string, (sp: postgres.TransactionSql) => Promise<void>][] = [
+    ["change the database's mark", clearNote],
+    ["bar the app's logins", (sp) => setLogins(sp, logins, false)],
+    ["let the app's logins back in", (sp) => setLogins(sp, logins, true)],
+  ];
+  for (const [what, attempt] of attempts) {
+    try {
+      await tx.savepoint(async (sp) => {
+        await attempt(sp);
+        throw takenBack;
+      });
+    } catch (error) {
+      if (error === takenBack) continue;
+      const refused = error instanceof CleanStartRefused && error.code === 'logins-open';
+      if (!refused && !NOT_ALLOWED.has(codeOf(error) ?? '')) throw error;
+      lacking.push(what);
+    }
+  }
+  if (lacking.length > 0) refuse('rights-missing', `it may not ${lacking.join('; ')}`);
+}
+
+/**
+ * The one session a run works in. It holds the lock that keeps a second person out for as long as
+ * it lives, and each transaction proves that it is still the same session.
+ */
+export class CleanStartDatabase {
+  private constructor(
+    private readonly sql: postgres.Sql,
+    private readonly session: number,
+  ) {}
+
+  static async open(
+    url: string,
+    env: Readonly<Record<string, string | undefined>>,
+  ): Promise<CleanStartDatabase> {
+    let sql: postgres.Sql | undefined;
+    try {
+      sql = postgres(url, {
+        ...connectionOptions(url, 'shakti-clean-start', env),
+        max: 1,
+        prepare: false,
+        idle_timeout: 0,
+        // A session closed by age would drop the lock behind the question.
+        max_lifetime: 0,
+        connect_timeout: 15,
+        onnotice: () => undefined,
+      });
+      const sessions: number[] = [];
+      for (let i = 0; i < 2; i += 1) {
+        const [own] = await sql.begin(
+          (tx) => tx<{ session: number }[]>`select pg_backend_pid() as session`,
+        );
+        if (own !== undefined) sessions.push(own.session);
+      }
+      const [row] = await sql<{ session: number; reads: boolean; locked: boolean }[]>`
+        select pg_backend_pid() as session, rolsuper or rolbypassrls as reads,
+               pg_try_advisory_lock(hashtext('shakti.clean-start')) as locked
+          from pg_roles where rolname = current_user`;
+      if (row === undefined) return refuse('database-unreadable');
+      assertOneSession([...sessions, row.session]);
+      if (!row.locked) refuse('someone-else');
+      // Another login would count only the rows that the policies let it see.
+      if (!row.reads) refuse('not-the-owner');
+      return new CleanStartDatabase(sql, row.session);
+    } catch (error) {
+      await sql?.end({ timeout: 1 });
+      return asRefusal(error, 'database-unreadable');
+    }
+  }
+
+  /** The database's own time: the clock of the computer this runs on may be wrong. */
+  async now(): Promise<Date> {
+    return this.transaction(clockIn);
+  }
+
+  /** All of it or none, in the session that holds the lock and while no migration runs. */
+  async transaction<T>(run: (tx: postgres.TransactionSql) => Promise<T>): Promise<T> {
+    try {
+      const { value } = await this.sql.begin(async (tx) => {
+        await tx`set local lock_timeout = '10s'`;
+        await tx`set local statement_timeout = 0`;
+        await tx`set local idle_in_transaction_session_timeout = 0`;
+        const [row] = await tx<{ same: boolean; ours: boolean; quiet: boolean }[]>`
+          select pg_backend_pid() = ${this.session} as same,
+                 pg_try_advisory_xact_lock(hashtext('shakti.clean-start')) as ours,
+                 pg_try_advisory_xact_lock(hashtext('shakti.migrate')) as quiet`;
+        if (row?.same !== true || !row.ours) refuse('connection-changed');
+        if (!row.quiet) refuse('release-running');
+        return { value: await run(tx) };
+      });
+      return value;
+    } catch (error) {
+      return asRefusal(error, 'database-unreadable');
+    }
+  }
+
+  phase(): Promise<Phase> {
+    return this.transaction(phaseIn);
+  }
+
+  /** Refuses when something unknown stands here, or this login may not do all that the run needs. */
+  async assertReady(logins: readonly string[]): Promise<void> {
+    await this.transaction(async (tx) => {
+      await assertNoStrangers(tx, logins);
+      await assertRights(tx, logins);
+    });
+  }
+
+  count(): Promise<DatabaseCount> {
+    return this.transaction(countIn);
+  }
+
+  /** What a copy must hold to be this database's, whole. */
+  identity(): Promise<{ companies: string[]; tables: string[] }> {
+    return this.transaction(async (tx) => {
+      const tables = await tablesIn(tx);
+      if (!tables.some((t) => t.plain === 'public.entities')) refuse('not-the-app', 'entities');
+      const companies = await tx<{ made: string }[]>`
+        select id || ' ' || to_char(created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') as made
+          from public.entities`;
+      if (companies.length === 0) refuse('not-the-app', 'no company is in it');
+      return {
+        companies: companies.map((c) => c.made),
+        tables: tables.filter((t) => t.leaf).map((t) => t.plain),
+      };
+    });
+  }
+
+  /** Ends every session of the app's logins here, and refuses when one is still there after 10 s. */
+  async signOut(logins: readonly string[]): Promise<void> {
+    for (let i = 0; i < 20; i += 1) {
+      const open = await this.transaction(async (tx) => {
+        await tx`select pg_terminate_backend(pid) from pg_stat_activity
+                  where usename = any (${[...logins]}) and datname = current_database()`;
+        await tx`select pg_stat_clear_snapshot()`;
+        const [row] = await tx<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where usename = any (${[...logins]}) and datname = current_database()`;
+        return row?.n ?? 1;
+      });
+      if (open === 0) return;
+      await new Promise((done) => setTimeout(done, 500));
+    }
+    refuse('logins-open');
+  }
+
+  async close(): Promise<void> {
+    await this.sql.end({ timeout: 5 });
+  }
+}
+
+export async function clockIn(tx: postgres.ISql): Promise<Date> {
+  const [row] = await tx<{ now: Date }[]>`select clock_timestamp() as now`;
+  return row?.now ?? refuse('database-unreadable');
+}
+
+/** Holds every table of the app until the transaction ends, so what is read then cannot change. */
+export async function lockTables(tx: postgres.ISql): Promise<void> {
+  const tables = await tablesIn(tx);
+  if (tables.length === 0) return;
+  await tx.unsafe(`lock table ${tables.map((t) => t.name).join(', ')} in access exclusive mode`);
+}
+
+/** The phase again, inside the transaction that acts on it: refuses when it is another one now. */
+export async function assertPhase(tx: postgres.ISql, kind: Phase['kind']): Promise<void> {
+  if ((await phaseIn(tx)).kind !== kind) refuse('other-mark', 'it changed during this run');
+}
+
+/** Bars the app's logins, or lets them back in, and reads back that it is so. */
+export async function setLogins(
+  tx: postgres.ISql,
+  logins: readonly string[],
+  allowed: boolean,
+): Promise<void> {
+  for (const login of logins) {
+    await tx`alter role ${tx(login)} ${allowed ? tx`login` : tx`nologin`}`;
+  }
+  const [row] = await tx<{ n: number }[]>`
+    select count(*)::int as n from pg_roles
+     where rolname = any (${[...logins]}) and rolcanlogin = ${allowed}`;
+  if (row?.n !== logins.length) refuse('logins-open');
+}
+
+/** Runs one statement that names this database; the names and texts are quoted by Postgres itself. */
+async function onThisDatabase(
+  tx: postgres.ISql,
+  statement: postgres.PendingQuery<{ statement: string }[]>,
+): Promise<void> {
+  const [row] = await statement;
+  if (row === undefined) refuse('database-unreadable');
+  await tx.unsafe(row.statement);
+}
+
+/** Puts the note that a clean start is under way in the mark's place. */
+export async function noteUnderWay(
+  tx: postgres.ISql,
+  now: Date,
+  copy: NamedCopy | undefined,
+): Promise<void> {
+  // A second run keeps the first one's note, which names the copy that holds the records.
+  if (copy === undefined) return;
+  const note = `${NOTE}since ${now.toISOString()}, copy ${copy.key}, version ${copy.version}, SHA-256 ${copy.sha256}`;
+  if (!WHOLE_NOTE.test(note)) refuse('work-failed', 'the note could not be written');
+  await onThisDatabase(
+    tx,
+    tx`select format('comment on database %I is %L', current_database(), ${note}::text) as statement`,
+  );
+}
+
+/** Takes the note off, and with it the last trace of the mark. */
+export async function clearNote(tx: postgres.ISql): Promise<void> {
+  await onThisDatabase(
+    tx,
+    tx`select format('comment on database %I is null', current_database()) as statement`,
+  );
+}

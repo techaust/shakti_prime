@@ -29,6 +29,10 @@ const REFUSALS = {
     is: "A database address is not one this tool knows: the owner's session address of the project, whole, with one host and no settings of its own",
     todo: 'Copy the address again from the place that made it',
   },
+  'address-pooled': {
+    is: 'The address goes through the transaction pooler (port 6543), which cannot hold one session',
+    todo: "Use the project's session pooler address, which ends in port 5432: in the Supabase console, Connect, then Session pooler",
+  },
   'address-mixed': {
     is: 'Some of the addresses are on this computer and some are not',
     todo: 'Give a database, a site and copies that belong together: all hosted, or all on this computer',
@@ -49,6 +53,18 @@ const REFUSALS = {
   'not-the-owner': {
     is: "The address does not sign in as the database's owner",
     todo: "Use the owner's address, the one the migrations use",
+  },
+  'session-not-one': {
+    is: 'This address gives another session for each step, so nothing could keep a second person out',
+    todo: "Use the project's session pooler address, which ends in port 5432",
+  },
+  'rights-missing': {
+    is: "The database's owner may not do here all that this tool has to do",
+    todo: 'Ask the lead developer: nothing is emptied before every right is there',
+  },
+  stranger: {
+    is: 'Something stands in the database that neither the app nor Supabase made, as far as this tool knows',
+    todo: 'Find out who made it and whether it is still needed. Take it away by hand, or ask the lead developer to add it to the list',
   },
   'not-the-app': {
     is: "The database lacks the app's tables, or this login may not read them",

@@ -18,7 +18,13 @@ const BUCKET = 'shakti-prime-production-backups';
 const REGION = 'ap-south-1';
 
 type RunAws = (args: string[]) => Promise<unknown>;
-const awsCommandLine: RunAws = (args) => promisify(execFile)('aws', args);
+/** The person's own AWS sign-in; the database's address and password are kept from it. */
+const awsCommandLine: RunAws = (args) =>
+  promisify(execFile)('aws', args, {
+    env: Object.fromEntries(
+      Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith('DATABASE_')),
+    ),
+  });
 
 /**
  * The backup bucket, read with the AWS command line as the person is signed in to it. The copy is

@@ -15,10 +15,7 @@ export interface CleanStartTarget {
 /** The group's site; a hosted run asks no other, whatever the environment says. */
 const SITE = 'https://shaktiprime.com';
 
-/**
- * The owner's session address of a hosted project, exactly as Supabase writes it: the session
- * pooler (5432), since the transaction pooler (6543) would drop the lock between two statements.
- */
+/** The owner's session address of a hosted project (port 5432), exactly as Supabase writes it. */
 const OWNER_ADDRESS =
   /^postgres(?:ql)?:\/\/postgres\.[a-z]{20}:[^@/?#\s]+@aws-[0-9]+-ap-south-1\.pooler\.supabase\.com:5432\/postgres$/;
 
@@ -75,6 +72,8 @@ function localSite(env: Environment): string {
 export function cleanStartTarget(env: Environment): CleanStartTarget {
   const owner = env.DATABASE_URL_MIGRATOR;
   if (!given(owner)) refuse('address-missing');
+  // The transaction pooler gives each transaction another session, and with it no lock.
+  if (/:6543(\/|$)/.test(owner)) refuse('address-pooled');
   const addresses = Object.entries(env)
     .filter(([name, value]) => name.toUpperCase().startsWith('DATABASE_URL') && given(value))
     .map(([name, value]) => ({ name, url: readAddress(name, value ?? '') }));

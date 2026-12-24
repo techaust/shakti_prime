@@ -123,12 +123,19 @@ describe('the environment', () => {
       bench.spec.url.replace('127.0.0.1', '127.0.0.1,db.example.com'),
       `${bench.spec.url}?host=db.example.com`,
       `postgres://postgres:made-up@db.example.com:5432/postgres`,
-      hosted(refA).replace(':5432', ':6543'),
       hosted(refA, 'app_user'),
     ]) {
       setEnv({ DATABASE_URL_MIGRATOR: address });
       await refusedUntouched('address-unreadable');
     }
+  });
+
+  it('refuses the transaction pooler, and says which address to use instead', async () => {
+    for (const address of [hosted(refA), bench.spec.url]) {
+      setEnv({ DATABASE_URL_MIGRATOR: address.replace(/:\d+\/(\w+)$/, ':6543/$1') });
+      expect((await refusedUntouched('address-pooled')).message).toContain('ends in port 5432');
+    }
+    expect(bench.questions).toEqual([]);
   });
 
   it('refuses a local run that would reach a hosted address, and a hosted run a local one', async () => {
@@ -200,6 +207,75 @@ describe('two people at once', () => {
     expect(['connection-changed', 'database-unreadable']).toContain(error.code);
     expect(bench.steps).toEqual([]);
     expect(await bench.state()).toEqual(untouched);
+  });
+});
+
+describe('the rights', () => {
+  it("refuses when it may not bar the app's logins", async () => {
+    // Supabase's own superuser, which the database's owner may not change.
+    bench.tools.loginRoles = [...bench.spec.loginRoles, 'supabase_admin'];
+    const { message } = await refusedUntouched('rights-missing');
+    expect(message).toContain("bar the app's logins; let the app's logins back in");
+    expect(bench.site.asked).toBe(0);
+  });
+
+  it('refuses a login that does not exist, which it could not bar', async () => {
+    bench.tools.loginRoles = [...bench.spec.loginRoles, 'cs_never_made'];
+    await refusedUntouched('rights-missing');
+  });
+
+  it("refuses an object that another role owns, and a mark or a schema that is not the owner's to change", async () => {
+    const [owner = ''] = bench.spec.loginRoles;
+    const database = bench.project.split('/')[1] ?? '';
+    await bench.admin.unsafe(`grant ${owner} to current_user with set true, inherit false`);
+    await bench.admin.unsafe(`grant create on schema public to ${owner}`);
+    await bench.admin.unsafe(`alter table files owner to ${owner}`);
+    expect((await refusedUntouched('rights-missing')).message).toMatch(
+      /it may not drop public\.files\)/,
+    );
+    await bench.admin.unsafe(`alter table files owner to current_user`).catch(() => undefined);
+    await bench.admin.unsafe(`alter database ${database} owner to ${owner}`);
+    const { message } = await refusedUntouched('rights-missing');
+    expect(message).toMatch(/make a schema.*change the database's mark/);
+  });
+});
+
+describe('what the app did not make', () => {
+  it.each([
+    ['a table', 'create table public.notes_by_hand (id int)', 'public.notes_by_hand'],
+    [
+      'a function',
+      "create function app_by_hand() returns int language sql as 'select 1'",
+      'app_by_hand',
+    ],
+    ['a type', "create type public.by_hand as enum ('a')", 'the type public.by_hand'],
+    ['a view', 'create view public.by_hand as select 1 as one', 'public.by_hand'],
+    ['a schema', 'create schema by_hand', 'the schema by_hand'],
+  ])('refuses %s that nobody here knows, and leaves it', async (_what, statement, name) => {
+    await bench.admin.unsafe(statement);
+    expect((await refusedUntouched('stranger')).message).toContain(name);
+  });
+
+  it('refuses a login that nobody here knows', async () => {
+    const [app = '', auth = ''] = bench.spec.loginRoles;
+    bench.tools.loginRoles = [app];
+    expect((await refusedUntouched('stranger')).message).toContain(`the login ${auth}`);
+  });
+
+  it('refuses one made while the question stood', async () => {
+    answering('remove', async (question) => {
+      await bench.admin.unsafe('create table public.notes_by_hand (id int)');
+      return agree(question);
+    });
+    await refusedUntouched('stranger');
+  });
+
+  it("neither counts nor empties what is Supabase's", async () => {
+    await bench.admin.unsafe(`create schema auth; create table auth.kept (id int);
+      insert into auth.kept values (1), (2)`);
+    await cleanStart(bench.tools);
+    expect(bench.lines.join('\n')).toContain('All records together: 19');
+    expect(await bench.admin`select * from auth.kept`).toHaveLength(2);
   });
 });
 
