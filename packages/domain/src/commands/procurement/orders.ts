@@ -17,7 +17,7 @@ import {
   UpdatePurchaseOrderInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -411,13 +411,17 @@ export const sendPurchaseOrder = defineCommand({
     if (input.vendorContactId !== undefined) {
       const c = schema.vendorContacts;
       const [contact] = await ctx.tx
-        .select({ id: c.id })
+        .select({ id: c.id, email: c.email })
         .from(c)
-        .where(
-          and(eq(c.id, input.vendorContactId), eq(c.vendorId, row.vendorId), isNotNull(c.email)),
-        )
+        .where(and(eq(c.id, input.vendorContactId), eq(c.vendorId, row.vendorId)))
         .limit(1);
+      // A save of the vendor's people writes them all anew, so the one the page listed is gone.
       if (!contact) {
+        throw new DomainError('conflict', 'the vendor’s people were changed meanwhile', {
+          reason: 'purchase_order_contact_gone',
+        });
+      }
+      if (contact.email === null) {
         throw new DomainError('validation_failed', 'the vendor’s person has no email address', {
           reason: 'purchase_order_contact_email_missing',
         });

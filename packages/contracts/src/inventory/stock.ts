@@ -73,6 +73,17 @@ export const CreateHubInput = z
   });
 export type CreateHubInput = z.input<typeof CreateHubInput>;
 
+/** A hub as its form opened with it. */
+export const HubAsRead = z.object({
+  code: z.string(),
+  name: z.string(),
+  address: z.string().nullable(),
+  stateCode: z.string().nullable(),
+  pinCode: z.string().nullable(),
+  pinCodes: z.array(z.string()),
+});
+export type HubAsRead = z.infer<typeof HubAsRead>;
+
 export const UpdateHubInput = z
   .object({
     hubId: IdSchema,
@@ -81,6 +92,8 @@ export const UpdateHubInput = z
     ...siteFields,
     // H2: left out, the hub keeps the PIN codes it has.
     pinCodes: HubPinCodesSchema.optional(),
+    /** The hub the form opened with, whose fields it saves together. */
+    seen: HubAsRead.strict().optional(),
   })
   .strict();
 export type UpdateHubInput = z.input<typeof UpdateHubInput>;
@@ -93,8 +106,20 @@ export const CreateBinInput = z
   .strict();
 export type CreateBinInput = z.input<typeof CreateBinInput>;
 
+/** A bin as its form opened with it. */
+export const BinAsRead = z.object({
+  code: z.string(),
+  kind: BinKindSchema,
+});
+export type BinAsRead = z.infer<typeof BinAsRead>;
+
 export const UpdateBinInput = z
-  .object({ binId: IdSchema, code: BinCodeSchema, kind: EditableBinKindSchema.optional() })
+  .object({
+    binId: IdSchema,
+    code: BinCodeSchema,
+    kind: EditableBinKindSchema.optional(),
+    seen: BinAsRead.strict().optional(),
+  })
   .strict();
 export type UpdateBinInput = z.input<typeof UpdateBinInput>;
 

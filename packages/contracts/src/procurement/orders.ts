@@ -298,6 +298,13 @@ const RuleQty = z
   .trim()
   .regex(/^\d{1,9}(\.\d{1,3})?$/);
 
+/** The rule of an item at a hub as its form showed it; null where it had none. */
+export const ReorderRuleAsRead = z.object({
+  reorderLevel: StockQtySchema.nullable(),
+  reorderQty: StockQtySchema.nullable(),
+});
+export type ReorderRuleAsRead = z.infer<typeof ReorderRuleAsRead>;
+
 /** `procurement.reorder_rule.set`: one rule per company, item and hub, made or changed. */
 export const SetReorderRuleInput = z
   .object({
@@ -306,6 +313,7 @@ export const SetReorderRuleInput = z
     warehouseId: IdSchema,
     reorderLevel: RuleQty,
     reorderQty: RuleQty.refine((v) => Number(v) > 0, { error: 'above zero' }),
+    seen: ReorderRuleAsRead.strict().optional(),
   })
   .strict();
 export type SetReorderRuleInput = z.input<typeof SetReorderRuleInput>;

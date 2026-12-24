@@ -234,9 +234,20 @@ export const ArriveDispatchInput = z
   .strict();
 export type ArriveDispatchInput = z.input<typeof ArriveDispatchInput>;
 
+/** How far a dispatch was as the question to cancel it was read. */
+export const DispatchStateAsRead = z.object({
+  state: DispatchStateSchema,
+});
+export type DispatchStateAsRead = z.infer<typeof DispatchStateAsRead>;
+
 /** Cancel a dispatch not yet gone, with why; its picked stock goes back. */
 export const CancelDispatchInput = z
-  .object({ entityId: EntityIdSchema, dispatchId: IdSchema, reason: Reason })
+  .object({
+    entityId: EntityIdSchema,
+    dispatchId: IdSchema,
+    reason: Reason,
+    seen: DispatchStateAsRead.strict().optional(),
+  })
   .strict();
 export type CancelDispatchInput = z.input<typeof CancelDispatchInput>;
 

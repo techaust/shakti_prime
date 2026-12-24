@@ -6,6 +6,7 @@ import {
   DeliverDispatchInput,
   DepartDispatchInput,
   DispatchAsRead,
+  DispatchStateAsRead,
   DispatchChangedDto,
   DispatchPickedDto,
   DomainError,
@@ -478,7 +479,8 @@ export const deliverDispatch = defineCommand({
 /**
  * `inventory.dispatch.cancel`: a dispatch not yet gone is cancelled with a reason; its picks go
  * back to their bins and their reservations hold the stock again. A challan it had is printed once
- * more, marked cancelled, since the driver may hold the first. `inventory.dispatch.write`.
+ * more, marked cancelled, since the driver may hold the first. The page sends how far it showed the
+ * dispatch (`seen`). `inventory.dispatch.write`.
  */
 export const cancelDispatch = defineCommand({
   name: 'inventory.dispatch.cancel',
@@ -502,12 +504,21 @@ export const cancelDispatch = defineCommand({
     // The definer waited for whoever held the dispatch, and a `ready` that went first numbered a
     // challan which `d`, read before that, does not know.
     const { challanId } = await readDispatch(ctx, d.entityId, d.id);
+    // A challan is numbered at `ready`, so a dispatch that has one was ready.
+    const was = challanId === null ? d.state : 'ready';
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: was },
+        dto: DispatchStateAsRead,
+        by: {},
+      });
+    }
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
       entityId: d.entityId,
-      // A challan is numbered at `ready`, so a dispatch that has one was ready.
-      before: { dispatchState: challanId === null ? d.state : 'ready' },
+      before: { dispatchState: was },
       after: { dispatchState: cancelled.to, cancelReason: input.reason },
     });
     ctx.emit({

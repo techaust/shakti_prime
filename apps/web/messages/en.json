@@ -679,6 +679,7 @@
     "purchase_order_item_unusable": "One of the items cannot be bought into stock. Check that it is active and kept in stock.",
     "po_quote_missing": "This vendor has no current quote for one of the items. Type the rate, or record the vendor’s quote first.",
     "procurement_rate_required": "Only people who may see supplier rates can enter a rate. Leave the rate empty for one of them to fill in.",
+    "purchase_order_contact_gone": "This vendor's people were changed after you opened this page, so the order was not sent. Refresh the page and choose the person again.",
     "purchase_order_contact_email_missing": "This person has no email address. Choose another person at the vendor, or mark the order sent by hand.",
     "purchase_order_not_draft": "Only a draft purchase order can be changed.",
     "purchase_order_not_open": "Goods can be received only against a purchase order that has been sent.",

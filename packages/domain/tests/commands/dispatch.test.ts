@@ -61,7 +61,6 @@ import { readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
-import { heldCommand, meets } from '../held-command';
 import {
   balanceOf,
   reservationFixture,

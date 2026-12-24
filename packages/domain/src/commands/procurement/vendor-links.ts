@@ -1,13 +1,16 @@
 import {
   DomainError,
+  ItemVendorAsRead,
   ItemVendorSetDto,
   newId,
   SetItemVendorInput,
   SetVendorContactsInput,
+  VendorContactsAsRead,
   VendorContactsDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, ne } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { readContacts, readItemLinks } from '../../queries/procurement/vendor-read';
 import { eventEntity } from '../catalogue/shared';
@@ -15,7 +18,8 @@ import { lockVendor } from './vendors';
 
 /**
  * `procurement.vendor.contact.set`: a vendor's people as a set, in the order sent. The audit row
- * names the people and their roles only, never a phone number or an email.
+ * names the people and their roles only, never a phone number or an email. The set is replaced as a
+ * whole, so the form sends the people it opened with (`seen`).
  */
 export const setVendorContacts = defineCommand({
   name: 'procurement.vendor.contact.set',
@@ -29,6 +33,17 @@ export const setVendorContacts = defineCommand({
     // The vendor row is the set's lock: two saves of the same sheet run one after the other.
     await lockVendor(ctx, input.vendorId);
     const before = await readContacts(ctx.tx, input.vendorId);
+    if (input.seen !== undefined) {
+      const vc = schema.vendorContacts;
+      const rows = await ctx.tx.select().from(vc).where(eq(vc.vendorId, input.vendorId));
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { contacts: before },
+        dto: VendorContactsAsRead,
+        // Every save writes them all; a list emptied since has no row to say by whom.
+        by: lastChangeOf(rows),
+      });
+    }
     await ctx.tx
       .delete(schema.vendorContacts)
       .where(eq(schema.vendorContacts.vendorId, input.vendorId));
@@ -70,7 +85,8 @@ export const setVendorContacts = defineCommand({
 /**
  * `procurement.item_vendor.set`: whether an active vendor supplies an item still in the catalogue,
  * the vendor's own code for it and whether it is the item's preferred vendor. Marking one vendor
- * preferred takes the mark from the item's other preferred vendor in the same change.
+ * preferred takes the mark from the item's other preferred vendor in the same change. The form
+ * sends what it showed of the pair (`seen`): a colleague may have made another vendor preferred.
  */
 export const setItemVendor = defineCommand({
   name: 'procurement.item_vendor.set',
@@ -98,11 +114,31 @@ export const setItemVendor = defineCommand({
       });
     }
     const iv = schema.itemVendors;
+    // A save for another vendor of the item takes the preferred mark away, so the item's links are
+    // locked together, always in one order.
+    await ctx.tx
+      .select({ id: iv.id })
+      .from(iv)
+      .where(eq(iv.itemId, input.itemId))
+      .orderBy(iv.id)
+      .for('update');
     const [existing] = await ctx.tx
       .select()
       .from(iv)
       .where(and(eq(iv.vendorId, input.vendorId), eq(iv.itemId, input.itemId)))
       .limit(1);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          supplies: existing !== undefined,
+          vendorItemCode: existing?.vendorItemCode ?? null,
+          isPreferred: existing?.isPreferred ?? false,
+        },
+        dto: ItemVendorAsRead,
+        by: lastChangeOf(existing === undefined ? [] : [existing]),
+      });
+    }
     const audited = (row: typeof existing) =>
       row === undefined
         ? { itemSupplied: false, vendorItemCode: null, preferredVendor: false }

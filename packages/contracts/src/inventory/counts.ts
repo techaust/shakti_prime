@@ -166,9 +166,21 @@ export const PostStockCountInput = z
   .strict();
 export type PostStockCountInput = z.input<typeof PostStockCountInput>;
 
+/** How far a count was as the question to cancel it was read: what is counted by then is lost. */
+export const StockCountStateAsRead = z.object({
+  state: StockCountStateSchema,
+  /** The lines still to count. */
+  toCount: z.number().int().min(0),
+});
+export type StockCountStateAsRead = z.infer<typeof StockCountStateAsRead>;
+
 /** Cancel a count before it posts (`inventory.stock.adjust`). */
 export const CancelStockCountInput = z
-  .object({ countId: IdSchema, cancelReason: CountNote })
+  .object({
+    countId: IdSchema,
+    cancelReason: CountNote,
+    seen: StockCountStateAsRead.strict().optional(),
+  })
   .strict();
 export type CancelStockCountInput = z.input<typeof CancelStockCountInput>;
 

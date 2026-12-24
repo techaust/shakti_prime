@@ -1,6 +1,7 @@
 import {
   ArchiveEntityChannelInput,
   DomainError,
+  EntityChannelAsRead,
   EntityChannelDto,
   EntityChannelKindSchema,
   newId,
@@ -9,6 +10,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { numberSeries } from '../../telecom/dial-policy';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -67,7 +69,8 @@ const AUDIT_FIELDS = [
  * verification); another number takes its place and the old row is kept out of use, so a call or a
  * thread that named it keeps its record. A number another company has in use is refused
  * (`app.entity_channels_guard()`). A company outside the request is refused; RLS keeps the
- * write to `admin.entities.write:all`. The numbers are the client's, entered here, never seeded.
+ * write to `admin.entities.write:all`. The form saves the number and its references together, so it
+ * sends the ones it opened with (`seen`). The numbers are the client's, entered here, never seeded.
  */
 export const setEntityChannel = defineCommand({
   name: 'org.channel.set',
@@ -80,6 +83,7 @@ export const setEntityChannel = defineCommand({
     // A provider's reference to the number (WhatsApp's phone_number_id is a long number by
     // design), matched whole when an inbound delivery is routed to its company.
     'providerRef',
+    'seen.providerRef',
   ],
   constraintReasons: {
     entity_channels_active_unique: 'channel_changed_meanwhile',
@@ -89,14 +93,31 @@ export const setEntityChannel = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const c = schema.entityChannels;
-    const [current] = await ctx.tx
-      .select()
-      .from(c)
-      .where(
-        and(eq(c.entityId, input.entityId), eq(c.channel, input.channel), eq(c.isActive, true)),
-      )
-      .limit(1)
-      .for('update');
+    const inUse = () =>
+      ctx.tx
+        .select()
+        .from(c)
+        .where(
+          and(eq(c.entityId, input.entityId), eq(c.channel, input.channel), eq(c.isActive, true)),
+        )
+        .limit(1)
+        .for('update');
+    // A number replaced while this waited for it is out of use and drops out of the first read: the
+    // second one finds the number that took its place.
+    const [current] = [...(await inUse()), ...(await inUse())];
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          numberE164: current?.numberE164 ?? null,
+          providerRef: current?.providerRef ?? null,
+          dltHeader: current?.dltHeader ?? null,
+          verified: (current?.verifiedAt ?? null) !== null,
+        },
+        dto: EntityChannelAsRead,
+        by: lastChangeOf(current === undefined ? [] : [current]),
+      });
+    }
 
     if (current?.numberE164 === input.number) {
       const verifiedAt = input.verified ? (current.verifiedAt ?? ctx.now) : null;

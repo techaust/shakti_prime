@@ -5,14 +5,20 @@ import {
   DomainError,
   newId,
   ReceiveReturnInput,
+  ReturnAsRead,
   ReturnChangedDto,
+  ReturnLinesAsRead,
   SendReturnInput,
   UpdateReturnInput,
   type ReturnState,
 } from '@shakti/contracts';
-import { sql } from 'drizzle-orm';
+import { schema } from '@shakti/db';
+import { eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { readReturnSheet } from '../../queries/inventory/returns';
 import { salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
@@ -106,7 +112,40 @@ export const createReturn = defineCommand({
   },
 });
 
-/** `inventory.return.update`: a draft return's reason and lines, by the grant of its kind. */
+/**
+ * Holds a press to the return its page showed, by the lines alone or with the reason. Only the
+ * definers may lock a return, so what changes its lines and what rests on them take turns by name.
+ */
+async function assertReturnAsRead<D extends typeof ReturnAsRead | typeof ReturnLinesAsRead>(
+  ctx: CommandContext,
+  r: ReturnFacts,
+  dto: D,
+  seen: NoInfer<z.input<D>> | undefined,
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(
+          pg_catalog.hashtextextended('stock-return:' || ${r.id}::text, 0))`,
+  );
+  if (seen === undefined) return;
+  const sheet = await readReturnSheet(ctx, { entityId: r.entityId, returnId: r.id });
+  const row = schema.stockReturns;
+  const rows = await ctx.tx.select().from(row).where(eq(row.id, r.id)).limit(1);
+  await assertAsRead(ctx, {
+    seen,
+    now: {
+      reason: sheet.reason,
+      lines: sheet.lines.map((l) => ({ ...l, serialNos: l.serials.map((s) => s.serialNo) })),
+    },
+    dto,
+    // Every change of its lines writes the return too.
+    by: lastChangeOf(rows),
+  });
+}
+
+/**
+ * `inventory.return.update`: a draft return's reason and lines, by the grant of its kind. The lines
+ * are replaced as a whole, so the form sends the return it opened with (`seen`).
+ */
 export const updateReturn = defineCommand({
   name: 'inventory.return.update',
   permission: {
@@ -117,6 +156,9 @@ export const updateReturn = defineCommand({
   input: UpdateReturnInput,
   output: ReturnChangedDto,
   auditFields: ['returnReason', 'quantity'],
+  // The reason is people's own words: the one the form opened with stays out of the trail.
+  auditInput: (input) => ({ ...input, seen: undefined }),
+  unmaskedFields: ['seen.lines.serialNos'],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
     if (r.kind !== input.kind) {
@@ -130,6 +172,7 @@ export const updateReturn = defineCommand({
       params: {},
       requirement: RETURN_GRANT[r.kind],
     });
+    await assertReturnAsRead(ctx, r, ReturnAsRead, input.seen);
     const before = await returnQty(ctx.tx, r.id);
     await returnCall(
       ctx.tx,
@@ -207,7 +250,7 @@ async function closedTotals(
  * what left at a cost into the hub's quarantine bin at the cost its issue left with, what left as
  * leftover stock back into the hub's surplus bin at zero (decided at once, so a return that is all
  * leftover stock closes); the order's delivered quantity falls, the quantity is back on order and
- * the order moves back. `inventory.stock.adjust`, and `inventory.warranty.write` for the ledger's
+ * the order moves back. The page sends the lines it showed (`seen`). `inventory.stock.adjust`, and `inventory.warranty.write` for the ledger's
  * `return_customer`.
  */
 export const receiveReturn = defineCommand({
@@ -219,8 +262,10 @@ export const receiveReturn = defineCommand({
   input: ReceiveReturnInput,
   output: ReturnChangedDto,
   auditFields: ['returnState', 'orderState', 'stockReason', 'quantity', 'serialNo'],
+  unmaskedFields: ['seen.lines.serialNos'],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
+    await assertReturnAsRead(ctx, r, ReturnLinesAsRead, input.seen);
     const received = transition(
       stockReturnMachine,
       { state: r.state, kind: r.kind, undecidedAfter: 0 },
@@ -391,7 +436,8 @@ export const disposeReturn = defineCommand({
 /**
  * `inventory.return.send`: a supplier return leaves for the supplier, above the e-way bill
  * threshold with its vehicle and e-way bill; each purchase order line's received quantity falls
- * and the order is partly received again. `procurement.grn.write`, and `procurement.po.write` for
+ * and the order is partly received again. The page sends the lines it showed (`seen`).
+ * `procurement.grn.write`, and `procurement.po.write` for
  * the ledger's `return_supplier`.
  */
 export const sendReturn = defineCommand({
@@ -411,10 +457,11 @@ export const sendReturn = defineCommand({
     'quantity',
     'serialNo',
   ],
-  // An e-way bill number is twelve digits by law.
-  unmaskedFields: ['ewbNo'],
+  // An e-way bill number is twelve digits by law, and a serial may be.
+  unmaskedFields: ['ewbNo', 'seen.lines.serialNos'],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
+    await assertReturnAsRead(ctx, r, ReturnLinesAsRead, input.seen);
     const sent = transition(
       stockReturnMachine,
       { state: r.state, kind: r.kind, undecidedAfter: 0 },
