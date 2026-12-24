@@ -5,9 +5,9 @@
 | Branch | `fix/fu-read-then-done` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money, stock and rights |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns` |
-| State | briefed |
-| Next step | the list first (early check), then the mends the lead confirms |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check by seat 9, Opus 5.6 at high, 24-12-2026 |
+| State | early check reported; nothing built |
+| Next step | the lead's word on the list, the helper and who takes which mend |
 
 ## Brief
 **What three reviews found within a day:** a month's claims were paid with another sum than the question named, because a colleague had paid one meanwhile; a payment was matched with an amount that had changed since; *Use again* wrote back the hours of a shift as an older list held them; two Executives editing one person's roles, the second in silence over the first. No lock was missing: each command took its rows properly and then did something the person had never read.
@@ -43,10 +43,300 @@ Report `early check` with the list and wait for the lead's word on it: the areas
 
 ## Report
 
-### 24-12-2026, seat 9: early check (partial, the reading goes on)
-By reading on `main`, not yet counted and not yet tried. The registry holds 458 commands.
-- **Overwrites:** `sales.dealer_terms.set`, `procurement.po.update`, `procurement.vendor.update`, `procurement.vendor.contact.set`, `procurement.item_vendor.set`, `procurement.reorder_rule.set`, `inventory.hub.update`, `inventory.bin.update`, `catalogue.item.update`, `catalogue.kit.update`, `catalogue.pump_curve.set`, `org.channel.set`, `projects.project.assign`, `projects.crew.save`, `projects.slot.move`, `projects.subsidy.application.update`, `projects.template.publish`, `projects.checklist.publish`, `crm.score_rule.set`, `crm.disposition.set`, `crm.source.set`, `crm.caller_profile.set`, `crm.referral_partner.set`, `messaging.template.register`; given out: `finance.terms.publish`, `hr.employee.update`, `hr.shift.set`, `hr.leave_type.set`, `hr.attendance.site.set`, `hr.holiday.set`, `admin.user.role.set`, the return's lines.
-- **Silent:** `pricing.list.approve`, `pricing.list.archive`, `sales.credit.release`, `sales.order.cancel`, `sales.quote.accept`, `sales.quote.withdraw`, `sales.quote.send`, `procurement.po.cancel`, `procurement.grn.post`, `inventory.count.post`, `inventory.stock.adjust`, `inventory.dispatch.ready`, `inventory.dispatch.cancel`, `hr.incentive.confirm_month`, `hr.salary_sheet.issue`, `hr.incentive.rule.archive`, `admin.user.invite`, `projects.slot.confirm`, `projects.slot.cancel`, `crm.lead.reassign_all`, `crm.opportunity.assign`, `crm.customer.merge`, `messaging.message.send`; given out: `finance.expense.reimburse`, `finance.recon.link`, `finance.milestone.waive`, `pricing.price.set`, `inventory.count.record`, the return's receive and send.
-- **Wrong words:** `procurement.po.send` when the vendor's people were saved again since.
+### 24-12-2026, seat 9: early check
+
+Nothing is built: only this file is changed. Read on `main` at `b5176ecab`, with the screens of the areas' branches as they were on 24-12-2026. Lines are of `packages/domain/src/commands`. No skill was loaded: the brief names none, and nothing was built that one covers.
+
+#### 1. The counts
+Taken from `registry.ts` itself, every command placed once.
+
+| Who starts it | Commands |
+|---|---|
+| A person, from a screen of the web app | 332 |
+| A person, from the field app alone | 6 |
+| Runs inside another command, or when a person approves an assistant's draft | 11 |
+| An assistant or an AI run | 22 |
+| A worker, a webhook, a printed document or the Tally connector | 87 |
+| **The registry** | **458** |
+
+| Answer, of the 338 a person starts | Commands | Given out already | Open |
+|---|---|---|---|
+| safe | 241 | | |
+| silent | 47 | 11 | 36 |
+| overwrites | 48 | 11 | 37 |
+| wrong words | 2 | 0 | 2 |
+| **Together** | **338** | **22** | **75** |
+
+The 11 that run inside another: `catalogue.item.restore`, `crm.enquiry.route`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.net_meter.install`, `agents.reversal.note`, `messaging.reply.send`, `messaging.template.request`, `hr.salary_sheet.file.record`, `crm.phone.dnd_record`, `crm.lead.rescore`. The 22 of the assistants: `crm.duplicate.suggest`, `projects.sla.alert`, `agents.run.record`, `agents.note.record`, `agents.briefing.record`, `calls.transcript.attach`, `calls.transcript.reserve`, `calls.transcript.record_failure`, `calls.summary.hold`, `knowledge.file.record_index`, `knowledge.file.record_transcript`, `knowledge.playbook.record_check`, `knowledge.ask.record`, `documents.intake.receive`, `documents.intake.scan`, `documents.intake.mask`, `documents.intake.classify`, `projects.visit.bind`, `projects.visit.offer`, `projects.visit.propose`, `voice.session.token`, `voice.command.propose`. The other 87 are called only by the workers, the webhook, ingest, Tally and voice routes, the printed documents, the delivery check and Realtime (`apps/web/src`).
+
+#### 2. The ten that weigh most, tried
+Each with the real commands as `app_user`, which is neither a superuser nor exempt from row security, on the local Postgres: the first person's page is read, the second person's change is committed, then the first presses, through `executeCommand()`. An eleventh came with little work. **None of the eleven was refused.** Each first person was told it was done, and the audit trail holds the press as `ok`.
+
+| | Command | The first person read | Meanwhile | The press left | Audit trail |
+|---|---|---|---|---|---|
+| 1 | `pricing.list.approve` | a price of 48,000.00 | the price set to 4,800.00 | the list live at 4,800.00 | the approval's time, no price |
+| 2 | `sales.credit.release` | limit 50,000.00, exposure 53,440.00 | the dealer's debt recorded as 900,000.00, from 40,000.00 | the hold released; the order was then confirmed | the reason and that the hold is off, not the exposure it was released at |
+| 3 | `sales.dealer_terms.set` | limit 500,000.00, 30 days | the limit lowered to 100,000.00 | 500,000.00 and 45 days | the new terms, with nothing before them (`before_json` null) |
+| 4 | `procurement.po.update` | 10 at 100.00 and 2 at 900.00 | the first line set to 60 at 88.00 | 10 at 100.00 again, with the first person's note | the note and *2 lines* before and after: **that a quantity or a rate changed is nowhere** |
+| 5 | `inventory.count.post` | 1 line, 2 metres short of 100 | sent back, counted as 10 and submitted | 90 metres taken out, stock 10 in place of 98, under the note *Two metres short* | the movement of 90 and the note |
+| 6 | `inventory.dispatch.ready` | 10 of 10 picked and 0 of 4 | 1 of the 4 picked | the challan numbered and sent to print with 11 pieces; its value 60,000.00, not 40,000.00 (the e-way bill limit is judged on it) | draft to ready and the number, no quantity |
+| 7 | `sales.order.cancel` | a draft | confirmed, a commission of 1,521.38 accrued | the confirmed order and its commission cancelled, the accepted quote withdrawn | all three, confirmed to cancelled |
+| 8 | `org.entity.update` | the bank account ending 4519 | set to the one ending 2222 | 4519 again, with the first person's branch address | 2222 before and 4519 after |
+| 9 | `catalogue.kit.update` | 1 pump and 10 panels | 14 panels | 10 panels, with the first person's new name | both lists, in full |
+| 10 | `inventory.stock.adjust` | 20 in the bin | five broken recorded, 15 left | the same five recorded again, 10 left | a second loss of 5 |
+| 11 | `projects.slot.confirm` | 10-03 at 10:00, engineer A | moved to 12-03 at 16:00, engineer B | the new time and engineer confirmed; the event that tells the customer carries the new time | proposed to confirmed, no time |
+
+- **How far *two connections* goes.** In all but 5 and 8 the second person's change was held open on one connection while the first person's page was read on another (the two backend ids were written down and differ), and then committed. In 5 the second person's recount and new count were committed after the first person had read the review, and only the submit was held. In 8 the change needs the key that seals the account, so the three steps ran one after another, each in its own transaction, and no backend id was written down.
+- **What does hold:** posted while the recount was still open, 5 was refused in true words (`stock_count_transition_not_allowed`) and written down as `failed`.
+- **What changed in the ranking:** `hr.incentive.confirm_month` was among my ten. Its definer showed that after the close the set can only shrink, so the bank account took its place.
+- **By reading only:** every other row below, and every safe command.
+
+**To try one again**, in a test file kept out of the repository, with the set-up of the suite named: `heldCommand()` (`packages/domain/tests/held-command.ts`) runs the second person's command and holds it; read the first person's page with `asPrincipal()`; `commit()`; then `executeCommand()` as the first; read the rows and `audit_logs` by the press's `requestId` with `asMigrator()`. Set-ups: 1 and 9 `price-lists.test.ts`; 2, 3 and 7 `orders.test.ts`; 4 `purchase-orders.test.ts`; 5 `stock-counts.test.ts`; 6 and 10 `dispatch.test.ts`; 8 `bank-details.test.ts`; 11 `schedule.test.ts`. The files I used are in the seat's scratch folder (`fu-read-then-done/tries`) and go with the machine. They should not stay as tests: they assert today's faults. Each mend brings its own test, the same three steps with a refusal at the end.
+
+#### 3. What is not safe, by the slice that should take it
+The slice is the branch that holds the newer screen. *As read* means the record's `updatedAt` or a fingerprint of what the page showed.
+
+**`feat/vs-prices`** (7, of which 1 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `pricing.list.approve` `pricing/price-lists.ts:214` | silent | "From {from}, quotes use this list's prices." A colleague changes a price in the draft after the approver read it, and that price goes live. **Tried, 1** | High: every quote from that day | The approval sends a fingerprint of the draft's prices (`pricing.price.set` with `draftOnly` closes only the other side) |
+| `pricing.list.archive` `pricing/price-lists.ts:355` | silent | Read as a draft to set aside; a colleague approves it meanwhile, and the press withdraws an approved list and gives its days back to the one before | Medium: which list prices quotes | The input names the state read |
+| `sales.dealer_terms.set` `sales/dealer-credit.ts:54` | overwrites | The form fills in limit and days. A colleague lowers the limit, the first changes only the days, and the old limit is back. **Tried, 3** | High: credit | The terms read (their id) go with the save |
+| `catalogue.kit.update` `catalogue/kits.ts:104` | overwrites | "Its items and quantities are replaced as a whole when you save": a new name puts back older quantities. **Tried, 9** | High: what is quoted and picked | The kit as read |
+| `catalogue.item.update` `catalogue/items.ts:183` | overwrites | The item form saves every field as it was opened | Medium: HSN, unit, whether stock is kept | The item as read |
+| `catalogue.pump_curve.set` `catalogue/pump-curve.ts:12` | overwrites | The whole curve is written as the form held it | Medium: sizing | The curve as read |
+| `pricing.price.set` `pricing/set-price.ts:13` | silent, given out | A price typed for a draft lands in a list approved meanwhile | High | `draftOnly` is on the branch |
+
+**`feat/vs-sales`** (7)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `sales.credit.release` `sales/release-credit.ts:15` | silent | The page shows the exposure and the limit; "The order can then be confirmed once, even though it is over the credit check." The dealer's debt is recorded anew meanwhile, and the release covers any amount. **Tried, 2** | High: money owed | The release names the exposure and limit read, worked out again under the lock |
+| `sales.order.cancel` `sales/cancel-order.ts:65` | silent | Read as a draft; a colleague confirms it, and the press cancels the confirmed order with its commission. **Tried, 7** | High: a confirmed sale | The input names the state read |
+| `sales.quote.accept` `sales/accept-quote.ts:140` | silent | Accepting withdraws every other open quote of the lead, one sent since the page was read too, and the dialog names none | Medium: the customer's other offers | The dialog lists them and sends their ids |
+| `sales.quote.withdraw` `sales/withdraw-quote.ts:17` | silent | Read as a draft, sent to the customer since | Low | The input names the state read |
+| `sales.quote.send` `sales/send-quote.ts:24` | silent | It goes to the chat with the newest message from the customer at the press; a second contact may have written since | Low to medium: whom it goes to | The input names the chat, as `messaging.reply.send` does |
+| `crm.loan.reject` `crm/loans-reject.ts:19` | silent | Read as applied, sanctioned since; the sanctioned loan is turned down | Low | The input names the state read |
+| `crm.account.tier.set` `crm/set-account-tier.ts:19` | silent | Two people set the tier; the last word stays and neither is told | Low: a price tier | The tier read |
+
+**`feat/vs-buying`** (11)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `procurement.po.update` `procurement/orders.ts:162` | overwrites | The form sends all lines. A colleague corrected quantity and rate; the first adds a note, and the old lines are back. **Tried, 4** | High: what is ordered and at what rate | The order as read (`updatedAt`, as the approval's `seenUpdatedAt`) |
+| `procurement.po.cancel` `procurement/orders.ts:374` | silent | "The vendor will not supply this order." Read as approved, sent to the vendor since | High: goods on their way | The input names the state read |
+| `procurement.po.send` `procurement/orders.ts:322` | wrong words | The vendor's people were saved again since, so the chosen person has a new id: the refusal says that person has no email address | Medium, wrong words | A reason of its own for a person no longer on the vendor, and the people keep their ids |
+| `procurement.vendor.contact.set` `procurement/vendor-links.ts:20` | overwrites | All of the vendor's people are written as the form held them; one a colleague added is gone | Medium: where orders are sent | The people as read |
+| `procurement.vendor.update` `procurement/vendors.ts:140` | overwrites | The form saves every field | Medium: GSTIN, terms | The vendor as read |
+| `procurement.item_vendor.set` `procurement/vendor-links.ts:75` | overwrites | The vendor's code and the preferred mark as the form held them | Low | The row as read |
+| `procurement.grn.post` `procurement/receipts.ts:264` | silent | Two people record the same delivery while the order has room for both | Medium: stock | The quantity already received, per line, as read |
+| `procurement.reorder_rule.set` `procurement/reorder.ts:36` | overwrites | Levels as the form held them | Low | The rule as read |
+| `imports.job.commit` `imports/commit-job.ts:151` | silent | "Add {count} leads": a colleague mapped and checked the file again since, and another number goes in. The branch checks again only for new matches | Medium: customers added | The check read goes with the press |
+| `imports.job.map` `imports/map-job.ts:35` | overwrites | Two people map one file; the last mapping stays | Low | The job as read |
+| `imports.job.rollback` `imports/rollback-job.ts:159` | wrong words | The sentence for a record that may no longer be changed is true, but the call is written down as denied (`rollback-job.ts:34`) | Low, wrong words | Refuse as `conflict` |
+
+**`feat/vs-stock`** (8, of which 1 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `inventory.count.post` `inventory/counts-post.ts:47` | silent | "1 line changes stock. This cannot be undone." The line was sent back, counted again and submitted meanwhile: still one line, another quantity. **Tried, 5** | High: stock | A fingerprint of lines and quantities in place of `seenChanges` |
+| `inventory.dispatch.ready` `inventory/dispatch.ts:210` | silent | "Everything picked goes in one package, and the delivery challan gets its number and is printed." A colleague picks more, or puts back, meanwhile. **Tried, 6** | High: goods, challan, value | The picked quantities as read |
+| `inventory.stock.adjust` `inventory/stock.ts:205` | silent | Two people who saw the same five broken pieces each record them; both count. **Tried, 10**. (One person's form reopened after a lost answer is given out) | High: stock | The dialog shows, and the command answers with, an adjustment of the same item, bin and kind made since the page was read |
+| `inventory.dispatch.cancel` `inventory/dispatch.ts:462` | silent | Read as a draft, made ready since; its challan is cancelled | Low | The state read |
+| `inventory.count.cancel` `inventory/counts.ts:252` | silent | "Anything already counted is lost": read as not started, counted since | Low: work lost | The state and counted lines read |
+| `inventory.hub.update` `inventory/hubs.ts:254` | overwrites | The form saves every field | Medium: address on challans | The hub as read |
+| `inventory.bin.update` `inventory/hubs.ts:395` | overwrites | The form saves every field | Low | The bin as read |
+| `inventory.count.record` `inventory/counts.ts:118` | overwrites, given out | A second counter replaces the first one's count | High | `replacedAnother` is on the branch |
+
+**`feat/vs-returns`** (4, of which 4 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `inventory.return.update` `inventory/returns.ts:110` | overwrites, given out | The lines are written as the form held them | Medium | The return as read |
+| `inventory.return.receive` `inventory/returns.ts:213` | silent, given out | Lines changed since the page was read are taken in | Medium | The return as read |
+| `inventory.return.send` `inventory/returns.ts:397` | silent, given out | Lines changed since the page was read go out | Medium | The return as read |
+| `inventory.surplus.unhold` `inventory/surplus.ts:144` | silent, given out | The lot's quantity as it is at the press | Low | The quantity read |
+
+**`feat/vs-money`** (7, of which 7 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `finance.expense.reimburse` `finance/expense-reimburse.ts:33` | silent, given out | The month's claims as they are at the press, not the sum named | High | The sum and number read |
+| `finance.recon.link` `finance/reconciliation.ts:712` | silent, given out | The amount still open as it is at the press | High | The amount read |
+| `finance.milestone.waive` `finance/milestones.ts:345` | silent, given out | The amount still owed as it is at the press | High | The amount read |
+| `finance.milestone.plan` `finance/milestones.ts:228` | silent, given out | The order's terms as they are at the press | Low | The terms read |
+| `finance.terms.publish` `finance/terms.ts:19` | overwrites, given out | All lines as the form held them, over a newer version | Medium | The version read |
+| `finance.stock_valuation.record` `finance/stock-valuation.ts:75` | silent, given out | The BOS figure as it is at the press | Low | The figure read |
+| `finance.expense.claim.update` `finance/expenses.ts:293` | overwrites, given out | One's own draft, open twice | Low | The claim as read |
+
+**`feat/vs-settings-people`** (7, of which 7 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `hr.employee.update` `hr/employees.ts:203` | overwrites, given out | The form saves every field | Medium | `expectedUpdatedAt`, on the branch |
+| `hr.shift.set` `hr/settings.ts:55` | overwrites, given out | *Use again* and the form save every field | Medium | `expectedUpdatedAt`, on the branch |
+| `hr.leave_type.set` `hr/settings.ts:210` | overwrites, given out | As the shift | Medium | `expectedUpdatedAt`, on the branch |
+| `hr.attendance.site.set` `hr/attendance.ts:78` | overwrites, given out | As the shift | Medium | `expectedUpdatedAt`, on the branch |
+| `hr.holiday.set` `hr/settings.ts:123` | overwrites, given out | As the shift | Low | `expectedUpdatedAt`, on the branch |
+| `hr.incentive.rule.publish` `hr/incentives-rules.ts:77` | overwrites, given out | All steps as the form held them, over a newer version | High | `expectedVersion`, on the branch |
+| `hr.incentive.rule.archive` `hr/incentives-rules.ts:93` | silent, given out | A newer version is archived with the one read. **Still open on the branch** | Medium | `expectedVersion` here too |
+
+**`feat/vs-people-hr`** (2)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `hr.incentive.confirm_month` `hr/incentives.ts:37` | silent | "This releases the month's incentives that wait for HR." No number is named; after the close the set can only shrink (an order cancelled) | Low | The dialog names the number and sum and sends them |
+| `hr.salary_sheet.issue` `hr/salary-sheets.ts:59` | silent | Days corrected since the page was read are in the sheet; `seenVersion` guards only the sheet's number | Low: the question says "as they stand now" | The figures' fingerprint |
+
+**`feat/vs-settings`** (9)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `org.entity.update` `org/update-entity.ts:64` | overwrites | The bank form sends all details: an address of the branch corrected puts back an older account number. **Tried, 8**. (The company's other fields go one by one) | High: where customers pay | The details as read |
+| `org.channel.set` `org/channels.ts:72` | overwrites | The channel is written whole | Medium: which number or mailbox sends | The channel as read |
+| `crm.caller_profile.set` `crm/caller-profiles.ts:63` | overwrites | Limit, languages and lines of business are written whole | Medium: who is given leads | The profile as read |
+| `messaging.template.register` `messaging/templates.ts:75` | overwrites | A newer wording is replaced by the older form's | Medium: what customers read | The template as read |
+| `messaging.milestone.set` `messaging/milestones.ts:48` | overwrites | One choice, the last word stays | Low | The choice read |
+| `tax.rate.set` `tax/set-tax-rate.ts:16` | silent | A new rate closes whichever rate is open at the press | Medium: tax on quotes | The rate it replaces |
+| `tax.composite.set` `tax/set-composite-rule.ts:21` | silent | As the rate | Medium | The rule it replaces |
+| `admin.user.invite` `admin/invite-user.ts:20` | silent | Invited by a colleague meanwhile: only the link is sent again, and the roles typed are left aside | Low | The answer says so |
+| `admin.user.two_factor.reset` `admin/two-factor-reset.ts:16` | silent | Reset and set up again since; the new app is taken off too | Low | The day it was set up, as read |
+
+**`fix/fu-two-tabs`** (1, of which 1 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `admin.user.role.set` `admin/set-user-roles.ts:31` | overwrites, given out | All roles are written as the form held them | High: rights | The roles as read |
+
+**`feat/vs-settings-work`** (10)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `crm.score_rule.set` `crm/score-rules.ts:123` | overwrites | The whole list as the form held it | Medium: which lead comes first | The list as read |
+| `crm.disposition.set` `crm/set-dispositions.ts:68` | overwrites | The whole list | Low | The list as read |
+| `crm.stage.reorder` `crm/pipeline-settings.ts:377` | overwrites | The whole order | Low | `crm.pipeline.save` on the branch |
+| `crm.stage.update` `crm/pipeline-settings.ts:315` | overwrites | The list of required fields | Low | `crm.pipeline.save` on the branch |
+| `crm.source.set` `crm/ingest-sources.ts:139` | overwrites | Field map and consent sentence are written whole | Medium: the consent sentence of a form | The source as read |
+| `crm.referral_partner.set` `crm/referrals.ts:30` | overwrites | The form saves every field | Low | The partner as read |
+| `crm.commission_rule.set` `crm/referrals.ts:189` | silent | A new rule closes whichever is open at the press | Medium: commission | The rule it replaces |
+| `documents.requirement.set` `documents/documents.ts:341` | overwrites | A change writes the whole row | Low | The row as read |
+| `projects.template.publish` `projects/publish-template.ts:20` | overwrites | The next version is made from an older page's steps | Medium: every new project | The version read |
+| `projects.checklist.publish` `projects/qc-checklist.ts:21` | overwrites | As the steps | Medium: quality checks | The version read |
+
+**`feat/vs-settings-systems`** (3)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `agents.config.set` `agents/config.ts:113` | overwrites | One setting, the last word stays | Low | `agents.settings.save` on the branch |
+| `tally.connector.rotate` `tally/connectors.ts:192` | silent | A new key replaces the one a colleague has just made and is typing in | Medium: the office stops sending | The key's hint, as `tally.connector.retire_key` does |
+| `privacy.contact.set` `privacy/contact.ts:14` | overwrites | Name and address as the form held them | Low | The contact as read |
+
+**`fix/fu-erase-own`** (1, of which 1 given out)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `privacy.request.erase` `privacy/requests.ts:442` | silent, given out | What is erased is as it is at the press | High | `PrivacySeenSchema`, on the branch |
+
+**`feat/vs-customers`** (3)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `crm.account.update` `crm/customer.ts:127` | overwrites | The command takes single fields, but the dialog sends every one | Medium: GSTIN, name | The dialog sends what was changed; the customer as read |
+| `crm.contact.update` `crm/customer.ts:190` | overwrites | As the customer; numbers added and removed go by their own ids | Medium: which number is first | As the customer |
+| `crm.site.upsert` `crm/customer.ts:449` | overwrites | As the customer (the field app has its own stamp) | Medium: where the visit goes | As the customer |
+
+**`feat/vs-leads`** (4)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `crm.opportunity.assign` `crm/assign-opportunity.ts:41` | silent | Two managers give one lead away; the second takes it from the first one's choice without being told | Medium: whose lead it is | The owner read |
+| `crm.opportunity.stage.move` `crm/move-opportunity-stage.ts:33` | silent | Moved on by a colleague since; the lead goes back | Low | The stage read |
+| `messaging.message.send` `messaging/send-message.ts:27` | silent | Two people answer one chat; and a template goes out in its wording of the press | Medium: what a customer reads | The chat's newest message, as `messaging.reply.send` does |
+| `calls.call.dial` `calls/dial-call.ts:115` | silent | Without a chosen number, the call goes to the contact's first number at the press | Low | The input always names the number |
+
+**`feat/vs-projects`** (4)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `projects.project.assign` `projects/assign-project.ts:15` | overwrites | The whole team is written as the form held it | Medium: who works and is told | The team as read |
+| `projects.subsidy.application.update` `projects/subsidy-flow.ts:599` | overwrites | Nine fields are written as the form held them | Medium: numbers and dates of the DISCOM | The application as read |
+| `projects.subsidy.gate.approve` `projects/subsidy-gates.ts:222` | silent | Returned, changed and sent again since: the approval is of papers not read | Low: the load that is fixed | The day it was sent, as read |
+| `documents.request.create` `documents/request.ts:69` | silent | The papers still missing are worked out at the press | Low: what a customer is asked for | The papers named |
+
+**`feat/vs-visits`** (4)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `projects.slot.confirm` `projects/schedule-slots.ts:158` | silent | The dialog shows day and engineer; both are changed meanwhile and the new ones are confirmed and told. **Tried, 11** | High: where the customer waits | Time, engineer and crew as read |
+| `projects.slot.move` `projects/schedule-slots.ts:211` | overwrites | Moved by a colleague since; the older plan wins | Medium | The visit as read |
+| `projects.slot.cancel` `projects/schedule-slots.ts:281` | silent | Read as proposed, confirmed or moved since | Low | The visit as read |
+| `projects.crew.save` `projects/schedule-crews.ts:67` | overwrites | The whole crew as the form held it | Medium: who is sent | The crew as read |
+
+**`feat/vs-assistants`** (4)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `knowledge.playbook.approve` `knowledge/playbook.ts:204` | silent | "Staff and the assistants follow {title} as soon as you approve." Worded anew and checked again since, it is approved in words not read | Medium: what staff and assistants follow | The version of the words read |
+| `knowledge.playbook.edit` `knowledge/playbook.ts:132` | overwrites | The form saves the whole rule | Medium | The rule as read |
+| `knowledge.playbook.retire` `knowledge/playbook.ts:262` | silent | The rule was worded anew since | Low | The rule as read |
+| `knowledge.transcript.correct` `knowledge/transcript.ts:97` | overwrites | The whole text as the page held it | Low | The text as read |
+
+**`feat/vs-shell`** (1)
+
+| Command, on `main` | Answer | How it is met | At stake | Smallest mend |
+|---|---|---|---|---|
+| `notifications.notice.read_all` `notifications/own.ts:62` | silent | Notices that came since the panel was read are marked read too | Low | The input names the newest one read |
+
+#### 4. The shared helper
+Three branches hold the same idea three times: `assertSettingAsRead()` with `ExpectedUpdatedAtSchema` (`feat/vs-settings-people`), `{seen, value}` pairs (`feat/vs-settings-systems`) and `PrivacySeenSchema` (`fix/fu-erase-own`); `main` has several more of its own (`expectedVersion`, `seenTotal`, `seenChanges`, `seenVisits`). One helper, in `packages/domain/src/command/as-read.ts`, called on the locked row:
+
+```ts
+assertAsRead(ctx, {
+  seen,    // the facts the page showed, from the input
+  now,     // the same facts, read again under the lock
+  by,      // who changed the record last, and when (`updated_by`, `updated_at`)
+  reason,  // its sentence in the catalogue
+}): Promise<void>
+```
+
+- **It compares facts, not only a time.** A form sends the fields it was filled with, a question the figures it named, and a long list a fingerprint. `updatedAt` alone is enough for a form over one row, but it stays still when only a child row changes (a price in a list, a picked quantity), and it moves when a worker touches the row.
+- **The refusal** is a `conflict` with `changed` (the names of the facts that differ), `by` and `at`, and `now`, shaped by the screen's own DTO, so a cost or a rate never reaches a person who may not read it. `by` is a name only where the page shows names already.
+- **The screen** keeps what was typed, shows the record as it is now, and asks again. `apps/web/src/actions/result.ts` passes on only a few details of a refusal today, so it needs one more, and `packages/ui`'s question dialog a place to show it.
+- **Contracts:** `ExpectedUpdatedAtSchema` moves from `hr/people.ts` to a shared file. The new field is required of a person and left out by the assistants and workers that call the same command.
+- **It settles 66 of the 75 open rows.** Of these, `crm.stage.reorder`, `crm.stage.update` and `agents.config.set` are mended on their branches already. The other 9 need their own: `sales.quote.send`, `inventory.stock.adjust`, `admin.user.invite`, `admin.user.two_factor.reset`, `calls.call.dial`, `messaging.message.send`, `notifications.notice.read_all`, `procurement.po.send`, `imports.job.rollback`.
+- **The 22 given out** can keep what they have, and move to the helper when next touched.
+
+#### 5. The mends by slice, in the order I would take them
+1. **The helper first**, in this branch or in `feat/vs-prices`: every slice below waits for it.
+2. `feat/vs-prices`: the approval, dealer terms, kits; then archive, items, curves.
+3. `feat/vs-sales`: the release of a hold, the cancelled order; then the accepted quote.
+4. `feat/vs-buying`: the order's lines and the cancelled order, and quantities and rates in the audit trail (rates redacted as the input's are); then the vendor's rows.
+5. `feat/vs-stock`: the posted count, the ready dispatch, the adjustment. The branch's mended count screen does not cover the first.
+6. `feat/vs-settings`: the bank account; then tax, channels, templates, callers' profiles.
+7. `feat/vs-visits`: confirm and move; then crews.
+8. `feat/vs-customers`, `feat/vs-leads`, `feat/vs-projects`, `feat/vs-settings-work`, `feat/vs-settings-systems`, `feat/vs-people-hr`, `feat/vs-assistants` and `feat/vs-shell`: their rows, none of them high.
+9. `feat/vs-settings-people`, given out: `hr.incentive.rule.archive` is still open there.
+
+#### 6. The safe commands
+**The input names everything the effect depends on**, or carries the state that was read (84): `org.channel.archive`, `org.channel.restore`, `crm.lead.qualification.set`, `crm.source.archive`, `crm.ingest_key.revoke`, `crm.caller_profile.set_presence`, `crm.caller_profile.set_dial_phone`, `crm.lead.reassign_all`, `crm.pipeline.update`, `crm.duplicate.dismiss`, `crm.customer.merge`, `crm.customer.unmerge`, `crm.lead.merge`, `crm.tag.archive`, `crm.lead.tag`, `crm.lead.untag`, `crm.consent.record`, `crm.consent.withdraw`, `calls.recording.play`, `messaging.voice_note.play`, `voice.stop.set`, `inventory.hub.archive`, `inventory.bin.archive`, `inventory.stock.transfer`, `inventory.stock.reverse`, `inventory.serial.dcr_certificate.set`, `inventory.label.print`, `inventory.label.reprint`, `catalogue.item.archive`, `catalogue.kit.archive`, `admin.team.rename`, `admin.team.archive`, `admin.role.permissions.set`, `admin.user.suspend`, `admin.user.reactivate`, `admin.session.revoke`, `admin.user.lock.clear`, `profile.theme.set`, `profile.contrast.set`, `profile.session.end`, `profile.phone.sign_out`, `profile.view.delete`, `sales.target.set`, `agents.killswitch.set`, `knowledge.file.archive`, `knowledge.file.view`, `knowledge.ask.delete`, `notifications.notice.read`, `notifications.preferences.set`, `notifications.push.subscribe`, `notifications.push.unsubscribe`, `procurement.vendor.archive`, `documents.document.unfile`, `documents.document.view`, `documents.trial.set`, `documents.intake.view`, `tally.connector.map`, `tally.connector.unmap`, `tally.connector.retire_key`, `tally.connector.revoke`, `tally.release.publish`, `procurement.po.approve`, `procurement.po.pdf.request`, `procurement.reorder_rule.remove`, `hr.employee.deactivate`, `finance.recon.unlink`, `finance.stock_valuation.revise`, `projects.project.complete`, `projects.project.cancel`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `admin.flag.set`, `field.device.revoke`, `crm.loan.gates.waive`, `crm.lender.update`, `projects.qc.submit`, `hr.attendance.review`, `projects.unavailability.remove`, `projects.survey.save`, `projects.survey.photo.add`, `projects.survey.photo.remove`, `projects.sla.dismiss`, `hr.salary_sheet.download`, `agents.promotion.signoff`.
+
+**It adds something of its own** (70): `crm.ingest_key.create`, `crm.lead.create`, `crm.stage.create`, `crm.referral_partner.create`, `crm.sizing.record`, `crm.task.create`, `crm.tag.create`, `crm.note.add`, `calls.call.log`, `voice.session.start`, `pricing.list.create`, `catalogue.item.create`, `inventory.hub.create`, `inventory.bin.create`, `inventory.count.start`, `inventory.warranty.raise`, `inventory.return.create`, `inventory.surplus.log`, `inventory.report.export`, `catalogue.kit.create`, `admin.team.create`, `profile.view.save`, `imports.job.create`, `files.upload.begin`, `files.upload.complete`, `files.file.recheck`, `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `sales.order.create`, `sales.dealer_outstanding.record`, `agents.brief.request`, `calls.transcript.retry`, `knowledge.file.add`, `knowledge.file.reindex`, `knowledge.playbook.draft`, `knowledge.playbook.draft_from_file`, `crm.enquiry.take`, `procurement.vendor.create`, `procurement.quote.record`, `documents.document.file`, `tally.connector.register`, `tally.company.read_again`, `procurement.po.create`, `hr.employee.create`, `hr.leave.request`, `hr.leave.adjust`, `finance.ageing.export`, `projects.project.create`, `crm.loan.create`, `crm.lender.create`, `projects.cost.add`, `hr.attendance.check_in`, `finance.expense.claim.create`, `hr.regularisation.request`, `finance.expense.reimbursement.export`, `projects.slot.propose`, `projects.visit.book`, `projects.unavailability.record`, `help.feedback.submit`, `help.guide.request`, `privacy.request.log`, `privacy.incident.record`, `privacy.incident.note`, `projects.subsidy.open`, `projects.subsidy.pack.prepare`, `reports.report.export`, `projects.handover.kit.prepare`, `projects.cmc.renew`, `imports.job.preview`.
+
+**The state machine, or the command's own check, refuses the moved record** in words that say so (87): `messaging.thread.hand_off`, `messaging.thread.return_to_assistant`, `crm.opportunity.nurture`, `crm.opportunity.reopen`, `crm.opportunity.win`, `crm.opportunity.lose`, `crm.stage.archive`, `crm.task.complete`, `crm.task.reschedule`, `crm.task.cancel`, `voice.command.confirm`, `voice.command.discard`, `inventory.count.recount`, `inventory.count.submit`, `inventory.warranty.identify_serial`, `inventory.warranty.reject`, `inventory.warranty.replace`, `inventory.warranty.rma_raise`, `inventory.warranty.settle`, `inventory.reservation.extend`, `inventory.reservation.release`, `inventory.reservation.move`, `inventory.dispatch.create`, `inventory.dispatch.pick`, `inventory.dispatch.eway_record`, `inventory.dispatch.depart`, `inventory.dispatch.deliver`, `inventory.return.dispose`, `inventory.return.cancel`, `inventory.surplus.reuse`, `inventory.surplus.scrap`, `integrations.dlq.replay`, `webhooks.event.replay`, `sales.order.confirm`, `agents.inbox.approve`, `agents.inbox.edit`, `agents.inbox.reject`, `agents.inbox.dismiss`, `knowledge.playbook.resolve_conflict`, `agents.inbox.complete`, `procurement.quote.withdraw`, `documents.intake.file`, `documents.intake.reject`, `tally.snapshot.confirm`, `procurement.po.close`, `procurement.grn.reverse`, `hr.leave.approve`, `hr.leave.reject`, `hr.leave.cancel`, `finance.proforma.issue`, `finance.proforma.cancel`, `projects.milestone.complete`, `projects.project.hold`, `projects.project.resume`, `crm.loan.sanction`, `crm.loan.disburse`, `projects.qc.signoff`, `projects.qc.reject`, `projects.cost.reverse`, `finance.expense.claim.submit`, `hr.regularisation.approve`, `hr.regularisation.reject`, `hr.regularisation.cancel`, `finance.expense.claim.manager_approve`, `finance.expense.claim.accounts_approve`, `finance.expense.claim.reject`, `projects.slot.done`, `privacy.request.start`, `privacy.request.answer`, `privacy.request.refuse`, `privacy.request.export`, `privacy.incident.notify`, `privacy.incident.close`, `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.gate.reject`, `projects.survey.submit`, `projects.handover.sign`, `inventory.dispatch.arrive`, `hr.incentive.cancel`.
+
+Four that look unsafe and are not: `crm.lead.reassign_all` says *every open lead* and answers how many moved; `crm.customer.merge` and `crm.lead.merge` say that what the person can't see moves too; `sales.order.confirm` checks the credit again and answers *held*. My first list, pushed in the middle of the day, had the first two as silent.
+
+#### 7. Not tried, and not sure
+- No screen was opened in a browser: what a page asks is read from its code and `en.json`.
+- The suites, lint, typecheck and journeys were not run: no code is changed. The try files ran alone through the lock, 11 of 11 passed; the first run had two mistakes of mine in the set-up.
+- For a safe command only the one reason is given. I read the handlers, not each definer to the end, and `reports.report.export` by its contract only.
+- A visit confirmed, and a price list approved, were followed as far as the event in the outbox, not to the message or the quote.
+- The slot's database (54331) is now migrated, seeded and holds the rows of the tries. A builder who runs journeys here needs a fresh one.
+
+#### 8. For the lead
+1. Is the helper built here first, and do the slices take their rows after it?
+2. `procurement.po.update` leaves no trace of a changed quantity or rate. I put it with `feat/vs-buying`; it is a fault of its own.
+3. Assumption: a command that only sets one value, where the last word stays, is a row marked low when the older value was on the page, and safe when the press names the whole effect (a switch, a target).
 
 ## Review
