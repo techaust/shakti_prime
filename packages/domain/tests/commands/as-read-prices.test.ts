@@ -6,6 +6,7 @@ import {
   DomainError,
   newId,
   PRICES_BY_OTHERS_SHOWN,
+  type ItemAsRead,
   type ItemDetailDto,
   type KitDetailDto,
   type PriceListDto,
@@ -85,10 +86,10 @@ const newItem = (category: 'pump' | 'cable') => {
     category,
     hsn: '8413',
     unit: 'nos',
-    isSerialTracked: false,
-    isDcr: false,
-    almmRef: null,
-    specs: {},
+    specs:
+      category === 'cable'
+        ? {}
+        : { hp: 5, kw: 3.7, phase: 'three', pumpType: 'submersible', outletMm: 65, maxHeadM: 90 },
   });
 };
 
@@ -209,11 +210,20 @@ describe('pricing.list.approve', () => {
       act(person, approvePriceList, { priceListId: list.id, seen: stale });
     await toldNothing(press(await createTestPrincipal('general_manager')));
     await toldNothing(press(await createTestPrincipal('inventory_manager')));
-    // A role an Executive left the approval and took the prices from has no such page to be held to.
-    const withoutPrices = await createTestPrincipal('executive', undefined, {
+    const without = await createTestPrincipal('executive', undefined, {
       permissions: reader.permissions.filter((g) => g.key !== 'pricing.read'),
     });
-    await press(withoutPrices);
+    await toldNothing(press(without));
+    // The Inventory Manager reads no price sheet, so one given the approval had no page to be held
+    // to and hears of no price by it.
+    const store = await createTestPrincipal('inventory_manager');
+    const given = await createTestPrincipal('inventory_manager', undefined, {
+      permissions: [
+        ...store.permissions,
+        ...reader.permissions.filter((g) => g.key === 'pricing.write'),
+      ],
+    });
+    await press(given);
     expect(await stateOf(list.id)).not.toBeNull();
   });
 });
@@ -294,9 +304,11 @@ describe('sales.dealer_terms.set', () => {
 });
 
 describe('catalogue.item.update', () => {
-  const read = (id: string) =>
-    executeQuery(reader, {}, (ctx) => getItem(ctx, { itemId: id })) as Promise<ItemDetailDto>;
-  const asForm = (item: ItemDetailDto) => {
+  const read = (id: string) => executeQuery(reader, {}, (ctx) => getItem(ctx, { itemId: id }));
+  /** The form's own input: a listing left empty is not sent. */
+  const typed = ({ almmRef, ...rest }: ItemAsRead) =>
+    almmRef === null ? rest : { ...rest, almmRef };
+  const asForm = (item: ItemDetailDto): ItemAsRead => {
     const {
       sku: code,
       name,
@@ -339,8 +351,8 @@ describe('catalogue.item.update', () => {
     const seen = asForm(await read(cable.id));
     // Twelve digits, as a barcode has them, are compared and told as they are.
     const mended = { ...seen, hsn: '8544', barcode: '890123456789' };
-    await act(other, updateItem, { itemId: cable.id, ...mended });
-    const press = { itemId: cable.id, ...seen, name: `${cable.name} long` };
+    await act(other, updateItem, { itemId: cable.id, ...typed(mended) });
+    const press = { itemId: cable.id, ...typed(seen), name: `${cable.name} long` };
     const told = await refused(act(reader, updateItem, { ...press, seen }));
     expect(told).toMatchObject({
       changed: ['hsn', 'barcode'],
@@ -362,11 +374,11 @@ describe('catalogue.item.update', () => {
     const seen = asForm(await read(cable.id));
     const saving = await heldCommand(other, updateItem, {
       itemId: cable.id,
-      ...seen,
+      ...typed(seen),
       hsn: '7413',
     });
     const met = await meets(saving, () =>
-      act(reader, updateItem, { itemId: cable.id, ...seen, seen }),
+      act(reader, updateItem, { itemId: cable.id, ...typed(seen), seen }),
     );
     expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
   });
@@ -376,18 +388,17 @@ describe('catalogue.item.update', () => {
     await toldNothing(
       act(await createTestPrincipal('tele_caller_lc'), updateItem, {
         itemId: cable.id,
-        ...stale,
+        ...typed(stale),
         seen: stale,
       }),
     );
-    await act(reader, updateItem, { itemId: cable.id, ...stale });
+    await act(reader, updateItem, { itemId: cable.id, ...typed(stale) });
     expect((await read(cable.id)).hsn).toBe(stale.hsn);
   });
 });
 
 describe('catalogue.kit.update', () => {
-  const read = (id: string) =>
-    executeQuery(reader, {}, (ctx) => getKit(ctx, { kitId: id })) as Promise<KitDetailDto>;
+  const read = (id: string) => executeQuery(reader, {}, (ctx) => getKit(ctx, { kitId: id }));
   const asForm = (kit: KitDetailDto) => ({
     sku: kit.sku,
     name: kit.name,

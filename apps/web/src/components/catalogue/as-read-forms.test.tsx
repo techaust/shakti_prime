@@ -2,7 +2,15 @@
 import type { DealerStandingRowDto, ItemDetailDto, KitDetailDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  button,
+  click,
+  mount,
+  press as pressKey,
+  settled,
+  unmount,
+} from '../../testing/mount';
 import { CreditFormDialog } from '../dealer-credit/credit-forms';
 import { ApproveList, SheetMore } from '../pricing/sheet-actions';
 import { CurveFormDialog } from './curve-form';
@@ -71,10 +79,13 @@ async function fill(selector: string, value: string) {
     box.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }
-async function press(label: string) {
-  await click(button(label));
+async function press(label: string, within?: ParentNode) {
+  await click(button(label, within));
   await settled();
 }
+/** Answers the question that is open. */
+const answer = (label: string) =>
+  press(label, document.querySelector('[role="alertdialog"]') ?? undefined);
 /** The next press is refused, since the facts are `now`. */
 const changedMeanwhile = (now: object, changed: string[]) => {
   sent.mockResolvedValueOnce({
@@ -125,8 +136,14 @@ describe('what a colleague changed while a form was open', () => {
       updatedAt: ___,
       ...opened
     } = ITEM as unknown as Record<string, unknown>;
-    const now = { ...opened, name: 'Their cable', hsn: '7413', unit: 'nos', isDcr: true };
-    changedMeanwhile(now, ['name', 'hsn', 'unit', 'isDcr']);
+    const now = {
+      ...opened,
+      name: 'Their cable',
+      hsn: '7413',
+      unit: 'nos',
+      barcode: 'B-7',
+    };
+    changedMeanwhile(now, ['name', 'hsn', 'unit', 'barcode']);
     await press(en.catalogue.itemForm.submit);
     expect(inputs()[0]?.seen).toEqual(opened);
     expect(page()).toContain(en.common.changed.heading);
@@ -140,7 +157,7 @@ describe('what a colleague changed while a form was open', () => {
       name: 'New cable',
       hsn: '7413',
       unit: 'nos',
-      isDcr: true,
+      barcode: 'B-7',
       seen: now,
     });
   });
@@ -277,13 +294,13 @@ describe('a price list a colleague changed while its question was open', () => {
     await press(en.priceMaster.sheet.approve);
     const now = { notPriced: 2, setByOthers: [theirs('b', '90.00'), ...setByOthers] };
     changedMeanwhile(now, ['notPriced', 'setByOthers']);
-    await press(approve.confirm);
+    await answer(approve.confirm);
     expect(inputs()[0]).toEqual({ priceListId: 'list', seen: { notPriced: 0, setByOthers } });
     expect(page()).toContain('Pump b, ₹90.00');
     // The prices behind the question are read again.
     expect(router.refresh).toHaveBeenCalledOnce();
     sent.mockResolvedValueOnce({ ok: true, data: {} });
-    await press('Approve with 2 not priced');
+    await answer('Approve with 2 not priced');
     expect(inputs()[1]).toEqual({ priceListId: 'list', seen: now });
   });
 
@@ -291,22 +308,31 @@ describe('a price list a colleague changed while its question was open', () => {
     await mount(<ApproveList {...list} from="1 January 2027" setByOthers={[]} />);
     await press(en.priceMaster.sheet.approve);
     changedMeanwhile({ notPriced: 0, setByOthers: [theirs('b', '90.00')] }, ['setByOthers']);
-    await press(approve.confirm);
+    await answer(approve.confirm);
     expect(page()).toContain(en.common.changed.heading);
-    await press(approve.keep);
+    await answer(approve.keep);
     await press(en.priceMaster.sheet.approve);
     expect(page()).not.toContain(en.common.changed.heading);
   });
 
   it('withdrawing: says that the draft was approved', async () => {
     await mount(<SheetMore {...list} state="draft" />);
-    await press('More actions for Retail, version 2');
-    await press(en.priceMaster.sheet.withdraw);
+    // The menu's code comes as the focus reaches its button.
+    await acted(() => {
+      document.querySelector<HTMLElement>('button[aria-label]')?.focus();
+    });
+    await settled();
+    await pressKey('Enter');
+    await settled();
+    const item = document.querySelector<HTMLElement>('[role="menuitem"]');
+    if (item === null) throw new Error('the menu did not open');
+    await click(item);
+    await settled();
     changedMeanwhile({ state: 'scheduled' }, ['state']);
-    await press(en.priceMaster.sheet.withdrawQuestion.confirm);
+    await answer(en.priceMaster.sheet.withdrawQuestion.confirm);
     expect(page()).toContain(en.priceMaster.state.scheduled);
     sent.mockResolvedValueOnce({ ok: true, data: {} });
-    await press(en.priceMaster.sheet.withdrawQuestion.confirm);
+    await answer(en.priceMaster.sheet.withdrawQuestion.confirm);
     expect(inputs()).toEqual([
       { priceListId: 'list', seen: { state: 'draft' } },
       { priceListId: 'list', seen: { state: 'scheduled' } },

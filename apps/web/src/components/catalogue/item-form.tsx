@@ -35,6 +35,7 @@ import { useAsRead, type FactWords } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFormChanges } from './use-form-changes';
+import { FollowingCheck, FollowingInput, FollowingSelect } from './following';
 import { Part } from './form-part';
 import { useCatalogueText } from './use-spec-text';
 
@@ -131,20 +132,6 @@ function useItemFacts(): { [K in keyof ItemAsRead]-?: FactWords<ItemAsRead[K]> }
     serialPattern: { label: t('serialPattern'), show: asIs },
     isStocked: { label: t('isStocked'), show: yes },
   };
-}
-
-/** A choice that shows what stands until a person chooses. */
-function FollowingSelect({ stands, ...props }: { stands: string } & ComponentProps<typeof Select>) {
-  const [chosen, setChosen] = useState<string>();
-  return (
-    <Select
-      {...props}
-      value={chosen ?? stands}
-      onChange={(e) => {
-        setChosen(e.currentTarget.value);
-      }}
-    />
-  );
 }
 
 /** The form's own id, by which Save in the header sends it. */
@@ -346,23 +333,23 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
             helper={t('nameHelper')}
             error={fieldError('name')}
           >
-            <Input
+            <FollowingInput
               name="name"
               required
               maxLength={120}
               autoComplete="off"
-              defaultValue={stands?.name ?? ''}
+              stands={stands?.name ?? ''}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="item-sku" label={t('sku')} helper={t('skuHelper')} error={fieldError('sku')}>
-              <Input
+              <FollowingInput
                 name="sku"
                 required
                 maxLength={40}
                 autoComplete="off"
                 autoCapitalize="characters"
-                defaultValue={stands?.sku ?? ''}
+                stands={stands?.sku ?? ''}
               />
             </Field>
             <Field id="item-category" label={t('category')} error={fieldError('category')}>
@@ -406,12 +393,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                     ))}
                   </FollowingSelect>
                 ) : (
-                  <Input
+                  <FollowingInput
                     name={`spec-${f.key}`}
                     inputMode={f.kind === 'number' ? 'decimal' : 'text'}
                     maxLength={f.kind === 'text' ? f.maxLength : 12}
                     autoComplete="off"
-                    defaultValue={specValue(f.key)}
+                    stands={specValue(f.key)}
                     className={f.kind === 'number' ? 'tabular-nums' : undefined}
                   />
                 )}
@@ -420,18 +407,18 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
           </div>
           {category === 'solar_module' ? (
             <>
-              <CheckField name="isDcr" label={t('dcr')} defaultChecked={stands?.isDcr ?? false} />
+              <FollowingCheck name="isDcr" label={t('dcr')} stands={stands?.isDcr ?? false} />
               <Field
                 id="item-almm"
                 label={t('almm')}
                 helper={t('almmHelper')}
                 error={fieldError('almmRef')}
               >
-                <Input
+                <FollowingInput
                   name="almmRef"
                   maxLength={60}
                   autoComplete="off"
-                  defaultValue={stands?.almmRef ?? ''}
+                  stands={stands?.almmRef ?? ''}
                 />
               </Field>
             </>
@@ -440,13 +427,13 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
         <Part title={t('parts.tax')}>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field id="item-hsn" label={t('hsn')} helper={t('hsnHelper')} error={fieldError('hsn')}>
-              <Input
+              <FollowingInput
                 name="hsn"
                 required
                 inputMode="numeric"
                 maxLength={8}
                 autoComplete="off"
-                defaultValue={stands?.hsn ?? ''}
+                stands={stands?.hsn ?? ''}
                 className="tabular-nums"
               />
             </Field>
@@ -492,12 +479,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 helper={t('purchaseUnitFactorHelper', { stocked: text.unit(unit) })}
                 error={stockProblems.purchaseUnitFactor ?? fieldError('purchaseUnitFactor')}
               >
-                <Input
+                <FollowingInput
                   name="purchaseUnitFactor"
                   inputMode="decimal"
                   maxLength={14}
                   autoComplete="off"
-                  defaultValue={stands?.purchaseUnitFactor ?? ''}
+                  stands={stands?.purchaseUnitFactor ?? ''}
                   className="tabular-nums"
                 />
               </Field>
@@ -521,12 +508,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 helper={t('serialPatternHelper')}
                 error={fieldError('serialPattern')}
               >
-                <Input
+                <FollowingInput
                   name="serialPattern"
                   maxLength={SERIAL_PATTERN_MAX}
                   autoComplete="off"
                   spellCheck={false}
-                  defaultValue={stands?.serialPattern ?? ''}
+                  stands={stands?.serialPattern ?? ''}
                   className="font-mono"
                 />
               </Field>
@@ -540,10 +527,10 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
             </div>
           ) : null}
           {mayBeService && !serialTracked ? (
-            <CheckField
+            <FollowingCheck
               name="isStocked"
               label={t('isStocked')}
-              defaultChecked={stands?.isStocked ?? true}
+              stands={stands?.isStocked ?? true}
             />
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -553,12 +540,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
               helper={t('warrantyHelper')}
               error={stockProblems.warrantyMonths ?? fieldError('warrantyMonths')}
             >
-              <Input
+              <FollowingInput
                 name="warrantyMonths"
                 inputMode="numeric"
                 maxLength={3}
                 autoComplete="off"
-                defaultValue={stands?.warrantyMonths ?? ''}
+                stands={String(stands?.warrantyMonths ?? '')}
                 className="tabular-nums"
               />
             </Field>
@@ -568,12 +555,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
               helper={t('supplierWarrantyHelper')}
               error={stockProblems.supplierWarrantyMonths ?? fieldError('supplierWarrantyMonths')}
             >
-              <Input
+              <FollowingInput
                 name="supplierWarrantyMonths"
                 inputMode="numeric"
                 maxLength={3}
                 autoComplete="off"
-                defaultValue={stands?.supplierWarrantyMonths ?? ''}
+                stands={String(stands?.supplierWarrantyMonths ?? '')}
                 className="tabular-nums"
               />
             </Field>
@@ -584,12 +571,12 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
             helper={t('barcodeHelper')}
             error={fieldError('barcode')}
           >
-            <Input
+            <FollowingInput
               name="barcode"
               maxLength={BARCODE_MAX_LENGTH}
               autoComplete="off"
               spellCheck={false}
-              defaultValue={stands?.barcode ?? ''}
+              stands={stands?.barcode ?? ''}
             />
           </Field>
         </Part>

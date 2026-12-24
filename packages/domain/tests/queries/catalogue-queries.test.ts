@@ -24,6 +24,8 @@ afterAll(closeDb);
 // The catalogue is shared and never cleaned, so this run's rows carry a tag in their code and
 // name, and each list is read with a filter on the tag.
 const tag = testTag(8).toUpperCase();
+/** The items of the last case, which the lists above are not read of. */
+const slipTag = testTag(8).toUpperCase();
 const ids = {
   pumpA: newId(),
   pumpB: newId(),
@@ -76,7 +78,7 @@ beforeAll(async () => {
         (${draftTier.id}, ${draftTier.code}, ${`Draft tier ${tag}`})`;
       for (const [name, id] of Object.entries(slips)) {
         await tx`insert into items (id, sku, name, category, hsn, unit, specs_json) values
-          (${id}, ${`QD-${tag}-${name}`}, ${`Slip ${tag} ${name}`}, 'cable', '8544', 'metre', '{}')`;
+          (${id}, ${`QD-${slipTag}-${name}`}, ${`Slip ${slipTag} ${name}`}, 'cable', '8544', 'metre', '{}')`;
       }
       await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, effective_to, approved_by, approved_at) values
         (${ids.sharedList}, ${tier.id}, null, 1, '2026-04-01', '2099-01-01', ${exec.id}, now()),

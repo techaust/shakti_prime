@@ -21,6 +21,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { readDealerStanding } from '../../actions/dealer-credit';
 import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
 import { formatRupees, moneyFromTyped } from '../../screens/format';
+import { FollowingInput } from '../catalogue/following';
 import { useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -165,12 +166,12 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
         helper={t('limitHelper')}
         error={problem === 'limit' ? t('limitInvalid') : fieldError('creditLimit')}
       >
-        <Input
+        <FollowingInput
           name="creditLimit"
           inputMode="decimal"
           autoComplete="off"
           maxLength={20}
-          defaultValue={seen.creditLimit ?? ''}
+          stands={seen.creditLimit ?? ''}
         />
       </Field>
       <Field
@@ -179,12 +180,12 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
         helper={t('daysHelper')}
         error={problem === 'days' ? t('daysInvalid') : fieldError('creditDays')}
       >
-        <Input
+        <FollowingInput
           name="creditDays"
           inputMode="numeric"
           autoComplete="off"
           maxLength={4}
-          defaultValue={seen.creditDays === null ? '' : String(seen.creditDays)}
+          stands={seen.creditDays === null ? '' : String(seen.creditDays)}
         />
       </Field>
       {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}

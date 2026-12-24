@@ -18,6 +18,7 @@ import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
+import { FollowingInput } from './following';
 import { Part } from './form-part';
 import { ItemPicker } from './item-picker';
 import { useFormChanges } from './use-form-changes';
@@ -163,13 +164,13 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
       >
         <Part title={t('parts.what')}>
           <Field id="kit-sku" label={t('sku')} helper={t('skuHelper')} error={fieldError('sku')}>
-            <Input
+            <FollowingInput
               name="sku"
               required
               maxLength={40}
               autoComplete="off"
               autoCapitalize="characters"
-              defaultValue={seen.sku}
+              stands={seen.sku}
             />
           </Field>
           <Field
@@ -178,12 +179,12 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
             helper={t('nameHelper')}
             error={fieldError('name')}
           >
-            <Input
+            <FollowingInput
               name="name"
               required
               maxLength={120}
               autoComplete="off"
-              defaultValue={seen.name}
+              stands={seen.name}
             />
           </Field>
         </Part>

@@ -86,7 +86,7 @@ beforeEach(async () => {
   await mount(
     <TypedPricesHolder priceListId={LIST} counts={sheet(rows).counts} asked={{}}>
       <SheetTabs priceListId={LIST} open="not_priced" params={{}} />
-      <ApproveList priceListId={LIST} listName="Retail" from="01-01-2027" />
+      <ApproveList priceListId={LIST} listName="Retail" from="01-01-2027" setByOthers={[]} />
       <SheetNotice>{null}</SheetNotice>
       <PriceSheet
         first={sheet(rows)}
