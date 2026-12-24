@@ -40,7 +40,7 @@ export function PriceChanges({
                         list: listNameOf(t, c, companies),
                         to: formatRupees(c.newPrice),
                       })
-                    : t('changes.change', {
+                    : t('changes.moved', {
                         list: listNameOf(t, c, companies),
                         from: formatRupees(c.oldPrice),
                         to: formatRupees(c.newPrice),

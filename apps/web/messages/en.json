@@ -2667,7 +2667,6 @@
     },
     "groupListNote": "Lists for all companies are shared by every company in the group. To change or approve them, choose All companies at the top of the screen first.",
     "more": "More actions",
-    "otherLists": "{count, plural, one {# more draft waits} other {# more drafts wait}}",
     "onLists": {
       "caption": "Price on each price list",
       "columns": {
@@ -2686,9 +2685,9 @@
       "title": "Price changes",
       "empty": "No price has been set yet.",
       "first": "{list}: first price {to}",
-      "change": "{list}: from {from} to {to}",
       "by": "By {name}",
-      "reason": "Reason: {reason}"
+      "reason": "Reason: {reason}",
+      "moved": "{list}: from {from} to {to}"
     },
     "setPrice": {
       "button": "Set a price",

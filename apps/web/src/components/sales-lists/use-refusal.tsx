@@ -12,7 +12,7 @@ import type { CommandFailure } from '../screens/use-command';
 export function useRefusal(): (failure: CommandFailure | undefined) => ReactNode {
   const errors = useTranslations('errors');
   const app = useTranslations('app');
-  return (failure) => {
+  return function refusal(failure) {
     if (failure === undefined) return undefined;
     const key = failure.error as ErrorKey;
     return (

@@ -45,7 +45,6 @@ export function useAddressGrid<Row>({
   const readFirst = () => {
     const mine = {};
     wanted.current = mine;
-    setLoadingMore(false);
     load(
       () => read(sortInput(order.current)),
       (answer) => {
@@ -57,16 +56,19 @@ export function useAddressGrid<Row>({
   const view = useGridView({
     onSortChange: (next) => {
       order.current = toListSort(next, PRICED_SORT_COLUMNS);
+      setLoadingMore(false);
       readFirst();
     },
     density: 'comfortable',
   });
 
   // Another search arrived with its own first page, in the list's own order.
-  if (page.asked !== asked) setPage({ asked, rows: first.items, cursor: first.nextCursor });
+  if (page.asked !== asked) {
+    setPage({ asked, rows: first.items, cursor: first.nextCursor });
+    setLoadingMore(false);
+  }
   const inOrder = useEffectEvent(() => {
     wanted.current = {};
-    setLoadingMore(false);
     if (order.current !== undefined) readFirst();
   });
   useEffect(() => {
