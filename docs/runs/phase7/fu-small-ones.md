@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 3, Opus 5.6 at high, 24-12-2026 |
-| State | built; points 2 (its list) and 3 wait for `fix/fu-customers-across` |
-| Next step | the review |
+| State | built, reviewed, and the review's six points mended; the journeys and the full suite wait for a new database |
+| Next step | a new database, the journeys and the full suite |
 
 ## Brief
 Each stands in a review and is too small for a slice of its own. A point that turns out larger is reported and left.
@@ -52,7 +52,7 @@ The next run on Windows ran out of 5 seconds in two other cases (`service.test.t
 
 ### 24-12-2026, seat 3: done
 
-**What still waits: the list of point 2 and the whole of point 3, both for `fix/fu-customers-across` (their files stand only there).** Points 1, 4, 7, 8 and 10 are done, and point 9 is on `main` with #485. The exact changes are under "What waits".
+**Every point is done.** The list of point 2, point 3 and the review's six points followed under "seat 3: last points" below, which also says what they changed of this report. Point 9 is on `main` with #485.
 
 The code and the tests are at `a33cc766c`, with `main` at `b5176ecab` in it (two merges: `69f78ed67`, then `b5176ecab`, which brought `withoutIds()`). No migration, no package, no permission changes. The brief names no skill, and none was loaded.
 
@@ -61,8 +61,8 @@ The code and the tests are at `a33cc766c`, with `main` at `b5176ecab` in it (two
 | Point | State |
 |---|---|
 | 1. The approver's note | Done. Approving or refusing leave writes "The approver gave a note" in the Activity log, and nothing when there was none. The words stand on the request alone, and are out of the row's input too |
-| 2. Teams | Done but for the list. Whoever does not read every lead of the companies (`crm.lead.read` for a company or wider) is given no number, and the page, a team's people and Change roles say so in words |
-| 3. Two counts that stop at 100 | Waits |
+| 2. Teams | Done. Whoever does not read every lead of the companies (`crm.lead.read` for a company or wider) is given no number, and the page, a team's people and Change roles say so in words |
+| 3. Two counts that stop at 100 | Done with the last points |
 | 4. The wrong-password email | Done. "If it was not you" now says that signing in from the same place may have to wait up to an hour, with the new password too |
 | 5, 6 | Nothing here, as the brief says |
 | 7. Figures an id may hold | Done. Six looks in five files leave the ids out; two of the eight hold no id and are as they were |
@@ -133,44 +133,7 @@ Plans: no query changed; a count of leads is only left out when its reader may n
 
 **Pictures to remake in the Linux image:** `mail-wrong-password-400.png` and `mail-wrong-password-640.png` (`desktop-light/mail.spec.ts`). I expect no other to change: the seeded Executive reads every lead, and no picture shows the form that moves a visit.
 
-**What waits**
-
-1. `packages/domain/tests/queries/team-lead-across.test.ts:516` (`fix/fu-customers-across`): `expect(both).toBe(Math.min((one ?? 0) + (two ?? 0), INBOX_COUNT_LIMIT));`, with `INBOX_COUNT_LIMIT` added to its import from `@shakti/contracts`.
-2. `packages/domain/tests/security/several-company-reads.ts` (`fix/fu-customers-across`), under `'apps/web/src/actions/teams.ts'` of the group "The group's own rows, or the company's settings": take out `'countOpenLeads countOpenLeads'`, `'listTeamPeople listTeamPeople'` and `'loadTeams teamsScreen'`, leave `'listTeamOptions listTeamOptions'`, and add this group after it:
-
-   ```ts
-   {
-     word: 'no team rule',
-     reason:
-       'Open leads are counted only for whoever reads every lead of the companies; anyone else is given no number, and the screen says so.',
-     calls: {
-       'apps/web/src/actions/teams.ts': [
-         'countOpenLeads countOpenLeads',
-         'listTeamPeople listTeamPeople',
-         'loadTeams teamsScreen',
-       ],
-     },
-   },
-   ```
-
-   and in `several-company-reads.test.ts`, "a reason is no wider than it is true":
-
-   ```ts
-   it('says of the counts of Teams who is given them', () => {
-     for (const call of [
-       'countOpenLeads countOpenLeads',
-       'listTeamPeople listTeamPeople',
-       'loadTeams teamsScreen',
-     ]) {
-       expect(reasonOf('apps/web/src/actions/teams.ts', call), call).toMatch(
-         /^Open leads are counted only for whoever reads every lead/,
-       );
-     }
-   });
-   ```
-
 **Where branches meet this one**
-- `fix/fu-leave-cancel`: `leave.ts` and `en.json` conflict. In `decide()` keep this branch's `before`, `leaveDays` and `decisionNoteGiven`, and theirs for `onlyApprover`. On `hr.leave.approve` keep `auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind', 'onlyApprover']` and `auditInput: withoutDecisionNote`. Keep every label.
 - `fix/fu-two-tabs`: it moves `teams` in `en.json`; put `leadsNotSeen` and `peopleSheet.leftNotSeen` in the moved block. In `teams-screen.tsx` only the comment conflicts.
 - `feat/vs-settings`: `leadsLeft` and the open leads may now be null. `teams-table.tsx:58` must show no badge for null, and its page, its people sheet and its roles form need this branch's sentences.
 - `feat/vs-visits`: `visit-form.tsx` conflicts; take theirs. See "For the lead".
@@ -178,8 +141,7 @@ Plans: no query changed; a count of leads is only left out when its reader may n
 **For the lead**
 - From seat 3: lane 911 gives this seat the review of vs-buying, which this seat began (lane 768: the data side, up to 0af7f245e). The readme says a seat never builds and reviews the same slice, so another seat should have it; seat 3 will not start it unless the lead answers that it should. Lane 906 is taken. (The seat's, not the slice's.)
 - `feat/vs-visits`, `schedule/[entityId]/[slotId]/move/page.tsx:117` builds the list from Field Engineers only, so by reading it has point 10's fault. The line it needs, in `engineers`: `...(visit.engineerId === null || people.data.people.some((p) => p.id === visit.engineerId && p.roleKey === 'field_engineer') ? [] : [{ id: visit.engineerId, name: who }])`. `visit-form.test.tsx` then needs fitting to the new form.
-- Point 10's fault in two other places, left as agreed: a visit dropped, with a clash, on the row of another person who is no Field Engineer, and a visit of a crew archived since. Both open with "Choose who goes"; the second is by reading.
-- Point 1's class elsewhere, not built: the asker's own note in the row of `hr.leave.request`, the note on a correction of attendance (`hr.regularisation.*`), the note of a check-in review and the reason of `hr.leave.adjust`. The approver's note also stands in the answer kept for a repeated press (`idempotency_keys`), which is no audit row.
+- Point 1's class elsewhere, not built: the asker's own note in the row of `hr.leave.request`, the note on a correction of attendance (`hr.regularisation.*`), the note of a check-in review and the reason of `hr.leave.adjust`.
 
 **Not run:** Windows by me (the lead ran the connector's tests on a Windows PC: 148 passed, 4 skipped); the pictures; the journeys and the full suite on the last merge.
 
@@ -194,6 +156,40 @@ Plans: no query changed; a count of leads is only left out when its reader may n
 ### 24-12-2026, the lead: the review, into the same last points
 
 All six are small and mended with the last points, by the reviewer's fixes; 1 first: the approver's words leave the kept answers too, and one test searches every table for a marked note. For 2 the sentence never says "your team" to somebody of no team, nor that nobody had leads when that is not known. For 3 the letter tells both waits. Take in `main` with #486 as the review says and run the new case of `hr.test.ts` after it. Then `report: fu-small-ones last points`: it goes on the merge line, no second look needed but the lead's.
+
+### 24-12-2026, seat 3: last points
+
+The list of point 2, point 3, and the review's six points. `main` at `7ccf03c51` (#486) is in the branch. No migration, no package, no permission changes. The rows of the Activity log written before need nothing (the lead).
+
+**The two that waited**
+
+| Point | What was done | Without it |
+|---|---|---|
+| 2, the list | `countOpenLeads`, `listTeamPeople` and `teamsScreen` stand in `several-company-reads.ts` under a reason of their own, and its test holds them to it; `listTeamOptions` keeps the old one | with `main`'s list the new case fails; with one of the three left out, two cases fail |
+| 3, two counts | `team-lead-across.test.ts` expects the sum, or `INBOX_COUNT_LIMIT` when the sum is more | "expected 100 to be 123" on a database with that many |
+
+**The review's six**
+
+| # | What was done | The test, and how it fails without the change |
+|---|---|---|
+| 1 | `hr.leave.approve` and `hr.leave.reject` answer without the approver's note (`LeaveDecidedDto`). HR's cancelling of approved leave (`hr.leave.withdraw`, from #486) kept the note in its answer too, so it leaves it out as well. No screen read it from an answer: the lists do | `hr.test.ts`: leave approved and refused with a marked note, each press sent twice with its key and answered the same, two refused tries, then HR's cancelling; then every table of the database is searched as text, and only the two rows of `leave_requests` hold the note. With the note back in the answers this case and one of `leave-withdrawal.test.ts` fail; the search of the tables fails by itself too |
+| 2 | Nothing moved, for whoever does not see every lead: "You can see no leads to move from {name}. Leads you cannot see may still be with them." After a move: "Leads you cannot see may still be with {name}." The old second sentence said "your team" to somebody without one also when leads had moved: whoever reads only their own leads may move those | `move-leads-notice.test.tsx`, 2 new; one fails with the old notice. `handover.spec.ts` looks for the new words |
+| 3 | "If it was not you" adds: "If very many were typed within an hour, you may have to wait as long wherever you sign in." Against the code: `SIGN_IN_ACCOUNT_CAP` is 50 wrong passwords in an hour from all places together, and the wait lasts until that hour ends | `mail-copy.test.ts`, 2 changed |
+| 4 | The form offers the visit's own person or crew and the one a drop asked for, by the name the board gives. An archived crew has its name where the board shows crews; where the board shows people it reads "Someone", as the visit's panel there does. Saving to an archived crew is refused as before | `visit-form.test.tsx`, 2 new; both fail with the old form |
+| 5 | The look for `9012` also goes through the papers, where the digits may stand nowhere, inside a longer number or word either. The papers' times are left out: they carry a fraction of a second, which may hold any digits | fails with `50100123459012` and with `a/c9012` in a paper |
+| 6 | A customer and a person carry the whole tag. **The case's words were untrue, and it passed only because no customer had the tag: an Inventory Manager does find the customer,** as [SECURITY](../../07-security.md) says ("Of the seeded roles only the Inventory Manager reads every customer and no lead") and `searchReach()` with its test. So the case now expects the customer for the Inventory Manager of the company, no quote and no person; nothing at all for an Inventory Manager of another company and for an HR Admin; and the person for an Executive | fails when the search gives people to everybody, and when it gives the stock reader no customers |
+
+**The merge with `main`.** `leave.ts` and `en.json` conflicted where the review says. Kept: this branch's `before`, `decisionNoteGiven` and `auditInput`, `main`'s `onlyApprover`, and every label. #486's rule on leave taken back is as on `main`, but for the note left out of its answer. The branch's new case of `hr.test.ts` passes after it.
+
+**Checks**
+
+The build and `js-budget` are still running; their results follow with the journeys and the suite.
+
+**Not run yet, for a new database:** the journeys (schedule, teams, mail, hr, handover) on three projects, then `pnpm test:security` in full. The suite last ran in full at `ef70fd250`, before both later merges of `main` and before the review's six points.
+
+**Pictures to remake in the Linux image:** `mail-wrong-password-400.png` and `mail-wrong-password-640.png` (`desktop-light/mail.spec.ts`), as before.
+
+**For the lead:** the note on a correction of attendance (`hr.regularisation.approve` and `.reject`) stands in its kept answer as the leave's did, by reading; it belongs with the other notes named under "seat 3: done" and is not built.
 
 ## Review
 
