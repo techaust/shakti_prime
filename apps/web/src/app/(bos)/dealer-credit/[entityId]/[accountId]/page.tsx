@@ -3,7 +3,6 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { readDealerStanding } from '../../../../../actions/dealer-credit';
 import { dealerCreditHistory } from '../../../../../actions/orders';
-import { RecordColumns } from '../../../../../components/catalogue/record-parts';
 import { DealerAction, DealerMore } from '../../../../../components/dealer-credit/dealer-actions';
 import {
   CreditFacts,
@@ -93,15 +92,13 @@ export default async function DealerPage({
       more={<DealerMore dealer={dealer} />}
     >
       <HeldOrders dealer={dealer} />
-      <RecordColumns
-        side={
-          <>
-            <CreditFacts dealer={dealer} />
-            <OldestInvoice dealer={dealer} />
-          </>
-        }
-      >
+      {/* On a phone the figures of today come before the ones of the past. */}
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:grid-rows-[auto_1fr]">
         <LimitUse dealer={dealer} />
+        <div className="flex min-w-0 flex-col gap-6 lg:row-span-2">
+          <CreditFacts dealer={dealer} />
+          <OldestInvoice dealer={dealer} />
+        </div>
         {history.ok ? (
           <EarlierFigures history={history.data} fromTally={dealer.fromTally} />
         ) : (
@@ -111,7 +108,7 @@ export default async function DealerPage({
             failure={firstFailure(history)}
           />
         )}
-      </RecordColumns>
+      </div>
     </Page>
   );
 }

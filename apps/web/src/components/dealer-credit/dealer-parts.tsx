@@ -61,6 +61,7 @@ export function HeldOrders({ dealer }: { dealer: DealerStandingDto }) {
 /** What is owed and ordered against the limit. The words say all of it; the bar only shows it. */
 export function LimitUse({ dealer }: { dealer: DealerStandingDto }) {
   const t = useTranslations('dealerCredit.one');
+  const from = useTranslations('dealerCredit.from');
   const { creditLimit, outstanding, confirmedUnpaid, exposure, left, overBy } = dealer;
   return (
     <Section title={t('used')}>
@@ -76,7 +77,7 @@ export function LimitUse({ dealer }: { dealer: DealerStandingDto }) {
                 id: 'owes',
                 name: t('owes'),
                 value: Number(outstanding ?? 0),
-                text: formatRupees(outstanding ?? '0.00'),
+                text: outstanding === null ? from('none') : formatRupees(outstanding),
               },
               {
                 id: 'ordered',

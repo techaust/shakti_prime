@@ -23,9 +23,12 @@ export function StandingWhy({ dealer }: { dealer: DealerStandingRowDto }) {
         ? t('overdue', { invoice: dealer.oldestUnpaidInvoiceNo ?? '', days: dealer.lateDays })
         : standing === 'order_held'
           ? held
-          : standing === 'no_limit' || standing === 'none'
-            ? t(standing)
-            : undefined;
+          : standing === 'no_limit'
+            ? t('no_limit')
+            : // Dues that nobody entered are not known to be nothing.
+              standing === 'none' && dealer.outstanding !== null
+              ? t('none')
+              : undefined;
   if (why === undefined) return null;
   return (
     <span className="text-text-muted text-body-dense block font-normal">

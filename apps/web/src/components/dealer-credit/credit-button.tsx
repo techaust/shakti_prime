@@ -39,7 +39,7 @@ export function CreditButton({
           setOpen(true);
         }}
       >
-        {look === 'row' ? null : <ChangeIcon aria-hidden />}
+        {look === 'row' ? null : <ChangeIcon aria-hidden className="max-md:hidden" />}
         {kind === 'dues'
           ? t('enterDues')
           : t(dealer.creditLimit === null ? 'setTerms' : 'changeTerms')}
