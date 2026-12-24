@@ -224,7 +224,7 @@ describe('one company at a time', () => {
       code: 'forbidden',
     });
     const theirs = await read(twin.both, (c) => homeSchedule(c, {}, NOW), OTHER);
-    expect(theirs).toMatchObject({ entityId: OTHER, visits: 5 });
+    expect(theirs).toMatchObject({ entityId: OTHER, visits: 6 });
   });
 });
 
@@ -480,6 +480,11 @@ describe('the Project Manager’s day', () => {
       place: `Village ${d.tag}`,
       step: { key: 'installation' },
     });
+    const other = today.lanes.find((l) => l.person.id === d.otherEngineer.id);
+    expect(other?.visits.map((v) => [v.id, v.clashes])).toEqual([
+      [d.visits.missed, true],
+      [w.visits.single, true],
+    ]);
     const tomorrow = await read(me(), (c) => homeSchedule(c, { day: 'tomorrow' }, NOW));
     const away = tomorrow.lanes.find((l) => l.person.id === d.otherEngineer.id);
     expect(away?.away).toEqual([{ startsAt: at(DAY - 2 * HOUR), endsAt: at(DAY + 6 * HOUR) }]);
@@ -599,7 +604,7 @@ describe('the Field Engineer’s job', () => {
   });
 
   it('own claims to be paid: the sum beside the list of their own', async () => {
-    const mine = await read(d.people.field_engineer, (c) => getMyExpenses(c as never));
+    const mine = await read(d.people.field_engineer, (c) => getMyExpenses(c));
     expect(mine.toPay.claims).toBe(mine.claims.filter((x) => x.state === 'approved').length);
   });
 });
@@ -627,7 +632,7 @@ describe('Accounts', () => {
 
   it('checks held back: Daily check', async () => {
     const mine = await walk(me(), 'tally_checks_held');
-    const list = await read(me(), (c) => listHeldTallySnapshots(c as never));
+    const list = await read(me(), (c) => listHeldTallySnapshots(c));
     const counts = await read(me(), (c) => readTallyWorkCounts(c, { entityId: E }, NOW));
     expect(mine.ids).toEqual(list.map((s) => s.snapshotId));
     expect(mine.count).toBe(counts.heldChecks);
@@ -698,6 +703,12 @@ describe('Accounts', () => {
     }
     const mine = await read(me(), (c) => homeWhoToAsk(c, NOW));
     expect(mine.rows[0]).toMatchObject({ name: `Home dealer ${d.tag}`, daysLate: 40 });
+    // Somebody who owes and is not late yet is on that page, and is not to be asked.
+    const due = await read(me(), (c) =>
+      listPaymentsDue(c, { entityId: E, view: 'all', sort: 'oldest' }, NOW),
+    );
+    expect(due.items.map((i) => i.accountId)).toContain(w.customer.account);
+    expect(mine.rows.map((r) => r.accountId)).not.toContain(w.customer.account);
     const farmer = mine.rows.find((r) => r.accountId === d.accounts.farmer);
     expect(farmer).toMatchObject({ daysLate: 5, lastReminderOn: day(0) });
     // All they owe, the part due in three days included, as the page it opens says.

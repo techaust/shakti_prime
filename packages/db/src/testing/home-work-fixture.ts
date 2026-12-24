@@ -29,7 +29,8 @@ export async function seedHomeWork(d: HomeDayData) {
     projects: named('noVisit', 'approval', 'returned', 'sent'),
     applications: named('approval', 'returned', 'sent'),
     gates: named('approval', 'returned', 'sent'),
-    visits: named('clash'),
+    visits: named('clash', 'single'),
+    customer: named('account', 'order'),
     away: newId(),
     checklist: newId(),
     checks: named('toSign', 'own', 'stepDone'),
@@ -223,6 +224,13 @@ export async function seedHomeWork(d: HomeDayData) {
         values (${w.visits.clash}, ${E}, ${d.projects.fresh},
                 (select id from project_milestones where project_id = ${d.projects.fresh} and state = 'open' limit 1),
                 ${p.field_engineer.id}, ${t(2 * HOUR)}, ${t(4 * HOUR)}, 'confirmed', ${by}, ${t(-DAY)}, ${by}, ${by})`;
+      // Two visits at once of the other engineer, with nothing else near them: one clash each.
+      await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at, state,
+                                           proposed_by, confirmed_at, confirmed_by, created_by)
+        values (${w.visits.single}, ${E}, ${d.projects.stepDone},
+                (select id from project_milestones where project_id = ${d.projects.stepDone} and state = 'open' limit 1),
+                ${d.otherEngineer.id}, ${t(-150 * MINUTE)}, ${t(-90 * MINUTE)}, 'confirmed', ${by}, ${t(-DAY)}, ${by},
+                ${by})`;
       await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
         values (${w.away}, ${E}, ${d.otherEngineer.id}, ${t(DAY - 2 * HOUR)}, ${t(DAY + 6 * HOUR)}, 'other',
                 'A private reason', ${by})`;
@@ -330,6 +338,23 @@ export async function seedHomeWork(d: HomeDayData) {
       await toPay(w.toPay.second, 'approved', '1200.00', -DAY);
       await toPay(w.toPay.paid, 'reimbursed', '500.00', -5 * DAY);
 
+      // A customer who owes, and is not late: Payments due has them, who to ask first has not.
+      const c = w.customer;
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${c.account}, 'farm', ${`Home early farmer ${d.tag}`}, ${by})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${c.account}, ${E}, null, ${by})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                                         place_of_supply_state, supply_kind, state, confirmed_at, confirmed_by, subtotal,
+                                         cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+        select ${c.order}, entity_id, ${`HW/${c.order}`}, fy, ${c.account}, 'dealer', tier_id, place_of_supply_state,
+               supply_kind, 'confirmed', confirmed_at, confirmed_by, 700, 0, 0, 0, 0, 0, 700, created_by
+          from sales_orders where id = ${d.orders.payLateDealer}`;
+      await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount, paid_amount,
+                                               due_rule, state, due_on, created_by)
+        values (${newId()}, ${E}, ${c.order}, 1, 'part_1', 'Home work part', 700, 0, 'on_confirmation', 'due', ${day(4)},
+                ${by})`;
+
       const reminder = async (id: string, on: number, after: number) => {
         await tx`insert into payment_reminders (id, entity_id, payment_milestone_id, sales_order_id, account_id,
                                                 days_after_due, reminded_on, amount_due, with_upi, thread_id, message_id,
@@ -376,6 +401,10 @@ export async function removeHomeWork(w: HomeWorkData, d: HomeDayData): Promise<v
       await tx`delete from leave_balances where id = ${w.leaveDays}`;
       await tx`delete from regularisations where id = any(${of(w.corrections)}::uuid[])`;
       await tx`delete from attendance_events where id = any(${of(w.checkIns)}::uuid[])`;
+      await tx`delete from payment_milestones where sales_order_id = ${w.customer.order}`;
+      await tx`delete from sales_orders where id = ${w.customer.order}`;
+      await tx`delete from account_entities where account_id = ${w.customer.account}`;
+      await tx`delete from accounts where id = ${w.customer.account}`;
       await tx`delete from payment_reminders where id = any(${of(w.reminders)}::uuid[])`;
       await tx`delete from expense_claims where id = any(${of(w.toPay)}::uuid[])`;
       await tx`delete from tally_snapshots where id = any(${of(w.snapshots)}::uuid[])`;
