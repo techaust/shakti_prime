@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | Part A's five roles are built and reported `done`; what GitHub's run 51548976912 found of this branch is mended, and no whole suite has run since |
-| Next step | a new run on GitHub, the review, and the Linux pictures the report names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
+| State | Built; the fix round of 24-12-2026 has all nineteen findings of the review and the lead's point about visits, with `feat/vs-kit-rows` taken in |
+| Next step | the same reviewer looks again; then the integration, with the Linux pictures the fix round names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
 Home stops repeating the menu. It opens on the day, then what waits for this person, then the few figures their work is measured by, as the owner approved on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `home` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing on the branch `origin/docs/design-proposal`: in the client packs' folder `design-proposal/pages`, `home.js` (cold caller, Executive), `homes.js` and `homes.css` (the nine others, `homequiet`, `homepartly`); with the report of the lane `homes` in that branch's run file `design-proposal.md`. Load the skills `vercel-react-best-practices` and `add-table` (for its index and plan steps).
@@ -472,9 +472,9 @@ All nineteen findings of the review and the lead's point about the visits are in
 
 | Day | Computer, before | now | Phone, before | now | Page, before | now |
 |---|---|---|---|---|---|---|
-| The journeys' day | 495 | 371 | | 143 | 201 | 193 |
-| One company, 8 callers more | 1,871 | 603 | 7,561 | 143 | | 288 |
-| Four companies, 8 each | 6,281 | 603 | 24,121 | 143 | 1,600 | 531 |
+| The journeys' day | 495 | 371 | | 143 | 201 | 189 |
+| One company, 8 callers more | 1,871 | 603 | 7,561 | 143 | | 278 |
+| Four companies, 8 each | 6,281 | 603 | 24,121 | 143 | 1,600 | 494 |
 
 "Before" is the reviewer's figure, but the first row, which is this round's first mend. The highest line it can draw (six callers, two of them on two rows) would put it at about 680 px, reckoned and not measured.
 
@@ -488,22 +488,38 @@ All nineteen findings of the review and the lead's point about the visits are in
 - The morning's written summary is the assistant's text of 08:00 and can name what a line says too; only its checks are filtered.
 - `ProgressMeter` had no user left and is gone, as [vs-kit-more](vs-kit-more.md) leaves to Home.
 
+**`feat/vs-kit-rows` is taken in** (`1df338be3`, reported done, with `main` up to #487 and the cancelled visit), by a merge commit; the branch adds no migration. What that asked of Home:
+- **The callers on a phone** are the kit's rows: the name, the measure they stand in order of at the right, and late calls and waiting in the line under it. The other three measures are left out there; the buttons above change which one shows. The page of one company with 8 more callers is 3,983 px high, 5,626 before.
+- **Who came and who left** (`fu-team-day`, from `main`): the callers' table names everybody who worked in the team in the period, the day they joined or left, why one of the team has no target, and the note that figures are for their time in it. One who left shows no late calls and no queue. The tests that came with it now hold my table: `sections.test.tsx` and the journey of `targets.spec.ts`. The caption is "Work done in your team", since one who left is no caller of it.
+- The journeys' people are in their team since long before (`setup/home.ts`), or their calls would count for no team.
+- Git had dropped `print.stockCount.empty` from the catalogue without a conflict. It is back, and every other key was compared with both sides.
+
 **Not in this round**
-- **The callers' short form on a phone:** `feat/vs-kit-rows` (`9f667ae9a`) is not reported and not on `main`, so the cards of six figures stay.
 - **The two purchase-order lines to Buying's list:** `feat/vs-buying` is not on `main`. Two addresses in `home-waiting.ts` change once it is.
-- **`main` is not taken in.** The branch stands on `main` `bbf2ef661` and `feat/vs-shell` `5935aa194`; `main` is at `f5185a817` with vs-shell in it, and a trial merge conflicts in `en.json`, `components/home/sections.tsx`, `screens/home.test.ts`, `e2e/support/users.ts`, `e2e/targets.spec.ts`, `docs/09-testing.md` and `phase1.md`.
+- **`main`** has moved to `63a819c69` (#488), whose work came with the kit's branch; it is not taken in again.
+
+**Plans at volume** (`home-explain.ts --plans`, on the slot's Postgres before the merge, one company, as `app_user`, 200,000 leads; every volume row taken away after)
+
+| Read | Reader | p50, 7 runs | The dearest statement |
+|---|---|---|---|
+| `homeTeamCallbacks` | team lead; GM | 18.4; 13.7 ms | 2.9 ms: `tasks_open_calls_due_idx`, 269 rows |
+| `homeTeamCallsLate` (new) | team lead; GM | 103.9; 92.6 ms | 92 ms, 2,796 late calls: `tasks_open_calls_due_idx`, `opportunities_open_created_idx`. About 35 ms of it is the row rule of `tasks`, which reads the visible leads in one pass over `opportunities` |
+| `homeUnpricedLists` | Executive | 23.9 ms | 0.1 ms |
+| `homeVisits` | GM | 10.3 ms | 0.3 ms: `schedule_slots_entity_starts_idx` |
+
+The new read is Home's dearest for a team lead. It runs in its own part of the page and once a company.
 
 @@CHECKS@@
 
-**Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, and all the pictures of Home the report of `done` names, since the parts and links moved.
+**Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, `home-team-changed` (`targets.spec.ts`, whose page is new), and all the pictures of Home the report of `done` names, since the parts and links moved.
 
 **My scores** (the checklist's points 1 to 9 are met on each, but the Linux pictures)
 
 | | Caller | Converter | Team lead | GM | Executive | List | Quiet | Part failed |
 |---|---|---|---|---|---|---|---|---|
-| 10 critique | 9 | 9 | 9 on the computer, 8 on a phone | 9 | 9 | 9 | 9 | 9 |
+| 10 critique | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
 
-What keeps each from 10: the **caller** and the **converter**, on a phone the day still stands before the first thing to do. The **team lead**, the cards of six figures a caller make a long phone page; with the kit's short form I would give 9. The **GM**, the week's figures open the reports, not their rows. The **Executive**, the same for the month's orders, and four companies make a long morning card. The **list** says "Late" for a callback, not how late. The **quiet** Home and the **failed part** are plain, with one more button than they need.
+What keeps each from 10: the **caller** and the **converter**, on a phone the day still stands before the first thing to do. The **team lead**, on a phone three buttons to sort stand above the callers, and a row with a late call is taller than its neighbours (the kit's). The **GM**, the week's figures open the reports, not their rows. The **Executive**, the same for the month's orders, and four companies make a long morning card. The **list** says "Late" for a callback, not how late. The **quiet** Home and the **failed part** are plain, with one more button than they need.
 
 ## Review
 
