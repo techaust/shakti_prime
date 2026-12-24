@@ -577,8 +577,8 @@ describe('what the record says of the ones joined', () => {
   it('nor one an erasure blanked before, nor anybody of a group that is kept', async () => {
     const [stays, asks, idle] = [await customer(), await customer(), await customer()];
     await join(stays.account, asks.account);
-    await erase({ kind: 'contact', id: asks.person });
     await join(stays.account, idle.account);
+    await erase({ kind: 'contact', id: asks.person });
     expect((await answerOf([stays.lead], [stays.lead])).joined).toEqual([]);
     await age(stays.account, asks.account, idle.account);
     expect((await answerOf([stays.lead])).joined).toEqual([idle.account]);
