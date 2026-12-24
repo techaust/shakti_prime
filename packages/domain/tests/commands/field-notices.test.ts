@@ -141,7 +141,7 @@ async function makeCrew(members: Principal[]): Promise<string> {
   const id = nextId();
   await asMigrator(async (m) => {
     await m`insert into crews (id, entity_id, name, lead_id, created_by)
-      values (${id}, ${E}, ${`field notices suite crew ${id.slice(-4)}`}, ${members[0]?.id ?? ''}, ${pm.id})`;
+      values (${id}, ${E}, ${`field notices suite crew ${id.slice(-8)}`}, ${members[0]?.id ?? ''}, ${pm.id})`;
     for (const p of members) {
       await m`insert into crew_members (id, entity_id, crew_id, person_id, created_by)
         values (${nextId()}, ${E}, ${id}, ${p.id}, ${pm.id})`;

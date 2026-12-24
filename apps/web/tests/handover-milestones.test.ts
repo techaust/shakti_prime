@@ -207,7 +207,7 @@ async function projectOf(
 ): Promise<ProjectFacts> {
   const order = nextId();
   const project = nextId();
-  const orderNo = `HW/SO/2098-99/${inLetters(order.slice(-4))}`;
+  const orderNo = `HW/SO/2098-99/${inLetters(order.slice(-8))}`;
   const installStep = flow === 'standard' ? nextId() : null;
   const otherStep = flow === 'standard' ? nextId() : null;
   const owner = manager.id;
@@ -220,7 +220,7 @@ async function projectOf(
                 ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id,
                  segment, scheme, flow, owner_id, created_by)
-        values (${project}, ${E}, ${`HW/PRJ/2098-99/${inLetters(project.slice(-4))}`}, '2098-99', ${order},
+        values (${project}, ${E}, ${`HW/PRJ/2098-99/${inLetters(project.slice(-8))}`}, '2098-99', ${order},
                 ${customer.accountId}, 'residential_rooftop',
                 ${flow === 'surya_ghar' ? 'pm_surya_ghar' : 'none'}, ${flow}, ${owner}, ${owner})`;
       if (installStep !== null && otherStep !== null) {
