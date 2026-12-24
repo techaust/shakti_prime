@@ -138,6 +138,8 @@ test.describe('the Inventory home', () => {
     test('shows each figure as a link to the list it counts, and each count matches', async ({
       page,
     }) => {
+      // Seventeen figures, each read on the home and again on its list.
+      test.setTimeout(180_000);
       await page.goto('/home');
       const section = page.getByRole('region', { name: 'Inventory overview' });
       await expect(section).toBeVisible();
