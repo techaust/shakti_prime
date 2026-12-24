@@ -5,6 +5,7 @@ import {
   CheckVisitInput,
   ConfirmSlotInput,
   DoneSlotInput,
+  FindVisitProjectsInput,
   MoveSlotInput,
   ProjectVisitsInput,
   ProposeSlotInput,
@@ -29,6 +30,7 @@ import {
   type UnavailabilityListDto,
   type VisitCheckDto,
   type VisitContactDto,
+  type VisitProjectsDto,
   type VisitsToComeDto,
 } from '@shakti/contracts';
 import {
@@ -38,6 +40,7 @@ import {
   doneSlot as doneSlotCommand,
   executeCommand,
   executeQuery,
+  findVisitProjects as findVisitProjectsQuery,
   listCrews as listCrewsQuery,
   listUnavailability as listUnavailabilityQuery,
   moveSlot as moveSlotCommand,
@@ -138,6 +141,23 @@ export async function scheduleQueue(rawInput: unknown): Promise<ActionResult<Sch
       { entityIds: [input.entityId], requestId },
       (context) => scheduleQueueQuery(context, input, now),
       { name: 'scheduleQueue' },
+    );
+  });
+}
+
+/** The projects a visit can be booked for that match the typed text, the best match first. */
+export async function findVisitProjects(
+  rawInput: unknown,
+): Promise<ActionResult<VisitProjectsDto>> {
+  return toResult('findVisitProjects', async () => {
+    const principal = await signedIn();
+    const input = parseInput(FindVisitProjectsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => findVisitProjectsQuery(context, input),
+      { name: 'findVisitProjects' },
     );
   });
 }

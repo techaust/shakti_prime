@@ -443,6 +443,29 @@ export type QueueItemDto = z.infer<typeof QueueItemDto>;
 export const ScheduleQueueDto = z.object({ items: z.array(QueueItemDto) }).strict();
 export type ScheduleQueueDto = z.infer<typeof ScheduleQueueDto>;
 
+/** Whom a visit is for: a project going on, looked for by its customer, village or number. */
+export const FindVisitProjectsInput = z
+  .object({ entityId: EntityIdSchema, q: z.string().trim().min(2).max(100) })
+  .strict();
+export type FindVisitProjectsInput = z.input<typeof FindVisitProjectsInput>;
+
+export const VisitProjectsDto = z
+  .object({
+    /** The best match first, as the search over all records has it. */
+    projects: z.array(
+      z
+        .object({
+          id: IdSchema,
+          projectNo: z.string(),
+          customerName: z.string().nullable(),
+          village: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type VisitProjectsDto = z.infer<typeof VisitProjectsDto>;
+
 /** A company's crews still on the board, and its people's time away from now on. */
 export const ScheduleCompanyInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScheduleCompanyInput = z.input<typeof ScheduleCompanyInput>;

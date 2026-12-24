@@ -67,6 +67,7 @@ import {
   scheduleBoard,
   scheduleCounts,
   scheduleQueue,
+  findVisitProjects,
   scheduleVisit,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
@@ -2322,6 +2323,71 @@ describe('one visit, what waits in each company, and the times for a move', () =
         await expect(
           read(principalFor(role, [E], { id: newId() }), (ctx) => scheduleCounts(ctx), pool),
         ).rejects.toMatchObject({ code: 'forbidden' });
+      }
+    });
+  }
+
+  it('a crew’s visit stands under whoever is in the crew, an engineer or not', async () => {
+    const lead = await person('accounts');
+    const crew = await crewOf('office', [lead]);
+    const day = '2097-04-02';
+    const slot = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      ...visit(await makeProject(), { crewId: crew.id }, '10:00', '11:00'),
+      startsAt: at('10:00', day),
+      endsAt: at('11:00', day),
+    });
+    const rowsOn = async (firstDay: string) => {
+      const board = await read(manager, (ctx) =>
+        scheduleBoard(ctx, { entityId: E, firstDay, days: 1 }),
+      );
+      return {
+        rows: board.rows.filter((row) => row.id === lead.id).length,
+        members: board.crewMembers.find((one) => one.crewId === crew.id)?.memberIds,
+        visits: board.slots.filter((one) => one.id === slot.id).length,
+      };
+    };
+    expect(await rowsOn(day)).toEqual({ rows: 1, members: [lead.id], visits: 1 });
+    // On a day without a visit the person has no row: only the company's engineers always do.
+    expect(await rowsOn('2097-04-03')).toMatchObject({ rows: 0, visits: 0 });
+  });
+
+  for (const pool of pools) {
+    it(`finds whom a visit is for, the best match first, in one company and going on (${pool})`, async () => {
+      const word = inLetters(newId().slice(-6));
+      const named = async (name: string, waitedSince: string, entityId = E, state = 'active') => {
+        const project = await makeProject(HERE, entityId);
+        await asRaw(async (tx) => {
+          await tx`update accounts set name = ${name}
+                    where id = (select account_id from projects where id = ${project.projectId})`;
+          await tx`update projects set state = ${state},
+                          cancel_reason = ${state === 'cancelled' ? 'schedule suite' : null}, state_changed_at = ${waitedSince},
+                          created_at = ${waitedSince} where id = ${project.projectId}`;
+        });
+        return project.projectId;
+      };
+      // Nine customers with nearly the same name wait longer than the one that is asked for.
+      for (let n = 0; n < 9; n += 1) await named(`Finder ${word} pump customer`, '2026-01-01');
+      const asked = await named(`Finder ${word} roof customer`, '2026-12-01');
+      const q = `Finder ${word} roof customer`;
+      await named(q, '2026-01-01', E, 'cancelled');
+      const theirs = await named(q, '2026-01-01', OTHER);
+      const find = (who: Principal, entityId: number, text = q) =>
+        read(who, (ctx) => findVisitProjects(ctx, { entityId, q: text }), pool);
+      const { projects } = await find(manager, E);
+      expect(projects).toHaveLength(8);
+      expect(projects[0]).toMatchObject({
+        id: asked,
+        customerName: q,
+        village: 'schedule suite village',
+      });
+      expect(projects.slice(1).every((one) => one.customerName !== q)).toBe(true);
+      const both = principalFor('project_manager', [E, OTHER], { id: manager.id });
+      expect((await find(both, OTHER)).projects[0]?.id).toBe(theirs);
+      expect((await find(manager, E, `${word} nobody by that name`)).projects).toEqual([]);
+      await expect(find(otherManager, E)).rejects.toMatchObject({ code: 'forbidden' });
+      for (const role of ['field_engineer', 'accounts', 'tele_caller_lc'] as const) {
+        const who = principalFor(role, [E], { id: newId() });
+        await expect(find(who, E)).rejects.toMatchObject({ code: 'forbidden' });
       }
     });
   }

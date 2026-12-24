@@ -54,7 +54,7 @@ test.describe('Papers and approvals over the companies, for the Executive', () =
     await expect(page).toHaveTitle(/^Papers and approvals · /);
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('2');
     await expect(page.getByLabel('Kind')).toHaveValue('paper');
-    await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
+    await expect(page.getByText('Nothing matches', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByLabel('Company', { exact: true }))).selectOption('1');
     await expect(page).toHaveURL(/[?&]company=1(&|$)/);
@@ -91,7 +91,7 @@ test.describe('Papers and approvals for a Field Engineer', () => {
     ]) {
       for (const side of ['', '&side=waiting']) {
         await page.goto(`${queueOf(other)}${side}`);
-        await expect(page.getByRole('heading', { name: 'Nothing matches' })).toBeVisible();
+        await expect(page.getByText('Nothing matches', { exact: true })).toBeVisible();
       }
     }
     // They book no visits, so the schedule is not theirs.

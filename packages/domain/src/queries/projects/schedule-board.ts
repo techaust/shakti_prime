@@ -1,4 +1,5 @@
 import {
+  FindVisitProjectsInput,
   AGENT_PRINCIPAL_IDS,
   CheckVisitInput,
   CrewsDto,
@@ -21,6 +22,7 @@ import {
   type BoardAwayDto,
   type BoardSlotDto,
   type ScheduleConflictDto,
+  VisitProjectsDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import {
@@ -60,7 +62,10 @@ import {
 } from '../../projects/schedule';
 import { istDaysBetween } from '../../projects/sla';
 import { DISPATCH_STEP } from '../../projects/waiting';
+import { NAME_SIMILARITY } from '../name-match';
 import { parseQueryInput } from '../parse-input';
+import { matchesBySimilarity } from '../search-text';
+import { BOARD_SEARCH_LIMIT } from './project-facts';
 
 /**
  * The reads of `/projects/schedule` (J5, docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04),
@@ -262,7 +267,7 @@ async function namesOf(
 
 /**
  * The board: one day or a week of one company, its rows (each Field Engineer of the company and
- * anyone else with a visit then, or each crew), the visits with their project, step, customer
+ * anyone else with a visit then, their crew's too, or each crew), the visits with their project, step, customer
  * and place, each with its conflicts as they stand now, and the people's time away.
  */
 export async function scheduleBoard(
@@ -282,10 +287,13 @@ export async function scheduleBoard(
   const crewMembers = new Map(crews.map((c) => [c.id, c.memberIds]));
   const engineers = await engineersQuery(ctx, input.entityId);
   const visitEngineers = slots.flatMap((s) => (s.engineerId === null ? [] : [s.engineerId]));
+  const goes = slots.flatMap((s) =>
+    s.engineerId === null ? (crewMembers.get(s.crewId ?? '') ?? []) : [s.engineerId],
+  );
   const known = new Set(engineers.map((e) => e.id));
   const extra = await namesOf(
     ctx,
-    visitEngineers.filter((id) => !known.has(id)),
+    goes.filter((id) => !known.has(id)),
   );
   const engineerRows = [...engineers, ...extra];
   const rows =
@@ -406,6 +414,47 @@ function waitingSteps(entityIds: readonly number[]): SQL {
 /** The steps waiting for a visit in one company, the longest waiting first. */
 export function scheduleQueueQuery(entityId: number): SQL {
   return sql`${waitingSteps([entityId])} order by waiting_since, project_id limit 100`;
+}
+
+/** The most projects the finder of a booking offers; a longer list is narrowed by typing more. */
+const FOUND_PROJECTS_MAX = 8;
+
+/** The projects going on in one company that match the typed text, the best match first. */
+export function visitProjectsQuery(entityId: number, q: string): SQL {
+  const similarity = matchesBySimilarity(q) ? NAME_SIMILARITY : null;
+  return sql`
+    select p.id::text as id, p.project_no
+      from app.project_search_ids(${q}::text, ${similarity}::real, ${BOARD_SEARCH_LIMIT}::integer)
+             with ordinality as found(id, n)
+      join projects p on p.id = found.id
+     where p.entity_id = ${entityId} and p.state = 'active'
+     order by found.n
+     limit ${FOUND_PROJECTS_MAX}`;
+}
+
+/** Whom a visit can be booked for, by the customer, the village or the project's number. */
+export async function findVisitProjects(
+  ctx: ScheduleReadContext,
+  rawInput: unknown,
+): Promise<VisitProjectsDto> {
+  const input = parseQueryInput(FindVisitProjectsInput, rawInput, 'projects.schedule.find');
+  requireScheduler(ctx, input.entityId);
+  const rows = (await ctx.tx.execute(visitProjectsQuery(input.entityId, input.q))) as unknown as {
+    id: string;
+    project_no: string;
+  }[];
+  const customers = await projectCustomers(
+    ctx.tx,
+    rows.map((r) => r.id),
+  );
+  return VisitProjectsDto.parse({
+    projects: rows.map((r) => ({
+      id: r.id,
+      projectNo: r.project_no,
+      customerName: customers.get(r.id)?.customerName ?? null,
+      village: customers.get(r.id)?.village ?? null,
+    })),
+  });
 }
 
 /**

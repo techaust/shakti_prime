@@ -71,7 +71,10 @@ test.describe('as the Project Manager, the visit schedule', () => {
       await page.getByLabel('Starts at').fill('10:30');
       await page.getByRole('button', { name: 'Only keep the time' }).click();
     } else {
-      const card = page.locator('li').filter({ has: book });
+      const card = page
+        .getByRole('region', { name: 'Waiting for a visit' })
+        .getByRole('listitem')
+        .filter({ has: page.locator(`a[href*="${SCHEDULE_JOURNEY.waitingIds[project]}"]`) });
       await card.scrollIntoViewIfNeeded();
       await dragTo(page, card, ENGINEER, '10:30', async () => {
         await expect(columnOf(page, ENGINEER).getByText('10:30 to 11:30')).toBeVisible();

@@ -472,6 +472,7 @@ import {
   scheduleBoard,
   scheduleCounts,
   scheduleQueue,
+  findVisitProjects,
   scheduleVisit,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
@@ -1168,6 +1169,7 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   scheduleCrewBoard: (ctx) =>
     scheduleBoard(ctx, { entityId: 1, firstDay: '2099-01-05', days: 1, view: 'crew' }),
   scheduleQueue: (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  findVisitProjects: (ctx) => findVisitProjects(ctx, { entityId: 1, q: 'schedule' }),
   scheduleCounts: (ctx) => scheduleCounts(ctx),
   scheduleVisit: (ctx) => scheduleVisit(ctx, { entityId: 1, slotId: NO_PAPER }, new Date(NOW)),
   // HR4: a month of the sheet for the CA, checked as it would be made now (a `check…` name, so

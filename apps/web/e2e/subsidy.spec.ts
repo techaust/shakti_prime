@@ -134,11 +134,15 @@ test.describe('as the General Manager, the approvals waiting', () => {
 
   test('list the feasibility approval, which came back with a reason', async ({ page }) => {
     const projectNo = J.projectNo[projectName()];
-    await page.goto(`/projects/approvals?kind=approval&q=${encodeURIComponent(projectNo)}`);
+    await page.goto(
+      `/projects/approvals?side=waiting&kind=approval&q=${encodeURIComponent(projectNo)}`,
+    );
     await expect(
       page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
     ).toBeVisible();
-    const waiting = page.getByRole('table', { name: 'For you to do, the longest waiting first' });
+    const waiting = page.getByRole('table', {
+      name: 'Waiting for others, the longest waiting first',
+    });
     const row = waiting.getByRole('row').filter({ hasText: projectNo });
     await expect(row).toContainText('Feasibility');
     await expectNoAxeViolations(page);

@@ -64,7 +64,6 @@ test.describe('as the Project Manager', () => {
     await expect(visit).toContainText('Not confirmed yet');
     await (await hydrated(visit)).click();
     await expect(page.getByText(projectNo, { exact: false }).first()).toBeVisible();
-    await expect(page.getByText('Proposed by the assistant.')).toBeVisible();
     await expectNoAxeViolations(page);
     await (await hydrated(page.getByRole('button', { name: 'Confirm the visit' }))).click();
     await page

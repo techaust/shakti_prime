@@ -1649,6 +1649,8 @@ export {
   scheduleCounts,
   scheduleQueue,
   scheduleQueueQuery,
+  findVisitProjects,
+  visitProjectsQuery,
   scheduleVisit,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
