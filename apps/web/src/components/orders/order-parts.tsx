@@ -19,3 +19,11 @@ export const OrderPapers = dynamic(() => import('./order-papers').then((m) => m.
 export const StartProject = dynamic(() =>
   import('../projects/start-project').then((m) => m.StartProject),
 );
+export const LinesWithTotals = dynamic(() =>
+  import('../sales-builder/lines').then((m) => m.LinesWithTotals),
+);
+/** The same items for whoever packs them and may not read their prices. */
+export const ItemsToPack = dynamic(() => import('./items-to-pack').then((m) => m.ItemsToPack));
+export const MakeDispatch = dynamic(() =>
+  import('../dispatch/make-dispatch').then((m) => m.MakeDispatch),
+);

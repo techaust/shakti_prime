@@ -42,11 +42,12 @@ import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
-import { ItemsToPack } from '../../../../../components/orders/items-to-pack';
 import { LoanLink } from '../../../../../components/orders/loan-link';
 import { OrderAside } from '../../../../../components/orders/order-aside';
 import { OrderHistory } from '../../../../../components/orders/order-history';
 import {
+  ItemsToPack,
+  LinesWithTotals,
   OrderLoanPanel,
   OrderPapers,
   OrderPaymentsPanel,
@@ -57,7 +58,6 @@ import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { OrderTabs } from '../../../../../components/orders/order-tabs';
 import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
-import { LinesWithTotals } from '../../../../../components/sales-builder/lines';
 import { ListFailed } from '../../../../../components/sales-lists/list-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
