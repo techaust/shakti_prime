@@ -809,7 +809,9 @@ export const scanNotices = defineCommand({
     ];
     const notices = await writeNotices(ctx, entity, drafts);
     const resend = await pendingPushes(ctx, entity, new Set(notices.map((n) => n.id)));
-    const more = [calls, quotes, late, waiting, left].some((rows) => rows.length === NOTICE_SCAN_LIMIT);
+    const more = [calls, quotes, late, waiting, left].some(
+      (rows) => rows.length === NOTICE_SCAN_LIMIT,
+    );
     return { entityId: entity, notices, resend, more };
   },
 });

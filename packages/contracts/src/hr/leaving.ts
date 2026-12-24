@@ -56,4 +56,3 @@ export const CloseLeftSignInsDto = z
   .object({ closedUserIds: z.array(IdSchema), keptUserIds: z.array(IdSchema) })
   .strict();
 export type CloseLeftSignInsDto = z.infer<typeof CloseLeftSignInsDto>;
-

@@ -128,7 +128,7 @@
     "team_name_taken": "This company already has a team with this name. Choose another name.",
     "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
     "user_missing": "We couldn't find this team member. The list may have changed.",
-    "user_offboarded": "This person has left. Invite them again to give access.",
+    "user_offboarded": "This person has left and their sign-in is closed. Reactivate it first, then choose their roles.",
     "self_suspend": "You can't suspend your own access. Ask another Executive.",
     "self_two_factor_reset": "You can't reset your own authenticator app. Use one of your backup codes, or ask another Executive.",
     "self_lock_clear": "You can't lift the sign-in lock on your own account. Ask another Executive.",
@@ -136,6 +136,7 @@
     "session_missing": "This sign-in has already ended.",
     "account_missing": "We couldn't find this customer. Check the customer and try again.",
     "self_role_change": "You can't change your own roles. Ask another Executive.",
+    "own_access_changed": "Your own access changed while you were doing this, so nothing was saved. Sign in again to carry on.",
     "user_roles_outside_scope": "This person also works in a company you are not viewing. Switch to all companies and try again.",
     "last_executive": "This would leave no one who can manage the whole group. Make another person an Executive first.",
     "price_list_group_scope": "This price list is shared by all companies. Switch to all companies to change it.",
@@ -3670,7 +3671,8 @@
       "whatsappVoiceNotePlay": "WhatsApp voice note played",
       "whatsappVoiceNoteDelete": "Old WhatsApp voice note removed",
       "mobileSecondFactor": "Authenticator code given again on the field app",
-      "unavailabilityRecordLeave": "Time away updated for leave"
+      "unavailabilityRecordLeave": "Time away updated for leave",
+      "signInCloseLeft": "Sign-in closed because the person left"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -3761,6 +3763,7 @@
       "leaveApproved": "Leave approved",
       "leaveChanged": "Approved leave cancelled or shortened",
       "staffSignInChanged": "Sign-in changed on a staff record",
+      "staffLeft": "Person marked as left",
       "visitPeopleChanged": "People who go on visits changed",
       "reservationFilled": "Stock set aside for waiting orders",
       "reservationExtended": "Stock hold extended",
@@ -3846,6 +3849,7 @@
       "entityRoles": "Roles",
       "bosRole": "Role",
       "revokedSessions": "Devices signed out",
+      "leftTeams": "Archived teams taken off",
       "twoFactorEnabled": "Authenticator app set up",
       "theme": "Appearance",
       "contrast": "Contrast",
@@ -6997,7 +7001,8 @@
       "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
       "help_feedback_read": "Read the feedback people send from the help panel",
       "agents_briefing_write": "Write the morning briefing",
-      "projects_unavailability_process": "Show approved leave as time away on the visit schedule"
+      "projects_unavailability_process": "Show approved leave as time away on the visit schedule",
+      "hr_sign_ins_close": "Close the sign-in of a person who has left"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -8452,7 +8457,8 @@
       "visit_cancelled": "A visit of yours was cancelled",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
-      "chief_briefing": "Your morning briefing is ready"
+      "chief_briefing": "Your morning briefing is ready",
+      "left_can_sign_in": "Someone who left can still sign in"
     },
     "settings": {
       "title": "Notification settings",
@@ -8732,6 +8738,10 @@
     "cmc_ending": {
       "title": "A maintenance contract ends soon",
       "body": "The maintenance contract of a PM Surya Ghar installation ends soon. Renew it with the customer or let it end. Tap to open the project."
+    },
+    "left_can_sign_in": {
+      "title": "Someone who left can still sign in",
+      "body": "A person's last day has come and their sign-in is still open. Tap to open Team members and suspend them."
     },
     "feedback_received": {
       "title": "New feedback",

@@ -3,6 +3,7 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -48,7 +49,7 @@ let exec: Principal;
 let outcome: string;
 
 beforeAll(async () => {
-  exec = await createTestPrincipal('executive');
+  exec = await createTestExecutive();
   const [row] = await asMigrator(
     (m) => m<{ id: string }[]>`select id from call_dispositions
       where entity_id is null and segment is null and archived_at is null order by position limit 1`,

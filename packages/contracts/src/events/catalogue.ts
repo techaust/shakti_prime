@@ -654,8 +654,7 @@ const eventCatalogue = {
     payload: z.object({ revokedSessions: z.number().int().min(0) }).strict(),
   },
   'admin.user.reactivated': {
-    meaning:
-      'A closed sign-in was opened again: the person may sign in, or use their invitation.',
+    meaning: 'A closed sign-in was opened again: the person may sign in, or use their invitation.',
     emittedBy: ['admin.user.reactivate'],
     subscribed: false,
     payload: z.object({}).strict(),

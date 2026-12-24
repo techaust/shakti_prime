@@ -9,6 +9,7 @@ import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { personHref } from './user-roles';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {
@@ -22,6 +23,8 @@ export interface NoticeLinkFacts {
   projectId?: string | null;
   /** HP1: the screen feedback is about, when the reader may read the feedback. */
   feedback?: { screen: string } | null;
+  /** The person who left, when the reader may read them. */
+  left?: { userId: string } | null;
 }
 
 /**
@@ -87,6 +90,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return notice.feedback?.screen === undefined
         ? '/home'
         : helpScreenHref(notice.feedback.screen);
+    // The person who left, on Team members, where their sign-in is closed.
+    case 'left_can_sign_in':
+      return notice.left == null ? '/admin/users' : personHref(notice.left.userId);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

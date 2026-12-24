@@ -410,6 +410,7 @@ const ACTIONS = {
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
   'hr.employee.deactivate': 'employeeDeactivate',
+  'hr.sign_in.close_left': 'signInCloseLeft',
   'hr.shift.set': 'shiftSet',
   'hr.holiday.set': 'holidaySet',
   'hr.leave_type.set': 'leaveTypeSet',
@@ -612,6 +613,7 @@ const EVENT_NAMES = {
   'hr.leave.approved': 'leaveApproved',
   'hr.leave.changed': 'leaveChanged',
   'hr.employee.sign_in_changed': 'staffSignInChanged',
+  'hr.employee.left': 'staffLeft',
   'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
@@ -1027,6 +1029,7 @@ const FIELD_KINDS = [
   ['entityRoles', 'roles'],
   ['bosRole', 'role'],
   ['revokedSessions', 'number'],
+  ['leftTeams', 'number'],
   // Role permissions
   ['grants', 'grants'],
   ['customisedAt', 'time'],

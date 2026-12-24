@@ -116,10 +116,7 @@ async function leaveArchivedTeams(ctx: CommandContext, userId: string): Promise<
     .where(
       and(
         eq(uer.userId, userId),
-        inArray(
-          uer.teamId,
-          ctx.tx.select({ id: t.id }).from(t).where(isNotNull(t.archivedAt)),
-        ),
+        inArray(uer.teamId, ctx.tx.select({ id: t.id }).from(t).where(isNotNull(t.archivedAt))),
       ),
     )
     .returning({ id: uer.id });

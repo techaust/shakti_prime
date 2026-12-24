@@ -1,16 +1,16 @@
-import { newId } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import { loadUserGrants } from '@shakti/db/grants';
 import {
   ALL_ENTITY_IDS,
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
   testTag,
 } from '@shakti/db/testing';
-import type { RequestTx } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 import { resolvePrincipalFromGrants } from '../../src/auth/resolve-principal';
@@ -20,7 +20,9 @@ import { runCommand } from '../../src/command/run-command';
 import { inviteUser } from '../../src/commands/admin/invite-user';
 import { revokeSession } from '../../src/commands/admin/revoke-session';
 import { setUserRoles } from '../../src/commands/admin/set-user-roles';
+import { assertAnExecutiveRemains, lockExecutiveChanges } from '../../src/commands/admin/shared';
 import { reactivateUser, suspendUser } from '../../src/commands/admin/user-status';
+import type { CommandContext } from '../../src/command/context';
 
 afterAll(closeDb);
 
@@ -37,12 +39,12 @@ async function addSession(userId: string): Promise<string> {
 }
 
 /**
- * Waits until a transaction is queued on the admin changes' serialising lock, the advisory lock
+ * Waits until that many transactions are queued on the admin changes' serialising lock, the advisory lock
  * keyed `hashtext('admin.executives')` in this database. A one-number advisory key is held in
  * pg_locks as its high half (`classid`) and low half (`objid`), with `objsubid` 1; any other
  * advisory lock anywhere in the cluster is left out.
  */
-async function waitForLockWaiter(): Promise<void> {
+async function waitForLockWaiters(waiting = 1): Promise<void> {
   for (let i = 0; i < 100; i += 1) {
     const [row] = await asMigrator(
       (m) => m<{ n: number }[]>`
@@ -51,7 +53,7 @@ async function waitForLockWaiter(): Promise<void> {
            and database = (select oid from pg_database where datname = current_database())
            and ((classid::bigint << 32) | objid::bigint) = hashtext('admin.executives')::bigint`,
     );
-    if ((row?.n ?? 0) > 0) return;
+    if ((row?.n ?? 0) >= waiting) return;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error('no change queued on the lock');
@@ -213,7 +215,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
   });
 
   it('role.set refuses a scope that does not cover every entity the user holds, and self changes', async () => {
-    const exec1 = await createTestPrincipal('executive', [1]);
+    const exec1 = await createTestExecutive([1]);
     const user = await createTestUser([
       { entityId: 1, roleKey: 'tele_caller_cc' },
       { entityId: 2, roleKey: 'accounts' },
@@ -246,7 +248,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
       ),
     ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'entity_outside_scope' } });
 
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     await expect(
       asPrincipal(exec, (context) =>
         runCommand(
@@ -259,7 +261,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
   });
 
   it('role.set checks the scope after the lock, so a role given in another company meanwhile survives', async () => {
-    const exec1 = await createTestPrincipal('executive', [1]);
+    const exec1 = await createTestExecutive([1]);
     const user = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
     let pending: Promise<unknown> | undefined;
     // Another change holds the lock and gives the user a company-2 role; the narrowed Executive's
@@ -276,7 +278,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
             { userId: user.id, entityRoles: [{ entityId: 1, roleKey: 'store_manager' }] },
           ),
         ).catch((e: unknown) => e);
-        await waitForLockWaiter();
+        await waitForLockWaiters();
       }),
     );
     expect(await pending).toMatchObject({
@@ -295,7 +297,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
   });
 
   it('replaces the roles, revokes every live session and the next resolution sees the new grants', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     const user = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
     const s1 = await addSession(user.id);
     const s2 = await addSession(user.id);
@@ -344,8 +346,10 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
   });
 
   it('suspend revokes sessions and blocks resolution; reactivate restores it', async () => {
-    const exec = await createTestPrincipal('executive');
-    const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
+    const exec = await createTestExecutive();
+    const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }], {
+      password: true,
+    });
     const s1 = await addSession(user.id);
 
     await expect(
@@ -419,7 +423,7 @@ describe('admin.user.role.set, suspend, reactivate and session revoke', () => {
 
 describe('admin commands stay inside the request scope (AUDIT H2)', () => {
   it('an Executive acting for one company cannot suspend, reactivate or sign out someone who also works in another', async () => {
-    const exec1 = await createTestPrincipal('executive', [1]);
+    const exec1 = await createTestExecutive([1]);
     const both = await createTestUser([
       { entityId: 1, roleKey: 'tele_caller_cc' },
       { entityId: 2, roleKey: 'tele_caller_cc' },
@@ -453,78 +457,169 @@ describe('admin commands stay inside the request scope (AUDIT H2)', () => {
     expect(suspended.status).toBe('suspended');
   });
 
-  it('refuses a suspension or demotion that would leave no active Executive (AUDIT L7)', async () => {
-    const exec = await createTestPrincipal('executive');
-    const target = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
-    // In one transaction, suspend every other active Executive, then act on the last one. The
-    // refusal rolls the whole transaction back, so the shared database is untouched.
-    const suspendOthers = sql`update users set status = 'suspended'
-      where status = 'active' and id <> ${target.id} and id in (
-        select uer.user_id from user_entity_roles uer
-        join roles r on r.id = uer.role_id where r.key = 'executive')`;
-    const lastExecutive = { code: 'conflict', details: { reason: 'last_executive' } };
+  /** The person's roles by company, and whether their sign-in is open. */
+  async function standing(userId: string) {
+    const [row] = await asMigrator(
+      (m) => m<{ status: string; roles: string[] }[]>`
+        select u.status, array_agg(r.key || ':' || uer.entity_id order by uer.entity_id) as roles
+          from users u join user_entity_roles uer on uer.user_id = u.id
+          join roles r on r.id = uer.role_id
+         where u.id = ${userId} group by u.status`,
+    );
+    return row;
+  }
 
+  // Inside one transaction, as if it had been done while the command waited for the lock.
+  it.each([
+    [
+      'their sign-in was closed',
+      sql`update users set status = 'suspended' where id = app.user_id()`,
+    ],
+    [
+      'they lost the role in one of the companies',
+      sql`update user_entity_roles set role_id = (select id from roles where key = 'general_manager')
+           where user_id = app.user_id() and entity_id = 3`,
+    ],
+    [
+      'a company was taken from them',
+      sql`delete from user_entity_roles where user_id = app.user_id() and entity_id = 4`,
+    ],
+  ])('changes nobody for an Executive once %s', async (_label, meanwhile) => {
+    const exec = await createTestExecutive();
+    const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
+    const gone = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
+      status: 'suspended',
+      password: true,
+    });
+    const refused = { code: 'forbidden', details: { reason: 'own_access_changed' } };
     await expect(
       asPrincipal(exec, async (context) => {
-        await context.tx.execute(suspendOthers);
+        await context.tx.execute(meanwhile);
         return runCommand(suspendUser, { context, audit, outbox }, { userId: target.id });
       }),
-    ).rejects.toMatchObject(lastExecutive);
+    ).rejects.toMatchObject(refused);
     await expect(
       asPrincipal(exec, async (context) => {
-        await context.tx.execute(suspendOthers);
+        await context.tx.execute(meanwhile);
         return runCommand(
           setUserRoles,
           { context, audit, outbox },
-          { userId: target.id, entityRoles: [{ entityId: 1, roleKey: 'accounts' }] },
+          { userId: target.id, entityRoles: [{ entityId: 1, roleKey: 'executive' }] },
         );
       }),
-    ).rejects.toMatchObject(lastExecutive);
+    ).rejects.toMatchObject(refused);
+    await expect(
+      asPrincipal(exec, async (context) => {
+        await context.tx.execute(meanwhile);
+        return runCommand(reactivateUser, { context, audit, outbox }, { userId: gone.id });
+      }),
+    ).rejects.toMatchObject(refused);
+    expect(await standing(target.id)).toEqual({ status: 'active', roles: ['accounts:1'] });
+    expect(await standing(gone.id)).toEqual({ status: 'suspended', roles: ['accounts:1'] });
+  });
 
-    const [row] = await asMigrator(
-      (m) => m<{ status: string }[]>`select status from users where id = ${target.id}`,
+  it('refuses a change that leaves no Executive of as many companies as before, though one of fewer stays (AUDIT L7)', async () => {
+    const exec = await createTestExecutive();
+    const single = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
+    const suspendAllBut = (keep: SQL) =>
+      sql`update users set status = 'suspended'
+           where status = 'active' and ${keep} and id in (
+             select uer.user_id from user_entity_roles uer
+             join roles r on r.id = uer.role_id where r.key = 'executive')`;
+    const guard = (principal: Principal, change: SQL) =>
+      asPrincipal(principal, async (context) => {
+        const ctx = context as unknown as CommandContext;
+        const before = await lockExecutiveChanges(ctx);
+        // The setup suspends people of every company, which a request for one may not do (0056).
+        await context.tx.execute(
+          sql`select set_config('app.entity_ids', ${`{${ALL_ENTITY_IDS.join(',')}}`}, true)`,
+        );
+        await context.tx.execute(change);
+        await context.tx.execute(
+          sql`select set_config('app.entity_ids', ${`{${principal.entityIds.join(',')}}`}, true)`,
+        );
+        await assertAnExecutiveRemains(ctx, before);
+        throw new Error('it stands');
+      });
+    // The refusal, or the error after it, rolls the transaction back: nobody stays suspended.
+    const lastExecutive = { code: 'conflict', details: { reason: 'last_executive' } };
+    for (const principal of [exec, { ...exec, entityIds: [1] }]) {
+      await expect(guard(principal, suspendAllBut(sql`id <> ${single.id}`))).rejects.toMatchObject(
+        lastExecutive,
+      );
+      await expect(guard(principal, suspendAllBut(sql`id <> ${exec.id}`))).rejects.toThrow(
+        'it stands',
+      );
+    }
+    expect((await standing(exec.id))?.status).toBe('active');
+  });
+});
+
+/** Two transactions that truly overlap: both wait for the lock before either may go on. */
+describe('two Executives of every company acting on each other at once', () => {
+  const suspend = (by: Principal, on: Principal) =>
+    asPrincipal(by, (context) =>
+      runCommand(suspendUser, { context, audit, outbox }, { userId: on.id }),
     );
-    expect(row?.status).toBe('active');
-  });
+  const demote = (by: Principal, on: Principal) =>
+    asPrincipal(by, (context) =>
+      runCommand(
+        setUserRoles,
+        { context, audit, outbox },
+        {
+          userId: on.id,
+          entityRoles: ALL_ENTITY_IDS.map((entityId) => ({
+            entityId,
+            roleKey: entityId === 2 ? ('accounts' as const) : ('executive' as const),
+          })),
+        },
+      ),
+    );
 
-  it('counts the Executives of every company for an Executive narrowed to one company (0049)', async () => {
-    const exec1 = await createTestPrincipal('executive', [1]);
-    const target = await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
-    const elsewhere = await createTestUser([{ entityId: 2, roleKey: 'executive' }]);
-    const demote = {
-      userId: target.id,
-      entityRoles: [{ entityId: 1, roleKey: 'accounts' as const }],
-    };
-    const rollback = new Error('rollback');
-    // The setup suspends people of every company inside this request's transaction, which a
-    // request for company 1 may not do (0056): it widens the transaction to every company for
-    // that one statement, and the command then runs for company 1 as before.
-    const suspendAllBut = async (tx: RequestTx, keep: SQL) => {
-      await tx.execute(
-        sql`select set_config('app.entity_ids', ${`{${ALL_ENTITY_IDS.join(',')}}`}, true)`,
+  it.each([
+    ['suspend each other', suspend, suspend],
+    ['take a company from each other', demote, demote],
+    ['suspend and take a company', suspend, demote],
+    ['take a company and suspend', demote, suspend],
+  ])(
+    '%s: one goes through, the other is refused, and one of every company stays',
+    async (_label, first, second) => {
+      const a = await createTestExecutive();
+      const b = await createTestExecutive();
+      // A third, of one company: with them there the group never ran out of Executives.
+      await createTestExecutive([1]);
+
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const holder = asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`select pg_advisory_xact_lock(hashtext('admin.executives'))`;
+          await held;
+        }),
       );
-      await tx.execute(
-        sql`update users set status = 'suspended' where status = 'active' and ${keep}`,
+      // The one that asked first is served first.
+      const one = first(a, b);
+      await waitForLockWaiters(1);
+      const two = second(b, a);
+      await waitForLockWaiters(2);
+      release();
+      await holder;
+      const [won, lost] = await Promise.allSettled([one, two]);
+      expect(won.status).toBe('fulfilled');
+      expect(lost).toMatchObject({
+        status: 'rejected',
+        reason: { code: 'forbidden', details: { reason: 'own_access_changed' } },
+      });
+      const left = await asMigrator(
+        (m) => m<{ id: string }[]>`
+        select u.id from users u join user_entity_roles uer on uer.user_id = u.id
+          join roles r on r.id = uer.role_id and r.key = 'executive'
+         where u.id in (${a.id}, ${b.id}) and u.status = 'active'
+         group by u.id having count(*) = ${ALL_ENTITY_IDS.length}`,
       );
-      await tx.execute(sql`select set_config('app.entity_ids', '{1}', true)`);
-    };
-
-    // The only other active Executive works in company 2, which this request cannot read: the
-    // guard still counts them, so the demotion goes through (and is rolled back here).
-    await expect(
-      asPrincipal(exec1, async (context) => {
-        await suspendAllBut(context.tx, sql`id not in (${target.id}, ${elsewhere.id})`);
-        await runCommand(setUserRoles, { context, audit, outbox }, demote);
-        throw rollback;
-      }),
-    ).rejects.toBe(rollback);
-
-    // With no other active Executive anywhere, the same demotion is refused.
-    await expect(
-      asPrincipal(exec1, async (context) => {
-        await suspendAllBut(context.tx, sql`id <> ${target.id}`);
-        return runCommand(setUserRoles, { context, audit, outbox }, demote);
-      }),
-    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'last_executive' } });
-  });
+      expect(left.map((r) => r.id)).toEqual([a.id]);
+    },
+  );
 });
