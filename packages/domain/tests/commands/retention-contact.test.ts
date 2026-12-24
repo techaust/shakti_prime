@@ -1,6 +1,7 @@
 import {
   CONCIERGE_ACTION_TYPES,
   newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
   type DocumentDto,
   type InboundCallRecordDto,
   type InboundWhatsAppRecorded,
@@ -12,6 +13,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  principalFor,
   RETENTION_CONTACT,
   testPhone,
   testTag,
@@ -70,30 +72,38 @@ vi.setConfig({ testTimeout: 60_000 });
 const PROMO = '+911400000911';
 const MISSED = '+918047119911';
 const IVR = '+918047119912';
+/** Another company of the group, and its lines. */
+const SISTER = 2;
+const SISTER_MISSED = '+918047119913';
+const SISTER_IVR = '+918047119914';
 const SHA = 'b'.repeat(64);
 
 let exec: Principal;
 let caller: Principal;
 let phoneNumberId: string;
+let sisterPhoneNumberId: string;
 
 /** The company's active number for a channel, given one when it has none. */
-async function channelOf(channel: string, number: string): Promise<void> {
+async function channelOf(channel: string, number: string, entityId = 1): Promise<void> {
   await asMigrator(
     (m) => m`insert into entity_channels (id, entity_id, channel, number_e164, created_by)
-      select ${newId()}, 1, ${channel}, ${number}, ${exec.id}
+      select ${newId()}, ${entityId}, ${channel}, ${number}, ${exec.id}
        where not exists (select 1 from entity_channels
-                          where entity_id = 1 and channel = ${channel} and is_active)`,
+                          where entity_id = ${entityId} and channel = ${channel} and is_active)`,
   );
 }
 
 beforeAll(async () => {
   exec = await erasureExecutive();
   ({ phoneNumberId } = await whatsappChannel(1));
+  ({ phoneNumberId: sisterPhoneNumberId } = await whatsappChannel(SISTER));
   const user = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
   caller = await createTestPrincipal('tele_caller_cc', [1], { id: user.id });
   await channelOf('call_promo_140', PROMO);
   await channelOf('missed_call', MISSED);
   await channelOf('ivr', IVR);
+  await channelOf('missed_call', SISTER_MISSED, SISTER);
+  await channelOf('ivr', SISTER_IVR, SISTER);
   await run(caller, setDialPhone, { entityId: 1, phone: `+91${testPhone()}` });
 });
 
@@ -140,10 +150,16 @@ async function filed(c: Customer): Promise<DocumentDto> {
   );
 }
 
-/** A message from the customer, as the platform records it. */
-const wrote = (c: Customer) =>
-  run<InboundWhatsAppRecorded>(workers, recordInboundWhatsApp, {
-    phoneNumberId,
+/** The platform's workers, in one company. */
+const workersOf = (entityId: number): Principal =>
+  entityId === 1
+    ? workers
+    : principalFor('system:workers', [entityId], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+
+/** A message from the customer to a company's number, as the platform records it. */
+const wrote = (c: Customer, entityId = 1) =>
+  run<InboundWhatsAppRecorded>(workersOf(entityId), recordInboundWhatsApp, {
+    phoneNumberId: entityId === 1 ? phoneNumberId : sisterPhoneNumberId,
     waId: c.phone.slice(1),
     providerMessageId: `wamid.contact.${newId()}`,
     kind: 'text',
@@ -306,16 +322,9 @@ const SOURCES: Record<string, Source> = {
       );
     },
   },
-  'a call with their number and no lead': {
+  'a call to the company’s menu, which finds no lead': {
     table: 'provider_calls',
-    make: async (c) => {
-      const { providerCallId } = await rang(c, 'ivr');
-      // The company's line alone writes no number; a call that has one is found by it.
-      await written(
-        (tx) => tx`update provider_calls set contact_phone_id = p.id from contact_phones p
-                    where provider_calls.id = ${providerCallId} and p.contact_id = ${c.person}`,
-      );
-    },
+    make: (c) => rang(c, 'ivr'),
   },
   'a consumer number and a bill typed in': {
     table: 'lead_qualifications',
@@ -530,10 +539,10 @@ const SOURCES: Record<string, Source> = {
 
 let dialled = 0;
 
-/** A call of the customer's to one of the company's lines, as the platform records it. */
-const rang = (c: Customer, series: 'missed_call' | 'ivr') =>
-  run<InboundCallRecordDto>(workers, recordInboundCall, {
-    entityId: 1,
+/** A call of the customer's to one of a company's lines, as the platform records it. */
+const rang = (c: Customer, series: 'missed_call' | 'ivr', entityId = 1) =>
+  run<InboundCallRecordDto>(workersOf(entityId), recordInboundCall, {
+    entityId,
     series,
     callSid: `contact${newId().replaceAll('-', '')}`,
     from: c.phone,
@@ -625,5 +634,155 @@ describe('whatever they did, or somebody of ours about them, counts as contact',
       expect(await clean(lead)).toEqual(leads);
       expect((await accounts(...ids)).every((a) => a.anonymised)).toBe(true);
     }
+  });
+});
+
+/**
+ * A number belongs to a person, and several people can have it: a family, two records of one
+ * person, a customer of a sister company. Who rang or wrote is then not known, so each of them did.
+ */
+describe('a call or a message on a number counts for everyone who has it', () => {
+  /** Another customer with the same number, unless told otherwise in the first one's company. */
+  const alsoHas = async (c: Customer, entityId = 1) => customer({ phone: c.phone, entityId });
+
+  interface Case {
+    /** The company rung or written to. */
+    to: number;
+    /** Who else has the number; the customers of company 1 among them are looked at too. */
+    others: (c: Customer) => Promise<Customer[]>;
+    /** Whose number a call to the menu names: the first customer's, another's or nobody's. */
+    named: 'theirs' | 'another’s' | null;
+  }
+  const CASES: Record<string, Case> = {
+    'two customers of the company, their duplicate card dismissed long ago': {
+      to: 1,
+      others: async (c) => {
+        const other = await alsoHas(c);
+        await dismissed('customer', c.account, other.account);
+        return [other];
+      },
+      named: null,
+    },
+    'two people of the one customer': {
+      to: 1,
+      others: async (c) => {
+        const [person] = [newId()];
+        await asMigrator(async (m) => {
+          await m`insert into contacts (id, name, created_by) values (${person}, 'Second person', ${exec.id})`;
+          await m`insert into account_contacts (account_id, contact_id, role, created_by)
+                    values (${c.account}, ${person}, 'other', ${exec.id})`;
+          await m`insert into contact_phones (id, contact_id, e164, created_by)
+                    values (${newId()}, ${person}, ${c.phone}, ${exec.id})`;
+        });
+        return [];
+      },
+      named: null,
+    },
+    'a person of theirs who was put away': {
+      to: 1,
+      others: async (c) => {
+        await asMigrator((m) => m`update contacts set archived_at = now() where id = ${c.person}`);
+        return [];
+      },
+      named: 'theirs',
+    },
+    'a customer of a sister company, which was rung or written to': {
+      to: SISTER,
+      others: async (c) => [await alsoHas(c, SISTER)],
+      named: 'another’s',
+    },
+    'nobody at the sister company rung or written to': {
+      to: SISTER,
+      others: () => Promise.resolve([]),
+      named: null,
+    },
+  };
+  const CONTACTS: Record<string, (c: Customer, entityId: number) => Promise<unknown>> = {
+    'a call to the menu': (c, entityId) => rang(c, 'ivr', entityId),
+    'a missed call': (c, entityId) => rang(c, 'missed_call', entityId),
+    'a message': wrote,
+  };
+
+  it.each(
+    Object.keys(CASES).flatMap((who) => Object.keys(CONTACTS).map((what) => [who, what] as const)),
+  )('%s: %s', async (who, what) => {
+    const setting = CASES[who];
+    if (!setting) throw new Error(who);
+    const c = await customer();
+    const group = [c, ...(await setting.others(c))];
+    // The same digits without the country's: another number, whose owner did nothing.
+    const stranger = await customer({ phone: `+${c.phone.slice(3)}` });
+    const ids = [...group, stranger].map((x) => x.account);
+    await age(...ids);
+    for (const id of ids) expect(await sourceOf([id], await leadsOf([id]))).toBeNull();
+
+    await CONTACTS[what]?.(c, setting.to);
+    for (const { account } of group) {
+      expect(await sourceOf([account], await leadsOf([account]))).not.toBeNull();
+    }
+    expect(await sourceOf([stranger.account], [stranger.lead])).toBeNull();
+    const leads = await leadsOf(ids);
+    expect(await clean(...leads)).toEqual([stranger.lead]);
+    expect((await accounts(...ids)).map((a) => a.anonymised)).toEqual([
+      ...group.map(() => false),
+      true,
+    ]);
+
+    // Once the call or the message is as old as the rest, they go.
+    await age(...ids);
+    await clean(...leads);
+    const ours = await asMigrator(
+      (m) => m<{ id: string }[]>`select account_id::text as id from account_entities
+                                  where entity_id = 1 and account_id = any (${ids}::uuid[])`,
+    );
+    expect(ours.length).toBeGreaterThan(1);
+    expect((await accounts(...ours.map((a) => a.id))).every((a) => a.anonymised)).toBe(true);
+  });
+
+  it.each(Object.entries(CASES))(
+    'a call to the menu names the one person of the company with the number: %s',
+    async (_who, setting) => {
+      const c = await customer();
+      const group = [c, ...(await setting.others(c))];
+      const rowsNow = () =>
+        asMigrator(
+          (m) => m<Record<string, unknown>[]>`
+            select to_jsonb(p) - array['updated_at', 'updated_by'] as row from contact_phones p
+             where p.e164 = ${c.phone} order by p.id`,
+        );
+      const before = await rowsNow();
+      const call = await rang(c, 'ivr', setting.to);
+      const [row] = await asMigrator(
+        (m) => m<{ account_id: string | null; opportunity_id: string | null }[]>`
+          select pc.opportunity_id, (select ac.account_id::text from contact_phones p
+                    join account_contacts ac on ac.contact_id = p.contact_id
+                   where p.id = pc.contact_phone_id) as account_id
+            from provider_calls pc where pc.id = ${call.providerCallId}`,
+      );
+      expect(row).toEqual({
+        opportunity_id: null,
+        account_id:
+          setting.named === null ? null : group.at(setting.named === 'theirs' ? 0 : 1)?.account,
+      });
+      // The others' numbers keep all they said: only the day of the row is new.
+      expect(await rowsNow()).toEqual(before);
+    },
+  );
+
+  it('the call’s own id leaves with the customer whose number it names', async () => {
+    const [c, other] = [await customer(), await customer()];
+    const [theirs, others] = [await rang(c, 'ivr'), await rang(other, 'ivr')];
+    await age(c.account);
+    expect(await clean(c.lead)).toEqual([c.lead]);
+    const calls = await asMigrator(
+      (m) => m<{ sid: boolean; phone: boolean }[]>`
+        select provider_call_sid is not null as sid, contact_phone_id is not null as phone
+          from provider_calls where id = any (${[theirs.providerCallId, others.providerCallId]}::uuid[])
+         order by array_position(${[theirs.providerCallId, others.providerCallId]}::uuid[], id)`,
+    );
+    expect(calls).toEqual([
+      { sid: false, phone: false },
+      { sid: true, phone: true },
+    ]);
   });
 });

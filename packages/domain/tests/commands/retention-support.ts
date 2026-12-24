@@ -17,7 +17,7 @@ export const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_
 type Owner = Parameters<Parameters<typeof asMigrator>[0]>[0];
 export type Tx = Parameters<Parameters<Owner['begin']>[1]>[0];
 
-/** The customers' ids, and those of their people, leads, chats, numbers and sites. */
+/** The customers' ids, and those of their people, leads, chats (whoever's, on their numbers), numbers and sites. */
 interface Ids {
   customers: string[];
   people: string[];
@@ -137,7 +137,11 @@ export async function ageBut(source: string | undefined, ...accountIds: string[]
                array(select o.id::text from opportunities o
                       where o.account_id = any (${accountIds}::uuid[])) as leads,
                array(select t.id::text from whatsapp_threads t
-                      where t.account_id = any (${accountIds}::uuid[])) as chats,
+                      where t.account_id = any (${accountIds}::uuid[])
+                         or '+' || t.wa_id in (
+                              select p.e164 from contact_phones p
+                                join account_contacts ac on ac.contact_id = p.contact_id
+                               where ac.account_id = any (${accountIds}::uuid[]))) as chats,
                array(select p.id::text from contact_phones p
                        join account_contacts ac on ac.contact_id = p.contact_id
                       where ac.account_id = any (${accountIds}::uuid[])) as phones,
