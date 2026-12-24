@@ -166,6 +166,18 @@ The 9 skipped are those files' own rules, cases that run in one project only: `a
 
 **Not run:** `pnpm test:security` (no schema, command, query or suite touched); the pictures against their baselines, which need the Playwright image; `check-doc-links.py` names one line, in `fu-label-files.md`, which is `main`'s.
 
+### 24-12-2026, the lead: the review, and the fix round
+
+A press held for somebody must never do what they no longer want, nor save what they did not type. **H1, H2, M1, M2 and M3 now,** by the reviewer's fixes, each with the reviewer's own scenario as its test in a real browser, the scripts arriving in parts:
+
+- **H1.** The boxes are read in the capture phase, before React can stop the event, and compared once more when the press is made; when they differ, the press is not made and the sentence says to look at the form and press again.
+- **H2.** Leaving in any way ends it: a link, Cancel, Back, another address, Escape. The sentence names the way out ("Press Escape to stop"; on a phone a button *Do not send* in it).
+- **M3.** Each of the 21 forms put in is a case of the test, named or held.
+- **L1, L2, L5, L6 and L7** in the same round. **L4:** the sentence stands where it covers no box, and the second one goes at the next typing. **L3** goes with `feat/vs-leads`; write it at the end of that run file.
+- "On `main` too": a dialog of Knowledge, the playbook and Lenders gives the focus back to the button that opened it: here, three lines. The password changed twice early: the second is answered as done and nobody is sent away with an error.
+
+`report: fu-early-press fixes`; seat 20 looks again.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 993), Opus 5.6 at high
