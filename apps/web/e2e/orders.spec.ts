@@ -5,12 +5,22 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { solidPng } from './support/png';
+import {
+  addItem,
+  expectTotal,
+  itemSearch,
+  numberOnPage,
+  pickMore,
+  quotationReady,
+  recordSent,
+} from './support/sales';
 import {
   QUOTE_JOURNEY_COMPANY,
   SNAPSHOT_COMPANY,
@@ -48,46 +58,33 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
       `/quotes/new?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&lead=${lead.leadId}`,
     );
     await expect(
-      page.getByRole('heading', { name: `Quote for ${lead.name}`, level: 1 }),
+      page.getByRole('heading', { name: `New quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
-    await page
-      .getByLabel('Item or kit')
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('2');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '2' });
     await page.getByRole('button', { name: 'Make the quote' }).click();
-    const quoteTitle = page.getByRole('heading', {
-      level: 1,
-      name: /^SMP\/Q\/\d{4}-\d{2}\/\d{4,}$/,
-    });
-    await expect(quoteTitle).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByText('The quote document is ready.')).toBeVisible({ timeout: 60_000 });
-    // Handed over and recorded, in the send dialog (docs/03-roadmap-appendix/phase2.md §7.1).
-    await page.getByRole('button', { name: 'Send the quote' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Record as sent' }).click();
-    await expect(page.getByText('Quote marked as sent.')).toBeVisible();
-    const acceptedNo = (await quoteTitle.textContent()) ?? '';
+    const acceptedNo = await numberOnPage(page, 'quote');
+    await quotationReady(page);
+    // Handed over and recorded, in the send question (docs/03-roadmap-appendix/phase2.md §7.1).
+    await recordSent(page);
     const acceptedUrl = page.url();
 
     // A second quote of the lead, still a draft, is withdrawn when the first is accepted (DOM-4).
     await page.goto(
       `/quotes/new?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&lead=${lead.leadId}`,
     );
-    await page
-      .getByLabel('Item or kit')
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('3');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '3' });
     await page.getByRole('button', { name: 'Make the quote' }).click();
-    await expect(quoteTitle).not.toHaveText(acceptedNo, { timeout: 60_000 });
+    expect(await numberOnPage(page, 'quote')).not.toBe(acceptedNo);
     const otherUrl = page.url();
     await page.goto(acceptedUrl);
-    await expect(quoteTitle).toHaveText(acceptedNo);
+    expect(await numberOnPage(page, 'quote')).toBe(acceptedNo);
 
     // The customer's signed copy accepts the quote and makes its order (SAL-05).
     await page.getByRole('button', { name: 'Record acceptance' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Record acceptance' })).toBeVisible();
+    await expect(
+      dialog.getByRole('heading', { name: `Record the acceptance of ${acceptedNo}` }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.locator('input[type="file"]').setInputFiles({
       name: 'Signed quote.png',
@@ -96,18 +93,17 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     });
     // The checks run in the app itself on this machine (no queue), then the uploader says so.
     await expect(dialog.getByText('The signed copy is ready.')).toBeVisible({ timeout: 45_000 });
+    await expect(dialog.getByText('Signed quote.png')).toBeVisible();
     await dialog.getByRole('button', { name: 'Record acceptance' }).click();
     await expect(page.getByText(/^Quote accepted\. Order SMP\/SO\//)).toBeVisible();
     await expect(page.getByText('Accepted', { exact: true })).toBeVisible();
 
-    await page.getByRole('link', { name: /^SMP\/SO\/\d{4}-\d{2}\/\d{4,}$/ }).click();
-    const orderTitle = page.getByRole('heading', {
-      level: 1,
-      name: /^SMP\/SO\/\d{4}-\d{2}\/\d{4,}$/,
-    });
-    await expect(orderTitle).toBeVisible({ timeout: 30_000 });
-    const orderNo = (await orderTitle.textContent()) ?? '';
+    await page.getByRole('link', { name: 'Open the order' }).click();
+    await expect(page).toHaveURL(/\/orders\//, { timeout: 30_000 });
+    const orderNo = await numberOnPage(page, 'order');
     await expect(page.getByText('Not confirmed yet', { exact: true })).toBeVisible();
+    // It leads back to the quote it was made from.
+    await expect(page.getByRole('link', { name: acceptedNo })).toBeVisible();
     await expectNoAxeViolations(page);
 
     // Confirming checks the credit (a household customer passes) and wins the lead.
@@ -116,17 +112,16 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
 
-    await page.getByRole('link', { name: lead.name }).click();
-    await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible({
-      timeout: 30_000,
-    });
+    await section(page, 'Customer').getByRole('link', { name: lead.name }).click();
+    await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
     await expect(section(page, 'Leads').getByText('Won', { exact: true })).toBeVisible();
     await expect(section(page, 'Orders').getByRole('link', { name: orderNo })).toBeVisible();
 
     // The other quote says it was withdrawn when the customer accepted the first.
     await page.goto(otherUrl);
     await expect(page.getByText('Withdrawn', { exact: true })).toBeVisible();
-    await expect(page.getByText('Withdrawn when the customer accepted')).toBeVisible();
+    await expect(page.getByText(`The customer accepted quote ${acceptedNo}.`)).toBeVisible();
     await expect(page.getByRole('link', { name: acceptedNo })).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -144,26 +139,29 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
     await section(page, 'Orders').getByRole('link', { name: 'New dealer order' }).click();
     await expect(
-      page.getByRole('heading', { name: `Order for ${dealer.name}`, level: 1 }),
+      page.getByRole('heading', { name: `New order for ${dealer.name}`, level: 1 }),
     ).toBeVisible();
-    await page
-      .getByLabel('Item', { exact: true })
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('1');
-    await page.getByRole('button', { name: 'Work out the order' }).click();
+    // The dealer's credit stands beside the total from the start; a kit is said not to go on it.
+    await expect(page.getByText('Owes today')).toBeVisible();
+    await expect(page.getByText(/Kits cannot be on a dealer's order yet/)).toBeVisible();
+    await expect(itemSearch(page)).toHaveAccessibleName('Add an item by name or code');
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '1' });
     // One module at ₹12,000 with 12% GST in the company's own state.
-    const preview = section(page, 'The order as it will be made');
-    await expect(preview.getByText('₹13,440.00').filter({ visible: true }).first()).toBeVisible();
+    await expectTotal(page, '₹13,440.00');
+    // Before anything is made it says that the order will be held, and by how much it is over.
+    await expect(
+      page.getByText('This order will be held. An Executive must release it.'),
+    ).toBeVisible();
+    await expect(page.getByText(/^It goes ₹[\d,]+\.00 over the credit limit\./)).toBeVisible();
+    await expect(page.getByText('Over the limit', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Make the order' }).click();
-
-    const title = page.getByRole('heading', { level: 1, name: /^SMP\/SO\/\d{4}-\d{2}\/\d{4,}$/ });
-    await expect(title).toBeVisible({ timeout: 30_000 });
+    const orderNo = await numberOnPage(page, 'order');
 
     // The credit check holds it and names the limit (SAL-07).
     await page.getByRole('button', { name: 'Confirm the order' }).click();
-    await expect(page.getByText('This order is held for credit.')).toBeVisible();
-    await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
+    await expect(page.getByText('This order waits for a credit decision')).toBeVisible();
+    await expect(page.getByText(/Their credit limit is ₹1,000\.00\./)).toBeVisible();
     await expect(page.getByText('Held for credit', { exact: true })).toBeVisible();
     // Confirming again would only hold it again, so it is not offered until the hold is released.
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);
@@ -171,27 +169,76 @@ test.describe('as an Executive, a dealer order over its limit', () => {
 
     // The list of held orders holds it, and no order that is not held.
     const orderUrl = page.url();
-    const orderNo = (await title.textContent()) ?? '';
     await page.goto('/orders?show=held');
     await expect(page.getByLabel('Show', { exact: true })).toHaveValue('held');
     const held = dataGrid(page, 'Orders');
-    await expect(held.getByRole('link', { name: orderNo })).toBeVisible();
-    await expect(held.getByText('Confirmed', { exact: true })).toHaveCount(0);
+    await expect(rowOf(held, orderNo).getByText('An Executive decides')).toBeVisible();
+    await expect(held.getByText('To be confirmed', { exact: true })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await page.goto(orderUrl);
 
     // Only the Executive releases it, with a reason; the next confirmation then passes once.
     await page.getByRole('button', { name: 'Release the hold' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Release the credit hold' })).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: `Release order ${orderNo}?` })).toBeVisible();
+    await expect(
+      dialog.getByText(new RegExp(`With this order ${dealer.name} would owe`)),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByLabel('Why it is released').fill('Paid by cheque at the counter today');
     await dialog.getByRole('button', { name: 'Release the hold' }).click();
     await expect(page.getByText('Credit hold released. Confirm the order now.')).toBeVisible();
-    await expect(page.getByText(/Paid by cheque at the counter today/)).toBeVisible();
+    await expect(
+      page.getByText(/released by .+: Paid by cheque at the counter today/),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('Order confirmed.')).toBeVisible();
     await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
+
+    // What happened is told from the order's own rows, and only the open view stands in the address.
+    await page.getByRole('link', { name: 'History', exact: true }).click();
+    await expect(page).toHaveURL(/\?view=history$/);
+    const happened = section(page, 'What happened');
+    await expect(happened.getByText(/^Order confirmed by /)).toBeVisible();
+    await expect(
+      happened.getByText(/^Credit hold released by .+: Paid by cheque at the counter today$/),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // A link to the order's loan, as older pages write it, opens the view that holds the loan.
+    await page.goto(`${orderUrl}#order-loan`);
+    await expect(page).toHaveURL(/\?view=payments#order-loan$/);
+    await expect(page.getByRole('heading', { name: 'Loan', exact: true })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // Cancelling stands under More and asks; keeping the order changes nothing.
+    await page.goto(orderUrl);
+    await pickMore(page, 'Cancel this order');
+    await expect(dialog.getByRole('heading', { name: `Cancel order ${orderNo}?` })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Keep the order' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
+  });
+
+  test('is started from Orders by choosing the dealer', async ({ page }) => {
+    const dealer = seededUsers().orders.heldDealers[projectName()];
+    await page.goto('/orders');
+    await page.getByRole('link', { name: 'New dealer order' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Which dealer is the order for?', level: 1 }),
+    ).toBeVisible();
+    await page.getByRole('searchbox', { name: 'Dealer or village' }).fill(dealer.name);
+    const order = page.getByRole('link', { name: `Make order for ${dealer.name}` });
+    await expect(order.first()).toBeVisible();
+    await expectNoAxeViolations(page);
+    await order.first().click();
+    await expect(
+      page.getByRole('heading', { name: `New order for ${dealer.name}`, level: 1 }),
+    ).toBeVisible();
+    // Cancel goes back to Orders, and asks only once something is on the form.
+    await page.getByRole('link', { name: 'Orders', exact: true }).last().click();
+    await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
   });
 });
 
@@ -281,15 +328,15 @@ test.describe('the orders of the snapshot company', () => {
     await expect(page.getByRole('heading', { name: 'Orders', level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
     const grid = dataGrid(page, 'Orders');
-    await expect(grid.getByRole('link', { name: orders.snapshotOrderNo })).toBeVisible();
+    await expect(grid.getByText(orders.snapshotOrderNo)).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'orders-list');
 
-    await grid.getByRole('link', { name: orders.snapshotOrderNo }).click();
-    await expect(page.getByRole('heading', { name: orders.snapshotOrderNo, level: 1 })).toBeVisible(
-      { timeout: 30_000 },
-    );
-    await expect(page.getByRole('link', { name: SNAPSHOT_DEALER })).toBeVisible();
+    await rowOf(grid, orders.snapshotOrderNo).getByRole('link', { name: SNAPSHOT_DEALER }).click();
+    await expect(page.getByRole('heading', { name: SNAPSHOT_DEALER, level: 1 })).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(await numberOnPage(page, 'order')).toBe(orders.snapshotOrderNo);
     await expectNoAxeViolations(page);
     await snap(page, 'order-page');
 
@@ -297,10 +344,16 @@ test.describe('the orders of the snapshot company', () => {
       `/orders/new?company=${String(SNAPSHOT_COMPANY.entityId)}&dealer=${orders.snapshotDealerId}`,
     );
     await expect(
-      page.getByRole('heading', { name: `Order for ${SNAPSHOT_DEALER}`, level: 1 }),
+      page.getByRole('heading', { name: `New order for ${SNAPSHOT_DEALER}`, level: 1 }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'order-builder');
+    // Many modules take the snapshot dealer over the limit the seed gives them.
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '50' });
+    await expect(
+      page.getByText('This order will be held. An Executive must release it.'),
+    ).toBeVisible();
+    await snap(page, 'order-builder-held');
 
     await page.goto(`/dealer-credit?company=${String(SNAPSHOT_COMPANY.entityId)}`);
     await expect(page.getByRole('heading', { name: 'Dealer credit', level: 1 })).toBeVisible();
