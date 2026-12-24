@@ -14,7 +14,8 @@ import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { quoteSendOptions, sendQuote } from '../../actions/quotes';
-import { formatDate, formatRupees } from '../../screens/format';
+import { formatRupees } from '../../screens/format';
+import { dayValues } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
@@ -102,9 +103,9 @@ export function SendDialog({
               {t('title', { number: quote.quoteNo, name: quote.customerName })}
             </DialogTitle>
             <DialogDescription>
-              {t('intro', {
+              {t.rich('intro', {
                 total: formatRupees(quote.totals.grandTotal),
-                day: formatDate(quote.validUntil),
+                ...dayValues(quote.validUntil),
               })}
             </DialogDescription>
           </DialogHeader>

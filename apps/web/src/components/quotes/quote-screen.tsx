@@ -17,13 +17,14 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { getQuote, requoteQuote, withdrawQuote } from '../../actions/quotes';
 import { customerHref } from '../../screens/customers';
-import { formatDate, formatRupees } from '../../screens/format';
+import { formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { quoteBand, quoteEvents } from '../../screens/quote-record';
 import { QUOTE_STATE_TONE, quoteHref } from '../../screens/quotes';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { useOpenFile } from '../files/use-open-file';
 import { LinesWithTotals } from '../sales-builder/lines';
+import { Day, dayValues, numberAndDay } from '../sales-lists/day';
 import { Happened } from '../sales-lists/happened';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
@@ -166,9 +167,8 @@ export function QuoteScreen({
       badge={
         <StatusBadge tone={QUOTE_STATE_TONE[quote.state]}>{t(`state.${quote.state}`)}</StatusBadge>
       }
-      description={t(quote.createdByName === null ? 'page.aboutNobody' : 'page.about', {
-        number: quote.quoteNo,
-        day: formatDate(quote.createdAt),
+      description={t.rich(quote.createdByName === null ? 'page.aboutNobody' : 'page.about', {
+        ...numberAndDay(quote.quoteNo, quote.createdAt),
         company,
         name: quote.createdByName ?? '',
       })}
@@ -224,7 +224,7 @@ export function QuoteScreen({
                 {
                   id: 'validUntil',
                   label: t('page.validUntil'),
-                  value: formatDate(quote.validUntil),
+                  value: <Day at={quote.validUntil} />,
                   numeric: true,
                 },
                 ...(quote.tierName === null
@@ -320,7 +320,7 @@ function Standing({
 }) {
   const t = useTranslations('quotes.page.band');
   const how = useTranslations('quotes.page.acceptedHow');
-  const day = formatDate(quote.validUntil);
+  const until = dayValues(quote.validUntil);
   switch (quoteBand(quote, late)) {
     case 'preparing':
       return (
@@ -331,13 +331,13 @@ function Standing({
     case 'late':
       return <WaitBand tone="failed" title={t('late')} detail={t('lateDetail')} />;
     case 'send':
-      return <WaitBand tone="you" title={t('toSend')} detail={t('until', { day })} />;
+      return <WaitBand tone="you" title={t('toSend')} detail={t.rich('until', until)} />;
     case 'notSent':
       return (
         <WaitBand
           tone="others"
           title={t('notSent')}
-          detail={t('until', { day })}
+          detail={t.rich('until', until)}
           who={t('whoSends')}
         />
       );
@@ -348,7 +348,7 @@ function Standing({
           title={t('answer')}
           detail={
             <>
-              {t('until', { day })}
+              {t.rich('until', until)}
               {mayAccept ? ` ${t('signed')}` : null}
             </>
           }
@@ -359,7 +359,7 @@ function Standing({
       return (
         <WaitBand
           tone={quote.canRequote ? 'you' : 'others'}
-          title={t('ranOut', { day })}
+          title={t.rich('ranOut', until)}
           detail={t('ranOutDetail')}
           {...(quote.canRequote ? {} : { who: t('whoRequotes') })}
         />

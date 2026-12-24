@@ -19,12 +19,12 @@ import { editSuggestion } from '../../actions/agents';
 import { createQuote, previewQuote, searchQuoteItems } from '../../actions/quotes';
 import { SUBSIDY_SCHEMES } from '../../screens/contract-values';
 import { customerHref } from '../../screens/customers';
-import { formatDate } from '../../screens/format';
 import { quoteBuilderHref, quoteHref } from '../../screens/quotes';
 import { PaperGaps } from '../files/paper-gaps';
 import { lineOf, type DraftLine } from '../sales-builder/draft-lines';
 import { ListMissing } from '../sales-builder/list-missing';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
+import { Day } from '../sales-lists/day';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { SizingSummary } from './sizing-summary';
@@ -188,7 +188,7 @@ export function QuoteBuilder({
         {
           id: 'validUntil',
           label: t('validUntil'),
-          value: formatDate(answer.validUntil),
+          value: <Day at={answer.validUntil} />,
           numeric: true,
         },
       ]}

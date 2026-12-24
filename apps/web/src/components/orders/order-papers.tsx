@@ -4,8 +4,8 @@ import type { OrderPaperDto } from '@shakti/contracts';
 import { Button, EmptyState, StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import { formatDate } from '../../screens/format';
 import { useOpenFile } from '../files/use-open-file';
+import { Day } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 
 /** The papers an order has, each opened in a tab of its own; none is made here. */
@@ -37,7 +37,7 @@ export function OrderPapers({ papers }: { papers: readonly OrderPaperDto[] }) {
             id: 'day',
             header: t('columns.day'),
             numeric: true,
-            cell: (paper) => formatDate(paper.at),
+            cell: (paper) => <Day at={paper.at} />,
           },
         ]}
         rows={papers}

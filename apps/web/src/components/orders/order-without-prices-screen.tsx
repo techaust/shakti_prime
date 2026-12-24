@@ -7,9 +7,9 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { formatDate } from '../../screens/format';
 import { orderViewHref, stillSending } from '../../screens/order-record';
 import { ORDER_STATE_TONE } from '../../screens/orders';
+import { numberAndDay } from '../sales-lists/day';
 import { Page } from '../shell/page';
 
 /**
@@ -48,9 +48,8 @@ export function OrderWithoutPricesScreen({
           </StatusBadge>
         )
       }
-      description={t('page.aboutNobody', {
-        number: order.soNo,
-        day: formatDate(order.createdAt),
+      description={t.rich('page.aboutNobody', {
+        ...numberAndDay(order.soNo, order.createdAt),
         company,
       })}
       primary={

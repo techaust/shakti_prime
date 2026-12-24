@@ -10,10 +10,10 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { cancelOrder, confirmOrder, releaseOrderCredit } from '../../actions/orders';
 import type { ActionResult } from '../../actions/result';
-import { formatDate } from '../../screens/format';
 import { orderBand, orderViewHref } from '../../screens/order-record';
 import { ORDER_STATE_TONE } from '../../screens/orders';
 import { quoteHref } from '../../screens/quotes';
+import { numberAndDay } from '../sales-lists/day';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
@@ -105,9 +105,8 @@ export function OrderScreen({
       }
       description={
         <>
-          {t(order.createdByName === null ? 'page.aboutNobody' : 'page.about', {
-            number: order.soNo,
-            day: formatDate(order.createdAt),
+          {t.rich(order.createdByName === null ? 'page.aboutNobody' : 'page.about', {
+            ...numberAndDay(order.soNo, order.createdAt),
             company,
             name: order.createdByName ?? '',
           })}

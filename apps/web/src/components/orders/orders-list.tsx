@@ -15,6 +15,7 @@ import { listOrderView, listOrderViewWithoutPrices } from '../../actions/orders'
 import { formatDate, formatRupees } from '../../screens/format';
 import { orderBadge, waitedFor } from '../../screens/order-list';
 import { orderHref } from '../../screens/orders';
+import { Day } from '../sales-lists/day';
 import { PagedRows } from '../sales-lists/paged-rows';
 
 /** A row as the list was read: in full, or as whoever sends the goods reads it. */
@@ -86,11 +87,7 @@ export function OrdersList({
       cell: (r) => {
         const waited = waiting ? waitedFor(r, now) : undefined;
         if (waited === undefined) {
-          return (
-            <time dateTime={r.createdAt} className="tabular-nums">
-              {formatDate(r.createdAt)}
-            </time>
-          );
+          return <Day at={r.createdAt} />;
         }
         const day = formatDate(waited.since);
         return (

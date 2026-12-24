@@ -7597,13 +7597,13 @@
         "preparingDetail": "This takes a few seconds. You can send it then.",
         "late": "The quotation has not been made",
         "lateDetail": "If it is still missing in a few minutes, ask an Executive to send it again: in Settings, under “Is everything working?”. Then open this quote again.",
-        "until": "It runs out on {day}.",
+        "until": "It runs out on <time>{day}</time>.",
         "notSent": "This quote is not sent yet",
         "whoSends": "The salesperson sends it",
         "answer": "This quote waits for the customer's answer",
         "signed": "When they have signed it, record the acceptance with the signed copy.",
         "whoRecords": "The salesperson records the answer",
-        "ranOut": "This quote ran out on {day}",
+        "ranOut": "This quote ran out on <time>{day}</time>",
         "ranOutDetail": "Quote again to give today's prices.",
         "whoRequotes": "The salesperson quotes again",
         "accepted": "The customer accepted this quote",
@@ -7630,8 +7630,8 @@
       },
       "requoteTitle": "Quote again in place of {number}?",
       "sentWhatsApp": "Quote sent. It goes to the customer on WhatsApp in a moment.",
-      "about": "Quote {number} of {day}, {company}, by {name}.",
-      "aboutNobody": "Quote {number} of {day}, {company}."
+      "about": "Quote <no>{number}</no> of <time>{day}</time>, {company}, by {name}.",
+      "aboutNobody": "Quote <no>{number}</no> of <time>{day}</time>, {company}."
     },
     "tier": {
       "dialogTitle": "Price tier",
@@ -7644,7 +7644,7 @@
     },
     "send": {
       "title": "Send quote {number} to {name}?",
-      "intro": "{total} with GST, valid until {day}.",
+      "intro": "{total} with GST, valid until <time>{day}</time>.",
       "how": "How it goes",
       "whatsapp": "On WhatsApp, from the company's number",
       "whatsappHelper": "The customer gets the quote document with an Accept button. A large quote also asks them for a one-time code.",
@@ -7723,9 +7723,9 @@
         "runsOutToday": "Runs out today",
         "runsOutTomorrow": "Runs out tomorrow",
         "quoteAgain": "Quote again at today's prices",
-        "sentNoAnswer": "Sent on {day}, no answer yet",
+        "sentNoAnswer": "Sent on <time>{day}</time>, no answer yet",
         "noAnswer": "No answer yet",
-        "sendIt": "Made on {day}. Send it to the customer.",
+        "sendIt": "Made on <time>{day}</time>. Send it to the customer.",
         "accepted": "Its order is made",
         "superseded": "A newer quote took its place",
         "withdrawn": "It can no longer be accepted"
@@ -8891,8 +8891,8 @@
       "viewFailedTitle": "We could not show this part",
       "goesTo": "Goes to",
       "items": "Items",
-      "about": "Order {number} of {day}, {company}, by {name}.",
-      "aboutNobody": "Order {number} of {day}, {company}.",
+      "about": "Order <no>{number}</no> of <time>{day}</time>, {company}, by {name}.",
+      "aboutNobody": "Order <no>{number}</no> of <time>{day}</time>, {company}.",
       "fromQuote": "From quote",
       "more": "More for order {number}",
       "viewsLabel": "Views of this order",
@@ -9074,7 +9074,6 @@
       "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
       "stock": "Some of the goods are not in stock yet. The items below show which."
     },
-    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
     "list": {
       "title": "Orders",
       "newOrder": "New dealer order",

@@ -6,9 +6,10 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { listQuoteView } from '../../actions/quotes';
-import { formatDate, formatRupees } from '../../screens/format';
+import { formatRupees } from '../../screens/format';
 import { quoteNeed } from '../../screens/quote-list';
 import { quoteHref } from '../../screens/quotes';
+import { Day, dayValues } from '../sales-lists/day';
 import { PagedRows } from '../sales-lists/paged-rows';
 
 /**
@@ -64,14 +65,14 @@ export function QuotesList({
       header: t('list.columns.needs'),
       cell: (r) => {
         const { tone, badge, line } = quoteNeed(r, now);
-        const day = formatDate(line === 'sendIt' ? r.createdAt : (r.sentAt ?? r.createdAt));
+        const at = line === 'sendIt' ? r.createdAt : (r.sentAt ?? r.createdAt);
         return (
           <>
             <StatusBadge tone={tone}>
               {badge === 'state' ? t(`state.${r.state}`) : t(`list.needs.${badge}`)}
             </StatusBadge>
             <span className="text-text-muted text-body-dense block pt-0.5">
-              {t(`list.needs.${line}`, { day })}
+              {t.rich(`list.needs.${line}`, dayValues(at))}
             </span>
           </>
         );
@@ -81,7 +82,7 @@ export function QuotesList({
       id: 'validUntil',
       header: t('list.columns.validUntil'),
       numeric: true,
-      cell: (r) => <time dateTime={r.validUntil}>{formatDate(r.validUntil)}</time>,
+      cell: (r) => <Day at={r.validUntil} />,
     },
     ...(showMaker
       ? [
