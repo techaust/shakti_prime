@@ -302,4 +302,8 @@ CHECKS
 
 From your check of `fix/fu-calls-lists` (it goes to the merge now), both older than that slice: **A**, a vendor that a person archives between the check and the adding is set aside with its reason, as an item is, and the rest go in; the job does not fail. **B**, an undo and an adding take the vendors in one order (by id), so neither turns the other away. Each with a test seen to fail. Take `fix/fu-calls-lists` in for it.
 
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **an order's lines (tried: an old rate and quantity back), an order cancelled that was sent meanwhile.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
 ## Review
