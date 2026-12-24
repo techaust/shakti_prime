@@ -519,7 +519,7 @@ Seat 1's review of the screens is being written beside this; its findings come i
 
 #### Low
 - **A held order whose dealer has paid meanwhile** (the box is read anew with each view, the band is not): "This order waits for a credit decision … would owe ₹68,000.00", Release the hold, beside "Owes ₹0.00, Left ₹22,000.00". After a reload: "The credit is in order now", Confirm the order. The other half of data finding 5, and mended with S2: `canConfirm` belongs in the page's key.
-- **"8 found"** under the search box when 31 match: the list stops at 8 and does not say so (`salesBuilder.search.found`).
+- **"8 found"** under the search box when 36 match: the list stops at 8 and does not say so (`salesBuilder.search.found`).
 - **At 320 px** the plus of a line falls under its minus once the amount has seven digits (`line-editor.tsx`).
 - **The scheme alone** chosen on a new quote is lost without a question.
 - **The question before Waive** names the payment, not its amount (`payment-dialogs.tsx`).
@@ -532,9 +532,30 @@ Seat 1's review of the screens is being written beside this; its findings come i
 - **Slow lines:** an older total never stands over a newer one, nor an older search's rows; one total asked at a time; no signal keeps the last total and says so, and Try again brings the right one.
 - **Leaving** with lines typed asks by link, Back, reload and closing the tab.
 - **Debt grown before the order is made or confirmed:** the order's page shows today's figure and Confirm holds it, with the right sum.
-- **Eleven roles, fourteen addresses,** by what each page shows: no amount for the Inventory Manager in page or source; Accounts and the Project Manager see no credit box, and nobody a margin. The hold's sentence with limit and exposure reaches the Project Manager: data finding 7, ruled.
+- **Eleven roles, fourteen addresses,** by what each page shows: no amount for the Inventory Manager in the page or its source (eight addresses; the same look finds 9 to 23 amounts for an Executive); Accounts and the Project Manager see no credit box, and nobody a margin. The hold's sentence with limit and exposure reaches the Project Manager: data finding 7, ruled.
 - **By keyboard:** search, arrow, Enter, quantity, on to the switch and the search; Remove and a missing line put the focus where they should; the total is said once.
-- **axe** clean on 34 states at 1280 and 400 px in light and dark, and 320 in light where taken; no page slides sideways. A failed list keeps its page and comes back.
+- **axe** clean on 36 states at 1280 and 400 px in light and dark, and 320 in light where taken; no page slides sideways. A failed list keeps its page and comes back.
+
+#### Rules taken out
+18 in the web app, one at a time, all put back, with the unit tests of this area run each time (734): 7 were caught. Of the 11 that were not, the slice's journeys assert seven, by what I read in them, not run: CGST and SGST, "will be held", the credit of the lines typed, a line with no quantity, the total of some lines, leaving, a quote that ran out. A payment figure asked for without `finance.read` is refused by the server anyway. Three are held by nothing I found: Load more keeps the rows before it (`sales-lists/paged-rows.tsx`; it does, tried on 150 orders), a total that is being worked out is dimmed and not read out as the new one, and an answer of the document's poll that comes after the state moved on is dropped. S1 to S9 have no test either.
+
+#### Scores, given before the builder's were compared
+| Screen | Mine | Builder's | What takes points |
+|---|---|---|---|
+| Quotes | 9 | 9 | on a phone the second filter runs out of sight |
+| Who a quote is for | 8 | 9 | says neither the size nor the price list; 14 rows that differ by name alone |
+| The builder of a quote | 5 | 9 | S1, S4 to S7, S9. The layout itself is the drawing's, and clear |
+| The form of a dealer's order | 6 | 9 | S1, S4 to S7; the credit box and the warning are the best part |
+| A quote | 6 | 9 | S2 |
+| Orders | 8 | 9 | S8 |
+| Who an order is for | 9 | 9 | Make order stands beside a dealer who has no list |
+| An order | 6 | 9 | S2, S3, a band and a box that disagree; total and credit far down on a phone, where a quote has them first |
+| The questions | 8 | not scored | the cancel question tells of subsidies and engineers for a dealer's draft; Waive without its amount |
+
+By checklist point 10 (9 or more) only Quotes and Who an order is for pass now. Points 1, 2, 4, 6 and 9 of the checklist hold but for the unnamed differences; 3 holds (nothing serious on one press); 5 fails on S1 and S3, 8 on the cases above.
+
+#### Not checked
+The whole security suite, the journeys and `js-budget` (the builder's runs stand), Lighthouse, a voice reader, a real phone. Sending on WhatsApp, a proforma, a loan and a dispatch with goods in stock were not pressed (this database holds no stock of my items); the form inside Converting and an agent's suggestion were read in the code only: both use the same form, so S1 and S4 to S7 hold there. The database on 54331 is full of review rows and wants to be made fresh; my server on 3031 is stopped.
 
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
 
