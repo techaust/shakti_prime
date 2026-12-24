@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCustomerLoan } from '../../src/commands/crm/loans-create';
 import { rejectCustomerLoan } from '../../src/commands/crm/loans-reject';
@@ -204,6 +205,45 @@ describe('what keeps a ready dispatch from leaving', () => {
     // Whoever is told what it is needs no other word for it.
     expect(await gates(w.manager, dispatchId)).toMatchObject({ accounts: false, payment: 'open' });
     expect(await gates(accounts, dispatchId)).toMatchObject({ accounts: false, payment: 'open' });
+  });
+
+  it('answers the store yes or no in SQL too, for its own companies and until the goods have left', async () => {
+    const waits = (who: Principal, dispatchId: string) =>
+      asPrincipal(who, async (ctx) => {
+        const [row] = (await ctx.tx.execute(
+          sql`select app.dispatch_waits_on_accounts(${dispatchId}::uuid) as waits`,
+        )) as unknown as { waits: boolean | null }[];
+        return row?.waits;
+      });
+    const { orderId, dispatchId } = await dispatchOf('1000.00');
+    expect(await waits(store, dispatchId)).toBe(false);
+    // The customer's loan alone holds it, too.
+    const loan = await run<{ id: string }>(w.exec, createCustomerLoan, {
+      entityId: E,
+      orderId,
+      lenderId,
+      amount: '900.00',
+    });
+    expect(await waits(store, dispatchId)).toBe(true);
+    const elsewhere = await createTestPrincipal('store_manager', [1]);
+    const withoutStock = await createTestPrincipal('hr_admin', [E]);
+    expect(await waits(elsewhere, dispatchId)).toBe(false);
+    expect(await waits(withoutStock, dispatchId)).toBe(false);
+    expect(await waits(store, newId())).toBe(false);
+    await run(w.exec, rejectCustomerLoan, {
+      entityId: E,
+      loanId: loan.id,
+      reason: 'Income papers short',
+    });
+    await run(w.exec, waiveLoanGates, {
+      entityId: E,
+      loanId: loan.id,
+      reason: 'The customer pays in cash',
+    });
+    expect(await waits(store, dispatchId)).toBe(false);
+    await depart(dispatchId);
+    await balanceDue(orderId);
+    expect(await waits(store, dispatchId)).toBe(false);
   });
 
   it('is not there for another company, and refuses one outside the request', async () => {

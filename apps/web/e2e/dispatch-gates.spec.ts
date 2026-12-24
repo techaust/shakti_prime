@@ -110,6 +110,21 @@ test.describe("a dispatch waiting for the customer's loan", () => {
     });
   });
 
+  test.describe('as the Store Manager of company 1', () => {
+    test.use(signedInAs('storeManager'));
+
+    test('is told that it cannot leave yet and who sees to it, and not what it waits for', async ({
+      page,
+    }) => {
+      expect(loanSheet).not.toBe('');
+      await page.goto(loanSheet);
+      await expectHeld(page, 'This dispatch cannot leave yet', 'Accounts sees to it.');
+      await expect(checks(page).getByText('Everything is in place')).toHaveCount(0);
+      await expect(page.getByRole('main')).not.toContainText(/loan|payment/i);
+      await expectNoAxeViolations(page);
+    });
+  });
+
   test.describe('as the General Manager of company 1', () => {
     test.use(signedInAs('gm'));
 

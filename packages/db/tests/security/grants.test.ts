@@ -716,6 +716,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // D2: the order a dispatch is for and where it goes, read by its dispatchers.
       'app.dispatch_order_facts(uuid[])',
       'app.dispatch_search_ids(text,integer,integer)',
+      // Whether Accounts has something to see to before a dispatch leaves, for the store: a yes
+      // or a no, never what it is.
+      'app.dispatch_waits_on_accounts(uuid)',
       // J7: what the platform's worker reads of a document taken in, between its steps.
       'app.document_intake_facts(uuid)',
       // J3: the completeness check a step's guard asks, counting documents its caller cannot read.

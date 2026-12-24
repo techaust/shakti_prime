@@ -205,6 +205,10 @@ test.describe('a stock count', () => {
       // It says the stock is being counted.
       await expect(page.getByText('Some of this stock is being counted')).toBeVisible();
       await expect(page.getByRole('main')).not.toContainText(hub.name);
+      // Hidden is said to be hidden, in one place: nothing beside it says that there is none.
+      await expect(page.getByRole('main')).not.toContainText(
+        /None on hand|No stock is held|No movements yet|Nothing has moved/,
+      );
       await expectBlind(page);
       await expectNoAxeViolations(page);
 
@@ -300,13 +304,21 @@ test.describe('a stock count', () => {
       await question(stale).getByLabel('Why the stock differs').fill('Too early');
 
       // The first bin's cable again: back to counting, then counted at 40 on the counting screen.
-      await (
-        await hydrated(
-          page
-            .getByRole('button', { name: `Count again: ${cable.name} in bin ${first}` })
-            .filter({ visible: true }),
-        )
-      ).click();
+      const countAgain = await hydrated(
+        page
+          .getByRole('button', { name: `Count again: ${cable.name} in bin ${first}` })
+          .filter({ visible: true }),
+      );
+      await countAgain.click();
+      // It asks first: the count goes back to its counter.
+      const again = page.getByRole('alertdialog', { name: `Count ${cable.name} again?` });
+      await expect(again).toBeVisible();
+      await expectNoAxeViolations(page);
+      await again.getByRole('button', { name: 'Keep what was counted' }).click();
+      await expect(again).toHaveCount(0);
+      await expect(countAgain).toBeFocused();
+      await countAgain.click();
+      await again.getByRole('button', { name: 'Count again' }).click();
       await expect(page.getByText('Asked for that item to be counted again.')).toBeVisible();
       await expect(page.getByText('1 item is being counted again')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Post the count' })).toHaveCount(0);
@@ -459,7 +471,9 @@ test.describe('a stock count', () => {
 
         await page.goto(reviewPath.replace('/review', '/sheet'));
         const sheet = page.frameLocator('iframe[title="Stock count sheet"]');
-        await expect(sheet.getByText(`The records had it in bin ${first}, ${hub.name}.`)).toBeVisible();
+        await expect(
+          sheet.getByText(`The records had it in bin ${first}, ${hub.name}.`),
+        ).toBeVisible();
         await expect(sheet.getByText(total)).toBeVisible();
         await expectNoAxeViolations(page, { removeFrames: 'iframe[title="Stock count sheet"]' });
       });
