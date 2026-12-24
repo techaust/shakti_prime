@@ -1,5 +1,9 @@
-import type { LeaderboardRowDto, MyProgressDto, TeamProgressDto } from '@shakti/contracts';
-import { grantsForRole } from '@shakti/db/testing';
+import type {
+  LeaderboardRowDto,
+  MyProgressDto,
+  PermissionGrant,
+  TeamProgressDto,
+} from '@shakti/contracts';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -41,7 +45,7 @@ const callers = (teams: TeamProgressDto[], period: 'day' | 'month') => {
 };
 
 const COMPANIES = { 1: 'Shakti Supreme' };
-const LEAD = [...grantsForRole('sales_team_lead')];
+const LEAD: PermissionGrant[] = [{ key: 'calls.log', scope: 'team' }];
 const REACH = homeReach(
   [{ entityId: 1, roleKey: 'sales_team_lead', grants: LEAD }],
   [1],

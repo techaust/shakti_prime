@@ -12,6 +12,7 @@ import {
 import { grantsForRole } from '@shakti/db/testing';
 import { intersectGrants } from '@shakti/domain';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { createElement } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
@@ -389,7 +390,7 @@ const { default: HomePage } = await import('./page');
 function as(...roles: readonly (readonly [number, StaffRoleKey])[]) {
   const entities = roles.map(([entityId, roleKey]): Held => ({
     entityId,
-    entityName: COMPANIES[entityId as typeof ONE] ?? '',
+    entityName: COMPANIES[entityId as typeof ONE],
     roleKey,
     grants: [...grantsForRole(roleKey)],
   }));
@@ -398,10 +399,14 @@ function as(...roles: readonly (readonly [number, StaffRoleKey])[]) {
 }
 
 async function html(query: Record<string, string> = {}): Promise<string> {
+  const page = await HomePage({ searchParams: Promise.resolve(query) });
   const stream = await renderToReadableStream(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      {await HomePage({ searchParams: Promise.resolve(query) })}
-    </NextIntlClientProvider>,
+    createElement(NextIntlClientProvider, {
+      locale: 'en',
+      messages: en,
+      timeZone: 'Asia/Kolkata',
+      children: page,
+    }),
   );
   await stream.allReady;
   return new Response(stream).text();

@@ -224,10 +224,8 @@ export async function TeamTargets({ entityIds, period: own, metric, companies }:
   const answers = await Promise.all(
     TARGET_PERIODS.map((period) => readTeams(entityIds.join(','), period, metric)),
   );
-  const failed = answers.find((a) => !a.ok);
-  if (failed !== undefined && !failed.ok) {
-    return <FailedPart part="targets" failure={failed.failure} />;
-  }
+  const [failure] = answers.flatMap((a) => (a.ok ? [] : [a.failure]));
+  if (failure !== undefined) return <FailedPart part="targets" failure={failure} />;
   const teams = answers.flatMap((a) => (a.ok ? a.data : []));
   if (teams.length === 0) return null;
   const t = await getTranslations('home.targets');

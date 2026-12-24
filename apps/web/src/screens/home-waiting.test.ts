@@ -250,7 +250,8 @@ describe('where a line leads', () => {
     const one = only([part('orders_held', 2, 1)]);
     const own = only([part('leads_handed_over', 4, 1)]);
     // The orders page would go by the narrower of the two: the converter's own customers.
-    expect(rowHref('orders_held', one.rows[0]!, reach(roles), NOW)).toBeUndefined();
+    const opened = one.rows.map((row) => rowHref('orders_held', row, reach(roles), NOW));
+    expect(opened).toEqual([undefined]);
     expect(lineHref(own, reach(roles), NOW)).toContain('/customers/');
     // Home's own list still opens for several, and each record once the company is chosen.
     expect(lineHref(only([part('orders_held', 2, 2)]), reach(roles), NOW)).toBe(
