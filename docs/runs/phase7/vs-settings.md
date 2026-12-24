@@ -604,6 +604,10 @@ The 130 by cause:
 
 **Skill loaded:** `add-command`.
 
+### 25-12-2026, the lead: made ready while it is checked
+
+Seat 4 looks at the fixes; beside it this branch is made ready for `main`, so that nothing waits afterwards: `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function and check they redefine compared with `main`'s latest text (slice-integration §10); the phone's rows where cards still stand; the page budgets; typecheck, lint, unit tests, build. What the check finds comes on top, by the same lane, medium and more before the merge. The suites and journeys run on GitHub: no database is waited for. The report lists the pictures that are new or changed. `report: vs-settings ready`, once the check stands and its points are in.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
