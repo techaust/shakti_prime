@@ -280,4 +280,8 @@ No build, page weight or journey: nothing a page loads has changed yet.
 
 **Unfinished or uncertain:** nothing of the early check.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved, the four decisions too. The screens follow now: take in `origin/feat/vs-shell` (it holds `main` with the teams, the error sentences and the settings' safety) and `origin/feat/vs-people` for the calendar; `vs-money` is not needed. `vs-people` exports the number of people without a shift.
+
 ## Review
