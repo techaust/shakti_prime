@@ -54,11 +54,12 @@ create trigger tally_company_unreachable before insert or update on tally_connec
   for each row execute function app.tally_company_unreachable();
 --> statement-breakpoint
 
--- 3. The ids of the forms a lead form's message names, as its handler reads them
---    (`workers/webhooks/lead-forms.ts`): several for Facebook, whose messages hold a list.
+-- 3. The form of each lead a lead form's message names, as its handler reads them
+--    (`workers/webhooks/lead-forms.ts`): one for Google, and one for every lead of Facebook's list,
+--    so their number is the number of leads.
 create or replace function app.webhook_form_ids(p_provider text, p_payload jsonb) returns text[]
   language sql immutable set search_path = '' as $$
-  select coalesce(array_agg(distinct f.id #>> '{}'), '{}'::text[])
+  select coalesce(array_agg(f.id #>> '{}'), '{}'::text[])
     from jsonb_path_query(p_payload, case p_provider
            when 'meta_leadgen' then 'lax $.entry[*].changes[*].value.form_id'
            else 'lax $.form_id' end::jsonpath) as f(id)
@@ -74,7 +75,8 @@ revoke execute on function app.webhook_form_ids(text, jsonb) from public, readon
 --      or for a WhatsApp number of no company, went nowhere and shows nothing;
 --    - `forms`, how many lead forms are connected (null for a system that has none);
 --    - `failures`, every failed message by its cause, whatever its age and place in the list, with
---      the oldest, and the newest 50 that this request may put back. A message whose form has been
+--      the oldest, and the newest 50 that this request may put back. A lead form's own causes count
+--      the leads in the messages, and any other the messages. A message whose form has been
 --      connected since is no longer one of a form nobody connected.
 create or replace function app.webhook_health(p_limit integer)
   returns jsonb
@@ -98,19 +100,25 @@ begin
              as may,
            case when w.error_code in ('page_token_missing', 'page_token_refused') then 'page_access'
                 when w.error_code = 'form_map_incomplete' then 'form_not_matched'
-                when w.error_code = 'form_unmapped'
-                     and exists (select 1
-                                   from unnest(app.webhook_form_ids(w.provider, w.payload_json)) f(id)
-                                  where not exists (select 1 from public.ingest_sources s
-                                                     where s.provider = w.provider
-                                                       and s.external_id = f.id
-                                                       and s.archived_at is null))
-                  then 'form_not_connected'
-                else 'other' end as cause
+                when w.error_code = 'form_unmapped' and l.unconnected > 0 then 'form_not_connected'
+                else 'other' end as cause,
+           case when w.error_code = 'form_unmapped' and l.unconnected > 0 then l.unconnected
+                when w.error_code in ('page_token_missing', 'page_token_refused',
+                                      'form_map_incomplete') then greatest(l.leads, 1)
+                else 1 end as n
       from public.webhook_inbox w
+      cross join lateral (
+        select count(*)::integer as leads,
+               (count(*) filter (where not exists (
+                  select 1 from public.ingest_sources s
+                   where s.provider = w.provider and s.external_id = f.id
+                     and s.archived_at is null)))::integer as unconnected
+          from unnest(case when w.error_code in ('form_unmapped', 'form_map_incomplete',
+                                                 'page_token_missing', 'page_token_refused')
+                           then app.webhook_form_ids(w.provider, w.payload_json) end) f(id)) l
      where w.failed_at is not null
   ), by_cause as (
-    select f.provider, f.cause, count(*)::integer as n, pg_catalog.min(f.received_at) as oldest,
+    select f.provider, f.cause, pg_catalog.sum(f.n)::integer as n, pg_catalog.min(f.received_at) as oldest,
            coalesce((pg_catalog.array_agg(f.id order by f.failed_at desc, f.id desc)
                        filter (where f.may))[1:50], '{}'::uuid[]) as again
       from failed f group by f.provider, f.cause
@@ -220,7 +228,8 @@ grant execute on function app.ingest_source_release(uuid, text[]) to app_user;
 -- 6. What became of messages put back for a form (`crm.sources.write:all`, the form's own company in
 --    the request), so the page says how many came in from what is stored: `came_in` made or joined a
 --    lead, `tests` are a provider's trial leads, `set_aside` still wait for a person, by their causes,
---    and `waiting` are not read yet. An id that is not one of the form's is not counted.
+--    and `waiting` are not read yet. Each counts this form's leads in the message, so a
+--    list of Facebook's counts every lead of it. An id that is not one of the form's is not counted.
 create or replace function app.ingest_source_outcomes(p_source uuid, p_ids uuid[])
   returns table (came_in integer, tests integer, set_aside integer, causes text[], waiting integer)
   language plpgsql stable security definer set search_path = '' as $$
@@ -234,18 +243,20 @@ begin
   select s.* into v_source from public.ingest_sources s
    where s.id = p_source and s.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
   return query
-    select (count(*) filter (where w.processed_at is not null
-                               and w.error_code is distinct from 'test_lead'))::integer,
-           (count(*) filter (where w.processed_at is not null
-                               and w.error_code = 'test_lead'))::integer,
-           (count(*) filter (where w.failed_at is not null))::integer,
+    select coalesce(pg_catalog.sum(l.n) filter (where w.processed_at is not null
+                      and w.error_code is distinct from 'test_lead'), 0)::integer,
+           coalesce(pg_catalog.sum(l.n) filter (where w.processed_at is not null
+                      and w.error_code = 'test_lead'), 0)::integer,
+           coalesce(pg_catalog.sum(l.n) filter (where w.failed_at is not null), 0)::integer,
            coalesce(pg_catalog.array_agg(distinct w.error_code)
                       filter (where w.failed_at is not null), '{}'::text[]),
-           (count(*) filter (where w.processed_at is null and w.failed_at is null))::integer
+           coalesce(pg_catalog.sum(l.n) filter (where w.processed_at is null
+                      and w.failed_at is null), 0)::integer
       from public.webhook_inbox w
-     where w.id = any (p_ids)
-       and w.provider = v_source.provider
-       and v_source.external_id = any (app.webhook_form_ids(w.provider, w.payload_json));
+      cross join lateral (
+        select count(*) as n from unnest(app.webhook_form_ids(w.provider, w.payload_json)) f(id)
+         where f.id = v_source.external_id) l
+     where w.id = any (p_ids) and w.provider = v_source.provider and l.n > 0;
 end
 $$;
 --> statement-breakpoint
