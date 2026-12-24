@@ -3,6 +3,7 @@ import {
   type DeliveredEvent,
   type Principal,
   type WhatsAppTemplateDto,
+  type WhatsAppWebhook,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -11,6 +12,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  testPhone,
   testTag,
   tierId,
   whatsappChannel,
@@ -23,9 +25,12 @@ import {
   cancelProject,
   cancelSlot,
   confirmSlot,
+  erasePrivacyRequest,
   executeCommand,
   executeQuery,
   holdProject,
+  istDay,
+  logPrivacyRequest,
   memoryFileStore,
   memoryKeyValue,
   moveSlot,
@@ -34,16 +39,21 @@ import {
   recordQuality,
   recordWhatsAppOptOut,
   registerWhatsAppTemplate,
+  remindVisits,
   sendWhatsAppMilestone,
   setWhatsAppMilestone,
+  startPrivacyRequest,
+  visitCancelCheck,
   visitTimeWords,
   type KeyValue,
 } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ProviderError } from '../src/integrations/http';
 import type { TemplateMessage, WhatsAppClient } from '../src/integrations/whatsapp/client';
 import { EVENT_WORKERS, type EventHandlerContext } from '../src/workers/events/registry';
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
+import { whatsappHandler } from '../src/workers/webhooks/whatsapp';
 
 // A customer hears that their visit is cancelled (docs/runs/phase7/fu-visit-cancelled.md), on real
 // Postgres: each event of a cancelled visit as the outbox wrote it, through the worker the registry
@@ -84,7 +94,7 @@ async function template(name: string, params: string[], ok = true, category = 'u
   return made;
 }
 
-type Milestone = 'visit_cancelled' | 'visit_booked';
+type Milestone = 'visit_cancelled' | 'visit_booked' | 'visit_reminder';
 
 async function mapTo(milestone: Milestone, made: WhatsAppTemplateDto, isActive = true) {
   await run(exec, setWhatsAppMilestone, { entityId: E, milestone, templateId: made.id, isActive });
@@ -105,6 +115,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   await mapTo('visit_booked', approved.booked);
+  await mapTo('visit_reminder', approved.booked);
   await mapTo('visit_cancelled', approved.cancelled);
 });
 
@@ -217,6 +228,17 @@ const confirmVisit = (visit: Visit) =>
     overrideReason: 'The customer asked for it',
   });
 
+/** The visit moved by the office, with its engineer. */
+const moveVisit = (visit: Visit, startsAt: Date) =>
+  run(manager, moveSlot, {
+    entityId: E,
+    slotId: visit.id,
+    engineerId: visit.engineerId,
+    startsAt: startsAt.toISOString(),
+    endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
+    overrideReason: 'The customer asked for it',
+  });
+
 const endProject = (project: Project) =>
   run(manager, cancelProject, {
     entityId: E,
@@ -233,11 +255,11 @@ async function cancelOrder(project: Project): Promise<void> {
   await run(workers(), cancelForOrder, { entityId: E, orderId: project.orderId });
 }
 
-const eventContext = (): EventHandlerContext => ({
+const eventContext = (now = new Date()): EventHandlerContext => ({
   principal: workers(),
   keyValue: memoryKeyValue(),
   requestId: newId(),
-  now: new Date(),
+  now,
   startedAt: 0,
 });
 
@@ -264,12 +286,16 @@ async function eventsOf(
   }));
 }
 
-async function deliver(events: readonly DeliveredEvent[], times = 1): Promise<void> {
+async function deliver(
+  events: readonly DeliveredEvent[],
+  times = 1,
+  now: Date | undefined = undefined,
+): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     for (const event of events) {
       const worker = EVENT_WORKERS[event.type];
       if (worker === undefined) throw new Error(`nothing handles ${event.type}`);
-      await worker.handle(event, eventContext());
+      await worker.handle(event, eventContext(now));
     }
   }
 }
@@ -310,13 +336,24 @@ async function noticesOf(project: Project, type: string): Promise<string[]> {
 const notTold = (project: Project) => noticesOf(project, 'visit_cancel_not_told');
 const crewsTold = (project: Project) => noticesOf(project, 'visit_cancelled');
 
-/** The messaging worker with a fake client that keeps what it was asked to send. */
-function sender(keyValue: KeyValue = memoryKeyValue()) {
+/**
+ * The messaging worker with a fake client that keeps what it was asked to send, at the time it is
+ * given; `refuses` answers each message as WhatsApp does one it does not take, and `meanwhile` runs
+ * while WhatsApp has a message and has not answered.
+ */
+function sender(
+  keyValue: KeyValue = memoryKeyValue(),
+  options: { now?: Date; refuses?: boolean; meanwhile?: () => Promise<void> } = {},
+) {
   const sent: TemplateMessage[] = [];
   const client: WhatsAppClient = {
-    sendTemplate: (message) => {
+    sendTemplate: async (message) => {
+      if (options.refuses === true) {
+        throw new ProviderError('whatsapp', 'http', { status: 400, vendorCode: '131026' });
+      }
+      await options.meanwhile?.();
       sent.push(message);
-      return Promise.resolve({ messageId: `wamid.${newId()}`, waId: undefined });
+      return { messageId: `wamid.${newId()}`, waId: undefined };
     },
     sendText: () => Promise.reject(new Error('no text is sent here')),
   };
@@ -327,7 +364,7 @@ function sender(keyValue: KeyValue = memoryKeyValue()) {
         principal: workers(),
         keyValue,
         requestId: newId(),
-        now: () => new Date(),
+        now: () => options.now ?? new Date(),
         client: () => client,
         hosted: false,
         buttonSecret: 'cancelled-visit-web-test-phrase',
@@ -337,6 +374,29 @@ function sender(keyValue: KeyValue = memoryKeyValue()) {
     );
   return { sent, send };
 }
+
+const daysLater = (at: Date, days: number) => new Date(at.getTime() + days * DAY_MS);
+const bookings = (visit: Visit) => eventsOf([visit], 'projects.visit.booked');
+
+/** A visit of the project confirmed by the office, whose booking message reached the customer. */
+async function toldVisit(project: Project, inMs: number | Date): Promise<Visit> {
+  const visit = await visitOf(project, inMs, 'proposed');
+  await confirmVisit(visit);
+  await deliver(await bookings(visit));
+  const booked = (await messagesOf(project)).filter((m) => m.milestone === 'visit_booked');
+  expect(await sender().send(booked.at(-1)?.id)).toMatchObject({ status: 'sent' });
+  return visit;
+}
+
+/** The visit's newest booking event delivered, and its message's id. */
+async function tellAgain(project: Project, visit: Visit): Promise<string | undefined> {
+  await deliver((await bookings(visit)).slice(-1));
+  return (await messagesOf(project)).filter((m) => m.milestone === 'visit_booked').at(-1)?.id;
+}
+
+/** The words of the project's cancellations, each message's one blank. */
+const cancelledWords = async (project: Project) =>
+  (await cancellations(project)).map((m) => m.template_params);
 
 describe('the customer hears of a cancelled visit once', () => {
   it('of one cancelled by hand, with its day, however often the event comes', async () => {
@@ -684,6 +744,519 @@ describe('a message that is no longer true is not sent', () => {
     await visitOf(project, visit.startsAt);
     await deliver(await eventsOf([visit]));
     expect(await messagesOf(project)).toEqual([]);
+    expect(await notTold(project)).toEqual([]);
+  });
+});
+
+describe('the day named is the one the customer was told', () => {
+  it('when the visit was moved and cancelled before the move’s message was made', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    await cancelByHand(visit);
+    await deliver((await bookings(visit)).slice(-1));
+    await deliver(await eventsOf([visit]), 2);
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
+    const [message] = await cancellations(project);
+    expect(await sender().send(message?.id)).toMatchObject({ status: 'sent' });
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it('when the move’s message still waits, and it is then not sent', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    const waiting = await tellAgain(project, visit);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await sender().send(waiting)).toMatchObject({ refusal: 'visit_changed' });
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
+  });
+
+  it.each(['refused', 'failed', 'held'] as const)(
+    'when the move’s message was %s',
+    async (how) => {
+      const project = await projectOf(await customer());
+      const visit = await toldVisit(project, 3 * DAY_MS);
+      if (how === 'held') {
+        await mapTo('visit_booked', await template('fvc_paused', ['Engineer', 'Time'], false));
+      }
+      await moveVisit(visit, daysLater(visit.startsAt, 1));
+      const moved = await tellAgain(project, visit);
+      if (how === 'failed') {
+        expect(await sender(undefined, { refuses: true }).send(moved)).toMatchObject({
+          status: 'failed',
+        });
+      } else if (how === 'refused') {
+        await asMigrator(
+          (m) => m`update whatsapp_messages set status = 'refused', refusal = 'output_filter'
+                    where id = ${moved ?? ''}`,
+        );
+      }
+      await cancelByHand(visit);
+      await deliver(await eventsOf([visit]));
+      expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
+    },
+  );
+
+  it('and the new day once the move’s message was sent', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    const moved = daysLater(visit.startsAt, 1);
+    await moveVisit(visit, moved);
+    expect(await sender().send(await tellAgain(project, visit))).toMatchObject({ status: 'sent' });
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(moved)]]);
+  });
+
+  it('while WhatsApp has the move’s message and has not answered, it waits for the answer', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    const moved = daysLater(visit.startsAt, 1);
+    await moveVisit(visit, moved);
+    const message = await tellAgain(project, visit);
+    const answered = await sender(undefined, {
+      meanwhile: async () => {
+        await cancelByHand(visit);
+        await expect(deliver(await eventsOf([visit]))).rejects.toMatchObject({ code: 'conflict' });
+        expect(await cancellations(project)).toEqual([]);
+      },
+    }).send(message);
+    expect(answered).toMatchObject({ status: 'sent' });
+    await deliver(await eventsOf([visit]));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(moved)]]);
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it('the evening’s reminder counts as told', async () => {
+    const project = await projectOf(await customer());
+    // Tomorrow at 10:30 in India, for which this evening's reminder goes.
+    const tomorrow = new Date(`${istDay(daysLater(new Date(), 1))}T10:30:00+05:30`);
+    const visit = await visitOf(project, tomorrow);
+    await run(workers(), remindVisits, { entityId: E });
+    const [reminder] = await messagesOf(project);
+    expect(reminder?.milestone).toBe('visit_reminder');
+    expect(await sender().send(reminder?.id)).toMatchObject({ status: 'sent' });
+    await moveVisit(visit, daysLater(tomorrow, 2));
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(tomorrow)]]);
+  });
+
+  it('for each visit of a project that ended', async () => {
+    const project = await projectOf(await customer());
+    const moved = await toldVisit(project, 3 * DAY_MS);
+    const kept = await toldVisit(project, 5 * DAY_MS);
+    await moveVisit(moved, daysLater(moved.startsAt, 6));
+    await endProject(project);
+    await deliver(await eventsOf([moved, kept]), 2);
+    expect(await cancelledWords(project)).toEqual([
+      [`${visitTimeWords(moved.startsAt)} and ${visitTimeWords(kept.startsAt)}`],
+    ]);
+  });
+
+  it('and nothing is said when somebody else comes at the time told', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    await visitOf(project, visit.startsAt);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await cancellations(project)).toEqual([]);
+    expect(await notTold(project)).toEqual([]);
+  });
+});
+
+describe('nothing is sent once the time the customer was told has passed', () => {
+  it('a cancellation that waited until then: not sent, and the office is told to call', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    const [message] = await cancellations(project);
+    const worker = sender(undefined, { now: daysLater(visit.startsAt, 0) });
+    expect(await worker.send(message?.id)).toMatchObject({
+      status: 'refused',
+      refusal: 'visit_time_passed',
+    });
+    expect(worker.sent).toEqual([]);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('nor one that names several, once the first has passed', async () => {
+    const project = await projectOf(await customer());
+    const first = await visitOf(project, 2 * DAY_MS);
+    const second = await visitOf(project, 6 * DAY_MS);
+    await endProject(project);
+    await deliver(await eventsOf([first, second]));
+    const [message] = await cancellations(project);
+    const worker = sender(undefined, { now: daysLater(first.startsAt, 1) });
+    expect(await worker.send(message?.id)).toMatchObject({ refusal: 'visit_time_passed' });
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('nor is one made when the event comes only then', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]), 2, daysLater(visit.startsAt, 1));
+    expect(await cancellations(project)).toEqual([]);
+    expect(await notTold(project)).toEqual([manager.id]);
+    expect(await crewsTold(project)).toEqual([visit.engineerId]);
+  });
+
+  it('when only the first of several has passed, the rest is told and the office calls', async () => {
+    const project = await projectOf(await customer());
+    const [soon, later] = [await visitOf(project, 2 * DAY_MS), await visitOf(project, 6 * DAY_MS)];
+    await endProject(project);
+    await deliver(await eventsOf([soon, later]), 2, daysLater(soon.startsAt, 1));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(later.startsAt)]]);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('when the visit had moved to a later day that the customer was never told', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await moveVisit(visit, daysLater(visit.startsAt, 3));
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]), 1, daysLater(visit.startsAt, 1));
+    expect(await cancellations(project)).toEqual([]);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('but the customer still waiting for a later day hears, when the visit’s own time has come', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    // Moved to today, which the customer was never told, and today's time has come.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update schedule_slots set starts_at = now() - interval '2 hours',
+                        ends_at = now() - interval '1 hour' where id = ${visit.id}`;
+      }),
+    );
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(visit.startsAt)]]);
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it('an act already told is not told of again when its event comes once more, much later', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(visit);
+    const events = await eventsOf([visit]);
+    await deliver(events);
+    const [message] = await cancellations(project);
+    expect(await sender().send(message?.id)).toMatchObject({ status: 'sent' });
+    await deliver(events, 1, daysLater(visit.startsAt, 1));
+    expect(await cancellations(project)).toHaveLength(1);
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it('a late booking message or reminder is not sent either, and nobody is told', async () => {
+    const project = await projectOf(await customer());
+    const visit = await visitOf(project, 3 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    const message = await tellAgain(project, visit);
+    const worker = sender(undefined, { now: visit.startsAt });
+    expect(await worker.send(message)).toMatchObject({
+      status: 'refused',
+      refusal: 'visit_time_passed',
+    });
+    expect(worker.sent).toEqual([]);
+    expect(await notTold(project)).toEqual([]);
+  });
+});
+
+describe('a chat on a number the company no longer uses', () => {
+  /** The customer's chat moved to a number of the company that is out of use. */
+  async function onOldNumber(c: Customer): Promise<void> {
+    const old = newId();
+    await asMigrator(async (m) => {
+      await m`insert into entity_channels (id, entity_id, channel, number_e164, provider_ref,
+                                           is_active, created_by)
+        values (${old}, ${E}, 'whatsapp', ${`+91${testPhone()}`}, ${`old${testTag(12)}`}, false,
+                ${owner.id})`;
+      await m`update whatsapp_threads set channel_id = ${old} where id = ${c.threadId}`;
+    });
+  }
+  const question = async (project: Project) =>
+    (
+      await executeQuery(manager, { entityIds: [E], requestId: newId() }, (ctx) =>
+        visitCancelCheck(ctx, { entityId: E, projectId: project.projectId }),
+      )
+    ).answer;
+
+  it('is no chat: the question says so, nothing is queued, and the office is told', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    expect(await question(project)).toBe('queued');
+    await onOldNumber(c);
+    expect(await question(project)).toBe('no_chat');
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]), 2);
+    expect(await messagesOf(project)).toEqual([]);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('gives way to the customer’s chat on the number in use', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await onOldNumber(c);
+    const again = await run<{ threadId: string }>(workers(), recordInboundWhatsApp, {
+      phoneNumberId: channel.phoneNumberId,
+      waId: c.waId,
+      providerMessageId: `wamid.${newId()}`,
+      kind: 'text',
+      body: 'Is this your new number?',
+      buttonPayload: null,
+      sentAt: new Date(Date.now() - DAY_MS).toISOString(),
+      handledBy: 'people',
+    });
+    expect(again.threadId).not.toBe(c.threadId);
+    expect(await question(project)).toBe('queued');
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect((await cancellations(project)).map((m) => m.thread_id)).toEqual([again.threadId]);
+  });
+});
+
+describe('WhatsApp does not take the message', () => {
+  it('refused at once: the office is told to call', async () => {
+    const project = await projectOf(await customer());
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    const [message] = await cancellations(project);
+    const worker = sender(undefined, { refuses: true });
+    expect(await worker.send(message?.id)).toMatchObject({ status: 'failed' });
+    expect(await worker.send(message?.id)).toMatchObject({ status: 'skipped' });
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+
+  it('reported later as not delivered: the same, once, and not for a booking message', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await visitOf(project, 3 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    const report = async (messageId: string | undefined) => {
+      const sent = await sender().send(messageId);
+      const failed = {
+        id: 'providerMessageId' in sent ? sent.providerMessageId : '',
+        status: 'failed',
+        timestamp: String(Math.floor(Date.now() / 1000)),
+        recipient_id: c.waId,
+        errors: [{ code: 131_026 }],
+      };
+      const handle = whatsappHandler({
+        keyValue: memoryKeyValue(),
+        now: () => new Date(),
+        ingestLead: () => Promise.resolve(null),
+        downloadMedia: undefined,
+        store: undefined,
+      });
+      for (let i = 0; i < 2; i += 1) {
+        await handle(
+          {
+            object: 'whatsapp_business_account',
+            entry: [
+              {
+                id: 'waba-test',
+                changes: [
+                  {
+                    field: 'messages',
+                    value: {
+                      messaging_product: 'whatsapp',
+                      metadata: {
+                        display_phone_number: '919000000004',
+                        phone_number_id: channel.phoneNumberId,
+                      },
+                      statuses: [failed],
+                    },
+                  },
+                ],
+              },
+            ],
+          } as WhatsAppWebhook,
+          { inboxId: newId(), requestId: newId(), attempts: 1 },
+        );
+      }
+    };
+    await report(await tellAgain(project, visit));
+    expect(await notTold(project)).toEqual([]);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    const [message] = await cancellations(project);
+    await report(message?.id);
+    expect((await cancellations(project)).map((m) => m.status)).toEqual(['failed']);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+});
+
+describe('one time is told once', () => {
+  it('two visits at the same time, both cancelled by hand: one message', async () => {
+    const project = await projectOf(await customer());
+    const one = await visitOf(project, 3 * DAY_MS);
+    const other = await visitOf(project, one.startsAt);
+    await cancelByHand(one);
+    await cancelByHand(other);
+    await deliver(await eventsOf([one, other]), 2);
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(one.startsAt)]]);
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it('and named once when they end with their project', async () => {
+    const project = await projectOf(await customer());
+    const one = await visitOf(project, 3 * DAY_MS);
+    const other = await visitOf(project, one.startsAt);
+    await endProject(project);
+    await deliver(await eventsOf([one, other]));
+    expect(await cancelledWords(project)).toEqual([[visitTimeWords(one.startsAt)]]);
+  });
+
+  it('booked again for its time and cancelled again while the first message waits: one', async () => {
+    const project = await projectOf(await customer());
+    const first = await visitOf(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    const again = await visitOf(project, first.startsAt);
+    await cancelByHand(again);
+    await deliver(await eventsOf([again]));
+    expect(await cancellations(project)).toHaveLength(1);
+    const [message] = await cancellations(project);
+    expect(await sender().send(message?.id)).toMatchObject({ status: 'sent' });
+  });
+
+  it('but told again once the customer had heard of the new booking', async () => {
+    const project = await projectOf(await customer());
+    const first = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    expect(await sender().send((await cancellations(project))[0]?.id)).toMatchObject({
+      status: 'sent',
+    });
+    const again = await toldVisit(project, first.startsAt);
+    await cancelByHand(again);
+    await deliver(await eventsOf([again]));
+    expect(await cancelledWords(project)).toEqual([
+      [visitTimeWords(first.startsAt)],
+      [visitTimeWords(first.startsAt)],
+    ]);
+  });
+
+  it('and when the first message did not go, the second visit’s does', async () => {
+    const project = await projectOf(await customer());
+    const first = await visitOf(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    await sender(undefined, { refuses: true }).send((await cancellations(project))[0]?.id);
+    const again = await visitOf(project, first.startsAt);
+    await cancelByHand(again);
+    await deliver(await eventsOf([again]));
+    expect((await cancellations(project)).map((m) => m.status)).toEqual(['failed', 'queued']);
+  });
+});
+
+describe('the chat the booking went to', () => {
+  it('gets the cancellation, though another person of the customer wrote since', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    const son = { contactId: newId(), e164: `+91${testPhone()}` };
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by)
+          values (${son.contactId}, 'whatsapp contact', ${owner.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_whatsapp, created_by)
+          values (${newId()}, ${son.contactId}, ${son.e164}, true, ${owner.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${c.accountId}, ${son.contactId}, 'family', ${owner.id})`;
+        await tx`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                       given_at, created_by)
+          values (${newId()}, ${son.contactId}, 'whatsapp', 'service', 'whatsapp_opt_in',
+                  'cancelled-visit-test', now(), ${owner.id})`;
+      }),
+    );
+    const wrote = await run<{ threadId: string }>(workers(), recordInboundWhatsApp, {
+      phoneNumberId: channel.phoneNumberId,
+      waId: son.e164.slice(1),
+      providerMessageId: `wamid.${newId()}`,
+      kind: 'text',
+      body: 'My father asked me to write',
+      buttonPayload: null,
+      sentAt: new Date().toISOString(),
+      handledBy: 'people',
+    });
+    expect(wrote.threadId).not.toBe(c.threadId);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect((await cancellations(project)).map((m) => m.thread_id)).toEqual([c.threadId]);
+
+    // The question asks of the same chat: the father stops messages, and he is the one told.
+    const second = await toldVisit(project, 9 * DAY_MS);
+    await run(workers(), recordWhatsAppOptOut, {
+      entityId: E,
+      threadId: (await messagesOf(project)).at(-1)?.thread_id,
+      at: new Date().toISOString(),
+    });
+    const { answer } = await executeQuery(
+      manager,
+      { entityIds: [E], requestId: newId() },
+      (ctx) =>
+        visitCancelCheck(ctx, {
+          entityId: E,
+          projectId: project.projectId,
+          slotId: second.id,
+        }),
+    );
+    await cancelByHand(second);
+    await deliver(await eventsOf([second]));
+    expect(answer).toBe('opted_out');
+    expect(await cancellations(project)).toHaveLength(1);
+    expect(await notTold(project)).toEqual([manager.id]);
+  });
+});
+
+describe('who is told to call', () => {
+  it('the project’s people, when whoever cancelled has left', async () => {
+    const leaver = await createTestUser([{ entityId: E, roleKey: 'project_manager' }]);
+    const project = await projectOf(await customer({ chat: false }));
+    const visit = await visitOf(project, 3 * DAY_MS);
+    await run(principalFor('project_manager', [E], { id: leaver.id }), cancelSlot, {
+      entityId: E,
+      slotId: visit.id,
+      reason: 'The engineer is unwell',
+    });
+    await asMigrator((m) => m`update users set status = 'offboarded' where id = ${leaver.id}`);
+    await deliver(await eventsOf([visit]), 2);
+    expect(await notTold(project)).toEqual([owner.id]);
+  });
+
+  it('nobody, when the customer was erased since', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const waiting = await visitOf(project, 3 * DAY_MS);
+    const visit = await visitOf(project, 5 * DAY_MS);
+    await cancelByHand(waiting);
+    await deliver(await eventsOf([waiting]));
+    const asked = await run<{ id: string }>(exec, logPrivacyRequest, {
+      entityId: E,
+      kind: 'erasure',
+      subject: { kind: 'contact', id: c.contactId },
+      receivedOn: '2026-11-25',
+      details: 'Asked by letter',
+    });
+    await run(exec, startPrivacyRequest, { entityId: E, requestId: asked.id });
+    await run(exec, erasePrivacyRequest, { entityId: E, requestId: asked.id, confirm: true });
+    const [message] = await cancellations(project);
+    expect(await sender().send(message?.id)).not.toMatchObject({ status: 'sent' });
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await cancellations(project)).toHaveLength(1);
     expect(await notTold(project)).toEqual([]);
   });
 });
