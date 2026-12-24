@@ -199,6 +199,10 @@ GitHub's run of the same commit (51669415537): every check but the second part o
 
 **Pictures to make, and no others:** `mark-as-left`, `home-left-sign-in`, `put-back` and `notification-settings`, in desktop-light, desktop-dark and phone, from `e2e/person-leaves.spec.ts` and `e2e/notifications.spec.ts`. Not run yet.
 
+### 25-12-2026, the lead: what GitHub's run says
+
+Run `51669415537`: every suite, the build, lint and the unit tests passed. Beside pictures (`notification-settings` changed, `mark-as-left` and `home-left-sign-in` new) one journey fails, `person-leaves.spec.ts:58`: on a computer axe measures *Mark as left* while its question still fades in (contrast 4.39 and 2.71 of colours half drawn), and the second try finds no element for `include`. Wait for the question to stand still before axe, as the other journeys do (`support/axe.ts` waits for the animations of what it is given: give it the question that is open). Then `report: fu-person-leaves done`; nothing else is waited for.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
