@@ -93,6 +93,8 @@ export function LendersScreen({
             {
               id: 'state',
               header: t('columns.state'),
+              phonePlace: 'end',
+              phoneLabel: null,
               cell: (lender) => (
                 <StatusBadge tone={lender.isActive ? 'success' : 'neutral'}>
                   {lender.isActive ? t('active') : t('inactive')}

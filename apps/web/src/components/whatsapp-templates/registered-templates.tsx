@@ -57,6 +57,8 @@ export function RegisteredTemplates({
         {
           id: 'status',
           header: t('columns.status'),
+          phonePlace: 'end',
+          phoneLabel: null,
           cell: (tpl) => (
             <>
               <WrappingBadge tone={REVIEW_TONE[tpl.status]}>

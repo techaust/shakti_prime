@@ -80,7 +80,8 @@ describe('the list of People', () => {
   it('says each thing a person needs, and never that they are locked', () => {
     const html = list({ needs: [refused, gap] }, 'needs_you');
     expect(html).toContain('Could not sign in');
-    expect(html).toContain('24-12-2026 10:42');
+    // The kit holds the day together, the hour beside it.
+    expect(html).toContain('24-12-2026</span> 10:42');
     expect(html).toContain('At Shakti Motor Pumps no target can be set for them');
     expect(html).toContain('?change=roles"');
     expect(html.toLowerCase()).not.toContain('locked');

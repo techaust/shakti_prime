@@ -109,6 +109,8 @@ export function TemplatesScreen({
             {
               id: 'state',
               header: t('messageColumns.state'),
+              phonePlace: 'end',
+              phoneLabel: null,
               cell: ({ state }) => <MessageStateBadge state={state} />,
             },
           ]}

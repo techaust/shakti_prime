@@ -53,6 +53,7 @@ export function TeamsTable({
         {
           id: 'people',
           header: t('columns.people'),
+          phoneLabel: null,
           cell: (team) => (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {t('peopleCount', { count: team.people })}

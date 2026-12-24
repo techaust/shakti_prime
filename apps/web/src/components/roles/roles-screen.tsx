@@ -44,11 +44,14 @@ export function RolesScreen({ roles }: { roles: readonly RoleSummaryDto[] }) {
           {
             id: 'about',
             header: t('columns.about'),
+            phonePlace: 'own',
+            phoneLabel: null,
             cell: (role) => <span className="text-text-muted">{t(`about.${role.key}`)}</span>,
           },
           {
             id: 'people',
             header: t('columns.people'),
+            phoneLabel: null,
             align: 'end',
             numeric: true,
             cell: (role) => t('peopleCount', { count: role.holderCount }),

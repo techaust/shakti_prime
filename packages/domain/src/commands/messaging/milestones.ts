@@ -101,7 +101,7 @@ async function fittingTemplate(
 /**
  * `messaging.milestone.set` (docs/03-roadmap-appendix/phase2.md §7.1, PRD WA-01): an Executive maps
  * a customer milestone of the company to one of its registered templates, or switches the
- * milestone off, in Settings › WhatsApp templates. The template must be the company's, a
+ * milestone off, in Settings › Message templates. The template must be the company's, a
  * template people or the milestones send (not one of the platform's own purposes, nor a one-time
  * code), taking exactly the values the milestone gives (`WHATSAPP_MILESTONE_VALUES`), with the
  * header and buttons the platform sends with it (`WHATSAPP_MILESTONE_SHAPES`: a quote's PDF and

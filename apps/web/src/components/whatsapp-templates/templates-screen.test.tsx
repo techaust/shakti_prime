@@ -55,8 +55,8 @@ const page = (props: Partial<Parameters<typeof TemplatesScreen>[0]> = {}) =>
 describe('Settings › Message templates', () => {
   it('counts for each company the messages that do not reach customers', () => {
     const html = page();
-    expect(html).toContain('7 messages do not reach customers');
-    expect(html).toContain('8 do not reach customers');
+    expect(html).toContain('8 messages do not reach customers');
+    expect(html).toContain('9 do not reach customers');
     expect(html).toContain('Goes out');
     expect(html).toContain('Since 19-12-2026');
     expect(html).toContain('/settings/whatsapp-templates/quote_sent?company=1');

@@ -43,16 +43,24 @@ export function CompaniesTable({ rows }: { rows: readonly CompanyRow[] }) {
             </Link>
           ),
         },
-        { id: 'brand', header: t('columns.brand'), cell: ({ company }) => company.brandName },
+        {
+          id: 'brand',
+          header: t('columns.brand'),
+          cell: ({ company }) => company.brandName,
+          hideOnPhone: true,
+        },
         {
           id: 'state',
           header: t('columns.state'),
           cell: ({ company }) => company.stateCode,
           numeric: true,
+          hideOnPhone: true,
         },
         {
           id: 'status',
           header: t('columns.status'),
+          phonePlace: 'end',
+          phoneLabel: null,
           cell: ({ missing }) => <PapersBadge missing={missing} />,
         },
       ]}

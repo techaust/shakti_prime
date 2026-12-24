@@ -83,6 +83,8 @@ export function PeopleTable({
           {
             id: 'about',
             header: t('columns.about'),
+            phonePlace: 'own',
+            phoneLabel: null,
             cell: (person) => <About person={person} companyNames={companyNames} />,
           },
           {

@@ -365,7 +365,7 @@ export type WhatsAppMediaAttached = z.infer<typeof WhatsAppMediaAttached>;
 
 /**
  * `messaging.milestone.set`: an Executive maps a milestone of the company to one of its registered
- * templates (`templateId`), or stops it (`isActive` false), in Settings › WhatsApp templates. A
+ * templates (`templateId`), or stops it (`isActive` false), in Settings › Message templates. A
  * milestone can be stopped with no template, as in a new company; one that goes out has one.
  */
 export const SetWhatsAppMilestoneInput = z
