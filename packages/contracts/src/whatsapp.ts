@@ -459,7 +459,7 @@ export const WhatsAppTemplateDto = z
   .strict();
 export type WhatsAppTemplateDto = z.infer<typeof WhatsAppTemplateDto>;
 
-/** A company's map of one milestone to its template, as Settings › WhatsApp templates shows it. */
+/** A company's map of one milestone to its template, as Settings › Message templates shows it. */
 export const WhatsAppMilestoneDto = z
   .object({
     id: IdSchema,
@@ -477,11 +477,11 @@ export const RegisteredTemplateDto = WhatsAppTemplateDto.extend({
 }).strict();
 export type RegisteredTemplateDto = z.infer<typeof RegisteredTemplateDto>;
 
-/** The most templates Settings › WhatsApp templates lists for the companies it shows. */
+/** The most templates Settings › Message templates lists for the companies it shows. */
 export const WHATSAPP_TEMPLATE_LIST_MAX = 500;
 
 /**
- * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1): the templates each
+ * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1): the templates each
  * company of the request registered, by company and name, and each company's milestone map.
  */
 export const WhatsAppTemplateSettingsDto = z

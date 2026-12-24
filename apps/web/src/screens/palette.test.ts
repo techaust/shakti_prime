@@ -147,7 +147,7 @@ describe('the palette actions', () => {
     ]);
   });
 
-  it('open the invite dialog on Team members', () => {
+  it('open the form of an invitation in People', () => {
     expect(visibleActions(EXECUTIVE).find((a) => a.id === 'invite')?.href).toBe(
       '/admin/users?invite=1',
     );

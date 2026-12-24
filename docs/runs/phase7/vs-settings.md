@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds reads across companies. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 19 (lane 825), Opus 5.6 at high, 24-12-2026 |
-| State | early check built and its three suites passed, but for the part that waits for `fu-teams`; ready for the lead |
-| Next step | the lead reads the early check; then, with `fu-teams` on `main`, the need of a team and the screens |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 19 (lane 825), Opus 5.6 at high, 24-12-2026; the screens on seat 11 (lane 863), Opus 5.6 at high, 24-12-2026 |
+| State | the screens, their journeys and tests are built; the suites and the journeys wait for fresh databases |
+| Next step | the suites whole and the journeys in the three projects, each on a fresh database; then the report *done* |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S3 to S5, S7, S8, S10 to S12, S14, S20 to S23 and S25).
@@ -314,5 +314,92 @@ Failed on the way: `admin-lists.test.ts` once, since the new test's people sorte
 ### 24-12-2026, the lead's answers to the early check
 
 Approved, all seven assumptions. `fix/fu-teams` is on the line with `feat/vs-shell`: the fourth need and its test come now, with the screens. *Account capped* in the activity log is `vs-settings-systems`'.
+
+### 24-12-2026, seat 11 (lane 863): the screens
+`feat/vs-shell` was taken in at `bfd94f74e` by a merge commit (two conflicts in lists of exports, both sides kept): it brings the frame, `fu-settings-safety`'s guard and `fu-teams`. No migration, command, right or lockout rule changed. Skills loaded: none; the brief names none by name, and `design:design-critique` is not in this session, so the critique below is by the audit's nine questions.
+
+**1. Below the screens**
+- **The need of a team:** `needs_team` in `PersonNeedSchema` (the company and why), from `peopleWithoutTeam()` in `queries/admin/teams.ts`, which `teamsScreen()` asks too, so People and Teams name the same people. The new tests failed first (3 of 29), then passed.
+- `RegisteredTemplateDto` adds the day a template's review last changed to `listWhatsAppTemplateSettings()`, which the brief wants shown.
+- Two actions: `countUsers()`, `readUser()`.
+
+**2. What a person sees**
+| Page | Now |
+|---|---|
+| Companies | a plain table with one badge: Ready, or how many things are missing |
+| A company, new | the band with Add it or Add them, which opens the first missing thing; three sections; its numbers out of use and the switch for calling on the page. Edit details is a `FormPage` (`?edit=details`, `address` or `gstin`) |
+| Prices and tax | two tabs, one main action on each; what has ended is folded |
+| Message templates | company tabs that count what does not reach customers; the band; one row a message; the registered templates under them |
+| A message, new | its template, WhatsApp's review with its day, what it carries; Save with no template says so on the box |
+| Payment terms, Lenders | company tabs; the business line as chips, in the address; Change terms is a `FormPage`; a lender's row opens its dialog |
+| People | five views with counts, a filter row, both in the address; opens on Needs you, or on Working and says so. Invite a person is a `FormPage` (`?invite=1`) |
+| A person, new | a band for each need; what they can do, signing in, signed in on, phones; Change roles is a `FormPage` (`?change=roles`); the rest under More, each with its question |
+| Roles, one role | one sentence a role; three views with counts, Find a permission, the count and Save in the header that stays, a question that lists the changes |
+| Password and devices | the numbers in one form with one Save, where the person is signed in, the password |
+| Teams | company tabs; who needs one first; More on the row; the archived ones folded |
+
+`?person=` leads to the person's page, or to the list with a sentence; `?company=`, `#dial-phone` and `#change-password` work as before. The name People stands wherever Team members stood, but for sentences that mean the staff.
+
+**3. Shared by these pages,** in `components/companies`: `company-tabs`, `form-changes` (the count of boxes that differ), `form-dialog` (a dialog's form with the one guard), `on-demand` (a dialog that cannot be fetched leaves the page standing and says so; `next/dynamic` put the error screen in its place), `read-failed`, `page-loading`, `failure-sentence`; and `screens/company-page.ts`. The guard is `useLeaveGuard()` alone.
+
+**4. Nothing lost: where today's things went**
+| Was | Is |
+|---|---|
+| The company's five buttons, GSTIN, address, UPI and bank columns | its own page |
+| The numbers' Bring back and the switch for calling | on the company's page; Add, Change and Take out of use in the dialog |
+| 32 forms of templates | a page for each message |
+| A lender's Rename and Switch off | one dialog: the name, and Offer it when a loan is recorded |
+| People's columns, saved views and row menu | the views and filters; the person's page. **Saved views of this list go,** as answer 8 has it |
+| Lift sign-in lock, for everyone | Let them try again, on the band alone |
+| The phones' and sign-ins' sheets, with every line of them | sections of the person's page; ended ones folded, with why |
+| Teams' company column and "Add a team in …" | the tabs; the header's button, and the band says to start with a team |
+| The count of a role's permissions, "Standard" | gone, by the drawing: a number told nobody anything |
+| Theme, contrast, Taking new leads on the profile | the person's menu, which has them |
+
+**5. Beside the drawing,** each looked at beside it in light, dark, 400 and 320 px
+| Difference | Why |
+|---|---|
+| The band is the accent's, not yellow | the kit: what the reader can move on is `you`; yellow waits for others |
+| On a phone a row is a card, not a line | the kit's plain table |
+| The way back of Roles is Settings, not People | Roles is a line of the settings' list |
+| "Sign-in was refused after too many wrong passwords", no number, no "locked out" | only a refused try is known (the brief's *Truth*) |
+| "Let them try again", "What they can do" | no gender is recorded |
+| The message has a tick box, not a switch | the kit: a switch acts at once, and this waits for Save |
+| Paused and disabled templates read "Stopped by WhatsApp", a sixth state | neither was refused |
+| Cancel and Save of a form in its header, at a phone's foot | `FormPage` |
+| A company's page shows brand name, state code, email, website and logo too | the form changes them |
+| Payment terms draw their table with `RowsTable`, not the plain table | see 8 |
+
+**6. Assumptions, for the lead**
+1. A message somebody switched off is not counted among those that do not reach customers: it is their choice.
+2. "Goes out" says the message has an approved template and is on; whether the company's WhatsApp number works is not in that read.
+3. The names of business lines: Dealers here; `finance.terms.segments`, `activity` and three others still say "Dealers and wholesale", since other slices' pages read them.
+4. Sign out of a browser or a phone asks first, as drawn.
+5. Another company chosen at the top while a company's page is open leads to the list of companies.
+6. A password half typed is not asked about: it is typed again, never kept.
+7. The five open points of the brief: the merged tree settles none of them; each is taken by the brief's own choice. **Phones waits for `fix/fu-phone-empty`:** its page, its line in the settings' list, Empty this phone and Keep what is on it; the Phones checks for a General Manager and a Project Manager wait with it.
+
+**7. Outside my files,** one line each: `activity-details.tsx` imports `useDeviceName` from its own file, since the sheet it came from is gone; `palette-words.ts` gains the old names; `style-rules.test.ts` loses five folders and `page-actions.test.ts` one page; `first-load.test.ts` and `record-place.test.ts` say what the pages are now; three lines in `js-budget.json`, which need the owner's `checks-ok`.
+
+**8. Found, not mine**
+- **The weight of an order's page depends on who shares its parts.** With the plain table in Payment terms, `/orders/[entityId]/[orderId]` grew from 210.9 to 212.2 kB (limit 212) though nothing of it changed: `rows-table.tsx` was then used by that page alone and the bundler cut it otherwise. With `RowsTable` in both it is 211.0. `vs-money`, which owns that part, should expect it.
+- `PageMore` gives no way to name its button for the focus after a dialog; my pages look for the button in a span of their own.
+- With no signal a tab, like every link of the app, ends on the browser's own page.
+- `ownPresence()` and the two switches of `components/theme.tsx` have no page any more.
+
+**9. Weight,** kB of 1,000 bytes, no limit raised: `/admin/users` 210.5 to 190.9, `/settings/companies` 186.6 to 179, `/settings/whatsapp-templates` 186.1 to 180.8, `/admin/roles` 184.1 to 179, one role 184.6 to 183.7, `/admin/teams` 208.1, `/settings/profile` 188.4. New: a person 210.1 (line 220), a company 192.5 (202), a message 186.9 (196).
+
+**10. Plans,** as `app_reader` with policies on, by `tests/spike/people-explain.ts` (796 people, 40,000 leads, 600,000 rows of the trail)
+| | Four companies | One company |
+|---|---|---|
+| Without a team, new (`Execution Time`) | 0.69 ms, of 690 people | 0.42 ms, of 301 |
+| The counts, middle of 20 runs (longest) | 35.1 ms (62.8) | 18.3 (28.6) |
+| The list, Needs you | 44.7 ms (69.6) | 27.7 (37.4) |
+| The list, Working | 16.6 ms (27.3) | 16.5 (38.6) |
+| One person | 11.4 ms (16.8) | 10.5 (20.9) |
+
+No plan asks for an index.
+
+**11. Checks and scores:** written once the suites and the journeys have run on fresh databases.
 
 ## Review

@@ -20,7 +20,7 @@ import { parseQueryInput } from '../parse-input';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-/** Every team screen reads other people's roles, as Team members does. */
+/** Every team screen reads other people's roles, as People does. */
 function checkAdministrator(ctx: AdminContext): void {
   checkPermission(ctx.principal, 'admin.users.write', 'all');
 }

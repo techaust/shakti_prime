@@ -1,6 +1,6 @@
 'use server';
 
-// The Team members, sessions and Activity log screens call these actions, except
+// The People, sessions and Activity log screens call these actions, except
 // `replayDeadLetter`: its screen, the Integration Health page, comes in Phase 1
 // (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.4).
 

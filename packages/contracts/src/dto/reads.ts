@@ -14,7 +14,7 @@ export const pageOf = <T extends z.ZodType>(item: T) =>
 export const UserPageDto = pageOf(PersonRowDto);
 export type UserPageDto = z.infer<typeof UserPageDto>;
 
-/** Admin › Team members › Sign-ins: one person's sessions, newest first. */
+/** Admin › People: one person's sign-ins, newest first. */
 export const SessionListDto = z.array(SessionDto);
 export type SessionListDto = z.infer<typeof SessionListDto>;
 

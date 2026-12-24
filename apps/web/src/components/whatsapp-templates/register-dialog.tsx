@@ -112,7 +112,7 @@ export function ChangeRegistered({
 }
 
 /**
- * Settings › WhatsApp templates, Register a template: a company's template recorded as it was sent
+ * Settings › Message templates, Register a template: a company's template recorded as it was sent
  * to WhatsApp for review (`messaging.template.register`): its name, what staff read for it, its
  * kind, what each blank of its message stands for, its buttons, its picture or document, and
  * whether the system sends it by itself. The message is read here for its blanks alone and never

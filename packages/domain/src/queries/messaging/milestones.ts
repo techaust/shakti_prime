@@ -150,7 +150,7 @@ export async function readStatusSummary(ctx: Ctx, threadId: string): Promise<Sta
 }
 
 /**
- * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1), read as the caller:
+ * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1), read as the caller:
  * the templates of the request's companies, by company and name (at most
  * `WHATSAPP_TEMPLATE_LIST_MAX`), each company's milestone map, and the templates each live
  * milestone may be mapped to, by `messaging.milestone.set`'s own rule. The policies read both for

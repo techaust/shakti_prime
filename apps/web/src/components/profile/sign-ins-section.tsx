@@ -4,7 +4,7 @@ import { listOwnSignIns } from '../../actions/sign-ins';
 import { SignInsPanel } from './sign-ins-panel';
 
 /**
- * Settings › Profile, "Where you are signed in" (SR1-L1): the person's own browsers and field app
+ * Password and devices, "Where you are signed in" (SR1-L1): the person's own browsers and field app
  * phones, read on the server for the first paint; signing one out happens in `SignInsPanel`.
  */
 export async function SignInsSection() {
