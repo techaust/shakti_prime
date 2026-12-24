@@ -146,4 +146,10 @@ Skills loaded: `vercel-react-best-practices`, `web-design-guidelines` (its rules
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
-In work: the code, the drawing and the tables are read; the build and the trials on Postgres and in the browser follow. No verdict yet.
+In work, no verdict yet. Built and running on the slice's own Postgres with made-up people of every role. Tried so far and standing:
+- "To look at first" says "Nothing waits. The sheet can be made as the month stands." while a check-out waits that makes the day a half day.
+- "Has left" cannot be undone, and its question does not say so; the sign-in cannot be put on a new record either.
+- "Add them", for a person already on the staff without a linked sign-in, makes a second record and the warning stays.
+- Two HR Admins on one person's form: the later save undoes the earlier one without a word.
+
+Sound so far: two makers of one sheet at once (one sheet, the second is told), a double press, who may open the pay pages by address.
