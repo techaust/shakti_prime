@@ -139,6 +139,12 @@ const itemsOf = (who: Principal) =>
   read(who, (ctx) => listStockItems(ctx, { search: TAG, limit: 100 }));
 const lowOf = (who: Principal) =>
   read(who, (ctx) => listRunningLow(ctx, { search: TAG, limit: 100 }));
+/** In which companies the list says this file's hub is being counted. */
+const hiddenFrom = (list: { hiddenHubs: readonly { entityId: number; hubId: string }[] }) =>
+  list.hiddenHubs
+    .filter((h) => h.hubId === hub.hub)
+    .map((h) => h.entityId)
+    .sort();
 const where = (rows: readonly { itemName: string; entityId: number }[]) =>
   rows.map((r) => `${r.itemName.replace(`${TAG} `, '')} ${String(r.entityId)}`).sort();
 
@@ -155,11 +161,11 @@ describe.each<[string, StaffRoleKey]>([
   it('is told nothing of what they count, over both companies', async () => {
     const items = await itemsOf(who.all);
     expect(where(items.items)).toEqual(['held 2', 'low 2']);
-    expect(items.hiddenHubs.map((h) => h.entityId)).toEqual([ONE]);
+    expect(hiddenFrom(items)).toEqual([ONE]);
     const running = await lowOf(who.all);
     expect(where(running.items)).toEqual(['low 2']);
     expect(running.items[0]).toMatchObject({ hiddenByCount: false });
-    expect(running.hiddenHubs.map((h) => h.entityId)).toEqual([ONE]);
+    expect(hiddenFrom(running)).toEqual([ONE]);
   });
 
   it('nor by a read that names the company, with the rights of either or of both', async () => {
@@ -184,7 +190,7 @@ describe.each<[string, StaffRoleKey]>([
 
   it('and reads the other company as its role there does', async () => {
     expect(where((await itemsOf(who.in(TWO))).items)).toEqual(['held 2', 'low 2']);
-    expect((await itemsOf(who.in(TWO))).hiddenHubs).toEqual([]);
+    expect(hiddenFrom(await itemsOf(who.in(TWO)))).toEqual([]);
   });
 });
 
@@ -199,7 +205,7 @@ describe('who counts in one company and runs the stock of the other', () => {
   it('counts blind over both, and is told how many items differ only where they correct stock', async () => {
     const items = await itemsOf(who.all);
     expect(items.items).toEqual([]);
-    expect(items.hiddenHubs.map((h) => h.entityId).sort()).toEqual([ONE, TWO]);
+    expect(hiddenFrom(items)).toEqual([ONE, TWO]);
     await refused(who.all, differences);
     await refused(who.in(ONE), differences);
     expect(await read(who.in(TWO), differences)).toEqual({ counts: [] });

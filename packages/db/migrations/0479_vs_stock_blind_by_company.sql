@@ -46,11 +46,12 @@ revoke execute on function app.stock_count_blind() from public, readonly_reporte
 grant execute on function app.stock_count_blind() to app_user, app_reader;
 --> statement-breakpoint
 -- The two functions as they were, with the company's own role beside the request's right, asked
--- last: only of what a live count covers.
+-- last: only of what a live count covers. The first, asked of row after row, keeps its plan too.
 create or replace function app.stock_count_hidden(p_entity smallint, p_bin uuid, p_item uuid)
   returns boolean
-  language sql stable security definer set search_path = '' as $$
-  select p_bin is not null
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  return p_bin is not null
      and not app.has_perm('inventory.stock.adjust:entity')
      and p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))
      and exists (
@@ -61,7 +62,8 @@ create or replace function app.stock_count_hidden(p_entity smallint, p_bin uuid,
           and c.state in ('open', 'counting', 'review')
           and (c.scope_bin_ids is null or p_bin = any (c.scope_bin_ids))
           and (c.scope_item_ids is null or p_item = any (c.scope_item_ids)))
-     and (app.has_perm('inventory.count.record:own') or app.stock_counted_by_role(p_entity))
+     and (app.has_perm('inventory.count.record:own') or app.stock_counted_by_role(p_entity));
+end
 $$;
 --> statement-breakpoint
 create or replace function app.stock_count_hides(p_entity smallint, p_item uuid)
