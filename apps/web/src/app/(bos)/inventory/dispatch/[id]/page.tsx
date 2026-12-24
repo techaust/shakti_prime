@@ -141,7 +141,10 @@ export default async function DispatchPage({
     opensOrder && dispatch.salesOrderId !== null
       ? orderHref(entityId, dispatch.salesOrderId)
       : undefined;
-  const challan = dispatch.challan?.pdfFileId ?? null;
+  // A cancelled dispatch opens the challan marked cancelled.
+  const challan =
+    (state === 'cancelled' ? dispatch.challan?.cancelledPdfFileId : dispatch.challan?.pdfFileId) ??
+    null;
   const left = dispatch.lines.some((line) => Number(line.qtyPicked) < Number(line.qty));
   const firstHold = holds[0];
   const bandBills = (firstHold !== undefined && EWAY_HOLDS.has(firstHold)) || billEnds;

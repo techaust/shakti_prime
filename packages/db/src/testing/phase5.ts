@@ -770,7 +770,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.tally_voucher_tombstones_guard()': { slice: 'TC2', kind: 'trigger' },
   // ---- FN1 -----------------------------------------------------------------------------------
-  'app.attach_proforma_pdf(smallint,uuid,uuid)': {
+  'app.attach_proforma_pdf(smallint,uuid,uuid,integer)': {
     slice: 'FN1',
     kind: 'definer',
     pools: APP,

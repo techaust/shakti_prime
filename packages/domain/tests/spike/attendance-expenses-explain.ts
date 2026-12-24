@@ -4,8 +4,8 @@
 // `EFX `), each with 20 expense claims of two lines and 20 check-ins with their selfies (40,000
 // claims, 80,000 lines, 40,000 check-ins and files), then prints `EXPLAIN (ANALYZE, BUFFERS)`
 // under the policies of: one person's My expenses (`getMyExpenses`' claims and lines), their
-// expense_claims and attendance_sites sync collections (membership and a full page), their own
-// check-ins newest first, HR reading one person's check-ins, and the selfies' sweep
+// expense_claims, attendance_sites and attendance_events sync collections (membership and a full
+// page), the names of 20 colleagues, their own check-ins newest first, HR reading one person's check-ins, and the selfies' sweep
 // (`app.attendance_selfies_due()`) as the worker, for selfies over 90 days old. Removes what it
 // made at the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import { SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
@@ -92,7 +92,7 @@ async function seed(hr: string): Promise<string> {
                            status, created_by, created_at)
         select app.uuid_v7(), 1, 'attendance_selfie', 'efx', 'efx/' || e.id || '/' || g, 'selfie.jpg',
                'image/jpeg', 1, repeat('a', 64), 'ready', e.user_id,
-               now() - make_interval(days => (g * 5)::int)
+               now() - make_interval(days => ((g - 1) * 5)::int)
           from employees e, generate_series(1, ${PER_PERSON}::int) g
          where e.name like ${`${NAME}%`}`;
       await tx`
@@ -145,7 +145,7 @@ async function main(): Promise<void> {
          order by l.spent_on, l.id`,
   );
   for (const spec of SYNC_REGISTRY.filter((s) =>
-    ['expense_claims', 'attendance_sites'].includes(s.collection),
+    ['expense_claims', 'attendance_sites', 'attendance_events'].includes(s.collection),
   )) {
     await explain(
       `sync ${spec.collection}: membership`,
@@ -158,6 +158,19 @@ async function main(): Promise<void> {
       changesQuery(spec, undefined, undefined, 501),
     );
   }
+  const colleagues = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select id from principals where display_name like ${`${NAME}%`} order by id desc limit 20`,
+  );
+  await explain(
+    'the names of 20 colleagues on a page (steps done, survey answers)',
+    person,
+    sql`select p.id, p.display_name from principals p
+         where p.id in (${sql.join(
+           colleagues.map((c) => sql`${c.id}::uuid`),
+           sql`, `,
+         )})`,
+  );
   await explain(
     'the person’s own check-ins, newest first',
     person,

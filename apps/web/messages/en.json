@@ -1052,7 +1052,9 @@
     "slot_step_required": "Choose the step this visit is for.",
     "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
-    "not_saved": "This did not go through, so nothing was saved. Please try again."
+    "not_saved": "This did not go through, so nothing was saved. Please try again.",
+    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
+    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent."
   },
   "auth": {
     "signIn": {
@@ -1728,7 +1730,7 @@
       "changePassword": "Change my password",
       "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
       "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
-      "ifNotHow": "Change your password now, and tell your manager today.",
+      "ifNotHow": "Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too. If very many were typed within an hour, you may have to wait as long wherever you sign in.",
       "find": "To find the box yourself",
       "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
@@ -2385,7 +2387,22 @@
       "swapDetail": "The order keeps its price.",
       "swapNo": "Keep the item",
       "swapItem": "The new item",
-      "swapMissing": "Choose an item from the list."
+      "swapMissing": "Choose an item from the list.",
+      "changedSince": "A question about something that changed since",
+      "pump": "Send the pumps",
+      "pumpAsk": "Send the pumps of SO-1184?",
+      "pumpDetail": "The store is told to load {count} pumps today.",
+      "pumpNo": "Not yet",
+      "pumpCount": "Pumps",
+      "pumpPlace": "Goes to",
+      "pumpPlaceWas": "Chomu",
+      "pumpPlaceNow": "Shri Ramdev Ji Ki Dhani, Khatu Shyamji, near the old well on the Ringas road",
+      "pumpBy": "Meera Shekhawat",
+      "pumpSent": "The store has the order for {count} pumps.",
+      "prices": "Start the new prices",
+      "pricesAsk": "Start the new prices for dealers?",
+      "pricesDetail": "Quotes use them from tomorrow.",
+      "pricesFact": "Prices"
     },
     "viewForm": "A form",
     "form": {
@@ -2411,9 +2428,102 @@
       "closes": "Closes at",
       "cancel": "Undo changes",
       "save": "Save changes",
-      "saved": "Your changes are saved until you leave this page."
+      "saved": "Your changes are saved until you leave this page.",
+      "note": "Everyone sees the new hours at once"
     },
-    "viewMore": "More shared parts"
+    "viewMore": "More shared parts",
+    "viewRows": "Lists and boxes",
+    "rows": {
+      "intro": "What a list looks like on a phone, a box with its unit, and a choice drawn as a switch or as cards.",
+      "openForm": "Open a form",
+      "moreName": "More on the shared parts",
+      "phone": "A list on a phone",
+      "chosen": "Each column with its place",
+      "orders": "Orders and what they wait for",
+      "returns": "Returns, oldest first",
+      "all": "Every column in the line",
+      "dealers": "What each village owes",
+      "waiting": "A list on its way, and an empty one",
+      "empty": "No order waits for you. New ones appear here as they come in.",
+      "waitingList": "Orders on their way",
+      "col": {
+        "village": "Village",
+        "number": "Order",
+        "waits": "Waits for",
+        "since": "Since",
+        "sinceShort": "Waits since",
+        "total": "Total",
+        "open": "Open",
+        "why": "Why it comes back",
+        "kind": "Kind",
+        "orders": "Orders",
+        "visits": "Visits this month",
+        "visitsShort": "Visits",
+        "late": "Past 30 days",
+        "last": "Last payment",
+        "state": "State",
+        "due": "Due in all"
+      },
+      "a": {
+        "village": "Chomu",
+        "number": "SO-1184",
+        "waits": "Credit decision",
+        "since": "21-12-2026",
+        "total": "₹2,40,000"
+      },
+      "b": {
+        "village": "Bagru",
+        "number": "SO-1179",
+        "waits": "Second payment",
+        "since": "18-12-2026",
+        "total": "₹3,85,000"
+      },
+      "c": {
+        "village": "Thiruvananthapuram Kazhakkoottam",
+        "number": "SO-1172",
+        "waits": "E-way bill number from the accounts team",
+        "since": "15-12-2026",
+        "total": "₹12,45,67,890"
+      },
+      "glass": "The glass was cracked when the boxes were opened",
+      "bent": "One of the two frames came bent",
+      "size": "They ordered more than they need",
+      "decide": "Decide",
+      "takeIn": "Take in",
+      "send": "Send it back to vendor",
+      "call": "Call",
+      "dealer": "Dealer",
+      "late": "Late",
+      "onTime": "On time",
+      "choice": "Which one to use",
+      "period": "What the figures show",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "leads": "Which leads",
+      "mine": "Mine",
+      "team": "My team",
+      "goes": "Where does this item go?",
+      "shelf": "Back on the shelf",
+      "shelfDetail": "It is whole and can be sold again",
+      "vendor": "Back to the vendor",
+      "vendorDetail": "The vendor takes it back or repairs it",
+      "writeOff": "Written off",
+      "writeOffDetail": "Only an Executive can choose this",
+      "units": "A box with its unit",
+      "price": "Price",
+      "rupee": "₹",
+      "depth": "Depth of the borewell",
+      "metre": "metre",
+      "depthMissing": "Write the depth first",
+      "share": "Part paid first",
+      "percent": "%",
+      "water": "Water needed",
+      "litres": "litre an hour",
+      "fixed": "Working hours",
+      "hours": "hours",
+      "fixedHint": "An Executive changes this in the settings"
+    }
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -2554,7 +2664,21 @@
       "noCommas": "Write the number without commas."
     },
     "shown": "{count, plural, one {{count, number} shown} other {{count, number} shown}}",
-    "firstShown": "The first {count, number} are shown. Search or filter to find the others."
+    "firstShown": "The first {count, number} are shown. Search or filter to find the others.",
+    "changed": {
+      "heading": "This changed while it was open on your screen",
+      "lastAtBy": "Last changed {when} by {who}.",
+      "lastAt": "Last changed {when}.",
+      "lastBy": "Last changed by {who}.",
+      "self": "you",
+      "assistant": "an assistant",
+      "system": "Shakti Prime",
+      "next": "Nothing was saved. Read what is new, then press the button again if it is still right.",
+      "nextOpenAgain": "Nothing was saved. Open this page again to read what is new, then decide.",
+      "openAgain": "Open this page again",
+      "was": "What you read",
+      "now": "Now"
+    }
   },
   "unsaved": {
     "title": "Leave without saving?",
@@ -3115,10 +3239,12 @@
       "openLeads": "Open Leads",
       "moveLeads": "Move all leads",
       "moveLeadsOf": "Move all leads of {name}",
-      "retry": "Try again"
+      "retry": "Try again",
+      "leftNotSeen": "You don't see every lead, so open leads that people left behind on this team are not listed. Ask a General Manager of the company to give them to someone on Leads."
     },
     "leadInvited": "{name} (invited)",
-    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}"
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}",
+    "leadsNotSeen": "You don't see every lead, so this page can't say if open leads were left behind on a team. If any are in the way when you archive a team, you are told how many."
   },
   "users": {
     "title": "Team members",
@@ -3182,7 +3308,8 @@
           "joins": "Their leads, customers and orders go along, with the tasks and chats about their own leads.",
           "moves": "Their leads, customers and orders go along, with the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.",
           "leaves": "Their leads, customers and orders leave the team with them, and so do the tasks and chats about their own leads. No team lead will see this work."
-        }
+        },
+        "leadsNotSeen": "You don't see every lead, so we can't say if they still have open leads in this company. If they do, the leads change team with them."
       }
     },
     "inviteDialog": {
@@ -3264,7 +3391,8 @@
       "nobody": "No one else works on leads in this company.",
       "submit": "Move leads",
       "done": "{count, plural, =0 {{name} had no leads to move.} one {# lead moved from {name}.} other {# leads moved from {name}.}}{remaining, plural, =0 {} one { One lead is still with {name}. Run Move all leads again to move it.} other { # leads are still with {name}. Run Move all leads again to move them.}}",
-      "doneTeamOnly": "Leads outside your team stay with {name}."
+      "doneSeenOnly": "Leads you cannot see may still be with {name}.",
+      "noneSeen": "You can see no leads to move from {name}. Leads you cannot see may still be with them."
     },
     "phones": {
       "title": "Phones of {name}",
@@ -4577,7 +4705,8 @@
       "checks": "Checks read",
       "narrativeLength": "Length of the summary",
       "website": "Website",
-      "feature": "Feature"
+      "feature": "Feature",
+      "decisionNoteGiven": "The approver gave a note"
     },
     "values": {
       "percent": "{value}%",
@@ -5103,35 +5232,9 @@
   "print": {
     "quote": {
       "title": "Quotation",
-      "number": "Quotation number",
-      "date": "Date",
-      "validUntil": "Valid until",
-      "for": "Quotation for",
-      "placeOfSupply": "Place of supply",
-      "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Qty",
-        "rate": "Rate (₹)",
-        "gst": "GST",
-        "amount": "Amount (₹)"
-      },
-      "taxable": "Taxable value",
-      "tax": "{tax} at {rate}",
-      "rounding": "Rounding",
-      "total": "Total",
-      "inWords": "Amount in words",
       "terms": "Terms",
-      "signatory": "For {entity}",
-      "preparedBy": "Prepared by {name}",
       "scan": "Scan to open this quotation",
-      "page": "Page {page} of {total}",
       "placeOfSupplyState": "{state} ({code})",
-      "taxHead": "{tax}",
       "gstRate": "{rate}%",
       "gstComposite": "{goods}% and {services}%",
       "fileName": "Quotation {number}.pdf",
@@ -5144,7 +5247,10 @@
         "kw": "kW",
         "hour": "h"
       },
-      "termValidity": "Prices and taxes on this quotation hold until {date}."
+      "termValidity": "Prices and taxes on this quotation hold until {date}.",
+      "totalWithGst": "Total, with GST",
+      "pricesHold": "Prices hold until",
+      "ask": "To go ahead, or to ask"
     },
     "label": {
       "serial": "Serial number",
@@ -5165,7 +5271,8 @@
       "branch": "Branch",
       "phone": "Phone",
       "email": "Email",
-      "website": "Website"
+      "website": "Website",
+      "bankAndBranch": "{bank}, {branch}"
     },
     "proof": {
       "title": "Proof page of {name}",
@@ -5179,8 +5286,8 @@
       "legalName": "Legal name",
       "brandName": "Brand name",
       "address": "Registered address",
-      "printedOn": "Printed on {date}",
-      "fileName": "Proof page of {name}.pdf"
+      "fileName": "Proof page of {name}.pdf",
+      "scan": "Scan this code with a UPI app, and check that the name it shows is the company's."
     },
     "states": {
       "01": "Jammu and Kashmir",
@@ -5262,11 +5369,6 @@
     },
     "proforma": {
       "title": "Proforma invoice",
-      "number": "Proforma number",
-      "date": "Date",
-      "order": "Order number",
-      "for": "Proforma for",
-      "cancelled": "Cancelled",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
       "schedule": "Payments",
@@ -5276,47 +5378,52 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
-      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
         "on_confirmation": "On confirmation",
         "before_dispatch": "Before dispatch",
         "on_installation": "On installation",
         "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
-      }
+      },
+      "upiHeading": "Our UPI ID",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
+      "cancelledNote": "Please do not pay against this proforma. If you have already paid, tell {company}.",
+      "cancelledCall": "Please do not pay against this proforma. If you have already paid, call {company} on {phone}.",
+      "pay": {
+        "now": "{of, plural, =1 {Pay now} other {Pay now, payment {position} of {of}}}",
+        "several": "Pay now, {count} of the {of} payments",
+        "total": "Total to pay",
+        "asOn": "As on {date}",
+        "received": "Already received: {amount}",
+        "nothing": "Nothing to pay now",
+        "next": "{of, plural, =1 {The payment:} other {Next, payment {position} of {of}:}}",
+        "loan": "{of, plural, =1 {The payment waits until your loan is} other {Payment {position} of {of} waits until your loan is}} {loan, select, sanctioned {sanctioned} other {paid out}}.",
+        "settled": "Every payment of this order is settled."
+      },
+      "scan": "Scan to pay by UPI",
+      "scanOr": "Or scan to pay by UPI",
+      "payment": "{position}. {label}"
     },
     "purchaseOrder": {
       "title": "Purchase order",
-      "number": "Order number",
-      "date": "Date",
-      "expected": "Expected on",
+      "expected": "Deliver by",
       "to": "To",
-      "gstin": "GSTIN",
       "deliverTo": "Deliver to",
-      "placeOfSupply": "Place of supply",
       "state": "{state} ({code})",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "gst": "GST",
-        "rate": "Rate",
-        "amount": "Amount"
-      },
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
-      "cancelled": "Cancelled",
-      "printed": "Printed on {date}",
       "fileName": "Purchase order {number}.pdf",
-      "note": "Note"
+      "note": "Note",
+      "ask": "To ask about this order",
+      "cancelledNote": "Please do not send goods against this order."
     },
     "stockCount": {
       "title": "Stock count sheet",
       "fileTitle": "Stock count sheet, {hub}",
-      "company": "Company",
       "hub": "Hub",
-      "scope": "What was counted",
       "started": "Started",
       "startedBy": "Started by",
       "state": "Status",
@@ -5325,58 +5432,63 @@
       "columns": {
         "bin": "Bin",
         "item": "Item",
-        "serial": "Serial number",
         "atStart": "At the start",
         "moved": "Moved",
         "expected": "Records",
         "counted": "Counted",
         "variance": "Difference",
-        "value": "Value"
+        "value": "Value (₹)"
       },
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
-      "printedOn": "Printed on {date}",
+      "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
-      "print": "Print",
       "empty": "The records held no stock here when this count started.",
       "foundFrom": "The records had it in bin {bin}, {hub}.",
-      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
+      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock.",
+      "scopeOf": "Counted: {scope}",
+      "differ": "Lines that differ from the records",
+      "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
+      "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
+      "groups": {
+        "differ": "Lines with a difference",
+        "notCounted": "Lines not counted",
+        "agree": "Lines that agree with the records"
+      },
+      "serial": "Serial number:"
     },
     "challan": {
       "title": "Delivery challan",
-      "titleTransfer": "Delivery challan for stock transfer",
-      "number": "Challan number",
-      "date": "Date",
-      "order": "Order number",
+      "titleTransfer": "Delivery challan, stock transfer",
       "dispatch": "Dispatch number",
       "to": "Deliver to",
-      "collect": "Collected at",
-      "from": "Sent from",
-      "transferTo": "Sent to",
-      "gstin": "GSTIN",
-      "placeOfSupply": "Place of supply",
+      "from": "Leaves from",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
       "ewayBill": "E-way bill",
       "packages": "Packages",
       "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "value": "Value with GST"
+        "value": "Value with GST (₹)"
       },
-      "kitPart": "Part of this kit",
-      "serials": "Serial numbers: {serials}",
+      "serials": "Serial numbers:",
       "total": "Total value with GST",
-      "transferNote": "Stock moved between the company's own hubs. Not a sale.",
-      "received": "Received in good condition",
-      "printed": "Printed on {date}",
+      "transferNote": "Stock moved between the company's own hubs. This is not a sale.",
       "fileName": "Delivery challan {number}.pdf",
-      "collectedBy": "Collected by"
+      "collectedBy": "Collected by",
+      "hub": "{name} ({code})",
+      "goesTo": "Goes to",
+      "collectedFrom": "Collected from",
+      "kitParts": "In this kit:",
+      "cancelledNote": "Please do not send or hand over goods against this challan.",
+      "sign": {
+        "handedOver": "Handed over by",
+        "received": "Received by",
+        "receivedNote": "All came in good condition, except what is written below.",
+        "missing": "Missing or damaged"
+      }
     },
     "discomPack": {
       "title": "Pack for the electricity company",
@@ -5386,7 +5498,6 @@
       "project": "Project number",
       "gate": "Approval",
       "prepared": "Prepared on",
-      "printed": "Printed on {date}",
       "gates": {
         "portal_registration": "Portal registration",
         "feasibility": "Feasibility",
@@ -5417,9 +5528,7 @@
       "suppliedHeading": "System supplied",
       "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
       "columns": {
-        "item": "Item",
         "details": "Details",
-        "quantity": "Quantity",
         "document": "Document",
         "needed": "Needed",
         "filed": "Filed"
@@ -5518,44 +5627,38 @@
       "structureCapacity": "Capacity of the structure",
       "arrayCarried": "Solar array it carries",
       "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
-      "signFor": "For {company}",
-      "signatory": "Authorised signatory",
-      "signature": "Signature",
-      "signName": "Name",
-      "signDate": "Date"
+      "signatory": "Authorised signatory"
     },
     "handoverKit": {
       "title": "Handover kit",
       "project": "Project number",
-      "order": "Order number",
       "handedOver": "Handed over on",
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "cards": "A warranty card for each product with a serial number",
-        "items": "The other items delivered"
+        "items": "The other items delivered",
+        "warranty": "The warranty dates of each product with a serial number"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
-      "cardsTitle": "Warranty cards",
-      "noCards": "No product with a serial number was delivered.",
-      "card": {
-        "product": "Product",
-        "serial": "Serial number",
-        "starts": "Warranty starts",
-        "ends": "Warranty ends"
-      },
       "itemsTitle": "Other items delivered",
       "columns": {
-        "item": "Item",
-        "quantity": "Quantity"
+        "product": "Product",
+        "serials": "Serial numbers",
+        "from": "Warranty from",
+        "until": "Warranty until"
       },
       "certificates": {
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "printed": "Printed on {date}",
-      "fileName": "Handover kit {number}.pdf"
+      "fileName": "Handover kit {number}.pdf",
+      "cmcUntil": "Until {end}",
+      "warrantyTitle": "Warranty",
+      "noSerials": "No product with a serial number was delivered.",
+      "callOrWrite": "If a product does not work, call {company} on {phone} or write to {email}. Keep its serial number at hand.",
+      "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
+      "write": "If a product does not work, write to {company} at {email}, with its serial number."
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -5569,6 +5672,44 @@
       "sizing": "the system size worked out for the customer",
       "warranty": "warranty months of {product}",
       "warrantyDates": "warranty dates of {product}"
+    },
+    "paper": {
+      "number": "Number",
+      "date": "Date",
+      "order": "Order",
+      "for": "For",
+      "placeOfSupply": "Place of supply",
+      "columns": {
+        "position": "No.",
+        "item": "Item",
+        "hsn": "HSN",
+        "quantity": "Quantity",
+        "rate": "Rate (₹)",
+        "gst": "GST",
+        "beforeGst": "Before GST (₹)"
+      },
+      "beforeGst": "Before GST",
+      "rounding": "Rounding",
+      "total": "Total",
+      "inWords": "Total in words",
+      "taxRates": {
+        "rate": "GST rate",
+        "on": "On (₹)",
+        "tax": "{tax} (₹)"
+      },
+      "cancelled": "Cancelled",
+      "cancelledOn": "Cancelled on {date}",
+      "sign": {
+        "for": "For {company}",
+        "signature": "Signature",
+        "name": "Name",
+        "date": "Date",
+        "dateTime": "Date and time",
+        "accepted": "Accepted by the customer"
+      },
+      "foot": "{company} · {paper} {number}",
+      "printedOn": "Printed on {date}",
+      "page": "Page {page} of {total}"
     }
   },
   "imports": {
@@ -14119,6 +14260,8 @@
       "driver": "Driver",
       "challan": "Challan",
       "challanPrinting": "It is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "It is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "ewayNeeded": "Needs an e-way bill",
       "yes": "Yes",
       "no": "No",

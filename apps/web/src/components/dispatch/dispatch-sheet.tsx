@@ -194,6 +194,21 @@ export async function Carries({
 }
 
 /**
+ * What is said beside the challan's number: that it is being printed, or, once its dispatch is
+ * cancelled, that it is printed again with that mark and that a driver may hold the first.
+ */
+function challanNoteOf({
+  challan,
+  state,
+}: DispatchSheetDto):
+  'challanPrinting' | 'cancelledChallanPrinting' | 'challanPrintedBefore' | undefined {
+  if (challan === null) return undefined;
+  if (state !== 'cancelled') return challan.pdfFileId === null ? 'challanPrinting' : undefined;
+  if (challan.cancelledPdfFileId === null) return 'cancelledChallanPrinting';
+  return challan.pdfFileId === null ? undefined : 'challanPrintedBefore';
+}
+
+/**
  * A dispatch's facts (docs/03-roadmap-appendix/phase3.md §8.1), rendered on the server: what it
  * carries, what is checked before it leaves, the trip, its e-way bills and packages. A delivery's
  * values are the order's prices with GST, each line's only for whoever reads an order's amounts; a
@@ -221,6 +236,7 @@ export async function DispatchSheet({
   const t = await getTranslations('dispatch');
   const day = await dayWords(now);
   const { challan } = dispatch;
+  const challanNote = challanNoteOf(dispatch);
   const order = dispatch.soNo ?? t('orderHidden');
   const goesTo = [dispatch.customerName, ...dispatch.addressLines]
     .filter((part) => part !== null)
@@ -278,11 +294,11 @@ export async function DispatchSheet({
             'challan',
             <>
               <span className="tabular-nums">{challan.challanNo}</span>
-              {challan.pdfFileId === null ? (
+              {challanNote === undefined ? null : (
                 <span role="status" className={`${muted} block font-normal`}>
-                  {t('trip.challanPrinting')}
+                  {t(`trip.${challanNote}`)}
                 </span>
-              ) : null}
+              )}
             </>,
           ),
         ]),
