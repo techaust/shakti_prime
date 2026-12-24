@@ -47,10 +47,19 @@ export const items = pgTable(
     isStocked: boolean('is_stocked').notNull().default(true),
     isActive: boolean('is_active').notNull().default(true),
     ...archivable,
+    /**
+     * The import job whose undo took the item out of sale, so a later file brings it back; null
+     * when a person took it out, which an import never undoes.
+     */
+    archivedByImport: uuid('archived_by_import'),
     ...timestamps,
     ...actors,
   },
   (t) => [
+    check(
+      'items_archived_by_import_check',
+      sql`${t.archivedByImport} is null or ${t.archivedAt} is not null`,
+    ),
     check('items_hsn_check', sql`${t.hsn} ~ '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'`),
     check(
       'items_unit_check',

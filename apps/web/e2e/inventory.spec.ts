@@ -9,6 +9,7 @@ import {
   projectName,
   rowOf,
   showCompany,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -78,6 +79,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     ).toContainText('Found (gain)');
 
     // Two metres from the first bin to the second: the newest movement of this project's item.
+    await savedMessagesGone(page);
     await chooseMore(page, `More about ${item.name}`, 'Move between bins');
     const move = page.getByRole('dialog', { name: `Move ${item.name} between bins` });
     await move.getByLabel('Hub').selectOption({ label: STOCK_JOURNEY.hub.name });
@@ -100,6 +102,7 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(moved).toContainText(`${STOCK_JOURNEY.hub.name}, bin ${toBin}`);
 
     // Made in error: reversed from its row, with a note of this run.
+    await savedMessagesGone(page);
     await moved.getByRole('button', { name: /^Reverse: / }).click();
     const reverse = page.getByRole('dialog', { name: 'Reverse this movement' });
     await snap(page, 'stock-reverse-dialog', { element: reverse });

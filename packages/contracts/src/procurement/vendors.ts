@@ -256,8 +256,9 @@ export const ListVendorsInput = z
 export type ListVendorsInput = z.input<typeof ListVendorsInput>;
 
 /**
- * An active vendor of the list whose name is the one asked about once case, spaces and punctuation
- * are set aside, with what tells two of one name apart. No rate.
+ * A vendor whose name is the one asked about once case, spaces and punctuation are set aside, with
+ * what tells two of one name apart. No rate. The form that adds a vendor asks for the active ones;
+ * an import names an archived one as well.
  */
 export const VendorNamesakeDto = z
   .object({
@@ -265,6 +266,7 @@ export const VendorNamesakeDto = z
     name: z.string(),
     gstin: z.string().nullable(),
     city: z.string().nullable(),
+    archived: z.boolean(),
   })
   .strict();
 export type VendorNamesakeDto = z.infer<typeof VendorNamesakeDto>;

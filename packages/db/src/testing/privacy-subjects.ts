@@ -848,6 +848,11 @@ async function employee(
   await tx`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
     values (${target}, 1, 'caller', ${userId}, ${team}, 'calls', 'day', '2026-01-01', 10, ${o})`;
   add(rows, 'targets', target);
+  // In no team, as their role says, so the trigger finds nothing to add as this commits.
+  const stay = newId();
+  await tx`insert into team_membership_changes (id, entity_id, user_id, team_id, from_at)
+    values (${stay}, 1, ${userId}, null, '2026-01-01')`;
+  add(rows, 'team_membership_changes', stay);
   const notice = newId();
   await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, dedupe_key)
     values (${notice}, ${userId}, 1, 'lead_assigned', 'opportunity', ${newId()}, ${`privacy:${notice}`})`;
@@ -908,9 +913,10 @@ async function employee(
     values (${leaveType}, 1, ${`privacy leave ${s.tag} ${label}`}, 12, false, true, ${o})`;
   const ask = newId();
   await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days,
-                                       state, requested_by, note)
-    values (${ask}, 1, ${employeeId}, ${leaveType}, '2098-02-02', '2098-02-02', 1, 'requested', ${userId},
-            ${marker})`;
+                                       state, requested_by, note, decided_by, decided_at, withdrawn_by,
+                                       withdrawn_at, withdraw_reason, approved_to_date)
+    values (${ask}, 1, ${employeeId}, ${leaveType}, '2098-02-02', '2098-02-02', 1, 'cancelled', ${userId},
+            ${marker}, ${o}, now(), ${o}, now(), 'privacy leave cancelled', '2098-02-03')`;
   add(rows, 'leave_requests', ask);
   const grant = newId();
   await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days, reason, created_by)

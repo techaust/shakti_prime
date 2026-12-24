@@ -189,7 +189,8 @@ describe('the first load of every signed-in page', () => {
     expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
     expect(shell).not.toContain('apps/web/src/components/theme.tsx');
     expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
-  });
+    // The first case to walk every page: a busy machine took more than vitest's 5 seconds over it.
+  }, 30_000);
 
   it("holds the Activity log's tables only where changes and events are named", () => {
     expect(pagesLoading('apps/web/src/screens/audit.ts')).toEqual([
