@@ -137,7 +137,7 @@ test.describe('the WhatsApp assistant report, as an Executive', () => {
     await expect(row).toContainText(WHATSAPP.snapshot.message);
     await expect(row).toContainText(CONCIERGE_JOURNEY.shadowDraft);
     await expect(row).toContainText('Nothing sent yet');
-    await expect(row).toContainText('Recorded in shadow');
+    await expect(row).toContainText('Recorded while practising');
     await expectNoAxeViolations(page);
     // The seed's one draft alone, refreshed on every run: its time is masked.
     await snap(page, 'concierge-report', { element: grid, mask: [grid.locator('time')] });

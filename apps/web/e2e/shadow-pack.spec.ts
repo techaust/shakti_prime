@@ -17,7 +17,7 @@ import {
 // suggestions to review of that week, and printed, the sheet alone, light in every theme.
 
 /** Opens an agent's report from Admin › Agents, at the journey's week of company 2. */
-async function openReport(page: Page, link: 'WhatsApp drafts' | 'Co-pilot report') {
+async function openReport(page: Page, link: 'WhatsApp drafts' | 'Call notes report') {
   await page.goto('/admin/agents');
   await showCompany(page, SHADOW_PACK.company.name);
   await page.getByRole('link', { name: link }).click();
@@ -38,11 +38,11 @@ test.describe('the suggestions to review, as an Executive', () => {
     const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
     // Two replies in Shadow (judged by reading them), one refused; the facts and the callback a
     // person bore out after them.
-    await expect(kinds).toContainText('2 recorded in shadow, 0 waiting, 0 approved, 0 rejected');
+    await expect(kinds).toContainText('2 recorded while practising, 0 waiting, 0 approved, 0 rejected');
     await expect(kinds).toContainText(
       '0 agreed, 0 approved after an edit, 0 differed, 2 not known yet',
     );
-    await expect(kinds).toContainText('A reply recorded in shadow is judged by reading it');
+    await expect(kinds).toContainText('A reply recorded while practising is judged by reading it');
     await expect(kinds).toContainText('1 refused by the checks');
     await expect(
       kinds.getByText('1 agreed, 0 approved after an edit, 0 differed, 0 not known yet'),
@@ -78,7 +78,7 @@ test.describe('the suggestions to review, as an Executive', () => {
     await expect(items.nth(1)).toContainText(SHADOW_PACK.drafts[1]);
     await expect(items.nth(1)).toContainText('Nothing yet');
     for (const item of [items.nth(0), items.nth(1)]) {
-      await expect(item).toContainText('Recorded in shadow');
+      await expect(item).toContainText('Recorded while practising');
       await expect(item).toContainText('Compared with the team');
       await expect(item).toContainText('Not known yet');
     }
@@ -99,29 +99,29 @@ test.describe('the suggestions to review, as an Executive', () => {
   });
 
   test('shows the Co-pilot’s figures and its suggestions to review', async ({ page }) => {
-    await openReport(page, 'Co-pilot report');
+    await openReport(page, 'Call notes report');
     const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
     // Follow-ups: one in Shadow nobody set (not known yet), one a person approved (agreed); a
     // template a person rejected (differed).
-    await expect(kinds).toContainText('1 recorded in shadow, 0 waiting, 1 approved, 0 rejected');
+    await expect(kinds).toContainText('1 recorded while practising, 0 waiting, 1 approved, 0 rejected');
     await expect(kinds).toContainText(
       '1 agreed, 0 approved after an edit, 0 differed, 1 not known yet',
     );
-    await expect(kinds).toContainText('0 recorded in shadow, 0 waiting, 0 approved, 1 rejected');
+    await expect(kinds).toContainText('0 recorded while practising, 0 waiting, 0 approved, 1 rejected');
     await expect(kinds).toContainText(
       '0 agreed, 0 approved after an edit, 1 differed, 0 not known yet',
     );
     const spend = page.getByRole('region', { name: 'Spending per lead' });
     await expect(spend).toContainText('₹3.00 a lead, over 1 lead');
     await expect(spend).toContainText('₹3.00 on 3 runs');
-    await expect(spend).toContainText('The Co-pilot hands nothing over');
+    await expect(spend).toContainText('This assistant hands nothing over');
     await expectNoAxeViolations(page);
     await snap(page, 'copilot-kinds', { element: kinds });
     await snap(page, 'copilot-spend', { element: spend });
 
     await page.getByRole('link', { name: 'Suggestions to review' }).click();
     await expect(
-      page.getByRole('heading', { name: "The Co-pilot's suggestions to review", level: 1 }),
+      page.getByRole('heading', { name: "Call notes: suggestions to review", level: 1 }),
     ).toBeVisible();
     const sheet = page.getByTestId('shadow-review');
     await expect(sheet.getByRole('heading', { name: period })).toBeVisible();

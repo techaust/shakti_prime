@@ -16,7 +16,7 @@ import { TRIAGE_JOURNEY } from './setup/triage-journey';
 // people did, nothing of them reaches the Agent Inbox, and Integration health shows the agent's
 // spend.
 
-const REPORT = 'Proposals recorded in shadow, newest first';
+const REPORT = 'Proposals recorded while practising, newest first';
 
 /** A grid's rows: the table's on wider screens, the cards on a phone. */
 const rowsOf = (grid: ReturnType<typeof dataGrid>) =>
@@ -31,9 +31,9 @@ test.describe('as an Executive', () => {
     await page.goto('/admin/agents');
     await showCompany(page, SNAPSHOT_COMPANY.name);
     // The agents screen offers Shadow, and keeps the pipeline and score in Shadow only.
-    const triageActions = page.getByRole('region', { name: 'What Intake and Triage may do' });
+    const triageActions = page.getByRole('region', { name: 'What Lead sorting may do' });
     await expect(
-      page.getByRole('heading', { name: 'What Intake and Triage may do' }),
+      page.getByRole('heading', { name: 'What Lead sorting may do' }),
     ).toBeVisible();
     // Counted in the Triage agent's own section: other agents have shadow-only kinds too (AG3's
     // morning briefing), and their notices show elsewhere on the page.
@@ -42,13 +42,13 @@ test.describe('as an Executive', () => {
     ).toHaveCount(2);
     await expect(
       page.getByRole('combobox', {
-        name: 'Autonomy of Intake and Triage for Choose who takes a new lead',
+        name: 'What Lead sorting may do on its own for Choose who takes a new lead',
       }),
-    ).toContainText('Shadow');
+    ).toContainText('Practises');
 
-    await page.getByRole('link', { name: 'Triage proposals' }).click();
+    await page.getByRole('link', { name: 'Lead sorting proposals' }).click();
     await expect(
-      page.getByRole('heading', { name: 'What the Triage agent proposed', level: 1 }),
+      page.getByRole('heading', { name: 'What Lead sorting proposed', level: 1 }),
     ).toBeVisible();
     const grid = dataGrid(page, REPORT);
     const rows = rowsOf(grid).filter({ hasText: TRIAGE_JOURNEY.customer });
@@ -84,7 +84,7 @@ test.describe('as an Executive', () => {
     await expect(
       page
         .getByRole('listitem')
-        .filter({ hasText: 'Intake and Triage suggests' })
+        .filter({ hasText: 'Lead sorting: a suggestion' })
         .filter({ hasText: TRIAGE_JOURNEY.customer }),
     ).toHaveCount(0);
   });
@@ -92,10 +92,10 @@ test.describe('as an Executive', () => {
   test('Integration health shows the AI spend per agent and company', async ({ page }) => {
     await page.goto('/admin/integrations');
     await expect(page.getByRole('heading', { name: 'AI spend' })).toBeVisible();
-    const grid = dataGrid(page, 'AI spend by agent and company');
+    const grid = dataGrid(page, 'AI spend by assistant and company');
     await expect(
       rowsOf(grid)
-        .filter({ hasText: 'Intake and Triage' })
+        .filter({ hasText: 'Lead sorting' })
         .filter({ hasText: SNAPSHOT_COMPANY.name }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
@@ -108,7 +108,7 @@ test.describe('as a General Manager', () => {
   test('the report opens for the company the GM works in', async ({ page }) => {
     await page.goto('/admin/agents/shadow');
     await expect(
-      page.getByRole('heading', { name: 'What the Triage agent proposed', level: 1 }),
+      page.getByRole('heading', { name: 'What Lead sorting proposed', level: 1 }),
     ).toBeVisible();
     // The GM's company has no proposals in the journeys.
     await expect(page.getByRole('heading', { name: 'How often people agreed' })).toBeVisible();
@@ -121,7 +121,7 @@ test.describe('as a tele-caller', () => {
 
   test('the report is not there', async ({ page }) => {
     await page.goto('/admin/agents/shadow');
-    await expect(page.getByRole('heading', { name: 'What the Triage agent proposed' })).toHaveCount(
+    await expect(page.getByRole('heading', { name: 'What Lead sorting proposed' })).toHaveCount(
       0,
     );
   });

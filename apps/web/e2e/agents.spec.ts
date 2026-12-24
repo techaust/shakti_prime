@@ -24,7 +24,7 @@ import {
 // edits or rejects them, and the command runs as that person.
 
 const INBOX = 'Suggestions waiting for a decision';
-const AGENTS = 'Agents and their settings';
+const AGENTS = 'Assistants and their settings';
 
 /** The card of one suggestion, by the note it carries. */
 function suggestion(page: Page, note: string) {
@@ -68,7 +68,7 @@ test.describe('as a tele-caller', () => {
     await expect(page.getByRole('heading', { name: 'Agent Inbox', level: 1 })).toBeVisible();
     await expect(page.getByRole('link', { name: /^Agent Inbox, \d+ waiting$/ })).toBeVisible();
     const card = suggestion(page, note);
-    await expect(card.getByText('Caller Co-pilot suggests')).toBeVisible();
+    await expect(card.getByText('Call notes: a suggestion')).toBeVisible();
     await expect(card.getByRole('heading', { name: 'Add a follow-up task' })).toBeVisible();
     // What the task would be, read-only: who it is for and its kind.
     await expect(card.getByText('Task for')).toBeVisible();
@@ -192,22 +192,22 @@ test.describe('as an Executive', () => {
     page,
   }) => {
     await page.goto('/admin/agents');
-    await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
     await showCompany(page, SNAPSHOT_COMPANY.name);
     const grid = dataGrid(page, AGENTS);
-    await expect(grid.getByText('Caller Co-pilot', { exact: true })).toBeVisible();
+    await expect(grid.getByText('Call notes', { exact: true })).toBeVisible();
     // The journeys' server runs the stand-in AI service (`AI_TRANSPORT=fake`), so the screen does
     // not say the service is missing.
     await expect(
-      page.getByText('The AI service is not connected yet, so agents make no calls.', {
+      page.getByText('The AI service is not connected yet, so assistants make no calls.', {
         exact: false,
       }),
     ).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'What Caller Co-pilot may do' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What Call notes may do' })).toBeVisible();
     // On a wide screen each action's autonomy box shows the whole of its chosen setting, the
     // longest being "As set for the agent for the group: …".
     if (projectName() !== 'phone') {
-      const boxes = await page.getByRole('combobox', { name: /^Autonomy of .+ for / }).all();
+      const boxes = await page.getByRole('combobox', { name: /^What .+ may do on its own for / }).all();
       expect(boxes.length).toBeGreaterThan(0);
       for (const box of boxes) expect(await cutShort(box)).toBe(false);
     }
@@ -227,16 +227,16 @@ test.describe('as an Executive', () => {
     await page.goto('/admin/agents');
     await showCompany(page, KILL_SWITCH.company.name);
     const grid = dataGrid(page, AGENTS);
-    await grid.getByRole('button', { name: 'Stop Caller Co-pilot' }).click();
-    await expect(page.getByText('Caller Co-pilot is stopped.')).toBeVisible();
-    await expect(grid.getByRole('button', { name: 'Let it run: Caller Co-pilot' })).toBeVisible();
+    await grid.getByRole('button', { name: 'Stop Call notes' }).click();
+    await expect(page.getByText('Call notes is stopped.')).toBeVisible();
+    await expect(grid.getByRole('button', { name: 'Let it run: Call notes' })).toBeVisible();
 
     try {
       await page.goto('/inbox');
       const card = suggestion(page, KILL_SWITCH.title);
       await card.getByRole('button', { name: 'Approve' }).click();
       await expect(
-        page.getByText('This agent is stopped, so its suggestions cannot be approved now.', {
+        page.getByText('This assistant is stopped, so its suggestions cannot be approved now.', {
           exact: false,
         }),
       ).toBeVisible();
@@ -245,9 +245,9 @@ test.describe('as an Executive', () => {
       await page.goto('/admin/agents');
       await showCompany(page, KILL_SWITCH.company.name);
       await dataGrid(page, AGENTS)
-        .getByRole('button', { name: 'Let it run: Caller Co-pilot' })
+        .getByRole('button', { name: 'Let it run: Call notes' })
         .click();
-      await expect(page.getByText('Caller Co-pilot may run again.')).toBeVisible();
+      await expect(page.getByText('Call notes may run again.')).toBeVisible();
     }
 
     // Running again, the same suggestion goes through, as the Executive.
@@ -290,12 +290,12 @@ test.describe('as a General Manager', () => {
 
   test('a GM sees the switches but not the autonomy or the limits', async ({ page }) => {
     await page.goto('/admin/agents');
-    await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
     await expect(
       page.getByText('Only an Executive changes autonomy and spending limits.'),
     ).toBeVisible();
-    await expect(page.getByRole('combobox', { name: /^Autonomy of / })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Stop Caller Co-pilot' })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: /^What .+ may do on its own/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Stop Call notes' })).toBeVisible();
     // What talks cost is theirs to read; the group's stop switch is the Executive's.
     const voice = page.getByRole('region', { name: 'Talk to Shakti' });
     await expect(voice.getByText(/^Spent today: /)).toBeVisible();

@@ -148,7 +148,7 @@ describe('the board grid', () => {
         onDrop={() => undefined}
       />,
     );
-    expect(html).toMatch(/PRJ\/0001.*Proposed.*Proposed by the Project Orchestrator/s);
+    expect(html).toMatch(/PRJ\/0001.*Proposed.*Proposed by an assistant/s);
     const plain = render(
       <BoardGrid
         board={board}
@@ -159,7 +159,7 @@ describe('the board grid', () => {
         onDrop={() => undefined}
       />,
     );
-    expect(plain).not.toContain('Proposed by the Project Orchestrator');
+    expect(plain).not.toContain('Proposed by an assistant');
   });
 
   it('marks the days of an approved leave, and not the day whose midnight ends it', () => {

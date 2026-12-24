@@ -6,6 +6,8 @@ import {
   EditInboxItemInput,
   InboxItemRefInput,
   ListInboxInput,
+  AgentWeeksInput,
+  SaveAgentSettingsInput,
   SetAgentConfigInput,
   SetKillSwitchInput,
   QuoteSuggestionInput,
@@ -15,11 +17,14 @@ import {
   type PromotionSignoffDto,
   type AgentConfigDto,
   type AgentSettingsDto,
+  type AgentSpendSummaryDto,
+  type AgentWeeksDto,
   type InboxCountDto,
   type InboxDecisionDto,
   type InboxItemDoneDto,
   type InboxPageDto,
   type QuoteSuggestionDto,
+  type SavedAgentSettingsDto,
   type ShadowReportDto,
 } from '@shakti/contracts';
 import {
@@ -32,8 +37,11 @@ import {
   executeQuery,
   listInbox as listInboxQuery,
   loadAgentSettings as loadAgentSettingsQuery,
+  loadAgentSpendSummary as loadAgentSpendSummaryQuery,
+  loadAgentWeeks as loadAgentWeeksQuery,
   loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
+  saveAgentSettings as saveAgentSettingsCommand,
   setAgentConfig as setAgentConfigCommand,
   setKillSwitch as setKillSwitchCommand,
   loadShadowReport as shadowReportQuery,
@@ -194,14 +202,46 @@ export async function shadowReport(rawInput: unknown): Promise<ActionResult<Shad
   });
 }
 
+/**
+ * What the assistants spent at the level being viewed: today beside the daily limit, and this
+ * month beside last month to the same day.
+ */
+export async function agentSpendSummary(): Promise<ActionResult<AgentSpendSummaryDto>> {
+  return toResult('agentSpendSummary', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => loadAgentSpendSummaryQuery(context),
+      { name: 'agentSpendSummary' },
+    );
+  });
+}
+
+/** One assistant's record in one company week by week, in a request for that company. */
+export async function agentWeeks(rawInput: unknown): Promise<ActionResult<AgentWeeksDto>> {
+  return toResult('agentWeeks', async () => {
+    const principal = await signedIn();
+    const input = parseInput(AgentWeeksInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => loadAgentWeeksQuery(context, input),
+      { name: 'agentWeeks' },
+    );
+  });
+}
+
 /** A setting for one company runs in a request for it; one for the group in one for every company. */
-async function setting(
+async function setting<T = AgentConfigDto>(
   action: string,
   schema: Schema<{ entityId: number | null }>,
   command: AnyCommand,
   rawInput: unknown,
   idempotencyKey: unknown,
-): Promise<ActionResult<AgentConfigDto>> {
+): Promise<ActionResult<T>> {
   return toResult(action, async () => {
     const principal = await signedIn();
     const input = parseInput(schema, rawInput);
@@ -214,7 +254,7 @@ async function setting(
       command,
       input,
       commandOptions(meta, idempotencyKey),
-    )) as AgentConfigDto;
+    )) as T;
   });
 }
 
@@ -227,6 +267,23 @@ export async function setAgentConfig(
     'setAgentConfig',
     SetAgentConfigInput,
     setAgentConfigCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/**
+ * One assistant's page saved with one press: its daily limit and its kinds of work together, or
+ * nothing when a setting is no longer what the person saw.
+ */
+export async function saveAgentSettings(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<SavedAgentSettingsDto>> {
+  return setting<SavedAgentSettingsDto>(
+    'saveAgentSettings',
+    SaveAgentSettingsInput,
+    saveAgentSettingsCommand,
     rawInput,
     idempotencyKey,
   );

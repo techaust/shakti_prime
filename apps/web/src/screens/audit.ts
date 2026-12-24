@@ -245,6 +245,7 @@ const ACTIONS = {
   'agents.inbox.reject': 'inboxReject',
   'agents.inbox.dismiss': 'inboxDismiss',
   'agents.config.set': 'agentConfigSet',
+  'agents.settings.save': 'agentSettingsSave',
   'agents.killswitch.set': 'agentKillSwitchSet',
   // AU1 promotion, Automatic and demotion.
   'agents.promotion.signoff': 'promotionSignoff',

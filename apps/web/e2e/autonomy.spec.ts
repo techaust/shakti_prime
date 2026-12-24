@@ -70,10 +70,10 @@ test.describe('as an Executive', () => {
     await expect(page.getByText(`${AUTONOMY.agent} now does this on its own here.`)).toBeVisible();
     await expect(dialog).toHaveCount(0);
     await expect(
-      facts.getByText('The agent does this on its own here, and tells the person it was for.'),
+      facts.getByText('The assistant does this on its own here, and tells the person it was for.'),
     ).toBeVisible();
     const box = facts.getByRole('combobox', {
-      name: `Autonomy of ${AUTONOMY.agent} for ${AUTONOMY.action}`,
+      name: `What ${AUTONOMY.agent} may do on its own for ${AUTONOMY.action}`,
     });
     await expect(box).toHaveValue('automatic');
     await expect(
@@ -85,7 +85,7 @@ test.describe('as an Executive', () => {
 
     // Taken back by hand: Needs approval needs no sign-off.
     await box.selectOption('needs_approval');
-    await expect(page.getByText(`The autonomy of ${AUTONOMY.agent} is saved.`)).toBeVisible();
+    await expect(page.getByText(`What ${AUTONOMY.agent} may do on its own is saved.`)).toBeVisible();
     await expect(box).toHaveValue('needs_approval');
   });
 });
@@ -99,7 +99,7 @@ test.describe('at the General Manager’s company', () => {
 
     test('sees the figures but no Sign off', async ({ page }) => {
       await page.goto('/admin/agents');
-      await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
       const facts = actionCard(page, AUTONOMY.action);
       await expect(
         facts.getByText(

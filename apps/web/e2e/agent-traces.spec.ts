@@ -27,20 +27,20 @@ test.describe('the agents’ runs, as an Executive', () => {
     await page.goto('/admin/agents');
     await showCompany(page, AGENT_TRACES.company.name);
     await page.getByRole('link', { name: 'Runs', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Agent runs', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assistant runs', level: 1 })).toBeVisible();
     await expect(
       page.getByText(
-        `Each time an agent worked for ${AGENT_TRACES.company.name} in the last 30 days`,
+        `Each time an assistant worked for ${AGENT_TRACES.company.name} in the last 30 days`,
       ),
     ).toBeVisible();
     await page
-      .getByRole('navigation', { name: 'Agent' })
-      .getByRole('link', { name: 'Sizing and Quote', exact: true })
+      .getByRole('navigation', { name: 'Assistant' })
+      .getByRole('link', { name: 'Draft quotes', exact: true })
       .click();
     await expect(
       page
-        .getByRole('navigation', { name: 'Agent' })
-        .getByRole('link', { name: 'Sizing and Quote', exact: true }),
+        .getByRole('navigation', { name: 'Assistant' })
+        .getByRole('link', { name: 'Draft quotes', exact: true }),
     ).toHaveAttribute('aria-current', 'true');
     await page
       .getByRole('navigation', { name: 'How it ended' })
@@ -51,7 +51,7 @@ test.describe('the agents’ runs, as an Executive', () => {
         .getByRole('navigation', { name: 'How it ended' })
         .getByRole('link', { name: 'Refused by the checks', exact: true }),
     ).toHaveAttribute('aria-current', 'true');
-    const runs = tableOrCards(page, 'Agent runs, newest first');
+    const runs = tableOrCards(page, 'Assistant runs, newest first');
     const run = rowOf(runs, 'It gave a quantity outside what the sizing allows');
     await expect(run).toHaveCount(1);
     await expect(run).toContainText('Make a draft quote from a sizing');
@@ -61,10 +61,10 @@ test.describe('the agents’ runs, as an Executive', () => {
 
     await run.getByRole('link', { name: 'Read', exact: true }).click();
     await expect(
-      page.getByRole('heading', { name: 'What the agent read and wrote', level: 1 }),
+      page.getByRole('heading', { name: 'What the assistant read and wrote', level: 1 }),
     ).toBeVisible();
     const run1 = page.getByRole('region', { name: 'The run' });
-    await expect(run1).toContainText('Sizing and Quote');
+    await expect(run1).toContainText('Draft quotes');
     await expect(run1).toContainText('Refused by the checks');
     const calls = page.getByRole('list', { name: 'What the AI was asked, in order' });
     await expect(calls.getByRole('listitem')).toHaveCount(1);
@@ -81,7 +81,7 @@ test.describe('the agents’ runs, as an Executive', () => {
     await snap(page, 'agent-run-trace', { element: page.locator('main') });
 
     await page.getByRole('link', { name: 'Back to the runs' }).click();
-    await expect(page.getByRole('heading', { name: 'Agent runs', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assistant runs', level: 1 })).toBeVisible();
   });
 });
 
@@ -90,7 +90,7 @@ test.describe('the agents’ runs, as a General Manager', () => {
 
   test('shows no link to the runs and refuses both addresses', async ({ page }) => {
     await page.goto('/admin/agents');
-    await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assistants', level: 1 })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Runs', exact: true })).toHaveCount(0);
     for (const address of [
       '/admin/agents/runs',

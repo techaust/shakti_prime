@@ -18,7 +18,7 @@ import {
 // did.
 
 /** Opens an agent's report from Admin › Agents, at the journey's week of RCREF. */
-async function openReport(page: Page, link: 'Sizing report' | 'Orchestrator report') {
+async function openReport(page: Page, link: 'Draft quotes report' | 'Project follow-up report') {
   await page.goto('/admin/agents');
   await showCompany(page, PHASE6_REPORTS.company.name);
   await page.getByRole('link', { name: link, exact: true }).click();
@@ -41,15 +41,15 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
   test('shows the Sizing and Quote agent’s figures and its draft quotes to review', async ({
     page,
   }) => {
-    await openReport(page, 'Sizing report');
+    await openReport(page, 'Draft quotes report');
     await expect(
-      page.getByRole('heading', { name: 'Sizing and Quote report', level: 1 }),
+      page.getByRole('heading', { name: 'Draft quotes report', level: 1 }),
     ).toBeVisible();
     const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
     // Two draft quotes in Shadow: one the team made with the same lines, one not quoted yet; one
     // the checks refused.
     const quotes = kind(kinds, 'Make a draft quote from a sizing');
-    await expect(quotes).toContainText('2 recorded in shadow, 0 waiting, 0 approved, 0 rejected');
+    await expect(quotes).toContainText('2 recorded while practising, 0 waiting, 0 approved, 0 rejected');
     await expect(quotes).toContainText(
       '1 agreed, 0 approved after an edit, 0 differed, 1 not known yet',
     );
@@ -64,7 +64,7 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
     await page.getByRole('link', { name: 'Suggestions to review' }).click();
     await expect(
       page.getByRole('heading', {
-        name: "The Sizing and Quote agent's suggestions to review",
+        name: "Draft quotes to review",
         level: 1,
       }),
     ).toBeVisible();
@@ -90,15 +90,15 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
   test('shows the Project Orchestrator’s figures and its suggestions to review', async ({
     page,
   }) => {
-    await openReport(page, 'Orchestrator report');
+    await openReport(page, 'Project follow-up report');
     await expect(
-      page.getByRole('heading', { name: 'Project Orchestrator report', level: 1 }),
+      page.getByRole('heading', { name: 'Project follow-up report', level: 1 }),
     ).toBeVisible();
     const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
     // A survey visit the crew was booked for the same day (agreed); papers nobody asked for yet and
     // a late-step alert, both not known.
     const visits = kind(kinds, 'Propose a site visit for a project step');
-    await expect(visits).toContainText('1 recorded in shadow, 0 waiting, 0 approved, 0 rejected');
+    await expect(visits).toContainText('1 recorded while practising, 0 waiting, 0 approved, 0 rejected');
     await expect(visits).toContainText(
       '1 agreed, 0 approved after an edit, 0 differed, 0 not known yet',
     );
@@ -121,7 +121,7 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
     await page.getByRole('link', { name: 'Suggestions to review' }).click();
     await expect(
       page.getByRole('heading', {
-        name: "The Project Orchestrator's suggestions to review",
+        name: "Project follow-up: suggestions to review",
         level: 1,
       }),
     ).toBeVisible();
