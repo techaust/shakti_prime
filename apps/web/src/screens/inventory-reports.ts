@@ -363,7 +363,7 @@ export function reportTable(report: InventoryReportExportDto, words: ReportWords
             text(r.hubCodes.join(', ')),
             date(r.lastMovedAt),
             text(r.daysSince === null ? DASH : count(r.daysSince)),
-            text(r.noMovement ? words.yes : ''),
+            text(r.noMovement ? words.yes : DASH),
             ...('value' in r ? [text(r.value === null ? DASH : formatRupees(r.value))] : []),
           ],
         })),

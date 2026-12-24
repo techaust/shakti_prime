@@ -15457,7 +15457,7 @@
       "mostLeads": "{name} brought the most leads, {leadsText}.",
       "hadMostLeads": "{name} had the most leads, {leadsText}.",
       "alsoMostLeads": "It also brought the most leads.",
-      "alsoHadMostLeads": "The most leads are there too.",
+      "alsoHadMostLeads": "{name} also had the most leads.",
       "noSource": "{leadsText} of {allText} leads have no source.",
       "noCampaign": "{leadsText} of {allText} leads have no campaign.",
       "noCaller": "{leadsText} of {allText} leads have nobody assigned.",

@@ -87,7 +87,7 @@ export function leadsAnswer(
   const [top] = bestLeads;
   if (top === undefined || bestLeads.length > 1 || rows.length === 1) return answer;
   if (top === one && top.key !== null) {
-    answer.push(said(brought ? 'alsoMostLeads' : 'alsoHadMostLeads'));
+    answer.push(brought ? said('alsoMostLeads') : said('alsoHadMostLeads', { name: nameOf(top) }));
   } else if (top.key === null) {
     if (groupBy !== 'segment') {
       answer.push(

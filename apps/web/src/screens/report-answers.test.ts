@@ -109,6 +109,9 @@ describe('where leads and orders come from', () => {
     expect(
       leads([lead('Neha', 40, 3, null), lead('Rakesh', 30, 5, null)], { groupBy: 'caller' }),
     ).toBe('Rakesh had the most leads that ordered, *5 of 30*. Neha had the most leads, 40.');
+    expect(
+      leads([lead('Neha', 40, 7, null), lead('Rakesh', 30, 5, null)], { groupBy: 'caller' }),
+    ).toBe('Neha had the most leads that ordered, *7 of 40*. Neha also had the most leads.');
     expect(leads([lead('Neha', 40, 0, null)], { groupBy: 'caller' })).toBe(
       '40 leads came in, and none has ordered yet.',
     );
