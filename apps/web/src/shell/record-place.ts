@@ -119,13 +119,13 @@ export const RECORD_PAGES: readonly RecordPage[] = [
   { path: '/hr/leave', kind: 'leaveRequest', screen: 'hr-leave', list: { screen: 'hr-leave' } },
   {
     path: '/hr/attendance/team/check-in',
-    kind: 'checkIn',
+    kind: 'attendanceCheckIn',
     screen: 'hr-attendance-team',
     list: { screen: 'hr-attendance-team' },
   },
   {
     path: '/hr/attendance/team/correction',
-    kind: 'dayCorrection',
+    kind: 'attendanceCorrection',
     screen: 'hr-attendance-team',
     list: { screen: 'hr-attendance-team' },
   },

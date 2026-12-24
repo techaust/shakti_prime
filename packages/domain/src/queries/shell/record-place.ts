@@ -17,7 +17,8 @@ interface Place {
 /** Where each kind keeps its records: the table, the record's id and its company. */
 const PLACES: Readonly<Record<RecordKind, Place>> = {
   agentRun: placeOf(schema.agentRuns),
-  checkIn: placeOf(schema.attendanceEvents),
+  attendanceCheckIn: placeOf(schema.attendanceEvents),
+  attendanceCorrection: placeOf(schema.regularisations),
   crew: placeOf(schema.crews),
   // A customer may deal with several companies (ADR 0008). One archived, such as one merged into
   // another, has no page in any of them.
@@ -29,7 +30,6 @@ const PLACES: Readonly<Record<RecordKind, Place>> = {
       where ${schema.accounts.id} = ${schema.accountEntities.accountId}
         and ${schema.accounts.archivedAt} is null)`,
   },
-  dayCorrection: placeOf(schema.regularisations),
   dispatch: placeOf(schema.dispatches),
   employee: placeOf(schema.employees),
   expenseClaim: placeOf(schema.expenseClaims),
