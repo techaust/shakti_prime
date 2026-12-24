@@ -294,8 +294,11 @@ export function AppShell({
             className="text-text-muted border-border max-md:size-control-phone @container h-8.5 max-w-110 min-w-0 flex-1 justify-start overflow-hidden px-2.5 font-normal max-md:ml-auto max-md:flex-initial max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
           >
             <SearchIcon aria-hidden />
-            {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone. */}
-            <span className="flex-1 truncate text-left max-md:sr-only">{t('search')}</span>
+            {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone
+                and where the box has no room for a word of them. */}
+            <span className="flex-1 truncate text-left opacity-0 @min-[8rem]:opacity-100 max-md:sr-only">
+              {t('search')}
+            </span>
             {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
             <kbd
               aria-hidden
