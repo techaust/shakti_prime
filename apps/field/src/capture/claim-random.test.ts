@@ -213,7 +213,8 @@ async function run(seed: number): Promise<void> {
       await chooseVersion(engine, item, side);
     },
   };
-  const names = Object.keys(acts);
+  // What brings two versions about comes more often than the rest.
+  const names = [...Object.keys(acts), 'send', 'website', 'website', 'sync', 'choose', 'choose'];
   const act = async (name: string) => {
     const before = atOffice()?.state;
     steps.push(name);
