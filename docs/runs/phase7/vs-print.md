@@ -297,7 +297,7 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 ### Done, taken over, 23-12-2026, seat 14 (lane 791)
 Ran in the lead's cloud VM, worktree `vs-print`, Postgres on 54332, on the branch as seat 3 left it (`05fe14b10`). No skill was loaded: the brief names none for part A. What follows is what this seat ran and saw itself; the report above is seat 3's, corrected where its text was untrue (listed below).
 
-**How it stands.** Points 1 to 8 and 10, and the paper of point 9, are built. **The screen of point 9 waits for `vs-shell`,** which was not on `main` at `e3b147768`; nothing of that branch was taken in.
+**How it stands.** Points 1 to 8 and 10, and the paper of point 9, are built. **The screen of point 9 waits for `vs-shell`,** which was not on `main` at `4ca005c5c`; nothing of that branch was taken in.
 
 **The papers, printed again and looked at.** All 54 papers and the 7 guides went through the real renderer (`createPrintRenderer(chromiumForRuntime())`) to PDF, 114 pages, 0.11 to 0.25 s each, and every page was opened as a picture: each kind ordinary, long, with the longest names, with nothing recorded and cancelled, the quotation, proforma and challan beside the drawing, and four of them also in black and white. Seat 3's scores are fair and stand, with the changes below.
 
@@ -310,7 +310,9 @@ Ran in the lead's cloud VM, worktree `vs-print`, Postgres on 54332, on the branc
 6. A count with no lines said "0 of 0"; it says "None".
 7. A database suite, `apps/web/tests/purchase-order-render.test.ts`, still looked for the old cancelled mark by its style name (`class="cancelled"`), which no paper has now, so it failed on this branch. It asks for the paper's sentence instead, "Please do not send goods against this order.", absent from version 1 and present on version 2, so it holds as much as before. A search of the suites, the unit tests and the journeys for the other 13 style names that are gone found no further one.
 
-Each of 1 to 6 has a test. Seen to fail without its guard: 1, 2 and 4, the cancelled proforma's box in the template, and the cancelled state in `proformaPrintOf()` (which the figures' test catches too, by the bank account).
+8. On a quotation with several terms beside the code to scan, the label "Terms" broke into "Term" and "s". No paper of the fixtures has that; this seat found it on the journey's own picture. The label no longer shrinks, and `print.spec.ts` counts its lines. A scan in the browser of the 54 papers and the seed's print pages at two widths (134 views) for a word broken in its middle found this one before the mend and none after.
+
+Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failure itself), the cancelled proforma's box in the template, and the cancelled state in `proformaPrintOf()` (which the figures' test catches too, by the bank account).
 
 **The figures.** `figures-before.json` was made again by this seat from the old templates (the tree at `6595a94ca`, where no template differs from the base): it is equal to the one kept, for all 54 papers. Old and new totals, lines and words are equal on every quotation, proforma, purchase order and challan, for example quotation of seven lines ₹3,35,331.00 and ₹3,35,331.00, forty lines ₹26,92,306.00 and ₹26,92,306.00, the largest ₹88,96,99,999.00 and ₹88,96,99,999.00. The count sheet's net value was not set as a total before; it is the same sum.
 
@@ -321,11 +323,33 @@ Each of 1 to 6 has a test. Seen to fail without its guard: 1, 2 and 4, the cance
 **Corrected in the text above:** 54 papers, not 55 (the testing document too); a challan's values in the fixture are fixed strings and do not add up to its total, so its picture shows lines of ₹1,30,200.00 under a total of ₹3,05,172.68; the duplicated checklist, "How this slice runs" and "Report" sections stand once.
 
 **Checks of this seat, on the branch as it is left**
-CHECKS
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 tasks; `web` again after the last change: passed |
+| `pnpm lint`, whole repository, and `eslint` of each folder touched | passed; `apps/web/e2e` and `src/print` again after the last change |
+| `format:check`, `copy-lint` | passed |
+| Unit tests, whole packages | web 2,734 passed and 1 skipped (290 files), domain 4,329 (170), contracts 382 (33), db 240 (18); after mend 8 the papers' 256 again (15 files) |
+| `pnpm test:security`, in full, once | db 3,803 passed (117 files); domain 3,014 (191); web 821 passed, 3 skipped and **1 failed** (74 files): the test of mend 7. After the mend that file and the four others that print papers: 37 passed, 1 skipped (5 files). After mend 8 the quotation's and the purchase order's: 28 (2 files). The suite was not run in full a second time: since that run only that test, one style rule and one journey changed |
+| `pnpm build`, `js-budget` | passed; 137 pages within their budget; both again after mend 8 |
+| `pnpm db:docs` | no difference |
+| `check-doc-links.py` | 1 finding, `vs-kit.md` has no page that names it: it stands so in this branch's base, and reports on `main` name it too |
+| Journeys: `print`, `print-pdf`, `help`, `stock-counts`, `labels` | see below |
+
+**The journeys** ran on the database the suites had used, seeded before each run, in this VM's Chromium.
+- With the pictures compared: 68 passed, 17 failed, each on a picture, 3 passed on the first try and failed only when a later picture made Playwright repeat their block, and 3 did not run behind those. The fonts of this VM differ (the labels, which part A does not touch, differ too), and the papers' pictures are to be made again, so this says nothing for or against a picture.
+- With the pictures not compared (`--ignore-snapshots`), so that every step behind them runs: 91 passed, 54 skipped (light only, or another width), none failed.
+- After mend 8, on the final build, the same specs took two seeded runs to pass between them. The first: 90 passed, 1 failed, the new assertion, which measured the wrong thing and was mended. The second: 88 passed, and the test of feedback failed in the three projects, because the day's 10 messages were used up by the runs before; it had passed in the first. A run in between without the seed failed on the counts and the feedback and is not counted.
+
+**Not done or not known**
+- The screen of point 9, as above.
+- Nothing was printed on real paper, and no code was scanned with a phone.
+- The count sheet's page numbers were not tried in Firefox or Safari.
+- "Seven lines fit one page" holds for a quotation with one term and no code to scan, which is what the loader gives today. With four terms and a code (the spike's own quotation) seven lines take two pages, with or without a letterhead; the last line goes over with what closes the paper, as the rule asks.
 
 **For the prep, beside seat 3's list**
-- `main` was not taken in. A dry merge with `e3b147768` clashes in four generated files only: `data-dictionary.md`, `erd.md`, `_journal.json` and `0446_snapshot.json`. `main` holds a 0446 of its own and reaches 0451, so the migration moves after it, and the two rows of `docs/05-database.md` that name 0446 move with it.
-- The mends change `print-challan-delivery` (new) and no other picture's words.
+- `main` was not taken in. A dry merge with `4ca005c5c` clashes in four generated files only: `data-dictionary.md`, `erd.md`, `_journal.json` and `0446_snapshot.json`. `main` holds a 0446 of its own and reaches 0454, so the migration moves after it, and the two rows of `docs/05-database.md` that name 0446 move with it.
+- The mends change the quotation's pictures (8) and `print-challan-delivery` (3), all already on seat 3's list, and no other. No picture was committed.
+- A run of the journeys needs its seed each time, and at most three runs a day on one database: each sends three messages of feedback, and a person may send 10 a day.
 
 **Questions for the lead:** seat 3's four stand, and this seat adds one.
 5. A proforma with nothing due still shows the bank account and the UPI ID, so that a customer may pay early. Is that wanted, or should the box show them only when something is asked for?
