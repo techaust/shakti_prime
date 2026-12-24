@@ -74,15 +74,16 @@ const heldBy = (hubId: string | undefined): SQL => sql`exists (
  * An item with a balance above zero in a quarantine bin of the company of `e`, over `i` and `e`.
  * The quarantine bins' balances are read once and each item looked up among them, so a counter's
  * blind-count policy is weighed on those alone; asked item by item it was on every balance held.
+ * `is true` keeps it such a look-up: as a join it was guessed at a few rows and read for each item.
  */
 const inQuarantine = (
   companies: readonly number[],
   hubId: string | undefined,
-): SQL => sql`(e.id, i.id) in (
+): SQL => sql`((e.id, i.id) in (
       select b.entity_id, b.item_id from stock_balances b
        where b.entity_id = any(${companyArray(companies)}) and b.qty_on_hand > 0
          and b.bin_id = any(array(select bn.id from bins bn where bn.kind = 'quarantine'))
-         ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`})`;
+         ${hubId === undefined ? sql`` : sql`and b.warehouse_id = ${hubId}`}) is true)`;
 
 /**
  * An item on the All items list, over `i` (items) and `e` (the companies): held, and of what the
