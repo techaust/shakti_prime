@@ -176,7 +176,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await asked.getByRole('button', { name: 'Change the vendor' }).click();
     await expect(takeOff).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: 'Vendor' })).toBeFocused();
-    await chooseVendor(page, PURCHASE_ORDER_JOURNEY.emailVendor);
+    await chooseVendor(page, SNAPSHOT_VENDORS.solar);
 
     await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
     await leave.getByRole('button', { name: 'Leave' }).click();
