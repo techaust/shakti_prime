@@ -1,10 +1,5 @@
 import type { CloseLeftSignInsDto, Principal } from '@shakti/contracts';
-import {
-  closeLeftSignIns,
-  companyStanding,
-  executeCommand,
-  executeQuery,
-} from '@shakti/domain';
+import { closeLeftSignIns, companyStanding, executeCommand, executeQuery } from '@shakti/domain';
 import { defaultAuthDeps } from '../../auth/deps';
 import { principalCache } from '../../auth/principal-cache';
 import { logger } from '../../log';

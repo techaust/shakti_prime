@@ -73,7 +73,9 @@ export function ClosedLastNight({
                 canAct(row) ? (
                   <Button
                     variant="secondary"
-                    aria-label={t(row.backOnStaff ? 'openLabel' : 'putBackLabel', { name: row.name })}
+                    aria-label={t(row.backOnStaff ? 'openLabel' : 'putBackLabel', {
+                      name: row.name,
+                    })}
                     onClick={(event) => {
                       opener.current = event.currentTarget;
                       setAsking(row);

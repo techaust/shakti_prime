@@ -15752,7 +15752,7 @@
       "title": "Mark {name} as left?",
       "titleChange": "Change the last day of {name}?",
       "until": "Until their last day is over they work as before. Until then you can change the day or take it back.",
-      "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but the days between stay without their check-ins.",
+      "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but not undo the days between: those stay without check-ins.",
       "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
       "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
       "signInClosed": "Their sign-in is closed already.",
@@ -15765,7 +15765,7 @@
       "standingUnread": "An Executive sees the rest, such as open leads and teams.",
       "leftOn": "Last day on the staff",
       "dateHelper": "As DD-MM-YYYY.",
-      "leftOnMissing": "Type the day the person left.",
+      "leftOnMissing": "Type their last day.",
       "submit": "Mark as left",
       "submitChange": "Change last day",
       "saved": "The last day of {name} is {date}."

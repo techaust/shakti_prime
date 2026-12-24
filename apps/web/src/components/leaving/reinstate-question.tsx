@@ -68,7 +68,8 @@ export function ReinstateQuestion({
       error={refusal}
       field={{
         label: t('backFrom'),
-        helper: leftOn == null ? t('dateHelper') : t('dateHelperAfter', { date: formatDate(leftOn) }),
+        helper:
+          leftOn == null ? t('dateHelper') : t('dateHelperAfter', { date: formatDate(leftOn) }),
         control: (
           <DateInput
             onValueChange={(iso) => {

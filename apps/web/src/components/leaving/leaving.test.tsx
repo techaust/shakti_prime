@@ -136,11 +136,12 @@ const nothing: PersonStandingDto = {
 };
 
 describe("HR's question before Mark as left", () => {
-  const ask = (facts: Partial<LeavingFacts>) =>
+  const ask = (facts: Partial<LeavingFacts>, leftOn: string | null = null) =>
     render(
       <LeftQuestion
         employeeId={RECORD}
         name="Mohan Lal"
+        leftOn={leftOn}
         facts={{
           leaving: { signIn: 'open', someoneTold: true },
           closesItself: false,
@@ -191,7 +192,16 @@ describe("HR's question before Mark as left", () => {
   });
 
   it('asks for the last day', () => {
-    expect(ask({})).toContain('Type the day the person left.');
+    expect(ask({})).toContain('Type their last day.');
+  });
+
+  it('says that they work as before until then, and what cannot be undone afterwards', () => {
+    const html = ask({});
+    expect(html).toContain('Until their last day is over they work as before.');
+    expect(html).toContain('you can change the day or take it back');
+    expect(html).toContain('not undo the days between');
+    expect(html).toContain('Mark Mohan Lal as left?');
+    expect(ask({}, '2027-01-31')).toContain('Change the last day of Mohan Lal?');
   });
 });
 

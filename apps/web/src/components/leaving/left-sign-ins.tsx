@@ -14,9 +14,7 @@ import { formatDate } from '../../screens/format';
 import { leftFacts, leftStep } from '../../screens/leaving';
 import { personHref } from '../../screens/user-roles';
 
-const SuspendQuestion = dynamic(() =>
-  import('./suspend-question').then((m) => m.SuspendQuestion),
-);
+const SuspendQuestion = dynamic(() => import('./suspend-question').then((m) => m.SuspendQuestion));
 
 /**
  * Who left and can still sign in (docs/03-roadmap-appendix/phase5.md §6.4), at the top of Home and
@@ -86,7 +84,10 @@ export function LeftSignIns({
   };
   return (
     <div ref={place} tabIndex={-1} className="outline-none">
-      <Section title={t('heading')} note={left.more ? t('more', { count: left.people.length }) : undefined}>
+      <Section
+        title={t('heading')}
+        note={left.more ? t('more', { count: left.people.length }) : undefined}
+      >
         <TodoList label={t('heading')}>
           {left.people.map((person) => (
             <TodoItem

@@ -127,9 +127,7 @@ describe('the leave that does not come back with a person', () => {
     approvedToDate: '2026-12-15',
   };
   it('names the days cut off the end, and the whole of leave cancelled whole', () => {
-    expect(leaveNotBack([leave], '2026-12-12')).toEqual([
-      { from: '2026-12-13', to: '2026-12-15' },
-    ]);
+    expect(leaveNotBack([leave], '2026-12-12')).toEqual([{ from: '2026-12-13', to: '2026-12-15' }]);
     expect(
       leaveNotBack(
         [{ ...leave, state: 'cancelled', toDate: '2026-12-15', approvedToDate: null }],

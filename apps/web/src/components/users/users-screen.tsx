@@ -357,9 +357,14 @@ export function UsersScreen({
                   replace(user);
                   close();
                   toast.success(
-                    t(user.status === 'invited' ? 'reactivateDialog.doneInvited' : 'reactivateDialog.done', {
-                      name: user.displayName,
-                    }),
+                    t(
+                      user.status === 'invited'
+                        ? 'reactivateDialog.doneInvited'
+                        : 'reactivateDialog.done',
+                      {
+                        name: user.displayName,
+                      },
+                    ),
                   );
                 }}
               />

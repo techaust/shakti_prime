@@ -87,7 +87,10 @@ export function LeftQuestion({
               {t('standing')}
               {stands.lines.map((line) => (
                 <span key={line.kind} className="block">
-                  {t('standingLine', { what: lines(line.kind, { count: line.count }), where: line.where })}
+                  {t('standingLine', {
+                    what: lines(line.kind, { count: line.count }),
+                    where: line.where,
+                  })}
                 </span>
               ))}
             </span>

@@ -63,10 +63,7 @@ try {
       .replaceAll('p_day', `'${DAY}'::date`)
       .replaceAll('p_statuses', `array['active', 'invited']`)
       .replaceAll('p_user', 'null::uuid');
-    print(
-      'app.left_staff(): everybody',
-      await m.unsafe(`explain (analyze, buffers) ${leftStaff}`),
-    );
+    print('app.left_staff(): everybody', await m.unsafe(`explain (analyze, buffers) ${leftStaff}`));
   });
   const rows = await withRequestContext(
     principalFor('executive'),

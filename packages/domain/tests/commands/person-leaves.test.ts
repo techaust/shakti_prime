@@ -905,12 +905,7 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     const people = [elsewhere, unrecorded, lastDayToCome, gone];
     for (const p of people) await leaves(p.employeeId, day(-1));
     const out = await close();
-    expect(people.map((p) => out.closedUserIds.includes(p.id))).toEqual([
-      false,
-      true,
-      false,
-      true,
-    ]);
+    expect(people.map((p) => out.closedUserIds.includes(p.id))).toEqual([false, true, false, true]);
     for (const p of [elsewhere, lastDayToCome]) {
       expect(await statusOf(p.id)).toBe('active');
       expect(await waiting(exec, p.id)).toBeDefined();
@@ -992,10 +987,7 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
       stillClosed: true,
     };
     expect(await read(hr)).toEqual([inE]);
-    expect(await read(exec)).toEqual([
-      inE,
-      { ...inE, entityId: OTHER, employeeId: null },
-    ]);
+    expect(await read(exec)).toEqual([inE, { ...inE, entityId: OTHER, employeeId: null }]);
     for (const who of [gm, workers()]) {
       await expect(read(who)).rejects.toMatchObject({ code: 'forbidden' });
     }
@@ -1278,7 +1270,9 @@ describe("what still stands in a person's name", () => {
     const typeId = type?.id ?? newId();
     if (type === undefined) {
       await asMigrator(
-        (m) => m`insert into leave_types (id, name, days_per_year, carries_forward, is_paid, created_by)
+        (
+          m,
+        ) => m`insert into leave_types (id, name, days_per_year, carries_forward, is_paid, created_by)
                  values (${typeId}, ${`Leaving ${TAG}`}, 12, false, true, ${hr.id})`,
       );
     }
@@ -1316,7 +1310,11 @@ describe("what still stands in a person's name", () => {
     });
     const crew = newId();
     const slots: string[] = [];
-    const slot = async (who: { engineer?: string; crew?: string }, ahead: number, state: string) => {
+    const slot = async (
+      who: { engineer?: string; crew?: string },
+      ahead: number,
+      state: string,
+    ) => {
       const id = newId();
       slots.push(id);
       await asMigrator((m) =>

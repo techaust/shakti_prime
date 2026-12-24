@@ -11,4 +11,5 @@ export function isOnStaff(leftOn: string | null, now: Date = new Date()): boolea
 }
 
 /** The same question of a column, `app.on_staff()`. */
-export const onStaffSql = (leftOn: SQLWrapper): SQL<boolean> => sql<boolean>`app.on_staff(${leftOn})`;
+export const onStaffSql = (leftOn: SQLWrapper): SQL<boolean> =>
+  sql<boolean>`app.on_staff(${leftOn})`;
