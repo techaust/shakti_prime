@@ -263,7 +263,7 @@ describe('the last question', () => {
   it('says which person of that name it is, and sends nothing before the box is ticked', async () => {
     await question();
     expect(document.body.textContent).toContain(
-      'Asha (On the customer Rao farm, phone ending 0021)',
+      'Asha (on the customer Rao farm, phone ending 0021)',
     );
     await press();
     expect(sent).toEqual([]);

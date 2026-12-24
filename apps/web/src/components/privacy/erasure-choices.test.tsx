@@ -233,6 +233,13 @@ describe('what a case tells before an erasure', () => {
     expect(html).toContain('#account-leads"');
   });
 
+  it('names a customer once in its own row, with what more is known of it', () => {
+    const once = section([item({ kind: 'customer', text: 'Rao farm', customer: RAO })]);
+    expect(once.text.split('Rao farm')).toHaveLength(2);
+    const more = section([item({ kind: 'customer', text: 'Rao farm, 08', customer: RAO })]);
+    expect(more.text).toContain('Rao farm, 08');
+  });
+
   it('says on a record that an open order holds it back', () => {
     const order = { id: ORDER, no: 'SE/12', entityId: 1 };
     expect(section([item({ kind: 'customer', order })]).text).toContain(
