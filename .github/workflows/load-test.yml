@@ -1,29 +1,28 @@
 name: Load test
 
-# The load test of NFR-01 and NFR-02 against a hosted site that is not production
-# (docs/04-architecture-appendix/load-test.md §4): started by hand only, on the owner's yes for each
-# run, with the site's database compute raised for the hours it runs
-# (docs/03-roadmap-appendix/phase7.md §2, question 1). k6 runs `tools/load/run.js` with the
-# scenario and length chosen here; the thresholds are NFR-01's, and the run's record goes to the
-# job summary and an artifact.
+# The load test of NFR-01 and NFR-02 against the one hosted site, https://shaktiprime.com, only while
+# its database holds made-up data: before the clean start (the owner's decision of 24-12-2026;
+# docs/04-architecture-appendix/load-test.md §4). Started by hand only, on the owner's yes for each
+# run, with the database's compute raised for the hours it runs
+# (docs/03-roadmap-appendix/phase7.md §2, question 1). k6 runs `tools/load/run.js` with the scenario
+# and length chosen here; the thresholds are NFR-01's, and the run's record goes to the job summary
+# and an artifact.
 #
-# Where it goes is the input `site`: the preview site, https://preview.shaktiprime.com, or another
-# https address the owner types. The first step refuses anything else, and the scripts check it
-# again before their first request (`tools/load/lib/target.js`): production's domain, and every
-# name under it but the preview site, is refused by name, k6 refuses production's names, and no
-# redirect is followed. The workflow holds no production secret. It runs from main only, so the
-# scripts that run are the reviewed ones.
+# The address is written below and is no input. What says that the time is right is the accounts
+# file: `load-data.ts accounts` makes it only when the database itself carries the owner's mark for
+# made-up data, and the scripts refuse one older than 12 hours, one that names no project, and a site
+# that does not know its first session (`tools/load/lib/target.js`), so after the clean start no run
+# can start. k6 refuses every other name under the domain, and no redirect is followed.
 #
 # The ingestion scenario is not offered: it runs on a developer's machine only (the owner's
 # decision of 30-11-2026), since a hosted site checks every enquiry with a real Turnstile secret
 # that no load run can answer. `all` here is the other four together.
 #
-# The secret lives in the GitHub environment `load-test-preview`, which the owner creates with the
-# owner as its required reviewer (so each run waits for the owner's yes) and the one secret inside
-# it, LOAD_TEST_ACCOUNTS: the file `tools/load/seed/load-data.ts accounts` writes for the site (the
+# The secret lives in the GitHub environment `load-test`, which the owner makes for the test with the
+# owner as its required reviewer (so each run waits for the owner's yes) and `main` as its one
+# branch, and deletes after it. Its one secret is LOAD_TEST_ACCOUNTS: the file `tools/load/seed/load-data.ts accounts` writes for the site (the
 # load accounts' sessions, good for 12 hours of idleness, and the fixtures), made again before each
-# run and cleared after it (docs/04-architecture-appendix/load-test.md §4). The k6 scripts refuse
-# a file made for another site.
+# run and cleared after it (docs/04-architecture-appendix/load-test.md §4).
 #
 # The interaction figures are held to NFR-01 net of the network baseline the run measures first:
 # the runner is GitHub-hosted, and GitHub chooses its region (usually the United States), while
@@ -31,11 +30,6 @@ name: Load test
 on:
   workflow_dispatch:
     inputs:
-      site:
-        description: The site's address (https), never production's
-        type: string
-        default: https://preview.shaktiprime.com
-        required: true
       scenario:
         description: Which scenario
         type: choice
@@ -60,45 +54,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 270
     # The owner's approval and the one secret (above); the owner creates it, never this workflow.
-    environment: load-test-preview
+    environment: load-test
     env:
-      LOAD_BASE_URL: ${{ inputs.site }}
+      LOAD_BASE_URL: https://shaktiprime.com
       LOAD_RUNNER: a GitHub-hosted runner (ubuntu-latest, in a region GitHub chooses, usually the United States)
     steps:
-      - name: Only from main, to a hosted site that is not production, and no ingestion
+      - name: Only from main, and no ingestion
         env:
           REF: ${{ github.ref }}
           SCENARIO: ${{ inputs.scenario }}
         run: |
           if [ "$REF" != 'refs/heads/main' ]; then
-            echo 'Run this from main, so only the reviewed load scripts reach a hosted site.'
+            echo 'Run this from main, so only the reviewed load scripts reach the hosted site.'
             exit 1
           fi
-          site=$(tr '[:upper:]' '[:lower:]' <<< "$LOAD_BASE_URL")
-          site="${site%/}"
-          if ! [[ "$site" =~ ^https://[a-z0-9][a-z0-9.-]*\.[a-z]+$ ]]; then
-            echo 'The site must be an https address with no path, port or user, such as https://preview.shaktiprime.com.'
-            exit 1
-          fi
-          host="${site#https://}"
-          case "$host" in
-            preview.shaktiprime.com) ;;
-            shaktiprime.com | *.shaktiprime.com)
-              echo 'The site is production, or a name under its domain: a load run never goes there.'
-              exit 1
-              ;;
-            amplifyapp.com | *.amplifyapp.com | cloudfront.net | *.cloudfront.net)
-              echo "The site is an Amplify or CloudFront default address, which may be production's: name the preview site by its own address, https://preview.shaktiprime.com."
-              exit 1
-              ;;
-          esac
           case ",$SCENARIO," in
             *,ingestion,*)
               echo 'The ingestion scenario runs on a developer machine only: a hosted site checks every enquiry with a real Turnstile secret, which a load run cannot answer.'
               exit 1
               ;;
           esac
-          echo "The run goes to $site."
+          echo "The run goes to $LOAD_BASE_URL."
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -110,7 +86,7 @@ jobs:
           ACCOUNTS: ${{ secrets.LOAD_TEST_ACCOUNTS }}
         run: |
           if [ -z "$ACCOUNTS" ]; then
-            echo 'The secret LOAD_TEST_ACCOUNTS of the environment load-test-preview is empty: make the file with load-data.ts accounts for this site and add it.'
+            echo 'The secret LOAD_TEST_ACCOUNTS of the environment load-test is empty: make the file with load-data.ts accounts for this site and add it.'
             exit 1
           fi
           umask 077
