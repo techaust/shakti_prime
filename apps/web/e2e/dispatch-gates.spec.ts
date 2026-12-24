@@ -121,7 +121,8 @@ test.describe("a dispatch waiting for the customer's loan", () => {
       await page.goto(loanSheet);
       await expectHeld(page, 'This dispatch cannot leave yet', 'Accounts sees to it.');
       await expect(checks(page).getByText('Everything is in place')).toHaveCount(0);
-      await expect(page.getByRole('main')).not.toContainText(/loan|payment/i);
+      // The customer's own name is "Journey loan farm".
+      await expect(page.getByRole('main')).not.toContainText(/loan(?! farm)|payment/i);
       await expectNoAxeViolations(page);
     });
   });
