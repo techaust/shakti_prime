@@ -728,20 +728,83 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - **8 in part, low:** at 200 % text the card fits, but the sheet still moves sideways, 18 px at 400 px and 98 px at 320 px: the buttons *Add an unlisted item* and *Save and go to the next* do not wrap.
 - **Low, new: "Ready to leave" counts what cannot leave.** The overview's *Ready to leave 1* and the filter of that name hold a dispatch whose row and page say "Cannot leave yet". Call the figure by its state ("Picked"), or count only what nothing holds.
 
-**Rules taken out one at a time** (20 so far, each put back; the database's on a copy, the code's under the lock; the tests are green before and after):
+**Rules taken out one at a time** (24, each put back; the database's on a copy, the code's under the lock; the tests are green before and after):
 
 | Taken out | Who notices |
 |---|---|
 | Picking: the number made whole in the screen or in the box; more than is left let through; the message with the total | `picking-screen`, 1 to 3 cases each |
-| A part of a piece: in picking, counting and adjusting on the screen; in picking and counting on the server | one test each |
+| A part of a piece: in picking, counting and adjusting on the screen; in picking, counting and adjusting on the server | one test each |
 | A new key with each press | 5 cases in 3 files |
 | 0476: my own count told as another's | `stock-counts` (domain) |
 | 0477: any company; the payment left out; the right not asked | 1 to 3 cases of `dispatch-holds` and `dispatch-work` |
 | 0478: what moved during the count left out | 3 cases of `stock-counts` |
 | 0479: the role left out of `blind`, `hidden` or `hides`; the old policy on balances or movements | `stock-two-roles`, 3 to 6 cases |
-| **0479: the old policy on `serials` or on `reservations`** | **nobody, in the six files of the rule; a wider run waits for the lock** |
+| **0479: the old policy on `serials` or on `reservations`** | **nobody: 270 cases of 18 files about stock, counts, dispatches, search and both pools** |
+| 0479: a role that also corrects stock counted as blind | nobody in those files; it hides too much, never too little |
 | *Save* no longer waits for a code still being looked up | nobody (1,384 cases) |
 
 **Low, a test that depends on the machine's pace:** `counting-screen` ("names the one the records do not know") failed once beside a break that does not touch it: the box is fetched later and `settled()` does not wait for it.
 
-Still to come: the wider run of the breaks nobody noticed, the journeys, the scores.
+#### The check of the fixes, together
+
+**Verdict: the high finding is closed, and nothing found now blocks the merge.**
+
+**What is open, by rank**
+
+| Rank | What | Where | When it goes wrong | The fix | Certainty |
+|---|---|---|---|---|---|
+| Critical, high | none | | | | |
+| Medium | A comma typed as a point is dropped: "1,2" is 12 | `packages/ui/src/number-value.ts` `typedNumber()`; the same line in `apps/web/src/screens/inventory.ts` (adjust, move) and `screens/stock-counts.ts` | a person used to a comma key, or a thumb beside the point: ten times the metres picked, taken out or counted, and the saved message is the only sign | take a comma only where it groups thousands (`1,200`, `12,500`, `1,25,000`); refuse any other in words. Older than the slice in the adjusting and counting boxes | confirmed: 12 for 1,2 in picking, 15 for 1,5 in the other two, in the ledger |
+| Medium | Nobody would notice the blind count of a two-role person falling off serial numbers or holds | `packages/domain/tests/queries/stock-two-roles.test.ts` | the policies hold today; with `main`'s old one put back on `serials` or `reservations`, 270 cases stay green while a counter reads the counted hub's 12 serial numbers and 30 holds | read both tables in the same cases as the balances | confirmed: each policy put back alone |
+| Low | The counting sheet moves sideways at 200 % text | `counting-screen.tsx`, the buttons *Add an unlisted item* and *Save and go to the next* | 18 px at 400 px, 98 px at 320 px | let the two buttons wrap | confirmed |
+| Low | "Ready to leave" counts a dispatch that cannot leave | the overview's figure and the filter `kind=ready` | "Ready to leave 1" opens a row that says "Cannot leave yet" | name it by its state, or count what nothing holds | confirmed |
+| Low | The figures of an item do not add up once a part is picked or in quarantine | the row of *All items* and the item's *Free now* | "147 on hand, 0 held, 120 free"; only the hub's line below says "27 set apart" | say what is set apart in the same line | confirmed |
+| Low | *Stock movements* leaves the counted shelves out in silence | the report's page; older than the slice | a counter takes a short report for a whole one | the sentence the two other reports have | confirmed |
+| Low | *Save* with a code still being looked up is held by no test | `picking-screen.tsx`, `scan.all()` | the break passes all 1,384 cases | one case with a slow answer | confirmed |
+| Low | Two tests that fail by chance | `dispatch-work` looks for `60000` in ids too; `counting-screen` does not wait for a box that is fetched | red on sound code | leave ids out; wait for the box | confirmed, each seen once |
+
+**The findings of the first review**
+
+| # | Now | Seen how |
+|---|---|---|
+| 1, 6 | closed, but for the comma above | the box and the ledger after each press at 400 px |
+| 2 | closed | seven addresses as Store Manager, for a loan, a payment, both and neither |
+| 3 | closed | the answer cut off after the server had it, in *Adjust*, *Move* and *Make a dispatch*: one row each after the second press. A panel's certificate by its test only |
+| 4 | closed | a Store Manager's item, movements, lists and dispatch during a count |
+| 5, 7 | closed | two quick codes and one again; one wrong code of three |
+| 8 | in part | the card fits; the sheet moves sideways (above) |
+| 9 | closed | a new key with each press fails 5 cases |
+| 10 | closed | the camera runs in the dialog, with a stand-in camera; no real phone |
+| 11 | in part, as seat 10 says | at a million balances the report's first page takes 53 ms at p95 as Inventory Manager and 185 ms as Store Manager with counts live. *Running low* over four companies with counts live stays over the 300 ms: 0.7 s by the appendix, 1.3 s here beside another lane's run |
+| 12, 13 | closed, but for the words "Ready to leave" | 51 figures against the rows of their lists, three roles |
+| 14 | closed | one statement; one count 100 ms at p95, eight at once 0.75 to 0.87 s here (0.38 s by the appendix) |
+| 15, 16, 17, 18, 19, 20 | closed | each on the page, 15 and 17 with the ledger |
+| 21 | in part | the item's three figures stand across and links are large enough; a phone's row is still about twice the drawing's |
+
+**0479, the blind count by company:** sound. 49 pairs of roles, each over both companies and over either, on both pools (147 readers): no answer tells a counter what is counted (18 did with `main`'s policies), and nobody reads less than before. It costs a person who counts nowhere about 1 ms a statement and a Store Manager what it cost before.
+**0476, 0477, 0478:** sound. *Counted by another* and *waits on Accounts* answer yes or no and nothing else, for the caller's own companies; the review's figures are unchanged.
+
+**Scores again** (mine; seat 10's in brackets where they differ)
+
+| Point | Stock, All items | An item | Dispatch | Picking | Stock counts | Counting | The review | Hubs and bins | Overview, value |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 9 | 9 (10) | 10 | 10 | 8 (9) | 9 (10) | 10 | 9 | 10 |
+| 3 Actions | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 4 Menu and way back | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 9 |
+| 5 Words and states | 9 (10) | 8 (10) | 9 (10) | 8 (10) | 10 | 8 (10) | 10 | 10 | 9 (10) |
+| 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 8 (9) | 9 | 9 | 9 |
+| 7 Weight | 8 (9) | 9 | 9 | 9 | 9 | 8 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 Beside the drawing | 9 | 9 (10) | 9 | 9 | 8 (9) | 9 | 9 | not drawn | not drawn |
+| 10 Critique | 9 | 9 | 9 | 8 (9) | 9 | 8 (9) | 9 | 9 | 9 |
+
+- **2, 9:** a phone's card of a count is some 210 px high with *Count* under its foot, where the drawing has 90 px with the button beside the name; the holds of an item are cards of the same kind. Counting has a choice of bin above its card that the drawing has not.
+- **5, 10:** the comma (picking, counting, adjusting an item); figures that do not add up; "Ready to leave".
+- **6:** axe is clean on every page of the slice as Inventory Manager and Store Manager, at 1280, 400 and 320 px, light and dark, and with doubled text; counting moves sideways there. Nobody has tried a screen reader or a real phone.
+- **7:** *Running low* as a Store Manager over all companies; counting has 0.1 kB left by the report.
+- **8:** the baselines are still to be made on Linux.
+
+**What ran:** the slot's own build; the ways of the first review again by hand (picking, adjusting, moving, counting, a held dispatch, two people on a count); 64 addresses with downloads and search as a person of two roles; axe and widths of the slice's pages as two roles; 24 breaks; the reads at a million balances. The journeys on a phone are running.
+
+**Not run:** the whole security suite and the page weights (seat 10's runs stand, on the same code), the pictures against their baselines, desktop projects of the journeys, a panel's certificate by hand, an assistant's answers in conversation (its tools were read: none reads stock), a screen reader, a real phone. What a page does with something read before is another branch's and left out here.
