@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PlaybookDirectiveDto, PlaybookReviewDto } from '@shakti/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import {
   acted,
@@ -121,6 +121,8 @@ const say = (text: string) =>
 const lastButton = (name: string) =>
   there([...document.querySelectorAll('button')].filter((b) => b.textContent === name).at(-1));
 
+// The parts that load when they are used are there at once.
+beforeAll(() => Promise.all([import('./rule-pane'), import('@shakti/ui/notice-band')]));
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   for (const action of Object.values(actions)) action.mockReset();
@@ -136,6 +138,7 @@ describe('approving a rule', () => {
     const held = heldAction();
     actions.approveDirective.mockImplementation(held.action);
     await mount(screen(reviewOf(there(list[0]))));
+    await settled();
     await click(button(words.approve.approveButton));
     await asked(words.approve.notYet);
     expect(held.action).not.toHaveBeenCalled();
@@ -261,6 +264,7 @@ describe('the list beside the rule', () => {
 
   it('says that a rule the address names cannot be opened', async () => {
     await mount(screen(undefined, { gone: true }));
+    await settled();
     expect(document.body.textContent).toContain(words.review.gone);
     expect(document.querySelectorAll('a[data-beside-row]')).toHaveLength(2);
   });

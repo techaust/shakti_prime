@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { InboxItemDto } from '@shakti/contracts';
 import { act } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { reply, suggestion } from '../../testing/inbox-items';
 import { button, click, heldAction, mount, press, settled, unmount } from '../../testing/mount';
@@ -76,6 +76,15 @@ async function type(value: string): Promise<void> {
 const sent = (action: { mock: { calls: unknown[][] } }) =>
   action.mock.calls.map(([input]) => input);
 
+// The parts that load when they are used are there at once.
+beforeAll(() =>
+  Promise.all([
+    import('./inbox-item'),
+    import('./inbox-question'),
+    import('@shakti/ui/held-notice'),
+    import('@shakti/ui/notice-band'),
+  ]),
+);
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   vi.useFakeTimers({ shouldAdvanceTime: true });

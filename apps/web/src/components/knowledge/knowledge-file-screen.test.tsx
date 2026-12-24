@@ -7,7 +7,7 @@ import {
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
 import { KnowledgeFileScreen } from './knowledge-file-screen';
@@ -73,6 +73,17 @@ const render = (file: Partial<KnowledgeFileFactsDto> = {}, props: Props = {}): s
     </NextIntlClientProvider>,
   );
 
+/** The page as the browser shows it, with the parts that load when they are used. */
+const shown = async (
+  file: Partial<KnowledgeFileFactsDto> = {},
+  props: Props = {},
+): Promise<string> => {
+  await unmount();
+  await mount(screen(file, props));
+  await settled();
+  return document.body.innerHTML;
+};
+
 const words = en.knowledge.file;
 const more = () => document.querySelector(`[aria-label="More actions for ${FILE.title}"]`);
 /** Opens More and gives the item with these words; the menu loads when it is first used. */
@@ -93,6 +104,16 @@ async function moreItem(name: string): Promise<HTMLElement> {
   });
 }
 
+// The parts that load when they are used are there at once.
+beforeAll(() =>
+  Promise.all([
+    import('./marked'),
+    import('./file-standing'),
+    import('./recording-player'),
+    import('./correct-words'),
+    import('@shakti/ui/notice-band'),
+  ]),
+);
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
   for (const action of Object.values(actions)) action.mockReset();
@@ -148,17 +169,17 @@ describe('a file’s page', () => {
     expect(render(recording, { ...none, keeper: KEEPER })).toContain('Pump ki service');
   });
 
-  it('says a recording is archived where its company is out of reach, not that storage failed', () => {
+  it('says a recording is archived where its company is out of reach, not that storage failed', async () => {
     const recording = { sourceType: 'audio', state: 'archived', entityId: null } as const;
-    const html = render(recording, { keeper: KEEPER, audio: { archived: true } });
+    const html = await shown(recording, { keeper: KEEPER, audio: { archived: true } });
     expect(html).toContain(en.errors.knowledge_file_archived);
     expect(html).not.toContain(words.cannotPlay);
-    expect(render(recording, { keeper: KEEPER })).toContain(words.cannotPlay);
+    expect(await shown(recording, { keeper: KEEPER })).toContain(words.cannotPlay);
   });
 
-  it('writes what a file says as text, never as markup', () => {
+  it('writes what a file says as text, never as markup', async () => {
     const text = textOf(0, 1, 1);
-    const html = render(
+    const html = await shown(
       { title: '<img src=x>' },
       {
         text: {
@@ -192,8 +213,8 @@ describe('a file opened at a place', () => {
     expect([...document.querySelectorAll('mark')].every((m) => place?.contains(m))).toBe(true);
   });
 
-  it('says that a place has gone, and shows the text from its start', () => {
-    const html = render({}, { part: 9 });
+  it('says that a place has gone, and shows the text from its start', async () => {
+    const html = await shown({}, { part: 9 });
     expect(html).toContain(words.partGone);
     expect(html).toContain('Words of place 1');
     expect(html).not.toMatch(new RegExp(`<h3[^>]*>[^<]*${words.opened}`));
