@@ -14,10 +14,13 @@ import { personFormPlace, STAFF_HREF } from '../../../../../../screens/staff';
 
 export const dynamic = 'force-dynamic';
 
-const REQUIRED = [...navRequires('hr-people'), { key: 'hr.employee.write', scope: 'all' } as const];
+const WRITES = { key: 'hr.employee.write', scope: 'all' } as const;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(REQUIRED, (await getTranslations('staff.one'))('change'));
+  return screenTitle(
+    [...navRequires('hr-people'), WRITES],
+    (await getTranslations('staff.one'))('change'),
+  );
 }
 
 /**
@@ -32,7 +35,7 @@ export default async function EditPersonPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  await screenAccess(REQUIRED);
+  await screenAccess([...navRequires('hr-people'), WRITES]);
   const id = recordId((await params).id);
   const [t, read, query] = await Promise.all([
     getTranslations('hr.staffForm'),

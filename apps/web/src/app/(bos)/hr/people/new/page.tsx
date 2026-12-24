@@ -13,10 +13,13 @@ import { requestCompanies } from '../../companies';
 
 export const dynamic = 'force-dynamic';
 
-const REQUIRED = [...navRequires('hr-people'), { key: 'hr.employee.write', scope: 'all' } as const];
+const WRITES = { key: 'hr.employee.write', scope: 'all' } as const;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(REQUIRED, (await getTranslations('hr.staffForm'))('addTitle'));
+  return screenTitle(
+    [...navRequires('hr-people'), WRITES],
+    (await getTranslations('hr.staffForm'))('addTitle'),
+  );
 }
 
 /** Somebody new on the staff of `?company=`, as a page of its own (docs/runs/phase7/vs-people.md point 18). */
@@ -25,7 +28,7 @@ export default async function NewPersonPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const screen = await screenAccess(REQUIRED);
+  const screen = await screenAccess([...navRequires('hr-people'), WRITES]);
   const { entityId } = moneyCompany(screen, (await searchParams).company);
   const [t, choices] = await Promise.all([
     getTranslations('hr.staffForm'),
