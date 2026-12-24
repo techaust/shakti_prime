@@ -214,3 +214,7 @@ Six files of `packages/domain/tests/commands` write rows out with their random i
 **The same fault, by reading, in files the lead did not name** (left alone): `procurement.test.ts:407`, `:451`; `documents.test.ts:143`; `salary-sheets.test.ts:419`; `privacy-coverage.test.ts:376`; `attendance-review.test.ts:516`; `queries/warranty.test.ts:98`; `queries/no-order-amounts.test.ts:167`. `packages/domain/tests/security/ask-cost.test.ts:72` has a `withoutIds` of its own from `main`, for text only; it works, and can take the shared one when that file is next changed.
 
 ## Review
+
+### 24-12-2026, seat 12 (lane 883, cloud): the second review, on `a7389b20f`
+
+**Who learns what, before and after** (running, on the slot's database, both texts of the function one after the other, 972 answers of 18 principals): 0465 changes the direct answer of `app.documents_missing()` and nothing else. Every answer of `app.project_missing_documents()`, of the Documents tab's read, of a step marked done, of the ask to the customer and of the Orchestrator's facts is the same as with 0365's text, on `app_user` and, for the reads, `app_reader`.
