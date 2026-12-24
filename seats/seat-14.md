@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 24-12-2026 16:52 UTC
+updated: 24-12-2026 17:08 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 909
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/fu-two-tabs.md
 wait_for: report: fu-two-tabs done
 done_when: review: fu-two-tabs done
 note: One person, two tabs, two companies: is anything ever saved, sent or shown for the company of the other tab; a form half filled as the other tab changes company; Back, a reload, a link opened in a new tab, signing out in one; and the weight every page now carries.
+
+lane: 1020
+role: review
+branch: feat/vs-sales
+run_file: docs/runs/phase7/vs-sales.md
+wait_for: report: vs-sales fixes
+done_when: review: vs-sales data check
+note: Findings 2 to 7 of seat 20's look at the data, by the ways it found them, on Postgres; then what the fixes brought to the two definers and the credit figures.
