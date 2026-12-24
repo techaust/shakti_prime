@@ -7,17 +7,26 @@ import { SIZING_KINDS, TASK_KINDS } from '../../screens/contract-values';
 import { isOneOf as oneOf } from '../../screens/customers';
 import { formatDateTime } from '../../screens/format';
 import { transcriptStateOf } from '../calling/call-transcript-state';
-import { PlayRecording } from '../calling/play-recording';
 
-// Few calls have something to say of their transcript, so it is fetched with the first that does;
-// one that does not arrive leaves the row as it is, never the page and a call in progress with it.
+// Few rows have a recording or something to say of its transcript, so each part is fetched with the
+// first row that does; one that does not arrive leaves the row as it is, never the page and a call
+// in progress with it.
+const nothing = () => null;
 const CallTranscript = dynamic(
   () =>
     import('../calling/call-transcript').then(
       (m) => m.CallTranscript,
-      () => () => null,
+      () => nothing,
     ),
-  { loading: () => null },
+  { loading: nothing },
+);
+const PlayRecording = dynamic(
+  () =>
+    import('../calling/play-recording').then(
+      (m) => m.PlayRecording,
+      () => nothing,
+    ),
+  { loading: nothing },
 );
 
 /** A timeline row in words: what happened, a detail when it has one, who and when. */
