@@ -49,9 +49,7 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   return (
     <li className="border-border flex min-w-0 flex-col gap-0.5 border-l-2 pl-3">
       <span className="font-medium">
-        {(item.type === 'lead_created' ||
-          item.type === 'enquiry_repeated' ||
-          item.type === 'person_set') &&
+        {(item.type === 'enquiry_repeated' || item.type === 'person_set') &&
         typeof askedByName === 'string'
           ? t(`timeline.askedBy.${item.type}`, { name: askedByName })
           : t(`timeline.type.${item.type}`)}

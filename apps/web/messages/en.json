@@ -6153,7 +6153,6 @@
         "leads_merged": "Another lead merged into this one"
       },
       "askedBy": {
-        "lead_created": "Lead added: {name} asked",
         "enquiry_repeated": "Enquired again: {name}",
         "person_set": "Who asked was recorded: {name}"
       },

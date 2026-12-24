@@ -184,7 +184,9 @@ describe('who asked, said by whoever works the lead', () => {
       (m) => m`update account_entities set owner_id = ${colleague.id}
                 where account_id = ${held.account}`,
     );
-    expect(await reasonOf(set(f.lead, fresh(nameOf('Vikas'), theirs)))).toBe('phone_held_by_other');
+    expect(await reasonOf(set(f.lead, fresh(nameOf('Vikas'), theirs)))).toBe(
+      'customer_held_by_colleague',
+    );
     expect(await personOf(f.lead)).toBe(f.father.id);
     expect(await said(f.lead, 'person_set')).toEqual([]);
   });

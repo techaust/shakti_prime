@@ -617,12 +617,11 @@ describe('one person of a customer with others', () => {
       ).toEqual([]);
     }
 
-    // The lead's copy names no signer and no identity paper, either of which may be the other
-    // person's (review 3).
-    const leadCopy = await copyOf({ kind: 'lead', id: shared.customer.leadId });
-    expect(leadCopy.signatures ?? []).toEqual([]);
-    expect((leadCopy.documents ?? []).filter((r) => r.entry === 'identity_paper')).toEqual([]);
-    expect(leadCopy.projects).toHaveLength(1);
+    // A copy asked for by lead would name a signer and an identity paper that may be the other
+    // person's (review 3); with several people on its customer there is none at all.
+    await expect(copyOf({ kind: 'lead', id: shared.customer.leadId })).rejects.toMatchObject({
+      details: { reason: 'privacy_lead_several_people' },
+    });
 
     const tables: Record<string, PrivacyFixtureRows> = Object.fromEntries(
       Object.entries(shared.second.rows).map(([t, keys]) => [

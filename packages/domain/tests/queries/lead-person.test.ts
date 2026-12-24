@@ -158,12 +158,10 @@ describe('who asked, told on every list and beside the number', () => {
   /** What each list says of one lead, for one who works leads and calls. */
   const told = (id: string, search: string) =>
     asPrincipal(caller, async (ctx) => {
-      const queue = await listCallQueue(ctx, { limit: 100 }, AT);
       const board = await loadConvertingBoard(ctx, {}, AT);
       const hits = await searchLeads(ctx, { q: search });
       const list = await listLeads(ctx, { limit: 200 });
       return {
-        queue: queue.items.find((q) => q.opportunityId === id)?.askedBy,
         board: board.leads.find((l) => l.opportunityId === id)?.askedBy,
         action: board.actions.find((a) => a.opportunityId === id)?.askedBy,
         search: hits.find((h) => h.id === id)?.askedBy,
@@ -171,7 +169,6 @@ describe('who asked, told on every list and beside the number', () => {
       };
     });
   const everyPlace = (askedBy: string | null) => ({
-    queue: askedBy,
     board: askedBy,
     action: askedBy,
     search: askedBy,
@@ -189,10 +186,20 @@ describe('who asked, told on every list and beside the number', () => {
   it('is the person’s name beside the customer’s, and nobody’s where the lead names none', async () => {
     const f = await family();
     const lead = await worked((await forKnown(f.account, { contactId: f.son.id })).id);
+    const queued = async () => {
+      const queue = await asPrincipal(caller, (ctx) => listCallQueue(ctx, { limit: 100 }, AT));
+      return queue.items.find((q) => q.opportunityId === lead)?.askedBy;
+    };
+    const name = (person: string | null) =>
+      asMigrator((m) => m`update opportunities set contact_id = ${person} where id = ${lead}`);
+    // The queue holds it while it is new, the board from Qualified.
+    expect(await queued()).toBe(f.son.name);
+    await name(null);
+    expect(await queued()).toBeNull();
     await qualified(lead);
-    expect(await told(lead, f.father.name)).toEqual(everyPlace(f.son.name));
-    await asMigrator((m) => m`update opportunities set contact_id = null where id = ${lead}`);
     expect(await told(lead, f.father.name)).toEqual(everyPlace(null));
+    await name(f.son.id);
+    expect(await told(lead, f.father.name)).toEqual(everyPlace(f.son.name));
   });
 
   it('is another person on that number, with the name they gave while it is kept', async () => {
@@ -206,9 +213,12 @@ describe('who asked, told on every list and beside the number', () => {
       askedBy: { name: f.father.name },
       anotherAsked: { name: given },
     });
-    await asMigrator(
-      (m) => m`update activities set body = null, payload_json = '{}'
-                where opportunity_id = ${lead} and type = 'note'`,
+    // As an erasure or the retention of notes leaves it.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from activities where opportunity_id = ${lead} and type = 'note'`;
+      }),
     );
     expect((await bar()).anotherAsked).toEqual({ name: null });
     // Once the father asks himself, his is the last word.
@@ -225,9 +235,9 @@ describe('who asked, told on every list and beside the number', () => {
     const history = await asPrincipal(caller, (ctx) =>
       listTimeline(ctx, { entityId: ENTITY, opportunityId: lead }),
     );
-    const by = (type: string) => history.items.find((i) => i.type === type)?.payload.askedByName;
-    expect(by('enquiry_repeated')).toBe(renamed);
-    expect(by('lead_created')).toBe(f.father.name);
+    expect(history.items.find((i) => i.type === 'enquiry_repeated')?.payload.askedByName).toBe(
+      renamed,
+    );
   });
 });
 

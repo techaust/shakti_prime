@@ -326,12 +326,8 @@ async function rowDetails(
   };
 }
 
-/** The entries that say who asked. */
-const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set([
-  'lead_created',
-  'enquiry_repeated',
-  'person_set',
-]);
+/** The entries that name who asked, by `contactId`; the lead itself names who asked first. */
+const ENQUIRY_ENTRIES: ReadonlySet<string> = new Set(['enquiry_repeated', 'person_set']);
 /** A note that belongs to an entry of its own step, by its payload; never an ordinary one. */
 const isBeside = (payload: AnyPgColumn) =>
   sql`coalesce(${payload} ->> 'nameGiven' = 'true' or ${payload} ->> 'reasonFor' = 'person_set', false)`;

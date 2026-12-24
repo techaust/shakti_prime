@@ -128,7 +128,7 @@ describe('in the history', () => {
             payload,
             body,
             createdAt: '2030-03-05T10:00:00.000Z',
-          } as ActivityDto
+          } as unknown as ActivityDto
         }
       />,
     );
@@ -137,9 +137,6 @@ describe('in the history', () => {
     const name = 'Mukesh Farmer';
     expect(await row('enquiry_repeated', { askedByName: name }, null)).toContain(
       'Enquired again: Mukesh Farmer',
-    );
-    expect(await row('lead_created', { askedByName: name }, null)).toContain(
-      'Lead added: Mukesh Farmer asked',
     );
     expect(await row('enquiry_repeated', { asker: 'other' }, null)).toContain(
       'Another person asked on this number',
