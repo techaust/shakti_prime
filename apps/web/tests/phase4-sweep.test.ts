@@ -1,7 +1,7 @@
 import { ErrorEnvelope, SYNC_COLLECTIONS, type SyncChange } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { closeDb, forbiddenFields } from '@shakti/db/testing';
+import { asMigrator, closeDb, forbiddenFields } from '@shakti/db/testing';
 import { memoryKeyValue, memoryLogger, SYNC_REGISTRY } from '@shakti/domain';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -247,6 +247,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+  // leave the company, and are never removed themselves: the audit trail names them.
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where entity_id = ${E} and user_id in
+               (select id from users where name in ('G4 sweep engineer', 'G4 sweep stranger',
+                 'G4 sweep signed out'))`,
+  );
   // Either is unset when the set-up failed before it.
   await (fx as FieldFixture | undefined)?.remove();
   await (other as FieldFixture | undefined)?.remove();

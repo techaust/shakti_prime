@@ -165,7 +165,8 @@ describe('the catalogue compiled in the build', () => {
     }
     expect(differences).toEqual([]);
     expect(compared).toBeGreaterThan(MESSAGES.length);
-  });
+    // Every message twice: a busy machine took more than vitest's 5 seconds over it.
+  }, 30_000);
 });
 
 describe('a value the types would refuse', () => {

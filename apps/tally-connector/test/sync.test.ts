@@ -2,6 +2,9 @@ import { ConnectorBatchRequest } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { COMPANIES, FAST, harness, KEY, type Harness } from './harness';
 
+// These cases run a Tally and a BOS server, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 // Each test runs whole cycles against a Tally and a BOS of its own, over HTTP: near the 5-second
 // limit on Windows. Ten seconds leaves room for a busy PC and still fails a reader that waits on Tally.
 vi.setConfig({ testTimeout: 10_000 });

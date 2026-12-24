@@ -7,17 +7,20 @@ import {
   LEAVE_REQUEST_MAX_DAYS,
   LeaveMovementDto,
   LeaveRequestDto,
+  LeaveWithdrawnDto,
   newId,
   RequestLeaveInput,
+  WithdrawLeaveInput,
   type LeaveRequestState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertManagesEmployee } from '../../hr/approver-scope';
-import { holidaysBetween } from '../../hr/calendar';
-import { countLeaveDays, isCalendarDate, spanDays } from '../../hr/leave-days';
+import { isCalendarDate, spanDays } from '../../hr/leave-days';
+import { mayTakeBackLeave } from '../../hr/leave-rights';
+import { planLeaveWithdrawal, workingDaysOf } from '../../hr/leave-withdrawal';
 import {
   daysValue,
   type LeaveRequestRow,
@@ -33,9 +36,10 @@ import {
 /**
  * Leave (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02). A person asks for their own leave, HR
  * for anyone on the staff; an approver decides in their scope (the people they manage at team
- * scope, the company, every company) and never on their own leave; an approval takes the days off
- * the balance once, and a balance is only ever its movements. No leave rule is filled in for the
- * client: a request is not held against the balance, which the approver sees.
+ * scope, the company, every company), never on their own leave and never on a request they typed
+ * for someone else; an approval takes the days off the balance once, HR gives days back by
+ * cancelling approved leave, and a balance is only ever its movements. No leave rule is filled in
+ * for the client: a request is not held against the balance, which the approver sees.
  */
 
 const REQUEST_AUDIT_FIELDS = ['fromDate', 'toDate', 'leaveDays', 'note', 'state'] as const;
@@ -91,7 +95,13 @@ export const requestLeave = defineCommand({
     }
     transition(
       leaveRequestMachine,
-      { state: null, employeeUserId: employee.userId, callerAsked: true },
+      {
+        state: null,
+        employeeUserId: employee.userId,
+        askedByCaller: true,
+        soleApprover: false,
+        mayTakeBack: true,
+      },
       'request',
       { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },
     );
@@ -128,23 +138,7 @@ export const requestLeave = defineCommand({
         reason: 'leave_type_missing',
       });
     }
-    let weeklyOffDays: readonly number[] = [];
-    if (employee.shiftId !== null) {
-      const s = schema.shifts;
-      const [shift] = await ctx.tx
-        .select({ weeklyOffDays: s.weeklyOffDays })
-        .from(s)
-        .where(eq(s.id, employee.shiftId))
-        .limit(1);
-      weeklyOffDays = shift?.weeklyOffDays ?? [];
-    }
-    const holidays = await holidaysBetween(ctx.tx, employee.entityId, input.fromDate, input.toDate);
-    const days = countLeaveDays({
-      fromDate: input.fromDate,
-      toDate: input.toDate,
-      weeklyOffDays,
-      holidays,
-    });
+    const days = await workingDaysOf(ctx.tx, employee, input.fromDate, input.toDate);
     if (days === 0) {
       throw new DomainError('validation_failed', 'the span holds no working day', {
         reason: 'leave_no_working_days',
@@ -216,24 +210,39 @@ async function assertApproverScope(ctx: CommandContext, locked: LockedRequest): 
   });
 }
 
-/** Fires a decision on a locked request and writes it. */
-async function decide(
+/** Where an event takes the locked request, by the machine and its guards. */
+function fire(
   ctx: CommandContext,
   locked: LockedRequest,
   event: Exclude<LeaveRequestEvent, 'request'>,
-  note: string | null,
-): Promise<LeaveRequestRow> {
-  const { to } = transition(
+  soleApprover = false,
+): LeaveRequestState {
+  return transition(
     leaveRequestMachine,
     {
       state: locked.row.state as LeaveRequestState,
       employeeUserId: locked.employeeUserId,
-      callerAsked:
-        locked.row.requestedBy === ctx.principal.id || locked.employeeUserId === ctx.principal.id,
+      askedByCaller: locked.row.requestedBy === ctx.principal.id,
+      soleApprover,
+      mayTakeBack: mayTakeBackLeave(ctx.principal, {
+        requestedBy: locked.row.requestedBy,
+        employeeUserId: locked.employeeUserId,
+      }),
     },
     event,
     { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },
-  );
+  ).to;
+}
+
+/** Fires a decision on a locked request and writes it. */
+async function decide(
+  ctx: CommandContext,
+  locked: LockedRequest,
+  event: 'approve' | 'reject' | 'cancel',
+  note: string | null,
+  soleApprover = false,
+): Promise<LeaveRequestRow> {
+  const to = fire(ctx, locked, event, soleApprover);
   if (event !== 'cancel') await assertApproverScope(ctx, locked);
   const r = schema.leaveRequests;
   const [row] = await ctx.tx
@@ -253,13 +262,33 @@ async function decide(
     aggregateId: row.id,
     entityId: row.entityId,
     before: { state: locked.row.state, decisionNote: null, leaveDays: Number(locked.row.days) },
-    after: { state: row.state, decisionNote: row.decisionNote, leaveDays: Number(row.days) },
+    after: {
+      state: row.state,
+      decisionNote: row.decisionNote,
+      leaveDays: Number(row.days),
+      // An Executive approved a request they typed themselves, as nobody else there could.
+      ...(soleApprover ? { onlyApprover: true } : {}),
+    },
   });
   return row;
 }
 
 /**
- * `hr.leave.approve`: approves a waiting request and takes its days off the balance, once. The
+ * Whether the caller typed the request and may still approve it: an Executive with nobody else in
+ * the company who could (`app.leave_sole_approver()`, since only an admin reads other people's
+ * roles). Asked only of a request the caller typed.
+ */
+async function isSoleApprover(ctx: CommandContext, row: LeaveRequestRow): Promise<boolean> {
+  if (row.requestedBy !== ctx.principal.id) return false;
+  const [answer] = (await ctx.tx.execute(
+    sql`select app.leave_sole_approver(${row.id}::uuid) as sole`,
+  )) as unknown as { sole: boolean }[];
+  return answer?.sole === true;
+}
+
+/**
+ * `hr.leave.approve`: approves a waiting request and takes its days off the balance, once. Whoever
+ * typed a request for someone else does not approve it: a second person does. The
  * `hr.leave.approved` event puts the approved days on the visit schedule as the person's time away
  * (`projects.unavailability.record_leave`).
  */
@@ -270,11 +299,12 @@ export const approveLeave = defineCommand({
   peopleOnly: true,
   input: DecideLeaveInput,
   output: LeaveRequestDto,
-  auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind'],
+  auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind', 'onlyApprover'],
   constraintReasons: { leave_balances_use_unique: 'leave_request_decided' },
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
-    const row = await decide(ctx, locked, 'approve', input.note);
+    const soleApprover = await isSoleApprover(ctx, locked.row);
+    const row = await decide(ctx, locked, 'approve', input.note, soleApprover);
     const [movement] = await ctx.tx
       .insert(schema.leaveBalances)
       .values({
@@ -332,7 +362,10 @@ export const rejectLeave = defineCommand({
   },
 });
 
-/** `hr.leave.cancel`: the person who asked takes a waiting request back. */
+/**
+ * `hr.leave.cancel`: a waiting request is taken back, by the person who asked or whose leave it is;
+ * one somebody else asked for the person, by any HR Admin or Executive.
+ */
 export const cancelLeave = defineCommand({
   name: 'hr.leave.cancel',
   permission: 'hr.leave.request',
@@ -344,6 +377,118 @@ export const cancelLeave = defineCommand({
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
     return toLeaveRequestDto(await decide(ctx, locked, 'cancel', null));
+  },
+});
+
+/**
+ * `hr.leave.withdraw`: HR cancels approved leave, whole or its days after a last day kept, on any
+ * day, one gone by too; never their own. The approval stays as it was made; the days cancelled go
+ * back to the balance as one `return` movement; and `hr.leave.changed` brings the person's time
+ * away on the visit schedule in line. Attendance follows at its next read. A salary sheet already
+ * made never changes: the answer names its months, and HR makes the next version. No visit is
+ * moved back.
+ */
+export const withdrawLeave = defineCommand({
+  name: 'hr.leave.withdraw',
+  permission: 'hr.employee.write',
+  minScope: 'all',
+  peopleOnly: true,
+  input: WithdrawLeaveInput,
+  output: LeaveWithdrawnDto,
+  auditFields: ['state', 'toDate', 'leaveDays', 'cancelReasonGiven', 'movementKind'],
+  // Why somebody's leave ended can be about their health. The words stay on the leave, for whoever
+  // reads it; the trail, which more people read, says only that a reason was given.
+  auditInput: ({ id, lastDayKept, seenToDate, seenDaysKept }) => ({
+    id,
+    lastDayKept,
+    seenToDate,
+    seenDaysKept,
+  }),
+  constraintReasons: { leave_balances_return_sum: 'leave_changed' },
+  async handler(ctx, input) {
+    const locked = await lockRequest(ctx, input.id);
+    const before = locked.row;
+    const to = fire(ctx, locked, input.lastDayKept === null ? 'withdraw' : 'shorten');
+    if (before.toDate !== input.seenToDate) {
+      throw new DomainError('conflict', 'the leave ends on another day than the caller saw', {
+        reason: 'leave_changed',
+      });
+    }
+    const outcome = await planLeaveWithdrawal(ctx, before, input.lastDayKept, ctx.now);
+    if (input.seenDaysKept !== null && input.seenDaysKept !== outcome.daysKept) {
+      throw new DomainError('conflict', 'the days that stay leave are not those the caller saw', {
+        reason: 'leave_changed',
+      });
+    }
+    const r = schema.leaveRequests;
+    const [row] = await ctx.tx
+      .update(r)
+      .set({
+        state: to,
+        toDate: input.lastDayKept ?? before.toDate,
+        // Leave cancelled whole keeps its days, as the record of what was approved.
+        ...(input.lastDayKept === null ? {} : { days: daysValue(outcome.daysKept) }),
+        withdrawnBy: ctx.principal.id,
+        withdrawnAt: ctx.now,
+        withdrawReason: input.reason,
+        approvedToDate: before.approvedToDate ?? before.toDate,
+        updatedBy: ctx.principal.id,
+      })
+      .where(eq(r.id, before.id))
+      .returning();
+    if (!row) throw new DomainError('internal', 'leave request update returned no row');
+    ctx.audit({
+      aggregateType: 'leave_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { state: before.state, toDate: before.toDate, leaveDays: Number(before.days) },
+      after: {
+        state: row.state,
+        toDate: row.toDate,
+        leaveDays: Number(row.days),
+        cancelReasonGiven: true,
+      },
+    });
+    // Only days off were cancelled: the leave is shorter, and the balance has nothing to take back.
+    if (outcome.daysReturned > 0) {
+      const [movement] = await ctx.tx
+        .insert(schema.leaveBalances)
+        .values({
+          id: newId(),
+          entityId: row.entityId,
+          employeeId: row.employeeId,
+          leaveTypeId: row.leaveTypeId,
+          kind: 'return',
+          days: daysValue(outcome.daysReturned),
+          leaveRequestId: row.id,
+          reason: input.reason,
+          createdBy: ctx.principal.id,
+        })
+        .returning();
+      if (!movement) throw new DomainError('internal', 'leave movement insert returned no row');
+      ctx.audit({
+        aggregateType: 'leave_balance',
+        aggregateId: movement.id,
+        entityId: movement.entityId,
+        before: null,
+        after: {
+          employeeId: movement.employeeId,
+          leaveTypeId: movement.leaveTypeId,
+          movementKind: movement.kind,
+          leaveDays: Number(movement.days),
+        },
+      });
+    }
+    ctx.emit({
+      type: 'hr.leave.changed',
+      entityId: row.entityId,
+      aggregateType: 'leave_request',
+      aggregateId: row.id,
+      payload: { leaveRequestId: row.id, employeeId: row.employeeId },
+    });
+    // Without the reason: the answer is kept for a repeated press (`idempotency_keys`).
+    const request = LeaveWithdrawnDto.shape.request.strip().parse(toLeaveRequestDto(row));
+    return { ...outcome, request };
   },
 });
 
