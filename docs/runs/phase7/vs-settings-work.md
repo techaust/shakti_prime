@@ -216,7 +216,7 @@ The function has no index that starts with the stage, so it costs about 5 ms for
 | Unit tests: contracts, db, domain, web, field, connector, each run alone | passed: 385, 240, 4,423, 2,789 (1 skipped), field, 148 (1 skipped) |
 | `pnpm test`, all at once | stopped at one timing test of the contracts, `model-text.test.ts`; it passed alone and in its package's own run |
 | Generated files, `pnpm build`, `js-budget` | passed, 137 pages within budget |
-| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names `docs/status-23-12` |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a path that does not exist |
 
 **The failed run was a fault of a test already on `main`, and I changed that test** (`packages/domain/tests/queries/record-place.test.ts`, a commit of its own, `2c0377b50`). It asks for the newest customer of company 2. The fixture makes three in one transaction, so with one time, and one of them also belongs to company 1. Which one came first depended on the plan. I read the tie from the database (three rows, one time), then had the test leave out a record other companies have. No assertion changed.
 
