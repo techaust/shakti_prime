@@ -333,7 +333,7 @@ With them went their contracts, their exports, the helpers only they used and th
 | build, js-budget | pass, 139 pages within their budget |
 | `returns.spec` and `warranty.spec`, desktop-light, on the empty database, seeded once, no retries | 32 passed |
 | check-doc-links | 1 finding, not mine: `fu-label-files.md` |
-| Security suite in full, dbverify | running; the figures follow |
+| Security suite in full, dbverify | db 3,904 passed; domain and web are running |
 
 #### Seen, not touched
 - `listDispatches` (vs-stock's area) and its web action have no page that calls them. The Inventory home's test still counts by it.
