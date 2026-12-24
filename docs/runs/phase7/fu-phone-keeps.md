@@ -68,4 +68,9 @@ Sign-in, sign-out, the lock and the emptying of a phone (`auth/`; fu-phone-signo
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 ## Report
 
+**24-12-2026, 13:50 UTC (19:20 IST), seat 13 is alive (lane 963).** The usage limit stopped both agents from about 13:25 to 13:40 UTC, and a lock left behind by a killed run held every check from 09:42 to 11:12; nothing was lost.
+- **871, `vs-field-2` fixes:** all 13 are built and pushed (`e85555a67`), and the field suite passes, 679 tests. The last full security suite has one red test, in `field-day.test.ts`, which is being looked at. It waits for that and for its report.
+- **838, `fu-phone-keeps`:** the server's points and the phone's are written and pushed (`aeb810080`), with a type error and a lint error left to mend. It waits for 871, whose branch it takes in: one agent does both.
+- **895, `vs-customers`:** every screen is written and has been opened once (`55aa4bbbf`); 3 of 3,193 web unit tests are red and lint is running. It waits for the machine, then come the journeys and the pictures.
+
 ## Review
