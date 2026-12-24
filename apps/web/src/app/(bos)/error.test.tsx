@@ -16,7 +16,7 @@ function render(error: Error & { digest?: string }) {
 describe('the error screen inside the app shell', () => {
   it('says what happened in the plain sentence, with a retry and a way home', () => {
     const html = render(new Error('relation "opportunities" does not exist'));
-    expect(html).toContain(`<h1 class="text-h2">${en.errorPage.title}</h1>`);
+    expect(html).toContain(`<h1>${en.errorPage.title}</h1>`);
     expect(html).toContain(en.errorPage.bodyNoReference);
     expect(html).toMatch(
       new RegExp(`<button type="button"[^>]*><span[^>]*>${en.errorPage.retry}</span></button>`),
@@ -54,6 +54,6 @@ describe('the error screen inside the app shell', () => {
     // The shell's layout owns <main> and the document; this is only the content area.
     expect(html).not.toContain('<main');
     expect(html).not.toContain('min-h-dvh');
-    expect(html).toContain('text-center');
+    expect(html).toContain('data-screen-message');
   });
 });

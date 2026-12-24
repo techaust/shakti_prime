@@ -1,20 +1,12 @@
 'use client';
 
-import { Button } from '@shakti/ui';
-import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useTransition,
-  type ReactNode,
-} from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FormError } from '../form';
 import type { CommandFailure } from './use-command';
+
+/** Comes with a page that shows it, and with no other. */
+const ReadAgain = lazy(() => import('./read-again').then((m) => ({ default: m.ReadAgain })));
 
 /**
  * The sentence for a failed answer, from the catalogue, with the reference of an unexpected one
@@ -38,36 +30,10 @@ export function FailureMessage({ failure }: { failure: CommandFailure | undefine
   return (
     <div className="flex flex-col items-start gap-3">
       {message}
-      <ReadAgain />
+      <Suspense>
+        <ReadAgain />
+      </Suspense>
     </div>
-  );
-}
-
-/** Reads the page again from the server. The button goes with the message, and leaves the focus there. */
-function ReadAgain() {
-  const t = useTranslations('shell');
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const button = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const own = button.current;
-    return () => {
-      if (document.activeElement === own) document.getElementById('main-content')?.focus();
-    };
-  }, []);
-  return (
-    <Button
-      ref={button}
-      variant="secondary"
-      pending={pending}
-      onClick={() => {
-        start(() => {
-          router.refresh();
-        });
-      }}
-    >
-      {t('partRetry')}
-    </Button>
   );
 }
 

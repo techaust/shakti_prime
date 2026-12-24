@@ -65,12 +65,12 @@ What the seeded roles are shown, of 32:
 
 | Read | Executive | Inventory Manager | Accounts | Field Engineer | Tele-caller |
 |---|---|---|---|---|---|
-| The first page, every notice about a project, a late step, a dispatch or a purchase order | 5.0 ms | 4.8 ms | 5.3 ms | 36.4 ms | 12.0 ms |
-| The kinds that reached the person | | | | | 2.0 ms |
+| The first page, every notice about a project, a late step, a dispatch or a purchase order | 4.7 ms | 6.2 ms | 4.5 ms | 6.6 ms | |
+| The kinds that reached the person | | | | | 1.5 ms |
 
-- A page 1,000 notices down takes 7.4 ms. Every lookup is an index scan on a primary key.
+- A page 1,000 notices down takes 9.2 ms as a tele-caller. Each project, dispatch, purchase order and customer is an index scan on its primary key; the vendors, 61 of them, are read whole.
 - **The first way of writing it took 2.2 seconds,** and the plan showed why: one lookup over the three places a customer may come from made Postgres go through all 42,000 customers for each notice. There are three lookups now, each by its key.
-- The Field Engineer's 36 ms are the check of each project and order that is theirs.
+- **Corrected after the early check:** it gave 36 ms for a Field Engineer and said that every lookup went by a key. The plan showed otherwise: the projects were joined whole, and each of the 2,000 was asked whether it was theirs. A `limit 1` in each lookup keeps them apart.
 
 **4. Tests,** all on real Postgres but the unit tests
 - `packages/domain/tests/security/notice-reach.test.ts`, 18: each of the twelve definers that pick by role or grant, with the roles it names written out, and each named role shown its kinds; the commands' grants for the people told by their place; all eleven roles named on a crew, a visit, a project and a late step; what reached a person, their own alone, within 90 days, in the companies asked.

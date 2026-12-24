@@ -1,10 +1,12 @@
 'use client';
 
-import { buttonLook } from '../components/button-look';
 import { ScreenMessage } from '../components/screens/screen-message';
 import { referenceFromDigest } from '../reference';
 import { GLOBAL_ERROR_COPY as t } from './global-error-copy';
 import './globals.css';
+
+/** `buttonLook()` in short: this file is its own copy of all it uses, and in every page's first load. */
+const BUTTON = 'rounded-md px-4 font-medium';
 
 /**
  * The last resort when the root layout itself fails (AUDIT M38). It renders its own document and
@@ -29,10 +31,14 @@ export default function GlobalError({
             title={t.title}
             actions={
               <>
-                <button type="button" onClick={retry ?? reset} className={buttonLook('primary')}>
+                <button
+                  type="button"
+                  onClick={retry ?? reset}
+                  className={`bg-accent text-accent-fg ${BUTTON}`}
+                >
                   {t.retry}
                 </button>
-                <a href="/home" className={`inline-flex items-center ${buttonLook('secondary')}`}>
+                <a href="/home" className={`border-border-strong border ${BUTTON}`}>
                   {t.home}
                 </a>
               </>

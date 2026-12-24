@@ -80,6 +80,32 @@ html:has([data-shell]) {
   }
 }
 
+/* A screen that is not there, or did not open (`ScreenMessage`): in the middle, in the look of the
+   kit's failed state. Large text on a small phone breaks the words of a button, never the page. */
+@layer components {
+  [data-screen-message] {
+    @apply mx-auto flex w-full max-w-md flex-col items-center gap-4 py-12 text-center;
+  }
+
+  [data-screen-message] > div:first-child {
+    @apply flex flex-col gap-1;
+  }
+
+  [data-screen-message] h1 {
+    @apply text-h2;
+  }
+
+  [data-screen-message] > div:last-child {
+    @apply flex max-w-full flex-wrap items-center justify-center gap-3;
+  }
+}
+
+@layer utilities {
+  [data-screen-message] > div:last-child > * {
+    @apply min-h-control max-md:min-h-control-phone inline-flex h-auto max-w-full items-center py-1 text-center whitespace-normal;
+  }
+}
+
 /* A device's own contrast theme draws a transparent border like any other, so every line of a menu
    and every tab would look like the open one. The open one alone has a line there. */
 @media (forced-colors: active) {

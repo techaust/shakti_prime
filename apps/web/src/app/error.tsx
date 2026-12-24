@@ -34,7 +34,7 @@ export default function ErrorScreen({
             <Button type="button" onClick={retry ?? reset}>
               {t('retry')}
             </Button>
-            <Link href="/home" className={`inline-flex items-center ${buttonLook('secondary')}`}>
+            <Link href="/home" className={buttonLook('secondary')}>
               {t('home')}
             </Link>
           </>

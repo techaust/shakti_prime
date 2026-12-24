@@ -11,7 +11,7 @@ export default async function NotFound() {
       <ScreenMessage
         title={t('title')}
         actions={
-          <Link href="/home" className={`inline-flex items-center ${buttonLook('primary')}`}>
+          <Link href="/home" className={buttonLook('primary')}>
             {t('home')}
           </Link>
         }
