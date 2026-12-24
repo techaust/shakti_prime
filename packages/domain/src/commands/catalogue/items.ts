@@ -16,7 +16,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertCatalogueGroupScope, eventEntity } from './shared';
 import { toItemDto } from '../../queries/catalogue/item-dto';
-import { readItemDetail, readPumpCurve } from '../../queries/catalogue/item-detail';
+import { readItemDetail, readPumpCurve, trimZeros } from '../../queries/catalogue/item-detail';
 
 /** Every field an item's audit rows may carry. */
 const ITEM_AUDIT_FIELDS = [
@@ -206,7 +206,13 @@ export const updateItem = defineCommand({
     if (input.seen !== undefined) {
       await assertAsRead(ctx, {
         seen: input.seen,
-        now: { ...before, specs: before.specsJson },
+        now: {
+          ...before,
+          specs: before.specsJson,
+          // As its page writes it, so that the notice and the form's box do too.
+          purchaseUnitFactor:
+            before.purchaseUnitFactor === null ? null : trimZeros(before.purchaseUnitFactor),
+        },
         dto: ItemAsRead,
         by: { id: before.updatedBy, at: before.updatedAt },
       });

@@ -361,21 +361,27 @@ describe('catalogue.item.update', () => {
   it('does not put back what a colleague changed while the form was open', async () => {
     const seen = asForm(await read(cable.id));
     // Twelve digits, as a barcode has them, are compared and told as they are.
-    const mended = { ...seen, hsn: '8544', barcode: '234567890124' };
+    const bought = {
+      barcode: '234567890124',
+      purchaseUnit: 'metre',
+      purchaseUnitFactor: '12.5',
+    } as const;
+    const mended = { ...seen, hsn: '8544', ...bought };
     await act(other, updateItem, { itemId: cable.id, ...typed(mended) });
     const press = { itemId: cable.id, ...typed(seen), name: `${cable.name} long` };
     const told = await refused(act(reader, updateItem, { ...press, seen }));
     expect(told).toMatchObject({
-      changed: ['hsn', 'barcode'],
+      changed: ['hsn', 'barcode', 'purchaseUnit', 'purchaseUnitFactor'],
       by: byOther,
-      now: { hsn: '8544', barcode: '234567890124' },
+      // The figure as the page writes it, not as it is stored (12.500).
+      now: { hsn: '8544', ...bought },
     });
     expect(asForm(await read(cable.id))).toEqual(mended);
 
     await act(reader, updateItem, {
       ...press,
       hsn: '8544',
-      barcode: mended.barcode,
+      ...bought,
       seen: told.now,
     });
     expect(asForm(await read(cable.id))).toEqual({ ...mended, name: press.name });
@@ -520,7 +526,12 @@ describe('catalogue.pump_curve.set', () => {
     expect(told).toMatchObject({
       changed: ['curve'],
       by: byOther,
-      now: { curve: points('60.00') },
+      now: {
+        curve: [
+          { flowLph: '1000', headM: '60' },
+          { flowLph: '5000', headM: '20' },
+        ],
+      },
     });
     await act(reader, setPumpCurve, { ...press, seen: told.now });
   });

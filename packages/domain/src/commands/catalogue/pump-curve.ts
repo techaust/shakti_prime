@@ -9,7 +9,7 @@ import { schema } from '@shakti/db';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
-import { readItemDetail } from '../../queries/catalogue/item-detail';
+import { readItemDetail, trimZeros } from '../../queries/catalogue/item-detail';
 import { assertCatalogueGroupScope, eventEntity } from './shared';
 
 /**
@@ -52,7 +52,10 @@ export const setPumpCurve = defineCommand({
     if (input.seen !== undefined) {
       await assertAsRead(ctx, {
         seen: input.seen,
-        now: { curve: before },
+        // As its page writes them, so that a point that did not change looks the same.
+        now: {
+          curve: before.map((p) => ({ flowLph: trimZeros(p.flowLph), headM: trimZeros(p.headM) })),
+        },
         dto: PumpCurveAsRead,
         // A curve is written whole, so any point says whose it is.
         by: { id: before[0]?.by, at: before[0]?.at },
