@@ -183,7 +183,7 @@ export function OutcomesForm({
                   <Field
                     id={place(d.rowId, 'next')}
                     label={t('outcomeNext')}
-                    className="@3xs:max-@lg:col-span-2"
+                    className="@3xs:col-span-2 @lg:col-span-1"
                     actions={
                       <Button
                         variant="ghost"

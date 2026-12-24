@@ -145,6 +145,9 @@ test.describe('Settings › Call results and scores as an Executive', () => {
     await page.keyboard.type('call me tomorrow');
     const names = page.getByLabel('Call result', { exact: true });
     await expect(names).toHaveCount(2);
+    // What happens next has room for its words, under the name on a phone.
+    const next = await page.getByLabel('What happens next').first().boundingBox();
+    expect(next?.width).toBeGreaterThan(150);
     await page.getByRole('button', { name: 'Save call results' }).click();
     await expect(page.getByText('Another call result has this name.')).toBeVisible();
     await expect(names.last()).toBeFocused();

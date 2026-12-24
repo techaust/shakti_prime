@@ -406,7 +406,7 @@ export function PipelineForm({
         ].join(' ')}
         confirmLabel={removedNames.length === 0 ? t('savePipeline') : t('removeConfirm')}
         keepLabel={shared('keepEditing')}
-        serious
+        serious={removedNames.length > 0}
         pending={save.pending}
         failed={shared('questionFailed')}
         onConfirm={() => {
