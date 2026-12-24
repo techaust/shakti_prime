@@ -166,7 +166,7 @@ function Row({
         </View>
         <Text className="text-body-phone text-text-muted">{spends}</Text>
         {/* On a line of its own: beside the day, a long one left no room for it. */}
-        <View className="flex-row">
+        <View className="items-start">
           <StandingLabel standing={row.standing} />
         </View>
         {why === undefined ? null : <Text className="text-body-phone text-text">{why}</Text>}
