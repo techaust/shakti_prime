@@ -106,6 +106,12 @@ export const VendorSearchHitDto = z
   .strict();
 export type VendorSearchHitDto = z.infer<typeof VendorSearchHitDto>;
 
+/** A person of the staff the search found by name: never a phone, a shift or a manager. */
+export const StaffSearchHitDto = z
+  .object({ id: IdSchema, entityId: EntityIdSchema, name: z.string(), office: z.string().nullable() })
+  .strict();
+export type StaffSearchHitDto = z.infer<typeof StaffSearchHitDto>;
+
 /** What one search of every kind of record found; a kind the caller may not read is empty. */
 export const RecordSearchDto = z
   .object({
@@ -121,6 +127,8 @@ export const RecordSearchDto = z
     /** H4: serials by their last characters (RPT-03), for whoever opens the serial page. */
     serials: z.array(SerialSearchHitDto),
     people: z.array(PersonSearchHitDto),
+    /** Staff by name, for whoever opens HR › Staff, each on their own page. */
+    staff: z.array(StaffSearchHitDto),
   })
   .strict();
 export type RecordSearchDto = z.infer<typeof RecordSearchDto>;

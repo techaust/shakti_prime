@@ -20,6 +20,7 @@ import { CursorTimeSchema, cursorTime, microsecondText } from '../cursor-time';
 import { dispatchPaymentGate, loanGateOf } from '../inventory/dispatch-gates';
 import { addressLinesOf, type SiteFacts } from '../inventory/dispatch';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { numberText } from '../search-text';
 
 /**
  * The orders of the request's companies as a dispatcher reads them: every one, without a price
@@ -98,7 +99,7 @@ const OrderCursorSchema = z.object({ at: CursorTimeSchema, id: IdSchema }).stric
 
 /**
  * `/orders` for a dispatcher: the companies' orders newest first, of one state, held for credit or
- * of a number holding `q`, a page at a time by `(created_at, id)`.
+ * of a number holding `q` (`numberText()`), a page at a time by `(created_at, id)`.
  */
 export async function listOrdersWithoutPrices(
   ctx: Ctx,
@@ -133,7 +134,8 @@ export function orderPageQuery(input: z.output<typeof ListSalesOrdersInput>) {
       select p.order_id, p.created_at
         from app.order_page_without_prices(
                ${input.entityId ?? null}::smallint, ${state ?? null}::text,
-               ${input.heldForCredit === true}::boolean, ${input.q ?? null}::text,
+               ${input.heldForCredit === true}::boolean,
+               ${input.q === undefined ? null : numberText(input.q, 'sales_order')}::text,
                ${after === undefined ? sql`null` : cursorTime(after.at)}, ${after?.id ?? null}::uuid,
                ${input.limit + 1}::integer) p)
     select ${FACT_COLUMNS}, ${microsecondText(sql`f.created_at`)} as "createdKey"
@@ -144,11 +146,12 @@ export function orderPageQuery(input: z.output<typeof ListSalesOrdersInput>) {
 
 /** The statement `searchOrdersWithoutPrices` runs, its columns named as `orderSearchQuery()` names them. */
 export function orderSearchWithoutPricesQuery(input: { q: string; limit: number }) {
+  const q = numberText(input.q, 'sales_order');
   return sql`
     select f.order_id as id, f.entity_id, f.so_no, f.customer_name as name, f.state
       from app.orders_without_prices(array(
-             select app.order_search_without_prices(${input.q}, ${input.limit}::integer))) f
-     order by lower(f.so_no) = lower(${input.q}) desc, f.created_at desc, f.order_id desc`;
+             select app.order_search_without_prices(${q}, ${input.limit}::integer))) f
+     order by lower(f.so_no) = lower(${q}) desc, f.created_at desc, f.order_id desc`;
 }
 
 /** The ⌘K search for orders by number, for a dispatcher: the number typed whole first. */

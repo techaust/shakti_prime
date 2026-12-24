@@ -11,6 +11,7 @@ import {
   RecordSearchDto,
   SearchInput,
   SerialSearchHitDto,
+  StaffSearchHitDto,
   VendorSearchHitDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -20,6 +21,7 @@ import { checkPerson } from '../../command/run-command';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { searchPeople } from '../admin/search-people';
 import { customerSearchQuery } from '../crm/search-customers';
+import { staffSearchQuery } from '../hr/search-staff';
 import { dispatchSearchQuery } from '../inventory/search-dispatches';
 import { serialSearchQuery } from '../inventory/serial-search';
 import { parseQueryInput } from '../parse-input';
@@ -89,6 +91,7 @@ function queriesOf(ctx: Ctx, input: { q: string; limit: number }): [Kind, SQL][]
     out.push(['vendors', vendorSearchQuery(ctx, input)]);
   }
   if (stock) out.push(['serials', serialSearchQuery(ctx, input)]);
+  if (hasGrant(grants, 'hr.leave.approve', 'team')) out.push(['staff', staffSearchQuery(ctx, input)]);
   return out;
 }
 
@@ -111,8 +114,8 @@ export function recordSearchQuery(ctx: Ctx, input: { q: string; limit: number })
 
 /**
  * The ⌘K search (docs/08-design-system.md §6, PRD RPT-03): the customers, quotes, orders,
- * projects, dispatches, purchase orders, vendors and serials that match the typed text and, for a
- * user administrator, the team members; at most `limit` of each, the best match first. For people
+ * projects, dispatches, purchase orders, vendors, serials and staff that match the typed text and,
+ * for a user administrator, the team members; at most `limit` of each, the best match first. For people
  * only. A kind the caller may not read is empty, not refused, so a person who cannot see team
  * members still finds their customers. Row security decides every row.
  */
@@ -155,6 +158,7 @@ export async function searchRecords(
     purchaseOrders: hits('purchaseOrders', (h) => PurchaseOrderSearchHitDto.parse(h)),
     vendors: hits('vendors', (h) => VendorSearchHitDto.parse(h)),
     serials: hits('serials', (h) => SerialSearchHitDto.parse(h)),
+    staff: hits('staff', (h) => StaffSearchHitDto.parse(h)),
     people: hasGrant(ctx.principal.permissions, 'admin.users.write', 'all')
       ? await searchPeople(ctx, input)
       : [],
@@ -228,6 +232,10 @@ export function mergeSearches(
     people: merged(
       (p) => p.people,
       (h) => h.displayName,
+    ),
+    staff: merged(
+      (p) => p.staff,
+      (h) => h.name,
     ),
   };
 }

@@ -25,7 +25,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
-import { containsPattern } from '../search-text';
+import { containsPattern, numberText } from '../search-text';
 import { readSalesOrder, SALES_ORDER_ROW_COLUMNS, toSalesOrderRow } from './order-dto';
 
 type OrderListContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -197,14 +197,15 @@ export async function getSalesOrder(
 const SEARCH_CAP = 200;
 
 /**
- * The orders whose number holds `text` (RPT-03). Under the policies `ilike` is never an index
+ * The orders whose number holds `typed`, whatever its signs (`numberText()`, RPT-03). Under the policies `ilike` is never an index
  * condition, so the candidates come first from the definer `app.order_search_ids()`, which finds at
  * most 200 on the trigram index of `so_no` among the orders the caller reads, of one state when the
  * list asks for one (before the limit); the query reads only those, under the policies, and the
  * text is applied again here.
  */
-function orderNumberMatches(text: string, state?: SalesOrderState) {
+function orderNumberMatches(typed: string, state?: SalesOrderState) {
   const so = schema.salesOrders;
+  const text = numberText(typed, 'sales_order');
   return and(
     inArray(so.id, sql`(select app.order_search_ids(${text}, ${state ?? null}, ${SEARCH_CAP}))`),
     ilike(so.soNo, containsPattern(text)),
@@ -261,6 +262,6 @@ export function orderSearchQuery(ctx: OrderListContext, input: { q: string; limi
         customerReadIn(so.accountId, so.entityId),
       ),
     )
-    .orderBy(sql`lower(${so.soNo}) = lower(${input.q}) desc`, desc(so.createdAt), desc(so.id))
+    .orderBy(sql`lower(${so.soNo}) = lower(${numberText(input.q, 'sales_order')}) desc`, desc(so.createdAt), desc(so.id))
     .limit(input.limit);
 }
