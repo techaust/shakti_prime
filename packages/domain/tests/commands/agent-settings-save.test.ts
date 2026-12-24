@@ -390,7 +390,7 @@ describe('agents.settings.save beside the nightly check', () => {
   it('never gives On its own back after the check took it between opening and saving', async () => {
     await stored(QUOTE, { autonomy: 'automatic' }, SIZING);
     const at = await poorRecord();
-    const demoted = await run(workers, checkDemotions, { entityId: ENTITY }, { now: at });
+    const demoted: unknown = await run(workers, checkDemotions, { entityId: ENTITY }, { now: at });
     expect(demoted).toMatchObject({ demoted: 1 });
     // The page still shows On its own: a new limit, and then a kind of work changed by hand.
     for (const input of [

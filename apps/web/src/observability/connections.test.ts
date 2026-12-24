@@ -1,9 +1,9 @@
 import {
   DATABASE_JOBS,
   INTEGRATION_HEALTH_STORE_PARTS,
-  SCHEDULED_JOB_STATES,
   WEBHOOK_PROVIDERS,
   type IntegrationHealthResponse,
+  type ScheduledJobState,
   type WebhookProvider,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
@@ -129,7 +129,7 @@ const failed = (
     },
   },
 });
-const job = (state: (typeof SCHEDULED_JOB_STATES)[number]): Partial<Health> => ({
+const job = (state: ScheduledJobState): Partial<Health> => ({
   jobs: HEALTHY.jobs.map((j, i) => (i === 0 ? { ...j, state } : j)),
 });
 const budget = (change: Partial<Health['whatsappBudget']>): Partial<Health> => ({
@@ -154,7 +154,8 @@ describe('connectionsVerdict', () => {
   });
 
   // Each state that needs a person: the connection, its problem, and what the row carries.
-  const BROKEN: [string, Partial<Health>, Partial<ConnectionTask>][] = [
+  type Broken = [string, Partial<Health>, Partial<ConnectionTask> & { connection: Connection }];
+  const BROKEN: Broken[] = [
     [
       'a silent Tally computer',
       computer({ health: 'silent', silent: true }),
@@ -188,7 +189,7 @@ describe('connectionsVerdict', () => {
     ],
     ...(
       ['form_unmapped', 'form_map_incomplete', 'page_token_missing', 'page_token_refused'] as const
-    ).map((code): [string, Partial<Health>, Partial<ConnectionTask>] => [
+    ).map((code): Broken => [
       `a Facebook form set aside for ${code}`,
       failed('meta_leadgen', code),
       { connection: 'facebook_forms', problem: 'source_unfinished', count: null },
@@ -238,19 +239,17 @@ describe('connectionsVerdict', () => {
       { deadLetters: { total: 2, items: [], nextCursor: null } },
       { connection: 'updates', problem: 'updates_held', count: 2 },
     ],
-    ...(['missing', 'paused', 'failed', 'stuck', 'late'] as const).map(
-      (state): [string, Partial<Health>, Partial<ConnectionTask>] => [
-        `a scheduled task that is ${state}`,
-        job(state),
-        { connection: 'upkeep', problem: 'task_not_run', count: 1 },
-      ],
-    ),
+    ...(['missing', 'paused', 'failed', 'stuck', 'late'] as const).map((state): Broken => [
+      `a scheduled task that is ${state}`,
+      job(state),
+      { connection: 'upkeep', problem: 'task_not_run', count: 1 },
+    ]),
   ];
   it.each(BROKEN)('says no for %s, with one thing to do', (_name, change, task) => {
     const v = verdict(change);
     expect(v.tasks).toEqual([expect.objectContaining(task)]);
     expect(v).toMatchObject({ answer: 'no', needPerson: 1, unread: 0, total: 8 });
-    expect(stateOf(v, task.connection as Connection)).toBe('needs_person');
+    expect(stateOf(v, task.connection)).toBe('needs_person');
     expect(v.rows.filter((r) => r.state !== 'working')).toHaveLength(1);
   });
 
