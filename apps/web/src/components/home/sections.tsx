@@ -170,13 +170,16 @@ export async function LeadSection({
   );
 }
 
-/** When somebody came into the team or left it inside the period, under their name. */
+/**
+ * When somebody came into the team or left it inside the period, under their name. In the table it
+ * keeps to one line, since a date would break at its dashes.
+ */
 async function StayLine({ row }: { row: TeamProgressDto['leaderboard'][number] }) {
   const t = await getTranslations('home.lead.stay');
   const stay = teamStay(row);
   if (stay === null) return null;
   return (
-    <span className="text-text-muted block text-sm font-normal">
+    <span className="text-text-muted block text-sm font-normal md:whitespace-nowrap">
       {stay.words === 'between'
         ? t('between', { from: stay.from, to: stay.to })
         : t(stay.words, { date: stay.date })}
