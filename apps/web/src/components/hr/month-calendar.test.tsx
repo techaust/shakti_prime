@@ -16,7 +16,7 @@ const day = (date: string) =>
 const stops = () =>
   [...document.querySelectorAll<HTMLElement>('button[data-day]')]
     .filter((b) => b.tabIndex === 0)
-    .map((b) => b.dataset['day']);
+    .map((b) => b.getAttribute('data-day'));
 
 describe('the Tab stop of a month', () => {
   const show = (month: string) =>

@@ -259,6 +259,110 @@ Read as the people who use it would, and the first finding is what every manager
 
 `feat/vs-people-hr` stands on this branch and takes the mends in. Then `report: vs-people fixes` with your scores and the list of pictures; the same reviewer looks again.
 
+### 24-12-2026, the fix round: the fifteen findings, a cloud VM shared with another builder
+
+All fifteen findings, the two small ones and the receipt's sign are mended on `feat/vs-people`, one commit after another from `305a08c9d`. No migration, no new package, no limit raised, nothing changed in `components/shell` or the kit. `origin/main` was **not** taken in: no check here needs it (see the end).
+
+#### What was mended
+| # | Now | Where |
+|---|---|---|
+| 1 | **One rule says where a person is on a day**, `attendancePresence(day)` in `packages/domain/src/hr/attendance-day.ts`: came in, then a check-in that waits, then leave, a holiday or a day off, then "starts later" and "no shift yet", and only what is left is *not in yet*. The day carries its day off from the start (`dayOff`), and whether the person is expected by now (`expected`). The Overview, the team's day with its count, and the staff list read that rule; the red mark is on *not in yet* alone. A day's status, the month's totals and the salary sheet do not change while the day is open; a test holds that. | `attendance-day.ts`, `queries/hr/{attendance,staff}.ts`, `my-work/overview.tsx`, `hr/team-day.tsx`, `hr/attendance-words.ts` |
+| 2 | **Each time of a day is the newest accepted correction that gives it** (`standingTimes()`), so a second one changes only what it names. The person's form says "A time you leave empty stays as it is", and the decider reads "In place of 17:00, accepted before. 09:30, accepted before, stays." on the list and on the page. The mended day goes into the salary sheet. | `attendance-day.ts`, `attendance-load.ts`, `queries/hr/attendance-to-decide.ts`, `my-work/correct-day-dialog.tsx` |
+| 3 | The month's sentence and *Present x of n* count the working days of the person's own shift, leave without the Sundays and holidays inside it (`workingDays`, `leaveDays` on the read). What the sheet counts stays. | `workingDaysIn()`, `queries/hr/attendance.ts`, `my-work/{overview,attendance-month}.tsx` |
+| 4 | The Overview reads every company whose staff list has the person and names each one; "Your corrections" shows those of the company chosen and says which. | `my-work/page.tsx`, `overview.tsx`, `my-work/attendance/page.tsx` |
+| 5 | "Who else is away" is words that wrap, in the warning colour, in place of the badge. | `hr/leave-to-decide.tsx` |
+| 6 | "Released", with "It is paid with your salary." under it; the table and the help say the same. | `my-work/my-incentives.tsx`, `hr/incentive-lines.tsx`, `help/my-incentives.md` |
+| 7 | `FormFailure` (`components/screens/form-failure.tsx`) is read out and comes to the middle of the screen at each try, on asking for leave, correcting a day, a claim, and cancelling leave. | the four forms |
+| 8 | A receipt goes with its company: the box starts again when the company changes, and one still going up is let go. | `expenses/claim-editor.tsx` |
+| 9 | "4 other days they asked for still wait for an answer." on the list and on the page. | `queries/hr/hr.ts`, `hr/leave/[id]/page.tsx` |
+| 10 | The form says which leave has some of the days already, approved or asked for, and sends nothing. | `queries/hr/leave-reads.ts`, `my-work/ask-leave-form.tsx` |
+| 11 | "9 more people are away." under the strip. | `hr/away-strip.tsx` |
+| 12 | The Tab key stops at the day the arrow keys reached last. | `hr/month-calendar.tsx` |
+| 13 | A square drops its second line, then its first, by its own width against the size of the text. | `hr/month-calendar.tsx` |
+| 14 | Approved leave, holidays and days off to come stand on My attendance, and are not pale. | `hr/month-calendar.tsx`, `my-work/attendance-month.tsx` |
+| 15 | The newest day with neither a check-in nor leave stands under *For you to do*, with the number of the others and the way to them. | `screens/my-work.ts`, `my-work/overview.tsx` |
+| Receipt | A spend with a receipt says "Receipt", with its sign, on the person's claim and on the approver's. | `finance/claim-spends.tsx` |
+| Two small ones | `copy-lint` is clean (the key had been renamed in `60341e1e2`); the help says "kinds of leave". | `help/hr-people.md` |
+
+**Found while looking, and mended in this slice's own files:** with twice the text the Overview's three columns, the day beside the calendar, one person's leave and the strip's dates were squeezed into each other; they now go under one another by the room there is. The link to the other days in the Overview's line could not be told from the words beside it; it is underlined.
+
+#### Home, which counts *Not in yet* itself
+The test that holds the two against each other cannot live here, since `queries/home/people.ts` is only on `feat/vs-home`. A throwaway copy of its `whereabouts()` was run against the rule over 2,160 cases (shifts by day, by night and none; leave, holidays, Sundays, five hours of the day, six kinds of check-in, joined long ago and today). They agree in all but 14, all of one kind: **a check-out with no check-in**, which Home calls gone home and this rule *not in yet*. For Home:
+- Read the days with `loadAttendanceDays(tx, people, yesterday, today, now)`, with the real `now` and not one three days on, and take `attendancePresence(day)` of `@shakti/domain`'s `hr/attendance-day`. *Not in yet* is exactly `not_in`; `away` is on leave, `day_off` the day off, `later` starts later, `no_shift` no shift yet, and `in`, `late` and `waiting` are at work or gone home by the last check.
+- It keeps its own choice of yesterday's day while a night shift's window is open. The team's day, the staff list and the Overview look at today's date, so after midnight a person on a night shift "starts later" there and is at work on Home. That is the one difference left, and it is the question asked that differs, not the rule.
+- The tests for `packages/domain/src/queries/home/people.test.ts`: the same grid, `where === 'notIn'` exactly when the presence is `not_in`; and on Postgres, for one company and one clock with somebody on leave, on a day off, later, with no shift, late and missing, Home's number equals `readAttendanceDayCounts().byPresence.not_in`.
+
+#### For `feat/vs-people-hr`
+- The presences `later` and `no_shift` are new and need their words in its `staff.presence.*`.
+- `workingDaysIn()` takes the days now, not the totals. Its `hr/people/[id]/page.tsx` takes `attendance.workingDays` and `attendance.leaveDays` of `readPersonFigures` in their place, and `leaveDays` where it shows `totals.onLeave` in a sentence.
+- The address for *people without a shift* is there already (`/hr/people?lacks=shift`), so nothing was done here.
+
+#### Tests
+- **Unit:** `attendance-day.test.ts` (41 cases; 10 fail on the code of before); `my-work/page.test.tsx` 33, `hr/people-pages.test.tsx` 23, `claim-editor.test.tsx` 20, `screens/{attendance,my-work}.test.ts`; new: `form-failure.test.tsx` 2, `ask-leave-form.test.tsx`, `month-calendar.test.tsx` 3.
+- **Real Postgres:** corrections in both orders, accepted, turned down and waiting, and what the decider reads (`attendance-to-decide`); the count with the clock inside the day (`attendance-review`); days already taken and other days that wait (`leave-reads`); the staff list's state (`staff`); the day corrected twice in the sheet (`salary-sheets`).
+- **Journeys:** `my-work.spec.ts` 5: new, her month stays inside its squares at 320 px and with twice the text; the Tab stop; the failure is in sight.
+- **Seen to fail on the code of before** (`f01ab545f`, with the new tests): 10 unit cases of the domain, 12 on Postgres and 22 in `web`. Written after that run and not tried on the old code: the receipt's sign, the pale day to come. The wrapping name was tried only for its words. The strip and the columns at twice the text were judged by eye and have no test.
+
+#### Checks
+The suite ran on `8fd56bd2a`; after it only `web`'s layout and the help changed. Typecheck, unit tests, build and journeys ran on `afd5ffe01`; after it one line of a test changed.
+| Check | Result |
+|---|---|
+| Typecheck, all; whole lint; format; copy lint | passed, lint and format on the last code of this round |
+| Unit tests, every package | passed: domain 4,476; web 3,437 and 1 skipped; contracts 382; ui 253; field 250; db 242; tokens 218; tally-connector 148 and 1 skipped; voice-agent 71; voice 51; copy-lint 20 |
+| `pnpm test:security`, whole, on a database no journey had touched | db 3,919 passed; domain 3,656 passed; **web 891 passed, 1 failed, 3 skipped** |
+| `pnpm build`, `js-budget` | passed, 153 pages inside their limits (`/my-work` 181.3 of 190, attendance 191.1 of 201, a claim 200.0 of 209) |
+| Journeys `my-work attendance hr expenses expense-approval incentives salary-sheet`, without pictures | 130 passed, none tried again |
+| Document links | one broken, in `fu-label-files.md`, not of this slice |
+
+- **The one failure:** `apps/web/tests/actions.test.ts`, "search the palette for a stock reader". It searches six letters drawn at random and expects no customer; two farms named Meera, left by other suites, came up. This round touches neither the search nor that test. The file alone, on another database that suites had used, passed whole (48). It can happen again to anybody; the likely cause is that names are also matched by their sound, which I did not trace. CI is to show it green.
+- **The databases:** `pg_cron` can be made only in the database `postgres`, so that one was migrated and seeded first and copied for the work; the whole suite then ran on it, before any journey. The journeys ran on a copy emptied of every row of the suites and seeded again. The copies are dropped. `postgres` on 54332 now holds the suites' rows: pictures need a fresh one.
+- **Not run:** Linux pictures, Lighthouse, a screen reader, a real phone, journeys of other modules, the secret scan (it needs docker).
+
+#### Plans
+`tests/spike/people-explain.ts`, 2,234 people, 2,456,163 check-ins, 32,432 spells of leave. The three statements that are new each go by an index:
+| Statement | Index | ms |
+|---|---|---|
+| Leave that has the days already | `leave_requests_employee_idx` | 0.1 |
+| Other days that wait, 100 people | bitmap scan of `leave_requests`, its rows by index | 0.6 |
+| Times accepted before, a page of the queue | `regularisations_employee_idx` | under 0.1 |
+
+The whole reads: a preview 9.6; Leave to decide 62.2 for HR of four companies and 25.4 for a team lead; the queue 108.9 for HR (96.8 in the early check) and 24.1 for a team lead; one correction 22.8; the day in numbers 50.4; the staff list 32.6; a person's figures 14.7.
+
+#### Looked at
+Every changed screen, on the built app, in six views (1280 light and dark, 400 light and dark, 320, 1280 with twice the text): the Overview in one and in two companies, My attendance in both, correcting a day, asking for leave over days already taken, a claim with no signal, a claim's spends, own incentives, the team's day, the queue, one correction, Leave to decide and its question, one leave, and the strip with more than fifty people. No page is wider than its screen, the long name included. The words agree with the drawing's (`money.js`), "Released" too.
+
+| Point | Overview | My attendance | Leave and its form | Claims and their form | Attendance, one decision | Leave to decide |
+|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 9 | 10 | 10 | 10 | 9 |
+| 2 The one layout | 10 | 10 | 10 | 10 | 10 | 10 |
+| 3 One place for actions | 10 | 10 | 9 | 9 | 10 | 10 |
+| 4 The way in and back | 10 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 10 | 10 | 10 | 10 | 10 | 9 |
+| 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 The drawing | 9 | 9 | 9 | 9 | 8 | 8 |
+| 10 The eye | 9 | 9 | 9 | 9 | 9 | 9 |
+| **All in all** | **9.4** | **9.3** | **9.3** | **9.3** | **9.3** | **9.1** |
+
+What keeps each from 10: the calendar and the strip are drawn here and not in the kit (1); a form's buttons at the top (3); past fifty people the strip can name somebody for what waits and count them again in "more" for leave already approved (5); no screen reader and no real phone, and at 320 px a square has only its number and its colour to the eye, the words being in the day chosen and in Days to look at (6); Lighthouse not run (7); the Linux pictures (8); the strip does not mark Sundays and holidays, and the differences named in the first report (9); on a phone Correct the day stands under its text, and "Your days" goes to a line of its own beside a company's name (10).
+
+#### Pictures to make on Linux, each in the three projects
+- **New:** `my-work-overview`, `my-work-claims-empty`.
+- **Changed by this round:** `attendance-ask-dialog` (its sentence), `incentive-statement-own` (Released), `expense-claim-waiting` and `expense-claim-turned-down` (the receipt's sign).
+- **Still to make from the first report:** `attendance-turn-down-dialog`, `leave-approve-dialog`, `leave-asked-by-approver`, `expenses-new-claim`.
+
+#### Decisions taken
+- A person with no shift is "no shift yet" while the day is open and is not counted as missing; nor is a day of theirs put under *For you to do*, since none is known to be a working day. The Overview tells them plainly that they have not checked in.
+- A time once accepted can be changed by a later correction, not taken away.
+- Days already taken stop the form, as the command would; asking for more than is left still does not.
+- One card stands for all missed days, over all companies together, newest first.
+
+#### `origin/main`
+It holds #485, #486 and #487 now. A trial merge conflicts in the pictures of `expense-approval`, `job-costs`, `stock-valuation` and `tally`, `e2e/{reconciliation,stock-valuation}.spec.ts`, `en.json`, `actions/result.test.ts`, `docs/data`, `copy-lint.config.json`, and the journal and snapshots of migrations 0461 to 0464, whose numbers `main` has used. That is the preparation's work: [slice-integration §5 and §10](../../runbooks/slice-integration.md). It also brings `fix/fu-team-day`, which touches `queries/hr/hr.ts`; look there again after the merge.
+
+No skill was loaded: the brief names none for this round.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)

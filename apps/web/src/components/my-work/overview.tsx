@@ -164,7 +164,12 @@ export async function ForYouToDo({
                     : t.rich('missedMore', {
                         count: missedToo.length,
                         a: (chunks) => (
-                          <Link href={daysOf(missedToo[0], read, today)}>{chunks}</Link>
+                          <Link
+                            className="text-accent-text underline"
+                            href={daysOf(missedToo[0], read, today)}
+                          >
+                            {chunks}
+                          </Link>
                         ),
                       })}
                 </>
