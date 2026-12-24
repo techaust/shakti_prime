@@ -1,5 +1,7 @@
-import type {
-  HomeLaneDto,
+import {
+  HOME_LANE_MARKS_MAX,
+  HOME_TEAM_MARKS_MAX,
+  type HomeLaneDto,
   HomeMarkDto,
   HomeOrdersByDayDto,
   HomePastDueDto,
@@ -7,9 +9,9 @@ import type {
   HomeWaitingRowDto,
   HomeWeekDto,
   PipelineStagesDto,
-  TeamQueueDto,
 } from '@shakti/contracts';
 import { moneyFromPaise, toPaise } from '@shakti/domain';
+import type { WaitingPerson } from './home-waiting';
 import { IST_OFFSET_MS, istDay } from './ist';
 
 // The figures of Home's day put together over the companies a person views (docs/runs/phase7/
@@ -70,18 +72,18 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
           },
     );
   }
-  return [...merged.values()].filter((lane) => lane.marks.length > 0).map(shortened);
+  return [...merged.values()]
+    .filter((lane) => lane.marks.length > 0)
+    .map((lane) => shortened(lane, HOME_LANE_MARKS_MAX));
 }
 
-/** How many marks a lane shows before it says how many more there are, as one company's own does. */
-const LANE_MARKS = 12;
 /** What is done goes first when there is no room, then what comes last. */
 const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'done'];
 
-function shortened(lane: HomeLaneDto): HomeLaneDto {
+function shortened(lane: HomeLaneDto, room: number): HomeLaneDto {
   const marks = [...lane.marks]
     .sort((a, b) => KEEP.indexOf(a.tone) - KEEP.indexOf(b.tone) || byStart(a, b))
-    .slice(0, LANE_MARKS);
+    .slice(0, room);
   return {
     ...lane,
     marks: marks.sort(byStart),
@@ -90,6 +92,70 @@ function shortened(lane: HomeLaneDto): HomeLaneDto {
 }
 
 const byStart = (a: HomeMarkDto, b: HomeMarkDto) => Date.parse(a.startsAt) - Date.parse(b.startsAt);
+
+/** How many callers a team's day names; every other caller's calls stand in the queues. */
+const TEAM_LANES = 6;
+
+/** A caller on a team lead's day line. */
+export interface CallerLane {
+  lane: HomeLaneDto;
+  person: { id: string; name: string };
+  /** The late calls with no hour of today: first calls, and callbacks of the days before. */
+  untimed: { count: number; first: number; person: WaitingPerson } | undefined;
+}
+
+/**
+ * A team's day in the room above what waits: the callers with the most late calls first, then
+ * whose call comes next, each with a few marks. `more` counts the callers with calls today who
+ * have no room.
+ */
+export function callerLanes(
+  merged: readonly HomeLaneDto[],
+  people: readonly WaitingPerson[],
+): { lanes: CallerLane[]; more: number } {
+  const team = new Map<string, CallerLane & { late: number; next: number }>();
+  for (const lane of merged) {
+    if (lane.person === null) continue;
+    const { id } = lane.person;
+    const late = people.find((p) => p.id === id);
+    team.set(id, {
+      lane,
+      person: lane.person,
+      untimed: untimedOf(late),
+      late: late?.count ?? 0,
+      next: Date.parse(lane.marks[0]?.startsAt ?? ''),
+    });
+  }
+  for (const p of people) {
+    const untimed = untimedOf(p);
+    if (p.id === null || team.has(p.id) || untimed === undefined) continue;
+    const person = { id: p.id, name: p.name ?? '' };
+    team.set(p.id, {
+      lane: { lane: 'callbacks', entityId: p.entityIds[0] ?? 0, person, marks: [], more: 0 },
+      person,
+      untimed,
+      late: p.count,
+      next: 0,
+    });
+  }
+  const callers = [...team.values()].sort(
+    (a, b) =>
+      b.late - a.late || a.next - b.next || a.person.name.localeCompare(b.person.name, 'en-IN'),
+  );
+  return {
+    lanes: callers.slice(0, TEAM_LANES).map(({ lane, person, untimed }) => ({
+      lane: shortened(lane, HOME_TEAM_MARKS_MAX - (untimed === undefined ? 0 : 1)),
+      person,
+      untimed,
+    })),
+    more: Math.max(0, callers.length - TEAM_LANES),
+  };
+}
+
+function untimedOf(person: WaitingPerson | undefined): CallerLane['untimed'] {
+  const count = person === undefined ? 0 : person.first + person.before;
+  return person === undefined || count === 0 ? undefined : { count, first: person.first, person };
+}
 
 /** The next of several companies' next records; null when none has one. */
 export function firstOf<T extends Pick<HomeWaitingRowDto, 'at'>>(rows: readonly T[]): T | null {
@@ -242,16 +308,6 @@ export function addPastDue(dues: readonly HomePastDueDto[]): PastDueFigures | un
       { id: 'beyond', from: b3, amount: of('beyond') },
     ],
   };
-}
-
-/** The callers with late calls, the most late first calls first, then the most due. */
-export function callersWithCallsDue(queues: readonly TeamQueueDto[]): TeamQueueDto[] {
-  return queues
-    .filter((q) => q.late + q.due > 0)
-    .sort(
-      (a, b) =>
-        b.late - a.late || b.due - a.due || a.callerName.localeCompare(b.callerName, 'en-IN'),
-    );
 }
 
 /** An amount in words short enough for a line of text: no paise where there are none. */

@@ -1599,6 +1599,7 @@
       "titles": {
         "caller": "{count, plural, one {# call to make now} other {# calls to make now}}",
         "converter": "{count, plural, one {# next step for your customers} other {# next steps for your customers}}",
+        "converterMore": "More than {count} next steps for your customers",
         "lead": "{count, plural, one {# late call in your team} other {# late calls in your team}}"
       },
       "when": "{weekday} {date}, {company}",
@@ -1618,6 +1619,7 @@
       "tone": {
         "done": "Done",
         "to_come": "To come",
+        "stopped": "Cannot leave",
         "late": "Late"
       },
       "times": {
@@ -1629,11 +1631,12 @@
       "visit": "{step}, {place}",
       "visitStep": "Visit, {place}",
       "more": "and {count} more",
-      "moreCallers": "{count, plural, one {# more caller has callbacks today. The table below names everyone.} other {# more callers have callbacks today. The table below names everyone.}}",
+      "moreCallers": "{count, plural, one {and # more caller with calls today} other {and # more callers with calls today}}",
       "newLeads": "{count} waiting",
       "dispatch": "Dispatch {number}",
       "handedOver": "{count} handed over",
       "firstCalls": "{count, plural, one {# first call} other {# first calls}}",
+      "lateCalls": "{count, plural, one {# late call} other {# late calls}}",
       "noCustomer": "A customer"
     },
     "actions": {
@@ -1641,7 +1644,8 @@
       "openConverting": "Open Converting",
       "setTargets": "Set targets",
       "openTeam": "Open team queues",
-      "openQueue": "Open {name}’s queue"
+      "openQueue": "Open {name}’s queue",
+      "openCalls": "Open {name}’s calls"
     },
     "sections": {
       "nextUp": "Next up",
@@ -1649,7 +1653,9 @@
       "pastLimit": "Past its limit",
       "alsoWaiting": "Also waiting",
       "waits": "Waits for you",
-      "allSteps": "All {count} in Converting"
+      "allSteps": "All {count} in Converting",
+      "allStepsMore": "All of them in Converting",
+      "allCalls": "All {count} late calls"
     },
     "quiet": {
       "plain": "Nothing waits for you right now.",
@@ -1685,6 +1691,7 @@
       "late": "Late",
       "past": "{count, plural, one {# past the time limit} other {# past the time limit}}",
       "over": "{amount} over the limit.",
+      "cannotLeave": "Cannot leave",
       "owner": "{name} looks after it.",
       "has": "{name} has it.",
       "people": "{name} has {count}",
@@ -1709,6 +1716,13 @@
           "many": "{count, plural, one {# callback is late} other {# callbacks are late}}",
           "detail": "The callback was due {when}.",
           "details": "The first was due {when}."
+        },
+        "team_calls_late": {
+          "one": "{who}: a call is late",
+          "many": "{count, plural, one {# late call in your team} other {# late calls in your team}}",
+          "detail": "The callback was due {when}.",
+          "details": "The first has waited since {time}.",
+          "firstCall": "No first call yet. The lead came in {when}."
         },
         "first_calls_late": {
           "one": "{who} has had no first call",
@@ -1841,6 +1855,7 @@
     },
     "targets": {
       "day": "Your target today",
+      "week": "Your target this week",
       "month": "Your target this month",
       "teamDay": "Team target today",
       "teamWeek": "Team target this week",
@@ -1855,6 +1870,7 @@
       "caption": "Callers of your team, {period}",
       "caller": "Caller",
       "due": "Late calls",
+      "dueList": "{count, plural, one {# late call of {name}} other {# late calls of {name}}}",
       "waiting": "Waiting",
       "sort": "Sort by",
       "most": "most first",
@@ -1876,7 +1892,7 @@
     },
     "open": {
       "title": "Open leads",
-      "link": "Open the board",
+      "link": "Open all leads",
       "caption": "By stage",
       "summary": "{count, plural, one {# open lead in all.} other {# open leads in all.}}",
       "stage": "Stage",
@@ -1951,6 +1967,8 @@
       "back": "Home",
       "next": "Show the next {count}",
       "first": "Back to the first",
+      "notYours": "This list is not part of your work. Home shows what is.",
+      "group": "For all companies",
       "none": "Nothing waits here any more.",
       "company": "{company}: {count}"
     },

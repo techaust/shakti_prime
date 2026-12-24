@@ -1,5 +1,5 @@
 import type { Metadata, Route } from 'next';
-import { Button } from '@shakti/ui';
+import { Button, cn } from '@shakti/ui';
 import { CallIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
@@ -34,7 +34,6 @@ import type { RoleNameKey } from '../../../i18n/types';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
 import { TARGET_METRICS } from '../../../screens/contract-values';
-import { companyParam } from '../../../screens/customers';
 import { formatDate } from '../../../screens/format';
 import {
   daySections,
@@ -48,7 +47,8 @@ import {
   type HomeView,
 } from '../../../screens/home';
 import { weekdayName } from '../../../screens/home-day';
-import { homeListHref, waitingKind } from '../../../screens/home-waiting';
+import { checkHref, saidAbove } from '../../../screens/home-briefing';
+import { homeList } from '../../../screens/home-waiting';
 import { isInTeam } from '../../../screens/in-team';
 import { homeCompanies } from '../../../screens/inventory-home';
 import { istDay } from '../../../screens/ist';
@@ -72,7 +72,7 @@ function viewerOf({ principal, access }: Access) {
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     stock: homeCompanies(principal.entityIds, access.entities),
-    reach: homeReach(viewed, principal.entityIds),
+    reach: homeReach(viewed, principal.entityIds, principal.id),
   };
 }
 type Viewer = ReturnType<typeof viewerOf>;
@@ -82,25 +82,6 @@ const VIEW_HREF: Record<HomeView, Route> = {
   figures: '/home?view=figures',
   inventory: '/home?view=inventory',
 };
-
-/** The menu screens behind the checks Home has no list of its own for. */
-const CHECK_SCREENS = {
-  quotes_expiring: 'quotes',
-  eway_lapsing: 'inventory-dispatch',
-  vouchers_waiting: 'reconciliation',
-} as const;
-
-/** Where each check of the morning card opens: Home's own list of the same records, or the area. */
-function checkLinks({
-  permissions,
-}: Access['principal']): ComponentProps<typeof BriefingPart>['links'] {
-  const open = visibleNav(permissions);
-  return (check, entityId) => {
-    if (check === 'leads_unassigned') return homeListHref('leads_without_owner', { entityId });
-    if (check === 'orders_credit_held') return homeListHref('orders_held', { entityId });
-    return open.find((screen) => screen.id === CHECK_SCREENS[check])?.href;
-  };
-}
 
 /** The line under the title: the day, and whose companies the page is about. */
 async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
@@ -112,12 +93,47 @@ async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
     : t('whenAll', { ...day, count: viewer.viewed.length });
 }
 
-/** The main part and what stands beside it: one column where there is less room. */
-function Columns({ main, side }: { main: ReactNode; side: ReactNode }) {
+/**
+ * The day, then what waits with the main part under it and the figures beside: one column where
+ * there is less room, counted in the reader's own text size. On a phone a team lead sees what
+ * needs them before the team's day (`waitsFirst`).
+ */
+function Columns({
+  day,
+  waits,
+  main,
+  side,
+  waitsFirst,
+}: {
+  day: ReactNode;
+  waits: ReactNode;
+  main: ReactNode;
+  side: ReactNode;
+  waitsFirst: boolean;
+}) {
   return (
-    <div className="grid grid-cols-1 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <div className="flex min-w-0 flex-col gap-8">{main}</div>
-      <aside className="flex min-w-0 flex-col gap-8">{side}</aside>
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && 'max-md:order-2')}>
+          {day}
+        </div>
+        <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && 'max-md:contents')}>
+          <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && 'max-md:order-1')}>
+            {waits}
+          </div>
+          <div
+            className={cn(
+              'flex min-w-0 flex-col gap-8 empty:hidden',
+              waitsFirst && 'max-md:order-3',
+            )}
+          >
+            {main}
+          </div>
+        </div>
+        <aside className={cn('flex min-w-0 flex-col gap-8', waitsFirst && 'max-md:order-4')}>
+          {side}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -142,27 +158,21 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
   const now = (await testNow()) ?? new Date();
   const t = await getTranslations('home');
 
-  const kind = waitingKind(query.list);
-  if (kind !== undefined) {
-    const asked = companyParam(query.company);
-    const list = {
-      kind,
-      entityId: viewed.some((e) => e.entityId === asked) ? asked : undefined,
-      cursor: typeof query.after === 'string' && asked !== undefined ? query.after : undefined,
-    };
+  const list = homeList(query, viewed);
+  if (list !== undefined) {
     return (
       <Page
         width="detail"
         back={{ href: '/home', label: t('list.back') }}
         title={
           <Suspense fallback={t('list.title')}>
-            <ListTitle {...list} />
+            <ListTitle list={list} />
           </Suspense>
         }
         description={<DayAndCompanies viewer={viewer} now={now} />}
       >
         <HomePart part="list" rows={6}>
-          <WaitingRecords {...list} reach={reach} companies={companies} />
+          <WaitingRecords list={list} reach={reach} companies={companies} />
         </HomePart>
       </Page>
     );
@@ -176,6 +186,8 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
   const metric = TARGET_METRICS.find((m) => m === query.metric) ?? 'calls';
   const team = { entityIds: entitiesOf('lead'), period, metric, companies };
   const several = held.length > 1;
+  const checkLinks: ComponentProps<typeof BriefingPart>['links'] = (check, entityId) =>
+    checkHref(check, entityId, reach);
 
   const main: Record<DaySection, ReactNode> = {
     caller: null,
@@ -326,7 +338,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         />
       ) : view === 'figures' ? (
         <>
-          <BriefingPart companies={companies} links={checkLinks(access.principal)} />
+          <BriefingPart companies={companies} links={checkLinks} />
           {steers.includes('manager') ? <ManagerPart companies={companies} /> : null}
           {steers.includes('executive') ? (
             <>
@@ -337,47 +349,46 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           ) : null}
         </>
       ) : (
-        <>
-          <HomePart part="day">
-            <HomeDay sections={sections} reach={reach} />
-          </HomePart>
-          <Columns
-            main={
-              <>
-                <HomePart part="waiting" rows={4}>
-                  <HomeWaits
-                    sections={sections}
-                    reach={reach}
-                    primaryHere={mainButton === undefined}
+        <Columns
+          waitsFirst={first === 'lead'}
+          day={
+            <HomePart part="day">
+              <HomeDay sections={sections} reach={reach} />
+            </HomePart>
+          }
+          waits={
+            <HomePart part="waiting" rows={4}>
+              <HomeWaits sections={sections} reach={reach} primaryHere={mainButton === undefined} />
+            </HomePart>
+          }
+          main={
+            <>
+              {steers.length === 0 ? null : (
+                <HomePart part="briefing" rows={2}>
+                  <BriefingPart
+                    companies={companies}
+                    links={checkLinks}
+                    above={(check, entityId) => saidAbove(check, entityId, viewed)}
                   />
                 </HomePart>
-                {steers.length === 0 ? null : (
-                  <HomePart part="briefing" rows={2}>
-                    <BriefingPart
-                      companies={companies}
-                      links={checkLinks(access.principal)}
-                      short
-                    />
-                  </HomePart>
-                )}
-                {sections.map((s) =>
-                  main[s] === null ? null : (
-                    <div key={s} className="flex min-w-0 flex-col gap-8">
-                      <RoleHeading section={s} show={several} />
-                      {main[s]}
-                    </div>
-                  ),
-                )}
-                <OtherRoles viewer={viewer} level={2} />
-              </>
-            }
-            side={sections.map((s) => (
-              <div key={s} className="flex min-w-0 flex-col gap-8">
-                {side[s]}
-              </div>
-            ))}
-          />
-        </>
+              )}
+              {sections.map((s) =>
+                main[s] === null ? null : (
+                  <div key={s} className="flex min-w-0 flex-col gap-8">
+                    <RoleHeading section={s} show={several} />
+                    {main[s]}
+                  </div>
+                ),
+              )}
+              <OtherRoles viewer={viewer} level={2} />
+            </>
+          }
+          side={sections.map((s) => (
+            <div key={s} className="flex min-w-0 flex-col gap-8">
+              {side[s]}
+            </div>
+          ))}
+        />
       )}
     </Page>
   );
@@ -442,32 +453,34 @@ async function CardsHome({ access: screen }: { access: Access }) {
         <h2 id="home-shortcuts" className="text-h3">
           {t('shortcutsTitle')}
         </h2>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {shortcuts.map((item) => {
-            const Icon = item.icon;
-            return (
-              <li key={item.id}>
-                <Link
-                  href={item.href}
-                  className="bg-surface border-border hover:border-border-strong hover:bg-surface-2 flex h-full items-start gap-3 rounded-lg border p-4 transition-colors duration-(--motion-fast) ease-out"
-                >
-                  <span
-                    aria-hidden
-                    className="bg-accent-soft text-accent inline-flex size-8 shrink-0 items-center justify-center rounded-md"
+        <div className="@container">
+          <ul className="grid grid-cols-1 gap-3 @min-[34rem]:grid-cols-2 @min-[46rem]:grid-cols-3">
+            {shortcuts.map((item) => {
+              const Icon = item.icon;
+              return (
+                <li key={item.id}>
+                  <Link
+                    href={item.href}
+                    className="bg-surface border-border hover:border-border-strong hover:bg-surface-2 flex h-full items-start gap-3 rounded-lg border p-4 transition-colors duration-(--motion-fast) ease-out"
                   >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="font-semibold">{nav(item.label)}</span>
-                    <span className="text-text-muted text-sm">
-                      {t(`hint.${item.label as Exclude<typeof item.label, 'home'>}`)}
+                    <span
+                      aria-hidden
+                      className="bg-accent-soft text-accent inline-flex size-8 shrink-0 items-center justify-center rounded-md"
+                    >
+                      <Icon className="size-4" />
                     </span>
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="font-semibold">{nav(item.label)}</span>
+                      <span className="text-text-muted text-sm">
+                        {t(`hint.${item.label as Exclude<typeof item.label, 'home'>}`)}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </section>
     </Page>
   );

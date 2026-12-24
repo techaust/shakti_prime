@@ -22,8 +22,12 @@ export const readSteps = cache(async () => {
   const leads = new Map(boards.data.flatMap((b) => b.leads).map((l) => [l.opportunityId, l]));
   return {
     ok: true as const,
-    data: boards.data
-      .flatMap((b) => b.actions)
-      .map((a) => ({ ...a, lead: leads.get(a.opportunityId) })),
+    data: {
+      steps: boards.data
+        .flatMap((b) => b.actions)
+        .map((a) => ({ ...a, lead: leads.get(a.opportunityId) })),
+      /** Converting reads so many leads and no more, so there may be more steps than it answered. */
+      cut: boards.data.some((b) => b.truncated),
+    },
   };
 });

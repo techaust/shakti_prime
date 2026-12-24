@@ -1,10 +1,13 @@
 import type {
   HomeFirstCallsDto,
+  HomeTeamCallsDto,
   HomeWaitingDto,
   HomeWaitingKind,
   HomeWaitingRowDto,
   PermissionKey,
   Scope,
+  StaffRoleKey,
+  TeamQueueDto,
 } from '@shakti/contracts';
 import {
   CallIcon,
@@ -22,10 +25,11 @@ import {
   QuotesIcon,
 } from '@shakti/ui/icons';
 import type { Route } from 'next';
-import { customerHref } from './customers';
+import { callerQueueHref, memberOf } from './calling';
+import { companyParam, customerHref } from './customers';
 import { dispatchHref } from './dispatch';
 import { expenseClaimsHref } from './expense-approval';
-import type { DaySection } from './home';
+import { DAY_SECTIONS, sectionEntities, type DaySection } from './home';
 import { reportHref } from './inventory-reports';
 import { istDay } from './ist';
 import { messagesHref } from './messaging/links';
@@ -39,10 +43,25 @@ import { teamAttendanceHref } from './attendance';
 // gives each kind its icon, its order, its button and its address. Pure, so the page, the list it
 // opens and their tests share it. The sentences are `home.waiting.<kind>` of the catalogue.
 
-/** A kind's answer of one company; late first calls also say who has them. */
-export type WaitingPart = HomeWaitingDto & Partial<Pick<HomeFirstCallsDto, 'people'>>;
+/** A kind's answer of one company; late calls also say who has them. */
+export type WaitingPart = HomeWaitingDto & {
+  people?: (HomeFirstCallsDto['people'][number] &
+    Partial<Pick<HomeTeamCallsDto['people'][number], 'first' | 'before'>>)[];
+};
 
 export type WaitingRow = HomeWaitingRowDto & { entityId: number };
+
+/** Who has some of a line's records, over every company. */
+export interface WaitingPerson {
+  /** Null for the records nobody has. */
+  id: string | null;
+  name: string | null;
+  count: number;
+  /** Of a team's late calls: how many are first calls, and how many callbacks of days before. */
+  first: number;
+  before: number;
+  entityIds: number[];
+}
 
 /** One line of Home: a kind over every company where it waits for the person. */
 export interface WaitingLine {
@@ -62,7 +81,7 @@ export interface WaitingLine {
   /** The first of them, up to three a company, the first time first. */
   rows: WaitingRow[];
   /** Who has them, most first; empty for a kind that does not say. */
-  people: { name: string | null; count: number }[];
+  people: WaitingPerson[];
 }
 
 /** The word on a line's button; `home.waiting.button.<word>`. */
@@ -72,6 +91,8 @@ interface KindRule {
   icon: typeof CallIcon;
   /** Late as a whole, or only for those past their limit (`leads_new`). */
   late: boolean;
+  /** Red words of its own: `home.waiting.<stop>`, for a thing that is stopped and not late. */
+  stop?: 'cannotLeave';
   /** The menu screen whose grants open the record a row leads to. */
   screen: string;
   row: (row: WaitingRow, day: string) => Route | undefined;
@@ -94,6 +115,13 @@ const purchaseReport = (view: string) => (entityId: number) =>
 /** Every kind, in the order Home names them under one another. */
 export const WAITING: Record<HomeWaitingKind, KindRule> = {
   callbacks_late: {
+    icon: CallIcon,
+    late: true,
+    screen: 'customers',
+    row: customer,
+    button: 'open',
+  },
+  team_calls_late: {
     icon: CallIcon,
     late: true,
     screen: 'customers',
@@ -186,6 +214,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
   dispatches_without_eway: {
     icon: DispatchIcon,
     late: false,
+    stop: 'cannotLeave',
     screen: 'inventory-dispatch',
     row: (r) => dispatchHref(r.id),
     button: 'open',
@@ -259,9 +288,20 @@ export const KINDS_OF_SECTION: Record<DaySection, readonly HomeWaitingKind[]> = 
   executive: ['orders_held', 'purchase_orders_to_approve', 'price_lists_unpriced'],
 };
 
-/** Kinds a role's day line shows and its list leaves to who acts on them. */
+/**
+ * Kinds a role's day line shows and its list leaves to who acts on them (the Executive), or says
+ * caller by caller (the team lead).
+ */
 export const LINE_ONLY_KINDS: Partial<Record<DaySection, readonly HomeWaitingKind[]>> = {
+  lead: ['team_calls_late'],
   executive: ['first_calls_late'],
+};
+
+/** Kinds behind a role's figure or a lane of its day line, whose list opens from there. */
+export const FIGURE_KINDS: Partial<Record<DaySection, readonly HomeWaitingKind[]>> = {
+  converter: ['quotes_lapsing_today'],
+  manager: ['people_not_in'],
+  executive: ['customers_past_due', 'projects_late'],
 };
 
 /** The lines a person's list shows: the kinds of the roles they hold. */
@@ -273,17 +313,118 @@ export function listedLines(
   return lines.filter((line) => listed.has(line.kind));
 }
 
+/** What the address of a list on Home asks for, and the companies it is read in. */
+export interface HomeList {
+  kind: HomeWaitingKind;
+  /** The companies the list holds; none when no role of the person's names the kind. */
+  entityIds: number[];
+  cursor: string | undefined;
+  personId: string | undefined;
+}
+
+/**
+ * The companies whose role names a kind: those of the roles whose line counts it, or of the role
+ * whose figure does. The list then holds the companies its number was counted in, and not another
+ * company of the person's that their grants would show as well.
+ */
+function companiesOf(
+  kind: HomeWaitingKind,
+  roles: readonly { entityId: number; roleKey: StaffRoleKey }[],
+  figureOf: DaySection | undefined,
+): number[] {
+  const names = (kinds: readonly HomeWaitingKind[] | undefined) => kinds?.includes(kind) === true;
+  const counting = DAY_SECTIONS.filter(
+    (s) => names(KINDS_OF_SECTION[s]) || names(LINE_ONLY_KINDS[s]),
+  );
+  const figures = DAY_SECTIONS.filter((s) => names(FIGURE_KINDS[s]));
+  const sections =
+    figureOf !== undefined && figures.includes(figureOf)
+      ? [figureOf]
+      : counting.length > 0
+        ? counting
+        : figures;
+  const asked = new Set(sections.flatMap((s) => sectionEntities(roles, s)));
+  return roles.map((r) => r.entityId).filter((id) => asked.has(id));
+}
+
+const one = (raw: string | string[] | undefined) => (Array.isArray(raw) ? raw[0] : raw);
+
+/** The list an address of `homeListHref()` opens; undefined when it names none. */
+export function homeList(
+  query: Record<string, string | string[] | undefined>,
+  roles: readonly { entityId: number; roleKey: StaffRoleKey }[],
+): HomeList | undefined {
+  const kind = waitingKind(query.list);
+  if (kind === undefined) return undefined;
+  const company = companyParam(query.company);
+  const own = roles.some((r) => r.entityId === company) ? company : undefined;
+  return {
+    kind,
+    entityIds:
+      own === undefined
+        ? companiesOf(
+            kind,
+            roles,
+            DAY_SECTIONS.find((s) => s === one(query.for)),
+          )
+        : [own],
+    // A page belongs to one company's list.
+    cursor: own === undefined ? undefined : one(query.after),
+    personId:
+      kind === 'team_calls_late' ? memberOf(query.person, undefined, '')?.callerId : undefined,
+  };
+}
+
 /** The kind an address names, if it names one. */
 export function waitingKind(raw: string | string[] | undefined): HomeWaitingKind | undefined {
-  const value = Array.isArray(raw) ? raw[0] : raw;
+  const value = one(raw);
   return ORDER.find((kind) => kind === value);
 }
 
 const firstTime = (a: string, b: string) => Date.parse(a) - Date.parse(b);
 
+/** How many records several companies hold: the group's own answer in each and count once. */
+const countOnce = (parts: readonly WaitingPart[]) =>
+  parts.reduce((sum, p) => sum + p.count - p.shared, 0) +
+  Math.max(0, ...parts.map((p) => p.shared));
+
+/** Rows of several companies, the first time first, a record of the group's once. */
+function rowsOnce(parts: readonly WaitingPart[]): WaitingRow[] {
+  const rows = new Map<string, WaitingRow>();
+  for (const p of parts) {
+    for (const r of p.rows) {
+      const key = p.shared > 0 ? r.id : `${String(p.entityId)}:${r.id}`;
+      if (!rows.has(key)) rows.set(key, { ...r, entityId: p.entityId });
+    }
+  }
+  return [...rows.values()].sort((a, b) => firstTime(a.at, b.at));
+}
+
+/** Who has the records, over the companies, the most first. */
+function peopleOf(parts: readonly WaitingPart[]): WaitingPerson[] {
+  const people = new Map<string, WaitingPerson>();
+  for (const part of parts) {
+    for (const p of part.people ?? []) {
+      const key = p.person?.id ?? '';
+      const held = people.get(key);
+      people.set(key, {
+        id: p.person?.id ?? null,
+        name: p.person?.name ?? null,
+        count: (held?.count ?? 0) + p.count,
+        first: (held?.first ?? 0) + (p.first ?? 0),
+        before: (held?.before ?? 0) + (p.before ?? 0),
+        entityIds: [...(held?.entityIds ?? []), part.entityId],
+      });
+    }
+  }
+  return [...people.values()].sort(
+    (a, b) => b.count - a.count || (a.name ?? '').localeCompare(b.name ?? '', 'en-IN'),
+  );
+}
+
 /**
  * The lines of Home from every company's answers: one line a kind, its counts added up, a kind of
- * which nothing waits left out. What is past its limit comes first, then the table's order.
+ * which nothing waits left out. What is past its limit comes first, then what has waited longest.
  */
 export function waitingLines(parts: readonly WaitingPart[]): WaitingLine[] {
   const lines = ORDER.flatMap((kind): WaitingLine[] => {
@@ -291,34 +432,79 @@ export function waitingLines(parts: readonly WaitingPart[]): WaitingLine[] {
     const [first] = own;
     if (first === undefined) return [];
     const past = own.reduce((sum, p) => sum + (p.late ?? 0), 0);
-    const people = new Map<string, { name: string | null; count: number }>();
-    for (const { person, count } of own.flatMap((p) => p.people ?? [])) {
-      const key = person?.id ?? '';
-      const held = people.get(key) ?? { name: person?.name ?? null, count: 0 };
-      people.set(key, { ...held, count: held.count + count });
-    }
     return [
       {
         kind,
-        count: own.reduce((sum, p) => sum + p.count, 0),
+        count: countOnce(own),
         at: own.flatMap((p) => p.at ?? []).sort(firstTime)[0] ?? '',
         time: first.time,
         late: WAITING[kind].late || past > 0,
         past,
         entityIds: [...new Set(own.map((p) => p.entityId))].sort((a, b) => a - b),
         asked: [...new Set(parts.filter((p) => p.kind === kind).map((p) => p.entityId))],
-        rows: own
-          .flatMap((p) => p.rows.map((r) => ({ ...r, entityId: p.entityId })))
-          .sort((a, b) => firstTime(a.at, b.at)),
-        people: [...people.values()].sort((a, b) => b.count - a.count),
+        rows: rowsOnce(own),
+        people: peopleOf(own),
       },
     ];
   });
-  return [...lines.filter((l) => l.late), ...lines.filter((l) => !l.late)];
+  const oldestFirst = (of: WaitingLine[]) => of.sort((a, b) => firstTime(a.at, b.at));
+  return [
+    ...oldestFirst(lines.filter((l) => l.late)),
+    ...oldestFirst(lines.filter((l) => !l.late)),
+  ];
+}
+
+/** One block of a list: a company's records, or the group's own (`entityId` null). */
+export interface ListBlock {
+  entityId: number | null;
+  count: number;
+  time: HomeWaitingDto['time'];
+  rows: WaitingRow[];
+  next: string | null;
+}
+
+/** A list's companies one under another, the group's own records once, before them all. */
+export function listBlocks(parts: readonly WaitingPart[]): ListBlock[] {
+  const own = parts.filter((p) => p.count > 0);
+  const [first] = own;
+  if (first === undefined) return [];
+  const at = (entityId: number) => (r: HomeWaitingRowDto) => ({ ...r, entityId });
+  const blocks: ListBlock[] = own.map((p) => ({
+    entityId: p.entityId,
+    count: p.count,
+    time: p.time,
+    rows: p.rows.map(at(p.entityId)),
+    next: p.next,
+  }));
+  if (own.length === 1 || first.shared === 0) return blocks;
+  const group = new Set(
+    first.rows.map((r) => r.id).filter((id) => own.every((p) => p.rows.some((r) => r.id === id))),
+  );
+  return [
+    {
+      entityId: null,
+      count: first.shared,
+      time: first.time,
+      rows: first.rows.filter((r) => group.has(r.id)).map(at(first.entityId)),
+      next: null,
+    },
+    ...blocks.map((b) => ({
+      ...b,
+      count: b.count - first.shared,
+      rows: b.rows.filter((r) => !group.has(r.id)),
+    })),
+  ].filter((b) => b.count > 0);
+}
+
+/** How many things some lines hold: those past their limit, or all of them. */
+export function thingsIn(lines: readonly WaitingLine[], past = false): number {
+  return lines.reduce((n, l) => n + (past && l.past > 0 ? l.past : l.count), 0);
 }
 
 /** What a person may open and do, company by company: their own grants in each. */
 export interface HomeReach {
+  /** Who the page is for. */
+  me: string;
   /** The companies the page shows. */
   viewed: readonly number[];
   /** Whether the menu opens a screen there. */
@@ -329,10 +515,19 @@ export interface HomeReach {
 /** The address of a kind's own list on Home, for every company or for one. */
 export function homeListHref(
   kind: HomeWaitingKind,
-  at: { entityId?: number; cursor?: string } = {},
+  at: {
+    entityId?: number | undefined;
+    cursor?: string | undefined;
+    /** One person's part of a team's late calls. */
+    personId?: string | undefined;
+    /** The role whose figure the list stands behind, where another role's line counts the kind too. */
+    figureOf?: DaySection | undefined;
+  } = {},
 ): Route {
   const params = new URLSearchParams({ list: kind });
   if (at.entityId !== undefined) params.set('company', String(at.entityId));
+  if (at.personId !== undefined) params.set('person', at.personId);
+  if (at.figureOf !== undefined) params.set('for', at.figureOf);
   if (at.cursor !== undefined) params.set('after', at.cursor);
   return `/home?${params.toString()}` as Route;
 }
@@ -368,6 +563,31 @@ export function lineHref(
   const whole = reach.viewed.every((id) => line.asked.includes(id));
   if (opens && whole && rule.list?.all !== undefined) return rule.list.all;
   return homeListHref(line.kind);
+}
+
+/**
+ * Where a caller's late calls open for their team lead: the caller's own queue where it holds just
+ * these, and otherwise Home's list of them, since the queue leaves a Lead Converter's calls out.
+ */
+export function lateCallsHref(
+  person: WaitingPerson,
+  queues: readonly TeamQueueDto[],
+): { href: Route; queue: boolean } {
+  const [entityId, ...others] = person.entityIds;
+  const held =
+    others.length > 0
+      ? undefined
+      : queues.find((q) => q.callerId === person.id && q.entityId === entityId);
+  if (held !== undefined && held.due + held.late === person.count) {
+    return { href: callerQueueHref(held.callerId, held.entityId), queue: true };
+  }
+  return {
+    href: homeListHref('team_calls_late', {
+      entityId: others.length > 0 ? undefined : entityId,
+      personId: person.id ?? undefined,
+    }),
+    queue: false,
+  };
 }
 
 /** Whether the person may do what the line asks for, in one at least of its companies. */

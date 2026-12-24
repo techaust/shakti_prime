@@ -1,22 +1,22 @@
-import type { BriefingCardDto, ChiefCheckDto, ChiefCheckKey } from '@shakti/contracts';
+import type { BriefingCardDto, ChiefCheckDto } from '@shakti/contracts';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatDateTime, formatRupees, formatTime } from '../../screens/format';
 import { checkTimeLine } from '../../screens/briefing';
+import type { CountedCheck } from '../../screens/home-briefing';
 import { homeBriefing } from '../../actions/home';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { rupees } from './words';
 import { Section } from '@shakti/ui/section';
+import { join, roomForLinks } from '@shakti/ui/join';
 
 // The Chief of Staff's morning card (AG3, docs/runs/phase6/ag3-chief-of-staff.md point 10), one
 // short block under what waits for the Executive and the General Manager: per company, the summary
 // the Chief wrote at 08:00 (when the viewer reads it) and each check that found something, read
 // under the viewer as the page renders, each linked to its list. Counts, times and, under
 // `finance.read`, the money received: no cost, margin or rate, and no chart.
-
-type CountedCheck = Exclude<ChiefCheckKey, 'cash_received'>;
 
 /** A check's details: when the oldest began (or the first lapses), and its limit. */
 function details(
@@ -41,26 +41,37 @@ export async function BriefingCard({
   cards,
   companies,
   links,
-  short = false,
+  above,
 }: {
   cards: readonly BriefingCardDto[];
   companies: Record<number, string>;
   /** Each check's list, where the viewer's menu opens it; a check without one is not linked. */
   links: (check: CountedCheck, entityId: number) => Route | undefined;
-  /** The checks in one line, without their times and limits: those stand on the tab Figures. */
-  short?: boolean;
+  /**
+   * Given under the lines of the day: whether one of them already says what a check found. The card
+   * then keeps only what no line says, in one line; the times and limits stand on the tab Figures.
+   */
+  above?: ((check: CountedCheck, entityId: number) => boolean) | undefined;
 }) {
   const t = await getTranslations('home.briefing');
+  const short = above !== undefined;
+  const said = cards.flatMap((card) => {
+    const found = card.checks.filter(
+      (c): c is ChiefCheckDto & { check: CountedCheck } =>
+        c.check !== 'cash_received' && c.count > 0 && above?.(c.check, card.entityId) !== true,
+    );
+    const cash = card.checks.find((c) => c.check === 'cash_received');
+    const quiet = card.narrative === null && found.length === 0;
+    // Under the day's lines a company with nothing of its own to add is left out; of several, also
+    // one of which only the money received is known.
+    return short && quiet && (cards.length > 1 || (cash?.received ?? null) === null)
+      ? []
+      : [{ card, found, cash }];
+  });
+  if (said.length === 0) return null;
   return (
     <Section title={t('heading')}>
-      {cards.map((card) => {
-        const found = card.checks.filter(
-          (c): c is ChiefCheckDto & { check: CountedCheck } =>
-            c.check !== 'cash_received' && c.count > 0,
-        );
-        const cash = card.checks.find((c) => c.check === 'cash_received');
-        // Of several companies, one with nothing written and nothing found has nothing to say.
-        if (short && cards.length > 1 && card.narrative === null && found.length === 0) return null;
+      {said.map(({ card, found, cash }) => {
         return (
           <div
             key={card.entityId}
@@ -83,11 +94,16 @@ export async function BriefingCard({
               </div>
             )}
             {found.length === 0 ? (
-              <p>{t('nothingWaiting')}</p>
+              short ? null : (
+                <p>{t('nothingWaiting')}</p>
+              )
             ) : (
               <ul
                 aria-label={t('listCaption')}
-                className={short ? 'flex flex-wrap gap-x-5 gap-y-1' : 'flex flex-col gap-2'}
+                className={join(
+                  short ? 'flex flex-wrap gap-x-5 gap-y-1' : 'flex flex-col gap-2',
+                  roomForLinks,
+                )}
               >
                 {found.map((check) => {
                   const label = t(`checks.${check.check}`, { count: check.count });
@@ -137,22 +153,19 @@ export async function BriefingCard({
   );
 }
 
-/**
- * The morning card of the person's companies. A check whose records a line above already names has
- * no link of its own here (`links`).
- */
+/** The morning card of the person's companies. */
 export async function BriefingPart({
   companies,
   links,
-  short = false,
+  above,
 }: {
   companies: Record<number, string>;
   links: React.ComponentProps<typeof BriefingCard>['links'];
-  short?: boolean;
+  above?: React.ComponentProps<typeof BriefingCard>['above'];
 }) {
   const cards = await homeBriefing();
   if (!cards.ok) return <FailedPart part="briefing" failure={firstFailure(cards)} />;
   return cards.data.length === 0 ? null : (
-    <BriefingCard cards={cards.data} companies={companies} links={links} short={short} />
+    <BriefingCard cards={cards.data} companies={companies} links={links} above={above} />
   );
 }

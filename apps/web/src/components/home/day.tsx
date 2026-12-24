@@ -1,5 +1,6 @@
 import type { HomeLaneDto, HomeMarkDto } from '@shakti/contracts';
 import { DayLine, type DayLane, type DayMark } from '@shakti/ui/day-line';
+import { join, roomForLinks } from '@shakti/ui/join';
 import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
@@ -10,7 +11,7 @@ import { dispatchHref } from '../../screens/dispatch';
 import { formatCount, formatTime } from '../../screens/format';
 import type { DaySection } from '../../screens/home';
 import {
-  callersWithCallsDue,
+  callerLanes,
   dayFrame,
   hoursBeside,
   mergeLanes,
@@ -18,6 +19,7 @@ import {
 } from '../../screens/home-day';
 import {
   homeListHref,
+  lateCallsHref,
   lineHref,
   waitingLines,
   type HomeReach,
@@ -121,7 +123,7 @@ export async function HomeDay({
       id: m.id,
       text,
       state: STATE[m.tone],
-      stateText: t(`tone.${m.tone}`),
+      stateText: t(lane === 'to_leave' && m.tone === 'late' ? 'tone.stopped' : `tone.${m.tone}`),
       timeText:
         from === undefined
           ? t('times.allDay')
@@ -153,44 +155,66 @@ export async function HomeDay({
 
   const lines = waitingLines(waiting.ok ? waiting.data : []);
   const waits = await getTranslations('home.waiting.kind');
-  const lanes: DayLane[] = mergeLanes(day.data.lanes).map((lane) => {
-    const rule = LANES[lane.lane];
-    const more = lane.more > 0 ? t('more', { count: formatCount(lane.more) }) : undefined;
-    const all =
-      lane.person === null ? (rule.all as Route) : callerQueueHref(lane.person.id, lane.entityId);
+  const merged = mergeLanes(day.data.lanes);
+  const kinds: DayLane[] = merged
+    .filter((l) => l.person === null)
+    .map((lane) => {
+      const rule = LANES[lane.lane];
+      const more = lane.more > 0 ? t('more', { count: formatCount(lane.more) }) : undefined;
+      return {
+        id: lane.lane,
+        name: t(`lanes.${lane.lane}`),
+        items: lane.marks.map((m) => toMark(lane.lane, m)),
+        ...(more === undefined
+          ? {}
+          : {
+              more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
+                <Link href={rule.all as Route}>{more}</Link>
+              ) : (
+                more
+              ),
+            }),
+      };
+    });
+  const line = (kind: WaitingLine['kind']) => lines.find((l) => l.kind === kind);
+  // A few callers of a team, whoever has something late first: a lane of its own for each of them
+  // stands on the queues.
+  const team = isLead
+    ? callerLanes(merged, line('team_calls_late')?.people ?? [])
+    : { lanes: [], more: 0 };
+  const callers = team.lanes.map(({ lane, person, untimed }): DayLane => {
+    const late: DayMark[] =
+      untimed === undefined
+        ? []
+        : [
+            {
+              id: `late-${person.id}`,
+              text: t(untimed.first === untimed.count ? 'firstCalls' : 'lateCalls', {
+                count: untimed.count,
+              }),
+              state: 'late',
+              stateText: t('tone.late'),
+              timeText: t('times.allDay'),
+              href: lateCallsHref(untimed.person, queues?.ok === true ? queues.data : []).href,
+            },
+          ];
     return {
-      id: lane.person === null ? lane.lane : lane.person.id,
-      name: lane.person?.name ?? t(`lanes.${lane.lane}`),
-      items: lane.marks.map((m) => toMark(lane.lane, m)),
-      ...(more === undefined
+      id: person.id,
+      name: person.name,
+      items: [...late, ...lane.marks.map((m) => toMark(lane.lane, m))],
+      ...(lane.more === 0
         ? {}
         : {
-            more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
-              <Link href={all}>{more}</Link>
-            ) : (
-              more
+            more: (
+              <Link href={callerQueueHref(person.id, lane.entityId)}>
+                {t('more', { count: formatCount(lane.more) })}
+              </Link>
             ),
           }),
     };
   });
-  // A caller's late first calls stand on the caller's own lane, where the late call is.
-  const first = await getTranslations('home.day');
-  for (const q of callersWithCallsDue(queues?.ok === true ? queues.data : [])) {
-    if (q.late === 0) continue;
-    const mark: DayMark = {
-      id: `late-${q.callerId}`,
-      text: first('firstCalls', { count: q.late }),
-      state: 'late',
-      stateText: t('tone.late'),
-      timeText: t('times.allDay'),
-      href: callerQueueHref(q.callerId, q.entityId),
-    };
-    const own = lanes.findIndex((l) => l.id === q.callerId);
-    const held = lanes[own];
-    if (held === undefined) lanes.push({ id: q.callerId, name: q.callerName, items: [mark] });
-    else lanes[own] = { ...held, items: [mark, ...held.items] };
-  }
-  const line = (kind: WaitingLine['kind']) => lines.find((l) => l.kind === kind);
+  const moreCallers = team.more + day.data.moreCallers;
+  const lanes = [...kinds, ...callers];
   const fresh = line('leads_new');
   const handed = line('leads_handed_over');
   if (fresh !== undefined || handed !== undefined) {
@@ -232,9 +256,11 @@ export async function HomeDay({
         emptyText={t('empty')}
         linkAs={MarkLink}
       />
-      {day.data.moreCallers > 0 ? (
-        <p className="text-text-muted text-body-dense">
-          {t('moreCallers', { count: day.data.moreCallers })}
+      {moreCallers > 0 ? (
+        <p className={join('text-accent-text text-body-dense', roomForLinks)}>
+          <Link href="/calling" className="underline-offset-4 hover:underline">
+            {t('moreCallers', { count: moreCallers })}
+          </Link>
         </p>
       ) : null}
     </div>

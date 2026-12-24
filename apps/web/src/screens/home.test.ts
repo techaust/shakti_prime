@@ -4,14 +4,13 @@ import {
   dayView,
   hasInventoryTab,
   homeSections,
-  meterPercent,
   metricNumber,
   parseSubject,
   parseTargetValue,
   periodParam,
   sectionEntities,
   subjectValue,
-  targetMet,
+  targetPeriods,
 } from './home';
 
 describe('homeSections', () => {
@@ -89,25 +88,25 @@ describe('periodParam', () => {
   });
 });
 
-describe('meterPercent and targetMet', () => {
-  it('fills a meter to the share of the target, to a full one at most', () => {
-    expect(meterPercent(0.5)).toBe(50);
-    expect(meterPercent(0.005)).toBe(1);
-    expect(meterPercent(1)).toBe(100);
-    expect(meterPercent(2.5)).toBe(100);
-  });
+describe('targetPeriods', () => {
+  const day = { period: 'day' as const, entityId: 2 };
+  const month = { period: 'month' as const, entityId: 2 };
+  const other = { period: 'month' as const, entityId: 3 };
 
-  it('leaves a meter empty with no target or no progress', () => {
-    expect(meterPercent(null)).toBe(0);
-    expect(meterPercent(0)).toBe(0);
-    expect(meterPercent(Number.NaN)).toBe(0);
-  });
-
-  it('calls a target met at its figure and above', () => {
-    expect(targetMet(1)).toBe(true);
-    expect(targetMet(1.2)).toBe(true);
-    expect(targetMet(0.99)).toBe(false);
-    expect(targetMet(null)).toBe(false);
+  it('shows every period that has a target, the role’s own first', () => {
+    const of = (set: (typeof day | typeof month)[], own: 'day' | 'month') =>
+      targetPeriods(set, own).map((p) => [p.period, p.targets.length]);
+    expect(of([day, month, other], 'day')).toEqual([
+      ['day', 1],
+      ['month', 2],
+    ]);
+    expect(of([day, month], 'month')).toEqual([
+      ['month', 1],
+      ['day', 1],
+    ]);
+    // A caller with a target of the month alone has one.
+    expect(of([month], 'day')).toEqual([['month', 1]]);
+    expect(of([], 'day')).toEqual([]);
   });
 });
 

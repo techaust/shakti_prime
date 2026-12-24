@@ -85,7 +85,7 @@ export async function homeWaiting(): Promise<ActionResult<WaitingPart[]>> {
 /** One page of one kind's list in one company: the same read, and so the same count, as its line. */
 export async function homeWaitingList(rawInput: unknown): Promise<ActionResult<HomeWaitingDto>> {
   return toResult('homeWaitingList', async () => {
-    const { kind, entityId, cursor } = parseInput(HomeListInput, rawInput);
+    const { kind, entityId, cursor, personId } = parseInput(HomeListInput, rawInput);
     const now = (await testNow()) ?? new Date();
     const principal = await signedInIn(entityId);
     const { requestId } = await requestMeta();
@@ -95,7 +95,11 @@ export async function homeWaitingList(rawInput: unknown): Promise<ActionResult<H
       (context) =>
         HOME_WAITING_READS[kind](
           context,
-          { limit: 50, ...(cursor === undefined ? {} : { cursor }) },
+          {
+            limit: 50,
+            ...(cursor === undefined ? {} : { cursor }),
+            ...(personId === undefined ? {} : { personId }),
+          },
           now,
         ),
       { name: 'homeWaitingList' },

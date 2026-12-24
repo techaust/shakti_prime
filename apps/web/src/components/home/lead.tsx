@@ -1,4 +1,5 @@
 import type { TargetMetric, TargetPeriod, TeamProgressDto } from '@shakti/contracts';
+import { join } from '@shakti/ui/join';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
@@ -10,11 +11,13 @@ import { callerQueueHref } from '../../screens/calling';
 import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
 import { metricNumber } from '../../screens/home';
+import { homeListHref } from '../../screens/home-waiting';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { PeriodChoice } from './period-choice';
 import { hasTargets } from './progress';
-import { readTeamQueues } from './reads';
+import { LINK, PRESS } from './link';
+import { readTeamQueues, readWaiting } from './reads';
 import { TargetBars } from './targets';
 
 // The Sales Team Lead's figures (docs/runs/phase7/vs-home.md point 11): one table of the callers,
@@ -49,12 +52,15 @@ const teamName = (team: TeamProgressDto, companies: Record<number, string>) =>
   [companies[team.entityId], team.teamName].filter(Boolean).join(', ');
 
 export async function Callers({ entityIds, period, metric, companies }: TeamView) {
-  const [teams, queues] = await Promise.all([
+  const [teams, queues, waiting] = await Promise.all([
     readTeams(entityIds.join(','), period, metric),
     readTeamQueues(),
+    readWaiting(),
   ]);
   if (!teams.ok) return <FailedPart part="callers" failure={teams.failure} />;
   if (!queues.ok) return <FailedPart part="callers" failure={firstFailure(queues)} />;
+  if (!waiting.ok) return <FailedPart part="callers" failure={firstFailure(waiting)} />;
+  const calls = waiting.data.filter((p) => p.kind === 'team_calls_late');
   const t = await getTranslations('home.callers');
   const p = await getTranslations('home.progress');
   const names = await getTranslations('targets.metric');
@@ -74,6 +80,7 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
       {teams.data.map((team) => {
         const queueOf = (callerId: string) =>
           queues.data.find((q) => q.callerId === callerId && q.entityId === team.entityId);
+        const late = calls.find((p) => p.entityId === team.entityId)?.people ?? [];
         return (
           <div key={team.teamId} className="flex min-w-0 flex-col gap-2">
             {teams.data.length > 1 ? (
@@ -95,7 +102,7 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
                     cell: (row) => (
                       <Link
                         href={callerQueueHref(row.callerId, team.entityId)}
-                        className="font-medium underline-offset-4 hover:underline"
+                        className={join(PRESS, 'font-medium underline-offset-4 hover:underline')}
                       >
                         {row.callerName}
                       </Link>
@@ -125,8 +132,20 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
                     align: 'end',
                     numeric: true,
                     cell: (row) => {
-                      const q = queueOf(row.callerId);
-                      return formatCount((q?.due ?? 0) + (q?.late ?? 0));
+                      const count = late.find((p) => p.person?.id === row.callerId)?.count ?? 0;
+                      if (count === 0) return formatCount(0);
+                      return (
+                        <Link
+                          href={homeListHref('team_calls_late', {
+                            entityId: team.entityId,
+                            personId: row.callerId,
+                          })}
+                          className={LINK}
+                          aria-label={t('dueList', { name: row.callerName, count })}
+                        >
+                          {formatCount(count)}
+                        </Link>
+                      );
                     },
                   },
                   {

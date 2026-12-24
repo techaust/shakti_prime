@@ -46,7 +46,7 @@ export async function LineButton({
 async function recordWords(
   kind: WaitingLine['kind'],
   row: WaitingRow,
-  { time, cannot, now }: { time: WaitingLine['time']; cannot: boolean; now: Date },
+  { time, cannot, now, me }: { time: WaitingLine['time']; cannot: boolean; now: Date; me: string },
 ) {
   const say = (await getTranslations('home.waiting')) as unknown as Say & {
     has: (key: string) => boolean;
@@ -68,21 +68,27 @@ async function recordWords(
     time: words.time(row.at),
   };
   const detail =
-    kind === 'purchase_orders_to_approve' && row.amount !== null
-      ? 'amount'
-      : kind === 'leave_to_decide' && row.from === row.to
-        ? 'day'
-        : 'detail';
+    kind === 'team_calls_late' && row.reason === 'first_call'
+      ? 'firstCall'
+      : kind === 'purchase_orders_to_approve' && row.amount !== null
+        ? 'amount'
+        : kind === 'leave_to_decide' && row.from === row.to
+          ? 'day'
+          : 'detail';
   const facts = [
     say(`kind.${kind}.${detail}`, values),
     ...(row.overBy === null ? [] : [say('over', { amount: rupees(row.overBy) })]),
-    ...(row.person === null
+    // What is the reader's own needs no name beside it.
+    ...(row.person === null || row.person.id === me
       ? []
       : [say(kind === 'projects_late' ? 'owner' : 'has', { name: row.person.name })]),
     ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
   ];
+  const { stop } = WAITING[kind];
   const late = !WAITING[kind].late
-    ? undefined
+    ? stop === undefined
+      ? undefined
+      : say(stop)
     : row.days !== null && row.days > 0
       ? say('days', { count: row.days })
       : time === 'since'
@@ -107,7 +113,12 @@ export async function WaitingRecord({
 }) {
   const say = (await getTranslations('home.waiting')) as unknown as Say;
   const own = { kind, entityIds: [row.entityId], rows: [row] };
-  const words = await recordWords(kind, row, { time, cannot: !mayAct(own, reach), now });
+  const words = await recordWords(kind, row, {
+    time,
+    cannot: !mayAct(own, reach),
+    now,
+    me: reach.me,
+  });
   const href = rowHref(kind, row, reach, now);
   const Icon = WAITING[kind].icon;
   return (
@@ -153,7 +164,7 @@ export async function WaitingLineItem({
   const cannot = !mayAct(line, reach);
   const one =
     count === 1 && first !== undefined
-      ? await recordWords(kind, first, { time: line.time, cannot, now })
+      ? await recordWords(kind, first, { time: line.time, cannot, now, me: reach.me })
       : undefined;
   const title = one?.title ?? say(`kind.${kind}.many`, { count });
   const have = line.people.flatMap((p) =>
@@ -189,8 +200,11 @@ export async function WaitingLineItem({
       ...(have.length === 0 ? [] : [`${have.slice(0, 4).join(', ')}.`]),
       ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
     ].join(' ');
+  const { stop } = WAITING[kind];
   const late = !line.late
-    ? undefined
+    ? stop === undefined
+      ? undefined
+      : say(stop)
     : line.past > 0
       ? say('past', { count: line.past })
       : (one?.late ??

@@ -32,47 +32,49 @@ export async function PipelineBlocks({
   const t = await getTranslations('home.pipeline');
   if (pipelines.length === 0) return <EmptyState message={t('empty')} />;
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-      {pipelines.map((pipeline) => (
-        <div
-          key={`${String(pipeline.entityId)}-${pipeline.pipelineId}`}
-          className="bg-surface border-border flex flex-col gap-3 rounded-lg border p-4"
-        >
-          <h3 className="font-semibold">
-            {showCompany
-              ? t('pipelineIn', {
-                  pipeline: pipeline.pipelineName,
-                  company: companies[pipeline.entityId] ?? '',
-                })
-              : pipeline.pipelineName}
-          </h3>
-          <table className="w-full text-sm">
-            <caption className="sr-only">
-              {t('caption', { pipeline: pipeline.pipelineName })}
-            </caption>
-            <thead className="text-text-muted">
-              <tr>
-                <th scope="col" className="py-1 text-left font-medium">
-                  {t('stage')}
-                </th>
-                <th scope="col" className="py-1 text-right font-medium">
-                  {t('leads')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pipeline.stages.map((stage) => (
-                <tr key={stage.stageId} className="border-border border-t">
-                  <th scope="row" className="py-1.5 text-left font-normal">
-                    {stage.stageName}
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
+        {pipelines.map((pipeline) => (
+          <div
+            key={`${String(pipeline.entityId)}-${pipeline.pipelineId}`}
+            className="bg-surface border-border flex flex-col gap-3 rounded-lg border p-4"
+          >
+            <h3 className="font-semibold">
+              {showCompany
+                ? t('pipelineIn', {
+                    pipeline: pipeline.pipelineName,
+                    company: companies[pipeline.entityId] ?? '',
+                  })
+                : pipeline.pipelineName}
+            </h3>
+            <table className="w-full text-sm">
+              <caption className="sr-only">
+                {t('caption', { pipeline: pipeline.pipelineName })}
+              </caption>
+              <thead className="text-text-muted">
+                <tr>
+                  <th scope="col" className="py-1 text-left font-medium">
+                    {t('stage')}
                   </th>
-                  <td className="py-1.5 text-right tabular-nums">{formatCount(stage.leads)}</td>
+                  <th scope="col" className="py-1 text-right font-medium">
+                    {t('leads')}
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ))}
+              </thead>
+              <tbody>
+                {pipeline.stages.map((stage) => (
+                  <tr key={stage.stageId} className="border-border border-t">
+                    <th scope="row" className="py-1.5 text-left font-normal">
+                      {stage.stageName}
+                    </th>
+                    <td className="py-1.5 text-right tabular-nums">{formatCount(stage.leads)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -93,10 +95,10 @@ export async function ManagerSection({
     <>
       <HomeBlock id="home-manager-response" title={t('responseHeading')}>
         {response.map((r) => (
-          <div key={r.entityId} className="flex flex-col gap-2">
+          <div key={r.entityId} className="@container flex flex-col gap-2">
             <Company show={showCompany} name={companies[r.entityId]} />
             {r.limitSet ? (
-              <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-2">
                 <Stat label={t('waitingPastLimit')} value={formatCount(r.waitingPastLimit)} />
                 <Stat label={t('calledLate')} value={formatCount(r.calledLate)} />
               </dl>
@@ -133,9 +135,9 @@ export async function AccountsSection({
       }
     >
       {credit.map((c) => (
-        <div key={c.entityId} className="flex flex-col gap-2">
+        <div key={c.entityId} className="@container flex flex-col gap-2">
           <Company show={credit.length > 1} name={companies[c.entityId]} />
-          <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-3">
             <Stat
               label={t('held')}
               value={

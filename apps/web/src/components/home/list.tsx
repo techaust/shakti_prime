@@ -1,14 +1,17 @@
 import { Button } from '@shakti/ui';
 import { Section } from '@shakti/ui/section';
 import { TodoList } from '@shakti/ui/todo-list';
-import type { HomeWaitingKind } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { cache } from 'react';
 import { homeWaitingList } from '../../actions/home-day';
-import { sessionSectionEntities } from '../../actions/support';
-import { DAY_SECTIONS } from '../../screens/home';
-import { homeListHref, type HomeReach } from '../../screens/home-waiting';
+import {
+  homeListHref,
+  listBlocks,
+  waitingLines,
+  type HomeList,
+  type HomeReach,
+} from '../../screens/home-waiting';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { readNow } from './reads';
@@ -17,60 +20,70 @@ import { WaitingRecord } from './waiting';
 // Home's own list of one kind (docs/runs/phase7/vs-home.md point 5): the rows of the very read that
 // counted them, a page at a time in each company, until the area's own list can show just these.
 
-/** The companies' first pages, or one company's page after a cursor. */
-const readList = cache(async (kind: HomeWaitingKind, only: number | undefined, cursor?: string) => {
-  const entityIds = only === undefined ? await sessionSectionEntities(...DAY_SECTIONS) : [only];
+/**
+ * The companies' first pages, or one company's page after a cursor; no company at all when the
+ * list is of no role of the person's. The page makes one `list` and hands the same to both parts.
+ */
+const readList = cache(async ({ kind, entityIds, cursor, personId }: HomeList) => {
   const answers = await Promise.all(
     entityIds.map((entityId) =>
-      homeWaitingList({ kind, entityId, ...(cursor === undefined ? {} : { cursor }) }),
+      homeWaitingList({
+        kind,
+        entityId,
+        ...(cursor === undefined ? {} : { cursor }),
+        ...(personId === undefined ? {} : { personId }),
+      }),
     ),
   );
+  if (answers.every((a) => !a.ok && a.error === 'forbidden')) {
+    return { ok: true as const, theirs: false, data: [] };
+  }
   // A company where the person may not see the kind has no part in the list.
   const seen = answers.filter((a) => a.ok || a.error !== 'forbidden');
-  const failure = firstFailure(...(seen.length === 0 ? answers : seen));
+  const failure = firstFailure(...seen);
   return failure === undefined
-    ? { ok: true as const, data: seen.flatMap((a) => (a.ok ? [a.data] : [])) }
+    ? { ok: true as const, theirs: true, data: seen.flatMap((a) => (a.ok ? [a.data] : [])) }
     : { ok: false as const, failure };
 });
-
-interface ListProps {
-  kind: HomeWaitingKind;
-  entityId: number | undefined;
-  cursor: string | undefined;
-}
 
 type Say = (key: string, values?: Record<string, string | number>) => string;
 
 /** The count in words, the same sentence the line on Home has. */
-export async function ListTitle({ kind, entityId, cursor }: ListProps) {
+export async function ListTitle({ list: asked }: { list: HomeList }) {
   const say = (await getTranslations('home.waiting')) as unknown as Say;
   const t = await getTranslations('home.list');
-  const list = await readList(kind, entityId, cursor);
-  const count = list.ok ? list.data.reduce((n, p) => n + p.count, 0) : 0;
-  return count === 0 ? t('title') : say(`kind.${kind}.many`, { count });
+  const list = await readList(asked);
+  const count = waitingLines(list.ok ? list.data : [])[0]?.count ?? 0;
+  return count === 0 ? t('title') : say(`kind.${asked.kind}.many`, { count });
 }
 
 export async function WaitingRecords({
-  kind,
-  entityId,
-  cursor,
+  list: asked,
   reach,
   companies,
-}: ListProps & { reach: HomeReach; companies: Record<number, string> }) {
-  const [list, now] = await Promise.all([readList(kind, entityId, cursor), readNow()]);
+}: {
+  list: HomeList;
+  reach: HomeReach;
+  companies: Record<number, string>;
+}) {
+  const { kind, cursor, personId } = asked;
+  const [list, now] = await Promise.all([readList(asked), readNow()]);
   if (!list.ok) return <FailedPart part="list" failure={list.failure} />;
   const t = await getTranslations('home.list');
-  const parts = list.data.filter((p) => p.count > 0);
+  if (!list.theirs) return <p className="text-text-muted">{t('notYours')}</p>;
+  const parts = listBlocks(list.data);
   if (parts.length === 0) return <p className="text-text-muted">{t('none')}</p>;
   const label = await getTranslations('home.waiting');
   return parts.map((part) => {
+    const { entityId } = part;
+    const company = entityId === null ? t('group') : (companies[entityId] ?? '');
     const rows = (
-      <TodoList label={companies[part.entityId] ?? label('label')}>
+      <TodoList label={company === '' ? label('label') : company}>
         {part.rows.map((row) => (
           <WaitingRecord
             key={row.id}
             kind={kind}
-            row={{ ...row, entityId: part.entityId }}
+            row={row}
             time={part.time}
             reach={reach}
             now={now}
@@ -79,16 +92,16 @@ export async function WaitingRecords({
       </TodoList>
     );
     const pages =
-      part.next === null && cursor === undefined ? null : (
+      entityId === null || (part.next === null && cursor === undefined) ? null : (
         <div className="flex flex-wrap gap-2">
           {cursor === undefined ? null : (
             <Button asChild size="sm" variant="secondary">
-              <Link href={homeListHref(kind, { entityId: part.entityId })}>{t('first')}</Link>
+              <Link href={homeListHref(kind, { entityId, personId })}>{t('first')}</Link>
             </Button>
           )}
           {part.next === null ? null : (
             <Button asChild size="sm" variant="secondary">
-              <Link href={homeListHref(kind, { entityId: part.entityId, cursor: part.next })}>
+              <Link href={homeListHref(kind, { entityId, personId, cursor: part.next })}>
                 {t('next', { count: 50 })}
               </Link>
             </Button>
@@ -96,15 +109,12 @@ export async function WaitingRecords({
         </div>
       );
     return parts.length > 1 ? (
-      <Section
-        key={part.entityId}
-        title={t('company', { company: companies[part.entityId] ?? '', count: part.count })}
-      >
+      <Section key={entityId} title={t('company', { company, count: part.count })}>
         {rows}
         {pages}
       </Section>
     ) : (
-      <div key={part.entityId} className="flex flex-col gap-3">
+      <div key={entityId} className="flex flex-col gap-3">
         {rows}
         {pages}
       </div>

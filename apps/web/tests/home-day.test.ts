@@ -80,8 +80,15 @@ const {
 const { listOrders } = await import('../src/actions/orders');
 const { listWaitingThreads } = await import('../src/actions/messaging');
 const { homeSections, daySections } = await import('../src/screens/home');
-const { KINDS_OF_SECTION, LINE_ONLY_KINDS, lineHref, waitingLines } =
-  await import('../src/screens/home-waiting');
+const {
+  homeList,
+  homeListHref,
+  KINDS_OF_SECTION,
+  lateCallsHref,
+  LINE_ONLY_KINDS,
+  lineHref,
+  waitingLines,
+} = await import('../src/screens/home-waiting');
 const { homeReach } = await import('../src/screens/menu-access');
 const { addPastDue, addPeople } = await import('../src/screens/home-day');
 
@@ -126,13 +133,18 @@ async function data<T>(answer: Promise<{ ok: true; data: T } | { ok: false; erro
 }
 
 /** Every record of a kind's list in a company, page after page. */
-async function wholeList(kind: HomeWaitingKind, entityId: number) {
+async function wholeList(kind: HomeWaitingKind, entityId: number, personId?: string) {
   const ids: string[] = [];
   let cursor: string | undefined;
   let count = 0;
   do {
     const page = await data(
-      homeWaitingList({ kind, entityId, ...(cursor === undefined ? {} : { cursor }) }),
+      homeWaitingList({
+        kind,
+        entityId,
+        ...(cursor === undefined ? {} : { cursor }),
+        ...(personId === undefined ? {} : { personId }),
+      }),
     );
     ids.push(...page.rows.map((r) => r.id));
     count = page.count;
@@ -149,22 +161,46 @@ const DAY_ROLES = [
   'executive',
 ] as const satisfies readonly StaffRoleKey[];
 
+/** The person's companies with the role held in each, as the page knows them. */
+const rolesNow = () =>
+  [...session.by.entries()].map(([entityId, p]) => ({
+    entityId,
+    roleKey: (p as Principal).roleKey as StaffRoleKey,
+  }));
+
+/** What the page at an address shows, in the companies the page itself chooses to ask. */
+async function listAt(href: string) {
+  const asked = homeList(
+    Object.fromEntries(new URL(href, 'https://x.test').searchParams),
+    rolesNow(),
+  );
+  if (asked === undefined) throw new Error(`no list at ${href}`);
+  const parts = await Promise.all(
+    asked.entityIds.map(async (entityId) => ({
+      entityId,
+      ...(await wholeList(asked.kind, entityId, asked.personId)),
+    })),
+  );
+  return { companies: asked.entityIds, parts, ids: parts.flatMap((p) => p.ids) };
+}
+
 /** Signs the person in and proves of every line that its list holds as many as it counts. */
 async function everyLineIsItsList() {
   const parts = await data(homeWaiting());
   const lines = waitingLines(parts);
   for (const line of lines) {
-    let listed = 0;
-    for (const entityId of line.asked) {
-      const { ids, count } = await wholeList(line.kind, entityId);
+    const list = await listAt(homeListHref(line.kind));
+    // Another company of theirs, where their grants may show the kind too, has no part in it.
+    expect([...list.companies].sort(), line.kind).toEqual([...line.asked].sort());
+    for (const { entityId, ids, count } of list.parts) {
       expect(ids.length, `${line.kind} in ${String(entityId)}`).toBe(count);
       expect(new Set(ids).size).toBe(ids.length);
       const own = parts.find((p) => p.kind === line.kind && p.entityId === entityId);
       expect(count).toBe(own?.count);
       expect(own?.rows.map((r) => r.id)).toEqual(ids.slice(0, 3));
-      listed += ids.length;
     }
-    expect(listed, line.kind).toBe(line.count);
+    // A price list of the group stands in each company and counts once.
+    expect(new Set(list.ids).size, line.kind).toBe(line.count);
   }
   return { parts, lines };
 }
@@ -204,10 +240,60 @@ describe('every line counts what its list shows', () => {
         { entityId: OTHER, grants: twin.both.permissions },
       ],
       [OTHER, E],
+      d.both.id,
     );
     const line = lines.find((l) => l.kind === 'orders_held');
     if (line === undefined) throw new Error('no line');
     expect(lineHref(line, reach, NOW)).toBe('/home?list=orders_held');
+  });
+});
+
+describe('a person of two roles in two companies', () => {
+  const inOther = (role: 'executive' | 'general_manager' | 'sales_team_lead', id: string) => ({
+    ...twin.people[role],
+    id,
+  });
+
+  it('an Executive here and a General Manager there: each line and each figure its own companies', async () => {
+    const me = d.people.executive;
+    as([E, me], [OTHER, inOther('general_manager', me.id)]);
+    const { lines } = await everyLineIsItsList();
+    const asked = (kind: HomeWaitingKind) => lines.find((l) => l.kind === kind)?.asked;
+    expect(asked('projects_late')).toEqual([OTHER]);
+    expect(asked('leads_without_owner')).toEqual([OTHER]);
+    // The figures of the Executive are those of the first company, and so are their lists.
+    const late = await data(homeProjectsLate());
+    const behind = await listAt(homeListHref('projects_late', { figureOf: 'executive' }));
+    expect(behind.companies).toEqual([E]);
+    expect(behind.ids).toHaveLength(late.reduce((n, l) => n + l.count, 0));
+    expect(behind.ids).toContain(d.projects.late);
+    expect(behind.ids).not.toContain(twin.projects.late);
+    const owing = await listAt(homeListHref('customers_past_due'));
+    expect(owing.companies).toEqual([E]);
+    expect(owing.ids).toHaveLength(addPastDue(await data(homePastDues()))?.customers ?? -1);
+    // Those of the General Manager are the second's.
+    const notIn = await listAt(homeListHref('people_not_in'));
+    expect(notIn.companies).toEqual([OTHER]);
+    expect(notIn.ids).toHaveLength(addPeople(await data(homePeopleToday())).notIn);
+  });
+
+  it('a team lead here and a General Manager there: whose late calls, by person', async () => {
+    const me = d.people.sales_team_lead;
+    as([E, me], [OTHER, inOther('general_manager', me.id)]);
+    const { lines } = await everyLineIsItsList();
+    const team = lines.find((l) => l.kind === 'team_calls_late');
+    expect(team?.asked).toEqual([E]);
+    expect(lines.find((l) => l.kind === 'first_calls_late')?.asked).toEqual([OTHER]);
+    expect(team?.people.reduce((n, p) => n + p.count, 0)).toBe(team?.count);
+    for (const p of team?.people ?? []) {
+      const own = await listAt(lateCallsHref(p, []).href);
+      expect(own.ids).toHaveLength(p.count);
+    }
+  });
+
+  it('asks nobody for a list no role of theirs has', async () => {
+    as([E, d.people.tele_caller_cc]);
+    expect((await listAt('/home?list=orders_held')).companies).toEqual([]);
   });
 });
 

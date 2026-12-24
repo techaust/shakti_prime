@@ -88,15 +88,17 @@ export function periodParam(raw: string | string[] | undefined): TargetPeriod {
   return TARGET_PERIODS.find((period) => period === value) ?? 'day';
 }
 
-/** How full a progress meter is, 0 to 100: a beaten target fills it, no target leaves it empty. */
-export function meterPercent(fraction: number | null): number {
-  if (fraction === null || !Number.isFinite(fraction) || fraction <= 0) return 0;
-  return Math.min(100, Math.round(fraction * 100));
-}
-
-/** Whether a target is met or beaten. */
-export function targetMet(fraction: number | null): boolean {
-  return fraction !== null && fraction >= 1;
+/**
+ * The periods in which a person has a target, the role's own period first and the others from the
+ * shortest to the longest: a target that is set always shows, whichever period it is for.
+ */
+export function targetPeriods<T extends { period: TargetPeriod }>(
+  set: readonly T[],
+  own: TargetPeriod,
+): { period: TargetPeriod; targets: T[] }[] {
+  return [own, ...TARGET_PERIODS.filter((p) => p !== own)]
+    .map((period) => ({ period, targets: set.filter((t) => t.period === period) }))
+    .filter((p) => p.targets.length > 0);
 }
 
 /** A figure of a metric: whole numbers for counts, up to two decimals for kW. */

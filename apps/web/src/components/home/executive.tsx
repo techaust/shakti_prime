@@ -2,6 +2,7 @@ import { Button } from '@shakti/ui';
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
 import { ProjectsIcon } from '@shakti/ui/icons';
+import { join } from '@shakti/ui/join';
 import { LineChart } from '@shakti/ui/line-chart';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
@@ -16,6 +17,7 @@ import { homeListHref } from '../../screens/home-waiting';
 import { projectHref } from '../../screens/projects';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
+import { LINK, PRESS } from './link';
 import { readNow } from './reads';
 import { homeWords, rupees } from './words';
 
@@ -68,27 +70,31 @@ export async function OrdersConfirmed() {
           })}
         />
       </Figures>
-      <LineChart
-        caption={t('caption')}
-        summary={t('summary', {
-          now: rupees(month.value.now),
-          before: rupees(month.value.before),
-          day: month.today,
-        })}
-        steps={month.beforeByDay
-          .concat(month.nowByDay.slice(month.beforeByDay.length))
-          .map((_, i) => String(i + 1))}
-        lines={[{ name: t('thisMonth'), points: points(month.nowByDay) }]}
-        before={{ name: t('lastMonth'), points: points(month.beforeByDay) }}
-        tickText={(amount) =>
-          most >= LAKH
-            ? t('lakh', { value: formatCount(amount / LAKH) })
-            : t('rupees', { value: formatCount(amount) })
-        }
-        stepLabel={t('day')}
-        tableLabel={t('table')}
-        emptyText={t('empty')}
-      />
+      {most === 0 ? (
+        <p className="text-text-muted">{t('empty')}</p>
+      ) : (
+        <LineChart
+          caption={t('caption')}
+          summary={t('summary', {
+            now: rupees(month.value.now),
+            before: rupees(month.value.before),
+            day: month.today,
+          })}
+          steps={month.beforeByDay
+            .concat(month.nowByDay.slice(month.beforeByDay.length))
+            .map((_, i) => String(i + 1))}
+          lines={[{ name: t('thisMonth'), points: points(month.nowByDay) }]}
+          before={{ name: t('lastMonth'), points: points(month.beforeByDay) }}
+          tickText={(amount) =>
+            most >= LAKH
+              ? t('lakh', { value: formatCount(amount / LAKH) })
+              : t('rupees', { value: formatCount(amount) })
+          }
+          stepLabel={t('day')}
+          tableLabel={t('table')}
+          emptyText={t('empty')}
+        />
+      )}
     </Section>
   );
 }
@@ -107,7 +113,6 @@ export async function CompaniesTable({ companies }: { companies: Record<number, 
   const orders = addOrders(months.data);
   const due = addPastDue(dues.data);
   const lateTotal = late.data.reduce((n, l) => n + l.count, 0);
-  const link = 'text-accent-text underline-offset-4 hover:underline';
   return (
     <Section title={t('title')}>
       <PlainTable
@@ -136,7 +141,7 @@ export async function CompaniesTable({ companies }: { companies: Record<number, 
               if (own === undefined) return t('notShown');
               if (own.count === 0) return rupees(own.amount);
               return (
-                <Link href={homeListHref('customers_past_due', { entityId: id })} className={link}>
+                <Link href={homeListHref('customers_past_due', { entityId: id })} className={LINK}>
                   {rupees(own.amount)}
                 </Link>
               );
@@ -152,7 +157,7 @@ export async function CompaniesTable({ companies }: { companies: Record<number, 
               if (own === undefined) return t('notShown');
               if (own.count === 0) return formatCount(0);
               return (
-                <Link href={homeListHref('projects_late', { entityId: id })} className={link}>
+                <Link href={homeListHref('projects_late', { entityId: id })} className={LINK}>
                   {formatCount(own.count)}
                 </Link>
               );
@@ -244,7 +249,7 @@ export async function LateProjects() {
       {...(count > rows.length
         ? {
             link: (
-              <Link href={homeListHref('projects_late')}>
+              <Link href={homeListHref('projects_late', { figureOf: 'executive' })}>
                 {t('link', { count: formatCount(count) })}
               </Link>
             ),
@@ -262,7 +267,7 @@ export async function LateProjects() {
               title={
                 <Link
                   href={projectHref(r.entityId, r.id)}
-                  className="underline-offset-4 hover:underline"
+                  className={join(PRESS, 'underline-offset-4 hover:underline')}
                 >
                   {words.who(r)}
                 </Link>
