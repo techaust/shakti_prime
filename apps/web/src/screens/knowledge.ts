@@ -75,9 +75,9 @@ export const filesOf = ({ find, kind, company }: FilesLook) => ({
 
 /** Files with the words a file was found by, for the way back from it. */
 export const filesHref = (find?: string): Route =>
-  (find === undefined || find === ''
+  find === undefined || find === ''
     ? '/knowledge'
-    : `/knowledge?${new URLSearchParams({ find }).toString()}`);
+    : `/knowledge?${new URLSearchParams({ find }).toString()}`;
 
 /** A piece of a text, and whether it is one of the words looked for. */
 export interface TextPiece {

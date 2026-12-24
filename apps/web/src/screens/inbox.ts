@@ -117,7 +117,7 @@ export function inboxHref(address: Partial<InboxAddress> = {}): Route {
   if (address.item !== undefined) params.set('item', address.item);
   if (address.after !== undefined) params.set('after', address.after);
   const search = params.toString();
-  return (search === '' ? '/inbox' : `/inbox?${search}`);
+  return search === '' ? '/inbox' : `/inbox?${search}`;
 }
 
 /** What a person does with an item: a suggestion to act on oneself is dismissed, work is done. */
