@@ -368,6 +368,7 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 | Build; `js-budget` | passed; a draft's form 188.0 of 188 kB, a new order 187.8 of 188, receiving 205.3 of 206 |
 | Journeys `purchase-orders`, `procurement`, `imports`, light, without pictures | 43 passed, set-up included |
 | The same, dark, on the used database | 41 passed, 2 failed: `procurement.spec.ts:312`, as `gm` and as `storeManager`, looks for one *Solar cable 4 sq mm* on the vendor's page and finds three, two of them orders the light run had left. A fault of the test on a used database, not of the screen |
+| The same, phone, on the used database | 40 passed, 3 failed: `:312` twice as above, and `:67`, whose locator meets the new vendor in four cards because of three cable items of my own. The picture of the failure shows the right screen |
 | `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format:check`, `pnpm copy-lint`, whole | each exit 0 |
 
 ### Review 2, data and rights (seat 15, lane 957)
