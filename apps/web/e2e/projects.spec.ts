@@ -242,20 +242,18 @@ test.describe('as the Project Manager, a drafted project', () => {
   });
 });
 
-// The one company whose projects no journey adds to, so its picture holds the seed's row alone.
-test.describe('as the Executive, By step in one company', () => {
+// Found by its number, a project of the seed that no journey moves: it stands alone in the picture.
+test.describe('as the Executive, By step', () => {
   test.use(signedInAs('executive'));
 
-  test('holds each step with its projects', async ({ page, context }) => {
-    const company = PHASE6_REPORTS.company;
-    await page.goto('/projects?view=steps');
-    await context.addCookies([
-      { name: 'entity', value: String(company.entityId), url: new URL('/', page.url()).href },
-    ]);
-    await page.reload();
+  test('holds each step with its projects', async ({ page }) => {
+    await page.goto(`/projects?view=steps&q=${encodeURIComponent(PHASE6_REPORTS.projectNo)}`);
     const pumps = page.getByRole('region', { name: 'Pumps and other projects' });
     await expect(pumps.getByText('1 project', { exact: true })).toBeVisible();
     await expect(pumps.getByText('Site survey')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: 'PM Surya Ghar rooftops' }).getByText('No projects'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'projects-steps', { mask: [views(page).locator('span')] });
   });
