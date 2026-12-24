@@ -402,16 +402,17 @@ export function SendDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskPr
 export function AnswerDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAskProps) {
   const t = useTranslations('warranty.ask');
   const settle = useCommand(settleWarrantyClaim);
-  const { fieldError, formFailure } = useFieldFailure(settle.failure, [
-    'creditAmount',
-    'supplierSerialNo',
-  ]);
+  const { failure } = settle;
+  // What is wrong with the number of the new one is said beside its box.
+  const { fieldError, formFailure } = useFieldFailure(
+    failure?.error.startsWith('warranty_supplier_serial_') === true
+      ? { ...failure, field: 'supplierSerialNo' }
+      : failure,
+    ['creditAmount', 'supplierSerialNo'],
+  );
   const [answer, setAnswer] = useState<'credit' | 'replacement'>();
   const [tried, setTried] = useState(false);
   const [wrong, setWrong] = useState(false);
-  // What is wrong with the number of the new one is said beside its box.
-  const ofSerial = settle.failure?.error.startsWith('warranty_supplier_serial_') === true;
-  const errors = useTranslations('errors');
   return (
     <FormDialog
       id="claim-answer"
@@ -419,7 +420,7 @@ export function AnswerDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAsk
       intro={t('answerNote')}
       confirm={t('answerSubmit')}
       pending={settle.pending}
-      failure={ofSerial ? undefined : formFailure}
+      failure={formFailure}
       returnFocusTo={returnFocusTo}
       onClose={onClose}
       onSubmit={(data) => {
@@ -473,17 +474,7 @@ export function AnswerDialog({ claim, returnFocusTo, onClose, onDone }: ClaimAsk
           id="claim-came-serial"
           label={t('cameSerial')}
           helper={t('newSerialNote')}
-          error={
-            wrong ? (
-              t('serialMissing')
-            ) : ofSerial && settle.failure !== undefined ? (
-              <span key={settle.failure.attempt} role="alert">
-                {errors(settle.failure.error as 'warranty_supplier_serial_unknown')}
-              </span>
-            ) : (
-              fieldError('supplierSerialNo')
-            )
-          }
+          error={wrong ? t('serialMissing') : fieldError('supplierSerialNo')}
         >
           <Input name="supplierSerialNo" autoComplete="off" spellCheck={false} maxLength={100} />
         </Field>

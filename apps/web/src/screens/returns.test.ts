@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { listedCompany } from '../app/(bos)/inventory/returns/companies';
+import { searchParam } from './grown-list';
 import {
   formerLeftovers,
   formerReturns,
@@ -145,5 +147,24 @@ describe('the form of what comes back', () => {
         qtyScrapped: '0.000',
       }),
     ).toBe(0.1);
+  });
+});
+
+describe('what the address searches for', () => {
+  it('is what a person typed, without the spaces around it, 80 characters at most', () => {
+    expect(searchParam('  Hari  ')).toBe('Hari');
+    expect(searchParam('x'.repeat(90))).toHaveLength(80);
+    for (const nothing of [undefined, '', '   ', ['a', 'b']]) {
+      expect(searchParam(nothing)).toBeUndefined();
+    }
+  });
+});
+
+describe('the company a list stands on', () => {
+  it('is the one asked for, else all of them only while the person reads each', () => {
+    expect(listedCompany(2, [1, 2], [1, 2])).toBe(2);
+    expect(listedCompany(undefined, [1, 2], [1, 2])).toBeUndefined();
+    expect(listedCompany(undefined, [2, 3], [1, 2, 3])).toBe(2);
+    expect(listedCompany(undefined, [2], [2])).toBe(2);
   });
 });

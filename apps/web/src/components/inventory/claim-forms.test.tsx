@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, press, settled, unmount } from '../../testing/mount';
 import { AskedForm } from './asked-form';
-import { FindDialog, ReplaceDialog, SendDialog } from './claim-dialogs';
+import { AnswerDialog, FindDialog, ReplaceDialog, SendDialog } from './claim-dialogs';
 import type { ClaimAskProps } from './claim-tasks';
 import { NewClaimForm } from './new-claim-form';
 
@@ -190,7 +190,8 @@ const ask = (over: Partial<ClaimAskProps['claim']> = {}): ClaimAskProps => ({
     accountId: 'a1',
     customer: 'Hari Singh',
     itemName: 'Pump 5 HP',
-    vendorName: '',
+    claimNo: 'WC-1',
+    vendor: null,
     faultyBack: false,
     state: 'raised',
     ...over,
@@ -260,6 +261,25 @@ describe('the forms of a claim', () => {
     await settled();
     expect(field('claim-send-bin').textContent).toContain('Q1');
     expect(field('claim-send-bin').textContent).not.toContain('S1');
+  });
+});
+
+describe('the vendor’s answer', () => {
+  it('says beside the number why the product that came ends no claim, and goes there', async () => {
+    await mount(<AnswerDialog {...ask({ state: 'rma_raised', vendor: 'Vikas' })} />);
+    await click(radio(words.ask.newOne));
+    const came = field<HTMLInputElement>('claim-came-serial');
+    await type(came, 'PMP-9');
+    writes.settleWarrantyClaim.mockResolvedValue({
+      ok: false,
+      error: 'warranty_supplier_serial_not_free',
+    });
+    await click(button(words.ask.answerSubmit));
+    await settled();
+    expect(field('claim-came-serial-error').textContent).toBe(
+      en.errors.warranty_supplier_serial_not_free,
+    );
+    expect(document.activeElement).toBe(came);
   });
 });
 
