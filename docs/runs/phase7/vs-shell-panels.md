@@ -87,4 +87,8 @@ What the seeded roles are shown, of 32:
 
 **Beside this slice:** `fix/fu-two-tabs` has no early-check report yet (its tip is a start mark and work in progress), so it is not taken in. It changes `theme.tsx`, `use-command.ts` and `notifications.test.ts` a little; nothing here works against it.
 
+### 24-12-2026, the lead: one for the phone's bar
+
+From the review of the stock area: at 320 px "Customers" and "Converting" touch in the phone's bar of a Store Manager. Give the names room (smaller steps, or the shorter word), measured for every role's bar at 320 px and at twice the text.
+
 ## Review
