@@ -106,10 +106,10 @@ In point 2's first red run one of the 7 failed on its own fixture (a project on 
 
 ### Review (seat 15, lane 1011)
 
-Judged at `e48601f29`, the final code (`1ed05bef0` adds reports only), against `d860ac2e3`, where the slice left `feat/vs-field-2`. Work in progress; the table grows until the commit "review: fu-field-server done". *Confirmed* means I ran it on 54332 through the real push and pull, as `app_user`. *Older* means it was so before this slice.
+Judged at `e48601f29`, the final code (`1ed05bef0` adds reports only), against `d860ac2e3`, where the slice left `feat/vs-field-2`. **No critical and no high finding in the slice. The four points do what the brief asks, and the database holds each of them by itself; M1 to M4 are gaps beside them.** *Confirmed* means I ran it on 54332 through the real push and pull, as `app_user`. *Older* means it was so before this slice.
 
 #### High
-None so far in the slice itself. **At the merge with `main`** one thing is of that weight, for the prep: see "The migration beside `main`".
+None in the slice itself. **At the merge with `main`** one thing is of that weight, for the prep: see "The migration beside `main`".
 
 #### Medium
 
@@ -121,10 +121,10 @@ None so far in the slice itself. **At the merge with `main`** one thing is of th
 **M2. Off the job, a check-out dated a few minutes before its check-in is refused on every visit but the first.** *Confirmed.* `0455`, `app.attendance_open_visit()`, `came`.
 - **What happens:** in and out at a job yesterday, in again today at 20:11, taken off, out dated 20:01 (the clock put back, or the second phone's clock behind the first's): `attendance_not_checked_in`, "or you had already checked out of it". The same with no visit before it is `applied`, and that is the only case the test has. The last check-in at or before 20:01 is yesterday's, which is closed, and the function looks no further. The report's assumption ("taken with its time and marked for review") holds for the first visit alone.
 - With yesterday's check-in left open, the check-out ends yesterday's visit and a second one today's.
-- **Smallest mend:** choose among the check-ins that are still open: the last at or before the time, else the earliest after it. One test with a closed visit before.
+- **Smallest mend:** where the last check-in at or before the time is closed, take the next one after it, if that is open. The rule for "closed" needs the same case (its `else` branch asks for no earlier check-in at all), or the same check-out could be sent again and again. One test with a closed visit before it.
 
 **M3. The phone's "Send for approval" sends the website's spends, and both answers say yes.** *Confirmed,* 10 of 12 rounds (seed 90918). `expenses.ts`, `submitExpenseClaim`; `contracts/src/finance/expenses.ts`, `SubmitExpenseClaimInput`.
-- **What happens:** the phone sends update (with `seen`) and submit in one batch; a save of the website's form lands between them. The phone is answered `applied`, `applied`, and what stands submitted is the website's claim. A claim sent for approval cannot be changed, so the spend of the road is gone for good. The window is the time between two commands, or between the update and a *Send* pressed later without a pull.
+- **What happens:** the phone sends update (with `seen`) and submit in one batch; a save of the website's form lands between them. The phone is answered `applied`, `applied`, and what stands submitted is the website's claim. A claim sent for approval cannot be changed, so the spend of the road is gone for good. The race is short, but it needs none: the phone shows ₹2,440.00, the website's page saves its ₹640.00 over it, and *Send* pressed before the phone's next pull submits ₹640.00 with `applied` (*confirmed*).
 - **Smallest mend:** `submit` takes the same optional `seen` and holds to it under its lock; the app gives the lines it last saved.
 
 **M4. The website's form still writes over the phone's work without a word.** *Confirmed; older, and named in the report.* `apps/web/src/components/expenses/claim-editor.tsx:151`.
@@ -140,7 +140,11 @@ None so far in the slice itself. **At the merge with `main`** one thing is of th
 | L2 | *Confirmed.* An old visit's check-out lengthens another day: in nine days ago, off the job, out dated on a day of three hours at 19:00: that day goes from `half_day` to `present`, 600 minutes, no review when it is made near the site. Anyone on a job could do so before | A check-out more than a day after its check-in is for review |
 | L3 | *Confirmed.* `markOf()` reads a description as a number: a claim made again with "100.5" for "100.50" is answered as the same, and the change is dropped. `expenses.ts:157` | Compare the spends as text |
 | L4 | *Confirmed.* The notice's key is the project alone, so a site lost anew after it was mended is told to nobody who was told before; a new owner is. Nothing removes a site today | None now; the command that enters a site decides |
-| L5 | API and the migration say "whoever may correct the project is told"; nobody can correct it (the report's own point 1) | "whoever runs the project" |
+| L5 | *Confirmed.* The test of Team attendance cannot see the review column fail: it asks for the sentence twice, and the day's own mark is drawn twice (table and phone list). `team-attendance-screen.test.tsx:69` | Ask for four, or for the review's part of the page |
+| L6 | *Confirmed; older.* A check-in id used again with other facts (an out at another job) is answered `applied` and nothing is kept: point 3's fault, for check-ins. The app gives a new id each time. `attendance.ts:317-325` | Compare type, time and job; refuse as `record_id_taken` |
+| L7 | *Confirmed; older.* A check-in of any past day counts without a review: in and out of six weeks ago, sent today, made a full day `present` in November; one of 2019 is taken too. Only a time ahead is marked (`attendance.ts:351`). A phone gives the office's time, so it takes another client or a clock put back | Ask the owner after how many days a late one is for review |
+| L8 | *Confirmed; older.* Two spends of one claim cannot change receipts with each other: `expense_receipt_used` | The lines are written in two steps |
+| L9 | API and the migration say "whoever may correct the project is told"; nobody can correct it (the report's own point 1) | "whoever runs the project" |
 
 #### The migration beside `main`
 `main` is at `50bb35da5`, its last migration `0476`. Moved after it as it is, `fu_field_true_words` would drop, with no conflict shown in the migration itself:
@@ -164,3 +168,36 @@ The slice holds the helper as it was at `4c53e997c`; the mends are on `fix/fu-re
 | L6 | Not here: `auditInput` keeps the ids and the number of lines |
 
 `as-read.ts` and `as-read.test.ts` in `packages/domain` conflict (added on both sides): that branch's are the ones to take. The contract's two are the same.
+
+#### The lead's questions, answered
+- **Answers lost, sent again, late, out of order.** The same batch sent twice at once: `applied` on both, one row (25 of 25 each for a check-out off the job and a change of a claim). Two phones in at two jobs, taken off both, each out of the other's: both taken. Left, put back, in again, left again: each out ends its own visit. Out while being taken off at that moment: 25 of 25 taken. Three outs at once off the job: one kept, always.
+- **Taken off on the road.**
+  - *Before the phone sent anything* (in and out both made offline): both refused, and the day is empty. This is the brief's "a new check-in there is refused as today", but the person was on the job at the time they came. A request to correct the day is their way out, and nobody but them is told. **A question for the owner:** should a check-in dated before they were taken off be taken for review? No record says today when that was.
+  - *Between in and out:* taken, whatever became of the project (hold, completed, cancelled) and of its site. A cancelled visit plays no part: nobody asks for one.
+  - *The role changed:* taken. *Made inactive:* `own_employee_missing`, by design and tested.
+  - *What stays open:* a check-in with no out, for ever; it holds nothing else back. Its day is `half_day` with "no check-out" until the out comes, then it is counted in full, over midnight as well.
+- **Day and salary.** A check-in at a job with no site waits for HR and does not count until accepted, as one away from the office. The CA's sheet reads the same function.
+- **A claim changed on both sides.** 60 rounds, seed 90918, real connections: with `seen` on both sides one is taken and one is told, always; no mixture of the two; the total equals my own sum to the paisa in every round. A change at the moment of sending: either in the submitted claim or refused. What is lost in silence is M3 and M4.
+- **In somebody's name.** Tried as a colleague, HR, a General Manager and a person of another company: his visit, a job without a site, a made-up job, his check-in id, his photo, `employeeId` in the input, his claim (create, update with a right or wrong `seen`, submit), his line id, his job. Nothing was written, and no answer holds a name, a place or whether he was at work: a job that is not theirs, one that does not exist and one whose site was left out are told alike. An id that is taken is answered `state_changed`, a free one is used, so the answer tells that it exists (*older*; the ids cannot be guessed). A General Manager can put a job they read on their own spend, as today. An agent, the workers and a voice session: `people_only`. No session 403, a false bearer 401.
+- **Straight at the table as `app_user`:** a row for the colleague's employee, a colleague's own row at his visit, an in off the job, an out without its site and a second out are refused by the policy; the one right out is taken.
+- **A place that cannot be:** latitude 95 is `validation_failed`; 0, 0 is taken and for review.
+- **The definers:** `search_path = ''`, execute taken from `public` and `readonly_reporter`, both in the sweeping lists. `attendance_open_visit()` answers its caller alone, and no row to a colleague, an agent, the workers or without the grant. It is not for `app_reader`, rightly: no read calls it.
+- **The notice:** five people in at once made five events and one notice; again after the mend, none; a new owner, one; with no owner, each of the company's writers of projects once. It holds the customer's id only; the centre reads the name under the reader's own rights, and the push has none.
+
+#### The tests' own strength
+41 faults, one at a time, each taken out again: 35 caught.
+
+| Caught by nothing | What it means |
+|---|---|
+| Any earlier check-out ends a later check-in (`0455`, `o.created_at >= c.created_at`) | An out sent before the person came would refuse their true one. One test: out, in, taken off, out |
+| `seen` keeps the phone's own id of a photo (`engine.ts:925`), whole app suite | A change after a photo would be a false choice. One test: add a photo, then change the claim before the next pull |
+| A claim made anew and chosen stays `create` (`engine.ts`, `resolve()`), whole app suite | It would carry `seen` and be refused for good |
+| The review column says no place (`team-attendance-screen.tsx:178`) | L5 |
+| The event has no path in `qstash.ts` | No harm: it would go by the event worker's own route, whose registry handles it |
+| The changer taken from `created_by` | Nothing to see: a draft has one person |
+
+Caught, among others: the lock taken out, the time not marked, the site not compared (in the command and in the policy), each condition of the function and of the notice, the check on the distance, the copy of records, `seen` not held to, the claim read without its lock.
+
+#### Run, and not run
+Each through the lock on 54332: `attendance-expenses.test.ts` (domain) 52 passed, `field-day.test.ts` 34, the three suites of `packages/db` 231, the app's whole suite 683. In one run a test of `field-day.test.ts` failed on an order number that my own probe had left; with that gone its tests pass. The code is the one the builder's full suites ran on, so I did not repeat them.
+**Not checked:** the build, lint, typecheck and journeys; any picture, so the layout of Team attendance and of the app's check-in page on a phone; the `EXPLAIN` figures; the three pictures of the notification settings; the app on Android; a trial merge beyond the list of conflicts.
