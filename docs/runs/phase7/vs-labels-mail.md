@@ -432,4 +432,57 @@ Point 10 asks for 9 or more. The letters reach it with M1 mended and M3 mended o
 
 ### 24-12-2026, seat 1 (lane 827): check of the fixes
 
-Work in progress: read at 5486c1e2f, the checks run now.
+**May it merge: yes, with or after `vs-public`.** All five findings are closed. Two new ones, both low, and neither blocks. Opus 5.6 at high.
+
+Read at 5486c1e2f. Taken as the slice's own since the first review: 6d95c7b77 (the fixes), e4182963a, 5b718d31f, 130e8aab4, 6e88b3460 (the pictures), da1b107c0, and in the merge e8cc57343 the migration's new number and four lines of `mail.spec.ts`. The rest of the branch is `fu-customers-across` with what it carries (`vs-public`, `fu-teams`) and was not reviewed. Since dd7758486 the slice's code, its words and the migration's SQL are the same.
+
+**No paper was scanned and no email was sent.** The journeys that sign in did not run here.
+
+| # | State | Evidence |
+|---|---|---|
+| M1 | **Closed** | The false "There is nothing to do" is gone from this letter (`mail.signInAttempts`, `mail-copy.ts:227-252`). A locked person still gets a link by "Forgot your password?" and the new password signs in from another place: `apps/web/tests/auth.test.ts`, run on Postgres. No wait passes the hour the letter names: both the pair's wait and the account's hour end at 3,600 seconds (`lockout.ts:7`, `:144`). With the old words put back 1 test fails, without `ifYouHow` 2. What is left is N1 |
+| M2 | **Closed** | Ink `#000000` on `#FFFFFF`, words and code (`tokens.ts:127`, `label-template.ts`). With the old ink put back, a driver that turns shades into dots gave no readable code on any of 19 labels; with the new one all 19 read. One unit test fails without it |
+| M3 | **Closed** | `senderOf()` (`ses-mailer.ts:36-46`). 24 names, below. Without the name 2 tests fail, without the quotes' removal 4, with Shakti Prime's name on an order 2 |
+| L1 | **Closed** | "Md. Asha Madeup" is greeted whole in all ten letters to staff. Without the fix 6 tests fail |
+| L2 | **Closed** | The hub's code is whole on every package label whose hub's name may be cut, beside it or under it (`label-template.ts`, `label-fit.ts`). Two hubs that both print "Jaipur godown, secon…" now end in JPR-02 and JPR-03. Without the code 1 test fails; with `main`'s function put back in the database 2 tests of `dispatch.test.ts` fail |
+
+Each undone fix was put back by `git checkout`, and the function from the slice's own file; its text in the database is again the same to the letter.
+
+**New findings**
+
+| # | Severity | Where | What is wrong, and how it fails | Fix |
+|---|---|---|---|---|
+| N1 | Low, confirmed | `en.json`, `mail.signInAttempts.ifYouHow`; the letter "a new password was chosen from a link" | **The wait is explained only under "If it was you", and only in this letter.** A stranger or a colleague types ten wrong passwords from the same office. The owner reads "If it was not you: Change your password now", does so by "Forgot your password?", and the sign-in in that office still answers "Too many attempts. Please wait a while" for up to an hour, with the right new password (`auth.test.ts` shows it). The email that came meanwhile says "If it was you: There is nothing to do". The same person who did type them is told of the wait, but not that a new password does not end it. Nobody is kept out for longer and the screen does say to wait, so it is a worry and not a wall | Move the sentence to the note under the button, which both readers read: "If you are asked to wait, try again in an hour, with a new password too." One key, and the test's words. The page "Your password is saved", with "You are ready to sign in", is `vs-public`'s and has the same gap |
+| N2 | Low, confirmed | the header of this file, "Next step"; `apps/web/e2e/mail.spec.ts:193-201` | **`vs-public` is not on `main`**, though the header says "(it is)": `main` is at 4ca005c5c (#475), and its `safeReturnAddress()` still drops what follows the `#`. The journey now asks for `#change-password`. On this branch the code hands it on; put on `main` without `vs-public`, the journey waits for that address and fails | Correct the header, and merge this slice with `vs-public` or after it |
+
+**The letters, read as a person who is locked out**
+- All eleven were rendered with made-up names. In each the two forms hold the same words and the same address, nothing is loaded from outside, and there is one button or none.
+- Letter 4 (wrong password) says what happened, one thing to do, and what to press when the sign-in does not let the person in. Its button opens the sign-in page, where "Forgot your password?" stands too. The text form is complete alone.
+- The claims hold against the code: letter 4 goes out at each tenth wrong password since the last full sign-in within a day, never to a suspended account; the link for a new password works for an hour and an invited person's for a day, once, and only the newest; asking for a link does not go through the lockout, so it works while a person is locked out.
+- Letters 1, 2, 3, 5, 6, 8, 9, 10 and 11: every sentence is true when it arrives. Letter 7 is N1.
+
+**The labels, at 203 dpi, pure black and white with nothing between**
+- 19 labels: item, bin and package, each ordinary, longest and widest, and ten more packages (long hub names with codes of 5 to 20 letters, a collection, "999 of 1000").
+- All 19 codes read back, and 0 of the 841 modules is wrong in each. Nothing stands in the outer half millimetre.
+- I looked at each. Every number, code, address and customer's name is whole. Only an item's name and a hub's name end in "…". The longest words are thin at that size but not broken; whether they can be read on thermal paper is for the trial, row Q1.
+
+**The sender's name**
+- Tried through `purchaseOrderLetter()` and `sesMailer()` with a client that sends nothing, then read by Python's mail parser: a line feed, a carriage return, both, quotes, a backslash, a comma, angle brackets, a second address with and without a quote, Hindi, accents, emoji, half a letter, control letters, a name written as an encoded word, 560 letters, 600 letters of Hindi, and nothing.
+- Each gave one From with the address of `SES_FROM`, on one line of plain ASCII, with no defect and no header added. An encoded word is 72 letters at most.
+- **Who can set it:** nobody in the app. It is `entities.legal_name`, which `org.entity.update` does not change (`update-entity.ts:18-30`); it comes from the seed or the database's owner. Not tried: how long a name SES takes.
+
+**The worker's function** `app.labels_for_print()`
+- Compared with `main` fetched twice during this check (4ca005c5c): only 0242 and 0425 write it there, and 0425 is the latest. The slice's text differs from it by one line, `'hubCode', fw.code`.
+- The permission, the check for a company in the request, `p.entity_id = any (app.entity_ids())`, the 500 limit and `search_path = ''` stand. In the database it is executable by `app_user` and `app_reader` alone.
+- The new code is that of the hub the package leaves from, whose name the label already had, and the row is still one of the request's companies. The journal's times rise to 0459. The number and time must be checked again when it moves onto `main`.
+
+**What I ran**
+- Unit tests: mail, print, auth, the order's mailer and the journeys' mail reader, 293 passed; ten runs with a fix undone, each failed as it should.
+- On Postgres: `auth` and `label-render`, 65 passed; `dispatch`, `labels` and `invitation`, 51 passed.
+- In a browser, no server: the read-back of `labels.spec.ts` and all letters of `mail.spec.ts` at 640, 400 and 320 px with axe, passed with pictures not compared. The baselines of the four kept letters do not match in this VM, which has the Inter font where the Linux image has not; I opened the wrong-password one at 400 px and it is right.
+- The web app's typecheck and `copy-lint` pass. `check-doc-links.py` names one link, in `fu-label-files.md`, not of this slice.
+
+**Not run**
+- `mail.spec.ts`, "leads through the sign-in to the page where the password is changed": it signs in. Read only; it asks for the page, the `#` and the heading, both ways.
+- `labels.spec.ts`: the two bin journeys and the serial's; `print.spec.ts` whole (its pages come from the journeys' seed). Its label checks were made by my own script instead.
+- The security suite whole, `pnpm build`, ESLint, the dark and phone projects, the pictures in the Linux image; a real printer, paper, mail program or send.
