@@ -6,9 +6,9 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 18 (lane 727), Opus 5.6 at high, 23-12-2026; built by seat 15 (lane 785), Opus 5.6 at high, 23-12-2026 |
-| State | built, ready for review |
+| State | reviewed, ready for the prep |
 | Base | `origin/fix/fu-orders-without-prices` at `bcd529c30` (the merge line: `main` to #474, migrations to 0454, `fix/fu-stock-truth` in it), taken in by the merge commit `6cb36a5ad` |
-| Next step | the review, then the prep: `main` taken in, the migration renumbered, the pictures compared |
+| Next step | the prep: `main` taken in, the migration renumbered, the pictures compared |
 
 ## Brief
 Three small faults, found by reviews on 23-12-2026; each older than the slice that met it.
@@ -293,14 +293,66 @@ The whole review with 500 finds: 39 ms live, 23 to 31 ms posted.
 
 ## Review
 
-### 23-12-2026, seat 9 (a cloud VM), the review
+### 24-12-2026, seat 9 (a cloud VM), the review
 
-**In progress; this is what stands so far.** No critical, high or medium finding yet.
+**Verdict:** ready for the prep. No critical, high or medium finding. Three low ones, none of which holds the merge, and one thing for the prep.
 
-- **The diff** is read whole. `app.stock_move()` and `app.line_availability()` differ from `main`'s latest text (`0391_r2_returns_surplus_rls.sql`) in the lines the report shows and no other; owner, security definer, `search_path` and grants were read in the database.
-- **`app.stock_move()`, by run:** 400 random batches through the old and the new text side by side: 200 accepted by both with the same movements, balances, serials and costs, 200 refused by both alike. 300 rounds of three sessions over the same four bins, two of them in opposite order: 900 accepted, no deadlock, every balance equal to its movements. A batch that waited for the locks took later ids in 20 of 20 tries. Two sessions on one serial: one wins, 60 of 60.
-- **`app.line_availability()`, by run:** 25 orders, each walked through up to 40 random steps (dispatch made, picked, leftovers reused, ready, sent, delivered, cancelled, returned, put back, filled, released), 4,065 lines read against figures counted from the tables: 0 wrong in held, waiting or dispatched, and the three always come to what was ordered. The old text was wrong on 459 of them.
-- **The tests fail without the change:** with the old text of both functions back in the database, 7 failed and 47 passed of 54; with the query's posted and cancelled branches taken out, 2 failed of 17. All was put back, checked by checksum; then 14 files, 186 passed.
-- **Journeys:** 208 passed, on a database the probes had run on.
+Reviewed at `d450b1f6c`, against its base `bcd529c30`; `main` is at `4ca005c5c` (last migration 0454).
 
-**Not finished:** looking at the screens as the counter, the Inventory Manager and Accounts.
+**Findings**
+
+| # | Severity | Where | What is wrong, and when | Fix | Certainty |
+|---|---|---|---|---|---|
+| 1 | low | `apps/web/src/components/inventory/availability.tsx:9`, the status words of `app.line_availability()` | An order whose goods have all left reads "In stock" in green above "0 held · 2 dispatched" (seen on the order page of an order on the road and of a delivered one). The badge only says that nothing waits. It is older than the slice, but the old "2 held" hid it. The brief says to leave the status words | A follow-up for `vs-sales`: another word, or no badge, once nothing is held or waiting | confirmed, seen in the browser |
+| 2 | low | `packages/domain/src/queries/inventory/reservations.ts:69` beside the Stock column | Once an order's goods are picked and not yet sent, the column says "2 held" and the list under it, "Stock held for orders", says "No stock is held", since the list shows active holds only. Older than the slice, and the brief keeps picked goods held | A follow-up for `vs-sales`: the list says what is picked, or its empty text does | confirmed: the figures by data, the list's words by reading |
+| 3 | low | `packages/contracts/src/inventory/reservations.ts:150` | The comment on `dispatched` says "none until dispatches exist, D2". Dispatches exist, and the slice changes what the figure means | One line: what left and has not come back, on the road or delivered | confirmed, by reading |
+
+**For the prep:** `feat/vs-prices` holds 0461 and 0462, and `fix/fu-missing-papers` has moved to 0455, whose snapshot number (0455) is this slice's too. Whichever merges later moves. A trial merge with `main` has no conflict; one with `feat/vs-prices` conflicts in `_journal.json`, `data-dictionary.md` and `erd.md` only. No other branch on GitHub redefines either function.
+
+**`app.stock_move()`**
+- Text against `main`'s latest (`0391_r2_returns_surplus_rls.sql`): one declaration, the statement that makes the ids after the last lock, and the line that takes one. Nothing else differs.
+- Read in the database, for both functions: owner `postgres`, security definer, empty `search_path`. `app.stock_move()` is executable by `app_user` alone, `app.line_availability()` by `app_user` and `app_reader`.
+- 400 random batches (gains, losses, transfers, serials, reversals, an archived bin) through both texts side by side, in one transaction each: 200 accepted by both with the same movements in the same order, balances, serials and costs; 200 refused by both with the same code, message and detail. The new ids rise in the order given in all 200.
+- 300 rounds of three sessions at once over the same four bins, two of them in opposite order: 900 accepted, no deadlock, every balance equal to the sum of its movements, no two batches' ids interleaved.
+- A batch that waited for another's locks took later ids, 20 of 20. Two sessions moving one serial: one wins and the other is refused `stock_serial_not_in_bin`, 60 of 60.
+- `app.goods_receipt_unpost()` reads ids as time: by reading, ids made at the start of the second pass still come after everything that held the locks before.
+
+**`app.line_availability()`, at every stage**
+- 25 orders of five lines (a plain item on two lines, one with decimals, one tracked by serial, a kit), each taken through up to 40 random steps: a dispatch made, picked, readied, sent, delivered or cancelled, leftovers reused, goods returned and put back, stock arriving, backorders filled, holds released. 4,065 lines read, with the old text beside the new.
+- Against figures counted from the tables: held (active holds and what is picked and has not left), waiting and dispatched were right every time, and came to what was ordered every time, kits too. The old text did not add up on 459 lines. Status and waiting never differ between the two texts.
+- A kit line's held is worked out from the other two, so it was checked by the sum, and its dispatched from its parts. A kit that waits for one part reads "0 held" while its other parts are held (129 lines), the same in both texts.
+
+**The other figures that lean on "held"**
+
+| Figure | How checked |
+|---|---|
+| The order page, with and without prices, as the Inventory Manager, Accounts and the Executive | by data and in the browser, one figure for all three |
+| The holds list of an order | by data at each stage: equal to the active holds |
+| `stock_balances.qty_reserved`, which the stock list, the stock card, stock on hand and the reorder level read | by data after the runs: 323 balances, all equal to their active holds. The queries themselves are unchanged and only read |
+| Backorders: an item's list, the report, "Some of the goods are not in stock yet" | the order line's figure against its needs by data, 679 lines, none different; the queries only read |
+| The quote builder and the assistants' quote and sizing facts | only read: they go through `app.preview_availability()`, which the slice does not touch. No assistant reads `app.line_availability()` |
+| `app.stock_alert_counts()` and the lapse reminders | only read: active holds and needs, unchanged |
+
+**A find that the ledger had somewhere else**
+- The bin named is the one the post uses: one function serves both. Live, posted, moved on since, cancelled, written off and refused cases have tests.
+- In the browser on a posted count, light, dark and phone: the Inventory Manager sees the bin and no word on the total; the Executive sees both, on the review and the sheet. The counter (the Store Manager), Accounts, the GM and the tele-caller get "We couldn't find this screen" for the review and the sheet. On the counting screen neither the page nor its source names the old bin (the source holds the catalogue's sentence with its blanks, no bin).
+- Layout is sound. On a phone the sheet is cut at the right, as the report says and as it was before.
+
+**The tests fail without the change**
+- `main`'s text of both functions put back in the database: 7 failed, 47 passed of 54, the seven the report names for the functions.
+- The posted and cancelled branches of `oldBins()` taken out: 2 failed, 15 passed of 17.
+- All put back (the functions checked by checksum), then 14 files, 186 passed.
+
+**Also run**
+
+| What | Result |
+|---|---|
+| Journeys, three projects, `--ignore-snapshots`: `stock-counts`, `inventory`, `inventory-home`, `orders`, `orders-without-prices`, `reservations`, `dispatch`, `returns`, `quotes` | 208 passed, none failed or retried, 8.0 minutes |
+| `db` suites `grants`, `reservations`, `stock-counts` | 454 passed |
+| Unit tests of the sheet, the review screen and the plan | 38 and 11 passed |
+| `pnpm build`, `copy-lint` | pass |
+| Document links | 1 bad link, in `fu-label-files.md`, not of this slice |
+
+**What had run on the database:** migrated and seeded fresh; then the probes above, before any suite; then the suites; then the journeys' seed and the journeys. The probes' items, orders and movements are still in it. The probe files were never committed.
+
+**Not run:** the whole `pnpm test:security`, the whole journey set, `dispatch-gates`, `labels` and `warranty` journeys, lint, typecheck, `js-budget`, the plans and the volume measurement (the report's figures stand unchecked), and any comparison of pictures with their baselines. In the browser, a live count was seen through the journeys only.
