@@ -275,7 +275,9 @@ export function EarlierFigures({
               id: 'entered',
               header: t('one.entered'),
               cell: ({ entry }) => (
-                <time dateTime={entry.enteredAt}>{formatDate(entry.enteredAt)}</time>
+                <time dateTime={entry.enteredAt} className="whitespace-nowrap">
+                  {formatDate(entry.enteredAt)}
+                </time>
               ),
             },
             { id: 'by', header: t('one.by'), cell: ({ entry }) => entry.enteredByName ?? '' },

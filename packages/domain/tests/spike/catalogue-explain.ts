@@ -107,6 +107,12 @@ async function main(): Promise<void> {
       select app.uuid_v7(), ${lists[1] ?? ''}, i.id, 1000 + case when right(i.sku, 1) in ('1', '2', '3') then 25 else 0 end, ${exec.id}
         from items i where i.sku like ${`${PREFIX}%`} and right(i.sku, 1) <> '0' and i.id <> ${firstId}`;
     await m`update price_list_items set price = price + 1, updated_by = ${exec.id} where item_id = ${firstId}`;
+    // Forty changes on the list in use fill the change log's page; a draft's are left out of it.
+    await m`update price_lists set approved_at = now(), approved_by = ${exec.id} where id = ${lists[0] ?? ''}`;
+    for (let change = 0; change < 40; change += 1) {
+      await m`update price_list_items set price = price + 1, updated_by = ${exec.id}
+        where item_id = ${firstId} and price_list_id = ${lists[0] ?? ''}`;
+    }
     await m`analyze items`;
     await m`analyze price_list_items`;
     await m`analyze price_change_log`;
