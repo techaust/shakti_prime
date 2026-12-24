@@ -146,6 +146,8 @@ async function OneMonth({
       description={t('month.about', { company: company.name })}
       back={{ href: monthStockHref(company.param), label: tabs('monthEndStock') }}
       width="detail"
+      // One month, reached from the list of them: the tabs of Tally work are the list's.
+      tabs={false}
       secondary={versions.length > 0 && canRecord ? button('correct') : null}
     >
       {failure !== undefined ? (

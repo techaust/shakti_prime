@@ -91,7 +91,9 @@ test.describe('the month-end stock as Accounts', () => {
     await expect(rowOf(history, 'Tally figure retyped').first()).toContainText('₹12,50,000.00');
     await expect(rowOf(history, 'First record')).toContainText('₹12,45,000.50');
     await expect(
-      page.getByRole('definition').getByText('₹12,50,000.00', { exact: true }),
+      page
+        .getByRole('complementary', { name: 'The month in short' })
+        .getByText('₹12,50,000.00', { exact: true }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'stock-valuation-month');
