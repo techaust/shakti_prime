@@ -326,7 +326,7 @@ Change your password now, and tell your manager today.
 - **At 5f2c835a4, with #475 in:** `pnpm typecheck` 12 of 12; unit tests web 2,851 passed and 1 skipped, domain 4,426, contracts 382, tokens 209, db 240 passed; ESLint with no warning on each folder touched; `format:check` and `copy-lint` pass; `pnpm build` passes; `js-budget` within budget. The build in the worktree is this commit's; only this file changed after it.
 - **At e4182963a, with #474 in, on the slot's fresh database:** the security suites whole: db 3,880 passed; domain 3,148 passed; web 851 passed, 3 skipped (none this slice's) and 1 failed (below). At 130e8aab4 that file, `auth` and `purchase-order-render` again: 74 passed.
 - **At 5b718d31f, on a real build:** `mail.spec.ts` and `print.spec.ts` whole, desktop light, pictures not compared, 66 passed, none by a second try. The read-back and the 500 labels of `labels.spec.ts`: 2 passed. All 13 labels looked at: nothing is cut but a name.
-- `check-doc-links.py` names two things, neither of this slice: a link in `fu-label-files.md`, and `vs-kit.md`.
+- `check-doc-links.py` names one thing, not of this slice: a link in `fu-label-files.md`.
 
 **Runs that failed, and why**
 - `label-render.test.ts` (1 of the web suite): it looked for a label's code in the old ink. It now names the label's own; run again it passes.
