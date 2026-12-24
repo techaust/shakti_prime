@@ -1,4 +1,9 @@
-import { CorrectedDayTimes, DomainError, ScheduleConflictDto } from '@shakti/contracts';
+import {
+  AsReadChange,
+  CorrectedDayTimes,
+  DomainError,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -10,7 +15,8 @@ import { reportUnexpected } from '../log';
  * how many people, leads or tasks stand in the way when the refusal counted them
  * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
- * found them, and a correction refused because the day would end before it starts says its times.
+ * found them, a correction refused because the day would end before it starts says its times, and a
+ * press on a page that is no longer true says what changed since (`assertAsRead()`).
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -22,6 +28,7 @@ export type ActionResult<T> =
       count?: number;
       conflicts?: ScheduleConflictDto[];
       dayTimes?: CorrectedDayTimes;
+      asRead?: AsReadChange;
     };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
@@ -73,6 +80,13 @@ function refusedClashes(domain: DomainError): ScheduleConflictDto[] | undefined 
   return clashes.success ? clashes.data : undefined;
 }
 
+/** What changed since the page was read, when that is why the press was refused. */
+function refusedAsRead(domain: DomainError): AsReadChange | undefined {
+  if (domain.code !== 'conflict') return undefined;
+  const change = AsReadChange.safeParse(domain.details?.asRead);
+  return change.success ? change.data : undefined;
+}
+
 /** The failure half of an `ActionResult`; an unexpected failure is logged with a reference. */
 export function actionFailure(
   action: string,
@@ -86,6 +100,8 @@ export function actionFailure(
   }
   const conflicts = refusedClashes(domain);
   if (conflicts !== undefined) return { ok: false, error, conflicts };
+  const asRead = refusedAsRead(domain);
+  if (asRead !== undefined) return { ok: false, error, asRead };
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);
