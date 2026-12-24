@@ -5,7 +5,6 @@ import { Button, StatusBadge, useFocusTargets } from '@shakti/ui';
 import { CallingIcon } from '@shakti/ui/icons';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -17,13 +16,12 @@ import { ShortTime } from '../calling/near-time';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';
 import { usePages } from '../screens/use-pages';
+import { usePart } from '../screens/use-part';
 import { useSizeWords } from './size-words';
 import { WaitBadge } from './wait-badge';
 
 // The question who takes the lead comes when it is first asked.
-const AnsweredQuestion = dynamic(() =>
-  import('./answered-question').then((m) => m.AnsweredQuestion),
-);
+const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
 
 /** Where a lead is and what it wants: "Bagru, 3 HP", with its company where several are viewed. */
 function usePlace(companies: Readonly<Record<number, string>> | undefined) {
@@ -65,6 +63,7 @@ export function LeadsList({
   const pages = usePages(initial, (cursor) => listLeadRows({ view, ...filters, cursor }));
   const [giving, setGiving] = useState<LeadRowDto>();
   const buttons = useFocusTargets<string>();
+  const { Part: AnsweredQuestion, ...question } = usePart(loadQuestion);
 
   const waits = (lead: LeadRowDto) =>
     lead.state === 'won' || lead.state === 'lost' ? (
@@ -133,8 +132,10 @@ export function LeadsList({
           variant="secondary"
           size="sm"
           aria-label={t('giveOutName', { name: lead.customerName })}
-          onClick={() => {
-            setGiving(lead);
+          onClick={(event) => {
+            question.open([event.currentTarget], () => {
+              setGiving(lead);
+            });
           }}
         >
           {t('giveOut')}
@@ -193,7 +194,7 @@ export function LeadsList({
             pending={pages.pending}
           />
         )}
-        {giving === undefined ? null : (
+        {giving === undefined || AnsweredQuestion === undefined ? null : (
           <AnsweredQuestion
             key={giving.id}
             question="give"

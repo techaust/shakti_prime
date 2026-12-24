@@ -13,19 +13,15 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { loadAccount360 } from '../../actions/crm';
 import { warrantyClaimHref } from '../../screens/warranty';
 import type { UploadLimitView } from '../companies/branding-dialog';
+import { RaiseClaimDialog } from '../inventory/warranty-dialogs';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { CustomerDialog, type CustomerDialogKind } from './customer-dialogs';
-
-const RaiseClaimDialog = dynamic(() =>
-  import('../inventory/warranty-dialogs').then((m) => m.RaiseClaimDialog),
-);
 
 /** What a view or the menu opens: a change to the customer, or a warranty claim of theirs. */
 export type CustomerQuestion = CustomerDialogKind | { kind: 'claim' };

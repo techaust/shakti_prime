@@ -25,7 +25,6 @@ import {
 import { CallIcon, MoreIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useState, type ComponentProps, type DragEvent, type ReactNode } from 'react';
 import { listBoardStageLeads, moveOpportunityStage } from '../../actions/crm';
@@ -47,19 +46,16 @@ import { formatDateTime } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
+import { usePart } from '../screens/use-part';
 import { useAnswerWords } from './answer-words';
 import type { LeadQuestion } from './lead-questions';
 import { useSizeWords } from './size-words';
 import { WaitBadge } from './wait-badge';
 
 /** The questions of a card's menu, fetched when one is first asked. */
-const LeadQuestionDialog = dynamic(() =>
-  import('./lead-questions').then((m) => m.LeadQuestionDialog),
-);
+const loadQuestions = () => import('./lead-questions').then((m) => m.LeadQuestionDialog);
 // A lead's qualification details, loaded when a card's menu first opens them.
-const QualificationDialog = dynamic(() =>
-  import('./qualification-card').then((m) => m.QualificationDialog),
-);
+const loadDetails = () => import('./qualification-card').then((m) => m.QualificationDialog);
 
 const STATE_TONE: Record<BoardLeadDto['state'], StatusTone> = {
   open: 'accent',
@@ -118,6 +114,8 @@ export function LeadBoardScreen({
   const actionButtons = useFocusTargets<string>();
   const columnSections = useFocusTargets<string>();
   const boardRegion = useFocusTargets<'board'>();
+  const { Part: LeadQuestionDialog, ...questions } = usePart(loadQuestions);
+  const { Part: QualificationDialog, ...qualification } = usePart(loadDetails);
   const [boardBox, boardScrolls] = useScrolls();
   const returnFocusTo = (lead: BoardLeadDto) => () => [
     actionButtons.get(lead.id),
@@ -151,7 +149,10 @@ export function LeadBoardScreen({
   function open(kind: LeadQuestion, lead: BoardLeadDto) {
     setShowDropFailure(false);
     setUnsold(0);
-    setDialog({ kind, lead });
+    // Asked from a card's menu, or by letting a card go on the board.
+    questions.open(boardRegion.get('board'), () => {
+      setDialog({ kind, lead });
+    });
   }
 
   function close() {
@@ -284,7 +285,9 @@ export function LeadBoardScreen({
                       open(kind, lead);
                     }}
                     onDetails={() => {
-                      setDetails(lead);
+                      qualification.open(boardRegion.get('board'), () => {
+                        setDetails(lead);
+                      });
                     }}
                   />
                 }
@@ -296,7 +299,7 @@ export function LeadBoardScreen({
 
       {can.write ? <p className="text-text-muted max-md:hidden">{t('dragHint')}</p> : null}
 
-      {details === undefined ? null : (
+      {details === undefined || QualificationDialog === undefined ? null : (
         <QualificationDialog
           entityId={details.entityId}
           opportunityId={details.id}
@@ -309,7 +312,7 @@ export function LeadBoardScreen({
           }}
         />
       )}
-      {dialog === undefined ? null : (
+      {dialog === undefined || LeadQuestionDialog === undefined ? null : (
         <LeadQuestionDialog
           question={dialog.kind}
           lead={{

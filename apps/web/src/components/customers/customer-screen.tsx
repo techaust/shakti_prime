@@ -8,7 +8,6 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -19,6 +18,7 @@ import { dealerOrderHref, orderHref } from '../../screens/orders';
 import { projectHref } from '../../screens/projects';
 import { quoteBuilderHref } from '../../screens/quotes';
 import { SignalPlace } from '../calling/signal';
+import { usePart } from '../screens/use-part';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { PageMore } from '../shell/page-more';
 import { Page } from '../shell/page';
@@ -26,9 +26,7 @@ import type { CustomerQuestion } from './customer-question';
 import { useWorkWords } from './work-badge';
 
 // The dialogs load on first use, so the page ships only what it shows.
-const CustomerQuestionDialog = dynamic(() =>
-  import('./customer-question').then((m) => m.CustomerQuestionDialog),
-);
+const loadQuestion = () => import('./customer-question').then((m) => m.CustomerQuestionDialog);
 
 interface Asks {
   /** Opens a dialog of the page; the focus comes back to `opener`, or to More without one. */
@@ -97,20 +95,24 @@ export function CustomerScreen({
   const workWords = useWorkWords();
   const { accountId, entityId, name, callLeadId, open } = header;
   const [asked, setAsked] = useState<{ question: CustomerQuestion; time: number }>();
+  const { Part: CustomerQuestionDialog, open: openPart } = usePart(loadQuestion);
   const more = useRef<HTMLSpanElement>(null);
   const opener = useRef<HTMLElement | null>(null);
 
   const asks = useMemo<Asks>(
     () => ({
       ask: (question, from = null) => {
-        opener.current = from;
-        setAsked((before) => ({ question, time: (before?.time ?? 0) + 1 }));
+        const pressed = from ?? more.current;
+        openPart(pressed === null ? [] : [pressed], () => {
+          opener.current = from;
+          setAsked((before) => ({ question, time: (before?.time ?? 0) + 1 }));
+        });
       },
       changed: () => {
         router.refresh();
       },
     }),
-    [router],
+    [router, openPart],
   );
   const close = () => {
     setAsked(undefined);
@@ -327,7 +329,7 @@ export function CustomerScreen({
       <SignalPlace>
         <AskContext value={asks}>{children}</AskContext>
       </SignalPlace>
-      {asked === undefined ? null : (
+      {asked === undefined || CustomerQuestionDialog === undefined ? null : (
         <CustomerQuestionDialog
           // Each opening reads the customer anew.
           key={asked.time}

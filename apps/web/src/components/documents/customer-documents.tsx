@@ -14,8 +14,7 @@ import { RadioField } from '@shakti/ui/radio-field';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { loadCustomerDocuments } from '../../actions/documents';
 import { DOCUMENT_FLOWS } from '../../screens/document-values';
 import { formatDate } from '../../screens/format';
@@ -23,12 +22,13 @@ import { papersFor, type PaperAsked } from '../../screens/papers';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
+import { usePart } from '../screens/use-part';
 import { PageMore } from '../shell/page-more';
 import { useOpenDocument } from './use-open-document';
 import type { DocumentDialogKind } from './documents-dialogs';
 
 // The upload and unfile dialogs load on first use, so the page ships only what it shows.
-const DocumentDialog = dynamic(() => import('./documents-dialogs').then((m) => m.DocumentDialog));
+const loadDialog = () => import('./documents-dialogs').then((m) => m.DocumentDialog);
 
 /**
  * A customer's papers in one company (docs/03-roadmap-appendix/phase4.md §6.3, and
@@ -49,14 +49,21 @@ export function CustomerDocuments({
   const [view, setView] = useState(initial);
   const [flow, setFlow] = useState<DocumentFlow>('standard');
   const [dialog, setDialog] = useState<DocumentDialogKind | undefined>();
+  const { Part: DocumentDialog, open: openPart } = usePart(loadDialog);
+  const papers = useRef<HTMLDivElement>(null);
   const read = useQuery<CustomerDocumentsDto>();
   const opener = useOpenDocument();
   const { missing, optional } = papersFor(view, flow);
   const filed = view.documents.filter((document) => document.unfiledAt === null);
   const unfiled = view.documents.filter((document) => document.unfiledAt !== null);
 
+  function open(kind: DocumentDialogKind) {
+    openPart(papers.current === null ? [] : [papers.current], () => {
+      setDialog(kind);
+    });
+  }
   function add(requirementKey: DocumentRequirementDto['requirementKey'] | null) {
-    setDialog({ kind: 'upload', requirementKey });
+    open({ kind: 'upload', requirementKey });
   }
   const needed = (rows: readonly PaperAsked[], label: string) => (
     <TodoList label={label}>
@@ -125,7 +132,7 @@ export function CustomerDocuments({
   ];
 
   return (
-    <div className="flex min-w-0 flex-col gap-8">
+    <div ref={papers} className="flex min-w-0 flex-col gap-8">
       <FailureMessage failure={read.failure ?? opener.failure} />
       {/* The kind of project is a filter: it changes only what is still needed. */}
       <Section title={t('section.stillNeeded')}>
@@ -185,7 +192,7 @@ export function CustomerDocuments({
                             label: t('section.unfile'),
                             serious: true,
                             onSelect: () => {
-                              setDialog({ kind: 'unfile', document: d });
+                              open({ kind: 'unfile', document: d });
                             },
                           },
                         ]}
@@ -227,7 +234,7 @@ export function CustomerDocuments({
           </Fold>
         )}
       </Section>
-      {dialog === undefined ? null : (
+      {dialog === undefined || DocumentDialog === undefined ? null : (
         <DocumentDialog
           dialog={dialog}
           view={view}
