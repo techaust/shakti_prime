@@ -161,13 +161,21 @@ export async function snap(
     const bar = await page.evaluate(
       () => document.querySelector('header')?.getBoundingClientRect().height ?? 0,
     );
-    const grow = screen !== null && box !== null && box.height > screen.height - bar;
+    // An element pictured on a screen of a height of its own keeps it: the menu is as tall as any
+    // screen, so a grown one made its picture as long as the page behind it.
+    const grow =
+      options.screenHeight === undefined &&
+      screen !== null &&
+      box !== null &&
+      box.height > screen.height - bar;
     if (grow) {
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       await page.setViewportSize({ width: screen.width, height: Math.max(screen.height, height) });
     }
     try {
-      await expect(options.element ?? page).toHaveScreenshot(`${name}.png`, {
+      // Soft: a changed picture fails the journey, which still goes on to its next picture, so one
+      // run of CI shows every picture that changed and not only the first of each journey.
+      await expect.soft(options.element ?? page).toHaveScreenshot(`${name}.png`, {
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
@@ -197,4 +205,15 @@ export async function snap(
       });
     }
   });
+}
+
+/**
+ * Waits until no saved message (a toast) stands on the page. A toast is drawn over everything, at a
+ * phone's top and at a computer's bottom right, so a picture taken within its few seconds holds a
+ * part of it in one run and not in the next. It stays while the pointer is over it, so the pointer
+ * moves off first. In a picture of a dialog this comes before the press that opens it.
+ */
+export async function savedMessagesGone(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 }

@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -157,7 +158,7 @@ describe('inventory.report.export', () => {
       withValues: true,
       rowCount: valued.rows.length,
     });
-    expect(JSON.stringify(row)).not.toContain('18000');
+    expect(withoutIds(row)).not.toContain('18000');
 
     // The General Manager's ageing and the Inventory Manager's (no cost grant) carry no value;
     // the Inventory Manager's purchase orders carry the supplier rates they read.
@@ -172,7 +173,7 @@ describe('inventory.report.export', () => {
     );
     expect('withValues' in ageing && ageing.withValues).toBe(false);
     expect(JSON.stringify(ageing)).not.toContain('"value"');
-    expect(JSON.stringify(logger.entries)).not.toMatch(/value|18000|36000/);
+    expect(withoutIds(logger.entries)).not.toMatch(/value|18000|36000/);
     expect((await lastExport(gm))?.after).toEqual({
       inventoryReport: 'ageing',
       withValues: false,
