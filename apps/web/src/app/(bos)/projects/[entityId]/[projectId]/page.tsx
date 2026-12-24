@@ -9,7 +9,7 @@ import { Button, StatusBadge } from '@shakti/ui';
 import { VisitScheduleIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { ListSkeleton } from '@shakti/ui/skeletons';
-import { WaitBand } from '@shakti/ui/wait-band';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -305,8 +305,8 @@ async function EndedBand({ view: { project } }: Shown) {
         ? page('cancelledWithOrder')
         : page('cancelReason', { reason: project.cancelReason });
   return (
-    <WaitBand
-      tone="others"
+    <NoticeBand
+      tone={project.state === 'completed' ? 'done' : 'plain'}
       title={t(project.state)}
       detail={
         <span data-dynamic>

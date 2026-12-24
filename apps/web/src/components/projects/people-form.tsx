@@ -215,7 +215,7 @@ export function PeopleForm({
         <p role="status" className="text-text-muted">
           {shown.length === 0 ? t('none') : searching && list.more ? t('more') : null}
         </p>
-        <ActFailure failure={save.failure} />
+        <ActFailure failure={save.failure} underForm />
       </form>
       {form.question}
     </FormPage>

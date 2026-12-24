@@ -195,7 +195,7 @@ test.describe('as the General Manager, a PM Surya Ghar project’s handover', ()
     await expect(lacks).toContainText(
       `On the item in the Catalogue: warranty months of ${DISPATCH_JOURNEY.panel.name}.`,
     );
-    await expect(lacks).toContainText("In the project's documents: Commissioning report");
+    await expect(lacks).toContainText("In the project's papers: Commissioning report");
     await expectNoAxeViolations(page);
 
     // A return hands nothing over, so its form says nothing of the kit.

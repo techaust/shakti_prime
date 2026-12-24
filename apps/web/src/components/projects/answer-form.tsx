@@ -4,6 +4,7 @@ import type { SubsidyGateDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Textarea, toast } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { RadioField } from '@shakti/ui/radio-field';
+import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -15,6 +16,8 @@ import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { ActFailure } from './act-failure';
+import { GatePack } from './gate-pack';
+import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
@@ -54,6 +57,7 @@ export function AnswerForm({
 }) {
   const t = useTranslations('projects.answer');
   const goBack = useTranslations('projects')('goBack');
+  const sentWords = useTranslations('projects.send');
   const portal = gate.gate === 'portal_registration';
   const asksLoad = gate.gate === 'feasibility';
   const form = useProjectForm<{
@@ -96,7 +100,10 @@ export function AnswerForm({
     if (pending) return;
     const wrong = found();
     setProblem(wrong);
-    if (wrong !== undefined) return;
+    if (wrong !== undefined) {
+      toFirstWrong();
+      return;
+    }
     const ref = { entityId: project.entityId, gateId: gate.id };
     const done = () => {
       toast.success(t(approved ? 'approvedDone' : 'returnedDone'));
@@ -116,10 +123,11 @@ export function AnswerForm({
     }
   }
 
-  const said = (key: Problem) => (problem === key ? t(`wrong.${key}`, { load: load ?? '' }) : null);
+  const sentWith = load === null ? '' : String(Number(load));
+  const said = (key: Problem) => (problem === key ? t(`wrong.${key}`, { load: sentWith }) : null);
   return (
     <FormPage
-      title={t(portal ? 'titlePortal' : 'title')}
+      title={t('title')}
       description={sent}
       back={back}
       changes={form.changes}
@@ -192,11 +200,7 @@ export function AnswerForm({
               <Field
                 id="answer-load"
                 label={t('load')}
-                helper={
-                  load === null
-                    ? t('loadHelper')
-                    : t('loadSentWith', { load: String(Number(load)) })
-                }
+                helper={load === null ? t('loadHelper') : t('loadSentWith', { load: sentWith })}
                 error={said('load') ?? said('loadDiffers') ?? fieldError('sanctionedLoadKw')}
               >
                 <Input
@@ -239,8 +243,11 @@ export function AnswerForm({
             />
           </Field>
         )}
-        <ActFailure failure={formFailure} />
+        <ActFailure failure={formFailure} underForm />
       </form>
+      <Section title={sentWords('packs')}>
+        <GatePack project={project} gateId={gate.id} canPrepare={false} version="" />
+      </Section>
       {form.question}
     </FormPage>
   );

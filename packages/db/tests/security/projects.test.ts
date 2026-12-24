@@ -732,9 +732,15 @@ describe('the set reads of the project lists: missing papers and goods of many p
           (${asked[0] ?? ''}, 1, 'standard', 'survey', 'property_papers', true, array['property_papers'], 9),
           (${asked[1] ?? ''}, 1, 'standard', 'survey', 'bank_proof', false, array['bank_proof'], 10)
           on conflict do nothing`;
+        // The survey of project C has its site photo: it counts as filed, in both readings.
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into survey_photos (id, entity_id, survey_id, project_id, file_id, requirement_code, added_by)
+          values (${qid(0x0600)}, 1, ${qid(0x0601)}, ${projectC(1)}, ${paperFile}, 'site_photos', ${MANAGER})
+          on conflict do nothing`;
       }),
     );
     let compared = 0;
+    const photoless = new Set<string>();
     for (const role of EVERY_ROLE) {
       for (const who of [actingAs(role, 1), actingAs(role, 2), actingAs(role, 1, CONVERTER)]) {
         const call = sql`select project_id::text as id, step_key, missing
@@ -762,9 +768,18 @@ describe('the set reads of the project lists: missing papers and goods of many p
         });
         expect(rows, role).toEqual(oneByOne);
         compared += rows.length;
+        for (const r of rows) if (r.missing.includes('site_photos')) photoless.add(r.id);
       }
     }
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from survey_photos where id = ${qid(0x0600)}`;
+      }),
+    );
     expect(compared).toBeGreaterThan(0);
+    expect(photoless.has(projectA(1)) || photoless.has(projectB(1))).toBe(true);
+    expect(photoless.has(projectC(1))).toBe(false);
   });
 
   it('are for the request roles alone, with an empty search path, and answer the reader pool', async () => {

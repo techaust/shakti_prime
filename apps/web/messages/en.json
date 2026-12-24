@@ -10967,20 +10967,11 @@
     "page": {
       "back": "All projects",
       "place": "{village}, {district}",
-      "segment": "Business line",
-      "scheme": "Subsidy scheme",
       "owner": "Project manager",
       "ownerNone": "Not named yet",
-      "people": "People on this project",
       "peopleNone": "Nobody named yet",
-      "holdReason": "On hold because: {reason}",
       "cancelReason": "Cancelled because: {reason}",
       "cancelledWithOrder": "Cancelled because its order was cancelled.",
-      "suryaGhar": "This project follows the PM Surya Ghar subsidy steps, which are tracked apart from this checklist.",
-      "orderLabel": "Order",
-      "visitScheduleLink": "Book a visit for {projectNo} on the visit schedule",
-      "visitBooked": "{step}: a visit is booked for {day}, {from} to {to}, with {who}.",
-      "visitProposed": "{step}: a visit is proposed for {day}, {from} to {to}, with {who}. It still needs to be confirmed.",
       "visitLast": "{step}: the last visit was on {day}, {from} to {to}, with {who}.",
       "visitPassed": "{step}: the visit of {day}, {from} to {to}, with {who} has passed and is not recorded as done.",
       "visitLapsed": "{step}: the visit proposed for {day}, {from} to {to}, with {who} has passed and was never confirmed.",
@@ -10998,7 +10989,6 @@
     },
     "tabs": {
       "label": "Project sections",
-      "subsidy": "Subsidy",
       "costs": "Costs",
       "survey": "Survey",
       "handover": "Handover",
@@ -11722,8 +11712,7 @@
       "sent": "sent on {date}"
     },
     "answer": {
-      "title": "Record the answer of the electricity company",
-      "titlePortal": "Record the answer of the subsidy portal",
+      "title": "Record the answer",
       "tab": "Answer, {name}",
       "question": "What did the electricity company answer?",
       "questionPortal": "What did the subsidy portal answer?",
@@ -15890,12 +15879,12 @@
     "places": {
       "company": "In Settings, Companies: {names}.",
       "customer": "On the customer's page: {names}.",
-      "connection": "In Portal and electricity details on this page: {names}.",
+      "connection": "In the project's portal details: {names}.",
       "order": "On the order: {names}.",
       "item": "On the item in the Catalogue: {names}.",
       "handover": "Set on the handover day, so they can't be added now: {names}.",
       "sizing": "On the quote this order came from: {names}.",
-      "documents": "In the project's documents: {names}."
+      "documents": "In the project's papers: {names}."
     },
     "next": "Record what you can first, or go on without it."
   },

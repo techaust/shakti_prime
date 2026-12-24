@@ -10,6 +10,7 @@ import { waitTone, type ProjectView } from '../../screens/project-list';
 import { projectHref } from '../../screens/projects';
 import { istTime } from '../../screens/schedule';
 import { LoadMore } from './load-more';
+import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName, useProjectName } from './project-name';
 import { RowAction } from './row-action';
 import { useMoreRows } from './use-more-rows';
@@ -142,29 +143,25 @@ export function BoardList({
           }}
         />
       </div>
-      <ul aria-label={t(`caption.${view}`)} className="flex flex-col md:hidden">
+      <PhoneRows label={t(`caption.${view}`)}>
         {list.rows.map((row) => (
-          <li key={row.id} className="border-border flex flex-col gap-2 border-b py-3">
-            <div className="flex items-start justify-between gap-3">
+          <PhoneRow
+            key={row.id}
+            name={
               <ProjectName
                 project={row}
                 href={projectHref(row.entityId, row.id, { from: view })}
                 company={companies?.[row.entityId]}
                 step={words.placeName(row)}
               />
-              <span className="shrink-0 text-right tabular-nums">
-                <Waited row={row} />
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="min-w-0 flex-1 basis-32">
-                <WaitsFor row={row} words={words} />
-              </div>
-              <RowAction row={row} name={nameOf(row)} from={view} words={words} />
-            </div>
-          </li>
+            }
+            side={<Waited row={row} />}
+            action={<RowAction row={row} name={nameOf(row)} from={view} words={words} />}
+          >
+            <WaitsFor row={row} words={words} />
+          </PhoneRow>
         ))}
-      </ul>
+      </PhoneRows>
       <LoadMore list={list} />
     </div>
   );

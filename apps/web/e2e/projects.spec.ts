@@ -220,7 +220,10 @@ test.describe('as the Project Manager, a drafted project', () => {
     // With no signal nothing is saved and the tick stays; the same button saves it afterwards.
     await context.setOffline(true);
     await page.getByRole('button', { name: 'Save people' }).click();
-    await expect(page.getByRole('main').getByRole('alert')).toContainText('nothing was saved');
+    const unsaved = page.getByRole('main').getByRole('alert');
+    await expect(unsaved).toContainText('nothing was saved');
+    // The list of people is long, so the words come to where the button was pressed.
+    await expect(unsaved).toBeInViewport();
     await expect(engineer).toBeChecked();
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Save people' }).click();
