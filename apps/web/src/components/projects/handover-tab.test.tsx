@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import type { DiscomPackDto, HandoverSignatureViewDto, ProjectHandoverDto } from '@shakti/contracts';
+import type {
+  DiscomPackDto,
+  HandoverSignatureViewDto,
+  ProjectHandoverDto,
+} from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { mount, settled, unmount } from '../../testing/mount';
