@@ -342,8 +342,11 @@ describe('calls for the same person', () => {
       .mockResolvedValueOnce(done);
     await mount(screen(calls, { counts }));
     await click(button('Add all 3'));
-    await pass(1_500);
-    await settled();
+    // The question is fetched when it is asked.
+    await vi.waitFor(async () => {
+      await pass(50);
+      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    });
     expect(page()).toContain('Add these 3 tasks?');
     expect(actions.approveSuggestion).not.toHaveBeenCalled();
     await click(button('Add 3 tasks'));
