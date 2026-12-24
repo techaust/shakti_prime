@@ -51,6 +51,10 @@ export type LeaveBalanceDto = z.infer<typeof LeaveBalanceDto>;
 export const LeaveRequestRowDto = LeaveRequestDto.extend({
   employeeName: z.string(),
   leaveTypeName: z.string(),
+  /** The caller may take this waiting request back (`hr.leave.cancel`). */
+  canTakeBack: z.boolean(),
+  /** The caller may cancel this approved leave, whole or in part (`hr.leave.withdraw`). */
+  canCancel: z.boolean(),
 }).strict();
 export type LeaveRequestRowDto = z.infer<typeof LeaveRequestRowDto>;
 
@@ -114,7 +118,11 @@ export const OwnEmployeeDto = z
 export type OwnEmployeeDto = z.infer<typeof OwnEmployeeDto>;
 
 /** A waiting request an approver may decide, with the person's balance of its type. */
-export const LeaveToDecideDto = LeaveRequestRowDto.extend({ balance: z.number() }).strict();
+export const LeaveToDecideDto = LeaveRequestRowDto.extend({
+  balance: z.number(),
+  /** False when the caller asked for it on the person's behalf: somebody else approves it. */
+  canApprove: z.boolean(),
+}).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
 
 /** The most requests each list of the leave screen shows. */
