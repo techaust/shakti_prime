@@ -640,16 +640,20 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 
 ### fu-as-read-a, seat 9 (lane 1030)
 
-24-12-2026, Opus 5.6 at high. **The command side of this half stands:** 28 commands of Buying, Stock, Money, Returns and Settings hold a press to what its page showed, and 3 more had a mend of their own; each has a test on two connections, or, where nothing is compared, a plain one. What an area's branch has mended is left to it and named. No screen sends the facts yet, so `seen` stays optional and nothing changes for a person today; two sentences and the kind of one refusal do. [`as-read-list.test.ts`](../../../packages/domain/src/command/as-read-list.test.ts) names every command of the registry. No migration.
+24-12-2026, Opus 5.6 at high. **The command side of this half stands but for one row.** 28 commands of Buying, Stock, Money, Returns and Settings, and `projects.slot.confirm`, now refuse a press when what its page showed (`seen`) is no longer so, each with a test on two connections; 3 more had a mend of their own, each with a plain test. What an area's branch has mended is left to it and named. [`as-read-list.test.ts`](../../../packages/domain/src/command/as-read-list.test.ts) names every command of the registry. No migration.
+
+**No screen sends `seen` yet,** so it is optional and no press is refused for it today. What does change at once, with no screen: an order mailed to a person who is no longer on the vendor says so in a sentence of its own; a vendor's person keeps their id through a save; an import's undo that is out of reach is written down as failed, not denied; and the audit trail of a purchase order names the items whose quantity or rate changed.
 
 #### The rows
 Commits: `799e91bde` to `509ced7ed` are lane 976's, `76e84c825` to `775be0597` this lane's. High rows are in bold.
 
-| Row | State | What the page sends; who changed it |
+"Nobody is named" says that the refusal gives what changed and not by whom, since a worker or a database function writes that row too and leaves no name (N4 above).
+
+| Row | State | What the page is to send |
 |---|---|---|
 | **`procurement.po.update`** | done, lane 976 | the hub, the date, the note and the lines, with rates only for who reads them. The trail names the items whose quantity or rate changed, never the rate |
 | **`procurement.po.cancel`** | done, lane 976 | how far the order had come |
-| `procurement.po.send` | done, a mend of its own | nothing. A person taken off the vendor's people, or given another address, is refused as gone (`purchase_order_contact_gone`); who stays under the same name and address keeps the id |
+| `procurement.po.send` | done, a mend of its own | nothing. An order to a person who was taken off the vendor's people, or given another address, is refused with `purchase_order_contact_gone`; who stays under the same name and address keeps the id |
 | `procurement.vendor.update` | done | the form's nine fields |
 | `procurement.vendor.contact.set` | done | the people in their order |
 | `procurement.item_vendor.set` | done | supplied or not, the vendor's code, preferred or not |
@@ -657,7 +661,7 @@ Commits: `799e91bde` to `509ced7ed` are lane 976's, `76e84c825` to `775be0597` t
 | `procurement.grn.post` | mended by the area: 3c477e67c on `feat/vs-buying`, `receipts.ts` | |
 | `imports.job.commit` | done | how many rows go in, and how the columns were matched |
 | `imports.job.map` | done | how they were matched as the form opened |
-| `imports.job.rollback` | done, a mend of its own | nothing. A record out of reach refuses as `conflict`; the sentence is the same, the trail says failed and not denied |
+| `imports.job.rollback` | done, a mend of its own | nothing. A record that may no longer be changed refuses as `conflict`, with the sentence it had |
 | **`inventory.count.post`** | done, lane 976 | what each line with a difference was counted at |
 | **`inventory.dispatch.ready`** | done, lane 976 | what each line had picked; nobody is named |
 | **`inventory.stock.adjust`** | done, lane 976, and in this one for who may not read stock | what the bin held |
@@ -703,13 +707,13 @@ For the first three `seen` stays optional for good, and the list says so. The pl
 - **Stock:** `toCount` is `progress.toCount` of the count's review.
 - **Returns:** a line is its item, quantity, bin code and serial numbers in any order. The quantity held is `held` of the leftovers' list.
 - **Money:** `steps` is null where the standard terms stand, not the standard terms themselves.
-- **Settings:** the rate that a new one ends has no last day and begins before the day typed, so it is chosen when the day is, not when the page opens. A template is sent only when the name is a registered one. A place where no message was chosen is `templateId: null, isActive: false`. The invitation's screen has to say `alreadyInvited`.
+- **Settings:** `seen` is the rate that the new one will end: the one with no last day that began before the day typed. So the screen picks it when the day is typed, not when the page opens (on `feat/vs-settings`, the one that `planPeriod()` cuts). A template is sent only when the name is a registered one. A place where no message was chosen is `templateId: null, isActive: false`. The invitation's screen has to say `alreadyInvited`.
 
 #### For the lead
 1. **The two lists: keep `as-read-list.test.ts`.** It holds every command of the registry in four lists, so a new one is decided on; `as-read-waits.test.ts` holds the 23 of half b alone and drops out. At the join its lines that are mended already on a branch leave `WAITS`, `calls.call.dial` and the others keep theirs, `notifications.notice.read_all` goes under `feat/vs-shell-panels`, and the check for the name of the facts takes `seenNewestId` as it stands. `held-to-page.ts` is half b's file, byte for byte, and `as-read-press.ts` is the same on both; `held-command.ts` is theirs, with the cipher.
 2. **The gap in `parseInput()`** that seat 11 named is mended in `apps/web/src/actions/support.ts`, with its test: when every issue lies under `seen`, the person is asked to refresh.
-3. **What will conflict,** by trial merges against what each branch had with `main`. Half b: `schedule.test.ts` alone. `feat/vs-settings`: the contract and command of both tax rates, `tax-rows.ts` (theirs holds mine whole: take theirs), `milestones.ts`, one suite. There the rate that is ended is `cut` of their plan and no longer the open one, so `now` is read from `cut`, after `planPeriod()`. `feat/vs-stock` and `feat/vs-returns`: `counts.ts`, imports alone. `feat/vs-buying`: the imports of `purchase-orders.test.ts`. `feat/vs-sales`, `feat/vs-customers` and `feat/vs-leads`: one suite each. Money, the shell, Visits, `fix/fu-field-server`, `fix/fu-two-tabs`: nothing.
-4. **For `feat/vs-sales`:** its cancellation names whoever changed the order last (`lastChangeOf`), and the platform writes that row without a name (N4): `by: {}`. Its `lockDealerCredit(ctx, row)` and that of `feat/vs-prices`, `lockDealerCredit(ctx, entityId, accountId)`, stand in the same file under the same lock name: one of them stays.
+3. **What will conflict,** by trial merges of 24-12-2026, 22:45 UTC, less what each branch has with `main` already. Half b: `schedule.test.ts` (both blocks stay) and this file. `feat/vs-settings`: the contract and command of both tax rates, `tax-rows.ts` (theirs holds mine whole: take theirs), `milestones.ts`, one suite. There the rate that is ended is `cut` of their plan and no longer the open one, so `now` is read from `cut`, after `planPeriod()`. `feat/vs-stock` and `feat/vs-returns`: `counts.ts`, imports alone; `feat/vs-returns` also `support.test.ts`. `feat/vs-buying`: the imports of `purchase-orders.test.ts`. `feat/vs-sales`: `whatsapp-quotes.test.ts`. `feat/vs-customers` and `feat/vs-leads`: `handover.test.ts`. Prices, Money, Visits, Projects, Assistants, People and HR, the shell and its panels, the other three settings, `fix/fu-field-server`, `fix/fu-two-tabs` and `fix/fu-erase-own`: nothing. These are clashes of text; no branch was merged and run with this one.
+4. **For `feat/vs-sales` and `feat/vs-prices`:** the first one's cancellation names whoever changed the order last (`lastChangeOf`), and the platform writes that row without a name (N4): `by: {}`. Each has a `lockDealerCredit()` of its own in `order-shared.ts`, `(ctx, row)` and `(ctx, entityId, accountId)`, under the same lock name: keep one.
 5. **`admin.user.two_factor.reset`** needs a column for the day (`user_two_factor` has none) and a definer that answers it to whoever may reset: a migration, for a row that is low and takes two resets within one open page. I left it.
 6. **New commands of the branches** that the list will ask about at the join: `imports.job.discard`; `tax.rate.take_back`, `tax.composite.take_back`; `finance.expense.to_pay.export`; `crm.pipeline.save`; `agents.settings.save`; `hr.incentive.rule.resume`; `crm.contact.add`; `privacy.request.item.choose`. `procurement.grn.post` goes to `ASKS` with Buying.
 7. **On `main` already:** somebody who may adjust stock but not read it cannot adjust at all (`internal`, the event has no movements to name). No role as seeded is one.
