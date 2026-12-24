@@ -1,0 +1,355 @@
+import type { Page, Route } from '@playwright/test';
+import { browserHistory } from './support/browser-history';
+import {
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  openPhoneMenu,
+  projectName,
+  signedInAs,
+  test,
+} from './support/fixtures';
+
+// What the people's review of what opens over the page asked for (docs/runs/phase7/vs-shell-panels.md,
+// P1, P7, P8 and P10 to P15): Back closes a panel and leaves the page, a failed save is said beside
+// Save, a number nobody has goes with "Add as a new lead", and what a small phone and large text hid.
+
+const isPhone = () => projectName() === 'phone';
+/** Long enough for a Back to land, with nothing asked of the page meanwhile. */
+const LANDED = 700;
+
+const doubleTheText = (page: Page) =>
+  page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+const tooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+const lose = (route: Route) =>
+  route.request().method() === 'POST' ? route.abort() : route.fallback();
+
+async function openSearch(page: Page) {
+  await (await hydrated(page.getByRole('button', { name: /^Find a / }).first())).click();
+  const box = page.getByRole('dialog', { name: 'Search', exact: true });
+  await expect(box.getByRole('combobox')).toBeFocused();
+  return box;
+}
+
+test.describe('Back closes what stands over the page, and the page stays (P8)', () => {
+  test.use(signedInAs('teleCaller'));
+
+  /** Each panel, how it opens and its name. */
+  const PANELS = {
+    search: openSearch,
+    notices: async (page: Page) => {
+      await (await hydrated(page.getByRole('button', { name: /^Notifications/ }))).click();
+      return page.getByRole('dialog', { name: 'Notifications' });
+    },
+    help: async (page: Page) => {
+      if (isPhone()) {
+        const menu = await openPhoneMenu(page);
+        await menu.getByRole('button', { name: 'Help for this screen' }).click();
+      } else {
+        await (await hydrated(page.getByRole('button', { name: 'Help', exact: true }))).click();
+      }
+      return page.getByRole('dialog', { name: /^Help/ });
+    },
+    menu: openPhoneMenu,
+  };
+
+  /** From Leads to Messages, inside the app, so that Back has a page to go to. */
+  async function toMessages(page: Page) {
+    await page.goto('/leads');
+    const box = await openSearch(page);
+    await box.getByRole('combobox').fill('messages');
+    await expect(box.getByRole('option').first()).toContainText('Messages');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/messages$/);
+    await expect(page.getByRole('heading', { name: 'Messages', level: 1 })).toBeVisible();
+  }
+
+  for (const [name, open] of Object.entries(PANELS)) {
+    test(`the ${name}`, async ({ page }) => {
+      test.skip(name === 'menu' && !isPhone(), 'a wide screen has its menu beside the page');
+      await toMessages(page);
+      const history = await browserHistory(page);
+      for (const time of ['the first time', 'opened again']) {
+        const panel = await open(page);
+        await expect(panel, time).toBeVisible();
+        await history.back();
+        await expect(panel, time).toHaveCount(0);
+        await page.waitForTimeout(LANDED);
+        await expect(page, time).toHaveURL(/\/messages$/);
+        await expect(page.getByRole('heading', { name: 'Messages', level: 1 })).toBeVisible();
+      }
+      // Closed by its own button, it is not there for Back: one press leaves the page.
+      const panel = await open(page);
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await history.back();
+      await expect(page).toHaveURL(/\/leads$/);
+      await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
+    });
+  }
+
+  test('on the first page of all, where Back would leave the app', async ({ page }) => {
+    await page.goto('/home');
+    const history = await browserHistory(page);
+    const box = await openSearch(page);
+    await history.back();
+    await expect(box).toHaveCount(0);
+    await expect(page).toHaveURL(/\/home$/);
+  });
+
+  test('and after a page was opened from it, Back leads to the page before, once', async ({
+    page,
+  }) => {
+    await toMessages(page);
+    const box = await openSearch(page);
+    await box.getByRole('combobox').fill('quotes');
+    await expect(box.getByRole('option').first()).toContainText('Quotes');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Quotes', level: 1 })).toBeVisible();
+    const history = await browserHistory(page);
+    await history.back();
+    await expect(page.getByRole('heading', { name: 'Messages', level: 1 })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await history.back();
+    await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
+  });
+});
+
+test.describe('a phone number nobody has (P1)', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('goes with "Add as a new lead", and never in the address', async ({ page }) => {
+    await page.goto('/home');
+    const box = await openSearch(page);
+    // No customer of the journeys has a number that begins with 60.
+    await box.getByRole('combobox').fill('060012-34509');
+    await expect(box.getByText('Nothing matches “060012-34509”')).toBeVisible();
+    await box.getByRole('button', { name: 'Add as a new lead' }).click();
+    await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
+    await expect(page.getByLabel('Mobile number')).toHaveValue('60012 34509');
+    expect(page.url()).not.toMatch(/60012|34509/);
+    // Another number searched from the open form starts the form again with that one.
+    const again = await openSearch(page);
+    await again.getByRole('combobox').fill('60012 34510');
+    await again.getByRole('button', { name: 'Add as a new lead' }).click();
+    await expect(page.getByLabel('Mobile number')).toHaveValue('60012 34510');
+  });
+});
+
+test.describe('signed out in another window (P10)', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('the search goes to sign-in, and says no word of the connection', async ({ page }) => {
+    await page.goto('/leads');
+    const box = await openSearch(page);
+    await page.context().clearCookies();
+    await box.getByRole('combobox').fill('hemraj');
+    await expect(page).toHaveURL(/\/sign-in\?/, { timeout: 30_000 });
+  });
+});
+
+test.describe('the notification settings', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('say beside Save what a save could not do (P7)', async ({ page }) => {
+    for (const width of isPhone() ? [320, 360] : [1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/settings/notifications');
+      const tick = page.getByRole('checkbox', { name: /A lead was given to you.* as an alert/ });
+      await (await hydrated(tick)).click();
+      await page.route('**/settings/notifications', lose);
+      const save = page.getByRole('button', { name: 'Save settings' });
+      await save.click();
+      const failed = page.getByRole('main').getByRole('alert');
+      await expect(failed).toContainText('The answer did not arrive');
+      await expect(failed).toBeInViewport({ ratio: 1 });
+      const [at, button] = [await failed.boundingBox(), await save.boundingBox()];
+      const apart = Math.max(
+        (button?.y ?? 0) - ((at?.y ?? 0) + (at?.height ?? 0)),
+        (at?.y ?? 0) - ((button?.y ?? 0) + (button?.height ?? 0)),
+      );
+      expect(apart, `between the two at ${String(width)}`).toBeLessThan(40);
+      // The choice is kept, and still counted.
+      await expect(
+        page.getByText('1 change not saved').filter({ visible: true }),
+      ).toBeVisible();
+      expect(await tooWide(page)).toBeLessThanOrEqual(0);
+      await expectNoAxeViolations(page);
+      await page.unroute('**/settings/notifications', lose);
+    }
+  });
+
+  test('keep the names of the two columns in sight, and the place of the keyboard (P12)', async ({
+    page,
+  }) => {
+    if (isPhone()) await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/settings/notifications');
+    const boxes = page.getByRole('table').getByRole('checkbox');
+    await hydrated(boxes.first());
+    for (const text of ['as it is', 'twice its size']) {
+      if (text !== 'as it is') await doubleTheText(page);
+      expect(await tooWide(page), text).toBeLessThanOrEqual(0);
+      const last = boxes.last();
+      await last.focus();
+      await last.evaluate((box) => {
+        box.scrollIntoView({ block: 'center' });
+      });
+      for (const name of ['Under the bell', 'As an alert']) {
+        await expect(page.getByRole('columnheader', { name }), text).toBeInViewport({ ratio: 1 });
+      }
+      // Walked back up by keyboard, no box is behind the names.
+      for (const box of (await boxes.all()).reverse()) {
+        await box.focus();
+        const clear = await box.evaluate((el) => {
+          const at = el.getBoundingClientRect();
+          const over = document.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2);
+          return over !== null && (el === over || el.closest('label') === over);
+        });
+        expect(clear, `${(await box.getAttribute('aria-label')) ?? ''}, ${text}`).toBe(true);
+      }
+    }
+    await boxes.nth(1).focus();
+    await page.keyboard.press('Space');
+    const undo = page.getByRole('button', { name: 'Undo changes' });
+    await undo.focus();
+    await page.keyboard.press('Enter');
+    await expect(undo).toHaveCount(0);
+    await expect(boxes.first()).toBeFocused();
+  });
+});
+
+test.describe('on a phone', () => {
+  test.beforeEach(() => {
+    test.skip(!isPhone(), 'a phone’s own');
+  });
+
+  test.describe('a message', () => {
+    test.use(signedInAs('teleCaller'));
+
+    test('stands under the top bar, whose ways stay in reach (P11)', async ({ page }) => {
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.goto('/leads');
+        const search = await hydrated(page.getByRole('button', { name: /^Find a / }).first());
+        // The search's own code cannot come, as with no signal.
+        await page.route('**/_next/static/**', (route) => route.abort());
+        await search.click();
+        const message = page.getByText("Search didn't open.", { exact: false });
+        await expect(message).toBeVisible();
+        await page.unroute('**/_next/static/**');
+        const banner = await page.getByRole('banner').boundingBox();
+        await expect
+          .poll(async () => (await page.locator('[data-sonner-toast]').boundingBox())?.y ?? 0)
+          .toBeGreaterThanOrEqual((banner?.y ?? 0) + (banner?.height ?? 999));
+        await page.getByRole('button', { name: /^Notifications/ }).click();
+        await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeVisible();
+      }
+    });
+
+    test('Help names no key, and keeps what was written when it is closed (P15)', async ({
+      page,
+    }) => {
+      await page.goto('/leads');
+      const open = async () => {
+        const menu = await openPhoneMenu(page);
+        await menu.getByRole('button', { name: 'Help for this screen' }).click();
+        return page.getByRole('dialog', { name: 'Help: Leads' });
+      };
+      const panel = await open();
+      await expect(panel.getByText('Press ? on any screen', { exact: false })).toBeHidden();
+      await panel.getByLabel('Your feedback').fill('The board is slow on my phone');
+      await page.keyboard.press('Escape');
+      await expect(panel).toHaveCount(0);
+      await expect((await open()).getByLabel('Your feedback')).toHaveValue(
+        'The board is slow on my phone',
+      );
+    });
+  });
+
+  for (const role of ['teleCaller', 'storeManager', 'teamLead'] as const) {
+    test.describe(`the bar at the foot, as ${role}`, () => {
+      test.use(signedInAs(role));
+
+      test('grows with large text, and cuts no name (P13)', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto('/settings/profile');
+        const bar = page.getByRole('navigation', { name: 'Main screens' });
+        await expect(bar).toBeVisible();
+        const before = (await bar.boundingBox())?.height ?? 0;
+        await doubleTheText(page);
+        await expect
+          .poll(async () => (await bar.boundingBox())?.height ?? 0)
+          .toBeGreaterThan(before);
+        const names = await bar
+          .locator('a > span:last-child, button > span:last-child')
+          .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().bottom));
+        for (const bottom of names) expect(bottom).toBeLessThanOrEqual(640);
+      });
+    });
+  }
+
+  test.describe('the filters of a list', () => {
+    test.use(signedInAs('executive'));
+
+    test('say how many are chosen, with the way to clear them in sight (P14)', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(
+        '/design?view=parts&find=pump&mine=1&company=motor&work=commercial&step=installation',
+      );
+      const row = page.getByRole('search', { name: 'Find orders' });
+      const clear = row.getByRole('button', { name: 'Clear 5' });
+      await row.scrollIntoViewIfNeeded();
+      await expect(clear).toBeInViewport({ ratio: 1 });
+      expect(await tooWide(page)).toBeLessThanOrEqual(0);
+      await expectNoAxeViolations(page, { include: '[role="search"]' });
+      await (await hydrated(clear)).click();
+      await expect(page).toHaveURL(/\/design\?view=parts$/, { timeout: 30_000 });
+      await expect(clear).toHaveCount(0);
+      await expect(row.getByRole('searchbox')).toBeFocused();
+      await row.getByRole('button', { name: 'My orders' }).click();
+      await expect(row.getByRole('button', { name: 'Clear 1' })).toBeVisible();
+    });
+  });
+});
+
+test.describe('help for its reader alone (P9)', () => {
+  test.use(signedInAs('fieldEngineer'));
+
+  test('leads a Field Engineer to no screen that is not theirs', async ({ page }) => {
+    await page.goto('/projects');
+    await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
+    if (isPhone()) {
+      const menu = await openPhoneMenu(page);
+      await menu.getByRole('button', { name: 'Help for this screen' }).click();
+    } else {
+      await (await hydrated(page.getByRole('button', { name: 'Help', exact: true }))).click();
+    }
+    const panel = page.getByRole('dialog', { name: 'Help: Projects' });
+    await expect(panel.getByText('Mark each step done in order.', { exact: false })).toBeVisible();
+    await expect(panel.getByRole('link')).toHaveCount(0);
+    await expect(
+      panel.getByText(/Visit schedule|Project steps|manager and engineers|on hold/),
+    ).toHaveCount(0);
+  });
+});
+
+test.describe('the search box finds Help and what the menu under the name holds (P2)', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('by the words people use', async ({ page }) => {
+    await page.goto('/leads');
+    const box = await openSearch(page);
+    await box.getByRole('combobox').fill('logout');
+    await expect(box.getByRole('option').first()).toContainText('Password and devices');
+    await box.getByRole('combobox').fill('help');
+    await box.getByRole('option', { name: 'Help for this screen' }).click();
+    const panel = page.getByRole('dialog', { name: 'Help: Leads' });
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(page).toHaveURL(/\/leads$/);
+  });
+});

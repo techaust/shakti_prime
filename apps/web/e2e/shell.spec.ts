@@ -337,10 +337,10 @@ test.describe('the search box, as a Sales Team Lead of two companies', () => {
 test.describe('the search box says what it finds', () => {
   test.describe('as HR Admin', () => {
     test.use(signedInAs('hrAdmin'));
-    test('pages only, by name or by an everyday word', async ({ page }) => {
+    test('screens by name or by an everyday word, and the staff', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(palette.getByPlaceholder('Name of a screen')).toBeVisible();
+      await expect(palette.getByPlaceholder('Name, number or screen')).toBeVisible();
       await palette.getByRole('combobox').fill('password');
       await expect(palette.getByRole('option').first()).toContainText('Password and devices');
       await page.keyboard.press('Enter');
@@ -348,7 +348,7 @@ test.describe('the search box says what it finds', () => {
       const again = await openPalette(page);
       await again.getByRole('combobox').fill('zzzz');
       await expect(again.getByText('Nothing matches “zzzz”')).toBeVisible();
-      await expect(again.getByText('Try another word for the screen.')).toBeVisible();
+      await expect(again.getByText('Try part of the name or the number.')).toBeVisible();
       // HR writes no leads, so the box offers none.
       await expect(again.getByRole('button', { name: 'Add as a new lead' })).toHaveCount(0);
     });

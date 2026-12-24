@@ -175,3 +175,44 @@ export const NOT_IN_THE_PRODUCT: Partial<Record<StaffRoleKey, readonly string[]>
   executive: ['backup'],
   accounts: ['tds', 'refund'],
 };
+
+/**
+ * What finds a person, a village or a phone, and the words of the hit it must find. The names are
+ * the journeys' own (`users.ts`).
+ */
+export const RECORD_WORDS: Readonly<Record<string, Readonly<Record<string, RegExp>>>> = {
+  teleCaller: {
+    hemraj: /Hemraj Yadav/,
+    himraj: /Hemraj/,
+    'hem raj': /Hemraj/,
+    'hemraaj yadav': /Hemraj Yadav/,
+    'hemraj kishangarh': /Hemraj/,
+    'govind jangid': /Govind Ram Jangid/,
+    govindram: /Govind Ram/,
+    Kishangarh: /in Kishangarh/,
+    kishangadh: /in Kishangarh/,
+    kisangarh: /in Kishangarh/,
+    '98765 40053': /Hemraj Yadav/,
+    '98765-40053': /Hemraj Yadav/,
+    '98765.40053': /Hemraj Yadav/,
+    '+91 98765 40053': /Hemraj Yadav/,
+    '91 98765 40053': /Hemraj Yadav/,
+    '09876540053': /Hemraj Yadav/,
+    '0 98765 40053': /Hemraj Yadav/,
+    '0091 9876540053': /Hemraj Yadav/,
+    '40053': /Hemraj Yadav/,
+    '0053': /Hemraj Yadav/,
+    '98765400': /./,
+  },
+  executive: {
+    Neha: /Neha Saini/,
+    marudhar: /Marudhar/,
+    'JRN/PO/2026-27/0101': /JRN\/PO\/2026-27\/0101/,
+    'JRN PO 2026-27 0101': /JRN\/PO\/2026-27\/0101/,
+    'PO 0101': /JRN\/PO\/2026-27\/0101/,
+  },
+  gm: { 'Neha Saini': /Neha Saini Staff/ },
+  hrAdmin: { 'Neha Saini': /Neha Saini Staff/, neha: /Neha Saini Staff/ },
+  accounts: { 'chomu agro': /Chomu Agro Agencies/ },
+  inventoryManager: { '0101': /JRN\/PO\/2026-27\/0101/ },
+};

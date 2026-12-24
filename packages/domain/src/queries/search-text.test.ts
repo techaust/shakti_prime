@@ -135,6 +135,7 @@ describe('numberText (P4)', () => {
     expect(numberText('26-27-0001', 'sales_order')).toBe('26-27/0001');
     expect(numberText('0001', 'sales_order')).toBe('0001');
     expect(numberText('/SO/', 'sales_order')).toBe('/SO/');
+    expect(numberText('ASH/SO/1', 'sales_order')).toBe('ASH/SO/1');
   });
 
   it('takes the word people put before it, and then a serial with no noughts', () => {

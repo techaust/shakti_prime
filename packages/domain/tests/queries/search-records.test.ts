@@ -609,33 +609,46 @@ describe('searchRecords: how a record is found', () => {
       ['dispatches', 'DC', dispatch, 'challan'],
       ['purchaseOrders', 'PO', purchase, 'PO'],
     ] as const;
-    const dispatcher = as('inventory_manager', [1]);
-    for (const [kind, letters, id, word] of kinds) {
-      for (const typed of [
-        no(letters),
-        `${code} ${letters} 2097-98 ${serial}`,
-        `${code}-${letters}-2097-98-${serial}`.toLowerCase(),
-        `${code}${letters}209798${serial}`,
-        `${word} ${code}-${letters}-2097-98-${serial}`,
-      ]) {
-        const found = await search(manager(), typed);
-        expect(
-          found[kind].map((h) => h.id),
-          typed,
-        ).toEqual([id]);
-        if (kind === 'projects') continue;
-        // Whoever sends the goods finds an order through a lookup of its own.
-        expect(
-          (await search(dispatcher, typed))[kind].map((h) => h.id),
-          typed,
-        ).toEqual([id]);
+    try {
+      const dispatcher = as('inventory_manager', [1]);
+      for (const [kind, letters, id, word] of kinds) {
+        for (const typed of [
+          no(letters),
+          `${code} ${letters} 2097-98 ${serial}`,
+          `${code}-${letters}-2097-98-${serial}`.toLowerCase(),
+          `${code}${letters}209798${serial}`,
+          `${word} ${code}-${letters}-2097-98-${serial}`,
+        ]) {
+          const found = await search(manager(), typed);
+          expect(
+            found[kind].map((h) => h.id),
+            typed,
+          ).toEqual([id]);
+          if (kind === 'projects') continue;
+          // Whoever sends the goods finds an order through a lookup of its own.
+          expect(
+            (await search(dispatcher, typed))[kind].map((h) => h.id),
+            typed,
+          ).toEqual([id]);
+        }
+        expect((await search(manager(), `${word} ${serial}`))[kind].map((h) => h.id)).toContain(id);
+        // The word names one kind: the others hold no such text.
+        const others = await search(manager(), `${word} ${serial}`);
+        for (const [other] of kinds) {
+          if (other !== kind) expect(others[other], `${word}: ${other}`).toEqual([]);
+        }
       }
-      expect((await search(manager(), `${word} ${serial}`))[kind].map((h) => h.id)).toContain(id);
-      // The word names one kind: the others hold no such text.
-      const others = await search(manager(), `${word} ${serial}`);
-      for (const [other] of kinds) {
-        if (other !== kind) expect(others[other], `${word}: ${other}`).toEqual([]);
-      }
+    } finally {
+      // The other tests count what hangs on this dealer.
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`delete from delivery_challans where id = ${challan ?? ''}`;
+          await tx`delete from dispatches where id = ${dispatch ?? ''}`;
+          await tx`delete from projects where id = ${project ?? ''}`;
+          await tx`delete from purchase_orders where id = ${purchase ?? ''}`;
+          await tx`delete from sales_orders where id = ${order ?? ''}`;
+        }),
+      );
     }
   });
 

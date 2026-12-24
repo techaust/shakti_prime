@@ -259,9 +259,14 @@ describe('what a notice says of the record it is about', () => {
     });
     const asks = async () => (await read(manager)).map((n) => n.alertOpen);
     expect(await asks()).toEqual([true]);
-    await set((m) => m`update projects set state = 'on_hold' where id = ${project}`);
+    await set(
+      (m) =>
+        m`update projects set state = 'on_hold', hold_reason = 'Site not ready' where id = ${project}`,
+    );
     expect(await asks()).toEqual([false]);
-    await set((m) => m`update projects set state = 'active' where id = ${project}`);
+    await set(
+      (m) => m`update projects set state = 'active', hold_reason = null where id = ${project}`,
+    );
     await set(
       (m) => m`update project_milestones set state = 'done', done_at = now(), done_by = ${maker}
                 where id = ${step}`,

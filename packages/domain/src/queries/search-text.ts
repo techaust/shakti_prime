@@ -118,9 +118,11 @@ function asWritten(text: string, record: NumberedRecord): string | undefined {
   const code = docCodes[record];
   if (letters !== '' && !letters.endsWith(code)) return undefined;
   const year = digits.startsWith('20');
-  // A serial alone after the codes, with no year between them, is looked for alone.
+  // A serial alone after the codes, with no year between them, is looked for alone; with the number's
+  // own signs it is what it says.
   if (digits.length <= serialDigits && !year) {
-    return letters === '' ? digits : digits.padStart(serialDigits, '0');
+    if (letters === '') return digits;
+    return text.includes(separator) ? undefined : digits.padStart(serialDigits, '0');
   }
   const tail = yearAndSerial(digits, serialDigits, text !== digits);
   if (tail === undefined) return undefined;

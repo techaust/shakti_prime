@@ -194,9 +194,10 @@ test.describe('the ? key on Converting', () => {
     await expect(page.getByRole('dialog', { name: 'Converting' })).toHaveCount(0);
     const panel = await openHelp(page, 'Converting');
     // The panel does not say to press a key that does something else here (F39).
-    await expect(
-      panel.getByText('Here the ? key shows the list of keys', { exact: false }),
-    ).toBeVisible();
+    const key = panel.getByText('Here the ? key shows the list of keys', { exact: false });
+    // A phone has no keys, so its panel names none (P15).
+    if (projectName() === 'phone') await expect(key).toBeHidden();
+    else await expect(key).toBeVisible();
     await expect(panel.getByText('Press ? on any screen', { exact: false })).toHaveCount(0);
   });
 });
