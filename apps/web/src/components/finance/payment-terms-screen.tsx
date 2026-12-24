@@ -9,7 +9,6 @@ import type {
 import { Button } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { ChangeIcon } from '@shakti/ui/icons';
-import { PlainTable } from '@shakti/ui/plain-table';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -19,6 +18,7 @@ import { SEGMENTS } from '../../screens/contract-values';
 import { formatDate, formatRupees } from '../../screens/format';
 import { CompanyTabs } from '../companies/company-tabs';
 import { Page } from '../shell/page';
+import { RowsTable } from './rows-table';
 
 /**
  * Settings › Payment terms (docs/03-roadmap-appendix/phase5.md §6.1, question 6 (a)): one company's
@@ -108,41 +108,34 @@ function VersionLine({ version }: { version: MilestoneTemplateDto }) {
   });
 }
 
+/**
+ * The payments of one version, by the table an order's own payments use (`RowsTable`), so that the
+ * terms and an order read alike and share its code.
+ */
 function StepsTable({ caption, steps }: { caption: string; steps: readonly MilestoneStep[] }) {
   const t = useTranslations('finance');
   return (
-    <PlainTable
+    <RowsTable
       caption={caption}
-      rows={steps}
-      rowKey={(step) => step.key}
+      titleLabel={t('terms.columns.payment')}
+      actionsLabel={t('tab.columns.actions')}
       columns={[
-        {
-          id: 'payment',
-          header: t('terms.columns.payment'),
-          cell: (step) => <span className="font-medium">{step.label}</span>,
-          primary: true,
-        },
-        {
-          id: 'share',
-          header: t('terms.columns.share'),
-          cell: (step) =>
+        { id: 'share', label: t('terms.columns.share') },
+        { id: 'due', label: t('terms.columns.due') },
+        { id: 'loan', label: t('terms.columns.loan') },
+      ]}
+      rows={steps.map((step) => ({
+        key: step.key,
+        title: step.label,
+        cells: {
+          share:
             step.percent === null
               ? formatRupees(step.amount ?? '0.00')
               : t('tab.percent', { percent: step.percent }),
-          align: 'end',
-          numeric: true,
+          due: t(`dueRule.${step.dueRule}`, { days: step.dueDays ?? 0 }),
+          loan: t(`loanGate.${step.loanGate}`),
         },
-        {
-          id: 'due',
-          header: t('terms.columns.due'),
-          cell: (step) => t(`dueRule.${step.dueRule}`, { days: step.dueDays ?? 0 }),
-        },
-        {
-          id: 'loan',
-          header: t('terms.columns.loan'),
-          cell: (step) => t(`loanGate.${step.loanGate}`),
-        },
-      ]}
+      }))}
     />
   );
 }

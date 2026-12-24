@@ -57,6 +57,10 @@
       "maxKb": 215,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the team grid, saved views and the user dialogs. Measured 204.1 kB on 22-12-2026, plus 5 %."
     },
+    "/admin/users/[id]": {
+      "maxKb": 220,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one person's page: what they need, their roles, their sign-ins and phones with their tables; the questions, Move all leads and the form of their roles load when first opened (vs-settings). Measured 210.1 kB on 24-12-2026, plus 5 %."
+    },
     "/ask": {
       "maxKb": 190,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and Ask the Business: the conversation list, the open conversation with its answers, figures and sources, and the question box that reads the answer's stream. Measured 180.4 kB on 22-12-2026, plus 5 %."
@@ -213,6 +217,10 @@
       "maxKb": 189,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the companies grid. Measured 179.9 kB on 22-12-2026, plus 5 %."
     },
+    "/settings/companies/[id]": {
+      "maxKb": 202,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one company's page: what its papers lack, its details, numbers and the switch for calling; its dialogs and the form of its details load when first opened (vs-settings). Measured 192.5 kB on 24-12-2026, plus 5 %."
+    },
     "/settings/lead-sources": {
       "maxKb": 190,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the company's forms, websites and keys with the key form; the source form with its field map loads when first opened. Measured 180.9 kB on 22-12-2026, plus 5 %."
@@ -232,6 +240,10 @@
     "/settings/whatsapp-templates": {
       "maxKb": 188,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and each company's WhatsApp templates with the form of its two customer updates. Measured 178.2 kB on 22-12-2026, plus 5 %."
+    },
+    "/settings/whatsapp-templates/[message]": {
+      "maxKb": 196,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of one message: its template and whether it is sent (vs-settings). Measured 186.9 kB on 24-12-2026, plus 5 %."
     },
     "/settings/notifications": {
       "maxKb": 188,

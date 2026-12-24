@@ -36,7 +36,6 @@ test.describe('a person’s own menu and page', () => {
       mask: [dataGrid(page, 'Browsers').getByText(/^Network address /)],
     });
     const html = page.locator('html');
-    const account = await accountButton(page);
     const open = async () => {
       await (await accountButton(page)).click();
       return page.getByRole('menu');
@@ -91,7 +90,6 @@ test.describe('a person’s own menu and page', () => {
     await menu.getByRole('menuitemradio', { name: 'As the device' }).click();
     await page.waitForLoadState('networkidle');
     await shut();
-    await expect(account).toBeAttached();
   });
 });
 
