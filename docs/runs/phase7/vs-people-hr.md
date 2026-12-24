@@ -158,6 +158,45 @@ Every number counted a second time from the raw tables, and they hold; what the 
 
 The three fixes of `feat/vs-people` come in with its last mends (`report: vs-people last mends`), and 1 is looked at again on them. `report: vs-people-hr fixes`.
 
+### 24-12-2026, seat 6 (lane 1034): the fix round
+Findings 1 and 3 to 16 are mended, and the lead's three answers are in. Stands on `feat/vs-people` at `fc671f34f`, its last mends, Money and `main` with the shared helper of #491 included; nothing later of that branch is taken in.
+
+| # | The mend | The test |
+|---|---|---|
+| 1 | "To look at first" names whoever has a check-in or check-out not decided on any day they were on the staff (`day.waiting` of the joined code), a day off, a holiday and a day of leave too; a correction not decided; and leave asked for in the month. "Nothing waits." only after all of them. Beside a counted day: "The day counts as it stands until it is decided." Leave asked for is answered by `app.salary_sheet_attendance()` with the person alone, since Accounts makes sheets and reads no leave (migration `hr4_sheet_leave_asked`) | `salary-sheets.test.ts`, one for each kind: a check-out after a counted check-in, a Sunday, a holiday, a day of leave, a correction, leave asked for. With the old rule: 6 failed |
+| 2 | Here only the refusal: "Enter this on or after the last day." The rule is `fix/fu-person-leaves`' | the journey on Staff |
+| 3 | The form sends what it was opened with (`seen`), and `hr.employee.update` holds it to the record under its lock with `assertAsRead()`. The second person reads what changed, was and now, and by whom; the boxes they did not touch take it, the ones they wrote in stay. The facts are kept as the form opened, though the page is read again under it (N1), and `by` is of the record's own row (N4). No digit of a phone number of either reaches the activity log | `employee-form.test.ts` on two connections, `employee-form.test.tsx`, and the journey with two people |
+| 4 | "No staff record is linked to {name}'s sign-in", with *Link* to the one active record of that name that has none, else *Add them* with name and sign-in chosen; "released" for "paid" | `salary-sheets.test.ts`, `salary-pages.test.tsx`, `staff-pages.test.tsx` |
+| 5 | "Days they do not come are not counted as absent until a shift is set.", on the sheet, in Staff and on the person's page | `salary-pages.test.tsx` |
+| 6 | What was taken back by a credit note is not waited for | `incentive-payees.test.ts` |
+| 7 | The question says how many people, the incentives released, the claims paid and how much is still open; the list keeps what is open beside a sheet that is made | `salary-pages.test.tsx`, the journey, and `who-sees-pay.test.ts` for the two sums by role and company |
+| 8 | "Nothing waits." alone while the month runs | `salary-pages.test.tsx` |
+| 9 | On a phone Download file is under More while the month waits to be confirmed, and the bar's buttons have one height | `incentives/page.test.tsx`, the phone's journey |
+| 10 | What is the reader's own: "Somebody else in HR decides it.", no button | `salary-sheets.test.ts`, `salary-pages.test.tsx` |
+| 11 | "with September 2026" under a claim paid with another month; the column is "Incentives released" | the same two |
+| 12 | "Joins on …" in place of today's state | `staff-pages.test.tsx` |
+| 13 | A choice of company, whose counts are of that company alone | `staff.test.ts`, `staff-pages.test.tsx` |
+| 14 | "Nothing is worked out for …" when the month asked for has none | `incentives/page.test.tsx` |
+| 15 | The true count, and "The newest 50 of 63" | `hr.test.ts`, `staff-pages.test.tsx` |
+| 16 | A sheet made whose month could not be checked says so | `salary-pages.test.tsx` |
+
+**Seen to fail:** the new web tests over the pages as they were before this round: 20 failed, 39 passed, with a failure for each of 1, 3, 4, 7 to 16 that has a page. 5 is in the same case as 1.
+
+**The lead's answers:** Leave left counts the paid days, the unpaid stand under it. The sheet's page names in one line who is on the staff of another company too, in the view of all companies, and only of companies the reader makes sheets for. The shift's box says that days of a month whose sheet is not made are counted anew.
+
+**Left out, with the reason (13):** the filters by manager and by shift. Something missing already finds who has neither, a manager reads only their own people, and one name finds one person. "See the days" on a person's page still opens the team's month: that page is `vs-people`'s and has no choice of one person.
+
+**Decided here**
+- `seen` is required, as AGENTS §5 asks once every screen sends it. `fix/fu-person-leaves` calls `hr.employee.update` in its tests without it (two places in `person-leaves.test.ts`): whichever merges second adds it.
+- A payee is matched to a record by the exact name, and only when one active record without a sign-in has it; two of one name are not guessed between.
+- A download that fails is told in a notice, since the button may stand under More.
+- On a phone the tables are the kit's new rows: the figure a person looks for stands at the right (present days, earned, days of leave, where somebody is today), what says itself has no label.
+- Migration `hr4_sheet_leave_asked` stands after `main`'s last (0477); the function's body is `main`'s only version of it and the one kind more. `renumber-migrations.mjs` took `fu_leave_cancel` for this slice's, since `main` holds it under other numbers, and wrote it twice; that was undone, and `main`'s folder is whole as it is there.
+
+**Checks so far, on the merged code:** typecheck of `web`, `@shakti/domain` and `@shakti/db`, `format:check`, `copy-lint`, `db:docs`, `machines:docs`, `pnpm db:generate` (no change), `pnpm build` and `js-budget` (155 pages within their limits, none raised) passed. `pnpm lint` found one fault in this slice's new test, mended. `pnpm test`: all passed but one of `web` (3,925 passed), `sizing.test.tsx`, which is `feat/vs-people`'s at `fc671f34f` and is mended there since. `check-doc-links.py`: one, in `fu-label-files.md`, not this slice's.
+
+**A fresh database is needed for the rest:** `pnpm test:security` in full, then the journeys `hr`, `incentives`, `salary-sheet`, `who-sees-pay` and `help` in light, dark and phone. The database of 54332 holds this slice's migrations under their times before the merge, so it would skip `main`'s newer ones.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
