@@ -17,9 +17,9 @@ import { TALLY_CHECK_JOURNEY as J } from './support/tally-checks';
 // TC2 Tally ingest (docs/03-roadmap-appendix/phase5.md §6.3): an Executive sets up a Tally
 // connector on Admin › Integrations › Tally (its number and key shown once), links a Tally
 // company, makes a new key and turns the old one off, unlinks the company and turns the connector
-// off; every layout pictures the key shown once and the connector's card; Accounts open Tally
-// checks, where no check waits; an Executive confirms a held check, which waits until its records were
-// opened and then asks; Integration health lists the Tally section. Each connector is
+// off; every layout pictures the key shown once and the connector's card; Accounts open the daily
+// check, where none waits; an Executive opens a held check, sees its records and marks them removed
+// from there, which asks first; Integration health lists the Tally section. Each connector is
 // this journey's own run.
 
 test.describe('the Tally connector as an Executive', () => {
@@ -224,50 +224,54 @@ test.describe('the Tally connector as an Executive', () => {
   });
 });
 
-test.describe('a held Tally check as an Executive', () => {
+test.describe('a daily check as an Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('is confirmed only once its records were opened, and asks first', async ({ page }) => {
+  test('is marked removed only from the page of its records, and asks first', async ({ page }) => {
     const company = J.tallyCompany[projectName()];
-    await page.goto('/tally-checks');
-    await expect(page.getByRole('heading', { name: 'Tally checks', level: 1 })).toBeVisible();
-    const grid = dataGrid(page, 'Daily Tally checks waiting for you');
-    const row = rowOf(grid, company);
-    const confirm = row.getByRole('button', { name: `Confirm the check of ${company}` });
-    await expect(confirm).toBeDisabled();
+    await page.goto(`/tally-checks?company=${String(J.entityId)}`);
+    await expect(page.getByRole('heading', { name: 'Tally work', level: 1 })).toBeVisible();
+    const waiting = dataGrid(page, 'Daily checks waiting for you');
+    const row = rowOf(waiting, company);
+    await expect(row).toContainText(
+      `${String(J.records)} of ${String(J.records)} records are gone`,
+    );
+    // The list only leads to the records: nothing on it marks them.
+    await expect(page.getByRole('button', { name: /as removed/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
 
-    await (
-      await hydrated(
-        row.getByRole('button', {
-          name: `See records the check of ${company} would mark removed`,
-        }),
-      )
-    ).click();
+    await row.getByRole('link', { name: `See the records of ${company}` }).click();
     await expect(
-      dataGrid(page, `${String(J.records)} records the check would mark removed`).getByText(
-        'JRN/CHECK/1',
-      ),
+      page.getByRole('heading', {
+        name: `${String(J.records)} records are gone from Tally`,
+        level: 1,
+      }),
     ).toBeVisible();
-    await expect(confirm).toBeEnabled();
-
-    // It asks, saying what it does; Cancel changes nothing and gives the button back its focus.
-    await confirm.click();
-    const dialog = page.getByRole('dialog', { name: `Confirm the check of ${company}` });
-    await expect(
-      dialog.getByText(
-        `${String(J.records)} records will be marked removed. None of them pays an order, so no payment changes.`,
-      ),
-    ).toBeVisible();
+    await expect(page.getByText('Look for these records in Tally first')).toBeVisible();
+    await expect(rowOf(dataGrid(page, 'Records that are gone'), 'JRN/CHECK/1')).toContainText(
+      'No order was matched',
+    );
     await expectNoAxeViolations(page);
-    await snap(page, 'tally-check-confirm', { element: dialog });
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toHaveCount(0);
-    await expect(confirm).toBeFocused();
+    await snap(page, 'tally-daily-check');
 
-    // What changed since the records were opened is counted: here a record read from Tally again and
-    // a payment linked by hand, in the office's answer as Confirm is pressed.
-    await page.route('**/tally-checks', async (route) => {
+    // It asks, saying what it does; Not now changes nothing and gives the button back its focus.
+    const remove = page.getByRole('button', { name: `Mark ${String(J.records)} as removed` });
+    await (await hydrated(remove)).click();
+    const question = page.getByRole('alertdialog', {
+      name: `Mark the records of ${company} as removed?`,
+    });
+    await expect(question).toContainText(
+      `${String(J.records)} records will be marked removed. None of them pays an order, so no payment changes.`,
+    );
+    await expectNoAxeViolations(page);
+    await snap(page, 'tally-check-confirm', { element: question });
+    await question.getByRole('button', { name: 'Not now' }).click();
+    await expect(question).toHaveCount(0);
+    await expect(remove).toBeFocused();
+
+    // What changed since the page was opened is counted again: here a record read from Tally again
+    // and a payment matched by hand, in the office's answer as the button is pressed.
+    await page.route('**/tally-checks/**', async (route) => {
       if (route.request().method() !== 'POST') return route.continue();
       const response = await route.fetch();
       const answer = (await response.text())
@@ -275,40 +279,40 @@ test.describe('a held Tally check as an Executive', () => {
         .replace('"paymentsUndone":0', '"paymentsUndone":1');
       return route.fulfill({ response, body: answer });
     });
-    await confirm.click();
-    await expect(
-      dialog.getByText(
-        `${String(J.records - 1)} records will be marked removed. 1 payment made by them will be taken off its order.`,
-      ),
-    ).toBeVisible();
-    await page.unroute('**/tally-checks');
-    await dialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(dialog).toHaveCount(0);
+    await remove.click();
+    await expect(question).toContainText(
+      `${String(J.records - 1)} records will be marked removed. 1 payment made by them will be taken off its order.`,
+    );
+    await page.unroute('**/tally-checks/**');
+    await question.getByRole('button', { name: 'Not now' }).click();
+    await expect(question).toHaveCount(0);
 
-    // Pressed twice, it is confirmed once; the check leaves the list, which keeps the focus.
-    await confirm.click();
-    await dialog.getByRole('button', { name: 'Mark as removed' }).dblclick();
-    await expect(
-      page.getByText(`Confirmed. ${String(J.records)} records are marked removed.`),
-    ).toBeVisible();
-    await expect(dialog).toHaveCount(0);
-    await expect(rowOf(grid, company)).toHaveCount(0);
-    await expect(
-      page.getByRole('group', { name: 'Daily Tally checks waiting for you' }),
-    ).toBeFocused();
+    // Pressed twice, it is done once, and leads back to the checks, which no longer hold it.
+    await remove.click();
+    await question.getByRole('button', { name: 'Mark as removed' }).dblclick();
+    await expect(page.getByText(`${String(J.records)} records are marked removed.`)).toBeVisible();
+    await expect(page).toHaveURL(/\/tally-checks\?/);
+    await expect(page.getByRole('group', { name: 'Daily checks waiting for you' })).toBeVisible();
+    await expect(rowOf(waiting, company)).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 });
 
-test.describe('Tally checks as Accounts', () => {
+test.describe('the daily check as Accounts', () => {
   test.use(signedInAs('accounts'));
 
-  test('lists the checks waiting, none here', async ({ page }) => {
+  test('says that no check waits, none here', async ({ page }) => {
     await page.goto('/tally-checks');
-    await expect(page.getByRole('heading', { name: 'Tally checks', level: 1 })).toBeVisible();
-    await expect(page.getByText('No check is waiting.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tally work', level: 1 })).toBeVisible();
+    await expect(page.getByText('No daily check waits')).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'tally-checks-empty');
+    await snap(page, 'tally-checks-empty', {
+      // What the other journeys match moves the counts.
+      mask: [
+        page.getByRole('navigation', { name: 'Parts of Tally work' }).locator('span'),
+        page.getByText(/^Read from Tally|^Nothing has been read/),
+      ],
+    });
   });
 
   test("cannot open the connectors, an Executive's screen", async ({ page }) => {

@@ -199,6 +199,8 @@ describe('job costs', () => {
     expect(lines).toContain('Farmer pumps');
     expect(lines).toContain('href="/finance/job-costs?view=jobs&segment=farmer_pumps"');
     expect(lines).toContain('1 not billed yet');
+    expect(lines).toContain('₹15,00,000.00');
+    expect(lines).toContain('As planned');
     const engineer = newId();
     costs.readJobCostSummary.mockReturnValue(
       summary([group({ key: engineer, name: 'Ravi Meena' }), group({ key: 'none' })], 'engineer'),

@@ -17,7 +17,6 @@ import {
   executeQuery,
   exportAgeing as exportAgeingCommand,
   listOrderReminders as listOrderRemindersQuery,
-  readAgeing as readAgeingQuery,
   listPaymentsDue as listPaymentsDueQuery,
   readCustomerDues as readCustomerDuesQuery,
   readCustomerReach as readCustomerReachQuery,
@@ -45,23 +44,8 @@ export async function getOrderReminders(
   });
 }
 
-/** One company's outstanding today, per customer, by age (`finance.read`). */
-export async function readAgeing(rawInput: unknown): Promise<ActionResult<AgeingDto>> {
-  return toResult('readAgeing', async () => {
-    const principal = await signedIn();
-    const input = parseInput(AgeingInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => readAgeingQuery(context, input),
-      { name: 'readAgeing' },
-    );
-  });
-}
-
 /**
- * The same rows for the download, audited with the filters and the row count
+ * What each customer owes, by age, for the download, audited with the filters and the row count
  * (`finance.ageing.export`: `reports.export` and `finance.read`).
  */
 export async function exportAgeing(

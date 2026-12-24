@@ -1,4 +1,5 @@
 import type { JobCostGroupDto, JobCostSummaryDto } from '@shakti/contracts';
+import { toPaise } from '@shakti/domain';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -91,6 +92,13 @@ export async function JobTotals({
             cell: (group) => formatRupees(group.totalCost),
           },
           {
+            id: 'budget',
+            header: t('columns.budget'),
+            align: 'end',
+            numeric: true,
+            cell: (group) => <Budgets group={group} />,
+          },
+          {
             id: 'billed',
             header: t('columns.billed'),
             align: 'end',
@@ -116,6 +124,7 @@ export async function JobTotals({
           values: {
             jobs: formatCount(total.jobs),
             cost: formatRupees(total.totalCost),
+            budget: <Budgets group={total} />,
             billed: formatRupees(total.revenue),
             margin: (
               <Margin
@@ -131,5 +140,39 @@ export async function JobTotals({
         <p className="text-text-muted text-body-dense">{t('engineerNote')}</p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * The budgets of a group's jobs added up, with how the material of those jobs stands to them. A job
+ * without a full budget is counted in words, since its material is compared with nothing.
+ */
+async function Budgets({ group }: { group: JobCostGroupDto }) {
+  const t = await getTranslations('jobCosts.budget');
+  const { budget, variance, budgetIncompleteJobs: incomplete } = group;
+  const by = variance === null ? 0n : toPaise(variance);
+  const note = 'text-text-muted text-body-dense';
+  return (
+    <span className="flex flex-col items-end">
+      {budget === null ? (
+        <span className="text-text-muted">{t('none')}</span>
+      ) : (
+        formatRupees(budget)
+      )}
+      {budget === null ? null : (
+        <span className={by > 0n ? 'text-danger text-body-dense' : note}>
+          {by === 0n
+            ? t('on')
+            : t(by > 0n ? 'over' : 'under', {
+                by: formatRupees((variance ?? '').replace('-', '')),
+              })}
+        </span>
+      )}
+      {incomplete === 0 ? null : (
+        <span className={note}>
+          {t('incompleteJobs', { count: incomplete, shown: formatCount(incomplete) })}
+        </span>
+      )}
+    </span>
   );
 }
