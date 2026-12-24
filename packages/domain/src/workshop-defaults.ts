@@ -330,6 +330,14 @@ export interface WorkshopDefaults {
      * keeps equal to this), so a smaller figure here removes nothing sooner.
      */
     readonly packageLabelDays: number;
+    /**
+     * Days a photo or signature taken for a record is kept when no record names it; then the hourly
+     * files sweep removes it (`files.unused.retire`, `files.unused.record_deleted`). A phone can be
+     * weeks without a signal, and its record must still find its photo. The database holds the same
+     * days as a floor (`app.unused_files_retire()`, which a test on real Postgres keeps equal to
+     * this), so a smaller figure here removes nothing sooner.
+     */
+    readonly unusedFileDays: number;
   };
   /** AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md). */
   readonly briefing: {
@@ -999,6 +1007,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     chiefBriefingDays: 90,
     /** The lead's ruling, told to the owner on 23-12-2026: 30 days from the day they were printed. */
     packageLabelDays: 30,
+    /** The brief's figure (docs/runs/phase7/fu-phone-keeps.md point 6), for the lead to confirm. */
+    unusedFileDays: 60,
   },
   // AG3: no floor until the client names one (point 2, check 6).
   briefing: {

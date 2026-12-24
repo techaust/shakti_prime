@@ -43,7 +43,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 - `ready`: `files.file.mark_ready`.
 - `reject`: `files.file.reject`; the reason is shown to the uploader.
 - `abandon`: `files.upload.sweep`: an upload still pending a day after it began never completed.
-- `retire`: `files.document.retire`: a company’s earlier proof pages once a new one is recorded, since each prints the bank account in full, and a role’s earlier guide once a changed one is (`file_replaced`).
+- `retire`: `files.document.retire`: a company’s earlier proof pages once a new one is recorded, since each prints the bank account in full, and a role’s earlier guide once a changed one is (`file_replaced`). `files.unused.retire`: a photo or signature taken for a record that no record names 60 days after it came (`file_unused`), its bytes deleted by a later run.
 
 ## Diagram
 

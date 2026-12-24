@@ -212,6 +212,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'crm.lead.ingest',
       'crm.phone.dnd_record',
       'files.file.reject',
+      'files.printed_keys.record',
       'imports.file.record_deleted',
       'imports.job.mask_identity',
       'imports.job.purge',

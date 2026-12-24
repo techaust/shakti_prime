@@ -81,7 +81,7 @@ export interface RetiredSweepResult extends SweepCounts {
   packageLabels: SweepCounts;
 }
 
-const noCounts = (): SweepCounts => ({
+export const noCounts = (): SweepCounts => ({
   companies: 0,
   deleted: 0,
   failures: 0,
@@ -90,19 +90,23 @@ const noCounts = (): SweepCounts => ({
 });
 
 /** The one company a turn acts for, as the worker. */
-interface Turn {
+export interface Turn {
   entityId: number;
   principal: Principal;
   scope: { entityIds: number[]; requestId: string };
 }
 
 /** One kind of file the sweep deletes: how a company's due files are read and recorded deleted. */
-interface SweepSource {
+export interface SweepSource {
   /** The start of its log lines' names: `<name>_delete_failed`, `<name>_run`. */
-  name: 'files.retired' | 'files.package_labels';
+  name: 'files.retired' | 'files.package_labels' | 'files.unused';
   /** The most files one list answers: a full one means there may be more. */
   limit: number;
-  due: (turn: Turn, bucket: string) => Promise<RetiredFileDueDto[]>;
+  /** The files due, each with a second key where the checks kept a changed copy beside the upload. */
+  due: (
+    turn: Turn,
+    bucket: string,
+  ) => Promise<(RetiredFileDueDto & { originalKey?: string | null })[]>;
   record: (turn: Turn, fileIds: string[]) => Promise<{ deleted: number }>;
 }
 
@@ -149,7 +153,7 @@ function packageLabels(before: Date): SweepSource {
 }
 
 /** Every company's id, archived ones too, each asked for in a request of its own. */
-async function companyIds(requestId: string): Promise<number[]> {
+export async function companyIds(requestId: string): Promise<number[]> {
   const ids: number[] = [];
   for (let entityId = 1; ; entityId += 1) {
     const standing = await executeQuery(
@@ -171,7 +175,7 @@ async function companyIds(requestId: string): Promise<number[]> {
  * counted, and costs no other company its turn: its files are due again the next hour, and a key
  * already deleted is no error to the store.
  */
-async function sweepSource(
+export async function sweepSource(
   source: SweepSource,
   run: {
     store: FileStore;
@@ -208,6 +212,7 @@ async function sweepSource(
       if (spent() || refused >= RETIRED_REFUSALS_PER_COMPANY) break;
       try {
         await store.delete(file.key);
+        if (typeof file.originalKey === 'string') await store.delete(file.originalKey);
         gone.push(file.fileId);
       } catch (error) {
         refused += 1;

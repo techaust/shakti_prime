@@ -94,6 +94,7 @@ export const FILE_REJECT_REASONS = [
   'file_masking_unavailable',
   'file_upload_abandoned',
   'file_replaced',
+  'file_unused',
   'file_audio_too_long',
 ] as const satisfies readonly FileRejectReason[];
 

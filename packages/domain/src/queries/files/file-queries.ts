@@ -1,4 +1,9 @@
-import { RetiredFileDueDto, type FileDto, type FilePurpose } from '@shakti/contracts';
+import {
+  RetiredFileDueDto,
+  UnusedFileDueDto,
+  type FileDto,
+  type FilePurpose,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, count, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import { AWAITING_CHECKS } from '../../commands/files/recheck-files';
@@ -168,4 +173,56 @@ export async function packageLabelsDue(
       from app.package_labels_due(${bucket}::text, ${before.toISOString()}::timestamptz,
                                   ${limit}::integer)`);
   return rows.map((row) => RetiredFileDueDto.parse(row));
+}
+
+/**
+ * At most `limit` photos and signatures of the request's companies kept in `bucket` that no record
+ * named and the sweep refused before `before` (`file_unused`), whose bytes are not yet recorded
+ * deleted; none of a company under a legal hold. Through `app.unused_files_due()` (`files.process`,
+ * the worker's).
+ */
+export async function unusedFilesDue(
+  ctx: Pick<RequestContext, 'tx'>,
+  bucket: string,
+  before: Date,
+  limit: number,
+): Promise<UnusedFileDueDto[]> {
+  const rows = await ctx.tx.execute(sql`
+    select file_id as "fileId", entity_id as "entityId", bucket, key, original_key as "originalKey"
+      from app.unused_files_due(${bucket}::text, ${before.toISOString()}::timestamptz,
+                                ${limit}::integer)`);
+  return rows.map((row) => UnusedFileDueDto.parse(row));
+}
+
+/**
+ * Of the keys found under one company's folders of printed papers in the store, those no file row
+ * names, whatever its state (`app.printed_keys_unnamed()`): none under a legal hold, and never a key
+ * of another folder or shape.
+ */
+export async function printedKeysUnnamed(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+  bucket: string,
+  keys: readonly string[],
+): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  // The keys travel as one JSON array, so no key's characters can change the statement.
+  const rows = (await ctx.tx.execute(sql`
+    select k from app.printed_keys_unnamed(
+                    ${entityId}::smallint, ${bucket}::text,
+                    array(select pg_catalog.jsonb_array_elements_text(${JSON.stringify(keys)}::jsonb))) as k`)) as unknown as {
+    k: string;
+  }[];
+  return new Set(rows.map((row) => row.k));
+}
+
+/** The key a company's next look at its printed papers goes on after; null from the first folder. */
+export async function printedKeysResume(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+): Promise<string | null> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.printed_keys_resume(${entityId}::smallint) as key`,
+  )) as unknown as { key: string | null }[];
+  return row?.key ?? null;
 }
