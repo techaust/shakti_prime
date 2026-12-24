@@ -1049,7 +1049,9 @@ describe('hr.employee.reinstate: back on the staff list', () => {
       after_json: { active: true, leftOn: null, backFrom: day(-2), reason: 'marked by mistake' },
     });
     const events = await asOutboxPublisher(
-      (o) => o`select type from outbox_events where aggregate_id = ${p.employeeId} order by id`,
+      (o) =>
+        o<{ type: string }[]>`
+          select type from outbox_events where aggregate_id = ${p.employeeId} order by id`,
     );
     expect(events.map((x) => x.type)).toEqual(['hr.employee.left', 'hr.employee.reinstated']);
   });
