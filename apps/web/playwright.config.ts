@@ -2,6 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { JOURNEY_SERVER_ENV } from './e2e/setup/server-env';
+import { partTestMatch } from './e2e/support/parts';
 
 /**
  * End-to-end journeys (docs/09-testing.md §5). The database is seeded on the host first
@@ -26,6 +27,10 @@ const external = process.env.E2E_EXTERNAL_APP === '1';
  */
 const runAddress = `10.${String(Math.floor(Math.random() * 250))}.${String(Math.floor(Math.random() * 250))}.${String(1 + Math.floor(Math.random() * 250))}`;
 
+/** The spec files of the part of the journeys this run is (`E2E_PART`, set by CI's jobs), or all. */
+const specs = partTestMatch(resolve(import.meta.dirname, 'e2e'), process.env.E2E_PART);
+const partOnly = specs === undefined ? {} : { testMatch: specs };
+
 export default defineConfig({
   testDir: './e2e',
   // The support helpers' own unit tests (`e2e/support/*.test.ts`) run in vitest, not here.
@@ -44,8 +49,9 @@ export default defineConfig({
   updateSnapshots: process.env.CI === undefined ? 'missing' : 'none',
   workers: 2,
   timeout: 60_000,
-  // In CI a run that cannot finish in time stops with its report, before the job's own limit.
-  globalTimeout: process.env.CI === undefined ? 0 : 20 * 60_000,
+  // In CI a run that cannot finish in time stops with its report, before its step's limit (26
+  // minutes) and the job's (35, which counts the set-up before the step too) in ci.yml.
+  globalTimeout: process.env.CI === undefined ? 0 : 25 * 60_000,
   expect: {
     timeout: 15_000,
     // A fixed number of pixels, whatever the page's length, so a missing button or icon fails
@@ -78,6 +84,7 @@ export default defineConfig({
     {
       name: 'desktop-light',
       dependencies: ['setup'],
+      ...partOnly,
       use: {
         ...devices['Desktop Chrome'],
         colorScheme: 'light',
@@ -87,6 +94,7 @@ export default defineConfig({
     {
       name: 'desktop-dark',
       dependencies: ['setup'],
+      ...partOnly,
       use: {
         ...devices['Desktop Chrome'],
         colorScheme: 'dark',
@@ -96,6 +104,7 @@ export default defineConfig({
     {
       name: 'phone',
       dependencies: ['setup'],
+      ...partOnly,
       use: {
         ...devices['Pixel 7'],
         colorScheme: 'light',

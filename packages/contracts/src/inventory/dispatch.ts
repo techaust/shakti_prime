@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
+import type { DispatchGateRefusal } from './dcr';
 import { SerialNoSchema, StockQtySchema } from './stock';
 
 /**
@@ -310,7 +311,15 @@ export const ChallanPrintLineSchema = z
   })
   .strict();
 
-const PrintHub = z.object({ code: z.string(), name: z.string() }).strict();
+const PrintHub = z
+  .object({
+    code: z.string(),
+    name: z.string(),
+    /** Where the hub is, when its record says. */
+    address: z.string().nullable(),
+    pin: z.string().nullable(),
+  })
+  .strict();
 
 /** What the render worker prints on a delivery challan (`app.challan_for_print()`). */
 export const ChallanForPrintSchema = z
@@ -397,6 +406,11 @@ export const DispatchListDto = z
     items: z.array(DispatchRowDto),
     /** The cursor of the next page, when there is one. */
     next: z.object({ createdAt: z.iso.datetime(), id: IdSchema }).strict().nullable(),
+    /**
+     * How many dispatches the section holds in all, on the first page of a section that is work
+     * to do (to pick, ready, in transit); null for the day's deliveries and for a later page.
+     */
+    waiting: z.number().int().min(0).nullable(),
   })
   .strict();
 export type DispatchListDto = z.infer<typeof DispatchListDto>;
@@ -408,6 +422,38 @@ export const ReadDispatchInput = z
   .object({ entityId: EntityIdSchema, dispatchId: IdSchema })
   .strict();
 export type ReadDispatchInput = z.input<typeof ReadDispatchInput>;
+
+/**
+ * What may keep a ready dispatch from leaving, in the order the gate asks: its e-way bill (none,
+ * without the vehicle, not valid yet, lapsed), a payment due before dispatch, the customer's loan,
+ * the made-in-India panels. Each is the reason the gate itself refuses with.
+ */
+export const DISPATCH_HOLDS = [
+  'eway_bill_required',
+  'vehicle_required',
+  'eway_bill_not_yet_valid',
+  'eway_bill_expired',
+  'payment_milestone_open',
+  'loan_gate_pending',
+  'loan_rejected',
+  'dcr_serials_unvalidated',
+] as const satisfies readonly (DispatchRefusal | DispatchGateRefusal)[];
+export const DispatchHoldSchema = z.enum(DISPATCH_HOLDS);
+export type DispatchHold = z.infer<typeof DispatchHoldSchema>;
+
+export const ReadDispatchHoldsInput = z
+  .object({ entityId: EntityIdSchema, dispatchId: IdSchema })
+  .strict();
+export type ReadDispatchHoldsInput = z.input<typeof ReadDispatchHoldsInput>;
+
+/**
+ * What keeps a ready dispatch from leaving now, as far as the reader may know it; empty for one in
+ * any other state. Reasons only: never an amount, a lender or a reference.
+ */
+export const DispatchHoldsDto = z
+  .object({ dispatchId: IdSchema, holds: z.array(DispatchHoldSchema) })
+  .strict();
+export type DispatchHoldsDto = z.infer<typeof DispatchHoldsDto>;
 
 /** A line of a dispatch, as the sheet and the picking screen show it. */
 export const DispatchLineDto = z
@@ -423,7 +469,10 @@ export const DispatchLineDto = z
     kitName: z.string().nullable(),
     qty: StockQtySchema,
     qtyPicked: StockQtySchema,
-    /** The line's value with GST, for a delivery from `ready` on; never a transfer's. */
+    /**
+     * The line's value with GST, for a delivery from `ready` on, to whoever reads an order's
+     * amounts; never a transfer's.
+     */
     value: z.string().nullable(),
     serials: z.array(z.string()),
   })
@@ -462,6 +511,8 @@ export const DispatchSheetDto = DispatchRowDto.extend({
   packages: z.array(
     z
       .object({
+        /** What its label is printed by (`inventory.label.print`). */
+        id: IdSchema,
         packageNo: z.number().int().min(1),
         weightKg: z.string().nullable(),
         lines: z.array(z.object({ lineId: IdSchema, qty: StockQtySchema }).strict()),

@@ -403,6 +403,78 @@ describe('hr.attendance.check_in', () => {
     expect(event).toMatchObject({ distanceM: null, withinGeofence: false, needsReview: true });
   });
 
+  it('records a check-in sent with no place for review, at an office and on a visit, never refusing it', async () => {
+    await run(hr, setAttendanceSite, {
+      entityId: E,
+      name: `f4 office ${testTag(6)}`,
+      kind: 'office',
+      ...OFFICE,
+      radiusM: 200,
+    });
+    const stored = async (id: string) => {
+      const [row] = await asMigrator(
+        (m) =>
+          m<
+            { lat: string | null; lng: string | null; accuracy_m: number | null }[]
+          >`select lat, lng, accuracy_m from attendance_events where id = ${id}`,
+      );
+      return row;
+    };
+    const none = { lat: null, lng: null, accuracy_m: null };
+    const forReview = {
+      attendanceSiteId: null,
+      accuracyM: null,
+      distanceM: null,
+      withinGeofence: false,
+      needsReview: true,
+    };
+
+    const office = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      checkInput(await upload('attendance_selfie', engineer.id), { geo: undefined }),
+    );
+    expect(office).toMatchObject({ ...forReview, projectId: null });
+    expect(await stored(office.id)).toEqual(none);
+
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    const onVisit = (selfie: string) =>
+      checkInput(selfie, {
+        type: 'site_in',
+        projectId: project,
+        siteId: site,
+        geo: undefined,
+      });
+    const visit = await run<AttendanceEventDto>(
+      engineer,
+      checkIn,
+      onVisit(await upload('attendance_selfie', engineer.id)),
+    );
+    expect(visit).toMatchObject({ ...forReview, projectId: project });
+    expect(await stored(visit.id)).toEqual(none);
+
+    // No place is no way past the other checks: the visit is still the person's own, the company
+    // still theirs.
+    expect(
+      await failure(stranger, checkIn, onVisit(await upload('attendance_selfie', stranger.id))),
+    ).toMatchObject({ code: 'not_found', reason: 'attendance_visit_missing' });
+    expect(
+      await failure(
+        engineer,
+        checkIn,
+        checkInput(await upload('attendance_selfie', engineer.id), {
+          entityId: OTHER,
+          geo: undefined,
+        }),
+      ),
+    ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
+
+    const rows = await auditOf(visit.id);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.after).toMatchObject({ needsReview: true, withinGeofence: false });
+    expect(JSON.stringify(rows)).not.toMatch(/"(lat|lng|geo|accuracyM)"/);
+  });
+
   it('audits the check-in with no position', async () => {
     const event = await run<AttendanceEventDto>(
       engineer,

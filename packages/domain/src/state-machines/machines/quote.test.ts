@@ -91,3 +91,10 @@ describe('accepting against the validity', () => {
     ).toThrow(expect.objectContaining({ details: { reason: 'quote_expired' } }));
   });
 });
+
+describe('becoming sent', () => {
+  it('happens in one way, the send of a draft, so `sales.quote.send` alone records the time', () => {
+    const ways = quoteMachine.transitions.filter((t) => t.to === 'sent');
+    expect(ways.map((t) => [t.from, t.event])).toEqual([[['draft'], 'send']]);
+  });
+});

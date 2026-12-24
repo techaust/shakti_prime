@@ -23,6 +23,7 @@ export interface WhatsAppMediaFixture {
 const EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
   'application/pdf': 'pdf',
+  'audio/ogg': 'ogg',
 };
 
 /** A media message of the customer that arrived at `at`, its file attached, stored in `bucket`. */
@@ -32,7 +33,7 @@ export async function whatsappMediaMessage(
   options: {
     at: Date;
     bucket?: string;
-    contentType?: 'image/jpeg' | 'application/pdf';
+    contentType?: 'image/jpeg' | 'application/pdf' | 'audio/ogg';
     status?: 'ready' | 'rejected' | 'scanning';
     caption?: string;
     /** Recorded as the checks leave a file they replaced with a masked copy beside the upload. */

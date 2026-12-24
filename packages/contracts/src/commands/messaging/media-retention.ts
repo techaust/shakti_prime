@@ -89,8 +89,11 @@ export const RecordWhatsAppMediaOrphansDto = z
   .strict();
 export type RecordWhatsAppMediaOrphansDto = z.infer<typeof RecordWhatsAppMediaOrphansDto>;
 
-/** The checks' verdict on a removed file: passed, refused, or never finished. */
-export const MEDIA_SUMMARY_VERDICTS = ['passed', 'refused', 'unchecked'] as const;
+/**
+ * The checks' verdict on a removed file: passed, refused, or never finished; or `not_kept`, a file
+ * that was never fetched (a video, while the BOS keeps none).
+ */
+export const MEDIA_SUMMARY_VERDICTS = ['passed', 'refused', 'unchecked', 'not_kept'] as const;
 export type MediaSummaryVerdict = (typeof MEDIA_SUMMARY_VERDICTS)[number];
 
 /**

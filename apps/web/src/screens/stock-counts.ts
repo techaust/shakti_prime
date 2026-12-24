@@ -75,6 +75,11 @@ export function countStateTone(state: StockCountState): StatusTone {
   }
 }
 
+/** How many of a count's lines change stock when it is posted: those that differ. */
+export function linesChangingStock(lines: readonly { variance: string | null }[]): number {
+  return lines.filter((l) => l.variance !== null && Number(l.variance) !== 0).length;
+}
+
 /** A counted quantity as the record command takes it: zero or more, up to three decimals. */
 export function countedQtyFromTyped(typed: string): string | undefined {
   const text = typed.trim().replaceAll(',', '');

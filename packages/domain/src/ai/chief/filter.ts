@@ -246,14 +246,61 @@ const PASSIVE: ReadonlySet<string> = new Set(['be', 'been', 'get', 'got']);
 const CLAUSE_BREAK = /[.!?;:()[\]\n–—…/]+|\s-\s/u;
 
 /**
- * The words of a text as the instruction check reads them, with each comma as a word of its own:
- * lower case, accents and other marks dropped (`cáll` reads as `call`), a hyphen splitting a word,
- * `e-mail` read as `email` and the check's own `first-contact` as one word.
+ * Letters that look like a plain Latin one, each with the letter it is read as, as pairs of
+ * strings of equal length: Cyrillic, Greek, and the Latin alphabet's own small capitals, phonetic
+ * letters and letters with a stroke or a hook, which are Latin script and so pass the other-script
+ * check, as do the letters drawn white on black and the flag letters. Capitals are
+ * listed apart, because a capital and its small letter can look like different letters (the Greek
+ * capital eta like H, the small one like n). Letters with a compatibility form (full-width,
+ * mathematical) need no entry: NFKD reads them already.
  */
-const plainWordsOf = (text: string): string[] =>
+const LOOK_ALIKES: readonly (readonly [string, string])[] = [
+  // Cyrillic.
+  ['авеһіјкӏмнорԛгѕтцѵԝхуԁсьпү', 'abehijklmhopqrstuvwxydcbny'],
+  ['АВСԀЕНІЈКӀМОРԚЅТѴԜХУҮ', 'abcdehijklmopqstvwxyy'],
+  // Greek. NFKD has already turned the lunate sigma into a final sigma.
+  ['αβςεηικμνοσρτυωχγϳ', 'abcenikuvooptuwxyj'],
+  ['ΑΒΕΖΗΙͿΚΜΝΟΡΤΧΥ', 'abezhijkmnoptxy'],
+  // Latin.
+  ['ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘꞯʀꜱᴛᴜᴠᴡʏᴢ', 'abcdefghijklmnopqrstuvwyz'],
+  ['ɑɡıȷ', 'agij'],
+  // Latin letters with a stroke or a hook, and open ones, which NFKD does not take apart.
+  ['ƀɓƈȼđɖɗɛɇɠǥħɦɨƙłɫɱɲŋøɔƥɍɽʂŧƭʈʉʋⱳɏƴƶȥ', 'bbccdddeegghhikllmnnooprrstttuvwyyzz'],
+  ['ɃƁƇȻĐƉƊƐɆƓǤĦꞪƗƘŁⱢⱮƝŊØƆƤɌⱤⱾŦƬƮɄƲⱲɎƳƵȤ', 'bbccdddeegghhikllmnnooprrstttuvwyyzz'],
+  // The alphabet white on a black circle, white on a black square, and as flag letters.
+  ...[0x1f150, 0x1f170, 0x1f1e6].map((first): [string, string] => [
+    String.fromCodePoint(...Array.from({ length: 26 }, (_, i) => first + i)),
+    'abcdefghijklmnopqrstuvwxyz',
+  ]),
+];
+
+/** Each look-alike letter with the Latin letter it is read as. */
+const LATIN_OF: ReadonlyMap<string, string> = new Map(
+  LOOK_ALIKES.flatMap(([letters, latin]) =>
+    Array.from(letters).map((letter, i): [string, string] => [letter, latin.charAt(i)]),
+  ),
+);
+
+/** Marks, and characters that take no space on the page and could split a word unseen. */
+const UNSEEN = /[\p{M}\p{Cf}\p{Default_Ignorable_Code_Point}]/gu;
+
+/**
+ * A text as a reader sees it: accents, other marks and zero-width characters dropped (`cáll` reads
+ * as `call`) and each look-alike letter read as the Latin one (`LOOK_ALIKES`).
+ */
+const asSeen = (text: string): string =>
   text
     .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
+    .replace(UNSEEN, '')
+    .replace(/[^\p{ASCII}]/gu, (letter) => LATIN_OF.get(letter) ?? letter);
+
+/**
+ * The words of a text as the instruction check reads them, with each comma as a word of its own:
+ * as a reader sees them (`asSeen()`), in lower case, a hyphen splitting a word, `e-mail` read as
+ * `email` and the check's own `first-contact` as one word.
+ */
+export const plainWordsOf = (text: string): string[] =>
+  asSeen(text)
     .toLowerCase()
     .replace(/(?<![\p{L}\p{N}])e-mail(?![\p{L}\p{N}])/gu, 'email')
     .replace(/(?<![\p{L}\p{N}])first-contact(?![\p{L}\p{N}])/gu, 'firstcontact')
@@ -355,18 +402,15 @@ const SPLIT_FIGURE = /\d(?:[\s.,'’_]+\d)+/u;
 /**
  * Whether a text names a cost, margin, rate or price (`cost_in_answer`), or money in any form: a
  * currency, a share, a word of money owed or worth, a figure with a magnitude, or a figure held,
- * due or owed (`amount_in_answer`). Needs no facts, so `agents.briefing.record` asks it again.
+ * due or owed (`amount_in_answer`). It is asked of the text as written and as a reader sees it
+ * (`asSeen()`), so a look-alike letter hides no word of money, and what is caught in one reading is
+ * never lost in the other. Needs no facts, so `agents.briefing.record` asks it again.
  */
 export function moneyProblem(text: string): 'cost_in_answer' | 'amount_in_answer' | undefined {
-  if (COST_WORDS.test(text)) return 'cost_in_answer';
-  if (
-    MONEY_WORDS.test(text) ||
-    MAGNITUDE.test(text) ||
-    OWED_FIGURE.test(text) ||
-    PAID_WORDS.test(text)
-  ) {
-    return 'amount_in_answer';
-  }
+  const readings = [text, asSeen(text)];
+  if (readings.some((r) => COST_WORDS.test(r))) return 'cost_in_answer';
+  const amounts = [MONEY_WORDS, MAGNITUDE, OWED_FIGURE, PAID_WORDS];
+  if (readings.some((r) => amounts.some((words) => words.test(r)))) return 'amount_in_answer';
   return undefined;
 }
 

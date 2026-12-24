@@ -5,6 +5,7 @@ export * from './roles';
 export * from './principal';
 export * from './system-principal';
 export * from './agent-principals';
+export * from './paper-gaps';
 export * from './agents';
 // G6: the live-model eval runs' cap, pass rule and summary lines.
 export * from './agent-evals';
@@ -77,11 +78,14 @@ export * from './dto/role';
 export * from './dto/reads';
 export * from './dto/list-sort';
 export * from './dto/search';
+export * from './dto/record-place';
 export * from './dto/sizing';
 export * from './dto/quote';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
 export * from './dto/sales-order';
+// An order without its prices, for whoever dispatches it.
+export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
@@ -96,6 +100,7 @@ export * from './commands/messaging/whatsapp';
 export * from './commands/messaging/concierge';
 // W2 media retention.
 export * from './commands/messaging/media-retention';
+export * from './commands/messaging/voice-notes';
 export * from './commands/calls/provider-calls';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';
@@ -148,6 +153,8 @@ export * from './api/me';
 export * from './api/realtime';
 export * from './api/voice';
 export * from './commands/voice/sessions';
+export * from './commands/voice/stop';
+export * from './voice-spend';
 // VC1 Voice Command mode
 export * from './commands/voice/commands';
 export * from './api/sync';

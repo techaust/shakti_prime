@@ -32,6 +32,7 @@ import {
 } from '../../src/queries/inventory/counts';
 import { transition } from '../../src/state-machines/define-machine';
 import { serialMachine } from '../../src/state-machines/machines/serial';
+import { countSeen } from '../fixtures/seen';
 import { onHand, serialOf } from '../stock/stock-fixture';
 
 /**
@@ -196,7 +197,7 @@ describe('inventory.count.*: who may', () => {
     // Asking again, posting and cancelling need inventory.stock.adjust.
     for (const [command, input] of [
       [recountStockCount, { countId: count.id, binId: f.binA, itemId: f.cable }],
-      [postStockCount, { countId: count.id, note: 'Year-end count' }],
+      [postStockCount, { ...(await countSeen(manager, count.id)), note: 'Year-end count' }],
       [cancelStockCount, { countId: count.id, cancelReason: 'Started by mistake' }],
     ] as const) {
       await expect(run(counter, command, input), command.name).rejects.toMatchObject({
@@ -461,9 +462,15 @@ describe('blind counting (owner, question B)', () => {
     expect((await reads(storeManager)).onHand).toBe('5.000');
     // Posting, starting and cancelling stay with inventory.stock.adjust.
     await expect(
-      run(storeManager, postStockCount, { countId: count.id, note: 'Month-end count' }),
+      run(storeManager, postStockCount, {
+        ...(await countSeen(manager, count.id)),
+        note: 'Month-end count',
+      }),
     ).rejects.toMatchObject({ code: 'forbidden' });
-    await run(manager, postStockCount, { countId: count.id, note: 'Month-end count' });
+    await run(manager, postStockCount, {
+      ...(await countSeen(manager, count.id)),
+      note: 'Month-end count',
+    });
     const after = await reads(storeManager);
     expect(after.onHand).toBe('43.000');
     expect(after.hidden.card).toBe(false);
@@ -527,7 +534,7 @@ describe('a posted count', () => {
     expect(seen.netValue).toBeNull();
 
     const posted = await run<{ count: CountOut; movementIds: string[] }>(manager, postStockCount, {
-      countId: count.id,
+      ...(await countSeen(manager, count.id)),
       note: 'Year-end count',
     });
     expect(posted.count.state).toBe('posted');
@@ -579,6 +586,7 @@ describe('a posted count', () => {
       qty: '45',
     });
     await run(counter, submitStockCount, { countId: count.id });
+    const seenBefore = await countSeen(manager, count.id);
     // The post and twelve movements in and out of A1 at once, in no set order.
     const busy = Array.from({ length: 12 }, (_, i) =>
       i % 3 === 0
@@ -600,7 +608,7 @@ describe('a posted count', () => {
           : gain(f.binA, f.cable, { qty: '0.5' }),
     );
     const results = await Promise.allSettled([
-      run(manager, postStockCount, { countId: count.id, note: 'Count over a busy bin' }),
+      run(manager, postStockCount, { ...seenBefore, note: 'Count over a busy bin' }),
       ...busy,
     ]);
     expect(results.filter((r) => r.status === 'rejected')).toEqual([]);
@@ -670,7 +678,7 @@ describe('a posted count', () => {
     expect(bySerial(s4, f.binB)?.variance).toBe('1.000');
     const s2Line = bySerial(s2, f.binA);
     await run(manager, postStockCount, {
-      countId: count.id,
+      ...(await countSeen(manager, count.id)),
       note: 'Quarterly count',
       serialNotes: [{ lineId: s2Line?.lineId, note: 'Not on the shelf; asked the site team' }],
     });
@@ -686,6 +694,11 @@ describe('a posted count', () => {
          where m.ref_id = ${count.id} and s.serial_no = ${s2 ?? ''}`,
     );
     expect(note?.note).toBe('Not on the shelf; asked the site team');
+    // The posted count's review says the same: each serial's difference as it was before the post.
+    const after = await review(manager, count.id);
+    const differences = (r: typeof seen) =>
+      r.lines.map((l) => [l.serialNo, l.binCode, l.expectedAtCount, l.counted, l.variance]);
+    expect(differences(after)).toEqual(differences(seen));
   });
 
   it('refuses a faulty serial missing, on the review and at the post, before any movement', async () => {
@@ -731,7 +744,10 @@ describe('a posted count', () => {
     });
     expect(seen.lines.find((l) => l.serialNo === s1)?.postRefusal).toBeNull();
     await expect(
-      run(manager, postStockCount, { countId: count.id, note: 'Quarterly count' }),
+      run(manager, postStockCount, {
+        ...(await countSeen(manager, count.id)),
+        note: 'Quarterly count',
+      }),
     ).rejects.toMatchObject({
       code: 'conflict',
       details: { reason: 'stock_count_serial_faulty', serialNo: s2 },
@@ -786,7 +802,10 @@ describe('a posted count', () => {
       });
       await run(counter, submitStockCount, { countId: count.id });
       await expect(
-        run(manager, postStockCount, { countId: count.id, note: 'Month-end count' }),
+        run(manager, postStockCount, {
+          ...(await countSeen(manager, count.id)),
+          note: 'Month-end count',
+        }),
       ).rejects.toMatchObject({
         code: 'conflict',
         details: { reason: 'stock_count_reserved', itemId: f.cable, binId: f.binA },
@@ -823,7 +842,7 @@ describe('a posted count', () => {
       details: { reason: 'stock_count_uncounted' },
     });
     await expect(
-      run(manager, postStockCount, { countId: count.id, note: 'Too early' }),
+      run(manager, postStockCount, { ...(await countSeen(manager, count.id)), note: 'Too early' }),
     ).rejects.toMatchObject({ code: 'conflict' });
     await run(counter, recordStockCount, {
       countId: count.id,
@@ -832,6 +851,9 @@ describe('a posted count', () => {
       qty: '6',
     });
     await run(counter, submitStockCount, { countId: count.id });
+    // The person is told one line changes stock, and leaves the question open.
+    const told = await countSeen(manager, count.id);
+    expect(told.seenChanges).toBe(1);
     // 15 against 12 looks wrong: ask for A1 again. The count goes back to counting.
     const asked = await run(manager, recountStockCount, {
       countId: count.id,
@@ -861,8 +883,13 @@ describe('a posted count', () => {
       counted: '12.000',
       variance: '0.000',
     });
+    // Now none does, so the question that said one posts nothing.
+    await expect(
+      run(manager, postStockCount, { ...told, note: 'Cycle count' }),
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'concurrent_change' } });
+    expect((await review(manager, count.id)).count.state).toBe('review');
     const posted = await run<{ movementIds: string[] }>(manager, postStockCount, {
-      countId: count.id,
+      ...(await countSeen(manager, count.id)),
       note: 'Cycle count',
     });
     expect(posted.movementIds).toEqual([]);
@@ -911,7 +938,10 @@ describe('a posted count', () => {
     expect(without.lines.every((l) => l.value === null)).toBe(true);
 
     // Posted, the value is what the movement posted at, whatever the average does later.
-    await run(manager, postStockCount, { countId: count.id, note: 'Quarterly count' });
+    await run(manager, postStockCount, {
+      ...(await countSeen(manager, count.id)),
+      note: 'Quarterly count',
+    });
     await asMigrator(
       (m) => m`update item_costs set moving_avg_cost = 99.0000
                 where entity_id = 1 and item_id = ${f.cable}`,

@@ -16,14 +16,21 @@ import type { Position, TakenPhoto } from './capture';
  */
 export interface CameraProps {
   facing: 'front' | 'back';
-  onTaken: (photo: TakenPhoto) => void;
+  /** Ends once the photo is kept: the camera waits for it, and says when it could not be. */
+  onTaken: (photo: TakenPhoto) => Promise<void>;
   onCancel: () => void;
+}
+
+/** A position as the phone read it, and when that reading was made, in milliseconds. */
+export interface Fix {
+  position: Position;
+  at: number;
 }
 
 export interface Capture {
   Camera: ComponentType<CameraProps>;
-  /** The phone's position now, or undefined when the person has not allowed it or it failed. */
-  position: () => Promise<Position | undefined>;
+  /** The phone's position, or undefined when the person has not allowed it or it failed. */
+  position: () => Promise<Fix | undefined>;
   now: () => Date;
 }
 
@@ -43,7 +50,8 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
   }
   return (
     <View className="gap-3">
-      <View className="h-80 overflow-hidden rounded-lg">
+      {/* As high as it is wide, on any phone: the picture fills its box, which needs a height. */}
+      <View className="aspect-square overflow-hidden rounded-lg">
         <CameraView ref={camera} facing={facing} style={{ flex: 1 }} />
       </View>
       {failed ? <Notice>{t('capture.photoFailed')}</Notice> : null}
@@ -58,7 +66,7 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
               const picture = await camera.current?.takePictureAsync({ quality: 0.6 });
               if (picture === undefined) throw new Error('no picture');
               // F5: made smaller before it is kept; the size and SHA-256 are the smaller file's.
-              onTaken(await compressPhoto(picture.uri, picture.width, picture.height));
+              await onTaken(await compressPhoto(picture.uri, picture.width, picture.height));
             } catch {
               setFailed(true);
             } finally {
@@ -67,20 +75,41 @@ function DeviceCamera({ facing, onTaken, onCancel }: CameraProps) {
           })();
         }}
       />
-      <Button variant="secondary" label={t('capture.cancel')} onPress={onCancel} />
+      {/* Off while a photo is being kept: it is there to be removed once it is. */}
+      <Button
+        variant="secondary"
+        label={t('capture.cancel')}
+        pending={pending}
+        onPress={onCancel}
+      />
     </View>
   );
 }
 
-async function devicePosition(): Promise<Position | undefined> {
+/** The longest the phone looks for its place; indoors it may never find one. */
+const POSITION_WAIT_MS = 15_000;
+
+async function devicePosition(): Promise<Fix | undefined> {
   try {
     const permission = await Location.requestForegroundPermissionsAsync();
     if (!permission.granted) return undefined;
-    const fix = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const fix = await Promise.race([
+      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(resolve, POSITION_WAIT_MS);
+      }),
+    ]).finally(() => {
+      clearTimeout(timer);
+    });
+    if (fix === undefined) return undefined;
     return {
-      lat: fix.coords.latitude,
-      lng: fix.coords.longitude,
-      accuracyM: Math.round(fix.coords.accuracy ?? 10_000),
+      position: {
+        lat: fix.coords.latitude,
+        lng: fix.coords.longitude,
+        accuracyM: Math.round(fix.coords.accuracy ?? 10_000),
+      },
+      at: fix.timestamp,
     };
   } catch {
     return undefined;

@@ -9,6 +9,7 @@ import { and, asc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ActivityValue } from '../../activities/activity';
 import type { CommandContext } from '../../command/context';
+import { leadSoldSql } from '../../queries/crm/lead-sold';
 import { transition, type TransitionResult } from '../../state-machines/define-machine';
 import {
   opportunityMachine,
@@ -27,7 +28,7 @@ import {
 export type OpportunityRow = typeof schema.opportunities.$inferSelect;
 
 /** The request must be narrowed to the lead's company, as `crm.lead.create` is. */
-export function requireEntity(ctx: CommandContext, entityId: number): void {
+export function requireEntity(ctx: Pick<CommandContext, 'entityIds'>, entityId: number): void {
   if (!ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
   }
@@ -98,12 +99,7 @@ export async function opportunityRecord(
   // Read with the lead, as the caller reads it: an accepted quote, or an order confirmed and not
   // cancelled (the states past confirmed come with dispatch and the Tally link).
   const [sale] = (await ctx.tx.execute(
-    sql`select exists (select 1 from quotes q
-                        where q.opportunity_id = ${row.id} and q.state = 'accepted')
-            or exists (select 1 from sales_orders so
-                        where so.opportunity_id = ${row.id}
-                          and so.state in ('confirmed', 'partially_dispatched', 'dispatched',
-                                           'invoiced', 'closed')) as sold`,
+    sql`select ${leadSoldSql(sql`${row.id}::uuid`)} as sold`,
   )) as unknown as { sold: boolean }[];
   return {
     state: OpportunityStateSchema.parse(row.state),

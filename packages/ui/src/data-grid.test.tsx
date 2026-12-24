@@ -200,7 +200,12 @@ describe('DataGrid options', () => {
 
   it('leaves out hidden columns in the table and the phone cards, and offers the chooser', () => {
     const html = render({
-      columnChooser: { label: 'Columns', hidden: ['village'], onHiddenChange: () => undefined },
+      columnChooser: {
+        label: 'Columns',
+        hidden: ['village'],
+        onHiddenChange: () => undefined,
+        failed: 'This did not open. Check your connection, then try again or refresh the page.',
+      },
     });
     expect(html).not.toContain('Pump 10');
     expect(html).not.toContain('>Village<');

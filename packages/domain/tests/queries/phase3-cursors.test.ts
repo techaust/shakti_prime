@@ -11,7 +11,7 @@ import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 // same `now()`, to the microsecond) on either side of a page's edge are neither lost nor repeated.
 // H1's stock card and U2's order and receipt lists were mended before (cursor-time.ts); these are
 // H3's counts, D2's dispatches and R2's returns and leftover stock. The rows are stamped with a time
-// whose microseconds a millisecond cursor drops, newer (or, for the leftover stock, oldest first,
+// whose microseconds a millisecond cursor drops, newer (or, for the lists that read oldest first,
 // older) than any other row of the company, and removed afterwards.
 
 afterAll(closeDb);
@@ -19,7 +19,8 @@ afterAll(closeDb);
 const ENTITY = 3;
 // Newer than any row of the company: the first page holds these two rows alone.
 const NEWEST = '2098-06-01T10:00:00.123456Z';
-// Older than any leftover lot: the leftover list reads oldest first.
+// Older than any other: the dispatches to pick, the open returns and the leftover stock read oldest
+// first.
 const OLDEST = '2001-06-01T10:00:00.654321Z';
 
 let exec: Principal;
@@ -47,7 +48,7 @@ beforeAll(async () => {
         await tx`insert into dispatches (id, entity_id, dispatch_no, kind, from_warehouse_id,
                                          to_warehouse_id, state, created_by, created_at)
                  values (${id}, ${ENTITY}, ${900_000_000 + Math.floor(Math.random() * 99_999_999)},
-                         'transfer', ${f.hub}, ${f.otherHub}, 'draft', ${exec.id}, ${NEWEST})`;
+                         'transfer', ${f.hub}, ${f.otherHub}, 'draft', ${exec.id}, ${OLDEST})`;
       }
       for (const id of returns) {
         await tx`insert into stock_returns (id, entity_id, return_no, kind, dispatch_id,
@@ -55,7 +56,7 @@ beforeAll(async () => {
                  values (${id}, ${ENTITY}, ${900_000_000 + Math.floor(Math.random() * 99_999_999)},
                          'customer', ${dispatches[0] ?? newId()}, ${f.hub}, 'draft', 'G3 cursor',
                          ${exec.id},
-                         ${NEWEST})`;
+                         ${OLDEST})`;
       }
       for (const id of lots) {
         await tx`insert into surplus_pool (id, entity_id, item_id, warehouse_id, bin_id, qty,
@@ -97,12 +98,12 @@ describe('Phase 3 keyset lists keep their cursor’s time to the microsecond (G3
     expect(second.items.map((c) => c.id)).toEqual(inOrder(counts, true).slice(1, 2));
   });
 
-  it('D2’s dispatch list', async () => {
+  it('D2’s dispatch list, to pick, oldest first', async () => {
     const first = await as((ctx) =>
       listDispatches(ctx, { entityId: ENTITY, view: 'to_pick', limit: 1 }),
     );
-    expect(first.items.map((d) => d.id)).toEqual(inOrder(dispatches, true).slice(0, 1));
-    expect(first.next?.createdAt).toBe(NEWEST);
+    expect(first.items.map((d) => d.id)).toEqual(inOrder(dispatches, false).slice(0, 1));
+    expect(first.next?.createdAt).toBe(OLDEST);
     const second = await as((ctx) =>
       listDispatches(ctx, {
         entityId: ENTITY,
@@ -111,13 +112,13 @@ describe('Phase 3 keyset lists keep their cursor’s time to the microsecond (G3
         ...(first.next === null ? {} : { after: first.next }),
       }),
     );
-    expect(second.items.map((d) => d.id)).toEqual(inOrder(dispatches, true).slice(1, 2));
+    expect(second.items.map((d) => d.id)).toEqual(inOrder(dispatches, false).slice(1, 2));
   });
 
-  it('R2’s returns list', async () => {
+  it('R2’s open returns, oldest first', async () => {
     const first = await as((ctx) => listReturns(ctx, { entityId: ENTITY, view: 'open', limit: 1 }));
-    expect(first.items.map((r) => r.id)).toEqual(inOrder(returns, true).slice(0, 1));
-    expect(first.next?.createdAt).toBe(NEWEST);
+    expect(first.items.map((r) => r.id)).toEqual(inOrder(returns, false).slice(0, 1));
+    expect(first.next?.createdAt).toBe(OLDEST);
     const second = await as((ctx) =>
       listReturns(ctx, {
         entityId: ENTITY,
@@ -126,7 +127,7 @@ describe('Phase 3 keyset lists keep their cursor’s time to the microsecond (G3
         ...(first.next === null ? {} : { after: first.next }),
       }),
     );
-    expect(second.items.map((r) => r.id)).toEqual(inOrder(returns, true).slice(1, 2));
+    expect(second.items.map((r) => r.id)).toEqual(inOrder(returns, false).slice(1, 2));
   });
 
   it('R2’s leftover stock list, oldest first', async () => {

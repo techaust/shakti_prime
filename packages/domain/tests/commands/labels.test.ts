@@ -153,7 +153,7 @@ describe('inventory.label.print', () => {
     ).rejects.toMatchObject({ code: 'validation_failed' });
     await expect(
       run(manager, printLabels, { entityId: 1, labelKind: 'package', ids: [f.binA] }),
-    ).rejects.toMatchObject({ code: 'validation_failed' });
+    ).rejects.toMatchObject({ details: { reason: 'label_target_missing' } });
   });
 
   it('asks the render worker for a hub’s bin labels at the stock size, audited by count', async () => {
@@ -367,7 +367,7 @@ describe('loadLabelsForPrint (app.labels_for_print)', () => {
     });
   });
 
-  it('is refused to a person, the Executive included, and waits for dispatch for packages', async () => {
+  it('is refused to a person, the Executive included', async () => {
     for (const who of [manager, exec]) {
       await expect(
         executeQuery(who, { entityIds: [1] }, (ctx) => loadLabelsForPrint(ctx, 'bin', [f.binA]), {
@@ -375,13 +375,5 @@ describe('loadLabelsForPrint (app.labels_for_print)', () => {
         }),
       ).rejects.toMatchObject({ cause: { code: '42501', message: 'files.process is required' } });
     }
-    await expect(
-      executeQuery(
-        worker,
-        { entityIds: [1] },
-        (ctx) => loadLabelsForPrint(ctx, 'package', [newId()]),
-        { name: 'labels.test' },
-      ),
-    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });

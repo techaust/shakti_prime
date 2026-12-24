@@ -1,6 +1,13 @@
-import { DomainError, ScheduleSlotDto, type ScheduleConflictDto } from '@shakti/contracts';
+import {
+  DomainError,
+  ScheduleSlotDto,
+  SUBSIDY_STAGES,
+  type ScheduleConflictDto,
+  SubsidyVisitStageSchema,
+  type SubsidyVisitStage,
+} from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { isPerson } from '../../command/run-command';
 import {
@@ -28,6 +35,7 @@ export type SlotRow = typeof schema.scheduleSlots.$inferSelect;
 /** Every key a visit command's audit row records besides ids (`apps/web/src/screens/audit.ts`). */
 export const SLOT_AUDIT_FIELDS = [
   'slotState',
+  'subsidyStage',
   'startsAt',
   'endsAt',
   'travelMin',
@@ -73,6 +81,63 @@ export async function lockSlot(
   return row;
 }
 
+/**
+ * Holds the project against its end (and its hold) until the visit is saved
+ * (`app.hold_visit_project()`), so the state `requireOpenStep()` reads next stands. Taken before the
+ * visit's own row and its people, as the end of a project takes them (`cancelVisitsToCome()`), so
+ * neither ever waits for the other in a circle.
+ */
+export async function holdVisitProject(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+): Promise<void> {
+  await tx.execute(sql`select app.hold_visit_project(${entityId}::smallint, ${projectId}::uuid)`);
+}
+
+/** The visit's project held (`holdVisitProject()`), then the visit locked (`lockSlot()`). */
+export async function lockSlotOfHeldProject(
+  ctx: CommandContext,
+  entityId: number,
+  slotId: string,
+): Promise<SlotRow> {
+  requireEntity(ctx, entityId);
+  const s = schema.scheduleSlots;
+  const [found] = await ctx.tx
+    .select({ projectId: s.projectId })
+    .from(s)
+    .where(and(eq(s.id, slotId), eq(s.entityId, entityId)))
+    .limit(1);
+  // A visit never changes its project (`app.schedule_slots_guard()`).
+  if (found) await holdVisitProject(ctx.tx, entityId, found.projectId);
+  return lockSlot(ctx, entityId, slotId);
+}
+
+/** Whether a visit that is not cancelled stands for the step or stage. */
+export async function stepHasVisit(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+  purpose: VisitPurpose,
+): Promise<boolean> {
+  const s = schema.scheduleSlots;
+  const [found] = await tx
+    .select({ id: s.id })
+    .from(s)
+    .where(
+      and(
+        eq(s.entityId, entityId),
+        eq(s.projectId, projectId),
+        purpose.milestoneId !== null
+          ? eq(s.milestoneId, purpose.milestoneId)
+          : eq(s.subsidyStage, purpose.subsidyStage ?? ''),
+        ne(s.state, 'cancelled'),
+      ),
+    )
+    .limit(1);
+  return found !== undefined;
+}
+
 /** Writes the visit's new values as the caller; a row the update policy refuses is not found. */
 export async function writeSlot(
   ctx: CommandContext,
@@ -98,6 +163,7 @@ export function slotDto(
     entityId: row.entityId,
     projectId: row.projectId,
     milestoneId: row.milestoneId,
+    subsidyStage: row.subsidyStage,
     engineerId: row.engineerId,
     crewId: row.crewId,
     startsAt: row.startsAt.toISOString(),
@@ -116,34 +182,72 @@ export function slotDto(
   });
 }
 
+/** What a visit is for: a step of its project, or a stage of its subsidy flow. */
+export interface VisitPurpose {
+  milestoneId: string | null;
+  subsidyStage: string | null;
+}
+
+/** Whether a stage of the subsidy flow is still to be finished, for a flow now at `current`. */
+export function subsidyVisitOpen(current: string, stage: SubsidyVisitStage): boolean {
+  const at = SUBSIDY_STAGES.findIndex((s) => s === current);
+  return at !== -1 && at <= SUBSIDY_STAGES.indexOf(stage);
+}
+
+/** The visit's project and step or stage, as the caller reads them; undefined when not found. */
+async function purposeFacts(
+  tx: RequestTx,
+  entityId: number,
+  projectId: string,
+  purpose: VisitPurpose,
+): Promise<{ projectState: string; open: boolean } | undefined> {
+  const p = schema.projects;
+  if (purpose.milestoneId !== null) {
+    const m = schema.projectMilestones;
+    const [step] = await tx
+      .select({ projectState: p.state, state: m.state })
+      .from(m)
+      .innerJoin(p, eq(p.id, m.projectId))
+      .where(
+        and(eq(m.id, purpose.milestoneId), eq(m.projectId, projectId), eq(p.entityId, entityId)),
+      )
+      .limit(1);
+    return step && { projectState: step.projectState, open: step.state === 'open' };
+  }
+  const stage = SubsidyVisitStageSchema.parse(purpose.subsidyStage);
+  const a = schema.subsidyApplications;
+  const [flow] = await tx
+    .select({ projectState: p.state, state: a.state })
+    .from(a)
+    .innerJoin(p, eq(p.id, a.projectId))
+    .where(and(eq(a.projectId, projectId), eq(p.entityId, entityId)))
+    .limit(1);
+  return flow && { projectState: flow.projectState, open: subsidyVisitOpen(flow.state, stage) };
+}
+
 /**
  * The visit's step and project as they stand: a visit is proposed, confirmed or moved only for an
- * open step of a project in progress, so an engineer is never sent to a project on hold,
- * completed or cancelled, nor for a step already done.
+ * open step of a project in progress, or for a stage its subsidy flow has not passed, so an
+ * engineer is never sent to a project on hold, completed or cancelled, nor for a step already
+ * done.
  */
 export async function requireOpenStep(
   tx: RequestTx,
   entityId: number,
   projectId: string,
-  milestoneId: string,
+  purpose: VisitPurpose,
 ): Promise<void> {
-  const p = schema.projects;
-  const m = schema.projectMilestones;
-  const [step] = await tx
-    .select({ projectState: p.state, milestoneState: m.state })
-    .from(m)
-    .innerJoin(p, eq(p.id, m.projectId))
-    .where(and(eq(m.id, milestoneId), eq(m.projectId, projectId), eq(p.entityId, entityId)))
-    .limit(1);
+  const step = await purposeFacts(tx, entityId, projectId, purpose);
   if (!step) {
     throw new DomainError('not_found', 'step not found', { reason: 'milestone_missing' });
   }
   if (step.projectState !== 'active') {
     throw new DomainError('conflict', 'the project is not in progress', {
-      reason: 'slot_project_not_active',
+      // Only a project on hold can be resumed; one that ended stays so.
+      reason: step.projectState === 'on_hold' ? 'slot_project_on_hold' : 'slot_project_not_active',
     });
   }
-  if (step.milestoneState !== 'open') {
+  if (!step.open) {
     throw new DomainError('conflict', 'the step is closed', { reason: 'slot_step_closed' });
   }
 }

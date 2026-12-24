@@ -322,6 +322,14 @@ export interface WorkshopDefaults {
      * (`chief-briefings-purge`, whose days a security test keeps equal to this). At least 1.
      */
     readonly chiefBriefingDays: number;
+    /**
+     * Days the file of a dispatch's package labels, which name the customer and the place, is kept
+     * after it was stored; then the hourly files sweep removes its bytes and keeps its row
+     * (`files.package_label.expire`). The database holds the same days as a floor
+     * (`app.package_labels_due()` and `app.package_labels_gone()`, which a test on real Postgres
+     * keeps equal to this), so a smaller figure here removes nothing sooner.
+     */
+    readonly packageLabelDays: number;
   };
   /** AG3: the Chief of Staff's morning briefing (docs/runs/phase6/ag3-chief-of-staff.md). */
   readonly briefing: {
@@ -372,6 +380,12 @@ export interface WhatsAppDefaults {
    * so until then a message with a link is held back by the output filter.
    */
   readonly linkHosts: readonly string[];
+  /**
+   * Whether a video a customer sends is kept. Off until the owner decides (docs/07-security.md §8):
+   * nothing can find or cover an identity number in a film. While off, no video is fetched, and
+   * its chat says one came and that staff can ask for a photo or a call.
+   */
+  readonly keepVideos: boolean;
   /**
    * Words that make a promise or an offer, which no reply the WhatsApp Concierge drafts may hold
    * (docs/03-roadmap-appendix/phase2.md §7.2, its output filter), in English and Roman Hindi, each
@@ -746,6 +760,7 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     messagesPerThreadHour: 20,
     replyWaitMinutes: 10,
     linkHosts: [],
+    keepVideos: false,
     promiseWords: [
       'discount',
       'guarantee',
@@ -982,6 +997,8 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
      * counts only (docs/runs/phase6/ag3-chief-of-staff.md point 7). For the owner to confirm.
      */
     chiefBriefingDays: 90,
+    /** The lead's ruling, told to the owner on 23-12-2026: 30 days from the day they were printed. */
+    packageLabelDays: 30,
   },
   // AG3: no floor until the client names one (point 2, check 6).
   briefing: {

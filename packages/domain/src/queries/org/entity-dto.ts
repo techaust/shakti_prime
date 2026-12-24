@@ -19,6 +19,9 @@ export const ENTITY_COLUMNS = {
   addressLine2: e.addressLine2,
   city: e.city,
   pin: e.pin,
+  phone: e.phone,
+  email: e.email,
+  website: e.website,
   bankDetailsSet: e.bankDetailsSet,
   archivedAt: e.archivedAt,
   createdAt: e.createdAt,
@@ -43,6 +46,9 @@ export function toEntityDto(row: EntityRow): EntityDto {
     addressLine2: row.addressLine2,
     city: row.city,
     pin: row.pin,
+    phone: row.phone,
+    email: row.email,
+    website: row.website,
     bankDetailsSet: row.bankDetailsSet,
   });
 }

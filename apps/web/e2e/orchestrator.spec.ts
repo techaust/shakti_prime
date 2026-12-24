@@ -72,6 +72,8 @@ test.describe('as the Project Manager', () => {
     await expect(visit).toBeVisible();
     await (await hydrated(visit)).click();
     const details = page.getByRole('dialog', { name: new RegExp(`^${projectNo}`) });
+    // The details load when a visit is opened.
+    await expect(details).toBeVisible();
     await expectNoAxeViolations(page);
     await details.getByRole('button', { name: 'Confirm visit' }).click();
     await expect(page.getByText('Visit booked.')).toBeVisible();

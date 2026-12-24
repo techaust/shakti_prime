@@ -7,6 +7,8 @@
 export const GLOBAL_ERROR_COPY = {
   title: 'Something went wrong on our side',
   body: 'Please try again in a minute. If it happens again, tell your manager the reference below.',
+  bodyNoReference:
+    'Please try again in a minute. If it happens again, tell your manager what you were doing.',
   home: 'Go to the home screen',
   reference: 'Reference: {reference}',
 } as const;

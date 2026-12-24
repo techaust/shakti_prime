@@ -33,7 +33,8 @@ import { runOrchestratorScan } from '../src/workers/orchestrator/scan';
 // live company's projects in progress as the agent, longest unchanged first, and a second call the
 // same day records nothing more for a project. What the agent proposes, and how each autonomy
 // treats it, is proved in packages/domain (orchestrator.test.ts). This file works in company 4,
-// with a spending limit of its own for the agent, removed afterwards.
+// with a spending limit of its own for the agent, removed afterwards, and has one project of its
+// own in company 1, the first company a scan reads.
 
 const E = 4;
 let manager: Principal;
@@ -141,6 +142,21 @@ beforeAll(async () => {
         values (${second}, ${E}, ${`AG2W/PRJ/2098-99/${second.slice(-8)}`}, '2098-99', ${secondOrder},
                 ${account}, 'farmer_pumps', 'none', 'standard', ${manager.id}, '2000-01-02',
                 ${manager.id})`;
+      // One in company 1, where a scan that names no company starts: with nothing there to run, a
+      // call out of time would go on to company 4, whatever another suite left before this one.
+      const firstOrder = newId();
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${account}, 1, ${manager.id}, ${manager.id})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                 round_off, grand_total, confirmed_at, confirmed_by, created_by)
+        values (${firstOrder}, 1, ${`AG2W/SO/2098-99/${firstOrder.slice(-8)}`}, '2098-99', ${account},
+                'farm', ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
+                ${manager.id}, ${manager.id})`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                 scheme, flow, owner_id, created_by)
+        values (${newId()}, 1, ${`AG2W/PRJ/2098-99/${firstOrder.slice(-8)}`}, '2098-99', ${firstOrder},
+                ${account}, 'farmer_pumps', 'none', 'standard', ${manager.id}, ${manager.id})`;
       await tx`delete from agent_configs where agent = 'agent:orchestrator' and entity_id = ${E}`;
       await tx`insert into agent_configs (id, agent, action_type, entity_id, daily_spend_cap_paise, enabled, created_by)
         values (${newId()}, 'agent:orchestrator', null, ${E}, 100000, true, ${executive.id})`;

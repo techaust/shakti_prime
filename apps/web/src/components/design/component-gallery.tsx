@@ -35,6 +35,7 @@ import {
   type PaletteGroup,
   type StatusTone,
 } from '@shakti/ui';
+import { join, roomForButtons } from '@shakti/ui/join';
 import { CalendarCheck, Inbox, Plus, UserPlus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -42,7 +43,8 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import type en from '../../../messages/en.json';
 import type { ContrastRow } from '../../design/contrast-pairs';
-import { NAV_ITEMS } from '../../nav';
+import { MenuIcon } from '../shell/menu-icon';
+import type { ShellNavEntry } from '../shell/nav-entry';
 import { GridViewsPreview } from './grid-views-preview';
 import { DateInputPreview, UndoToastButton } from './pattern-previews';
 
@@ -64,7 +66,7 @@ const PAGE_SIZE = 8;
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3">
-      <h3 className="text-text-muted text-sm font-semibold">{title}</h3>
+      <h3 className="text-text-muted text-body font-semibold">{title}</h3>
       {children}
     </div>
   );
@@ -72,7 +74,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Swatch({ hex }: { hex: string }) {
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="inline-flex flex-wrap items-center gap-2">
       <span
         aria-hidden
         className="border-border size-4 shrink-0 rounded-sm border"
@@ -96,7 +98,8 @@ export function ComponentGallery({
   theme,
   contrast = 'standard',
   copy,
-  navIds,
+  screens,
+  iconSprite,
   rows,
 }: {
   theme: Theme;
@@ -104,7 +107,9 @@ export function ComponentGallery({
   contrast?: Contrast;
   copy: DesignCopy;
   /** The screens this person may open: the palette lists them as it does in the top bar. */
-  navIds: readonly string[];
+  screens: readonly ShellNavEntry[];
+  /** The versioned address of the menu's icon sprite, from `menuIconsHref()`. */
+  iconSprite: string;
   /**
    * The §2.5 pairs measured in this panel's theme and contrast, worked out on the server
    * (`contrastRows`), so the token generator stays out of the page's JavaScript.
@@ -132,7 +137,7 @@ export function ComponentGallery({
       align: 'end',
       numeric: true,
       cell: (r) => (
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex flex-wrap items-center gap-2">
           <Swatch hex={r.fgHex} />
           {ratioText(r.ratio)}
         </span>
@@ -160,12 +165,11 @@ export function ComponentGallery({
     {
       id: 'goto',
       heading: shell('paletteGoto'),
-      items: NAV_ITEMS.filter((item) => navIds.includes(item.id)).map((item) => {
-        const Icon = item.icon;
+      items: screens.map((item) => {
         return {
           id: item.id,
           label: nav(item.label),
-          icon: <Icon aria-hidden />,
+          icon: <MenuIcon sprite={iconSprite} id={item.id} />,
           onSelect: () => {
             router.push(item.href);
           },
@@ -253,7 +257,7 @@ export function ComponentGallery({
               : undefined
           }
         />
-        <h4 className="text-text-subtle text-xs font-medium">{copy.loadingTitle}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{copy.loadingTitle}</h4>
         <DataGrid
           caption={copy.loadingCaption}
           columns={columns}
@@ -264,7 +268,7 @@ export function ComponentGallery({
           density="compact"
           empty={null}
         />
-        <h4 className="text-text-subtle text-xs font-medium">{copy.failingTitle}</h4>
+        <h4 className="text-text-subtle text-caption font-medium">{copy.failingTitle}</h4>
         <DataGrid
           caption={copy.failingCaption}
           columns={columns}
@@ -279,7 +283,7 @@ export function ComponentGallery({
       </Section>
 
       <Section title={copy.overlays}>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className={join('flex flex-wrap items-center gap-3', roomForButtons)}>
           <Dialog>
             <DialogTrigger asChild>
               <Button variant="secondary">{copy.openDialog}</Button>

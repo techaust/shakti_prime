@@ -9,6 +9,7 @@ import type {
 } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useCallback, useState, useTransition } from 'react';
 import { formatDateTime } from '../../screens/format';
@@ -40,6 +41,7 @@ export function JobScreen({
   initialView,
   batchSize,
   reconciliation,
+  seeAdded,
 }: {
   job: ImportJobDto;
   company: string;
@@ -52,6 +54,8 @@ export function JobScreen({
   batchSize: number;
   /** What became of every row, once the rows are checked; undefined before. */
   reconciliation?: ImportReconciliationDto | undefined;
+  /** Where what the import added is seen, for a person who may open it. */
+  seeAdded?: Route | undefined;
 }) {
   const t = useTranslations('imports');
   const router = useRouter();
@@ -67,6 +71,9 @@ export function JobScreen({
   const purgedOpen =
     job.purgedAt !== null &&
     (job.state === 'uploaded' || job.state === 'mapped' || job.state === 'previewed');
+  const suggested = reconciliation?.suggested ?? 0;
+  // Nothing has happened to a row until adding starts: the check step shows its counts only.
+  const happened = job.state !== 'previewed' && !isCommitting(job.state);
   const mapping = !purgedOpen && (job.state === 'uploaded' || remapping);
   return (
     <div className="flex min-w-0 flex-col gap-6">
@@ -120,6 +127,7 @@ export function JobScreen({
           {job.state === 'previewed' ? (
             <CommitPanel
               job={job}
+              suggested={suggested}
               refreshing={refreshing}
               onRemap={() => {
                 setRemapping(true);
@@ -129,13 +137,18 @@ export function JobScreen({
           ) : isCommitting(job.state) ? (
             <ProgressPanel job={job} refreshing={refreshing} onChanged={refresh} />
           ) : (
-            <OutcomePanel job={job} batchSize={batchSize} onDone={refresh} />
+            <OutcomePanel job={job} batchSize={batchSize} seeAdded={seeAdded} onDone={refresh} />
           )}
-          {reconciliation === undefined || isCommitting(job.state) ? null : (
-            <ReconciliationPanel reconciliation={reconciliation} fileName={job.file.name} />
+          {reconciliation === undefined || !happened ? null : (
+            <ReconciliationPanel reconciliation={reconciliation} job={job} />
           )}
           {isCommitting(job.state) || job.purgedAt !== null ? null : (
-            <RowsGrid job={job} initial={initialRows} initialView={initialView} />
+            <RowsGrid
+              job={job}
+              initial={initialRows}
+              initialView={initialView}
+              suggested={suggested}
+            />
           )}
         </>
       )}

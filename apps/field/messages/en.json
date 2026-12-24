@@ -46,7 +46,9 @@
     "visitDone": "Done",
     "otherJobs": "Your other jobs",
     "noJobs": "No other jobs on your list.",
-    "open": "Open the job"
+    "open": "Open the job",
+    "reading": "Reading your visits and jobs…",
+    "notReached": "Your visits and jobs will show here after the app has reached the office once."
   },
   "settings": {
     "title": "Settings",
@@ -56,7 +58,9 @@
     "signOutConfirm": "You'll need your email and password to sign in again.",
     "signingOut": "Signing out…",
     "newer": "Version {version} of Shakti Field is on the Play Store. This version keeps working.",
-    "openStore": "Open the Play Store"
+    "openStore": "Open the Play Store",
+    "unsaved": "Not saved yet: {work}. It is lost if someone else signs in on this phone before you do. Open it and save it, or sign out anyway.",
+    "stay": "Stay signed in"
   },
   "update": {
     "title": "Update the app",
@@ -121,7 +125,8 @@
       "state_changed": "Someone at the office moved this on before your change arrived, so it was not made.",
       "field_newer_on_server": "Someone else changed these details after you did. Your other changes were made. Choose which version to keep.",
       "record_removed": "This is no longer on your list, so your change was not made.",
-      "stock_short": "There was not enough stock for this, so it was not recorded."
+      "stock_short": "There was not enough stock for this, so it was not recorded.",
+      "step_already_done": "Someone else had already marked this step done, so there was nothing left to change."
     },
     "refused": {
       "forbidden": "You're not allowed to make this change. Ask your manager.",
@@ -154,7 +159,14 @@
       "qc_step_closed": "This step is already closed, so its checklist was not sent.",
       "qc_project_not_active": "This job is on hold or closed, so the checklist was not sent.",
       "qc_no_checklist": "This step no longer has a checklist.",
-      "slot_not_started": "This visit has not started yet, so it cannot be marked done."
+      "slot_not_started": "This visit has not started yet, so it cannot be marked done.",
+      "own_employee_missing": "You are not on this company's staff list yet, so this was not recorded. Ask HR to add you.",
+      "attendance_visit_missing": "This site was not one of your visits, so the check-in was not recorded. Ask your manager to add you to the job.",
+      "attendance_selfie_missing": "Your photo for this check-in could not be used, so it was not recorded. Take the photo again and check in.",
+      "expense_receipt_missing": "A receipt photo could not be used, so the claim was not saved. Make the claim again with a new photo.",
+      "expense_project_missing": "One of the jobs is not one you can claim against, so the claim was not saved. Make the claim again with another job, or as office spending.",
+      "expense_change_receipt_missing": "A receipt photo could not be used, so your change to this claim was not saved. Open the claim in My expenses and make the change again with a new photo.",
+      "expense_change_project_missing": "One of the jobs is not one you can claim against, so your change to this claim was not saved. Open the claim in My expenses and make the change again with another job, or as office spending."
     },
     "commands": {
       "completeStep": "Step marked done",
@@ -167,7 +179,11 @@
       "submitChecklist": "Checklist sent for sign-off",
       "arrive": "Arrival of material recorded",
       "sign": "Customer's signature",
-      "visitDone": "Visit marked done"
+      "visitDone": "Visit marked done",
+      "checkIn": "Check in",
+      "checkOut": "Check out",
+      "saveClaim": "Expense claim saved",
+      "sendClaim": "Expense claim sent for approval"
     },
     "fields": {
       "step": "Step",
@@ -237,7 +253,9 @@
     "checkIn": "Check in",
     "checkOut": "Check out",
     "doneIn": "Checked in at {time}. It is sent to the office when you have signal.",
-    "doneOut": "Checked out at {time}. It is sent to the office when you have signal."
+    "doneOut": "Checked out at {time}. It is sent to the office when you have signal.",
+    "withoutPlace": "You can still check in or out. It will be saved without your place, and marked for review.",
+    "needsPhoto": "Take your photo, then check in or out."
   },
   "expenses": {
     "title": "My expenses",
@@ -288,7 +306,13 @@
       "receiptMissing": "Add a receipt photo for every spend before you send the claim.",
       "amountInvalid": "Type each amount in rupees, like 640 or 640.50.",
       "detailsMissing": "Fill in the day and what each spend was for."
-    }
+    },
+    "company": "Company: {company}",
+    "whichCompany": "Which company is this claim for?",
+    "companyKept": "The receipt photos are kept for this company. To choose another, remove their spends first.",
+    "leaveUnsaved": "This claim is not saved. If you leave it now, what you typed since you opened it and the receipt photos you added are lost.",
+    "stay": "Go on with this claim",
+    "leave": "Leave without saving"
   },
   "jobs": {
     "missing": "This job is no longer on your list.",
@@ -310,7 +334,7 @@
     "noSite": "No site on file",
     "point": "Map point {lat}, {lng}",
     "visits": "Visits",
-    "noVisits": "No visits booked.",
+    "noVisits": "You have no visits booked for this job.",
     "visitAt": "{date}, {start} to {end}",
     "visitBooked": "Booked",
     "visitDoneState": "Done",
@@ -327,6 +351,12 @@
     "checklistButton": "Checklist: {step}",
     "materialButton": "Material",
     "signatureButton": "Customer's signature",
+    "stageNames": {
+      "survey": "Survey",
+      "installation": "Installation",
+      "qc": "Quality check",
+      "net_metering": "Net meter"
+    },
     "stepNames": {
       "survey": "Survey",
       "dispatch": "Dispatch",
@@ -345,6 +375,7 @@
     "save": "Save answers",
     "saved": "Answers saved. They are sent to the office when you have signal.",
     "nothingChanged": "Change an answer before you save.",
+    "notSaved": "Not saved yet",
     "numberInvalid": "Type a number for {field}.",
     "photos": "Photos of the site",
     "noPhotos": "No photos yet.",
@@ -425,6 +456,7 @@
     "serials": "Serial numbers: {serials}",
     "recordArrival": "Record arrival",
     "arrivalIntro": "Take a photo of the material at the site.",
+    "photoTaken": "Photo taken. Press Record arrival to tell the office, or remove the photo if it is of another delivery.",
     "units": {
       "nos": "nos",
       "set": "sets",
@@ -448,9 +480,13 @@
     "taken": "Signed by {name} on {time}. It is sent to the office when you have signal.",
     "earlier": "Signatures waiting to be sent"
   },
+  "drafts": {
+    "notKept": "The phone could not keep what you have typed or photographed here. It may be full: free some space, and leave the app open until this message goes."
+  },
   "photos": {
     "noPosition": "No position: location was off or not found. The photo is kept with its time.",
-    "position": "Taken here: {lat}, {lng}"
+    "position": "Taken here: {lat}, {lng}",
+    "remove": "Remove this photo"
   },
   "uploads": {
     "heading": "Photos",

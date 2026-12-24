@@ -245,6 +245,31 @@ describe('F4 check-in writes', () => {
     expect((await failure(outsideUnmarked)).code).toBe('23514');
   });
 
+  it('keeps a place whole or not at all, and measures nothing without one', async () => {
+    const insert = async (geo: { lat?: number; lng?: number; accuracy?: number; m?: number }) => {
+      const selfie = await upload('attendance_selfie', caller.id);
+      return asPrincipal(caller, ({ tx }) =>
+        tx.execute(sql`insert into attendance_events (id, entity_id, employee_id, type, occurred_at,
+                         lat, lng, accuracy_m, distance_m, within_geofence, needs_review,
+                         selfie_file_id, created_by)
+                       values (${newId()}, ${E}, ${callerEmployee}, 'office_in', now(),
+                               ${geo.lat ?? null}, ${geo.lng ?? null}, ${geo.accuracy ?? null},
+                               ${geo.m ?? null}, false, true, ${selfie}, ${caller.id})`),
+      );
+    };
+    await expect(insert({})).resolves.toBeDefined();
+    for (const part of [
+      { lat: 28 },
+      { lat: 28, lng: 73 },
+      { accuracy: 10 },
+      { lng: 73, accuracy: 10 },
+      // No place, yet a distance.
+      { m: 40 },
+    ]) {
+      expect((await failure(insert(part))).code, JSON.stringify(part)).toBe('23514');
+    }
+  });
+
   it('is never changed or removed, by its person or HR', async () => {
     for (const p of [caller, hr]) {
       expect(

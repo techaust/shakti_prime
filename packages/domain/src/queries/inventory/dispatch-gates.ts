@@ -1,22 +1,28 @@
 import {
   DcrProblemsDto,
   DispatchGatesDto,
+  DispatchPaymentGateSchema,
   DomainError,
   hasGrant,
+  OrderDispatchGatesDto,
   OrderLoanGateDto,
   ReadDispatchGatesInput,
+  SalesOrderRefInput,
   type DcrProblemDto,
+  type DispatchPaymentGate,
   type PermissionGrant,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
+import { ewayBillHold } from '../../state-machines/machines/dispatch';
 import { parseQueryInput } from '../parse-input';
 
 /**
  * J8's reads of the dispatch gates (docs/03-roadmap-appendix/phase4.md §8.1): the facts the
  * dispatch machine's `loanGate` and `dcrSerials` guards read, a project's DCR serial check for
- * `material.delivered`, and the dispatch sheet's Gates section. The loan's answer comes only from
- * `app.order_loan_gate()` and the panels' only from `app.dispatch_dcr_problems()` and
+ * `material.delivered`, and what the dispatch sheet and the order page say a dispatch waits for.
+ * The loan's answer comes only from `app.order_loan_gate()`, the payment's only from
+ * `app.order_dispatch_payment_gate()` and the panels' only from `app.dispatch_dcr_problems()` and
  * `app.project_dcr_problems()`, the definers `app.dispatch_gate()` and the subsidy guard apply
  * again; nothing here carries an amount, a lender or a loan's reference.
  */
@@ -47,11 +53,28 @@ const NO_GATES: DispatchGateFacts = {
 };
 
 /** The order's loan gate, or null when `app.order_loan_gate()` gives no answer to the caller. */
-async function loanGateOf(ctx: TxContext, orderId: string): Promise<OrderLoanGateDto | null> {
+export async function loanGateOf(
+  ctx: TxContext,
+  orderId: string,
+): Promise<OrderLoanGateDto | null> {
   const [row] = (await ctx.tx.execute(
     sql`select app.order_loan_gate(${orderId}::uuid) as gate`,
   )) as unknown as { gate: unknown }[];
   return row?.gate === null || row?.gate === undefined ? null : OrderLoanGateDto.parse(row.gate);
+}
+
+/**
+ * FN1's payment gate of an order (`app.order_dispatch_payment_gate()`): `open` while a payment due
+ * before dispatch is not in; null for an order the caller may not have it for.
+ */
+export async function dispatchPaymentGate(
+  tx: RequestContext['tx'],
+  orderId: string,
+): Promise<DispatchPaymentGate | null> {
+  const [row] = (await tx.execute(
+    sql`select app.order_dispatch_payment_gate(${orderId}::uuid) as gate`,
+  )) as unknown as { gate: string | null }[];
+  return DispatchPaymentGateSchema.nullable().parse(row?.gate ?? null);
 }
 
 /** The dispatch's DCR check, or null for a dispatch the caller does not see. */
@@ -112,37 +135,95 @@ function readsLoanGate(grants: readonly PermissionGrant[]): boolean {
 }
 
 /**
- * The dispatch sheet's Gates section (`inventory.dispatch.read`): the order's loan gate answer and
- * the loan's state, for a reader the loan gate answers (null otherwise, and for a transfer); and
- * whether the panels are checked, with each problem, for a reader of the dispatch's stock or its
- * dispatcher (null otherwise). On both pools.
+ * Whether `app.order_dispatch_payment_gate()` answers the caller, as its own check reads the
+ * grants: the dispatcher, who learns that a payment is due and never how much, or a reader of the
+ * order's payments (the definer then checks the order).
  */
-export async function readDispatchGates(ctx: Ctx, rawInput: unknown): Promise<DispatchGatesDto> {
-  const input = parseQueryInput(ReadDispatchGatesInput, rawInput, 'inventory.dispatch.read');
-  if (!ctx.entityIds.includes(input.entityId)) {
-    throw new DomainError('forbidden', 'entity outside the request scope', {
-      entityId: input.entityId,
-    });
+function readsPaymentGate(grants: readonly PermissionGrant[]): boolean {
+  return (
+    hasGrant(grants, 'inventory.dispatch.write', 'entity') ||
+    hasGrant(grants, 'finance.read', 'own')
+  );
+}
+
+/** Whether `app.dispatch_needs_eway()` answers the caller, as its own check reads the grants. */
+function readsEway(grants: readonly PermissionGrant[]): boolean {
+  return (
+    hasGrant(grants, 'inventory.stock.read', 'entity') ||
+    hasGrant(grants, 'inventory.dispatch.write', 'entity') ||
+    hasGrant(grants, 'inventory.eway.write', 'entity')
+  );
+}
+
+function requireCompany(ctx: Ctx, entityId: number): void {
+  if (!ctx.entityIds.includes(entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
   }
+}
+
+/** The loan gate of an order as the screens get it, or null for a caller it does not answer. */
+async function loanAnswer(ctx: Ctx, orderId: string) {
+  if (!readsLoanGate(ctx.principal.permissions)) return null;
+  const loan = await loanGateOf(ctx, orderId);
+  return loan === null
+    ? null
+    : { dispatch: loan.dispatch, loanState: loan.loanState, reason: loan.reason };
+}
+
+async function paymentAnswer(ctx: Ctx, orderId: string): Promise<DispatchPaymentGate | null> {
+  return readsPaymentGate(ctx.principal.permissions) ? dispatchPaymentGate(ctx.tx, orderId) : null;
+}
+
+interface GatedDispatch {
+  id: string;
+  kind: string;
+  state: string;
+  salesOrderId: string | null;
+  orderReadable: boolean;
+  vehicleNo: string | null;
+  ewayRequired: boolean | null;
+  ewayBillNo: string | null;
+  ewayValidFrom: Date | string | null;
+  ewayValidUntil: Date | string | null;
+  ewayVehicleNo: string | null;
+}
+
+/**
+ * The dispatch sheet's checks (`inventory.dispatch.read`): every reason `app.dispatch_gate()` would
+ * refuse the dispatch at Send off, so nobody picks the goods to learn it then. The e-way bill once
+ * the dispatch is ready (its value is known from then) and the payment due before dispatch, both
+ * only until it leaves; the order's loan gate answer and the loan's state; and whether the panels
+ * are checked, with each problem; and whether the caller may open the order, as row security
+ * answers it. Each is null for a reader who may not have it, and the order's
+ * three for a transfer. On both pools.
+ */
+export async function readDispatchGates(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<DispatchGatesDto> {
+  const input = parseQueryInput(ReadDispatchGatesInput, rawInput, 'inventory.dispatch.read');
+  requireCompany(ctx, input.entityId);
   const [row] = (await ctx.tx.execute(sql`
-    select d.id, d.kind, d.sales_order_id as "salesOrderId"
+    select d.id, d.kind, d.state, d.sales_order_id as "salesOrderId", d.vehicle_no as "vehicleNo",
+           exists (select 1 from sales_orders so where so.id = d.sales_order_id) as "orderReadable",
+           app.dispatch_needs_eway(d.id) as "ewayRequired",
+           b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
+           b.valid_until as "ewayValidUntil", b.vehicle_no as "ewayVehicleNo"
       from dispatches d
-     where d.id = ${input.dispatchId} and d.entity_id = ${input.entityId}`)) as unknown as {
-    id: string;
-    kind: string;
-    salesOrderId: string | null;
-  }[];
+      left join lateral (
+        select e.ewb_no, e.valid_from, e.valid_until, e.vehicle_no from eway_bills e
+         where e.dispatch_id = d.id
+         order by e.recorded_at desc, e.id desc
+         limit 1) b on true
+     where d.id = ${input.dispatchId} and d.entity_id = ${input.entityId}`)) as unknown as GatedDispatch[];
   if (row === undefined) {
     throw new DomainError('not_found', `dispatch ${input.dispatchId} is not visible`, {
       reason: 'dispatch_missing',
     });
   }
-  const loan =
-    row.kind === 'transfer' ||
-    row.salesOrderId === null ||
-    !readsLoanGate(ctx.principal.permissions)
-      ? null
-      : await loanGateOf(ctx, row.salesOrderId);
+  const orderId = row.kind === 'transfer' ? null : row.salesOrderId;
+  const waiting = row.state === 'draft' || row.state === 'ready';
   const grants = ctx.principal.permissions;
   const dcr =
     hasGrant(grants, 'inventory.stock.read', 'entity') ||
@@ -152,10 +233,64 @@ export async function readDispatchGates(ctx: Ctx, rawInput: unknown): Promise<Di
   return DispatchGatesDto.parse({
     dispatchId: row.id,
     salesOrderId: row.salesOrderId,
-    loan:
-      loan === null
-        ? null
-        : { dispatch: loan.dispatch, loanState: loan.loanState, reason: loan.reason },
+    orderReadable: row.orderReadable,
+    eway: row.state === 'ready' && readsEway(grants) ? { hold: ewayHoldOf(row, now) } : null,
+    payment: orderId === null || !waiting ? null : await paymentAnswer(ctx, orderId),
+    loan: orderId === null ? null : await loanAnswer(ctx, orderId),
     dcr,
+  });
+}
+
+/** Why the latest e-way bill does not let a ready dispatch go, as the machine's guard says it. */
+function ewayHoldOf(row: GatedDispatch, now: Date) {
+  const { vehicleNo, ewayVehicleNo, ewayValidFrom, ewayValidUntil } = row;
+  const hold = ewayBillHold(
+    {
+      consignmentValue: '0.00',
+      // No answer counts as needed, as the definer's gate reads a value it does not have.
+      ewayRequired: row.ewayRequired ?? true,
+      ewayBillNo: row.ewayBillNo,
+      ewayValidFrom: ewayValidFrom === null ? null : new Date(ewayValidFrom),
+      ewayValidUntil: ewayValidUntil === null ? null : new Date(ewayValidUntil),
+      // The vehicle counts only when the bill names the one the dispatch leaves in.
+      vehicleNo: ewayVehicleNo !== null && ewayVehicleNo === vehicleNo ? vehicleNo : null,
+    },
+    now,
+  );
+  return hold ?? null;
+}
+
+/** The order states with stock still to send: those `app.dispatch_create()` takes a dispatch from. */
+const SENDING_STATES = new Set(['confirmed', 'partially_dispatched']);
+
+/**
+ * What an order's next dispatch waits for, before anyone makes or picks one: the payment due before
+ * dispatch and the customer's loan, for a reader of the order (row security decides), each null for
+ * a reader who may not have it. An order with nothing to send yet, or nothing left, waits for
+ * nothing. The e-way bill and the panels are each dispatch's own (`readDispatchGates()`). On both
+ * pools.
+ */
+export async function readOrderDispatchGates(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<OrderDispatchGatesDto> {
+  const input = parseQueryInput(SalesOrderRefInput, rawInput, 'sales.order.dispatch_gates');
+  requireCompany(ctx, input.entityId);
+  const [order] = (await ctx.tx.execute(sql`
+    select so.state from sales_orders so
+     where so.id = ${input.orderId} and so.entity_id = ${input.entityId}`)) as unknown as {
+    state: string;
+  }[];
+  if (order === undefined) {
+    throw new DomainError('not_found', `order ${input.orderId} is not visible`, {
+      reason: 'order_missing',
+    });
+  }
+  const sending = SENDING_STATES.has(order.state);
+  return OrderDispatchGatesDto.parse({
+    entityId: input.entityId,
+    orderId: input.orderId,
+    payment: sending ? await paymentAnswer(ctx, input.orderId) : null,
+    loan: sending ? await loanAnswer(ctx, input.orderId) : null,
   });
 }

@@ -4,13 +4,9 @@ import type { UserDto, UserPageDto, UserSort, UserStatus } from '@shakti/contrac
 import {
   Button,
   DataGrid,
+  DeferredMenu,
   Dialog,
   DialogContent,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
   EmptyState,
   Sheet,
   SheetContent,
@@ -18,16 +14,18 @@ import {
   toast,
   useFocusTargets,
   type DataGridColumn,
+  type DropdownMenuParts,
   type FocusTargets,
   type StatusTone,
 } from '@shakti/ui';
 import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { userActions } from '../../screens/user-roles';
+import { needsEveryCompany, userActions } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -84,6 +82,7 @@ export function UsersScreen({
   companies,
   companyNames,
   roleKeys,
+  only,
   startInviting = false,
   canRevokePhones = false,
 }: {
@@ -92,6 +91,8 @@ export function UsersScreen({
   companies: { id: number; name: string }[];
   companyNames: Record<number, string>;
   roleKeys: string[];
+  /** The one team member shown, when the palette's search opened them. */
+  only?: string | undefined;
   /** Opens the invite dialog on arrival, for the palette's "Invite a person". */
   startInviting?: boolean;
   /** The viewer may sign a person's phones out of the field app (`field.device.revoke`). */
@@ -107,6 +108,7 @@ export function UsersScreen({
     startInviting ? { kind: 'invite' } : undefined,
   );
   const { load, pending, failure } = useQuery<UserPageDto>();
+  const shown = only === undefined ? {} : { userId: only };
   // The order the rows on screen were read in; an answer read in an older order is dropped.
   const sorted = useRef<UserSort | undefined>(undefined);
   const view = useGridView({
@@ -117,7 +119,7 @@ export function UsersScreen({
       setRows([]);
       setNextCursor(null);
       load(
-        () => listUsers({ limit: PAGE_SIZE, ...sortInput(sort) }),
+        () => listUsers({ limit: PAGE_SIZE, ...shown, ...sortInput(sort) }),
         (page) => {
           if (sorted.current !== sort) return;
           setRows(page.items);
@@ -146,7 +148,7 @@ export function UsersScreen({
     if (nextCursor === null) return;
     const sort = sorted.current;
     load(
-      () => listUsers({ limit: PAGE_SIZE, cursor: nextCursor, ...sortInput(sort) }),
+      () => listUsers({ limit: PAGE_SIZE, cursor: nextCursor, ...shown, ...sortInput(sort) }),
       (page) => {
         if (sorted.current !== sort) return;
         setRows((all) => [...all, ...page.items.filter((u) => !all.some((x) => x.id === u.id))]);
@@ -230,7 +232,12 @@ export function UsersScreen({
     open === undefined || open.kind === 'sessions' || open.kind === 'phones' ? undefined : open;
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        {only === undefined ? null : (
+          <Button variant="secondary" asChild>
+            <Link href="/admin/users">{t('everyone')}</Link>
+          </Button>
+        )}
         <Button
           ref={places.ref(INVITE)}
           onClick={() => {
@@ -241,6 +248,11 @@ export function UsersScreen({
         </Button>
       </div>
       <FailureMessage failure={failure} />
+      {!rows.some((u) => needsEveryCompany(u, selfId)) ? null : (
+        <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
+          {t('groupNote')}
+        </p>
+      )}
       <DataGrid
         caption={t('caption')}
         columns={columns}
@@ -258,7 +270,7 @@ export function UsersScreen({
         }
         empty={
           <EmptyState
-            message={t('empty')}
+            message={t(only === undefined ? 'empty' : 'onlyEmpty')}
             action={
               <Button
                 onClick={() => {
@@ -409,38 +421,46 @@ function RowMenu({
   const t = useTranslations('users.menu');
   const common = useTranslations('common');
   const can = userActions(user, selfId);
-  const item = (kind: Exclude<Open['kind'], 'invite'>, label: string) => (
-    <DropdownMenuItem
+  const item = (menu: DropdownMenuParts, kind: Exclude<Open['kind'], 'invite'>, label: string) => (
+    <menu.DropdownMenuItem
       onSelect={() => {
         onOpen({ kind, user });
       }}
     >
       {label}
-    </DropdownMenuItem>
+    </menu.DropdownMenuItem>
   );
   return (
     // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild ref={focusTargets.ref(user.id)}>
+    <DeferredMenu
+      modal={false}
+      failed={common('openFailed')}
+      trigger={
         <Button
+          ref={focusTargets.ref(user.id)}
           variant="ghost"
           size="icon"
           aria-label={common('rowActions', { name: user.displayName })}
         >
           <Ellipsis aria-hidden />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {can.changeRoles ? item('roles', t('changeRoles')) : null}
-        {item('sessions', t('sessions'))}
-        {canRevokePhones ? item('phones', t('phones')) : null}
-        {can.liftLock ? item('liftLock', t('liftLock')) : null}
-        {can.moveLeads ? item('moveLeads', t('moveLeads')) : null}
-        {can.resetAuthenticator || can.suspend || can.reactivate ? <DropdownMenuSeparator /> : null}
-        {can.resetAuthenticator ? item('reset', t('resetAuthenticator')) : null}
-        {can.reactivate ? item('reactivate', t('reactivate')) : null}
-        {can.suspend ? item('suspend', t('suspend')) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {(menu) => (
+        <>
+          {can.changeRoles ? item(menu, 'roles', t('changeRoles')) : null}
+          {item(menu, 'sessions', t('sessions'))}
+          {canRevokePhones ? item(menu, 'phones', t('phones')) : null}
+          {can.liftLock ? item(menu, 'liftLock', t('liftLock')) : null}
+          {can.moveLeads ? item(menu, 'moveLeads', t('moveLeads')) : null}
+          {can.resetAuthenticator || can.suspend || can.reactivate ? (
+            <menu.DropdownMenuSeparator />
+          ) : null}
+          {can.resetAuthenticator ? item(menu, 'reset', t('resetAuthenticator')) : null}
+          {can.reactivate ? item(menu, 'reactivate', t('reactivate')) : null}
+          {can.suspend ? item(menu, 'suspend', t('suspend')) : null}
+        </>
+      )}
+    </DeferredMenu>
   );
 }

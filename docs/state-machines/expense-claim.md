@@ -36,7 +36,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 
 - `create`: Every staff role holds `finance.expense.submit` at own scope.
 - `accounts.approve`: The GM holds `finance.expense.approve` at entity scope for the manager step; the Accounts step needs `finance.expense.verify`, which only Accounts and the Executive hold.
-- `reject`: Approval and rejection are of the whole claim. A rejected claim is final: the person makes a new claim.
+- `reject`: Approval and rejection are of the whole claim. A rejected claim is final: the person makes a new claim, which may carry the receipts the rejected one had.
 
 ## Diagram
 

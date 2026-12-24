@@ -1,18 +1,17 @@
 import type { ReturnRowDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import Link from 'next/link';
-import { getTranslations } from 'next-intl/server';
+import { useTranslations } from 'next-intl';
 import { plainQty } from '../../screens/dispatch';
 import { RETURN_STATE_TONE, returnHref } from '../../screens/returns';
 import { Time } from '../dispatch/dispatch-table';
 import { ScrollTable } from '../home/scroll-table';
 
 /**
- * A list of returns (docs/03-roadmap-appendix/phase3.md §9.1), rendered on the server: each
- * return's number and kind, what it came from, its hub, how much, its state and when it was made.
- * No value or cost.
+ * A list of returns (docs/03-roadmap-appendix/phase3.md §9.1): each return's number and kind, what
+ * it came from, its hub, how much, its state and when it was made. No value or cost.
  */
-export async function ReturnTable({
+export function ReturnTable({
   rows,
   caption,
   empty,
@@ -21,7 +20,7 @@ export async function ReturnTable({
   caption: string;
   empty: string;
 }) {
-  const t = await getTranslations('returns');
+  const t = useTranslations('returns');
   if (rows.length === 0) return <p className="text-text-muted text-sm">{empty}</p>;
   return (
     <ScrollTable label={caption}>

@@ -12,6 +12,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -110,6 +111,13 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
   )) as unknown as NoticeRow[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  // Whoever sends an order without reading it in full is still told which one it is.
+  const orders = await orderNamesForDispatcher(
+    ctx,
+    page
+      .filter((r) => r.subject_type === 'sales_order' && r.order_no === null)
+      .map((r) => r.subject_id),
+  );
   return {
     items: page.map((r) => {
       const payload = NoticePayloadSchema.catch({}).parse(r.payload_json);
@@ -124,7 +132,7 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
         quoteId: payload.quoteId ?? null,
         customerName: r.customer_name,
         quoteNo: r.quote_no,
-        orderNo: r.order_no,
+        orderNo: r.order_no ?? orders.get(r.subject_id)?.soNo ?? null,
         feedback:
           r.feedback_screen === null || r.feedback_text === null
             ? null

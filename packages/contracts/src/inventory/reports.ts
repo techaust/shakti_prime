@@ -347,7 +347,7 @@ export const StockBackorderRowDto = z
     ...ItemFacts,
     waiting: StockQtySchema,
     queuedAt: z.iso.datetime(),
-    /** The order, only where the viewer reads it. */
+    /** The order, only where the viewer reads it or sends it. */
     salesOrderId: IdSchema.nullable(),
     soNo: z.string().nullable(),
     /** The soonest expected date of an open purchase order still bringing the item. */

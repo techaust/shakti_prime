@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { bodyOf, stubFetch, urlOf } from '../test-fetch';
 import { whatsappClient, whatsappConfig } from './client';
-import { downloadMedia, mediaAddressAllowed, WHATSAPP_MEDIA_HOSTS } from './media';
+import { downloadMedia, mediaAddressAllowed, MediaTooLarge, WHATSAPP_MEDIA_HOSTS } from './media';
 import { parseWhatsAppWebhook, verifyHandshake, verifyHubSignature } from './webhook';
 
 // Low-entropy phrases, so the secret scan never mistakes them for keys (CLAUDE.md).
@@ -193,6 +193,29 @@ describe('a customer’s file', () => {
     const file = await downloadMedia(access, 'media-1', { fetch: fetchImpl, timeoutMs: 1_000 });
     expect(file).toEqual({ bytes, contentType: 'image/png' });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a file over its type’s limit before its bytes are asked for, a video at 16 MB', async () => {
+    const MB = 1024 * 1024;
+    const url = 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1';
+    for (const [mime, size, fits] of [
+      ['image/jpeg', 15 * MB + 1, false],
+      ['video/mp4', 16 * MB + 1, false],
+      ['video/mp4', 16 * MB, true],
+      ['audio/ogg; codecs=opus', 16 * MB, true],
+    ] as const) {
+      const fetchImpl = vi.fn<typeof fetch>((target) =>
+        Promise.resolve(
+          target === url
+            ? new Response(new Uint8Array(size))
+            : Response.json({ url, mime_type: mime, file_size: size }),
+        ),
+      );
+      const file = downloadMedia(access, 'media-1', { fetch: fetchImpl, timeoutMs: 5_000 });
+      if (fits) expect((await file).contentType).toBe(mime.split(';')[0]);
+      else await expect(file).rejects.toBeInstanceOf(MediaTooLarge);
+      expect(fetchImpl).toHaveBeenCalledTimes(fits ? 2 : 1);
+    }
   });
 
   it('refuses an address on any other host before the key is sent there', async () => {

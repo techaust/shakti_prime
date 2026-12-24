@@ -195,6 +195,7 @@ describe.skipIf(noJq)('the merge rule on the agents’ live evals (G6)', () => {
       'packages/voice/src/claude-stream.ts',
       'packages/contracts/src/commands/voice/commands.ts',
       'apps/voice-agent/src/responders.ts',
+      'packages/domain/src/ai/default-model.ts',
     ]) {
       expect({ path, decision: decide({ files: [path], evals: 'passed' }) }).toEqual({
         path,

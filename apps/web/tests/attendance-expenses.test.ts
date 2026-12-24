@@ -234,6 +234,32 @@ describe('POST /api/v1/attendance/check-in', () => {
     expect(row?.n).toBe(1);
   });
 
+  it('records a check-in sent with no place for review, and refuses half a place', async () => {
+    const { geo, ...unplaced } = checkInBody(
+      await upload('attendance_selfie', engineer.principal.id),
+    );
+    const sent = await call(
+      checkInRoute,
+      post('/attendance/check-in', { bearer: engineer }, unplaced),
+    );
+    expect(sent.status, JSON.stringify(sent.body)).toBe(200);
+    expect(CheckInResponse.parse(sent.body)).toMatchObject({
+      id: unplaced.id,
+      distanceM: null,
+      withinGeofence: false,
+      needsReview: true,
+    });
+    const half = await call(
+      checkInRoute,
+      post(
+        '/attendance/check-in',
+        { bearer: engineer },
+        { ...unplaced, id: newId(), geo: { lat: geo.lat } },
+      ),
+    );
+    expect(half.status).toBe(400);
+  });
+
   it('takes the web session from the BOS’s own pages only', async () => {
     session = office.principal;
     try {

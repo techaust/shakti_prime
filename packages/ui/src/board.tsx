@@ -110,14 +110,16 @@ export function BoardColumn({
     >
       <div aria-hidden className={cn('h-[3px]', STAGE_BAR[tone])} />
       <header className="flex items-center justify-between gap-2 px-3 pt-2 pb-1">
-        <Heading id={headingId} ref={heading} tabIndex={-1} className="text-sm font-semibold">
+        <Heading id={headingId} ref={heading} tabIndex={-1} className="text-body font-semibold">
           {title}
         </Heading>
-        <span className="text-text-muted text-xs tabular-nums">{count}</span>
+        <span className="text-text-muted text-caption tabular-nums">{count}</span>
       </header>
-      {note === undefined ? null : <p className="text-text-subtle px-3 pb-1 text-xs">{note}</p>}
+      {note === undefined ? null : (
+        <p className="text-text-subtle px-3 pb-1 text-caption">{note}</p>
+      )}
       {Children.count(children) === 0 ? (
-        <p className="text-text-subtle px-3 pt-1 pb-3 text-sm">{emptyLabel}</p>
+        <p className="text-text-subtle px-3 pt-1 pb-3 text-body">{emptyLabel}</p>
       ) : (
         <ul className="flex flex-col gap-2 p-2">
           {children}
@@ -135,7 +137,11 @@ export function BoardColumn({
       )}
       {loadMore === undefined ? null : (
         <footer className="flex flex-col gap-2 px-2 pb-2">
-          <p id={statusId} role="status" className="text-text-subtle px-1 text-xs tabular-nums">
+          <p
+            id={statusId}
+            role="status"
+            className="text-text-subtle px-1 text-caption tabular-nums"
+          >
             {loadMore.status}
           </p>
           <Button
@@ -222,12 +228,12 @@ export function BoardCard({
         <p className="min-w-0 font-medium break-words">{title}</p>
         {menu}
       </div>
-      <p className="text-text-muted text-sm break-words">{subtitle}</p>
+      <p className="text-text-muted text-body break-words">{subtitle}</p>
       {detail === undefined ? null : (
-        <p className="text-text-muted text-xs break-words tabular-nums">{detail}</p>
+        <p className="text-text-muted text-caption break-words tabular-nums">{detail}</p>
       )}
       {badge}
-      <div className="text-text-subtle flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+      <div className="text-text-subtle flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-caption">
         <span className="tabular-nums">{age}</span>
         <span className="flex min-w-0 items-center gap-1.5">
           {sla === undefined ? null : (

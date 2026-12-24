@@ -5,6 +5,7 @@ import { listProjectPeople } from '../../../../actions/projects';
 import {
   listCrews,
   listUnavailability,
+  projectVisits,
   scheduleBoard,
   scheduleMapOn,
   scheduleQueue,
@@ -44,6 +45,7 @@ function one(value: string | string[] | undefined): string | undefined {
  * The scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04), for the company's
  * schedulers (`projects.schedule.write`): `?company=`, `tab` (board, queue, away, crews), `day`,
  * `range` (day or week) and `view` (engineers or crews). Each tab reads only what it shows.
+ * `project`, from a project's page, opens Book a visit with that project chosen.
  */
 export default async function SchedulePage({
   searchParams,
@@ -69,7 +71,8 @@ export default async function SchedulePage({
   };
   const t = await getTranslations('schedule');
   const names = companyNames(access);
-  const [people, crews, board, queue, away, mapOn] = await Promise.all([
+  const projectId = one(query.project);
+  const [people, crews, board, queue, away, mapOn, chosen] = await Promise.all([
     listProjectPeople({ entityId }),
     listCrews({ entityId }),
     state.tab === 'board'
@@ -83,6 +86,7 @@ export default async function SchedulePage({
     state.tab === 'queue' ? scheduleQueue({ entityId }) : undefined,
     state.tab === 'away' ? listUnavailability({ entityId }) : undefined,
     state.tab === 'board' ? scheduleMapOn({ entityId }) : undefined,
+    projectId === undefined ? undefined : projectVisits({ entityId, projectId }),
   ]);
   const failed = firstFailure(
     ...[people, crews, board, queue, away, mapOn].filter((r) => r !== undefined),
@@ -100,6 +104,7 @@ export default async function SchedulePage({
           )}
           board={board?.ok === true ? board.data : undefined}
           queue={queue?.ok === true ? queue.data : undefined}
+          bookFor={chosen?.ok === true ? chosen.data : undefined}
           away={away?.ok === true ? away.data.items : undefined}
           crews={crews.data.crews}
           people={{

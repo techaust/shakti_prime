@@ -16,6 +16,7 @@ import { schema } from '@shakti/db';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { creditHoldLifted } from '../../sales/credit-facts';
 import { transition } from '../../state-machines/define-machine';
 import {
   salesOrderMachine,
@@ -224,6 +225,10 @@ export async function readSalesOrder(
     hasActiveDispatch = dispatched?.active === true;
   }
   const record = { ...salesOrderRecordOf(row, accountType), hasActiveDispatch };
+  const creditHold = creditHoldOf(row);
+  const mayConfirm =
+    hasGrant(ctx.principal.permissions, 'sales.order.confirm', 'own') &&
+    allows(ctx.principal, record, 'confirm', ctx.now);
   return SalesOrderDto.parse({
     id: row.id,
     entityId: row.entityId,
@@ -257,7 +262,7 @@ export async function readSalesOrder(
     stateChangedAt: row.stateChangedAt.toISOString(),
     confirmedAt: row.confirmedAt?.toISOString() ?? null,
     confirmedByName: row.confirmedByName,
-    creditHold: creditHoldOf(row),
+    creditHold,
     creditRelease:
       row.creditReleasedAt === null || row.creditReleaseReason === null
         ? null
@@ -267,10 +272,11 @@ export async function readSalesOrder(
             releasedAt: row.creditReleasedAt.toISOString(),
           },
     cancelReason: row.cancelReason,
-    // Confirm runs the credit check itself; here only the move and the permission are asked.
+    // Confirm runs the credit check itself; here the move and the permission are asked, and of a
+    // held order also whether that check would pass now, so Confirm never only holds it again.
     canConfirm:
-      hasGrant(ctx.principal.permissions, 'sales.order.confirm', 'own') &&
-      allows(ctx.principal, record, 'confirm', ctx.now),
+      mayConfirm &&
+      (creditHold === null || (await creditHoldLifted(ctx.tx, row, accountType, ctx.now))),
     canRelease:
       hasGrant(ctx.principal.permissions, 'sales.credit.release', 'all') &&
       allows(ctx.principal, record, 'credit.release', ctx.now),

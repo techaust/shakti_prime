@@ -223,7 +223,7 @@ export function AdjustDialog({
         <FailureMessage failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
-            {common('cancel')}
+            {common('notNow')}
           </Button>
           <Button type="submit" pending={pending}>
             {t('adjustSubmit')}
@@ -326,7 +326,7 @@ export function MoveDialog({
         <FailureMessage failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
-            {common('cancel')}
+            {common('notNow')}
           </Button>
           <Button type="submit" pending={pending}>
             {t('moveSubmit')}
@@ -392,7 +392,7 @@ export function ReverseDialog({
         <FailureMessage failure={formFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
-            {common('cancel')}
+            {common('notNow')}
           </Button>
           <Button type="submit" variant="danger" pending={pending}>
             {t('reverseSubmit')}

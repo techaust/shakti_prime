@@ -5,16 +5,20 @@ import {
   SalesOrderPageDto,
   SalesOrderRefInput,
   SearchInput,
+  type Principal,
   type SalesOrderDto,
   type SalesOrderRowDto,
   type SalesOrderState,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, desc, eq, ilike, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNotNull, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
+import { customerReadIn } from '../crm/customer-read-in';
 import {
   keysetOrder,
   afterCursor,
+  mergeParts,
   nextCursor,
   orderTerms,
   sortText,
@@ -57,8 +61,8 @@ function checkOrderRead(ctx: OrderListContext): void {
 
 /**
  * `/orders` (docs/03-roadmap-appendix/phase1.md §8.3): the orders the caller can read, newest first, of one
- * company or every company of the request, optionally of one state and of a number holding `q`
- * (RPT-03, candidates from `orderNumberMatches`). Keyset paging on
+ * company or every company of the request, optionally of one state, of those held for credit, and of
+ * a number holding `q` (RPT-03, candidates from `orderNumberMatches`). Keyset paging on
  * `sales_orders_entity_created_idx` (one company) or `sales_orders_created_idx` (several), read
  * backwards; the customer's name from the customer row, readable through the lead or the
  * relationship.
@@ -68,36 +72,77 @@ export async function listSalesOrders(
   rawInput: unknown,
 ): Promise<SalesOrderPageDto> {
   const input = parseQueryInput(ListSalesOrdersInput, rawInput, 'sales.order.list');
-  const order = orderOrder();
+  return orderPage([await readOrders(ctx, input)], input.limit);
+}
+
+/**
+ * The orders list of a whole request (`/orders`): a team reader's is read company by company, so it
+ * shows their teams' orders of each (`readAcrossCompanies()`). An order of a quote is read with its
+ * lead, a dealer's own with the dealer.
+ */
+export async function listSalesOrdersAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<SalesOrderPageDto> {
+  const input = parseQueryInput(ListSalesOrdersInput, rawInput, 'sales.order.list');
+  const parts = await readAcrossCompanies(
+    principal,
+    ['crm.lead.read', 'crm.account.read'],
+    input.entityId,
+    read,
+    (ctx) => readOrders(ctx, input),
+  );
+  return orderPage(parts, input.limit);
+}
+
+/** One request context's page of orders after the cursor, each with its place in the order. */
+async function readOrders(ctx: OrderListContext, input: OrderListFilter) {
   const rows = await salesOrderListQuery(ctx, input);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
+  return {
+    rows: rows
+      .slice(0, input.limit)
+      .map((row) => ({ row, place: { value: row.sortValue, id: row.id } })),
+    more: rows.length > input.limit,
+    capped: input.q === undefined ? false : await searchReachedCap(ctx, input.q, stateOf(input)),
+  };
+}
+
+/** The page made of one read, or of one read per company. */
+function orderPage(
+  parts: readonly Awaited<ReturnType<typeof readOrders>>[],
+  limit: number,
+): SalesOrderPageDto {
+  const order = orderOrder();
+  const { rows, more } = mergeParts(order, parts, limit);
   return SalesOrderPageDto.parse({
-    items: page.map(toSalesOrderRow),
-    searchCapped: input.q === undefined ? false : await searchReachedCap(ctx, input.q, input.state),
-    nextCursor: nextCursor(
-      order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.id },
-    ),
+    items: rows.map((r) => toSalesOrderRow(r.row)),
+    searchCapped: parts.some((p) => p.capped),
+    nextCursor: nextCursor(order, more, rows.at(-1)?.place),
   });
+}
+
+interface OrderListFilter {
+  entityId?: number | undefined;
+  state?: SalesOrderState | undefined;
+  heldForCredit?: true | undefined;
+  q?: string | undefined;
+  cursor?: string | undefined;
+  limit: number;
+}
+
+/** The one state the rows are in: an order held for credit is a draft. */
+function stateOf(input: OrderListFilter): SalesOrderState | undefined {
+  return input.heldForCredit === true ? 'draft' : input.state;
 }
 
 /**
  * The query `listSalesOrders` runs, unexecuted, so the plan can be read
  * (`tests/spike/orders-explain.ts`). Checks the permission and the companies first.
  */
-export function salesOrderListQuery(
-  ctx: OrderListContext,
-  input: {
-    entityId?: number | undefined;
-    state?: SalesOrderState | undefined;
-    q?: string | undefined;
-    cursor?: string | undefined;
-    limit: number;
-  },
-) {
+export function salesOrderListQuery(ctx: OrderListContext, input: OrderListFilter) {
   checkOrderRead(ctx);
+  const state = stateOf(input);
   const so = schema.salesOrders;
   const a = schema.accounts;
   const order = orderOrder();
@@ -108,8 +153,9 @@ export function salesOrderListQuery(
     .where(
       and(
         inArray(so.entityId, companies(ctx, input.entityId)),
-        input.state === undefined ? undefined : eq(so.state, input.state),
-        input.q === undefined ? undefined : orderNumberMatches(input.q, input.state),
+        state === undefined ? undefined : eq(so.state, state),
+        input.heldForCredit === true ? isNotNull(so.creditHeldAt) : undefined,
+        input.q === undefined ? undefined : orderNumberMatches(input.q, state),
         afterCursor(order, input.cursor),
       ),
     )
@@ -208,7 +254,13 @@ export function orderSearchQuery(ctx: OrderListContext, input: { q: string; limi
     })
     .from(so)
     .innerJoin(a, eq(a.id, so.accountId))
-    .where(and(orderNumberMatches(input.q), inArray(so.entityId, [...ctx.entityIds])))
+    .where(
+      and(
+        orderNumberMatches(input.q),
+        inArray(so.entityId, [...ctx.entityIds]),
+        customerReadIn(so.accountId, so.entityId),
+      ),
+    )
     .orderBy(sql`lower(${so.soNo}) = lower(${input.q}) desc`, desc(so.createdAt), desc(so.id))
     .limit(input.limit);
 }

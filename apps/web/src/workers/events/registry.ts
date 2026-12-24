@@ -13,6 +13,7 @@ import { indexJobOf } from '../knowledge/job';
 import { discardVaultMasker, maskingConfigured, vaultMasker } from '../ocr/vault-masker';
 import { handleHandoverEvent } from '../handover/handover-event';
 import { handleProjectDraft } from '../projects/draft-event';
+import { handleLeaveApproved } from '../projects/leave-approved-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 // G6: the demotion's notice, then its alert.
@@ -161,6 +162,13 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     },
   },
   'calls.dial.completed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleCallSummaryEvent(event, ctx);
+    },
+  },
+  // A failed call transcript a person asked for again: the same work as an ended dial's.
+  'calls.transcript.requested': {
     ordering: 'every',
     handle: async (event, ctx) => {
       await handleCallSummaryEvent(event, ctx);
@@ -417,6 +425,14 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'finance.order.paid': { ordering: 'every', handle: incentives('paid') },
   'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
   'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
+  // Approved leave becomes the person's time away on the visit schedule, once per leave however
+  // often delivered; a visit already booked on those days shows as a clash and is not moved.
+  'hr.leave.approved': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleLeaveApproved(event, ctx);
+    },
+  },
 };
 
 /** DP1: an erasure's files lose their bytes. */

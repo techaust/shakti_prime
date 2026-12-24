@@ -40,6 +40,8 @@ import {
   getProjectHandover,
   listCmcRegister,
 } from '../../src/queries/projects/handover';
+import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
+import { handoverKitGaps } from '../../src/queries/projects/paper-gaps';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // J11 Handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06
@@ -400,6 +402,50 @@ describe('the kit', () => {
       { projectId: project, fileId: first },
       { projectId: project, fileId: second },
     ]);
+  });
+});
+
+describe('what a paper would lack, read before it is made', () => {
+  const gaps = (who: Principal, project: string) =>
+    asPrincipal(who, (context) => handoverKitGaps(context, project));
+
+  it('names the certificates with no copy filed, and drops one once it is', async () => {
+    const project = await makeProject('surya_ghar');
+    expect(await gaps(manager, project)).toEqual({
+      handedOver: false,
+      warranties: [],
+      certificates: ['commissioning_report', 'net_meter_certificate'],
+    });
+    const gateId = await atNetMeter(project);
+    expect((await gaps(manager, project)).certificates).toEqual(['commissioning_report']);
+    await run(gm, approveSubsidyGate, { entityId: E, gateId });
+    expect(await gaps(gm, project)).toMatchObject({ handedOver: true });
+  });
+
+  it('asks a standard project for no net meter certificate', async () => {
+    const project = await makeProject('standard');
+    expect((await gaps(manager, project)).certificates).toEqual(['commissioning_report']);
+  });
+
+  it('is refused to an engineer not on the project, the platform and another company', async () => {
+    const project = await makeProject('standard');
+    for (const who of [engineer, workers(), otherManager]) {
+      await expect(gaps(who, project)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+  });
+
+  it('names a company’s missing details, never their values, and hides another company', async () => {
+    const own = await asPrincipal(manager, (context) => companyPaperGaps(context, E));
+    const [row] = await asMigrator(
+      (m) => m<{ gstin: string | null; bank: boolean }[]>`
+        select gstin, bank_details_set as bank from entities where id = ${E}`,
+    );
+    expect(own.missing.includes('gstin')).toBe(row?.gstin === null);
+    expect(own.missing.includes('bank')).toBe(row?.bank === false);
+    expect(Object.keys(own).sort()).toEqual(['legalName', 'missing']);
+    await expect(
+      asPrincipal(manager, (context) => companyPaperGaps(context, OTHER)),
+    ).rejects.toMatchObject({ code: 'not_found' });
   });
 });
 

@@ -8,6 +8,7 @@ import {
   expiredSignInPath,
   needsSignIn,
   PATH_HEADER,
+  safeReturnAddress,
   safeReturnPath,
   signInPath,
   SECURE_SESSION_COOKIE,
@@ -83,6 +84,29 @@ describe('safeReturnPath', () => {
       '/home /x',
     ]) {
       expect(safeReturnPath(raw)).toBe('/home');
+    }
+  });
+});
+
+describe('safeReturnAddress', () => {
+  it('keeps the query of a BOS screen, as fields and nothing more', () => {
+    expect(safeReturnAddress('/leads/board?pipeline=farmer_pumps&show=won#top')).toBe(
+      '/leads/board?pipeline=farmer_pumps&show=won',
+    );
+    expect(safeReturnAddress('/leads')).toBe('/leads');
+    expect(safeReturnAddress('/leads?next=//evil.example')).toBe('/leads?next=%2F%2Fevil.example');
+  });
+
+  it('answers /home, without a query, for anything else', () => {
+    for (const raw of [
+      undefined,
+      '//evil.example/home?a=1',
+      'https://evil.example/home?a=1',
+      '/sign-in?reason=no_access',
+      '/home /x?a=1',
+      '/\\evil.example?a=1',
+    ]) {
+      expect(safeReturnAddress(raw)).toBe('/home');
     }
   });
 });

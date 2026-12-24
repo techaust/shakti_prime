@@ -6,6 +6,7 @@ Every colour, text size, measure and control in the light and dark themes and th
 
 - See each colour and how readable it is on a card.
 - Try the buttons, fields, lists and dialogs in both themes.
+- Open **Shared parts** to see the parts that screens are built from, each in every state.
 
 ## Good to know
 

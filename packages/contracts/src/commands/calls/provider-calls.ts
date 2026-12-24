@@ -263,12 +263,15 @@ export type DialPhoneDto = z.infer<typeof DialPhoneDto>;
 
 /**
  * Whether the Dial key is offered on a lead of a company: the runtime has a telephony provider and
- * the company a 140 or 160 calling number in use (`available`), and whether the caller has set
- * their own dial phone there. Without it the manual flow stays.
+ * the company a 140 or 160 calling number in use, with calling from the screen turned on
+ * (`available`), and whether the caller has set their own dial phone there. Without it the manual
+ * flow stays; `switchedOff` when only an Executive's switch stands in the way, which the call bar
+ * says.
  */
 export const DialReadinessDto = z
   .object({
     available: z.boolean(),
+    switchedOff: z.boolean(),
     dialPhoneSet: z.boolean(),
     /**
      * The recording notice (`WORKSHOP_DEFAULTS.calling.recordingNotice`) in both variants, which

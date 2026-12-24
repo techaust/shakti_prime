@@ -15,6 +15,7 @@ import { setPrice } from '../../src/commands/pricing/set-price';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems } from '../../src/queries/catalogue/list-items';
+import { countUnpriced, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 
@@ -185,6 +186,59 @@ describe('listKitPrices and listPriceChanges (Price Master)', () => {
     await expect(
       asPrincipal(principalFor('field_engineer', [1]), (ctx) =>
         listKitPrices(ctx, { priceListId: ids.sharedList }),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('counts the items and kits a list leaves without a price, as its rows show them', async () => {
+    const count = (priceListId: string) =>
+      asPrincipal(exec, (ctx) => countUnpriced(ctx, { priceListId }));
+    const before = await count(ids.sharedList);
+    // The pump and the kit are priced on it; the other pump and the cable are not.
+    const unpriced = async (priceListId: string) => {
+      const items: string[] = [];
+      const kits: string[] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await asPrincipal(exec, (ctx) =>
+          listPrices(ctx, { priceListId, limit: 200, cursor }),
+        );
+        items.push(...page.items.filter((r) => r.price === null).map((r) => r.itemId));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      do {
+        const page = await asPrincipal(exec, (ctx) =>
+          listKitPrices(ctx, { priceListId, limit: 200, cursor }),
+        );
+        kits.push(...page.items.filter((r) => r.price === null).map((r) => r.kitId));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      return { items, kits };
+    };
+    const shared = await unpriced(ids.sharedList);
+    expect(shared.items).toEqual(expect.arrayContaining([ids.pumpB, ids.cable]));
+    expect(shared.items).not.toContain(ids.pumpA);
+    expect(shared.items).not.toContain(ids.archived);
+    expect(before).toEqual({ items: shared.items.length, kits: shared.kits.length });
+    // Pricing one more item takes it off the count.
+    await asPrincipal(exec, (context) =>
+      runCommand(
+        setPrice,
+        { context, audit, outbox },
+        { priceListId: ids.sharedList, itemId: ids.cable, price: '80.00' },
+      ),
+    );
+    expect(await count(ids.sharedList)).toEqual({ items: before.items - 1, kits: before.kits });
+
+    // Another company's list, and a role that reads no prices.
+    await expect(
+      asPrincipal(principalFor('general_manager', [1]), (ctx) =>
+        countUnpriced(ctx, { priceListId: ids.entity2List }),
+      ),
+    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
+    await expect(
+      asPrincipal(principalFor('field_engineer', [1]), (ctx) =>
+        countUnpriced(ctx, { priceListId: ids.sharedList }),
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });

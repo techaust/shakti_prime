@@ -124,3 +124,14 @@ export function safeReturnPath(raw: string | undefined): string {
   const path = raw.split(/[?#]/)[0] ?? '';
   return isBosPath(path) ? path : '/home';
 }
+
+/**
+ * `safeReturnPath()` with the screen's own query, for the company switch: a list comes back with
+ * its filters. The query is read and written again as fields, so nothing else rides along.
+ */
+export function safeReturnAddress(raw: string | undefined): string {
+  const path = safeReturnPath(raw);
+  if (raw?.split(/[?#]/)[0] !== path) return path;
+  const query = new URLSearchParams(/\?([^#]*)/.exec(raw)?.[1] ?? '').toString();
+  return query === '' ? path : `${path}?${query}`;
+}

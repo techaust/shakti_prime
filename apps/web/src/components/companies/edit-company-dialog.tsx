@@ -16,6 +16,7 @@ import {
 import { useTranslations } from 'next-intl';
 import type { SyntheticEvent } from 'react';
 import { updateEntity } from '../../actions/org';
+import { formatCompanyPhone } from '../../print/company-phone';
 import { COMPANY_FIELDS, companyChanges, type CompanyField } from '../../screens/companies';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -192,6 +193,53 @@ function EditCompanyForm({
             inputMode="numeric"
             maxLength={6}
             autoComplete="postal-code"
+          />
+        </Field>
+      </fieldset>
+      <fieldset className="flex flex-col gap-4" aria-describedby="company-contact-intro">
+        <legend className="text-h3 mb-2">{t('contactHeading')}</legend>
+        <p id="company-contact-intro" className="text-text-muted text-sm">
+          {t('contactIntro')}
+        </p>
+        <Field
+          id="company-phone"
+          label={t('phone')}
+          helper={t('phoneHelper')}
+          error={fieldError('phone')}
+        >
+          <Input
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            defaultValue={company.phone === null ? '' : formatCompanyPhone(company.phone)}
+            maxLength={20}
+            autoComplete="off"
+          />
+        </Field>
+        <Field id="company-email" label={t('email')} error={fieldError('email')}>
+          <Input
+            name="email"
+            type="email"
+            defaultValue={company.email ?? ''}
+            maxLength={254}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </Field>
+        <Field
+          id="company-website"
+          label={t('website')}
+          helper={t('websiteHelper')}
+          error={fieldError('website')}
+        >
+          <Input
+            name="website"
+            inputMode="url"
+            defaultValue={company.website ?? ''}
+            maxLength={130}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
           />
         </Field>
       </fieldset>

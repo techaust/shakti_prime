@@ -3,6 +3,14 @@ import { AGENT_DEFAULTS } from '../ai/agent-defaults';
 import type { AiProvider } from '../ai/provider';
 
 /**
+ * How far (cosine distance, 0 to 2) a passage may lie from the question and still answer the staff
+ * search; one farther is no match, so a search can say that nothing matches. Set from the measured
+ * distances of `tests/spike/knowledge-floor.ts` with the stand-in embedding: it must be measured
+ * and set again with the real model before the search is switched on.
+ */
+export const KNOWLEDGE_FARTHEST_MATCH = 0.95;
+
+/**
  * The staff search's question as an embedding (`inputType: 'query'`, masked by the wrapper), its
  * spend counted for the whole group under the vault's search name and held to its daily cap; or
  * undefined while no `VOYAGE_API_KEY` is set, so the screen says search is not available yet. The

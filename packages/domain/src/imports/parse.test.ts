@@ -95,6 +95,24 @@ describe('parseImportFile: CSV', () => {
     expect(parsed.headerLine).toBe(3);
   });
 
+  it('takes off the mark our downloads put before a formula, and no other', async () => {
+    const lines = [
+      "Name,'+91 number,Note",
+      `Ram,'+91 98765 43210,"'=1+1, twice"`,
+      "Sita,'-cmd,'@SUM(A1)",
+      "'Gopal,O'Neil,'' ditto",
+      "Hari,-4000.00,''=2",
+    ];
+    const parsed = await parseImportFile(text(lines.join('\n')));
+    expect(parsed.columns).toEqual(['Name', '+91 number', 'Note']);
+    expect(parsed.rows).toEqual([
+      ['Ram', '+91 98765 43210', '=1+1, twice'],
+      ['Sita', '-cmd', '@SUM(A1)'],
+      ["'Gopal", "O'Neil", "'' ditto"],
+      ['Hari', '-4000.00', "''=2"],
+    ]);
+  });
+
   it('names blank and repeated columns, and widens the header for longer rows', async () => {
     const parsed = await parseImportFile(text('Name,,Phone,phone\nA,x,1,2,extra\n'));
     expect(parsed.columns).toEqual(['Name', 'Column 2', 'Phone', 'phone (2)', 'Column 5']);
@@ -140,6 +158,16 @@ describe('parseImportFile: XLSX', () => {
       ['Ram', '9876543210', '2026-09-01'],
       ['Sita', '9812345678'],
     ]);
+  });
+
+  it('takes the mark off a download saved again as a workbook', async () => {
+    const parsed = await parseImportFile(
+      await workbook([
+        ['Name', 'Mobile'],
+        ['Ram', "'+91 98765 43210"],
+      ]),
+    );
+    expect(parsed.rows).toEqual([['Ram', '+91 98765 43210']]);
   });
 
   it('refuses a damaged workbook', async () => {

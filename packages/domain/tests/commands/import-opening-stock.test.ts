@@ -1,4 +1,4 @@
-import { type ImportJobDto, type Principal } from '@shakti/contracts';
+import { newId, type ImportJobDto, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -192,6 +192,92 @@ describe('the opening stock import', () => {
     expect(third.validRows).toBe(1);
     expect((await committed(third)).state).toBe('committed');
     expect(await onHand(ENTITY, f.binA, f.cable)).toBe('3.000');
+  });
+
+  it('takes the same serials again after an undo, and no serial that did more than come in', async () => {
+    await clearOpenings();
+    const header = 'Hub,Bin,SKU,Qty,Cost,Serial';
+    const pump = (n: string) => `H${f.tag},A1,SP-${f.tag},1,5000,AG-${f.tag}-${n}`;
+    const file = (...lines: string[]) => [header, ...lines].join('\n');
+    const cable = `H${f.tag},A1,SC-${f.tag},4,100,`;
+    const serialIn = (n: string) =>
+      asPrincipal(exec, ({ tx }) =>
+        stockMove(tx, [
+          {
+            reason: 'adjust_gain',
+            entityId: ENTITY,
+            itemId: f.pump,
+            toBinId: f.binA,
+            qty: '1',
+            serialNo: `AG-${f.tag}-${n}`,
+          },
+        ]),
+      );
+    // GAIN came in by an adjustment and went out by its reversal; SOLD was entered with no movement.
+    const [gain] = await serialIn('GAIN');
+    await asPrincipal(exec, ({ tx }) =>
+      stockMove(tx, [{ reason: 'reversal', reversesId: gain ?? '' }]),
+    );
+    await asMigrator(
+      (m) => m`insert into serials (id, entity_id, item_id, serial_no, state, created_by)
+                 values (${newId()}, ${ENTITY}, ${f.pump}, ${`AG-${f.tag}-SOLD`}, 'with_customer', ${exec.id})`,
+    );
+
+    for (const time of ['first', 'second', 'third']) {
+      const checked = await previewed(file(pump('1'), cable, pump('GAIN'), pump('SOLD')));
+      expect(checked, time).toMatchObject({ validRows: 2, invalidRows: 2 });
+      const refused = await asPrincipal({ ...exec, entityIds: [ENTITY] }, (ctx) =>
+        listImportRows(ctx, { entityId: ENTITY, jobId: checked.id, state: 'invalid', limit: 50 }),
+      );
+      expect(refused.rows.map((r) => [r.rowNo, r.errors.map((e) => e.code)])).toEqual([
+        [3, ['serial_taken']],
+        [4, ['serial_taken']],
+      ]);
+      expect(await committed(checked)).toMatchObject({ state: 'committed', committedRows: 2 });
+      expect(await serialOf(f.pump, `AG-${f.tag}-1`)).toMatchObject({ state: 'in_stock' });
+      await run(rollbackImportJob, { entityId: ENTITY, jobId: checked.id });
+      expect(await serialOf(f.pump, `AG-${f.tag}-1`)).toMatchObject({ state: 'scrapped' });
+    }
+  });
+
+  it('refuses in its own words an undo whose stock has moved since, and takes nothing back', async () => {
+    await clearOpenings();
+    const serialNo = `MV-${f.tag}-1`;
+    const job = await committed(
+      await previewed(
+        [
+          'Hub,Bin,SKU,Qty,Cost,Serial',
+          `H${f.tag},A1,SC-${f.tag},6,100,`,
+          `H${f.tag},A1,SP-${f.tag},1,5000,${serialNo}`,
+        ].join('\n'),
+      ),
+    );
+    const undo = () => run(rollbackImportJob, { entityId: ENTITY, jobId: job.id });
+    const refusal = { code: 'conflict', details: { reason: 'import_opening_stock_moved' } };
+    const move = (itemId: string, from: string, to: string, qty: string, serial?: string) =>
+      asPrincipal(exec, ({ tx }) =>
+        stockMove(tx, [
+          {
+            reason: 'transfer',
+            entityId: ENTITY,
+            itemId,
+            fromBinId: from,
+            toBinId: to,
+            qty,
+            ...(serial === undefined ? {} : { serialNo: serial }),
+          },
+        ]),
+      );
+    // The serial in another bin, then part of the cable: either stops the whole undo.
+    await move(f.pump, f.binA, f.binB, '1', serialNo);
+    await expect(undo()).rejects.toMatchObject(refusal);
+    await move(f.pump, f.binB, f.binA, '1', serialNo);
+    await move(f.cable, f.binA, f.binB, '2');
+    await expect(undo()).rejects.toMatchObject(refusal);
+    expect(await onHand(ENTITY, f.binA, f.cable)).toBe('4.000');
+    expect(await serialOf(f.pump, serialNo)).toMatchObject({ state: 'in_stock' });
+    await move(f.cable, f.binB, f.binA, '2');
+    expect((await undo()).state).toBe('rolled_back');
   });
 
   it('is never reversed by hand, and its rollback passes over a line an earlier version reversed (review probe B)', async () => {

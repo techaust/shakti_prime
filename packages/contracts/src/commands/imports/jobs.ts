@@ -363,6 +363,8 @@ export const ListImportRowsInput = z
   .object({
     ...JobRef,
     state: ImportRowStateSchema.optional(),
+    /** Only the rows ready to add that may already be on the list, whatever the kind. */
+    suggested: z.literal(true).optional(),
     /** The last row number of the previous page. */
     after: z.number().int().min(0).optional(),
     limit: z.number().int().min(1).max(200).default(50),

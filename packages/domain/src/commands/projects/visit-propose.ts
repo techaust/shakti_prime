@@ -118,6 +118,7 @@ export const proposeVisit = defineCommand({
       entityId: offer.entityId,
       projectId: offer.projectId,
       milestoneId: offer.milestoneId,
+      subsidyStage: null,
       engineerId: offer.engineerId,
       crewId: null,
       startsAt: offer.startsAt.toISOString(),

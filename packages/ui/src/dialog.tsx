@@ -53,7 +53,10 @@ export function DialogContent({
   returnFocusTo,
   onCloseAutoFocus,
   ...props
-}: ComponentProps<typeof DialogPrimitive.Content> & { closeLabel: string } & ReturnFocusProps) {
+}: ComponentProps<typeof DialogPrimitive.Content> & {
+  /** The name of the cross in the corner; without one there is no cross, as on a question. */
+  closeLabel?: string;
+} & ReturnFocusProps) {
   return (
     <DialogPrimitive.Portal>
       <DialogOverlay />
@@ -67,7 +70,7 @@ export function DialogContent({
         )}
       >
         {children}
-        <CloseButton label={closeLabel} />
+        {closeLabel === undefined ? null : <CloseButton label={closeLabel} />}
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

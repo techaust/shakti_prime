@@ -307,8 +307,17 @@ export function importFileReadable(
   return declared === 'csv' || checkZipArchive(bytes, limits).ok;
 }
 
+/**
+ * A cell without the `'` our own downloads put before `=`, `+`, `-` and `@` so that no spreadsheet
+ * works the cell out (`csvField` in the web app): a downloaded file sent back reads as it was
+ * first sent. Any other `'` is the file's own and stays.
+ */
+function withoutFormulaGuard(cell: string): string {
+  return /^'[=+\-@]/.test(cell) ? cell.slice(1) : cell;
+}
+
 function trimRow(row: readonly string[]): string[] {
-  const cells = row.map((c) => c.trim());
+  const cells = row.map((c) => withoutFormulaGuard(c.trim()));
   while (cells.length > 0 && cells[cells.length - 1] === '') cells.pop();
   return cells;
 }

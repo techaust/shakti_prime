@@ -27,6 +27,8 @@ export interface ScanResult {
    * what is still there on every delivery, so a deletion that failed is tried again.
    */
   originalKey?: string;
+  /** The version of a document the render worker printed (`RecordRenderedFileInput`). */
+  documentVersion?: number;
   /** How many pages of a vault PDF the worker has sent the next delivery on from (`files.file.continue_check`). */
   maskedPagesSent?: number;
   /**
@@ -34,6 +36,8 @@ export interface ScanResult {
    * customer document, which its filing keeps as the identity document's (SECURITY §5).
    */
   lastFour?: { aadhaar: string[]; bankAccount: string[] };
+  /** The customer sent it as a WhatsApp sticker (`messaging.media.attach`). */
+  sticker?: boolean;
 }
 
 export function scanResultOf(row: Pick<FileRow, 'scanResult'>): ScanResult {

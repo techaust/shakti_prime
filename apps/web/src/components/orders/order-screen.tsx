@@ -166,7 +166,8 @@ export function OrderScreen({
           ) : null}
           {order.canRelease ? (
             <Button
-              variant="secondary"
+              // The way on for a held order; plain only when its hold would lift by itself now.
+              variant={order.canConfirm ? 'secondary' : 'primary'}
               onClick={() => {
                 setAsking('release');
               }}
@@ -196,7 +197,9 @@ export function OrderScreen({
     >
       <FailureMessage failure={confirm.failure} />
       {order.creditHold === null ? null : <HoldNote hold={order.creditHold} />}
-      {order.creditHold !== null && order.canRelease ? (
+      {order.creditHold !== null && order.canConfirm ? (
+        <p className="text-text-muted text-sm">{t('page.holdLifted')}</p>
+      ) : order.creditHold !== null && order.canRelease ? (
         <p className="text-text-muted text-sm">{t('page.releaseIntro')}</p>
       ) : null}
       {order.state === 'draft' && order.canConfirm && order.creditHold === null ? (

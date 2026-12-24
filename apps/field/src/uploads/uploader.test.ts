@@ -1,10 +1,11 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import type { ApiResult } from '../auth/api';
 import { recordCheckIn } from '../capture/capture';
+import { keepFieldPhoto } from '../jobs/job-actions';
 import type { PhotoFiles } from '../jobs/photo-files';
 import { createSyncEngine, type PhotoTransport, type SyncEngine } from '../sync/engine';
 import type { PhotoModel } from '../sync/models';
-import { SYNC_TABLES } from '../sync/schema';
+import { PLACE_WAIT_MS, SYNC_TABLES } from '../sync/schema';
 import { ENTITY, fakeOffice, PERSON, type FakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import { appUploader, forgetAppUploader } from './app-uploader';
@@ -430,6 +431,68 @@ describe('the uploader', () => {
     const [photo] = await rows(p);
     expect(mine.getStatus()).toMatchObject({ waiting: 0, oldestTakenAt: null, sending: null });
     expect([...mine.getStatus().landed]).toEqual([photo?.id]);
+  });
+});
+
+describe('a photo whose place is still being found', () => {
+  const HERE = { lat: 26.5012, lng: 74.8503, accuracyM: 9 };
+  const keepOne = (p: Phone, position: Parameters<typeof keepFieldPhoto>[1]['position']) =>
+    keepFieldPhoto(p.engine, {
+      purpose: 'arrival_photo',
+      entityId: ENTITY,
+      photo: takenPhoto('pump'),
+      position,
+      at: new Date(p.office.now()).toISOString(),
+    });
+  const places = (p: Phone) =>
+    [...p.office.uploads.values()].map((u) => u.photo.capture?.lat ?? null);
+
+  it('waits for it, Send now or not, while the photos after it go, and is sent with it', async () => {
+    const p = phone();
+    let found: (place: typeof HERE) => void = () => undefined;
+    const photoId = await keepOne(p, () => new Promise((resolve) => (found = resolve)));
+    await checkIn(p);
+    const uploader = p.uploader();
+    expect(await uploader.runOnce(true)).toMatchObject({ kind: 'done', landed: 1 });
+    expect([...p.office.uploads.keys()].includes(photoId)).toBe(false);
+    found(HERE);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await uploader.runOnce()).toMatchObject({ kind: 'done', landed: 1 });
+    expect(p.office.uploads.get(photoId)?.photo.capture).toMatchObject(HERE);
+  });
+
+  it('goes without one at once when there is none, and after the wait when the app was closed', async () => {
+    const none = phone();
+    await keepOne(none, () => Promise.resolve(undefined));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(await none.uploader().runOnce()).toMatchObject({ kind: 'done', landed: 1 });
+    expect(places(none)).toEqual([null]);
+
+    const closed = phone();
+    await keepOne(closed, () => new Promise(() => undefined));
+    expect(await closed.uploader().runOnce()).toMatchObject({ kind: 'done', landed: 0 });
+    closed.office.advance(PLACE_WAIT_MS);
+    expect(await closed.uploader().runOnce()).toMatchObject({ kind: 'done', landed: 1 });
+
+    // A clock put back meanwhile does not hold the photo until it catches up.
+    const back = phone();
+    await keepOne(back, () => new Promise(() => undefined));
+    back.office.advance(-24 * 60 * 60_000);
+    expect(await back.uploader().runOnce()).toMatchObject({ kind: 'done', landed: 1 });
+  });
+
+  it('never leaves the phone once the person removed it, its place found or not', async () => {
+    const p = phone();
+    let found: (place: typeof HERE) => void = () => undefined;
+    const photoId = await keepOne(p, () => new Promise((resolve) => (found = resolve)));
+    await p.engine.removePhoto(photoId);
+    found(HERE);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    p.office.advance(PLACE_WAIT_MS);
+    const uploader = p.uploader();
+    expect(await uploader.runOnce(true)).toMatchObject({ kind: 'done', landed: 0 });
+    expect(p.office.uploads.size).toBe(0);
+    expect(uploader.getStatus().waiting).toBe(0);
   });
 });
 

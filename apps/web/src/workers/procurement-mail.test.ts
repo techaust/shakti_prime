@@ -25,6 +25,7 @@ function mailTo(to: PurchaseOrderMailTo['to']): PurchaseOrderMailTo {
     poNo: 'SS/PO/2026-27/0007',
     companyName: 'Shakti Supreme Private Limited',
     to,
+    senderName: 'Asha Verma',
     replyTo: 'buyer@shakti.example.in',
   };
 }
@@ -73,6 +74,8 @@ describe('the purchase order mailer (review findings 4 and R2)', () => {
       ],
     });
     expect(message?.text).toContain('Sales desk');
+    // Signed by the person who sent it, for the company.
+    expect(message?.text).toMatch(/\n\nAsha Verma\nShakti Supreme Private Limited$/);
     expect(d.tellSender).not.toHaveBeenCalled();
   });
 

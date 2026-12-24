@@ -81,28 +81,105 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       ONE_PULL_REQUEST: ${{ inputs.pull_request }}
-      # The files that define the checks, for MERGE_RULE and OWN_CHECKS alike. The agents' prompts,
-      # their eval and injection sets, their defaults, the model wrapper and models, and the live
-      # eval scripts are among them (AU1, phase 6 question 6 (a)): such a change waits for the
-      # owner, who reads the live evals (agent-evals.yml) first.
+      # The files that define the checks, for MERGE_RULE and OWN_CHECKS alike. This list, with
+      # PACKAGE_KEYS below, is the one place that names them; the documents name only their kinds:
+      # - the workflows, and the settings, ignore files and programs the checks run with: a check
+      #   passes unread when any of them leaves a file out, is emptied or ends the run early;
+      # - what the test configs load before the tests, and what the Playwright config imports;
+      # - what pnpm takes scripts, hooks and settings from, in any folder: a package described by
+      #   `package.json5` or `package.yaml`, the hooks of `.pnpmfile.cjs` and `.pnpmfile.mjs`, a
+      #   `binding.gyp` (the install runs `node-gyp rebuild` on it, and its commands with that),
+      #   `.npmrc` (the registry), and `pnpm-workspace.yaml`: a package with one of its own is its
+      #   own workspace, whose `scriptShell` runs that package's checks;
+      # - what should never be committed and is used when it is: a tool under `node_modules` stays
+      #   there through an install and runs in place of the real one, turbo replays a passed check
+      #   from `.turbo` (its cache, and its `config.json` names a remote one), `tsc` skips what a
+      #   `.tsbuildinfo` calls checked, and the journeys load the root's `.env`;
+      # - `.gitattributes`, which can hide a file's text from what reads the history's changes, and
+      #   `.node-version`, the Node the checks run on. Vitest reads a `vite.config` where a package
+      #   has no `vitest.config`;
+      # - the agents' prompts, their eval and injection sets, their defaults, the model wrapper and
+      #   models, and the live eval scripts (AU1, phase 6 question 6 (a)): such a change waits for
+      #   the owner, who reads the live evals (agent-evals.yml) first. The default model's file
+      #   (`default-model.ts`) waits for the owner's reading alone: no live run is asked for on it
+      #   while neither EVAL_PATHS nor agent-evals.yml names it.
+      # Left out, since ordinary work changes them: the copy lint's own settings
+      # (`copy-lint.config.json`: each new button key), the journeys' seeds and the lockfile.
+      # The names count in any capitals, as a Windows runner reads them, so they are written small.
       CHECKS_PATH: |
-        def checks_path:
+        def checks_path: ascii_downcase |
           test("^\\.github/")
           or test("(^|/)turbo\\.jsonc?$")
-          or test("(^|/)(vitest|playwright)(\\.[^/]+)?\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)(vitest|vite|playwright)(\\.[^/]+)?\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)jest(\\.[^/]+)?\\.config\\.([cm]?[jt]s|json)$")
           or test("(^|/)eslint\\.config\\.[cm]?[jt]s$")
           or . == ".gitleaksignore"
-          or . == "pnpm-workspace.yaml"
+          or . == ".gitleaks.toml"
+          or test("(^|/)[jt]sconfig[^/]*\\.json$")
+          or test("\\.tsbuildinfo$")
+          or test("(^|/)\\.turbo/")
+          or test("(^|/)\\.prettierrc[^/]*$")
+          or test("(^|/)prettier\\.config\\.[cm]?[jt]s$")
+          or test("(^|/)\\.(prettier|git)ignore$")
+          or test("(^|/)\\.editorconfig$")
+          or test("(^|/)babel\\.config\\.([cm]?[jt]s|json)$")
+          or test("(^|/)\\.babelrc[^/]*$")
+          or test("(^|/)drizzle\\.config\\.([cm]?[jt]s|json)$")
+          or test("(^|/)tests/(global|file)-setup\\.[cm]?[jt]s$")
+          or . == "apps/field/src/test/setup.ts"
+          or . == "apps/web/e2e/setup/server-env.ts"
+          or . == "apps/web/e2e/support/parts.ts"
+          or test("^apps/web/scripts/(check-)?js-budget\\.ts$")
+          or test("^packages/tokens/scripts/")
+          or test("^tools/lint/")
+          or test("^tools/copy-lint/src/")
+          or test("^tools/load/(check-harness\\.mjs|lib/harness\\.js)$")
+          or test("(^|/)\\.env$")
+          or test("(^|/)pnpm-workspace\\.yaml$")
+          or test("(^|/)package\\.(json5|yaml)$")
+          or test("(^|/)\\.pnpmfile\\.[cm]js$")
+          or test("(^|/)\\.npmrc$")
+          or test("(^|/)binding\\.gyp$")
+          or test("(^|/)node_modules/")
+          or test("(^|/)\\.gitattributes$")
+          or test("(^|/)\\.node-version$")
           or test("(^|/)js-budget\\.json$")
           or test("(^|/)lighthouserc\\.json$")
           or test("^packages/domain/src/ai/.+/prompt\\.ts$")
-          or test("^packages/domain/src/ai/(agent-defaults|provider|models)\\.ts$")
+          or test("^packages/domain/src/ai/(agent-defaults|default-model|provider|models)\\.ts$")
           or test("^packages/domain/tests/fixtures/[^/]+-sets\\.ts$")
           or test("^packages/domain/scripts/eval-[^/]+\\.ts$")
           or test("^packages/contracts/src/(agent-evals|commands/voice/commands)\\.ts$")
           or test("^apps/voice-agent/src/(command-sets|prompts|responders)\\.ts$")
           or test("^apps/voice-agent/scripts/eval-[^/]+\\.ts$")
           or test("^packages/voice/src/claude-stream\\.ts$");
+      # The keys of a package.json that a check depends on, as one flat list of names and values:
+      # - each of its `scripts`;
+      # - `name`: `pnpm --filter <name>` that finds no package passes;
+      # - `bin` and `directories` (its `bin`): a workspace package's tools come first on the path of
+      #   the packages that depend on it, before the real tool of that name;
+      # - `babel`, `prettier` and `jest`, where those tools take settings from;
+      # - each dependency that is no plain version range: a package of the workspace, a folder, an
+      #   alias or an address can stand under a tool's name. A change of a range is an ordinary
+      #   dependency bump, whose lockfile pnpm checks. A prerelease has three numbers
+      #   before it (`5.0.0-rc.1`), and what ends as an archive's name does (`.tgz`, `.tar`,
+      #   `.tar.gz`) is no plain version. `packageManager`, `engines` and `devEngines` do not count.
+      PACKAGE_KEYS: |
+        def plain_range:
+          "(?:[0-9]+\\.[0-9]+\\.[0-9]+-[0-9A-Za-z.-]+|(?:[0-9]+|[xX*])(?:\\.(?:[0-9]+|[xX*])){0,2})(?:\\+[0-9A-Za-z.-]+)?" as $version
+          | "(?:(?:~>|[<>]=?|[~^=])\\s*)?v?\($version)" as $one
+          | type == "string" and test("\\A\($one)(?:(?:\\s*\\|\\|\\s*|\\s+-\\s+|\\s+)\($one))*\\z")
+            and (test("\\.(?:tgz|tar|tar\\.gz)(?:[\\s|]|\\z)"; "i") | not);
+        def package_keys:
+          def list($key): .[$key] // {}
+            | if type == "object" then to_entries[] | {key: "\($key).\(.key)", value}
+              else error("\($key) is not a list of names and values") end;
+          [list("scripts"),
+           (("name", "bin", "directories", "babel", "prettier", "jest") as $key
+            | select(has($key)) | {key: $key, value: .[$key]}),
+           (("dependencies", "devDependencies", "optionalDependencies", "peerDependencies") as $key
+            | list($key) | select(.value | plain_range | not))]
+          | from_entries;
       # Judges one pull request against the commit CI ran on and answers `merge`, `update`
       # (main moved: take it into the branch and test again) or `skip: <why>`.
       # $pr: the pull request; $tested: the commit CI ran on; $ci: `passed` or `failed`; $moved:
@@ -110,16 +187,16 @@ jobs:
       # the commits of main that commit does not hold. Read from that commit and its merge base with
       # main: $files: every path that differs (a renamed file both as it was and as it is), with
       # `odd` where either side is no plain file but a link or a submodule; $whole: whether that
-      # list is complete; $scripts: the package.json files whose `scripts` differ.
+      # list is complete; $scripts: the package.json files that differ in a key of PACKAGE_KEYS.
       # A link is read as the file it points to, whose later changes nothing here would see, and a
       # name that is not UTF-8 reaches this workflow with its bytes replaced (U+FFFD), so it cannot
       # be read back: a person looks at both, with or without the label.
       # Only the owner's pull requests and Dependabot's minor and patch bumps merge; a Dependabot
       # group is minor and patch by .github/dependabot.yml, a single bump needs the same major. A
       # pull request that changes the checks themselves waits for the owner's `checks-ok` label
-      # (owner, 13-10-2026): CHECKS_PATH, and the `scripts` of any package.json, so a dependency
-      # bump still merges on green. The label lets it through only while the approval stands (the
-      # step below).
+      # (owner, 13-10-2026): CHECKS_PATH, and the PACKAGE_KEYS of any package.json, so a
+      # dependency bump still merges on green. The label lets it through only while the approval
+      # stands (the step below).
       # G6: $evaled is true when the pull request changes a path of EVAL_PATHS below, and $evals
       # the state of the latest `Agent evals` run on the tested commit (none, running, passed or
       # failed); such a pull request merges only once that run passed.
@@ -130,7 +207,7 @@ jobs:
           | any;
         def labelled($name): any($pr.labels[]; .name == $name);
         ([$files[] | .filename, (.previous_filename // empty)] | map(select(checks_path)))
-          + [$scripts[] | "\(.) (scripts)"]
+          + [$scripts[] | "\(.) (a key the checks depend on)"]
         | unique as $checks
         | [$files[] | select(.odd) | .filename] as $odd
         | if $pr.state != "OPEN" then "skip: not open"
@@ -229,7 +306,7 @@ jobs:
       # push only took main into the branch for it. An absent file is absent, not empty: when
       # two sides are the same the merge is the third, absent or not, and otherwise a file added
       # or deleted on one side and changed on another, or a conflict in `git merge-file`, ends
-      # the approval. A package.json's `scripts` are merged the same way key by key, so a script
+      # the approval. A package.json's PACKAGE_KEYS are merged the same way key by key, so a key
       # main changed is kept and one both sides changed differently ends the approval. So does
       # a commit that cannot be compared, a comparison with no merge base or at GitHub's 300
       # files, a file listed by a comparison and found at none of the commits, and one over the
@@ -250,23 +327,20 @@ jobs:
               [$before, $after | .files[] | .filename, (.previous_filename // empty)]
               | unique[]
               | (if checks_path then "checks"
-                 elif test("(^|/)package\\.json$") then "scripts"
+                 elif test("(^|/)package\\.json$"; "i") then "scripts"
                  else empty end) as $kind
               | "\($kind)\t\(split("/") | map(@uri) | join("/"))"
             end;
         def scripts_merge:
-          if any(.[]; type != "object") then "the scripts are not a list of names and commands"
-          else
-            .[0] as $ours | .[1] as $base | .[2] as $theirs | .[3] as $pushed
-            | [[.[] | keys[]] | unique[]
-               | . as $key
-               | [$ours, $base, $theirs, $pushed | if has($key) then [.[$key]] else [] end]
-               | . as [$o, $b, $t, $p]
-               | (if $o == $b then $t elif $t == $b then $o elif $o == $t then $o else null end) as $merged
-               | select($merged == null or $merged != $p)
-               | $key]
-            | if length == 0 then empty else "the scripts \(join(", "))" end
-          end;
+          .[0] as $ours | .[1] as $base | .[2] as $theirs | .[3] as $pushed
+          | [[.[] | keys[]] | unique[]
+             | . as $key
+             | [$ours, $base, $theirs, $pushed | if has($key) then [.[$key]] else [] end]
+             | . as [$o, $b, $t, $p]
+             | (if $o == $b then $t elif $t == $b then $o elif $o == $t then $o else null end) as $merged
+             | select($merged == null or $merged != $p)
+             | $key]
+          | if length == 0 then empty else join(", ") end;
       # Judges everything pushed since the approved commit as one push from BEFORE (that commit) to
       # AFTER (the tested head). Prints `stands`, `lapse<TAB><why the approval does not stand>`, or
       # `unread<TAB><what GitHub failed to hand over>`, which says nothing about the approval.
@@ -336,12 +410,12 @@ jobs:
             return 1
           fi
         }
-        # The `scripts` of a package.json as JSON, `{}` where the file is absent; fails unless the
-        # file holds one JSON object.
+        # The PACKAGE_KEYS of a package.json as JSON, `{}` where the file is absent; fails unless the
+        # file holds one JSON object and its scripts and dependencies are lists.
         scripts_of() {
           if [ -e "$1" ]; then
-            jq -sc 'if length == 1 and (.[0] | type) == "object" then .[0].scripts // {}
-                    else error("not one object") end' "$1"
+            jq -sc "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
+              then .[0] | package_keys else error("not one object") end' "$1"
           else
             echo '{}'
           fi
@@ -390,12 +464,12 @@ jobs:
             scripts=''
             for side in ours base theirs pushed; do
               if ! one=$(scripts_of "$dir/$side"); then
-                lapse "the scripts of ${path} could not be read"
+                lapse "the keys of ${path} could not be read"
               fi
               scripts+="${one}"$'\n'
             done
             if ! changed=$(jq -rs "${CHECKS_PATH} ${OWN_CHECKS} scripts_merge" <<< "$scripts"); then
-              lapse "the scripts of ${path} could not be read"
+              lapse "the keys of ${path} could not be read"
             fi
             if [ -n "$changed" ]; then
               lapse "the push changed ${changed} of ${path} beyond taking main into the branch"
@@ -491,7 +565,7 @@ jobs:
               <<< "$trees"
           }
 
-          # The `scripts` of a package.json (its path %-encoded) at a commit. Where the file is not
+          # The PACKAGE_KEYS of a package.json (its path %-encoded) at a commit. Where the file is not
           # there, or is not one JSON object GitHub gives whole, the answer names the commit, so it
           # is never the same as another commit's. Fails when the read itself failed.
           scripts_at() {
@@ -499,8 +573,9 @@ jobs:
             if answer=$(gh api "repos/${GH_REPO}/contents/$1?ref=$2" 2> "$RUNNER_TEMP/error"); then
               jq -r 'select(.type == "file" and .encoding == "base64") | .content' <<< "$answer" \
                 | base64 -d 2> /dev/null \
-                | jq -cs 'if length == 1 and (.[0] | type) == "object" then .[0].scripts // {}
-                          else error("not one object") end' 2> /dev/null || echo "none at $2"
+                | jq -cs "$PACKAGE_KEYS"' if length == 1 and (.[0] | type) == "object"
+                    then .[0] | package_keys else error("not one object") end' 2> /dev/null \
+                || echo "none at $2"
             elif grep -q 'HTTP 404' "$RUNNER_TEMP/error"; then
               echo "none at $2"
             else
@@ -607,13 +682,13 @@ jobs:
             while IFS= read -r path; do
               [ -n "$path" ] || continue
               if ! was=$(scripts_at "$path" "$base") || ! is=$(scripts_at "$path" "$tested"); then
-                unread "$number" "the scripts of ${path} could not be read"
+                unread "$number" "the keys of ${path} could not be read"
                 return
               fi
               if [ "$was" != "$is" ]; then
                 scripts=$(jq -c --arg p "$path" '. + [$p]' <<< "$scripts")
               fi
-            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"))
+            done < <(jq -r '.[].filename | select(test("(^|/)package\\.json$"; "i"))
               | split("/") | map(@uri) | join("/")' <<< "$files")
             moved=false
             if [ "$ci" = failed ] && ! moved=$(main_moved "$made"); then

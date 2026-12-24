@@ -11,11 +11,7 @@ import {
   BoardCard,
   BoardColumn,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DeferredMenu,
   Field,
   Select,
   StatusBadge,
@@ -23,6 +19,7 @@ import {
   useFocusTargets,
   useScrolls,
   type BoardLoadMore,
+  type DropdownMenuParts,
   type FocusTargets,
   type StatusTone,
 } from '@shakti/ui';
@@ -107,6 +104,8 @@ export function LeadBoardScreen({
   const [dragging, setDragging] = useState<string | undefined>();
   const [over, setOver] = useState<string | undefined>();
   const [showDropFailure, setShowDropFailure] = useState(false);
+  // A lead dropped on Won before anything was sold: why, and how many times, so it is read again.
+  const [unsold, setUnsold] = useState(0);
   const move = useCommand(moveOpportunityStage);
   const more = useQuery<BoardStagePageDto>();
   const [loadingStage, setLoadingStage] = useState<string | undefined>();
@@ -160,6 +159,7 @@ export function LeadBoardScreen({
 
   function open(kind: DialogKind, lead: BoardLeadDto) {
     setShowDropFailure(false);
+    setUnsold(0);
     setDialog({ kind, lead });
   }
 
@@ -178,6 +178,12 @@ export function LeadBoardScreen({
       return;
     }
     if (decision === 'none') return;
+    if (decision === 'unsold') {
+      setShowDropFailure(false);
+      setUnsold((times) => times + 1);
+      return;
+    }
+    setUnsold(0);
     setShowDropFailure(true);
     move.run({ entityId: lead.entityId, opportunityId: lead.id, stageId: stage.id }, (result) => {
       changed(result);
@@ -284,6 +290,9 @@ export function LeadBoardScreen({
       </div>
 
       {showDropFailure ? <FailureMessage failure={move.failure} /> : null}
+      {unsold === 0 ? null : (
+        <FailureMessage failure={{ error: 'win_needs_order', attempt: unsold }} />
+      )}
       <FailureMessage failure={more.failure} />
       <p role="status" className="sr-only">
         {move.pending ? t('moving') : ''}
@@ -544,36 +553,50 @@ function CardMenu({
   onDetails: () => void;
 }) {
   const t = useTranslations('leads.board');
+  const common = useTranslations('common');
   const qualification = useTranslations('qualification');
-  const actions = cardActions(lead.state, can);
-  const item = (kind: DialogKind, text: string) => (
-    <DropdownMenuItem
+  const actions = cardActions(lead, can);
+  const item = (menu: DropdownMenuParts, kind: DialogKind, text: string) => (
+    <menu.DropdownMenuItem
       onSelect={() => {
         onOpen(kind);
       }}
     >
       {text}
-    </DropdownMenuItem>
+    </menu.DropdownMenuItem>
   );
   return (
     // Not modal, so the dialog it opens takes focus cleanly when the menu closes.
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild ref={focusTargets.ref(lead.id)}>
-        <Button variant="ghost" size="icon" aria-label={label} className="-mt-1 -mr-1 shrink-0">
+    <DeferredMenu
+      modal={false}
+      failed={common('openFailed')}
+      trigger={
+        <Button
+          ref={focusTargets.ref(lead.id)}
+          variant="ghost"
+          size="icon"
+          aria-label={label}
+          className="-mt-1 -mr-1 shrink-0"
+        >
           <Ellipsis aria-hidden />
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={onDetails}>{qualification('show')}</DropdownMenuItem>
-        {actions.move ? item('move', t('menuMove')) : null}
-        {actions.assign ? item('assign', t('menuAssign')) : null}
-        {actions.nurture ? item('nurture', t('menuNurture')) : null}
-        {actions.reopen ? item('reopen', t('menuReopen')) : null}
-        {actions.win || actions.lose ? <DropdownMenuSeparator /> : null}
-        {actions.win ? item('win', t('menuWin')) : null}
-        {actions.lose ? item('lose', t('menuLost')) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      }
+    >
+      {(menu) => (
+        <>
+          <menu.DropdownMenuItem onSelect={onDetails}>
+            {qualification('show')}
+          </menu.DropdownMenuItem>
+          {actions.move ? item(menu, 'move', t('menuMove')) : null}
+          {actions.assign ? item(menu, 'assign', t('menuAssign')) : null}
+          {actions.nurture ? item(menu, 'nurture', t('menuNurture')) : null}
+          {actions.reopen ? item(menu, 'reopen', t('menuReopen')) : null}
+          {actions.win || actions.lose ? <menu.DropdownMenuSeparator /> : null}
+          {actions.win ? item(menu, 'win', t('menuWin')) : null}
+          {actions.lose ? item(menu, 'lose', t('menuLost')) : null}
+        </>
+      )}
+    </DeferredMenu>
   );
 }
 

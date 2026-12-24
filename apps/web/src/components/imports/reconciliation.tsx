@@ -1,6 +1,6 @@
 'use client';
 
-import type { ImportReconciliationDto } from '@shakti/contracts';
+import type { ImportJobDto, ImportReconciliationDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
@@ -10,20 +10,25 @@ import {
   type ReconciliationLine,
 } from '../../screens/import-reconciliation';
 import { formatCount } from '../../screens/format';
+import { saveFile } from '../screens/save-file';
+import { useCorrectionsDownload } from './download-corrections';
 
 /**
  * What became of every row of the file (IMP-01, IMP-02): the counts that add up to the rows in
  * the file, and why rows were not added, with the same figures as a CSV file to keep with the
- * cutover's count check.
+ * cutover's count check. Rows left out of a finished import can be downloaded to correct, but for
+ * opening stock, which a company takes from one file.
  */
 export function ReconciliationPanel({
   reconciliation,
-  fileName,
+  job,
 }: {
   reconciliation: ImportReconciliationDto;
-  fileName: string;
+  job: ImportJobDto;
 }) {
   const t = useTranslations('imports.reconcile');
+  const corrections = useCorrectionsDownload(job);
+  const fileName = job.file.name;
   const lineLabel = useCallback((key: ReconciliationLine | 'rowsIn') => t(`lines.${key}`), [t]);
   const download = useCallback(() => {
     const csv = reconciliationCsv(reconciliation, {
@@ -31,12 +36,7 @@ export function ReconciliationPanel({
       line: lineLabel,
       reason: (reason) => t(`reasons.${reason}`),
     });
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = t('csvFileName', { file: fileName.replace(/\.[^.]+$/, '') });
-    link.click();
-    URL.revokeObjectURL(url);
+    saveFile(t('csvFileName', { file: fileName.replace(/\.[^.]+$/, '') }), csv);
   }, [fileName, lineLabel, reconciliation, t]);
 
   const lines = reconciliationLines(reconciliation);
@@ -99,7 +99,10 @@ export function ReconciliationPanel({
           </table>
         </div>
       )}
+      {corrections.failure}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {/* A company takes one opening, so its other rows can't be added from a file later. */}
+        {job.state === 'committed' && job.kind !== 'opening_stock' ? corrections.button : null}
         <Button variant="secondary" onClick={download}>
           {t('downloadCsv')}
         </Button>

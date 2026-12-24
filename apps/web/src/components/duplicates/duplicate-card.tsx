@@ -7,13 +7,35 @@ import Link from 'next/link';
 import { dismissDuplicate } from '../../actions/duplicates';
 import { DUPLICATE_SIGNALS, OPPORTUNITY_STATES } from '../../screens/contract-values';
 import { customerHref, isOneOf as oneOf } from '../../screens/customers';
-import { formatDateTime } from '../../screens/format';
+import { formatDate, formatDateTime } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
 /** A surer match reads stronger; none of them is a decision. */
 function matchTone(confidence: number): StatusTone {
   return confidence >= 85 ? 'warning' : 'info';
+}
+
+/**
+ * What tells two customers of one name apart (D1, D2): the phone's last digits, the village, when
+ * and by whom each was added, and the leads, quotes and orders each holds.
+ */
+export function useSideFacts(): (side: DuplicateSideDto) => {
+  phone: string;
+  village: string;
+  added: string;
+  holds: string;
+} {
+  const t = useTranslations('duplicates');
+  return (side) => ({
+    phone: side.phoneLast4 === null ? t('noPhone') : t('phoneEnding', { digits: side.phoneLast4 }),
+    village: side.village ?? t('noVillage'),
+    added:
+      side.addedByName === null
+        ? t('added', { when: formatDate(side.addedAt) })
+        : t('addedBy', { when: formatDate(side.addedAt), name: side.addedByName }),
+    holds: t('holds', side.holds),
+  });
 }
 
 /** One side of the pair: the customer, and for a lead pair the lead. */
@@ -28,6 +50,7 @@ function Side({
 }) {
   const t = useTranslations('duplicates');
   const leadsT = useTranslations('leads');
+  const facts = useSideFacts()(side);
   const names = side.entityIds.map((e) => companies[e] ?? String(e));
   return (
     <div className="border-border bg-surface-2 flex min-w-0 flex-1 flex-col gap-1 rounded-md border p-3">
@@ -37,10 +60,10 @@ function Side({
       >
         {side.accountName}
       </Link>
-      <span className="text-text-muted text-sm">
-        {side.phoneLast4 === null ? t('noPhone') : t('phoneEnding', { digits: side.phoneLast4 })}
-      </span>
-      <span className="text-text-muted text-sm break-words">{side.village ?? t('noVillage')}</span>
+      <span className="text-text-muted text-sm">{facts.phone}</span>
+      <span className="text-text-muted text-sm break-words">{facts.village}</span>
+      <span className="text-text-muted text-sm break-words">{facts.added}</span>
+      <span className="text-text-muted text-sm">{facts.holds}</span>
       {names.length === 0 ? null : (
         <span className="text-text-muted text-sm">
           {t('withCompanies', { companies: names.join(', ') })}

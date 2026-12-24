@@ -139,7 +139,7 @@ beforeAll(async () => {
   key = newConnectorKey();
   const registered = await executeCommand(
     exec,
-    { entityIds: [1] },
+    { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `TC2 web ${RUN}`, key: key.key },
     { fieldCipher: cipher },
@@ -167,7 +167,7 @@ afterAll(async () => {
       select revoked_at is not null as revoked from tally_connectors where id = ${connectorId}`,
   );
   if (row?.revoked === false) {
-    await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, { connectorId });
   }
   await closeDb();
 });
@@ -232,7 +232,7 @@ describe('the connector’s signature', () => {
     const next = newConnectorKey();
     await executeCommand(
       exec,
-      { entityIds: [1] },
+      { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
       { connectorId, key: next.key },
       { fieldCipher: cipher },
@@ -244,7 +244,9 @@ describe('the connector’s signature', () => {
       const response = await tallyCursorRoute(signed('GET', cursorPath(), { secret }), deps());
       expect(response.status).toBe(200);
     }
-    await executeCommand(exec, { entityIds: [1] }, retireTallyConnectorKey, { connectorId });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, retireTallyConnectorKey, {
+      connectorId,
+    });
     // A rotation under way is read again on every call, so the old key stops at once here too.
     const old = await tallyCursorRoute(signed('GET', cursorPath(), { secret: key.key }), deps());
     expect(old.status).toBe(401);
@@ -536,7 +538,7 @@ describe('the snapshot and heartbeat routes', () => {
     // Newer than any release an earlier run left: the run's seconds as the minor and patch.
     const seconds = Math.floor(Date.now() / 1000);
     const version = `3.${String(Math.floor(seconds / 1_000_000))}.${String(seconds % 1_000_000)}`;
-    const release = await executeCommand(exec, { entityIds: [1] }, publishTallyRelease, {
+    const release = await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, publishTallyRelease, {
       version,
       url: tallyConnectorReleaseUrl(version),
       sha256: 'ef'.repeat(32),
@@ -578,7 +580,7 @@ describe('the snapshot and heartbeat routes', () => {
   });
 
   it('refuses every call of a revoked connector', async () => {
-    await executeCommand(exec, { entityIds: [1] }, revokeTallyConnector, { connectorId });
+    await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, revokeTallyConnector, { connectorId });
     // An instance that read it within the minute is refused by the definers, and reads it again.
     const warm = await tallyCursorRoute(signed('GET', cursorPath()), deps());
     expect(warm.status).toBe(403);

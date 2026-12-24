@@ -86,8 +86,10 @@ function detailsOf(input: unknown): string {
  * change, which gives it a new key; after a failure the key stays, because nothing was stored. A
  * screen that shows one form after another without rendering it afresh (the calling workspace's
  * leads) names the form it shows in `form`: another form gets a new key and none of the last
- * one's failure. A call whose answer never arrives is shown as the `internal` sentence, not the
- * error boundary.
+ * one's failure. A screen that acts on one of several things (the Co-pilot's suggestions) names the
+ * thing in a run's `subject`, which gives each a key of its own. `onFailed` is told of a failure as
+ * it lands, whichever form shows by then. A call whose answer never arrives is shown as the
+ * `internal` sentence, not the error boundary.
  */
 export function useCommand<T, I = unknown>(
   action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>,
@@ -98,12 +100,24 @@ export function useCommand<T, I = unknown>(
   const inFlight = useRef(new Map<string, string>());
   const [pending, startTransition] = useTransition();
   const [failed, setFailed] = useState<{ form: string | undefined; failure: CommandFailure }>();
+  const attempts = useRef(0);
 
   const run = useCallback(
-    (input: I, onDone: (data: T) => void) => {
+    (
+      input: I,
+      onDone: (data: T) => void,
+      {
+        subject,
+        onFailed,
+      }: { subject?: string; onFailed?: (failure: CommandFailure) => void } = {},
+    ) => {
       const details = detailsOf(input);
-      const current = runKeyFor(sent.current, form, details, inFlight.current, () =>
-        crypto.randomUUID(),
+      const current = runKeyFor(
+        sent.current,
+        subject === undefined ? form : `${form ?? ''}:${subject}`,
+        details,
+        inFlight.current,
+        () => crypto.randomUUID(),
       );
       sent.current = current;
       inFlight.current.set(details, current.key);
@@ -113,6 +127,41 @@ export function useCommand<T, I = unknown>(
         if (result.ok) {
           setFailed(undefined);
           if (sent.current === current) sent.current = undefined;
+          onDone(result.data);
+          return;
+        }
+        leaveIfSignedOut(result.error);
+        const failure: CommandFailure = {
+          error: result.error,
+          reference: result.reference,
+          field: result.field,
+          attempt: (attempts.current += 1),
+        };
+        setFailed({ form, failure });
+        onFailed?.(failure);
+      });
+    },
+    [action, form],
+  );
+
+  return { run, pending, failure: failed?.form === form ? failed?.failure : undefined };
+}
+
+/**
+ * A read action's answer for a client list: the data, or the failure to show in place of it. A
+ * list never throws to the screen, because Next.js masks thrown errors in production. `form` names
+ * what the read is of where the screen shows one after another (a lead), as in `useCommand`: a
+ * failure is shown only under its own.
+ */
+export function useQuery<T>(form?: string) {
+  const [pending, startTransition] = useTransition();
+  const [failed, setFailed] = useState<{ form: string | undefined; failure: CommandFailure }>();
+  const load = useCallback(
+    (read: () => Promise<ActionResult<T>>, onDone: (data: T) => void) => {
+      startTransition(async () => {
+        const result = await settle(read);
+        if (result.ok) {
+          setFailed(undefined);
           onDone(result.data);
           return;
         }
@@ -128,35 +177,7 @@ export function useCommand<T, I = unknown>(
         }));
       });
     },
-    [action, form],
+    [form],
   );
-
-  return { run, pending, failure: failed?.form === form ? failed?.failure : undefined };
-}
-
-/**
- * A read action's answer for a client list: the data, or the failure to show in place of it. A
- * list never throws to the screen, because Next.js masks thrown errors in production.
- */
-export function useQuery<T>() {
-  const [pending, startTransition] = useTransition();
-  const [failure, setFailure] = useState<CommandFailure | undefined>();
-  const load = useCallback((read: () => Promise<ActionResult<T>>, onDone: (data: T) => void) => {
-    startTransition(async () => {
-      const result = await settle(read);
-      if (result.ok) {
-        setFailure(undefined);
-        onDone(result.data);
-        return;
-      }
-      leaveIfSignedOut(result.error);
-      setFailure((previous) => ({
-        error: result.error,
-        reference: result.reference,
-        field: result.field,
-        attempt: (previous?.attempt ?? 0) + 1,
-      }));
-    });
-  }, []);
-  return { load, pending, failure };
+  return { load, pending, failure: failed?.form === form ? failed?.failure : undefined };
 }

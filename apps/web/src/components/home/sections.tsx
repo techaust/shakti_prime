@@ -18,6 +18,7 @@ import type { ReactNode } from 'react';
 import { TeamQueues } from '../calling/team-queues';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
 import { meterPercent, metricNumber, targetMet } from '../../screens/home';
+import { ordersHref } from '../../screens/order-filter';
 import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
 import { ScrollTable } from './scroll-table';
 import { HomeBlock, hasTargets, PeriodProgress, ProgressMeter, Stat } from './progress';
@@ -391,7 +392,18 @@ export async function AccountsSection({
         <div key={c.entityId} className="flex flex-col gap-2">
           <Company show={credit.length > 1} name={companies[c.entityId]} />
           <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Stat label={t('held')} value={formatCount(c.heldOrders)} />
+            <Stat
+              label={t('held')}
+              value={
+                <Link
+                  href={ordersHref('held')}
+                  aria-label={t('openHeld', { count: formatCount(c.heldOrders) })}
+                  className="text-accent-text hover:underline"
+                >
+                  {formatCount(c.heldOrders)}
+                </Link>
+              }
+            />
             <Stat label={t('overLimit')} value={formatCount(c.dealersOverLimit)} />
             <Stat label={t('overdue')} value={formatCount(c.overdueInvoices)} />
           </dl>

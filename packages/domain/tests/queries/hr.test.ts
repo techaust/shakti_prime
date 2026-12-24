@@ -234,6 +234,30 @@ describe('getEmployee', () => {
     expect(leadSheet.shift?.name).toBe(`Reads day ${TAG}`);
   });
 
+  it('offers a request the leave types in use, not an archived one the person still holds days of', async () => {
+    const archived = await run<LeaveTypeDto>(hr, setLeaveType, {
+      entityId: E,
+      name: `Reads archived ${TAG}`,
+      daysPerYear: 6,
+      carriesForward: false,
+      paid: false,
+    });
+    await run(hr, adjustLeave, {
+      employeeId: helper.id,
+      leaveTypeId: archived.id,
+      kind: 'grant',
+      days: 2,
+      reason: 'Test grant',
+    });
+    await run(hr, setLeaveType, { ...archived, archived: true });
+    const sheet = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: helper.id }));
+    expect(sheet.employee.userId).toBeNull();
+    expect(sheet.balances.map((b) => b.leaveTypeId)).toContain(archived.id);
+    const offered = sheet.leaveTypes.map((t) => t.id);
+    expect(offered).toEqual(expect.arrayContaining([casual.id, unused.id]));
+    expect(offered).not.toContain(archived.id);
+  });
+
   it('gives the phone to HR alone: a team lead and the GM read the record without it', async () => {
     const withPhone = await employee('Esha', { managerId: leadEmployee.id, phone: '98111 22334' });
     const asHr = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: withPhone.id }));

@@ -16,6 +16,7 @@ import {
   type VendorQuoteDto,
   type VendorSheetDto,
   type VendorSheetWithQuotesDto,
+  type VendorsNamedDto,
 } from '@shakti/contracts';
 import {
   archiveVendor as archiveVendorCommand,
@@ -24,6 +25,7 @@ import {
   executeCommand,
   executeQuery,
   getVendor as getVendorQuery,
+  findVendorsNamed as findVendorsNamedQuery,
   listVendors as listVendorsQuery,
   recordVendorQuote as recordVendorQuoteCommand,
   setItemVendor as setItemVendorCommand,
@@ -177,6 +179,20 @@ export async function listVendors(rawInput: unknown): Promise<ActionResult<Vendo
       {
         name: 'listVendors',
       },
+    );
+  });
+}
+
+/** The vendors already on the list under a name, asked before one without a GSTIN is added. */
+export async function findVendorsNamed(rawInput: unknown): Promise<ActionResult<VendorsNamedDto>> {
+  return toResult('findVendorsNamed', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => findVendorsNamedQuery(context, rawInput),
+      { name: 'findVendorsNamed' },
     );
   });
 }

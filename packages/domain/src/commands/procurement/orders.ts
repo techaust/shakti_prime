@@ -17,6 +17,7 @@ import { schema } from '@shakti/db';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { toPaise } from '../../money/paise';
 import { nextDocumentNo } from '../../numbering/next-document-no';
 import { requestPurchaseOrderPrint } from '../../procurement/po-pdf';
 import { getPurchaseOrderPdf } from '../../queries/procurement/order-queries';
@@ -262,6 +263,8 @@ export const updatePurchaseOrder = defineCommand({
  * did not draft the order unless they are an Executive; one who is not an Executive approves only
  * a grand total including GST below `WORKSHOP_DEFAULTS.procurement.poApprovalFromRupees`. The
  * approver reads the rates to weigh the total, so the command also needs `procurement.rate.read`.
+ * What is approved is the order they were shown: one whose total or last change is another than
+ * `seenTotal` and `seenUpdatedAt` say is refused (`concurrent_change`), whoever approves.
  */
 export const approvePurchaseOrder = defineCommand({
   name: 'procurement.po.approve',
@@ -272,10 +275,22 @@ export const approvePurchaseOrder = defineCommand({
   input: ApprovePurchaseOrderInput,
   output: PurchaseOrderRefDto,
   auditFields: ORDER_AUDIT_FIELDS,
+  // The total seen stays out of the audit row, as every amount does.
+  auditInput: ({ purchaseOrderId, seenUpdatedAt }) => ({ purchaseOrderId, seenUpdatedAt }),
   constraintReasons: ORDER_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     const row = await lockOrder(ctx, input.purchaseOrderId);
-    const to = orderTransition(ctx, await orderRecord(ctx, row), 'approve');
+    const record = await orderRecord(ctx, row);
+    const seenPaise = input.seenTotal === null ? null : toPaise(input.seenTotal);
+    if (
+      record.grandTotalPaise !== seenPaise ||
+      row.updatedAt.toISOString() !== new Date(input.seenUpdatedAt).toISOString()
+    ) {
+      throw new DomainError('conflict', `purchase order ${row.id} changed since it was read`, {
+        reason: 'concurrent_change',
+      });
+    }
+    const to = orderTransition(ctx, record, 'approve');
     await setOrderState(ctx, row, to, { approvedBy: ctx.principal.id, approvedAt: ctx.now });
     ctx.audit({
       aggregateType: 'purchase_order',

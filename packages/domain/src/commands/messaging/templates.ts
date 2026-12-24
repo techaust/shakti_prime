@@ -65,7 +65,9 @@ function sameTemplate(
  * copy-code button, `WHATSAPP_PURPOSE_SHAPES`: `whatsapp_template_purpose_values` or
  * `whatsapp_template_purpose_shape` otherwise). The same name and language again updates it in
  * place, but a template an active milestone sends keeps everything except its label
- * (`whatsapp_template_mapped`): the milestone was mapped to it as it is. Its status is never
+ * (`whatsapp_template_mapped`): the milestone was mapped to it as it is. The screen asks before it
+ * changes a registered name; with `change` false a name registered meanwhile is refused
+ * (`whatsapp_template_changed_meanwhile`). Its status is never
  * written here: a new template waits as `pending` until Meta's template event, which only the
  * platform records. People only; `messaging.templates.write` for the whole group, which the
  * policies check.
@@ -106,6 +108,11 @@ export const registerWhatsAppTemplate = defineCommand({
       .for('update');
 
     if (current) {
+      if (!input.change) {
+        throw new DomainError('conflict', 'the name is registered, and no change was agreed', {
+          reason: 'whatsapp_template_changed_meanwhile',
+        });
+      }
       if (!sameTemplate(current, input)) {
         const m = schema.whatsappMilestones;
         const [mapped] = await ctx.tx

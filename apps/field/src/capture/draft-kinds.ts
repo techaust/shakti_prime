@@ -1,0 +1,118 @@
+import type { ChecklistAnswer } from '../jobs/job-actions';
+import type { Stroke } from '../jobs/png';
+import { claimLines, type ClaimWork } from './capture';
+
+/**
+ * What each screen keeps of work not saved yet (`drafts.ts`), and what is left of it once a
+ * command holds it.
+ */
+
+/** A survey answer as typed, and when, in milliseconds on the phone's clock. */
+interface TypedAnswer {
+  text: string;
+  at: number;
+}
+/** The answers typed and not saved, by field. */
+export type SurveyDraft = Record<string, TypedAnswer>;
+
+/** A checklist being filled: the choices and photos, and the numbers and words as typed. */
+export interface ChecklistDraft {
+  answers: Record<string, ChecklistAnswer>;
+  typed: Record<string, string>;
+}
+
+/** A signature drawn and a name typed, before Accept, which gives them the signature's id. */
+export interface SignatureDraft {
+  strokes: readonly Stroke[];
+  name: string;
+  signatureId?: string;
+}
+
+/** The photos taken of deliveries not recorded as arrived yet, by delivery: the local ids. */
+export type ArrivalDraft = Record<string, string>;
+
+/** The survey's fields answered by a choice, with their values. */
+export const SURVEY_CHOICES: Readonly<Record<string, readonly string[]>> = {
+  pumpType: ['submersible', 'surface'],
+  drive: ['grid', 'solar'],
+  pipeMaterial: ['hdpe', 'gi'],
+};
+
+/** A typed number as the survey keeps it, or undefined. */
+function numberOf(typed: string): number | undefined {
+  const value = Number(typed.trim().replace(',', '.'));
+  return typed.trim() === '' || !Number.isFinite(value) ? undefined : value;
+}
+
+/** What was typed as the survey keeps it; undefined when it is no number in a number's box. */
+export function surveyAnswer(field: string, typed: string): string | number | undefined {
+  return field === 'remarks' || SURVEY_CHOICES[field] !== undefined
+    ? typed.trim()
+    : numberOf(typed);
+}
+
+/** A command of the person's not sent yet. */
+export interface WaitingCommand {
+  name: string;
+  input: Record<string, unknown>;
+}
+
+function leftOfClaim(work: ClaimWork, waiting: readonly WaitingCommand[]): ClaimWork | undefined {
+  const { claim } = work;
+  if (claim === null) return work;
+  const own = waiting.filter((w) => w.input.id === claim.id);
+  if (own.some((w) => w.name === 'finance.expense.claim.submit')) return undefined;
+  const kept = own.filter((w) => w.name.startsWith('finance.expense.claim.')).at(-1);
+  if (kept === undefined) return work;
+  const known = { ...claim, known: true };
+  const same = JSON.stringify(claimLines(claim.lines)) === JSON.stringify(kept.input.lines);
+  return { ...work, claim: known, ...(same ? { saved: known } : {}) };
+}
+
+/**
+ * What is left unsaved of a draft an earlier run of the app kept. The app may have been closed
+ * between keeping the command and clearing the draft, and what the command holds would come back
+ * as not saved: a signature accepted twice, an answer dated again. `waiting` is read before this
+ * run sends anything, so it still names every such command, oldest first.
+ */
+export function leftUnsaved(
+  draft: { kind: string; projectId: string | null; value: unknown },
+  waiting: readonly WaitingCommand[],
+): unknown {
+  const [form, stepKey] = draft.kind.split(':');
+  const own = waiting.filter((w) => w.input.projectId === draft.projectId);
+  switch (form) {
+    case 'survey': {
+      const answers = Object.assign(
+        {},
+        ...own.filter((w) => w.name === 'projects.survey.save').map((w) => w.input.answers),
+      ) as Record<string, unknown>;
+      const left = Object.entries(draft.value as SurveyDraft).filter(([field, typed]) => {
+        const answer = surveyAnswer(field, typed.text);
+        // The survey saves nothing while a box is no number: what it holds is in no command.
+        return answer === undefined || answer !== answers[field];
+      });
+      return left.length === 0 ? undefined : Object.fromEntries(left);
+    }
+    // A step whose checklist waits to be sent cannot be filled: the draft is the one sent.
+    case 'checklist':
+      return own.some((w) => w.name === 'projects.qc.submit' && w.input.milestoneKey === stepKey)
+        ? undefined
+        : draft.value;
+    case 'signature': {
+      const { signatureId } = draft.value as SignatureDraft;
+      return signatureId !== undefined && own.some((w) => w.input.signatureId === signatureId)
+        ? undefined
+        : draft.value;
+    }
+    case 'arrival': {
+      const sent = new Set(own.map((w) => w.input.arrivalPhotoFileId));
+      const left = Object.entries(draft.value as ArrivalDraft).filter(([, id]) => !sent.has(id));
+      return left.length === 0 ? undefined : Object.fromEntries(left);
+    }
+    case 'claim':
+      return leftOfClaim(draft.value as ClaimWork, waiting);
+    default:
+      return draft.value;
+  }
+}

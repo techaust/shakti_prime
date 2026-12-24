@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { SNAPSHOT_COMPANY, WHATSAPP } from './support/users';
 import {
   expect,
@@ -14,6 +15,18 @@ import {
 // project's chat waits for a reply with its window open. The journeys' app has no WhatsApp key, so a
 // reply is queued and waits to be sent. The seed hands each chat to the team, which may give it
 // back to the assistant (the Concierge's own journey is concierge.spec.ts).
+
+/** Opens the page of the project's own WhatsApp customer. */
+async function openCustomer(page: Page): Promise<void> {
+  const customer = WHATSAPP.customers[projectName()];
+  await page.goto('/customers');
+  // Found by the phone's last digits, so the customer is listed however many the run has added.
+  const search = page.getByRole('searchbox', { name: 'Find a customer' });
+  await hydrated(search);
+  await search.fill(customer.phone.replace(/\D/g, '').slice(-4));
+  await search.press('Enter');
+  await page.getByRole('link', { name: customer.name }).first().click();
+}
 
 test.describe('as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
@@ -41,6 +54,11 @@ test.describe('as a tele-caller', () => {
     await chat.getByRole('button', { name: 'Send', exact: true }).click();
     await expect(page.getByText('Your message is on its way.')).toBeVisible();
     await expect(chat.getByText(reply)).toBeVisible();
+    // The answered chat leaves the waiting list on its own, and stays open beside it.
+    await expect(list.getByRole('button', { name: new RegExp(customer.name) })).toHaveCount(0, {
+      timeout: 30_000,
+    });
+    await expect(chat.getByText(reply)).toBeVisible();
 
     // The team answers this chat, and may give it back to the assistant.
     await expect(chat.getByText('The team answers', { exact: true })).toBeVisible();
@@ -53,15 +71,39 @@ test.describe('as a tele-caller', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('plays a voice note the customer sent, in the chat', async ({ page }) => {
+    await openCustomer(page);
+    const chat = page.getByRole('region', { name: 'WhatsApp' });
+    const label = 'Voice note or sound from the customer';
+    const note = chat.getByRole('listitem').filter({ hasText: label }).last();
+    await (await hydrated(note.getByRole('button', { name: 'Play' }))).click();
+    const player = note.getByLabel(label);
+    await expect(player).toBeVisible();
+    // The button went as the player came: the keyboard's place is on the player.
+    await expect(player).toBeFocused();
+    // The browser read the sound itself: it knows how long the one-second tone is.
+    await expect
+      .poll(() => player.evaluate((audio) => (audio as HTMLAudioElement).duration))
+      .toBeGreaterThan(0.5);
+    await expect(note.getByText('This browser cannot play the file.')).toHaveCount(0);
+    await expectNoAxeViolations(page);
+  });
+
+  test('reads that a video came, and what to do about it', async ({ page }) => {
+    await openCustomer(page);
+    const chat = page.getByRole('region', { name: 'WhatsApp' });
+    await expect(
+      chat
+        .getByText(
+          'The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.',
+        )
+        .last(),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
   test('reads the chat on the customer’s page', async ({ page }) => {
-    const customer = WHATSAPP.customers[projectName()];
-    await page.goto('/customers');
-    // Found by the phone's last digits, so the customer is listed however many the run has added.
-    const search = page.getByRole('searchbox', { name: 'Find a customer' });
-    await hydrated(search);
-    await search.fill(customer.phone.replace(/\D/g, '').slice(-4));
-    await search.press('Enter');
-    await page.getByRole('link', { name: customer.name }).first().click();
+    await openCustomer(page);
     const section = page.getByRole('region', { name: 'WhatsApp' });
     await expect(section.getByText(WHATSAPP.customerMessage).first()).toBeVisible();
     await expect(section.getByLabel('Reply')).toBeVisible();

@@ -16,6 +16,7 @@ import {
 import { StepKeySchema } from '../projects/projects';
 import { ChecklistItemsSchema, QcAnswerSchema, QcInspectionStateSchema } from '../projects/qc';
 import { ScheduleSlotStateSchema } from '../projects/schedule';
+import { SubsidyVisitStageSchema } from '../projects/subsidy';
 import {
   SURVEY_PHOTO_REQUIREMENTS,
   SurveyAnswersSchema,
@@ -171,13 +172,15 @@ export type SyncExpenseClaimRecord = z.infer<typeof SyncExpenseClaimRecord>;
 
 /**
  * F3: one of the person's own visits, booked (`confirmed`) or done: its engineer or crew, its
- * project's step, its time and the travel before it. A proposed visit is not yet a booking.
+ * project's step (or, for a PM Surya Ghar project, the stage of its subsidy flow), its time and
+ * the travel before it. A proposed visit is not yet a booking.
  */
 export const SyncScheduleSlotRecord = z
   .object({
     entityId: EntityIdSchema,
     projectId: IdSchema,
-    milestoneId: IdSchema,
+    milestoneId: IdSchema.nullable(),
+    subsidyStage: SubsidyVisitStageSchema.nullable(),
     engineerId: IdSchema.nullable(),
     crewId: IdSchema.nullable(),
     startsAt: Instant,

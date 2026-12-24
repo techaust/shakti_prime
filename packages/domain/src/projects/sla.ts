@@ -33,7 +33,8 @@ export interface ClockStep {
 
 /** A visit to one of the project's steps confirmed by a person and not cancelled. */
 export interface ClockVisit {
-  milestoneId: string;
+  /** Null for a visit to a stage of the subsidy flow, which has no step. */
+  milestoneId: string | null;
   startsAt: Date;
 }
 

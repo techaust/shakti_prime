@@ -282,29 +282,56 @@ export async function listHeldTallySnapshots(ctx: Ctx): Promise<HeldTallySnapsho
 /** The position after a page's last record: its date and its GUID. */
 const HeldCursorBody = z.object({ date: z.iso.date(), guid: z.string().min(1).max(100) }).strict();
 
-/** The records a held snapshot would mark removed that the viewer's policies let it read. */
+/**
+ * The records a held snapshot would mark removed that the viewer's policies let it read. `spared`
+ * are those `app.tally_tombstone()` would leave now: gone already, or read from Tally again since
+ * the check was taken.
+ */
 const heldVouchers = (snapshotId: string) => sql`
   with s as (
-    select entity_id, tally_company, held_guids from tally_snapshots
+    select entity_id, tally_company, held_guids, as_of from tally_snapshots
      where id = ${snapshotId}::uuid and state = 'held'
   )
-  select v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name
+  select v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name,
+         v.state in ('tombstoned', 'reversed') or v.received_at > s.as_of as spared
     from s join tally_vouchers v
       on v.guid = any (s.held_guids) and v.entity_id = s.entity_id
      and v.tally_company = s.tally_company
   union all
-  select v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name
+  select v.guid, v.type, v.voucher_no, v.voucher_date, v.party_name,
+         v.state in ('tombstoned', 'reversed') or v.received_at > s.as_of as spared
     from s join tally_purchase_vouchers v
       on v.guid = any (s.held_guids) and v.entity_id = s.entity_id
      and v.tally_company = s.tally_company`;
+
+/**
+ * How many receipts and credit notes a held snapshot would mark removed that pay an order now, each
+ * counted once however many milestones it paid. The records `app.tally_tombstone()` marks on a
+ * confirmation (still live, stored before the check was taken), and of their payments those no row
+ * has undone, which the platform then undoes. Served by the GUID and `payments_voucher_idx`
+ * indexes, under the viewer's own policies (`finance.read` over each order).
+ */
+const heldPaymentsQuery = (snapshotId: string) => sql`
+  select count(distinct p.tally_voucher_id)::int as payments
+    from tally_snapshots s
+    join tally_vouchers v
+      on v.guid = any (s.held_guids) and v.entity_id = s.entity_id
+     and v.tally_company = s.tally_company
+     and v.state not in ('tombstoned', 'reversed') and v.received_at <= s.as_of
+    join payments p on p.tally_voucher_id = v.id and p.reverses_id is null
+   where s.id = ${snapshotId}::uuid and s.state = 'held'
+     and not exists (select 1 from payments u where u.reverses_id = p.id)`;
 
 /**
  * Tally checks: one page of the records a held snapshot of the request's companies would mark
  * removed, newest first, with their number, date, party and type and never an amount, under the
  * viewer's own policies: `finance.read` for sales, receipts and credit notes, and
  * `procurement.rate.read` as well for purchases and debit notes, so `total` counts what this
- * viewer can see. A snapshot no longer held (confirmed, or replaced by a newer one) answers
- * `tally_snapshot_missing`. Served by each voucher table's GUID index.
+ * viewer can see; with what a confirmation does now, how many records it marks (every record it was
+ * held for but those it would leave, of which a purchase this viewer cannot read still counts) and
+ * how many payments it undoes. A snapshot no longer held
+ * (confirmed, or replaced by a newer one) answers `tally_snapshot_missing`. Served by each voucher
+ * table's GUID index.
  */
 export async function listHeldTallyVouchers(
   ctx: Ctx,
@@ -313,10 +340,10 @@ export async function listHeldTallyVouchers(
   const input = parseQueryInput(HeldTallyVouchersQuery, raw, 'listHeldTallyVouchers');
   const after = input.cursor === undefined ? undefined : decodeCursor(HeldCursorBody, input.cursor);
   const [snapshot] = (await ctx.tx.execute(sql`
-    select id from tally_snapshots
+    select cardinality(held_guids) as held from tally_snapshots
      where id = ${input.snapshotId}::uuid and state = 'held'
        and entity_id = any (${`{${ctx.entityIds.join(',')}}`}::smallint[])`)) as unknown as {
-    id: string;
+    held: number;
   }[];
   if (snapshot === undefined) {
     throw new DomainError('not_found', 'no such held snapshot', {
@@ -324,8 +351,13 @@ export async function listHeldTallyVouchers(
     });
   }
   const [counted] = (await ctx.tx.execute(sql`
-    select count(*)::int as total from (${heldVouchers(input.snapshotId)}) held`)) as unknown as {
+    select count(*)::int as total, count(*) filter (where held.spared)::int as spared
+      from (${heldVouchers(input.snapshotId)}) held`)) as unknown as {
     total: number;
+    spared: number;
+  }[];
+  const [undone] = (await ctx.tx.execute(heldPaymentsQuery(input.snapshotId))) as unknown as {
+    payments: number;
   }[];
   const rows = (await ctx.tx.execute(sql`
     select guid, type, voucher_no, voucher_date::text as voucher_date, party_name
@@ -344,6 +376,8 @@ export async function listHeldTallyVouchers(
   const last = page.at(-1);
   return HeldTallyVoucherPageDto.parse({
     total: counted?.total ?? 0,
+    recordsMarked: snapshot.held - (counted?.spared ?? 0),
+    paymentsUndone: undone?.payments ?? 0,
     items: page.map((r) =>
       HeldTallyVoucherDto.parse({
         guid: r.guid,

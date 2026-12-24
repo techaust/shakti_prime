@@ -64,4 +64,13 @@ describe('measureCheckIn', () => {
       needsReview: true,
     });
   });
+
+  it('measures nothing with no position, and marks the check-in for review', () => {
+    expect(measureCheckIn(undefined, [hub])).toEqual({
+      placeId: null,
+      distanceM: null,
+      withinGeofence: false,
+      needsReview: true,
+    });
+  });
 });

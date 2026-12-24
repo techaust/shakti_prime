@@ -87,11 +87,12 @@ function pageViewStore(): ViewStore {
  * with the row height, row selection with its count, and the Views menu.
  */
 export function GridViewsPreview({ copy, stages }: { copy: Copy; stages: StageCopy }) {
+  const t = useTranslations('design.gridViews');
   const grid = useTranslations('common.grid');
   const view = useGridView({ density: 'compact' });
   const [store] = useState(pageViewStore);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const size = (hp: number) => copy.size.replace('{hp}', new Intl.NumberFormat('en-IN').format(hp));
+  const size = (hp: number) => t('size', { hp: new Intl.NumberFormat('en-IN').format(hp) });
 
   const columns: DataGridColumn<(typeof ROWS)[number]>[] = [
     {
@@ -131,7 +132,7 @@ export function GridViewsPreview({ copy, stages }: { copy: Copy; stages: StageCo
 
   return (
     <>
-      <p className="text-text-muted text-sm">{copy.intro}</p>
+      <p className="text-text-muted text-body">{copy.intro}</p>
       <DataGrid
         caption={copy.caption}
         columns={columns}
@@ -143,7 +144,7 @@ export function GridViewsPreview({ copy, stages }: { copy: Copy; stages: StageCo
           selected,
           onSelectedChange: setSelected,
           selectAllLabel: copy.selectAll,
-          selectRowLabel: (r) => copy.selectRow.replace('{village}', copy.rows[r.id].village),
+          selectRowLabel: (r) => t('selectRow', { village: copy.rows[r.id].village }),
           summary: (count) => grid('selected', { count, shown: formatCount(count) }),
         }}
         toolbar={

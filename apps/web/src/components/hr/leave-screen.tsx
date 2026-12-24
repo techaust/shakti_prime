@@ -4,7 +4,6 @@ import type { LeaveRequestRowDto, LeaveScreenDto, LeaveToDecideDto } from '@shak
 import {
   Button,
   DataGrid,
-  DateInput,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -24,18 +23,13 @@ import {
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState, type SyntheticEvent } from 'react';
-import {
-  approveLeave,
-  cancelLeave,
-  getLeaveScreen,
-  rejectLeave,
-  requestLeave,
-} from '../../actions/hr';
+import { approveLeave, cancelLeave, getLeaveScreen, rejectLeave } from '../../actions/hr';
 import { formatDate } from '../../screens/format';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
 import { companyName, LEAVE_STATE_TONE, useLeaveStateText, type CompanyOption } from './hr-text';
+import { LeaveRequestFields, useLeaveRequest } from './leave-request-form';
 
 interface Decision {
   kind: 'approve' | 'reject';
@@ -275,50 +269,14 @@ function AskForm({
   onSaved: () => void;
 }) {
   const t = useTranslations('hr.leave.form');
-  const { run, pending, failure } = useCommand(requestLeave);
-  const { fieldError, formFailure } = useFieldFailure(failure, [
-    'leaveTypeId',
-    'fromDate',
-    'toDate',
-    'note',
-  ]);
   const [employeeId, setEmployeeId] = useState(screen.own[0]?.id ?? '');
-  const [problem, setProblem] = useState<'from' | 'to' | undefined>();
   const [formKey, setFormKey] = useState(0);
+  const { submit, pending, missing, fieldError, formFailure } = useLeaveRequest(employeeId, () => {
+    setFormKey((k) => k + 1);
+    onSaved();
+  });
   const entityId = screen.own.find((o) => o.id === employeeId)?.entityId;
   const types = screen.leaveTypes.filter((lt) => lt.entityId === null || lt.entityId === entityId);
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const data = new FormData(e.currentTarget);
-    const fromDate = formText(data, 'fromDate');
-    const toDate = formText(data, 'toDate');
-    if (fromDate === '') {
-      setProblem('from');
-      return;
-    }
-    if (toDate === '') {
-      setProblem('to');
-      return;
-    }
-    setProblem(undefined);
-    const note = formText(data, 'note');
-    run(
-      {
-        employeeId,
-        leaveTypeId: formText(data, 'leaveTypeId'),
-        fromDate,
-        toDate,
-        note: note === '' ? null : note,
-      },
-      (asked) => {
-        toast.success(t('saved', { days: asked.days }));
-        setFormKey((k) => k + 1);
-        onSaved();
-      },
-    );
-  }
 
   return (
     <form key={formKey} onSubmit={submit} className="flex max-w-xl flex-col gap-4" noValidate>
@@ -338,36 +296,7 @@ function AskForm({
           </Select>
         </Field>
       ) : null}
-      <Field id="leave-type" label={t('leaveType')} error={fieldError('leaveTypeId')}>
-        <Select name="leaveTypeId" key={employeeId} defaultValue={types[0]?.id}>
-          {types.map((lt) => (
-            <option key={lt.id} value={lt.id}>
-              {lt.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          id="leave-from"
-          label={t('fromDate')}
-          helper={t('dateHelper')}
-          error={problem === 'from' ? t('dateMissing') : fieldError('fromDate')}
-        >
-          <DateInput name="fromDate" />
-        </Field>
-        <Field
-          id="leave-to"
-          label={t('toDate')}
-          helper={t('dateHelper')}
-          error={problem === 'to' ? t('dateMissing') : fieldError('toDate')}
-        >
-          <DateInput name="toDate" />
-        </Field>
-      </div>
-      <Field id="leave-note" label={t('note')} helper={t('noteHelper')} error={fieldError('note')}>
-        <Textarea name="note" maxLength={500} />
-      </Field>
+      <LeaveRequestFields types={types} missing={missing} fieldError={fieldError} />
       <FailureMessage failure={formFailure} />
       <div>
         <Button type="submit" pending={pending}>

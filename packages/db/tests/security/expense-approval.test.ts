@@ -440,6 +440,54 @@ describe('FN5 hand-written decisions as app_user', () => {
     expect(await stateOf(claim.id)).toBe('rejected');
   });
 
+  it('only a rejection lets a claim’s receipts go, and nobody marks one by hand', async () => {
+    const lineOn = (who: Person, claim: string, receipt: string, released = false) =>
+      asPrincipal(who.p, ({ tx }) =>
+        tx.execute(sql`insert into expense_lines (id, entity_id, claim_id, category, spent_on,
+                         amount, description, receipt_file_id, receipt_released, created_by)
+                       values (${newId()}, ${E}, ${claim}, 'fuel', '2032-02-05', '150.00',
+                               'security fuel', ${receipt}, ${released}, ${who.p.id})`),
+      );
+    const releasedOf = async (line: string) => {
+      const [row] = await asMigrator(
+        (m) => m<{ released: boolean }[]>`
+          select receipt_released as released from expense_lines where id = ${line}`,
+      );
+      return row?.released;
+    };
+    const claim = await claimOf(claimant);
+    const draft = await claimOf(claimant, false);
+    // The receipt is on a claim that waits: no second line takes it, marked or not.
+    expect((await failure(lineOn(claimant, draft.id, claim.receipt))).code).toBe('23505');
+    expect((await failure(lineOn(claimant, draft.id, claim.receipt, true))).code).toBe('42501');
+    // Nor does the person or an approver mark the line that has it.
+    for (const who of [claimant, gm, lead]) {
+      expect(
+        (
+          await failure(
+            asPrincipal(who.p, ({ tx }) =>
+              tx.execute(sql`update expense_lines set receipt_released = true
+                              where id = ${draft.line}`),
+            ),
+          )
+        ).code,
+      ).toBe('42501');
+    }
+    await managerStep(gm.p, claim.id);
+    expect(await releasedOf(claim.line)).toBe(false);
+    await rejectStep(gm.p, claim.id);
+    expect(await releasedOf(claim.line)).toBe(true);
+    expect(await releasedOf(draft.line)).toBe(false);
+    // Turned down: the receipt goes on one new line of the person's own draft, and only one.
+    await expect(lineOn(claimant, draft.id, claim.receipt)).resolves.toBeDefined();
+    const third = await claimOf(claimant, false);
+    expect((await failure(lineOn(claimant, third.id, claim.receipt))).code).toBe('23505');
+    // The claim turned down keeps it, for those who read the claim.
+    for (const reader of [false, true]) {
+      expect(await visible(gm.p, 'files', [claim.receipt], reader)).toEqual([claim.receipt]);
+    }
+  });
+
   it('a claim is reimbursed only through its month’s run', async () => {
     const claim = await claimOf(claimant);
     await managerStep(gm.p, claim.id);

@@ -1,8 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 // The files that define the checks (owner, 13-10-2026): the merge workflow waits for the owner's
@@ -36,6 +38,95 @@ const RULE_LINES = CHECKS_PATH.trim()
   .split('\n')
   .map((line) => line.trim());
 
+/**
+ * The files pnpm takes scripts, hooks or settings from, beside the `scripts` of a package.json: all
+ * tried with the installed pnpm. The repository holds only the root's `pnpm-workspace.yaml`.
+ */
+const PNPM_FILES = [
+  'package.yaml',
+  'package.json5',
+  '.pnpmfile.cjs',
+  '.pnpmfile.mjs',
+  '.npmrc',
+  'binding.gyp',
+  'pnpm-workspace.yaml',
+];
+
+/** The other files that decide what the checks run or read, each where it stands or would stand. */
+const TOOL_FILES = [
+  'apps/new/jest.config.js',
+  'apps/new/vite.config.ts',
+  'apps/new/node_modules/.bin/node',
+  '.gitattributes',
+  '.node-version',
+  'packages/domain/src/ai/default-model.ts',
+];
+
+/**
+ * The settings, ignore files and programs that decide whether a check can fail, each where it stands
+ * or would stand.
+ */
+const CHECK_FILES = [
+  '.turbo/cache/0a1b2c3d4e5f6071.tar.zst',
+  '.gitleaks.toml',
+  'tsconfig.base.json',
+  'packages/new/tsconfig.build.json',
+  'packages/new/jsconfig.json',
+  'apps/web/tsconfig.tsbuildinfo',
+  'tools/lint/run.mjs',
+  'tools/copy-lint/src/rules.ts',
+  'apps/web/scripts/check-js-budget.ts',
+  'apps/web/scripts/js-budget.ts',
+  'packages/tokens/scripts/build-css.ts',
+  'packages/db/drizzle.config.ts',
+  'apps/web/e2e/setup/server-env.ts',
+  'apps/web/e2e/support/parts.ts',
+  'tools/load/check-harness.mjs',
+  'tools/load/lib/harness.js',
+  'packages/db/tests/global-setup.ts',
+  'apps/web/tests/file-setup.ts',
+  'apps/field/src/test/setup.ts',
+  'apps/field/babel.config.js',
+  'apps/field/.babelrc.json',
+  '.prettierrc',
+  'packages/new/prettier.config.mjs',
+  '.prettierignore',
+  'packages/new/.gitignore',
+  '.editorconfig',
+  '.env',
+];
+
+const PLAYWRIGHT_CONFIG = 'apps/web/playwright.config.ts';
+
+/**
+ * The repository's own files that a program of the web app loads by its imports (`import()` and
+ * types included), followed as far as they lead. An import that leads to no file is given by its
+ * own words, so that it is not passed over.
+ */
+function ownImports(entry: string, text = readFileSync(`${root}${entry}`, 'utf8')): string[] {
+  const options: ts.CompilerOptions = {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    allowJs: true,
+    resolveJsonModule: true,
+    paths: { '@/*': [`${root}apps/web/src/*`] },
+  };
+  const found = new Set<string>();
+  const follow = (file: string, source: string): void => {
+    for (const { fileName } of ts.preProcessFile(source, true, true).importedFiles) {
+      if (isBuiltin(fileName)) continue;
+      const target = ts.resolveModuleName(fileName, join(root, file), options, ts.sys)
+        .resolvedModule?.resolvedFileName;
+      const path = target === undefined ? fileName : relative(root, target).replaceAll('\\', '/');
+      if (path.includes('node_modules/') || found.has(path)) continue;
+      found.add(path);
+      if (target !== undefined) follow(path, readFileSync(target, 'utf8'));
+    }
+  };
+  follow(entry, text);
+  return [...found].sort();
+}
+
 describe('the checks that wait for the owner', () => {
   it('are named once, for the merge rule and for judging a push after the label', () => {
     const copies = WORKFLOWS.flatMap(({ text }) => text.match(/def checks_path:/g) ?? []);
@@ -49,15 +140,150 @@ describe('the checks that wait for the owner', () => {
     for (const part of [
       '^\\\\.github/',
       'turbo\\\\.jsonc?$',
-      '(vitest|playwright)',
+      '(vitest|vite|playwright)',
+      'jest',
       'eslint\\\\.config',
       '".gitleaksignore"',
-      '"pnpm-workspace.yaml"',
+      'pnpm-workspace\\\\.yaml$',
       'js-budget\\\\.json$',
       'lighthouserc\\\\.json$',
     ]) {
       expect(rule).toContain(part);
     }
+  });
+
+  it('wait for the owner on every file pnpm takes scripts, hooks or settings from', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const name of PNPM_FILES) {
+      for (const path of [name, `packages/new/${name}`, `tools/a/b/${name}`]) {
+        expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+      }
+    }
+    // A package.json is judged by some of its keys; pnpm reads none of the others.
+    for (const path of [
+      'package.json',
+      'packages/db/package.json',
+      'pnpm-lock.yaml',
+      'packages/db/package.yml',
+      'packages/db/my-package.yaml',
+      'packages/db/package.yaml.md',
+      'packages/db/package.yaml/readme.md',
+      'packages/db/src/package-json5.ts',
+      'packages/db/src/npmrc.ts',
+      'packages/db/.npmrc.example',
+      'packages/db/pnpmfile.cjs',
+      'packages/db/src/binding.ts',
+      'docs/pnpm-workspace.yaml.md',
+      'infra/aws/files.yaml',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
+    }
+  });
+
+  it('wait for the owner on the configs, tools and attributes the checks run with', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const path of [
+      ...TOOL_FILES,
+      'jest.config.json',
+      'apps/field/jest.config.mts',
+      'apps/field/jest.unit.config.cjs',
+      'packages/new/vite.config.mjs',
+      'node_modules/vitest/package.json',
+      'packages/new/.gitattributes',
+      'packages/new/.node-version',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+    }
+    for (const path of [
+      'apps/field/metro.config.js',
+      'apps/field/src/test/jest-globals.d.ts',
+      'docs/jest.config.md',
+      'docs/node_modules.md',
+      'packages/new/src/vite.ts',
+      'packages/new/src/invite.config.ts',
+      'packages/new/gitattributes.ts',
+      'packages/domain/src/ai/default-model.test.ts',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
+    }
+  });
+
+  it('wait for the owner on what decides whether a check can fail', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const path of [
+      ...CHECK_FILES,
+      'packages/new/.turbo/config.json',
+      'apps/field/babel.config.json',
+      'packages/new/.prettierrc.mjs',
+      'packages/new/.env',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+    }
+    for (const path of [
+      '.env.example',
+      'apps/voice-agent/.env.example',
+      'apps/web/e2e/setup/seed.ts',
+      'apps/web/e2e/setup/orders.ts',
+      'apps/web/e2e/support/sign-in.ts',
+      'apps/web/e2e/support/snap.ts',
+      'tools/load/run.js',
+      'tools/load/lib/harness.test.mjs',
+      'tools/load/lib/summary.js',
+      'apps/web/scripts/demo-data.ts',
+      'apps/web/scripts/js-budget.test.ts',
+      'apps/field/src/test/fake-api.ts',
+      'packages/db/seeds/index.ts',
+      'packages/db/tests/security/isolation.test.ts',
+      'packages/domain/src/setup.ts',
+      'packages/tokens/src/css.ts',
+      'tools/copy-lint/copy-lint.config.json',
+      'tools/integration/heavy.sh',
+      'docs/gitleaks.toml.md',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: false });
+    }
+  });
+
+  it('wait for the owner on every file the Playwright config imports', () => {
+    const waits = checksRule(RULE_LINES);
+    const unnamed = (paths: string[]) => paths.filter((path) => !waits(path));
+    const imported = ownImports(PLAYWRIGHT_CONFIG);
+    expect(imported).toContain('apps/web/e2e/setup/server-env.ts');
+    // A file listed here decides which journeys run: name it in CHECKS_PATH and in CHECK_FILES.
+    expect(unnamed(imported)).toEqual([]);
+    // Each way to import is read: a new one in a copy of the config is found, with what it leads to.
+    const config = readFileSync(`${root}${PLAYWRIGHT_CONFIG}`, 'utf8');
+    for (const [line, files] of [
+      ["import './e2e/support/clock';", ['apps/web/e2e/support/clock.ts']],
+      ["export * from '@/screens/ist';", ['apps/web/src/screens/ist.ts']],
+      [
+        "import { signIn } from './e2e/support/sign-in';",
+        ['apps/web/e2e/support/sign-in.ts', 'apps/web/e2e/support/totp.ts'],
+      ],
+      ["await import('../../tools/lint/none.mjs');", ['../../tools/lint/none.mjs']],
+    ] as const) {
+      expect(unnamed(ownImports(PLAYWRIGHT_CONFIG, `${line}\n${config}`))).toEqual(
+        expect.arrayContaining([...files]),
+      );
+    }
+  });
+
+  it('are the same files in any capitals, as a Windows runner reads them', () => {
+    const waits = checksRule(RULE_LINES);
+    for (const path of [
+      'packages/new/PACKAGE.YAML',
+      'packages/new/Package.Json5',
+      'packages/new/Pnpm-Workspace.yaml',
+      'packages/new/Node_Modules/.bin/node',
+      '.GitHub/workflows/ci.yml',
+      '.GITLEAKSIGNORE',
+      'Turbo.json',
+      'apps/tally-connector/Vitest.Config.ts',
+    ]) {
+      expect({ path, waits: waits(path) }).toEqual({ path, waits: true });
+    }
+    // The rule compares small letters, so a capital in one of its own names would never match.
+    expect(CHECKS_PATH).toBe(CHECKS_PATH.toLowerCase());
   });
 
   it('wait for the owner on a change of an agent’s prompt or its live evals (AU1)', () => {
@@ -66,6 +292,7 @@ describe('the checks that wait for the owner', () => {
       'packages/domain/src/ai/copilot/prompt.ts',
       'packages/domain/src/ai/triage/prompt.ts',
       'packages/domain/src/ai/agent-defaults.ts',
+      'packages/domain/src/ai/default-model.ts',
       'packages/domain/src/ai/provider.ts',
       'packages/domain/src/ai/models.ts',
       'packages/domain/tests/fixtures/concierge-sets.ts',
@@ -88,7 +315,8 @@ describe('the checks that wait for the owner', () => {
 
 /**
  * The rule as a predicate, read from its jq: each `test("…")` a regular expression and each
- * `. == "…"` an exact name (jq's string escapes are JSON's), any one of them enough.
+ * `. == "…"` an exact name (jq's string escapes are JSON's), any one of them enough, on the path
+ * in small letters.
  */
 function checksRule(lines: string[]): (path: string) => boolean {
   const parts = lines.flatMap((line): ((path: string) => boolean)[] => {
@@ -104,8 +332,9 @@ function checksRule(lines: string[]): (path: string) => boolean {
     }
     return [];
   });
+  expect(lines[0]).toBe('def checks_path: ascii_downcase |');
   expect(parts.length).toBe(lines.length - 1);
-  return (path) => parts.some((part) => part(path));
+  return (path) => parts.some((part) => part(path.toLowerCase()));
 }
 
 describe('the workflows', () => {
@@ -154,6 +383,7 @@ const MERGE_RULE = block(AUTOMERGE, 'MERGE_RULE:');
 const EVAL_PATHS = block(AUTOMERGE, 'EVAL_PATHS:');
 const APPROVED_COMMIT = block(AUTOMERGE, 'APPROVED_COMMIT:');
 const OWN_CHECKS = block(AUTOMERGE, 'OWN_CHECKS:');
+const PACKAGE_KEYS = block(AUTOMERGE, 'PACKAGE_KEYS:');
 const PUSH_JUDGE = block(AUTOMERGE, 'PUSH_JUDGE:');
 const STEP = block(AUTOMERGE, 'run:');
 
@@ -382,6 +612,7 @@ function run(script: string, replies: Replies, more: Record<string, string>): Ra
       GITHUB_STEP_SUMMARY: summary,
       GH_REPO: 'o/r',
       CHECKS_PATH,
+      PACKAGE_KEYS,
       MERGE_RULE,
       EVAL_PATHS,
       APPROVED_COMMIT,
@@ -650,7 +881,7 @@ describe.skipIf(noJq)('the label the owner gave', () => {
           },
         },
       },
-      `the push changed the scripts test of ${PACKAGE} beyond taking main into the branch`,
+      `the push changed scripts.test of ${PACKAGE} beyond taking main into the branch`,
     );
   });
 
@@ -668,7 +899,7 @@ describe.skipIf(noJq)('the label the owner gave', () => {
           },
         },
       },
-      `the push changed the scripts e2e of ${PACKAGE} beyond taking main into the branch`,
+      `the push changed scripts.e2e of ${PACKAGE} beyond taking main into the branch`,
     );
   });
 
@@ -682,7 +913,7 @@ describe.skipIf(noJq)('the label the owner gave', () => {
           [PACKAGE]: { base: manifest({ test }), ours: manifest({ test }), pushed: '{} {}' },
         },
       },
-      `the scripts of ${PACKAGE} could not be read`,
+      `the keys of ${PACKAGE} could not be read`,
     );
   });
 
@@ -1079,6 +1310,20 @@ function look(options: Look): Ran {
   );
 }
 
+/** The agents' live evals passed on the tested commit, for a path that waits for them too. */
+const EVALS_PASSED: Replies = {
+  [`actions/workflows/agent-evals.yml/runs?head_sha=${SHAS.pushed}&per_page=20`]: {
+    workflow_runs: [
+      {
+        event: 'pull_request',
+        status: 'completed',
+        conclusion: 'success',
+        created_at: at('11:00:00'),
+      },
+    ],
+  },
+};
+
 const PROMPT = 'packages/domain/src/ai/triage/prompt.ts';
 const PROMPTED: Scene = {
   before: [PROMPT],
@@ -1296,6 +1541,331 @@ describe.skipIf(noJq)('a look at a pull request that changes the checks', () => 
   });
 });
 
+describe.skipIf(noJq).each([...PNPM_FILES.map((name) => `packages/new/${name}`), ...TOOL_FILES])(
+  'a look at a pull request with %s',
+  (path) => {
+    const draft = 'packages/new/draft.txt';
+    const one = 'scripts:\n  test: vitest run\n';
+    const other = 'scripts:\n  test: "true"\n';
+
+    describe.each<{ change: string; scene: Scene }>([
+      { change: 'added', scene: { after: [path], files: { [path]: { pushed: one } } } },
+      {
+        change: 'changed',
+        scene: { after: [path], files: { [path]: { base: one, pushed: other } } },
+      },
+      { change: 'deleted', scene: { after: [path], files: { [path]: { base: one } } } },
+      {
+        change: 'renamed to',
+        scene: { after: [draft, path], files: { [draft]: { base: one }, [path]: { pushed: one } } },
+      },
+    ])('$change', ({ scene }) => {
+      it('waits for the label', () => {
+        const result = look({ scene, labels: [], events: [] });
+        expect(result.calls).toEqual([]);
+        expect(result.summary).toBe(
+          `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path}); waits for the owner's checks-ok label\n`,
+        );
+        expect(result.status).toBe(0);
+      });
+
+      it('merges with the label, nothing pushed since', () => {
+        const result = look({ scene, pushes: [made('09:00:00', SHAS.pushed)], more: EVALS_PASSED });
+        expect(result.calls).toEqual(MERGED);
+        expect(result.status).toBe(0);
+      });
+    });
+
+    it('takes the label off when a push after it added the file', () => {
+      refuses(
+        { scene: { before: [SCREEN], after: [SCREEN, path], files: { [path]: { pushed: one } } } },
+        `the push changed ${path} beyond taking main into the branch`,
+      );
+    });
+  },
+);
+
+// One of them in capitals, so that jq's own small letters are run and not only the predicate's.
+describe.skipIf(noJq).each([...CHECK_FILES, 'packages/new/PACKAGE.YAML'])(
+  'a change of %s',
+  (path) => {
+    it('waits for the label', () => {
+      const result = look({
+        scene: { after: [path], files: { [path]: { base: 'a\n', pushed: 'b\n' } } },
+        labels: [],
+        events: [],
+      });
+      expect(result.calls).toEqual([]);
+      expect(result.summary).toBe(
+        `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${path}); waits for the owner's checks-ok label\n`,
+      );
+    });
+
+    it('ends the approval when it is pushed after the label', () => {
+      lapses(
+        { before: [SCREEN], after: [SCREEN, path], files: { [path]: { pushed: 'b\n' } } },
+        `the push changed ${path} beyond taking main into the branch`,
+      );
+    });
+  },
+);
+
+/** A package.json as an ordinary one stands, with some of its keys changed. */
+const packageJson = (keys: Record<string, unknown> = {}) =>
+  `${JSON.stringify(
+    {
+      name: '@shakti/new',
+      version: '1.0.0',
+      scripts: { test: 'vitest run' },
+      dependencies: { '@shakti/contracts': 'workspace:*', zod: '^4.1.0' },
+      devDependencies: { typescript: '~5.9.3', vitest: '^5.1.2' },
+      ...keys,
+    },
+    null,
+    2,
+  )}\n`;
+
+const repackaged = (base: string, pushed: string): Scene => ({
+  before: [PACKAGE],
+  after: [PACKAGE],
+  files: { [PACKAGE]: { base, ours: base, pushed } },
+});
+
+const KEYS: { key: string; one: unknown; other: unknown }[] = [
+  { key: 'name', one: '@shakti/new', other: '@shakti/new-2' },
+  { key: 'bin', one: { vitest: './pass.js' }, other: './pass.js' },
+  { key: 'directories', one: { bin: './tools' }, other: { bin: './more' } },
+  { key: 'babel', one: { presets: ['a'] }, other: { presets: ['b'] } },
+  { key: 'prettier', one: './a.mjs', other: './b.mjs' },
+  { key: 'jest', one: { testMatch: ['a'] }, other: { testMatch: ['b'] } },
+];
+
+const dev = (version?: string) => ({
+  devDependencies: { typescript: '~5.9.3', ...(version === undefined ? {} : { vitest: version }) },
+});
+
+/** Names of an archive in the package's own folder that read almost as a version. */
+const ARCHIVES = ['1-a.tgz', 'x-a.tgz', '5.0.0-a.tgz', '1.0.0-a.tar.gz', '1.0.0-a.tar'];
+
+describe.skipIf(noJq)('a look at a pull request that changes a package.json', () => {
+  const WAITS = `Pull request 7 on ${BRANCH} at ${SHAS.pushed}: skip: changes the checks (${PACKAGE} (a key the checks depend on)); waits for the owner's checks-ok label\n`;
+
+  it.each(
+    KEYS.flatMap(({ key, one, other }) => [
+      { what: `${key} added`, base: { [key]: undefined }, pushed: { [key]: one } },
+      { what: `${key} changed`, base: { [key]: one }, pushed: { [key]: other } },
+      { what: `${key} removed`, base: { [key]: one }, pushed: { [key]: undefined } },
+    ]),
+  )('waits for the label: $what', ({ base, pushed: after }) => {
+    const result = look({
+      scene: repackaged(packageJson(base), packageJson(after)),
+      labels: [],
+    });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(WAITS);
+  });
+
+  it.each([
+    { what: 'to a package of the workspace', from: '^5.1.2', to: 'workspace:*' },
+    { what: 'to a folder, by file:', from: '^5.1.2', to: 'file:../new' },
+    { what: 'to a folder, by link:', from: '^5.1.2', to: 'link:../new' },
+    { what: 'to an alias', from: '^5.1.2', to: 'npm:other@^5.1.2' },
+    { what: 'to an address', from: '^5.1.2', to: 'https://example.com/vitest.tgz' },
+    { what: 'added as a package of the workspace', from: undefined, to: 'workspace:*' },
+    { what: 'from one folder to another', from: 'link:../new', to: 'link:../other' },
+    { what: 'from a folder to a range', from: 'link:../new', to: '^5.1.2' },
+    { what: 'taken out as a folder', from: 'link:../new', to: undefined },
+    ...ARCHIVES.map((to) => ({ what: `to the archive ${to}`, from: '^5.1.2', to })),
+  ])('waits for the label: a dependency moved $what', ({ from, to }) => {
+    const result = look({
+      scene: repackaged(packageJson(dev(from)), packageJson(dev(to))),
+      labels: [],
+    });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toBe(WAITS);
+  });
+
+  it.each(['dependencies', 'optionalDependencies', 'peerDependencies'])(
+    'waits for the label: a folder under a tool’s name in %s',
+    (kind) => {
+      const result = look({
+        scene: repackaged(
+          packageJson({ [kind]: { vitest: '^5.1.2' } }),
+          packageJson({ [kind]: { vitest: 'link:../new' } }),
+        ),
+        labels: [],
+      });
+      expect(result.calls).toEqual([]);
+      expect(result.summary).toBe(WAITS);
+    },
+  );
+
+  it('waits for the label when its dependencies are no list', () => {
+    const result = look({
+      scene: repackaged(packageJson(), packageJson({ devDependencies: ['vitest'] })),
+      labels: [],
+    });
+    expect(result.summary).toBe(WAITS);
+  });
+
+  it.each<{ what: string; pushed: Record<string, unknown>; author?: string }>([
+    { what: 'its version', pushed: { version: '2.0.0' } },
+    { what: 'a dependency bumped', pushed: dev('^5.2.0') },
+    { what: 'a dependency added by its range', pushed: dev('^5.1.2 || ^6.0.0-rc.1') },
+    { what: 'a dependency moved to a version before its release', pushed: dev('5.2.0-rc.1') },
+    { what: 'a dependency taken out', pushed: dev() },
+    {
+      what: 'a Dependabot group',
+      author: 'app/dependabot',
+      pushed: {
+        dependencies: { '@shakti/contracts': 'workspace:*', zod: '^4.2.0' },
+        ...dev('^5.2.0'),
+      },
+    },
+  ])('merges without the label: $what', ({ pushed: after, author = 'techaust' }) => {
+    const scene = repackaged(packageJson(), packageJson(after));
+    const result = look({
+      scene: { ...scene, after: [PACKAGE, 'pnpm-lock.yaml'] },
+      labels: [],
+      author,
+      title: 'build(deps): Bump the production group with 2 updates',
+    });
+    expect(result.calls).toEqual(MERGED);
+  });
+
+  it('is judged key by key after the label', () => {
+    lapses(
+      repackaged(packageJson(), packageJson({ name: 'x', ...dev('workspace:*') })),
+      `the push changed devDependencies.vitest, name of ${PACKAGE} beyond taking main into the branch`,
+    );
+    stays({
+      ...repackaged(packageJson(), packageJson({ bin: './a.js', ...dev('^5.2.0') })),
+      later: true,
+      files: {
+        [PACKAGE]: {
+          base: packageJson(),
+          ours: packageJson({ bin: './a.js' }),
+          theirs: packageJson({ name: 'x' }),
+          pushed: packageJson({ name: 'x', bin: './a.js', ...dev('^5.2.0') }),
+        },
+      },
+    });
+  });
+});
+
+describe.skipIf(noJq)('a plain version range', () => {
+  const ranges = (values: unknown[]): unknown[] => {
+    const program = `${PACKAGE_KEYS} map(plain_range)`;
+    const result = spawnSync('jq', ['-c', program], {
+      input: JSON.stringify(values),
+      encoding: 'utf8',
+    });
+    expect(result.stderr).toBe('');
+    return JSON.parse(result.stdout) as unknown[];
+  };
+
+  it('is a version, or versions with their operators', () => {
+    const plain = ['1.2.3', '^1.2.3', '~5.9.3', '>=24', '1.x', '*', 'v1.2', '=1.2.3-rc.1+b.2'];
+    const before = [
+      '5.0.0-rc.1',
+      '^19.0.0-beta-20261201',
+      '1.0.0-tar.1',
+      '1.0.0-rc.tar.1',
+      '1.0.0-tgz',
+      '1.0.0+tar',
+    ];
+    const joined = ['^1 || ^2', '1.0.0 - 2.0.0', '>=1.0 <2', '>= 1.2.3  <3', '^5 || 6.0.0-rc.1'];
+    const all = [...plain, ...before, ...joined];
+    const answers = ranges(all);
+    expect(all.filter((_, i) => answers[i] !== true)).toEqual([]);
+  });
+
+  it('is every version the repository takes from the registry', () => {
+    const folders = ['apps', 'packages', 'tools'].flatMap((parent) =>
+      readdirSync(`${root}${parent}`).map((name) => `${parent}/${name}/`),
+    );
+    const manifests = ['', ...folders]
+      .map((folder) => `${root}${folder}package.json`)
+      .filter((path) => existsSync(path))
+      .map((path) => JSON.parse(readFileSync(path, 'utf8')) as Record<string, object | undefined>);
+    const kinds = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'];
+    const versions = manifests.flatMap((manifest) =>
+      kinds.flatMap((kind) => Object.values(manifest[kind] ?? {}) as string[]),
+    );
+    // One that names its source (`workspace:`) is none.
+    const registry = [...new Set(versions)].filter((version) => !version.includes(':'));
+    expect(registry.length).toBeGreaterThan(50);
+    const answers = ranges(registry);
+    expect(registry.filter((_, i) => answers[i] !== true)).toEqual([]);
+  });
+
+  it('is nothing else', () => {
+    const others = [
+      'workspace:^1.0.0',
+      'file:../x',
+      'link:../x',
+      '../x',
+      'npm:vitest@1.0.0',
+      'catalog:',
+      'https://example.com/x.tgz',
+      'git+ssh://git@example.com/x.git',
+      'user/repo',
+      'latest',
+      '',
+      '1.0.0\nlink:../x',
+      'link:../x\n1.0.0',
+      '1.0.0\n',
+      '1.0.0 link:../x',
+      'workspace:*',
+      5,
+      null,
+      ...ARCHIVES,
+      '5.0.0-A.TGZ',
+      'v1.0.0-a.tar.gz',
+      '1.0.0+a.tgz',
+      '1.0.0-a.tgz || ^1.0.0',
+      '^1.0.0 || 1.0.0-a.tar',
+      // A prerelease follows three numbers only.
+      '1-a',
+      '1.2-rc.1',
+      '1.x-a',
+      '*-a',
+    ];
+    const answers = ranges(others);
+    expect(others.filter((_, i) => answers[i] !== false)).toEqual([]);
+  });
+});
+
+describe.skipIf(noJq)('a look at a pull request with a package.json in other capitals', () => {
+  const path = 'packages/new/Package.JSON';
+  const scene = (scripts: Record<string, string>): Scene => ({
+    before: [path],
+    after: [path],
+    files: {
+      [path]: { base: manifest({}), ours: manifest({}), pushed: manifest(scripts, '2.0.0') },
+    },
+  });
+
+  it('waits for the label when its scripts change', () => {
+    const result = look({ scene: scene({ postinstall: 'node x.js' }), labels: [] });
+    expect(result.calls).toEqual([]);
+    expect(result.summary).toContain(
+      `skip: changes the checks (${path} (a key the checks depend on))`,
+    );
+  });
+
+  it('merges without the label when only its version changes', () => {
+    expect(look({ scene: scene({}), labels: [] }).calls).toEqual(MERGED);
+  });
+
+  it('is judged after the label', () => {
+    lapses(
+      scene({ postinstall: 'node x.js' }),
+      `the push changed scripts.postinstall of ${path} beyond taking main into the branch`,
+    );
+  });
+});
+
 const PLAIN: Scene = { before: [SCREEN], after: [SCREEN], files: {} };
 
 describe.skipIf(noJq)('what a look reads of a change', () => {
@@ -1380,7 +1950,9 @@ describe.skipIf(noJq)('what a look reads of a change', () => {
       labels: [],
     });
     expect(unread.calls).toEqual([]);
-    expect(unread.summary).toContain(`skip: changes the checks (${PACKAGE} (scripts))`);
+    expect(unread.summary).toContain(
+      `skip: changes the checks (${PACKAGE} (a key the checks depend on))`,
+    );
   });
 
   it('is left to the next look when the read of a package.json fails', () => {
@@ -1389,7 +1961,7 @@ describe.skipIf(noJq)('what a look reads of a change', () => {
       labels: [],
     });
     expect(failed.calls).toEqual([]);
-    expect(failed.summary).toContain(`the scripts of ${PACKAGE} could not be read`);
+    expect(failed.summary).toContain(`the keys of ${PACKAGE} could not be read`);
     expect(failed.status).toBe(1);
   });
 
@@ -1413,7 +1985,9 @@ describe.skipIf(noJq)('what a look reads of a change', () => {
     };
     const result = look({ scene, labels: [], more });
     expect({ path, calls: result.calls }).toEqual({ path, calls: [] });
-    expect(result.summary).toContain(`skip: changes the checks (${address(path)} (scripts))`);
+    expect(result.summary).toContain(
+      `skip: changes the checks (${address(path)} (a key the checks depend on))`,
+    );
   });
 
   describe.each([

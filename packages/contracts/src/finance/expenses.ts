@@ -118,7 +118,8 @@ export type ExpenseProjectOptionDto = z.infer<typeof ExpenseProjectOptionDto>;
 /**
  * The web's My expenses (`getMyExpenses`): the person's own claims in the companies of the
  * request, newest first, at most `MY_EXPENSES_LIMIT`; the companies they may claim in (where they
- * are on the staff list); and the jobs they may claim against.
+ * are on the staff list); the jobs they may claim against; and the jobs their claims name, live or
+ * finished, as far as they still read them.
  */
 export const MY_EXPENSES_LIMIT = 100;
 
@@ -143,6 +144,7 @@ export const MyExpensesDto = z
     claims: z.array(ExpenseClaimDto),
     companies: z.array(EntityIdSchema),
     projects: z.array(ExpenseProjectOptionDto),
+    claimedProjects: z.array(ExpenseProjectOptionDto),
     // FN5: each listed claim's progress past its draft.
     progress: z.array(ExpenseClaimProgressDto),
   })

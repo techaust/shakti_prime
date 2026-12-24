@@ -1,15 +1,15 @@
 // A4 delivery challan (docs/03-roadmap-appendix/phase3.md §8.1): the selling company's letterhead
-// strip, logo and block (the print loader's, as the quote's), the customer and site, the vehicle,
-// the driver and the e-way bill, and the lines by order line with their quantities, HSN, serials and
+// strip, logo and block (the print loader's, as the quote's), the hub the goods leave from with its
+// address (or are collected at), the customer and site, the vehicle, the driver and the e-way bill, and the lines by order line with their quantities, HSN, serials and
 // value with GST (a challan for supply carries it); a kit is the order's one kit line with its value,
 // its components under it without values. A transfer between the company's hubs prints the two hubs
-// and no value, which would be a cost. Light theme, 15 mm side margins, Inter embedded. Every amount
+// with their addresses and no value, which would be a cost. Light theme, 15 mm side margins, Inter embedded. Every amount
 // arrives computed by the domain; this only places it. Only the render worker prints it (ADR 0009).
 import type { ChallanForPrint } from '@shakti/contracts';
 import { companyBlock, companyCss, letterheadStrip, type CompanyPrint } from './company';
 import { printCopy } from './copy';
 import { formatAmount, formatDate, formatRupees } from './format';
-import { html, trusted } from './html';
+import { html, trusted, type Html } from './html';
 import type { PrintDocument } from './quote-template';
 import { baseCss, interFontFaces, lightColor } from './styles';
 
@@ -57,6 +57,17 @@ function siteLines(site: ChallanForPrint['site']): string[] {
     join([site.village, site.tehsil]),
     join([site.district, site.pin]),
   ].filter((line) => line !== '');
+}
+
+/** A hub of the challan: where the goods left from, or go to in a transfer. */
+function hubBlock(label: string, hub: ChallanForPrint['fromHub']): Html {
+  const address = [hub.address, hub.pin].filter((p): p is string => p !== null && p !== '');
+  return html`<div>
+    <p class="label">${label}</p>
+    <p><strong>${hub.name}</strong></p>
+    ${address.length === 0 ? '' : html`<p>${address.join(', ')}</p>`}
+    <p>${hub.code}</p>
+  </div>`;
 }
 
 /**
@@ -120,21 +131,15 @@ export function renderChallan(
           </div>
         </header>
         <section class="party">
+          ${hubBlock(data.kind === 'collect' ? t('challan.collect') : t('challan.from'), data.fromHub)}
           ${
             transfer
-              ? html`<div>
-                    <p class="label">${t('challan.from')}</p>
-                    <p><strong>${data.fromHub.name}</strong></p>
-                    <p>${data.fromHub.code}</p>
-                  </div>
-                  <div>
-                    <p class="label">${t('challan.transferTo')}</p>
-                    <p><strong>${data.toHub?.name ?? ''}</strong></p>
-                    <p>${data.toHub?.code ?? ''}</p>
-                  </div>`
+              ? data.toHub === null
+                ? ''
+                : hubBlock(t('challan.transferTo'), data.toHub)
               : html`<div>
                   <p class="label">
-                    ${data.kind === 'collect' ? t('challan.collect') : t('challan.to')}
+                    ${data.kind === 'collect' ? t('challan.collectedBy') : t('challan.to')}
                   </p>
                   <p><strong>${data.customerName ?? ''}</strong></p>
                   ${siteLines(data.site).map((line) => html`<p>${line}</p>`)}
@@ -220,14 +225,16 @@ export function renderChallan(
           </tbody>
         </table>
         ${
-          transfer || data.consignmentValue === null
+          transfer
             ? html`<p class="note">${t('challan.transferNote')}</p>`
-            : html`<table class="totals">
-                <tr class="total">
-                  <td>${t('challan.total')}</td>
-                  <td class="num">${formatRupees(data.consignmentValue)}</td>
-                </tr>
-              </table>`
+            : data.consignmentValue === null
+              ? ''
+              : html`<table class="totals">
+                  <tr class="total">
+                    <td>${t('challan.total')}</td>
+                    <td class="num">${formatRupees(data.consignmentValue)}</td>
+                  </tr>
+                </table>`
         }
         <section class="sign">
           <p>${t('challan.received')}</p>

@@ -28,6 +28,7 @@ Run it with `pnpm spike:knowledge` (`packages/domain/tests/spike/knowledge-expla
 ## Still to measure
 - The hosted stack (Supabase Mumbai), where the round trip and not the plan dominates.
 - The client's documents: their real passage count and mix of companies and sensitivities, and the real embeddings, whose neighbourhoods are not random.
+- **The search's limit, before the search is used with the real model:** `KNOWLEDGE_FARTHEST_MATCH` (`packages/domain/src/knowledge/search.ts`), how far a passage may lie and still count as a match, was measured with the stand-in embedding and says nothing about the real one. Once `VOYAGE_API_KEY` is there, run `pnpm --filter @shakti/domain exec tsx tests/spike/knowledge-floor.ts` with it, add questions about the client's own files, and set the constant between the real questions' range and the nonsense ones'.
 - The embedding call for the question (Voyage, in the request before the search), which this spike leaves out.
 
 ## Recordings (K3)

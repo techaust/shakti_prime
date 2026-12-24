@@ -2,6 +2,7 @@ import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type DispatchChangedDto,
+  type LabelSheetDto,
   type Principal,
 } from '@shakti/contracts';
 import {
@@ -27,6 +28,7 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
+import { printLabels, reprintLabels } from '../../src/commands/inventory/labels';
 import { attachChallanPdf, watchEwayBills } from '../../src/commands/inventory/dispatch-jobs';
 import { dispatchRefusal } from '../../src/commands/inventory/dispatch-shared';
 import {
@@ -43,10 +45,12 @@ import {
   resolveDispatchScan,
 } from '../../src/queries/inventory/dispatch';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
+import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import { readMilestoneSubject } from '../../src/queries/messaging/milestones';
 import { readSalesOrder } from '../../src/queries/sales/order-dto';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
+import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
@@ -1308,10 +1312,19 @@ describe('the dispatch screens’ reads', () => {
     );
     expect(tab.hubs.map((h) => [h.hubId, h.lines])).toEqual([[s.hub, 1]]);
     const made = await create(manager, orderId);
-    const toPick = await asPrincipal(manager, (ctx) =>
-      listDispatches(ctx, { entityId: E, view: 'to_pick', limit: 100 }),
-    );
-    const row = toPick.items.find((r) => r.id === made.dispatchId);
+    // To pick reads oldest first, so the newest dispatch is on the last page.
+    const row = await asPrincipal(manager, async (ctx) => {
+      let page = await listDispatches(ctx, { entityId: E, view: 'to_pick', limit: 100 });
+      while (page.next !== null) {
+        page = await listDispatches(ctx, {
+          entityId: E,
+          view: 'to_pick',
+          limit: 100,
+          after: page.next,
+        });
+      }
+      return page.items.find((r) => r.id === made.dispatchId);
+    });
     // The Inventory Manager reads no order, yet sees which order and customer it is for.
     expect(row).toMatchObject({
       customerName: expect.stringContaining('Reservation farm') as unknown,
@@ -1417,6 +1430,154 @@ describe('the dispatch screens’ reads', () => {
   });
 });
 
+describe('package labels (INV-07)', () => {
+  interface Packed {
+    dispatchId: string;
+    challanNo: string;
+    /** Its packages' ids, in their order. */
+    packages: string[];
+  }
+
+  /** A dispatch of two packages of one item each, picked and ready. */
+  async function packed(kind: 'delivery' | 'collect' | 'transfer'): Promise<Packed> {
+    const item = await freshItem();
+    await gain(s.binA, item, '2', undefined, '250.00');
+    const made =
+      kind === 'transfer'
+        ? await run(manager, createDispatch, {
+            entityId: E,
+            kind,
+            hubId: s.hub,
+            toHubId: s.otherHub,
+            lines: [{ itemId: item, qty: '2.000' }],
+          })
+        : await run(manager, createDispatch, {
+            entityId: E,
+            kind,
+            hubId: s.hub,
+            salesOrderId: (await confirmedOrder([{ itemId: item, qty: '2.000', total: '500.00' }]))
+              .orderId,
+          });
+    const [line] = await linesOf(made.dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, made.dispatchId, line.id, { qty: '2.000' });
+    const one = { lines: [{ lineId: line.id, qty: '1.000' }] };
+    const { challanNo } = await ready(manager, made.dispatchId, { packages: [one, one] });
+    const sheet = await asPrincipal(manager, (ctx) =>
+      readDispatchSheet(ctx, { entityId: E, dispatchId: made.dispatchId }),
+    );
+    expect(sheet.packages.map((p) => p.packageNo)).toEqual([1, 2]);
+    if (challanNo === null) throw new Error('no challan');
+    return { dispatchId: made.dispatchId, challanNo, packages: sheet.packages.map((p) => p.id) };
+  }
+
+  const print = (who: Principal, ids: readonly string[], entityId = E) =>
+    run<LabelSheetDto>(who, printLabels, { entityId, labelKind: 'package', ids });
+  const load = (ids: readonly string[], entityId = E) =>
+    asPrincipal({ ...workers(), entityIds: [entityId] }, (ctx) =>
+      loadLabelsForPrint(ctx, 'package', ids),
+    );
+
+  it('are asked for on their own stock, and say where each package goes', async () => {
+    const { packages, challanNo } = await packed('delivery');
+    await asMigrator(
+      (m) => m`update customer_sites set village = 'Rampura', tehsil = 'Chomu', district = 'Jaipur'
+                where id = ${f.site}`,
+    );
+    const sheet = await print(manager, packages);
+    expect(sheet).toMatchObject({ labelKind: 'package', size: '100x50', count: 2 });
+    const [event] = await eventsOf(sheet.sheetId);
+    expect(event).toMatchObject({
+      type: 'print.labels.requested',
+      payload_json: { labelKind: 'package', size: '100x50', ids: packages },
+    });
+    const label = {
+      hubName: `Hub ${s.tag}`,
+      challanNo,
+      packageCount: 2,
+      toName: `Reservation farm ${f.tag}`,
+      place: `Rampura, Chomu, Jaipur ${PIN}`,
+    };
+    // In the order asked, each once.
+    expect(await load([...packages].reverse())).toEqual({
+      labelKind: 'package',
+      labels: [
+        { id: packages[1], packageNo: 2, ...label },
+        { id: packages[0], packageNo: 1, ...label },
+      ],
+    });
+    // The label opens no record of its own when scanned.
+    expect(
+      await asPrincipal(manager, (ctx) =>
+        resolveScannedCode(ctx, { code: labelPayload('package', packages[0] ?? '') }),
+      ),
+    ).toEqual({ outcome: 'unknown' });
+  });
+
+  it('name the receiving hub of a transfer, and no place for a customer who collects', async () => {
+    const transfer = await packed('transfer');
+    await asMigrator(
+      (m) => m`update warehouses set address = 'Plot 9, Bagru' where id = ${s.otherHub}`,
+    );
+    expect((await load(transfer.packages)).labels[0]).toMatchObject({
+      toName: `Other hub ${s.tag}`,
+      place: 'Plot 9, Bagru, 302002',
+    });
+    const collected = await packed('collect');
+    expect((await load(collected.packages)).labels[0]).toMatchObject({
+      toName: `Reservation farm ${f.tag}`,
+      place: null,
+    });
+  });
+
+  it('are refused without the grant, in another company, and once the dispatch is cancelled', async () => {
+    const { packages, dispatchId } = await packed('delivery');
+    // The General Manager sends dispatches but does not print labels, as for serials and bins.
+    for (const who of [gm, lc, accounts]) {
+      await expect(print(who, packages)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    await expect(print(managerOther, packages)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(print(managerOther, packages, 3)).rejects.toMatchObject({
+      details: { reason: 'label_target_missing' },
+    });
+    expect((await load(packages, 3)).labels).toEqual([]);
+    await expect(
+      asPrincipal(manager, (ctx) => loadLabelsForPrint(ctx, 'package', packages)),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+
+    await run(manager, cancelDispatch, {
+      entityId: E,
+      dispatchId,
+      reason: 'Customer asked to wait',
+    });
+    await expect(print(manager, packages)).rejects.toMatchObject({
+      details: { reason: 'label_target_missing' },
+    });
+    expect((await load(packages)).labels).toEqual([]);
+  });
+
+  it('are printed again with why, audited on each package', async () => {
+    const { packages } = await packed('delivery');
+    await run(manager, reprintLabels, {
+      entityId: E,
+      labelKind: 'package',
+      ids: packages,
+      note: 'Label torn in loading',
+    });
+    const rows = await asMigrator(
+      (m) => m<{ aggregate_type: string; entity_id: number; after_json: unknown }[]>`
+        select aggregate_type, entity_id, after_json from audit_logs
+         where command = 'inventory.label.reprint' and aggregate_id in ${m(packages)}`,
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      aggregate_type: 'package',
+      entity_id: E,
+      after_json: { labelKind: 'package', labelCount: 2, labelNote: 'Label torn in loading' },
+    });
+  });
+});
+
 describe('the delivery challan’s print', () => {
   it('prints a kit as the order’s kit line with its value, its parts under it without one', async () => {
     const kit = newId();
@@ -1476,6 +1637,19 @@ describe('the delivery challan’s print', () => {
     const printed = await asPrincipal(workers(), (ctx) =>
       loadChallanForPrint(ctx, challan?.id ?? ''),
     );
+    // The hub the goods leave from, with its address as recorded.
+    const [hub] = await asMigrator(
+      (m) => m<
+        { name: string; address: string | null; pin: string | null }[]
+      >`select h.name, h.address, h.pin_code as pin
+                 from dispatches d join warehouses h on h.id = d.from_warehouse_id
+                where d.id = ${made.dispatchId}`,
+    );
+    expect(printed.fromHub).toMatchObject({
+      name: hub?.name,
+      address: hub?.address,
+      pin: hub?.pin,
+    });
     expect(printed.lines).toHaveLength(1);
     expect(printed.lines[0]).toMatchObject({
       kit: true,

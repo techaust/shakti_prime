@@ -28,6 +28,10 @@ updates:
       # types), and a bump of both still runs in the old image.
       - dependency-name: '@playwright/test'
       - dependency-name: playwright-core
+      # React Native moves only with Expo, to the version the installed Expo release names in its
+      # `bundledNativeModules.json`: a newer one fails the field app's native build, and in
+      # the production group it holds every other bump back with it. It moves by hand, with Expo.
+      - dependency-name: react-native
       - dependency-name: typescript
         update-types: [version-update:semver-major]
       - dependency-name: eslint

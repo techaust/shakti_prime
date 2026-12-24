@@ -13,7 +13,7 @@ import { crmFixture, type CrmFixture } from '../fixtures/crm';
 
 // E1 Channels and dial rules (docs/03-roadmap-appendix/phase2.md §5.2, migration 0161): a
 // company's numbers are read by every principal acting in it and written by an Executive only,
-// keep their company, channel and digits, and are never put back once out of use; a phone's DND
+// keep their company, channel and digits, and come back into use only as they were; a phone's DND
 // state is the platform's record (`crm.dnd.record`), never a person's edit; and `app.dial_facts()`
 // answers a person holding `calls.dial` about a lead they read, and nobody else. The role ×
 // company read of `entity_channels` is in role-entity-matrix.test.ts. The suites never clean these
@@ -128,12 +128,60 @@ describe('entity_channels', () => {
     }
   });
 
-  it('never puts back a number taken out of use, and keeps one live number per channel', async () => {
-    expect(
-      await failure(
-        rows(exec1, sql`update entity_channels set is_active = true where id = ${channels.old}`),
-      ),
-    ).toMatch(/not put back/);
+  it('brings a number back only as it was, by its company’s Executive, and puts none in use beside another company’s', async () => {
+    const back = (who: Principal, change: SQL = sql``) =>
+      rows(
+        who,
+        sql`update entity_channels set is_active = true${change} where id = ${channels.old} returning id`,
+      );
+    // Nothing else changes on the same write.
+    for (const change of [
+      sql`, provider_ref = 'moved_101'`,
+      sql`, dlt_header = 'MOVED'`,
+      sql`, verified_at = now()`,
+    ]) {
+      expect(await failure(back(exec1, change))).toMatch(/brought back as it was/);
+    }
+    expect(await back(fx.principals.gm)).toEqual([]);
+    expect(await back(exec2)).toEqual([]);
+    // Company 1's request sees no row of company 2, and is refused all the same.
+    const elsewhere = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into entity_channels (id, entity_id, channel, number_e164, is_active, created_by)
+                select ${elsewhere}, 2, 'missed_call', number_e164, false, ${exec2.id}
+                  from entity_channels where id = ${channels.old}`,
+    );
+    const active = (on: boolean) =>
+      asMigrator(
+        (m) => m`update entity_channels set is_active = false
+                  where entity_id = 2 and channel = 'missed_call' and is_active`,
+      ).then(() =>
+        on
+          ? asMigrator(
+              (m) => m`update entity_channels set is_active = true where id = ${elsewhere}`,
+            )
+          : undefined,
+      );
+    await asMigrator(
+      (m) => m`update entity_channels set is_active = false
+                where entity_id = 1 and channel = 'ivr' and is_active`,
+    );
+    await active(true);
+    expect(await failure(back(exec1))).toMatch(/in use in another company/);
+    // Nor put in use here as a new number.
+    const setHere = sql`insert into entity_channels (id, entity_id, channel, number_e164, created_by)
+      select ${newId()}, 1, 'ivr', number_e164, ${exec1.id} from entity_channels where id = ${channels.old}`;
+    expect(await failure(rows(exec1, setHere))).toMatch(/in use in another company/);
+    await active(false);
+    expect(await back(exec1)).toHaveLength(1);
+    await asMigrator(
+      (m) => m`update entity_channels set is_active = false where id = ${channels.old}`,
+    );
+  });
+
+  it('keeps one live number per channel', async () => {
     expect(
       await failure(
         rows(

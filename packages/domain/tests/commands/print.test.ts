@@ -15,11 +15,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { recordRenderedFile } from '../../src/commands/files/record-rendered';
+import { recordRetiredFilesDeleted } from '../../src/commands/files/record-retired-deleted';
 import { retireRenderedFiles } from '../../src/commands/files/retire-rendered';
 import { requestPrintProof } from '../../src/commands/print/request-proof';
 import { uploadKey } from '../../src/files/limits';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
-import { getFile } from '../../src/queries/files/file-queries';
+import { getFile, retiredFilesDue } from '../../src/queries/files/file-queries';
 
 afterAll(closeDb);
 
@@ -299,5 +300,175 @@ describe('files.document.retire (P4 review L10)', () => {
         after: { fileStatus: 'rejected', rejectReason: 'file_replaced' },
       },
     ]);
+  });
+});
+
+describe('files.document.record_deleted (the files sweep)', () => {
+  const soon = () => new Date(Date.now() + 60_000);
+  const gone = (fileIds: string[], entityId = 1, before = soon()) => ({
+    entityId,
+    fileIds,
+    before: before.toISOString(),
+  });
+
+  /** An earlier proof page and the newer one that replaced it, in a bucket of the test's own. */
+  async function replaced(): Promise<{ earlier: string; newer: string; bucket: string }> {
+    const [earlier, newer] = [newId(), newId()];
+    const bucket = `retired-${newId()}`;
+    for (const id of [earlier, newer]) {
+      await run(worker, recordRenderedFile, rendered(id, { bucket }));
+    }
+    await run(worker, retireRenderedFiles, {
+      entityId: 1,
+      purpose: 'print_proof',
+      keepFileId: newer,
+    });
+    return { earlier, newer, bucket };
+  }
+
+  const due = (principal: Principal, bucket: string, before = soon()) =>
+    asPrincipal(principal, async (ctx) =>
+      (await retiredFilesDue(ctx, bucket, before, 100)).map((f) => f.fileId),
+    );
+
+  it('is refused to anyone without files.process: a person, an Executive, an agent', async () => {
+    const { earlier } = await replaced();
+    for (const principal of [
+      executive,
+      principalFor('general_manager', [1]),
+      principalFor('agent:triage', [1]),
+    ]) {
+      await expect(
+        run(principal, recordRetiredFilesDeleted, gone([earlier])),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+  });
+
+  it('refuses a company outside the request, and passes over another company’s file', async () => {
+    const { earlier, bucket } = await replaced();
+    await expect(run(worker, recordRetiredFilesDeleted, gone([earlier], 2))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    const other = principalFor('system:workers', [2], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+    expect(await run(other, recordRetiredFilesDeleted, gone([earlier], 2))).toEqual({ deleted: 0 });
+    expect(await due(other, bucket)).toEqual([]);
+    expect(await due(worker, bucket)).toEqual([earlier]);
+  });
+
+  it('records only files retired before the cut-off, once, and lists them no more', async () => {
+    const { earlier, newer, bucket } = await replaced();
+    const early = new Date(Date.now() - 60_000);
+    expect(await due(worker, bucket, early)).toEqual([]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, newer], 1, early))).toEqual({
+      deleted: 0,
+    });
+
+    // The page in use is passed over, whatever the caller names.
+    expect(await due(worker, bucket)).toEqual([earlier]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, newer]))).toEqual({
+      deleted: 1,
+    });
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, newer]))).toEqual({
+      deleted: 0,
+    });
+    expect(await due(worker, bucket)).toEqual([]);
+
+    const rows = await asMigrator(
+      (m) => m<{ id: string; status: string; gone: boolean }[]>`
+        select id, status, deleted_at is not null as gone from files
+         where id in ${m([earlier, newer])} order by id`,
+    );
+    expect(rows).toEqual([
+      { id: earlier, status: 'rejected', gone: true },
+      { id: newer, status: 'ready', gone: false },
+    ]);
+    const audited = await asMigrator(
+      (m) => m<{ id: string; before: unknown; after: { deletedAt: string } }[]>`
+        select aggregate_id as id, before_json as before, after_json as after from audit_logs
+         where command = 'files.document.record_deleted' and aggregate_id in ${m([earlier, newer])}`,
+    );
+    expect(audited).toEqual([
+      {
+        id: earlier,
+        before: { deletedAt: null },
+        after: { deletedAt: expect.any(String) as string },
+      },
+    ]);
+  });
+
+  /** A file written as the table owner: another company's, or one the checks refused. */
+  async function fileOf(values: {
+    entityId: number;
+    bucket: string;
+    key: string;
+    status: string;
+    scan: Record<string, string> | null;
+  }): Promise<string> {
+    const id = newId();
+    await asMigrator(
+      (m) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size,
+                                  sha256, status, scan_result, created_by)
+               values (${id}, ${values.entityId}, 'letterhead', ${values.bucket}, ${values.key},
+                       'Letterhead.pdf', 'application/pdf', 10, ${SHA}, ${values.status},
+                       ${values.scan === null ? null : m.json(values.scan)}, ${executive.id})`,
+    );
+    return id;
+  }
+
+  it('never lists or records a file refused for another reason', async () => {
+    const bucket = `retired-${newId()}`;
+    const infected = await fileOf({
+      entityId: 1,
+      bucket,
+      key: uploadKey(1, 'letterhead', newId(), 'application/pdf'),
+      status: 'rejected',
+      scan: { rejectReason: 'file_infected' },
+    });
+    expect(await due(worker, bucket)).toEqual([]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([infected]))).toEqual({ deleted: 0 });
+  });
+
+  const proofKey = (id: string) => uploadKey(1, 'print_proof', id, 'application/pdf');
+
+  it('never lists a file whose bytes a live file of any company uses', async () => {
+    const { earlier, bucket } = await replaced();
+    // No second file can be recorded under the same bucket and key, in any company.
+    const sameBytes = { entityId: 2, bucket, key: proofKey(earlier), status: 'ready', scan: null };
+    await expect(fileOf(sameBytes)).rejects.toMatchObject({
+      code: '23505',
+      constraint_name: 'files_bucket_key_unique',
+    });
+    // One, of a company the worker's request cannot see, names it as the upload its checked copy
+    // was made from.
+    const live = await fileOf({
+      entityId: 2,
+      bucket,
+      key: uploadKey(2, 'letterhead', newId(), 'application/pdf'),
+      status: 'ready',
+      scan: { originalKey: proofKey(earlier) },
+    });
+    expect(await due(worker, bucket)).toEqual([]);
+    // Once that file is no longer live, the retired one is due.
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${live}`);
+    expect(await due(worker, bucket)).toEqual([earlier]);
+  });
+
+  it('lists a file whose key live files use in another bucket, where it names other bytes', async () => {
+    const { earlier, bucket } = await replaced();
+    const elsewhere = { entityId: 2, bucket: `${bucket}-2`, status: 'ready' };
+    const same = await fileOf({ ...elsewhere, key: proofKey(earlier), scan: null });
+    await fileOf({
+      ...elsewhere,
+      key: uploadKey(2, 'letterhead', newId(), 'application/pdf'),
+      scan: { originalKey: proofKey(earlier) },
+    });
+    expect(await due(worker, bucket)).toEqual([earlier]);
+    // The live files are the other bucket's, and never due there.
+    expect(
+      await due(principalFor('system:workers', [2], { id: worker.id }), `${bucket}-2`),
+    ).toEqual([]);
+    expect(await run(worker, recordRetiredFilesDeleted, gone([earlier, same]))).toEqual({
+      deleted: 1,
+    });
   });
 });

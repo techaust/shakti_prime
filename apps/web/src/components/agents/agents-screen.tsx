@@ -45,6 +45,7 @@ import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
+import { VoiceSpendSection } from './voice-spend-section';
 
 /** Autonomy an agent may be given for every action type: Automatic is per action type only. */
 const AGENT_LEVELS = AGENT_AUTONOMY_LEVELS.filter((a) => a !== 'automatic');
@@ -65,6 +66,7 @@ export function AgentsScreen({
   initial,
   canSetAutonomy,
   canSignOff,
+  canStopVoice,
   companyName,
 }: {
   initial: AgentSettingsDto;
@@ -72,6 +74,8 @@ export function AgentsScreen({
   canSetAutonomy: boolean;
   /** Holds `agents.promotion.signoff` (the Executive, AU1): may let an agent act on its own. */
   canSignOff: boolean;
+  /** Holds `admin.flags.write` (the Executive): may stop Talk to Shakti for everyone. */
+  canStopVoice: boolean;
   /** The company being viewed, or undefined for the group. */
   companyName: string | undefined;
 }) {
@@ -265,6 +269,12 @@ export function AgentsScreen({
         rows={settings.agents}
         rowKey={(r) => r.agent}
         empty={<EmptyState message={t('admin.noActionTypes')} />}
+      />
+      <VoiceSpendSection
+        voice={settings.voice}
+        atGroup={level === null}
+        canStop={canStopVoice}
+        onChanged={reload}
       />
       {withActions.map((row) => (
         <section

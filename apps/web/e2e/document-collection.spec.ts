@@ -14,13 +14,36 @@ import { DOCUMENT_COLLECTION_JOURNEY } from './support/users';
 // rejects another, and asks a project's customer on WhatsApp for a step's papers; the Executive
 // switches the company's trial off and on again.
 
+// One after the other: the other companies' papers are looked for before any is filed or rejected,
+// and the ask comes before the filing and the rejection, which change the project's Documents tab,
+// so its picture is taken before them.
+test.describe.configure({ mode: 'serial' });
+
 const journey = () => DOCUMENT_COLLECTION_JOURNEY.projects[projectName()];
+
+test.describe('documents waiting in another company, for the Executive', () => {
+  test.use(signedInAs('executive'));
+
+  test('are named with their company, and the company chosen stays in the address', async ({
+    page,
+  }) => {
+    // Every paper the seed leaves waiting is company 1's.
+    await page.goto('/projects/documents?company=2');
+    await expect(page.getByLabel('Company', { exact: true })).toHaveValue('2');
+    await expect(page.getByText('Papers are also waiting in:')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await (await hydrated(page.getByRole('link', { name: /^Shakti Supreme \(\d+\)$/ }))).click();
+    await expect(page).toHaveURL(/[?&]company=1(&|$)/);
+    await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
+    await page.getByLabel('Company', { exact: true }).selectOption('2');
+    await expect(page).toHaveURL(/[?&]company=2(&|$)/);
+    await page.reload();
+    await expect(page.getByLabel('Company', { exact: true })).toHaveValue('2');
+  });
+});
 
 test.describe('documents waiting for a person, for the Project Manager', () => {
   test.use(signedInAs('projectManager'));
-  // One after the other, the ask first: the filing and the rejection below change the project's
-  // Documents tab, so its picture is taken before them.
-  test.describe.configure({ mode: 'serial' });
 
   test('asks the customer on WhatsApp for a step’s papers, once a day', async ({ page }) => {
     const { projectNo } = journey();
@@ -79,11 +102,24 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     await bill.getByRole('button', { name: 'File it' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'File this document' })).toBeVisible();
-    // The suggestion is chosen, and the first paper the ask named.
+    // The suggestion is chosen; what it is filed as is the person's to choose.
     await expect(dialog.getByLabel('What the paper is')).toHaveValue('electricity_bill');
-    await expect(dialog.getByLabel('Filed as')).toHaveValue('electricity_bill');
+    await expect(dialog.getByLabel('Filed as')).toHaveValue('');
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'File document' }).click();
+    const file = dialog.getByRole('button', { name: 'File document' });
+    await file.click();
+    await expect(dialog.getByText('Choose what it is filed as, or None of these.')).toBeVisible();
+    // A paper that does not answer what was asked for is refused at that field, in plain words.
+    await dialog.getByLabel('Filed as').selectOption('site_photos');
+    await expect(dialog.getByText('Choose what it is filed as, or None of these.')).toBeHidden();
+    await file.click();
+    await expect(
+      dialog.getByText('This requirement does not take that kind of document.', { exact: false }),
+    ).toBeVisible();
+    await expect(dialog.getByLabel('Filed as')).toBeFocused();
+    await expectNoAxeViolations(page);
+    await dialog.getByLabel('Filed as').selectOption('electricity_bill');
+    await file.click();
     await expect(page.getByText('Document filed.')).toBeVisible();
     await expect(dialog).toBeHidden();
     await expect(items).toHaveCount(1);

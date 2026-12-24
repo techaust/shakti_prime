@@ -90,6 +90,9 @@ export const FILE_PURPOSE_RULES: Readonly<Record<FilePurpose, FilePurposeRule>> 
   },
   // Q1: a sheet of QR labels, printed by the render worker and opened by whoever handles stock.
   label_sheet: { write: needs('files.process', 'entity'), read: 'inventory.stock.move' },
+  // The labels of a dispatch's packages: the same rights; the hourly files sweep deletes the file
+  // 30 days after it was printed (`files.package_label.expire`).
+  package_label_sheet: { write: needs('files.process', 'entity'), read: 'inventory.stock.move' },
   // J6: a quality check's photo, taken by whoever writes the project (the engineer on it at `own`
   // scope) and read with the project's QC tab (docs/03-roadmap-appendix/phase4.md §7.3).
   qc_photo: {

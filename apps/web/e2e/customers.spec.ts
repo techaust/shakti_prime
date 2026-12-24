@@ -69,6 +69,19 @@ test.describe('customers as an Executive', () => {
     await expect(page.getByRole('heading', { name: 'Customers', level: 1 })).toBeVisible();
     await expect(dataGrid(page, 'Customers')).toBeVisible();
     await expectNoAxeViolations(page);
+
+    // Two letters are too few to look for: it says so, and shows nobody as a match.
+    const search = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
+    await search.fill('Ra');
+    await search.press('Enter');
+    await expect(
+      page.getByText(
+        'Type at least 3 letters of a name or village, or the last 4 digits of a phone number.',
+      ),
+    ).toBeVisible();
+    await expect(search).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('button', { name: 'Show all' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('records a consent with its proof, then withdraws it', async ({ page }) => {

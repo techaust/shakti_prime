@@ -17,7 +17,7 @@ describe('the error screen inside the app shell', () => {
   it('says what happened in the plain sentence, with a retry and a way home', () => {
     const html = render(new Error('relation "opportunities" does not exist'));
     expect(html).toContain(`<h1 class="text-h1 tracking-[-0.01em]">${en.errorPage.title}</h1>`);
-    expect(html).toContain(en.errorPage.body);
+    expect(html).toContain(en.errorPage.bodyNoReference);
     expect(html).toMatch(
       new RegExp(`<button type="button"[^>]*><span[^>]*>${en.errorPage.retry}</span></button>`),
     );
@@ -39,6 +39,14 @@ describe('the error screen inside the app shell', () => {
     expect(html).not.toContain('2485719236');
     expect(html).not.toContain('secret detail');
     expect(render(new Error('x'))).not.toContain(reference);
+  });
+
+  it('speaks of a reference only when there is one (F42)', () => {
+    const withOne = render(Object.assign(new Error('x'), { digest: '2485719236' }));
+    expect(withOne).toContain(en.errorPage.body);
+    const without = render(new Error('x'));
+    expect(without).not.toContain('reference');
+    expect(without).not.toContain('Reference');
   });
 
   it('renders as a screen of the shell, not a page of its own', () => {

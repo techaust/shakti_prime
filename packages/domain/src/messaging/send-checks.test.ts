@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decideSend, type SendBudget, type SendFacts } from './send-checks';
+import { decideSend, type SendFacts, type SendState } from './send-checks';
 
 const NOW = new Date('2026-11-14T06:00:00.000Z');
 const OPEN = new Date(NOW.getTime() + 3_600_000);
@@ -38,10 +38,11 @@ const template = (over: Partial<SendFacts> = {}) =>
     templateStatus: 'approved',
     ...over,
   });
-const budget = (over: Partial<SendBudget> = {}): SendBudget => ({
+const budget = (over: Partial<SendState> = {}): SendState => ({
   used: 0,
   limit: 250,
   alreadyCounted: false,
+  qualityLow: false,
   ...over,
 });
 
@@ -161,5 +162,43 @@ describe('decideSend: the messaging worker’s checks, in order (docs/06-api.md 
       kind: 'wait',
       until: 'rate_limited',
     });
+  });
+
+  it('holds a company’s marketing while its number is rated Low, and nothing else', () => {
+    const low = budget({ qualityLow: true });
+    const held = { kind: 'wait', until: 'quality_held' };
+    const offer = { templateCategory: 'marketing' };
+    // Whatever the window, and before the share of the limit is looked at.
+    expect(decideSend(template(offer), low, NOW, RULES)).toEqual(held);
+    const closed = { ...offer, windowOpenUntil: CLOSED };
+    expect(decideSend(template(closed), low, NOW, RULES)).toEqual(held);
+    expect(decideSend(template(closed), { ...low, used: 999 }, NOW, RULES)).toEqual(held);
+    expect(decideSend(template(closed), budget(), NOW, RULES)).toMatchObject({ kind: 'send' });
+    // A reply, a service message, and the confirmation of a STOP go on.
+    expect(decideSend(facts(), low, NOW, RULES)).toMatchObject({ kind: 'send' });
+    expect(decideSend(template({ windowOpenUntil: CLOSED }), low, NOW, RULES)).toMatchObject({
+      kind: 'send',
+    });
+    expect(
+      decideSend(
+        template({ ...offer, kind: 'system', optedOut: true, confirmation: true }),
+        low,
+        NOW,
+        RULES,
+      ),
+    ).toMatchObject({ kind: 'send' });
+  });
+
+  it('never lets a rating stand in for consent: an offer to a number that opted out is refused', () => {
+    for (const qualityLow of [true, false]) {
+      expect(
+        decideSend(
+          template({ templateCategory: 'marketing', optedOut: true }),
+          budget({ qualityLow }),
+          NOW,
+          RULES,
+        ),
+      ).toEqual({ kind: 'refuse', refusal: 'opted_out' });
+    }
   });
 });

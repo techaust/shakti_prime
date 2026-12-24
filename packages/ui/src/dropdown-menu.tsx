@@ -74,7 +74,9 @@ export function DropdownMenuCheckboxItem({
 }
 
 export function DropdownMenuLabel({ className, ...props }: ComponentProps<typeof Menu.Label>) {
-  return <Menu.Label {...props} className={cn('text-text-muted px-2 py-1.5 text-xs', className)} />;
+  return (
+    <Menu.Label {...props} className={cn('text-text-muted px-2 py-1.5 text-caption', className)} />
+  );
 }
 
 export function DropdownMenuSeparator({

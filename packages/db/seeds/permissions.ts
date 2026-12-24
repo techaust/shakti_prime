@@ -155,6 +155,8 @@ const DESCRIPTIONS: Record<PermissionKey, string> = {
   // HR3 incentives.
   'hr.incentives.process':
     'Work out incentives when a month closes and release them when confirmed',
+  // Approved leave on the visit schedule.
+  'projects.unavailability.process': 'Show approved leave as time away on the visit schedule',
 };
 
 export const PERMISSION_SEED = PERMISSION_KEYS.map((key) => ({

@@ -16,20 +16,38 @@ import { encodeGreyPng, rasterize, type Stroke } from './png';
 
 const extension = (contentType: string) => (contentType === 'image/png' ? 'png' : 'jpg');
 
-/** A field photo kept on the phone with its place and time; answers its local id. */
-export function keepFieldPhoto(
+/**
+ * Where a photo was taken: known (undefined: the phone cannot say), or asked for as it is taken.
+ */
+type PhotoPlace = Position | undefined | (() => Promise<Position | undefined>);
+
+const placed = (position: Position | undefined) =>
+  position === undefined
+    ? {}
+    : {
+        lat: position.lat,
+        lng: position.lng,
+        accuracyM: Math.min(100_000, Math.max(0, position.accuracyM)),
+      };
+
+/**
+ * A field photo kept on the phone with its time and its place; answers its local id. The photo is
+ * kept at once, however long the phone looks for the place, and has it when it comes.
+ */
+export async function keepFieldPhoto(
   engine: SyncEngine,
   args: {
     purpose: Extract<PhotoPurpose, 'survey_photo' | 'qc_photo' | 'arrival_photo' | 'signature'>;
     entityId: number;
     photo: TakenPhoto;
-    position: Position | undefined;
+    position: PhotoPlace;
     at: string;
     /** The file is already in the app's documents folder (a drawn signature). */
     kept?: boolean;
   },
 ): Promise<string> {
-  return engine.addPhoto({
+  const coming = typeof args.position === 'function' ? args.position() : undefined;
+  const id = await engine.addPhoto({
     ...(args.kept === true ? { kept: true } : {}),
     purpose: args.purpose,
     entityId: args.entityId,
@@ -39,14 +57,13 @@ export function keepFieldPhoto(
     size: args.photo.size,
     sha256: args.photo.sha256,
     takenAt: args.at,
-    ...(args.position === undefined
-      ? {}
-      : {
-          lat: args.position.lat,
-          lng: args.position.lng,
-          accuracyM: Math.min(100_000, Math.max(0, args.position.accuracyM)),
-        }),
+    ...(typeof args.position === 'function' ? { placeComing: true } : placed(args.position)),
   });
+  void coming
+    ?.then((position) => engine.placePhoto(id, placed(position)))
+    // No place, or a full phone: the photo goes without one once its wait is over.
+    .catch(() => undefined);
+  return id;
 }
 
 /**
@@ -61,6 +78,8 @@ export function saveSurveyAnswers(
     surveyId: string;
     answers: Record<string, unknown>;
     edited: readonly string[];
+    /** When each was typed, on the phone's clock; one not named here: now. */
+    editedAt?: Readonly<Record<string, number>>;
   },
 ): Promise<string> {
   return engine.enqueue({
@@ -74,6 +93,7 @@ export function saveSurveyAnswers(
       answers: Object.fromEntries(args.edited.map((field) => [field, args.answers[field]])),
     },
     edited: args.edited,
+    ...(args.editedAt === undefined ? {} : { editedAt: args.editedAt }),
   });
 }
 
@@ -97,7 +117,7 @@ export async function addSurveyPhoto(
     projectId: string;
     surveyId: string;
     photo: TakenPhoto;
-    position: Position | undefined;
+    position: PhotoPlace;
     at: string;
     sitePhoto: boolean;
   },
@@ -171,19 +191,16 @@ export function submitChecklist(
   });
 }
 
-/** The material of a delivery arrived at the site, with the photo taken of it. */
-export async function recordArrival(
+/** The material of a delivery arrived at the site, with the photo of it kept on the phone. */
+export function recordArrival(
   engine: SyncEngine,
   args: {
     entityId: number;
     projectId: string;
     dispatchId: string;
-    photo: TakenPhoto;
-    position: Position | undefined;
-    at: string;
+    photoId: string;
   },
 ): Promise<string> {
-  const local = await keepFieldPhoto(engine, { ...args, purpose: 'arrival_photo' });
   return engine.enqueue({
     recordId: args.dispatchId,
     collection: 'material_issues',
@@ -192,9 +209,9 @@ export async function recordArrival(
       entityId: args.entityId,
       projectId: args.projectId,
       dispatchId: args.dispatchId,
-      arrivalPhotoFileId: local,
+      arrivalPhotoFileId: args.photoId,
     },
-    photos: [local],
+    photos: [args.photoId],
   });
 }
 
@@ -241,6 +258,8 @@ export async function recordSignature(
   args: {
     entityId: number;
     projectId: string;
+    /** The signature's id, made on the phone. */
+    signatureId: string;
     handoverStepId: string;
     strokes: readonly Stroke[];
     pad: { width: number; height: number };
@@ -249,14 +268,13 @@ export async function recordSignature(
     at: string;
     owner: string;
   },
-): Promise<string> {
+): Promise<void> {
   const png = encodeGreyPng(
     SIGNATURE_SIZE.width,
     SIGNATURE_SIZE.height,
     rasterize(args.strokes, SIGNATURE_SIZE, args.pad),
   );
-  const signatureId = engine.newRecordId();
-  const uri = await files.write(png, `signature-${signatureId}.png`);
+  const uri = await files.write(png, `signature-${args.signatureId}.png`);
   const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, png);
   const local = await keepFieldPhoto(engine, {
     purpose: 'signature',
@@ -273,7 +291,7 @@ export async function recordSignature(
     input: {
       entityId: args.entityId,
       projectId: args.projectId,
-      signatureId,
+      signatureId: args.signatureId,
       fileId: local,
       signerName: args.signerName.trim(),
     },
@@ -288,5 +306,4 @@ export async function recordSignature(
       row._setRaw('recorded_at', args.at);
     });
   });
-  return signatureId;
 }

@@ -12,6 +12,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { nextBestActions } from '../../crm/next-best-action';
+import { atQualified } from '../../sales/ready-to-quote';
 import { shownQuoteState } from '../sales/quote-dto';
 import { parseQueryInput } from '../parse-input';
 import { sizesOf, stageMovesOf } from './list-board-leads';
@@ -76,7 +77,7 @@ export async function loadConvertingBoard(
       stageKey: r.stageKey,
       stageName: r.stageName,
       stagePosition: r.stagePosition,
-      needsQuote: r.qualifiedPosition !== null && r.stagePosition >= r.qualifiedPosition,
+      needsQuote: atQualified(r),
       state: OpportunityStateSchema.parse(r.state),
       score: r.score,
       stageSince: (moves.get(r.id) ?? r.createdAt).toISOString(),
