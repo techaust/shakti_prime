@@ -452,6 +452,10 @@ Then your scores again, with what keeps each from 10.
 
 `NumberStepper` and `settled()` in `packages/ui` may change for the first point, for every page that uses them: the steps are for the two buttons, what is typed stays as typed and is refused in words when it cannot be. Name the pages that use it in the report.
 
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a count posted after another count (tried: 90 metres taken out in place of 2), a dispatch marked ready after somebody picked more, an adjustment recorded twice.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
