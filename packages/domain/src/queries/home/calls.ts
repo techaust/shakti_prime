@@ -1,6 +1,6 @@
 import {
   HOME_TEAM_LANES_MAX,
-  HOME_TEAM_MARKS_MAX,
+  HOME_TEAM_NEXT_MAX,
   HomeCallbacksDto,
   HomeFirstCallsDto,
   HomeTeamCallbacksDto,
@@ -206,8 +206,8 @@ export async function homeNewLeads(
 /**
  * The callbacks still open today, a lane for each caller (`calls.log`, team): a team lead's team, a
  * company-wide reader's every caller, as the tasks' row security answers them. Whose call was due
- * first comes first, so the late ones lead, each with a few marks: `HOME_TEAM_MARKS_MAX` of them,
- * the late first, then the next to come.
+ * first comes first, so the late ones lead, each with a few marks: the first late call of today,
+ * how many are late, and the `HOME_TEAM_NEXT_MAX` next to come.
  */
 export async function homeTeamCallbacks(
   ctx: HomeCtx,
@@ -220,7 +220,11 @@ export async function homeTeamCallbacks(
     with r as (
       select t.id, t.opportunity_id, t.assignee_id, t.due_at as starts_at, false as done,
              row_number() over (partition by t.assignee_id order by t.due_at, t.id) as place_no,
-             (count(*) over (partition by t.assignee_id))::int as lane_total
+             row_number() over (partition by t.assignee_id, t.due_at <= ${at(now)}
+                                order by t.due_at, t.id) as turn_no,
+             (count(*) over (partition by t.assignee_id))::int as lane_total,
+             (count(*) filter (where t.due_at <= ${at(now)})
+                over (partition by t.assignee_id))::int as lane_late
         from tasks t
         join opportunities o on o.id = t.opportunity_id and o.archived_at is null
        where t.entity_id = ${entityId} and t.kind = 'callback' and t.state = 'open'
@@ -233,11 +237,12 @@ export async function homeTeamCallbacks(
     select r.*, c.name as caller_name, c.lanes
       from callers c
       join r on r.assignee_id = c.id
-     where c.lane_no <= ${HOME_TEAM_LANES_MAX} and r.place_no <= ${HOME_TEAM_MARKS_MAX}
+     where c.lane_no <= ${HOME_TEAM_LANES_MAX} and r.turn_no <= case when r.starts_at <= ${at(now)} then 1 else ${HOME_TEAM_NEXT_MAX} end
      order by c.lane_no, r.starts_at, r.id`)) as unknown as (CallbackMark & {
     assignee_id: string;
     caller_name: string;
     lane_total: number;
+    lane_late: number;
     lanes: number;
   })[];
   const words = await leadWords(ctx, [...new Set(rows.map((r) => r.opportunity_id))]);
@@ -246,22 +251,21 @@ export async function homeTeamCallbacks(
     entityId,
     lanes: callers.map((id) => {
       const own = rows.filter((r) => r.assignee_id === id);
-      return lane(
-        'callbacks',
-        entityId,
-        own.map((r) => ({
-          ...MARK,
-          id: r.id,
-          opens: r.opportunity_id,
-          startsAt: isoOf(r.starts_at),
-          tone: callbackTone(r, now),
-          name: words.get(r.opportunity_id)?.name ?? null,
-          place: words.get(r.opportunity_id)?.place ?? null,
-          accountId: words.get(r.opportunity_id)?.account_id ?? null,
-        })),
-        own[0]?.lane_total ?? 0,
-        { id, name: own[0]?.caller_name ?? '' },
-      );
+      const marks = own.map((r) => ({
+        ...MARK,
+        id: r.id,
+        opens: r.opportunity_id,
+        startsAt: isoOf(r.starts_at),
+        tone: callbackTone(r, now),
+        name: words.get(r.opportunity_id)?.name ?? null,
+        place: words.get(r.opportunity_id)?.place ?? null,
+        accountId: words.get(r.opportunity_id)?.account_id ?? null,
+      }));
+      const caller = { id, name: own[0]?.caller_name ?? '' };
+      return {
+        ...lane('callbacks', entityId, marks, own[0]?.lane_total ?? 0, caller),
+        late: own[0]?.lane_late ?? 0,
+      };
     }),
     moreLanes: (rows[0]?.lanes ?? 0) - callers.length,
   });
@@ -390,15 +394,13 @@ export async function homeTeamCallsLate(
   checkPermission(ctx.principal, 'calls.log', 'team');
   const set = await readSet<
     { id: string; at: Date | string; person_id: string; first: boolean },
-    { person_id: string; n: number; first: number; before: number; at: string }[]
+    { person_id: string; n: number; first: number; at: string }[]
   >(
     ctx,
     teamCallsLateSql(entityId, now, personId),
     page,
     sql`select coalesce(jsonb_agg(to_jsonb(g) order by g.n desc, g.at, g.person_id), '[]'::jsonb)
           from (select person_id, count(*)::int as n, (count(*) filter (where first))::int as first,
-                       (count(*) filter (where not first and at < ${at(homeToday(now).from)}))::int
-                         as before,
                        min(at) as at from s group by person_id) g`,
   );
   const words = await leadWords(
@@ -428,7 +430,6 @@ export async function homeTeamCallsLate(
       person: named(g.person_id),
       count: g.n,
       first: g.first,
-      before: g.before,
       at: isoOf(g.at),
     })),
   });

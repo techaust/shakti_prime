@@ -293,7 +293,8 @@ describe('the list an address opens', () => {
 
 describe('where a caller’s late calls open', () => {
   const id = newId();
-  const person = { id, name: 'A caller', count: 3, first: 1, before: 1, entityIds: [3] };
+  const at = '2026-12-23T03:30:00.000Z';
+  const person = { id, name: 'A caller', count: 3, first: 1, at, entityIds: [3] };
   const queue = { callerId: id, callerName: 'A caller', entityId: 3, waiting: 9, callsToday: 0 };
 
   it('the caller’s queue where it holds just these, and else the list of them', () => {

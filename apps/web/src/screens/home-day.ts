@@ -1,6 +1,6 @@
 import {
   HOME_LANE_MARKS_MAX,
-  HOME_TEAM_MARKS_MAX,
+  HOME_TEAM_NEXT_MAX,
   type HomeLaneDto,
   HomeMarkDto,
   HomeOrdersByDayDto,
@@ -69,6 +69,7 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
             ...held,
             marks: [...held.marks, ...lane.marks],
             more: held.more + lane.more,
+            late: held.late + lane.late,
           },
     );
   }
@@ -80,10 +81,10 @@ export function mergeLanes(lanes: readonly HomeLaneDto[]): HomeLaneDto[] {
 /** What is done goes first when there is no room, then what comes last. */
 const KEEP: readonly HomeMarkDto['tone'][] = ['late', 'to_come', 'done'];
 
-function shortened(lane: HomeLaneDto, room: number): HomeLaneDto {
+function shortened(lane: HomeLaneDto): HomeLaneDto {
   const marks = [...lane.marks]
     .sort((a, b) => KEEP.indexOf(a.tone) - KEEP.indexOf(b.tone) || byStart(a, b))
-    .slice(0, room);
+    .slice(0, HOME_LANE_MARKS_MAX);
   return {
     ...lane,
     marks: marks.sort(byStart),
@@ -95,66 +96,94 @@ const byStart = (a: HomeMarkDto, b: HomeMarkDto) => Date.parse(a.startsAt) - Dat
 
 /** How many callers a team's day names; every other caller's calls stand in the queues. */
 const TEAM_LANES = 6;
+/** How many rows of marks they take together, so that what needs the lead stays in sight. */
+const TEAM_ROWS = 8;
+/** The day line draws no mark narrower than about this many minutes of a working day. */
+const MARK_MINUTES = 85;
 
 /** A caller on a team lead's day line. */
 export interface CallerLane {
-  lane: HomeLaneDto;
   person: { id: string; name: string };
-  /** The late calls with no hour of today: first calls, and callbacks of the days before. */
-  untimed: { count: number; first: number; person: WaitingPerson } | undefined;
+  entityId: number;
+  /** All their late calls as one mark, from when the first began to wait, in minutes of today. */
+  late: { from: number; person: WaitingPerson; only: HomeMarkDto | undefined } | undefined;
+  /** Whom they call next. */
+  next: HomeMarkDto[];
+  /** The other calls still to come today. */
+  more: number;
 }
 
 /**
  * A team's day in the room above what waits: the callers with the most late calls first, then
- * whose call comes next, each with a few marks. `more` counts the callers with calls today who
- * have no room.
+ * whose call comes next, each on one row of marks where they fit. `more` counts the callers with
+ * calls today who have no room.
  */
 export function callerLanes(
   merged: readonly HomeLaneDto[],
   people: readonly WaitingPerson[],
+  now: Date,
 ): { lanes: CallerLane[]; more: number } {
-  const team = new Map<string, CallerLane & { late: number; next: number }>();
+  const minute = minutesToday(now.toISOString(), now) ?? 0;
+  const callers: (CallerLane & { rows: number })[] = [];
+  const add = (lane: HomeLaneDto | undefined, late: WaitingPerson | undefined) => {
+    const id = lane?.person?.id ?? late?.id;
+    if (id === undefined || id === null) return;
+    const first = lane?.marks.find((m) => m.tone === 'late');
+    // What began to wait before today stands from the morning on.
+    const from =
+      late === undefined ? minute : (minutesToday(late.at, now) ?? Math.min(9 * 60, minute));
+    const coming = (lane?.marks ?? []).filter((m) => m.tone === 'to_come');
+    const next: HomeMarkDto[] = [];
+    let end = late === undefined ? 0 : Math.max(minute, from + MARK_MINUTES);
+    let rows = 1;
+    for (const mark of coming.slice(0, HOME_TEAM_NEXT_MAX)) {
+      const start = minutesToday(mark.startsAt, now) ?? minute;
+      // The very next call always shows; the one after it where it fits beside the others.
+      if (start < end && next.length > 0) break;
+      if (start < end) rows = 2;
+      next.push(mark);
+      end = start + MARK_MINUTES;
+    }
+    callers.push({
+      person: { id, name: lane?.person?.name ?? late?.name ?? '' },
+      entityId: lane?.entityId ?? late?.entityIds[0] ?? 0,
+      late:
+        late === undefined
+          ? undefined
+          : { from, person: late, only: late.count === 1 && late.first === 0 ? first : undefined },
+      next,
+      more: lane === undefined ? 0 : lane.marks.length + lane.more - lane.late - next.length,
+      rows,
+    });
+  };
   for (const lane of merged) {
     if (lane.person === null) continue;
-    const { id } = lane.person;
-    const late = people.find((p) => p.id === id);
-    team.set(id, {
-      lane,
-      person: lane.person,
-      untimed: untimedOf(late),
-      late: late?.count ?? 0,
-      next: Date.parse(lane.marks[0]?.startsAt ?? ''),
-    });
+    const { id, name } = lane.person;
+    const known = people.find((p) => p.id === id);
+    // Where what waits could not be read, the late calls of today are known all the same.
+    const [first] = lane.marks;
+    const today =
+      lane.late === 0 || first === undefined
+        ? undefined
+        : { id, name, count: lane.late, first: 0, at: first.startsAt, entityIds: [lane.entityId] };
+    add(lane, known ?? today);
   }
-  for (const p of people) {
-    const untimed = untimedOf(p);
-    if (p.id === null || team.has(p.id) || untimed === undefined) continue;
-    const person = { id: p.id, name: p.name ?? '' };
-    team.set(p.id, {
-      lane: { lane: 'callbacks', entityId: p.entityIds[0] ?? 0, person, marks: [], more: 0 },
-      person,
-      untimed,
-      late: p.count,
-      next: 0,
-    });
-  }
-  const callers = [...team.values()].sort(
-    (a, b) =>
-      b.late - a.late || a.next - b.next || a.person.name.localeCompare(b.person.name, 'en-IN'),
-  );
-  return {
-    lanes: callers.slice(0, TEAM_LANES).map(({ lane, person, untimed }) => ({
-      lane: shortened(lane, HOME_TEAM_MARKS_MAX - (untimed === undefined ? 0 : 1)),
-      person,
-      untimed,
-    })),
-    more: Math.max(0, callers.length - TEAM_LANES),
-  };
-}
+  const placed = new Set(callers.map((c) => c.person.id));
+  for (const p of people) if (p.id !== null && !placed.has(p.id)) add(undefined, p);
 
-function untimedOf(person: WaitingPerson | undefined): CallerLane['untimed'] {
-  const count = person === undefined ? 0 : person.first + person.before;
-  return person === undefined || count === 0 ? undefined : { count, first: person.first, person };
+  const nextOf = (c: CallerLane) => Date.parse(c.next[0]?.startsAt ?? '') || Infinity;
+  callers.sort(
+    (a, b) =>
+      (b.late?.person.count ?? 0) - (a.late?.person.count ?? 0) ||
+      (a.late === undefined ? nextOf(a) - nextOf(b) : 0) ||
+      a.person.name.localeCompare(b.person.name, 'en-IN'),
+  );
+  let rows = 0;
+  const shown = callers.slice(0, TEAM_LANES).filter((c) => (rows += c.rows) <= TEAM_ROWS);
+  return {
+    lanes: shown.map(({ rows: _rows, ...lane }) => lane),
+    more: callers.length - shown.length,
+  };
 }
 
 /** The next of several companies' next records; null when none has one. */

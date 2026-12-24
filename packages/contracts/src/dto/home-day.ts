@@ -11,8 +11,8 @@ const count = z.number().int().min(0);
 
 /** The most marks a lane carries; `more` counts the rest. */
 export const HOME_LANE_MARKS_MAX = 12;
-/** The marks a caller's lane has on a team's day: the late ones first, then the next to come. */
-export const HOME_TEAM_MARKS_MAX = 3;
+/** What a caller's lane has on a team's day: the first late call, and so many of the next to come. */
+export const HOME_TEAM_NEXT_MAX = 2;
 /**
  * The most callers a team's day answers, of whom Home shows a few: it chooses them with what else
  * is late for each, so it needs them all. `moreLanes` counts any beyond.
@@ -175,8 +175,6 @@ export const HomeTeamCallsDto = HomeWaitingDto.extend({
         count,
         /** How many of them are first calls. */
         first: count,
-        /** How many are callbacks of a day before today, which no line of today shows. */
-        before: count,
         at: z.iso.datetime(),
       })
       .strict(),
@@ -244,6 +242,8 @@ export const HomeLaneDto = z
     person: HomePersonDto.nullable().default(null),
     marks: z.array(HomeMarkDto).max(HOME_LANE_MARKS_MAX),
     more: count,
+    /** How many things of the whole lane are late; only a caller's lane of a team says it. */
+    late: count.default(0),
   })
   .strict();
 export type HomeLaneDto = z.infer<typeof HomeLaneDto>;

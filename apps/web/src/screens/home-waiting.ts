@@ -46,7 +46,7 @@ import { teamAttendanceHref } from './attendance';
 /** A kind's answer of one company; late calls also say who has them. */
 export type WaitingPart = HomeWaitingDto & {
   people?: (HomeFirstCallsDto['people'][number] &
-    Partial<Pick<HomeTeamCallsDto['people'][number], 'first' | 'before'>>)[];
+    Partial<Pick<HomeTeamCallsDto['people'][number], 'first'>>)[];
 };
 
 export type WaitingRow = HomeWaitingRowDto & { entityId: number };
@@ -57,9 +57,10 @@ export interface WaitingPerson {
   id: string | null;
   name: string | null;
   count: number;
-  /** Of a team's late calls: how many are first calls, and how many callbacks of days before. */
+  /** Of a team's late calls: how many are first calls. */
   first: number;
-  before: number;
+  /** When the first of them began to wait. */
+  at: string;
   entityIds: number[];
 }
 
@@ -412,7 +413,7 @@ function peopleOf(parts: readonly WaitingPart[]): WaitingPerson[] {
         name: p.person?.name ?? null,
         count: (held?.count ?? 0) + p.count,
         first: (held?.first ?? 0) + (p.first ?? 0),
-        before: (held?.before ?? 0) + (p.before ?? 0),
+        at: held !== undefined && firstTime(held.at, p.at) < 0 ? held.at : p.at,
         entityIds: [...(held?.entityIds ?? []), part.entityId],
       });
     }

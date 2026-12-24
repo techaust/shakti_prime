@@ -180,34 +180,34 @@ export async function HomeDay({
   // A few callers of a team, whoever has something late first: a lane of its own for each of them
   // stands on the queues.
   const team = isLead
-    ? callerLanes(merged, line('team_calls_late')?.people ?? [])
+    ? callerLanes(merged, line('team_calls_late')?.people ?? [], now)
     : { lanes: [], more: 0 };
-  const callers = team.lanes.map(({ lane, person, untimed }): DayLane => {
-    const late: DayMark[] =
-      untimed === undefined
-        ? []
-        : [
-            {
-              id: `late-${person.id}`,
-              text: t(untimed.first === untimed.count ? 'firstCalls' : 'lateCalls', {
-                count: untimed.count,
-              }),
-              state: 'late',
-              stateText: t('tone.late'),
-              timeText: t('times.allDay'),
-              href: lateCallsHref(untimed.person, queues?.ok === true ? queues.data : []).href,
-            },
-          ];
+  const callers = team.lanes.map(({ person, entityId, late, next, more }): DayLane => {
+    const items = next.map((m) => toMark('callbacks', m));
+    if (late?.only !== undefined) items.unshift(toMark('callbacks', late.only));
+    else if (late !== undefined) {
+      const { count, first, at } = late.person;
+      items.unshift({
+        id: `late-${person.id}`,
+        text: t(first === count ? 'firstCalls' : 'lateCalls', { count }),
+        state: 'late',
+        stateText: t('tone.late'),
+        timeText: t('times.since', { from: words.time(at) }),
+        from: late.from,
+        ...(late.from < nowMinute ? { to: nowMinute } : {}),
+        href: lateCallsHref(late.person, queues?.ok === true ? queues.data : []).href,
+      });
+    }
     return {
       id: person.id,
       name: person.name,
-      items: [...late, ...lane.marks.map((m) => toMark(lane.lane, m))],
-      ...(lane.more === 0
+      items,
+      ...(more === 0
         ? {}
         : {
             more: (
-              <Link href={callerQueueHref(person.id, lane.entityId)}>
-                {t('more', { count: formatCount(lane.more) })}
+              <Link href={callerQueueHref(person.id, entityId)}>
+                {t('more', { count: formatCount(more) })}
               </Link>
             ),
           }),

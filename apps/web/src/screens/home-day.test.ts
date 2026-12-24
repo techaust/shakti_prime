@@ -72,6 +72,7 @@ const lane = (extra: Partial<HomeLaneDto>): HomeLaneDto => ({
   person: null,
   marks: [],
   more: 0,
+  late: 0,
   ...extra,
 });
 
@@ -239,28 +240,32 @@ it('adds the open leads up by stage over pipelines and companies, in the pipelin
 });
 
 describe('callerLanes', () => {
-  const person = (name: string, count: number, first = 0, before = 0): WaitingPerson => ({
+  // 11:20 in India.
+  const person = (name: string, count: number, at: string, first = 0): WaitingPerson => ({
     id: newId(),
     name,
     count,
     first,
-    before,
+    at,
     entityIds: [2],
   });
-  const laneOf = (p: { id: string | null; name: string | null }, marks: HomeMarkDto[], more = 0) =>
-    lane({ person: { id: p.id ?? '', name: p.name ?? '' }, marks, more });
+  const laneOf = (p: { id: string | null; name: string | null }, extra: Partial<HomeLaneDto>) =>
+    lane({ person: { id: p.id ?? '', name: p.name ?? '' }, ...extra });
   const lateMark = (at: string) => ({ ...mark(at), tone: 'late' as const });
 
   it('names six callers, whoever has the most late first and then whose call comes next', () => {
-    const late = person('Late', 1);
-    const latest = person('Latest', 4, 4);
-    const coming = Array.from({ length: 7 }, (_, i) => person(`Next ${String(i)}`, 0));
+    const late = person('Late', 1, '2026-12-23T04:30:00Z');
+    const latest = person('Latest', 4, '2026-12-23T03:00:00Z', 4);
+    const coming = Array.from({ length: 7 }, (_, i) => person(`Next ${String(i)}`, 0, ''));
     const { lanes, more } = callerLanes(
       [
-        ...coming.map((p, i) => laneOf(p, [mark(`2026-12-23T${String(18 - i)}:00:00Z`)])),
-        laneOf(late, [lateMark('2026-12-23T04:30:00Z')]),
+        ...coming.map((p, i) =>
+          laneOf(p, { marks: [mark(`2026-12-23T${String(16 - i)}:00:00Z`)] }),
+        ),
+        laneOf(late, { marks: [lateMark('2026-12-23T04:30:00Z')], late: 1 }),
       ],
-      [late, latest],
+      [latest, late],
+      NOW,
     );
     expect(lanes.map((l) => l.person.name)).toEqual([
       'Latest',
@@ -273,38 +278,55 @@ describe('callerLanes', () => {
     expect(more).toBe(3);
   });
 
-  it('gives a caller three marks, what has no hour of today as one of them', () => {
-    const busy = person('Busy', 5, 1, 2);
-    const { lanes } = callerLanes(
-      [
-        laneOf(
-          busy,
-          [
-            lateMark('2026-12-23T04:30:00Z'),
-            lateMark('2026-12-23T05:00:00Z'),
-            mark('2026-12-23T09:00:00Z'),
-          ],
-          4,
-        ),
-      ],
-      [busy],
+  it('makes one mark of a caller’s late calls, two of the next, and counts the others', () => {
+    const busy = person('Busy', 7, '2026-12-21T03:00:00Z', 1);
+    const next = [mark('2026-12-23T07:00:00Z'), mark('2026-12-23T09:00:00Z')];
+    const own = laneOf(busy, {
+      marks: [lateMark('2026-12-23T04:30:00Z'), ...next],
+      late: 4,
+      more: 8,
+    });
+    const [only] = callerLanes([own], [busy], NOW).lanes;
+    // Since the day before: from the morning on.
+    expect(only?.late).toMatchObject({ from: 9 * 60, person: { count: 7 }, only: undefined });
+    expect(only?.next).toEqual(next);
+    // 11 of today: 4 late, 2 named.
+    expect(only?.more).toBe(5);
+    // What waits could not be read: the late ones of today still show.
+    const [known] = callerLanes([own], [], NOW).lanes;
+    expect(known?.late).toMatchObject({ from: 10 * 60, person: { count: 4 } });
+  });
+
+  it('calls a single late call by its customer', () => {
+    const one = person('One', 1, '2026-12-23T04:30:00Z');
+    const late = lateMark('2026-12-23T04:30:00Z');
+    const [only] = callerLanes([laneOf(one, { marks: [late], late: 1 })], [one], NOW).lanes;
+    expect(only?.late?.only).toBe(late);
+  });
+
+  it('leaves the second call out where it has no room beside the first, and callers where rows end', () => {
+    const near = [mark('2026-12-23T07:00:00Z'), mark('2026-12-23T07:30:00Z')];
+    const [only] = callerLanes([laneOf(person('Near', 0, ''), { marks: near })], [], NOW).lanes;
+    expect(only?.next).toEqual([near[0]]);
+    expect(only?.more).toBe(1);
+    // Six whose late call and next call stand one under the other would take twelve rows.
+    const tight = Array.from({ length: 6 }, (_, i) => person(String(i), 1, '2026-12-23T05:45:00Z'));
+    const { lanes, more } = callerLanes(
+      tight.map((p) =>
+        laneOf(p, {
+          marks: [lateMark('2026-12-23T05:45:00Z'), mark('2026-12-23T06:00:00Z')],
+          late: 1,
+        }),
+      ),
+      tight,
+      NOW,
     );
-    const [only] = lanes;
-    expect(only?.untimed).toMatchObject({ count: 3, first: 1 });
-    expect(only?.lane.marks.map((m) => m.tone)).toEqual(['late', 'late']);
-    expect(only?.lane.more).toBe(5);
-    // With nothing but calls of today the lane has room for all three.
-    const [whole] = callerLanes(
-      [laneOf(busy, [mark('2026-12-23T09:00:00Z'), mark('2026-12-23T10:00:00Z')])],
-      [],
-    ).lanes;
-    expect(whole?.lane.marks).toHaveLength(2);
-    expect(whole?.untimed).toBeUndefined();
+    expect([lanes.length, more]).toEqual([4, 2]);
   });
 
   it('keeps the lanes of a kind of work out, which are not a caller’s', () => {
     expect(
-      callerLanes([lane({ lane: 'visits', marks: [mark('2026-12-23T09:00:00Z')] })], []),
+      callerLanes([lane({ lane: 'visits', marks: [mark('2026-12-23T09:00:00Z')] })], [], NOW),
     ).toEqual({ lanes: [], more: 0 });
   });
 });
