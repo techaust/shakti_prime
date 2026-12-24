@@ -297,6 +297,7 @@ import {
   readOrderPapers,
 } from '../../src/queries/sales/order-record';
 import { listOrderView, listOrderViewWithoutPrices } from '../../src/queries/sales/order-views';
+import { listOrderDealers } from '../../src/queries/sales/order-dealers';
 import { listSalespeople } from '../../src/queries/sales/salespeople';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
@@ -773,6 +774,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listOrderView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }),
   listQuoteLeads: (ctx) =>
     listQuoteLeads(ctx.principal, (_, read) => read(ctx), { q: 'pari' }, QUOTES_AT),
+  listOrderDealers: (ctx) => listOrderDealers(ctx.principal, (_, read) => read(ctx), {}, QUOTES_AT),
   listSalespeople: (ctx) => listSalespeople(ctx),
   listQuoteView: (ctx) =>
     listQuoteView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }, QUOTES_AT),

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ActionResult } from '../../actions/result';
 import { runningTotal, TOTAL_REST_MS, type RunningTotal } from './running-total';
 
 /** Answers that come when the test says so. */
@@ -6,7 +7,7 @@ function server() {
   const asked: { of: string; give: (value: string) => Promise<void>; fail: () => Promise<void> }[] =
     [];
   const ask = (of: string) => () =>
-    new Promise<string>((resolve, reject) => {
+    new Promise<ActionResult<string>>((resolve) => {
       const settled = async (end: () => void) => {
         end();
         await vi.advanceTimersByTimeAsync(0);
@@ -15,11 +16,11 @@ function server() {
         of,
         give: (value) =>
           settled(() => {
-            resolve(value);
+            resolve({ ok: true, data: value });
           }),
         fail: () =>
           settled(() => {
-            reject(new Error('no answer'));
+            resolve({ ok: false, error: 'internal' });
           }),
       });
     });
@@ -49,7 +50,11 @@ describe('the running total', () => {
     vi.advanceTimersByTime(TOTAL_REST_MS);
     expect(asked.map((q) => q.of)).toEqual(['ab']);
     await asked[0]?.give('300');
-    expect(shown).toEqual({ answer: { of: 'ab', value: '300' }, working: false, failed: false });
+    expect(shown).toEqual({
+      answer: { of: 'ab', value: '300' },
+      working: false,
+      failure: undefined,
+    });
 
     total.changed('abc', ask('abc'));
     expect(shown).toMatchObject({ working: true, answer: { value: '300' } });
@@ -81,9 +86,13 @@ describe('the running total', () => {
     total.changed('b', ask('b'));
     vi.advanceTimersByTime(TOTAL_REST_MS);
     await asked[1]?.fail();
-    expect(shown).toMatchObject({ answer: { value: '100' }, failed: true, working: false });
+    expect(shown).toMatchObject({
+      answer: { value: '100' },
+      failure: { error: 'internal' },
+      working: false,
+    });
     total.again();
-    expect(shown).toMatchObject({ working: true, failed: false });
+    expect(shown).toMatchObject({ working: true, failure: undefined });
     await asked[2]?.give('200');
     expect(shown).toMatchObject({ answer: { of: 'b', value: '200' } });
   });
@@ -95,7 +104,7 @@ describe('the running total', () => {
     vi.advanceTimersByTime(TOTAL_REST_MS);
     await asked[0]?.give('100');
     total.changed(undefined, ask(''));
-    expect(shown).toEqual({ answer: undefined, working: false, failed: false });
+    expect(shown).toEqual({ answer: undefined, working: false, failure: undefined });
     total.changed('b', ask('b'));
     vi.advanceTimersByTime(TOTAL_REST_MS);
     total.stop();

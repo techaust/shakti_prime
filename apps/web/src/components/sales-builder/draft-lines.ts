@@ -4,11 +4,14 @@
 import type { QuoteChoiceDto, QuoteLineInput } from '@shakti/contracts';
 import { QUOTE_MAX_QTY } from '../../screens/contract-values';
 
+/** What a line sells; an item that left the customer's price list since has no price. */
+export type LineChoice = Omit<QuoteChoiceDto, 'price'> & { price: string | null };
+
 /** One line: an item or kit of the customer's price list and how many. */
 export interface DraftLine {
   /** Its own for as long as the form is open. */
   key: number;
-  choice: QuoteChoiceDto;
+  choice: LineChoice;
   /** As typed: empty while nobody has said how many. */
   qty: string;
   worksContract: boolean;
@@ -31,7 +34,7 @@ export function problemOf(line: Pick<DraftLine, 'qty'>): LineProblem | undefined
   return Number(qty) > QUOTE_MAX_QTY ? 'tooMany' : undefined;
 }
 
-export const sameChoice = (a: QuoteChoiceDto, b: QuoteChoiceDto): boolean =>
+export const sameChoice = (a: LineChoice, b: LineChoice): boolean =>
   a.kind === b.kind && a.id === b.id;
 
 const nextKey = (lines: readonly DraftLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
@@ -39,7 +42,7 @@ const nextKey = (lines: readonly DraftLine[]) => Math.max(0, ...lines.map((l) =>
 /** A line of the item or kit, a whole number as it is written by hand: "2.000" is "2". */
 export function lineOf(
   key: number,
-  choice: QuoteChoiceDto,
+  choice: LineChoice,
   qty: string,
   worksContract = false,
 ): DraftLine {
@@ -54,7 +57,7 @@ export function lineOf(
  */
 export function added(
   lines: readonly DraftLine[],
-  choice: QuoteChoiceDto,
+  choice: LineChoice,
 ): { lines: DraftLine[]; key: number } {
   const there = lines.find((line) => sameChoice(line.choice, choice));
   if (there === undefined) {

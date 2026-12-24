@@ -227,6 +227,44 @@ export type ListOrderViewInput = z.input<typeof ListOrderViewInput>;
 export const SalespersonDto = z.object({ id: IdSchema, name: z.string() }).strict();
 export type SalespersonDto = z.infer<typeof SalespersonDto>;
 
+/** The most dealers "who the order is for" shows at once. */
+export const ORDER_DEALERS_SHOWN = 25;
+
+/** A dealer an order may be made for, with the price list it would be priced from today. */
+export const OrderDealerDto = z
+  .object({
+    accountId: IdSchema,
+    entityId: EntityIdSchema,
+    name: z.string(),
+    village: z.string().nullable(),
+    ownerName: z.string().nullable(),
+    /** Null when no price tier is chosen for the dealer. */
+    tierName: z.string().nullable(),
+    /** A price list of the tier is in use in the company today. */
+    listInUse: z.boolean(),
+  })
+  .strict();
+export type OrderDealerDto = z.infer<typeof OrderDealerDto>;
+
+/** Who a dealer's order is for (`/orders/new` with no dealer), by name. */
+export const OrderDealersDto = z
+  .object({
+    dealers: z.array(OrderDealerDto).max(ORDER_DEALERS_SHOWN),
+    /** There are dealers not shown: a search finds them. */
+    more: z.boolean(),
+  })
+  .strict();
+export type OrderDealersDto = z.infer<typeof OrderDealersDto>;
+
+export const ListOrderDealersInput = z
+  .object({
+    entityId: EntityIdSchema.optional(),
+    /** A dealer, by a name, a village or the last digits of a phone. */
+    q: SearchTextSchema.optional(),
+  })
+  .strict();
+export type ListOrderDealersInput = z.input<typeof ListOrderDealersInput>;
+
 /** An order the ⌘K search found by its number (RPT-03). */
 export const OrderSearchHitDto = z
   .object({

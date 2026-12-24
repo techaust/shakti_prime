@@ -1,3 +1,7 @@
+import type { ActionResult } from '../../actions/result';
+
+type Failure = Extract<ActionResult<never>, { ok: false }>;
+
 /** How long the changes rest before the total is asked for. */
 export const TOTAL_REST_MS = 400;
 
@@ -7,24 +11,24 @@ export interface RunningTotal<A> {
   answer: { of: string; value: A } | undefined;
   /** A newer total is on its way, or about to be asked for. */
   working: boolean;
-  /** The last lines could not be worked out; the total before them stays. */
-  failed: boolean;
+  /** Why the last lines could not be worked out; the total before them stays. */
+  failure: Failure | undefined;
 }
 
 /**
  * Asks the server for the total of the lines as they change (docs/03-roadmap-appendix/phase1.md
- * §7.3), apart from React. One question at a time: a change while one is on its way waits for it, and
+ * §7.3), apart from React. `ask` never throws (`settle()`). One question at a time: a change while one is on its way waits for it, and
  * then only the newest lines are asked for. An answer for older lines is dropped.
  */
 export function runningTotal<A>(show: (total: RunningTotal<A>) => void): {
   /** The lines as they stand, by what tells them apart; undefined while there is none to total. */
-  changed: (of: string | undefined, ask: () => Promise<A>) => void;
+  changed: (of: string | undefined, ask: () => Promise<ActionResult<A>>) => void;
   /** Asks once more for the lines that failed. */
   again: () => void;
   stop: () => void;
 } {
-  let total: RunningTotal<A> = { answer: undefined, working: false, failed: false };
-  let wanted: { of: string; ask: () => Promise<A> } | undefined;
+  let total: RunningTotal<A> = { answer: undefined, working: false, failure: undefined };
+  let wanted: { of: string; ask: () => Promise<ActionResult<A>> } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let asking = false;
   let over = false;
@@ -44,14 +48,13 @@ export function runningTotal<A>(show: (total: RunningTotal<A>) => void): {
       // The lines changed meanwhile; if they still rest, the timer asks.
       else if (wanted !== undefined && timer === undefined) ask();
     };
-    mine.ask().then(
-      (value) => {
-        done({ answer: { of: mine.of, value }, failed: false });
-      },
-      () => {
-        done({ failed: true });
-      },
-    );
+    void mine.ask().then((result) => {
+      done(
+        result.ok
+          ? { answer: { of: mine.of, value: result.data }, failure: undefined }
+          : { failure: result },
+      );
+    });
   };
   return {
     changed: (of, how) => {
@@ -60,16 +63,16 @@ export function runningTotal<A>(show: (total: RunningTotal<A>) => void): {
       timer = undefined;
       if (of === undefined) {
         wanted = undefined;
-        now({ answer: undefined, working: false, failed: false });
+        now({ answer: undefined, working: false, failure: undefined });
         return;
       }
       wanted = { of, ask: how };
       timer = setTimeout(ask, TOTAL_REST_MS);
-      now({ working: true, failed: false });
+      now({ working: true, failure: undefined });
     },
     again: () => {
       if (wanted === undefined || asking) return;
-      now({ working: true, failed: false });
+      now({ working: true, failure: undefined });
       ask();
     },
     stop: () => {

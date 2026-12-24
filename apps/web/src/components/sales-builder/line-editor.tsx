@@ -1,0 +1,157 @@
+'use client';
+
+import type { LineAvailabilityDto, QuoteLineDto } from '@shakti/contracts';
+import { Button, Field, Input } from '@shakti/ui';
+import { CloseIcon } from '@shakti/ui/icons';
+import { NumberStepper } from '@shakti/ui/number-stepper';
+import { Switch } from '@shakti/ui/switch';
+import { useTranslations } from 'next-intl';
+import { QUOTE_MAX_QTY } from '../../screens/contract-values';
+import { formatCount, formatRupees } from '../../screens/format';
+import { AvailabilityValue } from '../inventory/availability';
+import { problemOf, type DraftLine } from './draft-lines';
+
+/** The columns of the lines where they have room; on a phone each line is a card. */
+const COLUMNS =
+  'md:grid-cols-[minmax(0,1fr)_10.5rem_7rem_7.5rem_2.25rem] md:gap-x-3 md:items-center';
+
+/** The names over the lines, for the eye: each control says its own to a screen reader. */
+export function LineHeadings() {
+  const t = useTranslations('quotes.lines');
+  return (
+    <div
+      aria-hidden
+      className={`border-border text-text-muted text-caption hidden border-b py-2 font-medium md:grid ${COLUMNS}`}
+    >
+      <span>{t('item')}</span>
+      <span>{t('quantity')}</span>
+      <span className="text-right">{t('rate')}</span>
+      <span className="text-right">{t('amount')}</span>
+      <span />
+    </div>
+  );
+}
+
+/** The box of a line's quantity, which the keyboard goes to. */
+export const quantityId = (form: string, key: number): string => `${form}-qty-${String(key)}`;
+
+/**
+ * One line of the builder: the item with its code, its stock and how it is sold, how many with a
+ * minus and a plus, the rate of the price list and the amount the server worked out for it.
+ */
+export function LineEditor({
+  form,
+  line,
+  worksContractOffered,
+  checked,
+  answer,
+  stock,
+  old,
+  onChange,
+  onRemove,
+}: {
+  /** Tells the boxes of this form from another's on the page. */
+  form: string;
+  line: DraftLine;
+  worksContractOffered: boolean;
+  /** The person tried to make the document, so a line that is not filled in says so. */
+  checked: boolean;
+  /** The line as the server last worked it out. */
+  answer: QuoteLineDto | undefined;
+  stock: LineAvailabilityDto['lines'][number] | undefined;
+  /** The amount is of the lines before the last change. */
+  old: boolean;
+  onChange: (change: Partial<Pick<DraftLine, 'qty' | 'worksContract'>>) => void;
+  onRemove: () => void;
+}) {
+  const t = useTranslations('salesBuilder');
+  const { choice } = line;
+  const problem = problemOf(line);
+  const name = choice.name;
+  // Too many is wrong as it stands; an empty box only once the person is done.
+  const error =
+    problem === 'tooMany'
+      ? t('tooMany', { max: formatCount(QUOTE_MAX_QTY) })
+      : problem === 'missing' && checked
+        ? t('chooseHowMany')
+        : undefined;
+  return (
+    <li
+      className={`border-border grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 border-b py-3 ${COLUMNS}`}
+    >
+      <div className="min-w-0">
+        <p className="font-semibold break-words">{name}</p>
+        <p className="text-text-muted text-body-dense break-words">
+          {choice.kind === 'kit' ? t('kitCode', { code: choice.sku }) : choice.sku}
+        </p>
+        {stock === undefined ? null : (
+          <div className="pt-1">
+            <AvailabilityValue line={stock} />
+          </div>
+        )}
+        {worksContractOffered ? (
+          <Switch
+            label={t('asOneJob')}
+            checked={line.worksContract}
+            onCheckedChange={(worksContract) => {
+              onChange({ worksContract });
+            }}
+          />
+        ) : null}
+      </div>
+      <div className="max-md:order-3">
+        <Field
+          id={quantityId(form, line.key)}
+          label={<span className="sr-only">{t('quantityOf', { name })}</span>}
+          error={error}
+        >
+          {line.counted ? (
+            <NumberStepper
+              value={line.qty === '' ? null : Number(line.qty)}
+              min={1}
+              max={QUOTE_MAX_QTY}
+              lessLabel={t('less', { name })}
+              moreLabel={t('more', { name })}
+              onValueChange={(value) => {
+                onChange({ qty: value === null ? '' : String(value) });
+              }}
+            />
+          ) : (
+            <span className="flex items-center gap-2">
+              <Input
+                inputMode="decimal"
+                autoComplete="off"
+                maxLength={13}
+                value={line.qty}
+                onChange={(event) => {
+                  onChange({ qty: event.target.value });
+                }}
+                className="w-24 text-right tabular-nums"
+              />
+              <span className="text-text-muted">{t(`unit.${choice.unit}`)}</span>
+            </span>
+          )}
+        </Field>
+      </div>
+      <p className="hidden text-right tabular-nums md:block">
+        <span className="sr-only">{t('rateIs')} </span>
+        {choice.price === null ? t('noPrice') : formatRupees(choice.price)}
+      </p>
+      <p
+        className={`self-center text-right font-semibold tabular-nums max-md:order-4 ${old ? 'text-text-muted' : ''}`}
+      >
+        <span className="sr-only">{t('amountIs')} </span>
+        {answer === undefined ? t('noAmount') : formatRupees(answer.taxableValue)}
+      </p>
+      <Button
+        variant="ghost"
+        size="icon"
+        aria-label={t('remove', { name })}
+        onClick={onRemove}
+        className="max-md:order-2 max-md:-mt-2 max-md:-mr-3"
+      >
+        <CloseIcon aria-hidden />
+      </Button>
+    </li>
+  );
+}
