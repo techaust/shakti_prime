@@ -332,7 +332,6 @@ Each has a test. Seen to fail without its guard: 1, 2, 4 and 8 (7 was the failur
 | `pnpm test:security`, in full, once | db 3,803 passed (117 files); domain 3,014 (191); web 821 passed, 3 skipped and **1 failed** (74 files): the test of mend 7. After the mend that file and the four others that print papers: 37 passed, 1 skipped (5 files). After mend 8 the quotation's and the purchase order's: 28 (2 files). The suite was not run in full a second time: since that run only that test, one style rule and one journey changed |
 | `pnpm build`, `js-budget` | passed; 137 pages within their budget; both again after mend 8 |
 | `pnpm db:docs` | no difference |
-RERUN_ROWS
 | `check-doc-links.py` | 1 finding, `vs-kit.md` has no page that names it: it stands so in this branch's base, and reports on `main` name it too |
 | Journeys: `print`, `print-pdf`, `help`, `stock-counts`, `labels` | see below |
 
@@ -466,17 +465,25 @@ The kit was tried the same way: asked for again during the first print, it names
 
 **Pictures:** none changes. The one proforma picture that could, `print-proforma`, has a bank account.
 
-**Checks,** all through the lock. The code of A, B and C is that of `e31c6ca3f`. The whole suite ran on the commit before the move above; since then `requestChallanPrint()` moved, and the catalogue gained one name. The whole suite was not run again for that; the files of the table's last two rows were.
+**Checks,** all through the lock. The code of A, B and C is that of `e31c6ca3f`. The whole suite ran on the commit before the move above; since then `requestChallanPrint()` moved, and the catalogue gained one name. The whole suite was not run again for that; what was is in the rows that name `b06f36db2` and `95f65d8c5`, which hold the same code, the final one.
 | Check | Result |
 |---|---|
 | `pnpm test:security`, whole, once and unbroken, on the empty database 54336, at `7fb7e3654` (41 min 27 s, nothing from the cache) | db 3,912 passed (121 files); domain 3,452 passed (209); web 880 passed and 3 skipped (80), the three that need the OCR model |
 | On 54331 before it, at `2ffc42d56`: the db files `finance`, `handover-cmc`, `phase5-isolation`, `phase4-sweep`, `grants`, `right-deciders`; the domain files `finance`, `project-handover`, `dispatch` | 671 passed; 77 passed |
-| Unit tests, whole: contracts, db, domain, web, at `6491c183c` | 382, 242, DOMAIN_PENDING and 3,261 passed (1 skipped in web) |
+| Unit tests, whole: contracts, db, domain, web, at `6491c183c` | 382, 242, 4,454 and 3,261 passed (1 skipped in web); domain 2 failed, the test above, mended since |
 | Typecheck of contracts, db, domain and web, at `e31c6ca3f` | passed |
 | ESLint on every file changed; `format:check`; `copy-lint`; `db:generate`; `db:docs`, at `2ffc42d56` | passed; no schema changes; the two documents made again |
+| **On the final code,** `b06f36db2`: typecheck of domain; ESLint on `domain/src/stock`, `domain/src/commands/inventory` and `contracts/src/events`; `format:check`; `db:docs`; `dispatch.test.ts` | passed, 36 in the last |
+| **On the final code,** `95f65d8c5`: the domain's unit tests, whole, `event-emitters` with them | 4,456 passed (174 files) |
+| **On the final code,** `95f65d8c5`, on 54331, new and empty since the VM started again: the domain files `dispatch` (with the side-by-side test of A), `dispatch-holds`, `dispatch-return-lists`, `dcr-loan-gates`, `phase4-sweep` | 107 passed, 1 failed in its own set-up, below |
+| **On the final code,** `95f65d8c5`: the web render files of the challan, the purchase order, the proforma and the kit; the db's `src/docs` | 19 passed; 23 passed |
 | `check-doc-links.py` | 1 finding, the path in `fu-label-files.md` that stands so on `main` |
 
-**Not run:** the build and `js-budget`, since no code outside the worker's documents and the templates changed in the app; the journeys and the pictures, since no screen changed; the whole-repository lint. The prep runs them after taking `main` in. No `EXPLAIN`: there is no new list or search. Nothing was printed on real paper.
+**The one failure** is in `dcr-loan-gates.test.ts`, "with a way to the order only for a reader of it", a file this branch does not touch. It makes its quote with `(select id from price_lists limit 1)`, and this new database held no price list (counted: 0), since the file that makes one had not run. All 26 tests of the file passed in the whole suite. It was not run again with a list there, so the cause is read, not shown by a pass.
+
+**Not run on the final code,** because the `vs-leads` lane held the lock with its own whole suite: the typecheck of contracts and `web`, ESLint on all the changed files at once, the unit tests of contracts and `web`, `copy-lint`, `db:generate` and the whole security suite. Each passed on the code before the move. GitHub's run covers them on the pull request.
+
+**Not run at all:** the build and `js-budget`, since no code outside the worker's documents and the templates changed in the app; the journeys and the pictures, since no screen changed; the whole-repository lint. The prep runs them after taking `main` in. No `EXPLAIN`: there is no new list or search. Nothing was printed on real paper.
 
 ### 24-12-2026, the lead's answers to the five questions
 
