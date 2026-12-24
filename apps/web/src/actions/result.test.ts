@@ -40,6 +40,35 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
+    const clash = {
+      kind: 'unavailable',
+      personId: '01990000-0000-7000-8000-00000000c501',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave',
+      neededMin: null,
+      gapMin: null,
+    };
+    const refusal = (details: Record<string, unknown>) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'clash', { reason: 'schedule_conflict', ...details }),
+      );
+    expect(refusal({ conflicts: [clash], inner: 'kept back' })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+      conflicts: [clash],
+    });
+    // Conflicts of another kind, or a clash with anything beside it, are not answered.
+    expect(refusal({ conflicts: [{ ...clash, startsAt: '2098-12-02' }] })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+    });
+    expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
+  });
+
   it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [

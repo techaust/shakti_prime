@@ -1671,7 +1671,10 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     const refusedFor = async (command: AnyCommand, input: unknown) => {
       const refused = await failure(manager, command, input);
       if (refused.code === undefined) return undefined;
-      expect(refused.code).toBe('conflict');
+      expect(refused).toMatchObject({
+        code: 'conflict',
+        reason: command === saveCrew ? 'crew_schedule_conflict_unseen' : 'schedule_conflict_unseen',
+      });
       return (refused.details?.conflicts as { kind: string; unavailabilityKind: string | null }[])
         .map((c) => c.unavailabilityKind ?? c.kind)
         .sort();

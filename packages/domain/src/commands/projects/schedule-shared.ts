@@ -566,13 +566,17 @@ export function overrideFor(
       c.kind === 'unavailable' &&
       !seenAway.some((s) => s.personId === c.personId && s.kind === c.unavailabilityKind),
   );
-  if (overrideReason === null || unseen || !isPerson(ctx.principal)) {
-    throw new DomainError('conflict', 'the save clashes with another booking', {
-      reason,
+  if (overrideReason !== null && isPerson(ctx.principal)) {
+    if (!unseen) return overrideReason;
+    throw new DomainError('conflict', 'the reason was given before all the time away was named', {
+      reason: `${reason}_unseen`,
       conflicts,
     });
   }
-  return overrideReason;
+  throw new DomainError('conflict', 'the save clashes with another booking', {
+    reason,
+    conflicts,
+  });
 }
 
 /** What the audit row records of a visit's time and conflicts. */

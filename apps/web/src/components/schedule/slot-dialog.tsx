@@ -3,6 +3,7 @@
 import type {
   BoardSlotDto,
   ScheduleConflictDto,
+  SeenAway,
   VisitCheckDto,
   VisitContactDto,
 } from '@shakti/contracts';
@@ -30,7 +31,7 @@ import {
 } from '../../actions/schedule';
 import { formatDate, formatPhone } from '../../screens/format';
 import { projectHref } from '../../screens/projects';
-import { clashAtSave, istTime, SLOT_STATE_TONE } from '../../screens/schedule';
+import { istTime, seenAwayIn, SLOT_STATE_TONE } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -73,8 +74,6 @@ export function SlotDialog({
   const [asking, setAsking] = useState<Asking>();
   const [conflicts, setConflicts] = useState<ScheduleConflictDto[] | undefined>();
   const [reasonMissing, setReasonMissing] = useState(false);
-  // The save alone names approved leave the schedule does not hold yet: it asks the reason too.
-  const [refused, setRefused] = useState(false);
   const check = useQuery<VisitCheckDto>();
   // Undefined while it is read; null for a person who may not read the customer.
   const [contact, setContact] = useState<VisitContactDto | undefined>();
@@ -95,6 +94,21 @@ export function SlotDialog({
   const open = slot.state === 'proposed' || slot.state === 'confirmed';
   const started = Date.parse(slot.startsAt) <= Date.parse(now);
 
+  /** Books the visit, or shows what else the save found: approved leave the check does not name. */
+  function book(over?: { overrideReason: string; seenAway: SeenAway[] }) {
+    confirm.run(
+      { ...ref, ...over },
+      () => {
+        onDone(t('confirmed'));
+      },
+      {
+        onFailed: (failure) => {
+          if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
+        },
+      },
+    );
+  }
+
   function startConfirm() {
     setAsking('confirm');
     check.load(
@@ -110,19 +124,7 @@ export function SlotDialog({
         }),
       (answer) => {
         setConflicts(answer.conflicts);
-        if (answer.conflicts.length === 0) {
-          confirm.run(
-            ref,
-            () => {
-              onDone(t('confirmed'));
-            },
-            {
-              onFailed: (failure) => {
-                if (clashAtSave(failure)) setRefused(true);
-              },
-            },
-          );
-        }
+        if (answer.conflicts.length === 0) book();
       },
     );
   }
@@ -146,15 +148,12 @@ export function SlotDialog({
         onDone(t('cancelled'));
       });
     } else {
-      confirm.run({ ...ref, overrideReason: text }, () => {
-        onDone(t('confirmed'));
-      });
+      book({ overrideReason: text, seenAway: seenAwayIn(conflicts) });
     }
   }
 
   const step = stepName(slot);
-  const asksText =
-    asking === 'cancel' || asking === 'done' || refused || (conflicts?.length ?? 0) > 0;
+  const asksText = asking === 'cancel' || asking === 'done' || (conflicts?.length ?? 0) > 0;
   return (
     <Dialog
       open
@@ -279,7 +278,6 @@ export function SlotDialog({
                   onClick={() => {
                     setAsking(undefined);
                     setConflicts(undefined);
-                    setRefused(false);
                   }}
                 >
                   {t('back')}

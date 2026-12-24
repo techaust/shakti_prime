@@ -20,7 +20,7 @@ import {
   targetClashes,
   targetPlan,
   visitOf,
-  clashAtSave,
+  seenAwayIn,
   visitStep,
   type VisitTarget,
   sameMove,
@@ -223,6 +223,7 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       slotId: 'slot-1',
       ...later,
       overrideReason: null,
+      seenAway: [],
     });
   });
 
@@ -260,12 +261,31 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
     expect(visitStep(undefined, 'any')).toBe('check');
   });
 
-  it('asks a reason when the save alone names a clash, such as leave not on the board yet', () => {
-    expect(clashAtSave({ error: 'schedule_conflict' })).toBe(true);
-    expect(clashAtSave({ error: 'internal' })).toBe(false);
-    expect(clashAtSave(undefined)).toBe(false);
-    expect(visitStep([], '', true)).toBe('askReason');
-    expect(visitStep(undefined, 'back for the day', true)).toBe('saveWithReason');
+  it('sends with the reason the time away the form showed, each person and kind once', () => {
+    const away = {
+      kind: 'unavailable' as const,
+      personId: 'e1',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave' as const,
+      neededMin: null,
+      gapMin: null,
+    };
+    const visit = { ...away, kind: 'double_booking' as const, slotId: 'slot-2' };
+    const shown = [away, { ...away, unavailabilityId: 'u1' }, visit];
+    const seenAway = [{ personId: 'e1', kind: 'leave' }];
+    expect(seenAwayIn(shown)).toEqual(seenAway);
+    // Another company's comes without its kind.
+    expect(seenAwayIn([{ ...away, unavailabilityKind: null }])).toEqual([
+      { personId: 'e1', kind: null },
+    ]);
+    expect(seenAwayIn([visit])).toEqual([]);
+    const plan = visitOf(targetPlan(move, '2026-12-01'));
+    expect(saveInputOf(move, plan, 'back for the day', shown)).toMatchObject({
+      overrideReason: 'back for the day',
+      seenAway,
+    });
   });
 
   it('proposes a new visit for the step, and says what a plan lacks', () => {
@@ -290,6 +310,7 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
       subsidyStage: null,
       ...visit,
       overrideReason: 'reason',
+      seenAway: [],
     });
     // A PM Surya Ghar project's visit names its stage and no step.
     expect(
