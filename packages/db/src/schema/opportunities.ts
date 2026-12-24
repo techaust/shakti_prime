@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { accounts, customerSites } from './accounts';
 import { actorsRequired, archivable, timestamps } from './columns';
+import { contacts } from './contacts';
 import { referralPartners } from './crm-config';
 import { entities } from './entities';
 import { leadSources } from './lead-sources';
@@ -25,7 +26,8 @@ import { teams } from './teams';
  * A sale on a pipeline for an account and site (docs/01-blueprint.md §6.2). Scope root for
  * `crm.lead.*`. `state` and `state_changed_at` are written only by the opportunity commands through
  * the opportunity state machine (design §7.2). The trigger
- * `app.ensure_account_entity()` refuses an entity that has no `account_entities` row (ADR 0008).
+ * `app.ensure_account_entity()` refuses an entity that has no `account_entities` row (ADR 0008),
+ * and a site or a person that is not the account's.
  */
 export const opportunities = pgTable(
   'opportunities',
@@ -38,6 +40,14 @@ export const opportunities = pgTable(
       .notNull()
       .references(() => accounts.id),
     siteId: uuid('site_id').references(() => customerSites.id),
+    /**
+     * The person of the customer who asked, where something says who it was: the contact made with
+     * the lead, the one named, or the only one it can be; empty where that would be a guess. One of
+     * the customer's own people when written (`app.ensure_account_entity()`), and no request role
+     * updates it. An undone customer merge and an erasure empty it on a lead that stays without its
+     * person. Every way that makes a lead is in `LEAD_MAKERS` (`packages/db/src/testing`).
+     */
+    contactId: uuid('contact_id').references(() => contacts.id),
     pipelineId: uuid('pipeline_id')
       .notNull()
       .references(() => pipelines.id),

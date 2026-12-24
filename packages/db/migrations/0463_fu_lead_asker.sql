@@ -1,0 +1,2 @@
+ALTER TABLE "opportunities" ADD COLUMN "contact_id" uuid;--> statement-breakpoint
+ALTER TABLE "opportunities" ADD CONSTRAINT "opportunities_contact_id_contacts_id_fk" FOREIGN KEY ("contact_id") REFERENCES "public"."contacts"("id") ON DELETE no action ON UPDATE no action;
