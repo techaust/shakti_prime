@@ -452,7 +452,7 @@ describe('the Claims screen', () => {
         }),
       ]);
       expect(rows[0]?.photos).toEqual([lines[0]?.receiptFileId]);
-      expect(await screen.findByText(t('expenses.states.toSend'))).toBeTruthy();
+      expect(await screen.findByText(t('expenses.unsent.toSend'))).toBeTruthy();
     },
     COLD_START_MS,
   );
@@ -564,7 +564,7 @@ describe('the Claims screen', () => {
     await photograph();
     await press(t('expenses.backToClaim'));
     await press(t('expenses.backToAll'));
-    expect(await screen.findByText(t('expenses.states.onPhone'))).toBeTruthy();
+    expect(await screen.findByText(t('expenses.unsent.onPhone'))).toBeTruthy();
     expect(await outbox(engine)).toHaveLength(0);
 
     await openToday();
@@ -610,7 +610,7 @@ describe('the Claims screen', () => {
       await press(t('expenses.backToAll'));
       await screen.findByText(t('expenses.owed'));
     }
-    expect(screen.getAllByText(t('expenses.states.onPhone'))).toHaveLength(2);
+    expect(screen.getAllByText(t('expenses.unsent.onPhone'))).toHaveLength(2);
     await waitFor(async () => {
       const kept = await engine.database.localStorage.get(draftsKey(PERSON));
       expect(JSON.stringify(kept)).toMatch(/"640".*"1,240"/);

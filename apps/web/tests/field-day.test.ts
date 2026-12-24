@@ -197,7 +197,7 @@ describe("a person's own check-ins", () => {
     expect(record).toMatchObject({
       type: 'site_in',
       projectId: job.id,
-      siteId: expect.any(String),
+      siteId: expect.any(String) as string,
     });
     expect(Object.keys(record ?? {}).sort()).toEqual(
       Object.keys(SyncAttendanceEventRecord.shape).sort(),
