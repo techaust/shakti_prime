@@ -133,7 +133,7 @@ export async function harness(
       outbox.close();
       await tally.close();
       await bos.close();
-      remove();
+      await removeInTries(remove);
     },
   };
   return h;

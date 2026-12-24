@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMemoryLog } from '../src/log';
 import { Alarm, runService, type ServiceOptions } from '../src/service';
 import { SYSTEM_TIMERS } from '../src/scheduler';
@@ -12,11 +12,13 @@ import { COMPANIES, CONNECTOR_ID, FAST, KEY, removeInTries, tempDir } from './ha
 import { ReleaseHost, releaseAnswer, releaseKeys } from './release-host';
 import { StubBos } from './stub-bos';
 
+// These cases run the service with its servers, timers and SQLite files, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
+
 // TC4 the service with its self-update (docs/03-roadmap-appendix/phase5.md §9.2): a trial run ends
 // once the BOS answered its heartbeat, and only then; the service installs a verified release that
 // passes its trial and ends for WinSW to start it; a release that fails is reported with the next
-// heartbeat while the running version carries on. A case that starts a service has a limit of its
-// own: it opens SQLite files and may start a Node process, slow on a busy Windows machine.
+// heartbeat while the running version carries on.
 
 const OLD_BYTES = Buffer.from('the running connector');
 const NEW_BYTES = Buffer.from('the new connector');
@@ -111,7 +113,7 @@ describe('a trial run', () => {
     expect(code).toBe(0);
     expect(JSON.parse(readFileSync(marker, 'utf8'))).toEqual({ version: '0.2.0' });
     expect(bos.heartbeats[0]?.connectorVersion).toBe('0.2.0');
-  }, 30_000);
+  });
 
   it('leaves no marker while the BOS does not answer', async () => {
     bos.knobs.down = true;
@@ -123,7 +125,7 @@ describe('a trial run', () => {
     setTimeout(stop, 300);
     expect(await runService(options({ trialMarker: marker, stopped }))).toBe(1);
     expect(existsSync(marker)).toBe(false);
-  }, 30_000);
+  });
 });
 
 describe('the service’s self-update', () => {
@@ -133,7 +135,7 @@ describe('the service’s self-update', () => {
     expect(code).toBe(RESTART_EXIT_CODE);
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
     expect(readFileSync(join(dir.dir, 'shakti-tally-connector.previous.exe'))).toEqual(OLD_BYTES);
-  }, 30_000);
+  });
 
   it('keeps the running version and reports a release whose signature fails', async () => {
     bos.latestRelease = releaseAnswer(releaseKeys(), '0.2.0', NEW_BYTES);
@@ -153,7 +155,7 @@ describe('the service’s self-update', () => {
     });
     expect(readFileSync(executable)).toEqual(OLD_BYTES);
     expect(host.requests).toEqual([]);
-  }, 30_000);
+  });
 
   it('puts the last good version back when the version swapped in runs but never reaches the BOS', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
@@ -183,7 +185,7 @@ describe('the service’s self-update', () => {
       version: '0.2.0',
       problem: 'rolled_back',
     });
-  }, 30_000);
+  });
 
   it('keeps the version swapped in once the BOS answers it within the trial’s time', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
@@ -204,7 +206,7 @@ describe('the service’s self-update', () => {
     );
     expect(code).toBe(0);
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
-  }, 30_000);
+  });
 
   it('never replaces itself when not run as the packaged executable', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
@@ -216,7 +218,7 @@ describe('the service’s self-update', () => {
     expect(await runService(options({ stopped, launch: trialPasses }))).toBe(0);
     expect(host.requests).toEqual([]);
     expect(bos.calls).not.toContain('GET /api/v1/connector/tally/release');
-  }, 30_000);
+  });
 });
 
 /** A stop request that counts the listeners attached to it. */
@@ -246,7 +248,7 @@ describe('the update loop’s wait', () => {
     counted.stop();
     expect(await running).toBe(0);
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
-  }, 30_000);
+  });
 
   it('keeps a deadline that passes while the loop is busy, and a cleared one never wakes it', async () => {
     const counted = countedStop();

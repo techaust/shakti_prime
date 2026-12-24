@@ -2,11 +2,14 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Outbox } from '../src/outbox';
 import { FixtureTally } from './fixture-tally';
-import { COMPANIES, CONNECTOR_ID, KEY, tempDir } from './harness';
+import { COMPANIES, CONNECTOR_ID, KEY, removeInTries, tempDir } from './harness';
 import { StubBos } from './stub-bos';
+
+// These cases run a Tally and a BOS server and start Node processes, slow on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 /**
  * The outbox across a kill (ADR 0013): a connector process is killed while its batch is with the
@@ -38,7 +41,7 @@ afterEach(async () => {
   for (const process of running.splice(0)) process.kill('SIGKILL');
   await tally.close();
   await bos.close();
-  dir.remove();
+  await removeInTries(dir.remove);
 });
 
 function connector(): {

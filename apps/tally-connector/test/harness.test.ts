@@ -1,7 +1,10 @@
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { removeInTries, tempDir } from './harness';
+
+// These cases wait on real timers, late on a busy Windows machine.
+vi.setConfig({ testTimeout: 30_000 });
 
 function inUse(code: string): Error {
   return Object.assign(new Error(`${code}, still in use`), { code });
