@@ -6,8 +6,8 @@
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
 | Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, all Opus 5.6 at high, 23-12-2026 |
-| State | the screens are being built (the list under Report, "The screens"); the early check is done; GitHub's CI runs the whole security suite and the journeys on this branch. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the screens, their journeys and pictures, then `report: vs-leads done` |
+| State | the screens are written with their unit tests, `main` and `feat/vs-shell` are in, and every page is within its JavaScript limit; the pictures and the journeys wait for a fresh database on 54332 (the list under Report, "The screens"); the early check is done; GitHub's CI runs the whole security suite and the journeys on this branch. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | on the fresh database: `e2e:seed`, the pictures beside the drawing, the journeys, `pnpm test:security`, then `report: vs-leads done` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -258,7 +258,7 @@ Read, and very good: the page of fifty leads weighed for the first time, and und
 
 | Screen or part | Written | Unit tests | Looked at beside the drawing | Journeys |
 |---|---|---|---|---|
-| A lead's own page | yes | to come | to come | to come |
+| A lead's own page | yes | written | to come | to come |
 | Calling, a lead and the team | yes | written | to come | to come |
 | Converting, a lead and the team | yes | written | to come | to come |
 | Messages | yes | written | to come | to come |
@@ -266,8 +266,9 @@ Read, and very good: the page of fifty leads weighed for the first time, and und
 | Forms ask before unsaved work is lost (M7) | yes | written | to come | to come |
 | The leads list draws its rows once (M5) | not without the kit: `DataGrid` always draws the table and the cards | | | the full page of 50 is weighed by `leads.spec.ts` |
 | Companies named in the lists and on the team | yes | written | to come | to come |
+| A choice made before the page is ready counts (New lead, Walk-in customer) | yes | written | | `lead-forms.spec.ts`, "a slow line": 6 of 6 failed on the build before, as wanted; to be seen passing on this one |
 | Help files, module documents | yes | | | |
-| The line in `js-budget.json` | after the build | | | |
+| The line in `js-budget.json` | yes: `/leads/[entityId]/[opportunityId]`, 205 kB (195.6 measured, plus 5 %); it needs the owner's `checks-ok` | | | |
 
 ### 24-12-2026, the lead: two points of the menu's review are yours
 
