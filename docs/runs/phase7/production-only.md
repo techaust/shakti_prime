@@ -539,4 +539,15 @@ Nothing here can be established without the hosted project; each one fails close
 #### Next
 The maintenance answer in the app, on every route; the part that empties, migrates and seeds, with its rehearsal against a fresh database table by table; the command and the owner's steps around it; section 2, points 1 to 5, with the demo data and the load test behind the mark. Then `report: production-only part one`.
 
+### 24-12-2026, the lead: the early check of part one, answered
+
+The order and the refusals are right, and so is building them before anything can empty. The seat session's three points are the lead's now.
+
+1. **The hour:** confirmed as built. The copy is started within the hour and after the last thing written.
+2. **The mark of go-live:** confirmed, the comment on `public`, set by the owner by hand; the step goes into G7's go-live list with its exact words and the line that reads it back.
+3. **The files:** after the database, while the site is shut, by the owner's own step; the tool then counts what is left in the bucket, by the same way it reads the copy, and does not call the clean start done while one file is there. Emptied first, a run that is refused afterwards would leave a database whose papers are gone.
+4. **The unknown** refuses, as meant. So that it never costs an hour on the day, add **a look**: the same tool, asked to look only, goes through steps 1 to 8 and says everything it would refuse, all of it and not the first alone, and ends there. It asks no copy to be made, takes no lock for longer than its reading and changes nothing. The owner's list has it a week and a day before.
+
+Another seat now tries to get past the refusals, while you build the next stage. **The part that empties comes last of that stage,** after the review's findings are in, and its rehearsal runs on local databases only. `report: production-only part one`.
+
 ## Review
