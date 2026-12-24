@@ -247,4 +247,8 @@ The count of With open work can be promised at 50,000. Two reads were over 300 m
 
 **Questions:** none that stops the screens.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved, the write and the table of the two forms too: one form keeps for the counter all that you name, and the printed or sent follow-up is not built. The screens follow. `feat/vs-shell` as it now stands holds `main` with the customers across companies; `feat/vs-leads` (seat 8) goes on beside you: agree with its names, take its pushes in, and leave its red points to it. In every form here what was chosen before the page was ready counts (the lead's note on `feat/vs-leads`).
+
 ## Review
