@@ -73,12 +73,62 @@ The voice worker, the Tally connector and the scripts reach no file store. `apps
 - **Refusals:** `files.delete_refused_since`, set where bytes become due or at the first refusal, and cleared when they go. Two days old, it is told on `job.failing` for `files-sweep`, once for each company and kind.
 - **The round:** ten pages of 1,000 keys an hour against the rows of every company, deleting only what is certain; its state is in `retention_runs`.
 
-**Migrations:** `0477_fu_files_certain` (two columns on `retention_runs`, one on `files`, an index) and `0478_fu_files_certain_rls` (the definers, a lock for each key taken by a trigger on `files`, one policy). Eight functions of `main` are redefined from their latest text.
+**Migrations:** `0477_fu_files_certain` (two columns on `retention_runs`, one on `files`, an index) and `0478_fu_files_certain_rls` (the definers, a lock for each key taken by a trigger on `files`, one policy). Ten functions of `main` are redefined from their latest text.
 
 **Red first:** `store-writes.test.ts` (nine places), `print-two-runs.test.ts` (all three), `s3-limits.test.ts` (four of seven without the limit), and the attendance answer.
 
 ### 25-12-2026, the lead: the early check, read and approved
 
 The row held while its bytes go, and the bytes proved before a row is ready: that is the shape. Go straight on. Three things to show in `done`: the first round on a new environment counts and deletes nothing, seen in a test; a page of the listing that cannot be read ends the round with nothing deleted from it; and in one line whether the role of `infra/aws` may list the bucket as the round needs, read from the file, since the owner sees that one. #490 (with `LeaveDecidedDto`) is on `main` now: take it in at the end.
+
+### 24-12-2026, seat 15: done
+Every point is built but the half of point 6 that was mended already. Skills loaded: none was named by the brief; `add-command` was followed line by line.
+
+**The lead's three questions**
+- **The first round only counts.** `apps/web/tests/stored-round.test.ts`, "only counts the first time, then deletes by kind what no row holds": nine files listed, three with no row, none deleted; the day after, those three go. The same through the route: `apps/web/tests/files-sweep.test.ts`, "holds the store against the rows last of all, and only counts the first time".
+- **A page that cannot be listed** ends the round with nothing deleted from it: "of a page the store did not list: the run ends there, and the next asks for it again". The pages before it are kept, and the hour counts as a failed one.
+- **The role's rights, for the owner:** `infra/aws/files.yaml` lets the app's role list the whole bucket by `s3:ListBucketVersions` (`AppFileVersions`, no condition on a prefix) and delete by `s3:DeleteObject` and `s3:DeleteObjectVersion`; the round lists versions, so it needs no right more, and the file is as it was. The role has no `s3:ListBucket`, and S3 then answers a missing file as forbidden (403) and not as missing, so the store now asks for the key's versions before it says that nothing is there.
+
+**What was built, by point**
+| Point | What | Where |
+|---|---|---|
+| 1 | The row first for nine of the twelve writers (1 to 5 and 7 to 9 of the table above, and the transcript, 6, moved onto the same code). Left: the signed uploads (10), their stand-in on a developer's machine (11) and the load test's (12), whose row is there first by another road. The source rule names any new one | `packages/domain/src/files/row-first.ts`, `stored-keys.ts`; `files.file.reserve`, `hr.salary_sheet.file.reserve`, `documents.intake.reserve_copy`; `apps/web/src/files/store-writes.test.ts` |
+| 2 | A deletion holds the row; a file is ready only once the store was found to hold its bytes under that hold | `files.file.drop_bytes`, `assertBytesStored()` |
+| 3 | The mark of what the store keeps, set in all nine sweeps and by the checks; tried again every hour; told once | `files.delete_refused_since`, `workers/files/refusals.ts`, `refused-notice.ts` |
+| 4 | 8 seconds for a question, a page of keys or a deletion; 10 seconds and one for each 800,000 bytes for an upload or a download (25 MB: 43 s); the developer's folder writes a file whole or not at all | `STORE_LIMITS` in `apps/web/src/files/s3-store.ts`, `ports/file-store.ts` |
+| 5 | The round: 10 pages of 1,000 keys an hour, so 200,000 files take 20 runs, 20 hours; the next begins 20 hours after | `workers/files/stored-round.ts`, `files.round.record`, `files.unheld.delete` |
+| 6 | The approver's note out of `hr.regularisation.approve` and `.reject` (`RegularisationDecidedDto`, as `LeaveDecidedDto`, on `main` since #490). `app.import_vendors_undo()` was mended by `0463` | `packages/contracts/src/hr/attendance-review.ts` |
+
+**Where a process may die, what is left, and what finds it**
+| It dies after | What is left | The next delivery | The hourly sweep | An erasure |
+|---|---|---|---|---|
+| the row | a `pending` row, no bytes | goes on from it | refuses it after a day | a paper's copy: takes the row. The others: nothing of the person is stored |
+| the bytes | a `pending` row and its bytes | the store keeps the first bytes, it records those | refuses it after a day and deletes them | a paper's copy: takes both. The others: the record after it is refused and the bytes dropped; if nothing runs any more, the sweep within the day |
+| the row made ready | a file its record names, made in one transaction for a quote, a recording, a WhatsApp file, a paper's copy, a transcript, an export and a salary sheet | answers it | its own rule | finds it by its record |
+| the sweep's refusal, before its deletion | a refused row, marked | takes it up again (not a sheet of package labels) | deletes them the next hour | as above |
+| the checked copy, before the upload goes | two keys, the row in its checks | stores the same copy again | after the refusal | takes every key the row answers for |
+A challan, a proforma, a purchase order, a DISCOM pack and a handover kit are attached a step after they are ready, as before: no erasure deletes one (the law keeps them), so none has to find one.
+
+**Tests added:** `print-two-runs` 3 (both orders and 120 random ones; the seed is printed, `TWO_RUNS_SEED` brings it back), `stored-round` 17, `refused-files` 7, `files-sweep` 2, all in `apps/web/tests`; `s3-limits` 7 and `store-writes` 4 in `apps/web/src/files`; `stored-files` 20, a salary sheet's reservation and a waiting guide in `packages/domain/tests/commands`; `stored-files` 9 in `packages/db/tests/security`. **Seen red first:** the three of `print-two-runs`, the source rule, four of `s3-limits` with the limit taken out, the attendance answer, the waiting guide. The others were written with their code.
+
+**Tests changed, none weakened:** the suites that record a file and store none are given a store that holds it (`tests/fixtures/stored-bytes.ts`); a process that dies is now deaf to the store altogether (`label-render`, `copilot-runs`); `files.upload.sweep` answers ids where it answered keys; a sheet the sweep refused is told `rejected` where the reservation threw; the write scan of `shared-writes` knows `ctx.fileStore` is no table.
+
+**Found on the way and mended:** a guide whose page is still being stored counted as printed, and the next person was given another of the edition's few ids (`help.guide.request`).
+
+**Evidence** (200,000 files of four companies in one bucket): `app.stored_keys_standing()` for 1,000 keys 144 ms, 5,807 pages all in memory, so ten pages of the listing take 1.4 s of the database's time; `app.stored_key_unheld()` 1.5 ms; `app.files_refused()` 1.0 ms; `app.stored_round_state()` 0.4 ms. `refusedLeftOvers()`: index scan on `files_delete_refused_idx`, 0.10 ms. The sweep's list of abandoned uploads: index scan on `files_pending_created_idx`, 0.06 ms.
+
+**Decisions the brief left open**
+1. The two days of point 3 run from the first refusal, or from when the checks or the sweep of abandoned uploads made the bytes due. The notice is `job.failing` with `job` `files-sweep`, so no new rule is needed in Sentry; it says company, kind and how many.
+2. The round trusts a database only once a whole round found at least as many files with a row as without. Below that it goes on counting and logs `files.round_not_trusted`.
+3. A bucket is the environment's own when its name is the one `infra/aws/files.yaml` gives (`shakti-prime-<BOS_ENVIRONMENT>-files`).
+4. The round only counts the files customers sent on WhatsApp until `WHATSAPP_MEDIA_ORPHAN_SWEEP=on`: that switch is the owner's.
+5. A paper the sweep refused is taken up again by a later job, except a sheet of package labels: a purchase order, a guide and a salary sheet have an id worked out from their record, and one lost day would have left them unprintable for good.
+6. The worker reads the row of a salary sheet that was never recorded (its place and size), to sweep it; a recorded one stays closed to it.
+7. A recording of a dial whose number has left the customer meanwhile is not kept: the platform cannot tell that from an erasure of the person.
+
+**For the lead**
+- After a restore of the database, files stored since have no row. The restore runbook now says to delete the past rounds first (`docs/runbooks/incidents.md` §6), so the next only counts.
+- The trigger on `files` takes one lock a row until its transaction ends, so a script that writes thousands of files at once must do it in parts.
+- A deletion that timed out may still be carried out by S3 a moment later. The row is not held then, so in that moment another run's sheet could lose its bytes; the next opening or delivery would show it. S3 offers no way to take a deletion back.
 
 ## Review
