@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  keepsEvent,
-  sentryInitOptions,
-  serverSentrySettings,
-  TRIAL_ERROR_SHARE,
-} from './sentry-options';
-import { ALERT_NAMES } from './sentry-on';
+import { sentryInitOptions, serverSentrySettings } from './sentry-options';
 import { scrubBreadcrumb, scrubEvent, withoutQuery } from './sentry-scrub';
 
 const PRINCIPAL = '0199a0c4-7a10-7c3e-8f21-3b5d6e7f8a01';

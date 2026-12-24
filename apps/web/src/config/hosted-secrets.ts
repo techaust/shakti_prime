@@ -16,6 +16,8 @@ export const AMPLIFY_VARIABLES = [
   'BOS_ENVIRONMENT',
   'BOS_HOSTING',
   'BOS_SECRETS_ARN',
+  // The owner's switch that shuts the site, which the proxy reads (`src/site-shut.ts`).
+  'BOS_SITE_SHUT',
   'BETTER_AUTH_URL',
   'MAILER',
   'SES_FROM',

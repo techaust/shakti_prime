@@ -29,7 +29,7 @@ $Global:AmplifyPlain = $null
 # The plain Amplify variables (docs/03-roadmap-appendix/new-deployment.md section 3.6). Amplify's
 # compute sets AWS_REGION itself. Every other value is in the secret.
 $Global:PlainVariables = @(
-  'BOS_ENVIRONMENT', 'BOS_HOSTING', 'BOS_SECRETS_ARN', 'BETTER_AUTH_URL', 'MAILER', 'SES_FROM',
+  'BOS_ENVIRONMENT', 'BOS_HOSTING', 'BOS_SECRETS_ARN', 'BOS_SITE_SHUT', 'BETTER_AUTH_URL', 'MAILER', 'SES_FROM',
   'NEXT_PUBLIC_SENTRY_DSN', 'SENTRY_DSN', 'TURNSTILE_SITE_KEY', 'VAPID_PUBLIC_KEY', 'VAPID_SUBJECT',
   'SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SCREEN_POP_TRANSPORT',
   'FILES_BUCKET', 'FILES_KMS_KEY_ID', 'SCHEDULE_MAP_TILE_URL',

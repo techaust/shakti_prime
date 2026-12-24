@@ -7,9 +7,28 @@ import {
   sentryIngestOrigin,
 } from './csp';
 import { needsSignIn, PATH_HEADER, SERVER_ACTION_HEADER, signInPath } from './session-gate';
+import { closedAddress, siteShut } from './site-shut';
 
 /**
- * Runs before every page request. A BOS screen asked for without a session cookie goes to
+ * What is no page: the JSON routes, the push service worker and a page the browser loads ahead.
+ * They take the fixed headers and go through untouched while the site is open.
+ */
+function pageAsked(request: NextRequest): boolean {
+  const { pathname } = request.nextUrl;
+  return !(
+    pathname.startsWith('/api') ||
+    pathname.startsWith('/push-sw.js') ||
+    request.headers.has('next-router-prefetch') ||
+    request.headers.get('purpose') === 'prefetch'
+  );
+}
+
+/**
+ * Runs before every request but those for static files. While the owner has shut the site, each gets
+ * the closed answer here and no other part of the app runs, so a queue's or a provider's late
+ * delivery writes nothing and is sent again later (`site-shut.ts`).
+ *
+ * Before a page: a BOS screen asked for without a session cookie goes to
  * sign-in at once, which brings them back to it (ARCHITECTURE §4; only the cookie's presence is
  * checked here, the full check stays in the `(bos)` layout and `currentPrincipal()`). A server
  * action's call goes through, so the action itself answers `unauthorized` (WEB-7). Every other page gets a fresh nonce and
@@ -18,6 +37,11 @@ import { needsSignIn, PATH_HEADER, SERVER_ACTION_HEADER, signInPath } from './se
  * itself.
  */
 export function proxy(request: NextRequest): NextResponse {
+  if (siteShut()) {
+    const address = closedAddress(request);
+    return address === undefined ? NextResponse.next() : NextResponse.rewrite(address);
+  }
+  if (!pageAsked(request)) return NextResponse.next();
   const serverAction = request.method === 'POST' && request.headers.has(SERVER_ACTION_HEADER);
   const { pathname } = request.nextUrl;
   if (needsSignIn(pathname, (name) => request.cookies.get(name)?.value, serverAction)) {
@@ -44,14 +68,8 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   matcher: [
-    {
-      // Pages only: JSON routes, static files (the push service worker among them) and
-      // prefetches take the fixed headers.
-      source: '/((?!api|_next/static|_next/image|icon.svg|push-sw.js).*)',
-      missing: [
-        { type: 'header', key: 'next-router-prefetch' },
-        { type: 'header', key: 'purpose', value: 'prefetch' },
-      ],
-    },
+    // Everything but the build's own static files. The development file store is left out too: its
+    // uploads may be larger than the proxy passes on, and its route asks for the switch itself.
+    '/((?!_next/static|_next/image|icon.svg|api/v1/files/local/).*)',
   ],
 };
