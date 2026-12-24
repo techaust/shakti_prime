@@ -506,3 +506,51 @@ Tier A, the second of two, Opus 5.6 at high, on `review/fu-customers-across-2`. 
 | Web suite: `team-lead-across` | 8 passed |
 
 **Not run:** the full security suite, the unit tests, lint, typecheck and `js-budget` (the builder's results are on this same code); every other journey, and the picture baselines; dark mode beyond the journey; a file opened in the browser (the action's test covers it); real calls, and any hosted pooler. Ask was asked one question in the browser, with the stand-in model. The slot's database on 54331 now holds the volume data: make it new before any journey.
+
+### 24-12-2026, seat 3 (lane 828): the check of the fix round
+
+Opus 5.6 at high. The code judged is `b2c2f987a` (the fixes at `d10835879`, the lead's join with fu-teams, and the two test commits after it). This check is pushed on `85e0ae371`, which the lead merged meanwhile: 8 files more (`.gitleaksignore`, three journeys, fu-error-words' run file, three files of `packages/db/src/testing`). None is a read or a screen, and none changes the verdict.
+
+**Verdict: it may merge.** No critical, high or medium finding. Every fix of both reviews does what it says.
+
+| # | Severity | Where | What is wrong | What goes wrong | Fix |
+|---|---|---|---|---|---|
+| 1 | low, *confirmed* | `packages/domain/tests/security/several-company-reads.ts:240-246`, from the join | The four reads of Teams stand under "The group's own rows, or the company's settings". That is true of `listTeamOptions` alone. `teamsScreen`, `listTeamPeople` and `countOpenLeads` count leads, which a team decides: the fault of seat 2's finding 3 again | An Executive role edited to read leads for a team only: Change roles counts 5 open leads under All companies, and 161 company by company. As seeded the counts are right (236 both ways) | Move the three under "For the roles as seeded", and name them in the guard's own test of that reason |
+| 2 | low, *confirmed* | `packages/domain/tests/queries/team-lead-across.test.ts:516` | It adds two companies' counts, and the count stops at 100 | On a database with more than 100 open inbox items in the two companies it fails with nothing wrong (100 against 103, with my rows there). It passes on a new one | `Math.min(sum, INBOX_COUNT_LIMIT)` |
+| 3 | low, *confirmed*, as on `main` | `queries/calls/call-queue.ts`, `checkMember()` | A person of another team in the lead's own company is not refused: the queue and the board come back empty | Only an address made by hand leads there: the screen says there are no leads to call. No lead and no name is shown | None needed here |
+
+**The join.** Five conflicts (`actions/agents.ts`, its test, the two workspaces' pages), each settled with both sides kept: `inboxPage()` now serves the inbox and fu-teams' recheck of answered messages through `listInboxAcross()`. Of the reads fu-teams brought, the sizings nobody reviews come with the customer's page, which is narrowed to its company; the sizing panel is always one company; the Tally page's question is about the request alone; Teams is finding 1.
+
+**By data.** 54331, migrated and seeded; 150 made-up customers with 286 relationships in four companies, with their leads, tasks, quotes, orders, chats, inbox suggestions of the kinds about leads and chats, duplicate cards, notices and Ask answers, with equal names and times. 16 people, each made as the app makes them, read through the server actions, for All companies and for each company. The same script then ran on `main`'s code (`4ca005c5c`) and on fu-teams' alone (`9ccd94da9`), put in this worktree's place one after the other, over the same rows and this branch's schema.
+
+| Team lead, All companies | Customers | Each company alone |
+|---|---|---|
+| of two, a team in each | 144 | 77, 67 |
+| of all four | 194 | 77, 67, 27, 23 |
+| of two, a team in one | 84 | 77, 7 |
+| of two, other teams | 58 | 26, 32 |
+| of two, one team with nothing in it | 77 | 77, 0 |
+| of two companies, both teams empty | 0 | 0, 0 |
+
+- **The split reads equal the companies put together** for these six: customers (up, down, searched), duplicates, inbox, tasks, notices, chats, leads, quotes, orders, team queues, the search while calling, files, the names an answer cites, Ask's lookups, the customer's page. Each row once, at 100 (50 where that is the most), 1, 3 and 7 to a page, in the order a General Manager's one read gives; tasks, inbox and notices by their own time and id.
+- **What differs, each by design:** the lead's own pair across two companies is one more duplicate card (1, 4 and 6 of them); a shared customer's card adds up its companies, right on all 758 sides; `mergeByManager`, and the merge question then answers that it is a manager's, where one company alone gives counts; a notice names a customer read in the other company; a lead of every company may take a group tag off; the search while calling shows 8.
+- **The inbox's list and its count agree**, and both are the companies' sum: 92 = 49 + 43. Past 100 the count stops, by its limit (118 listed). With a role edited to act on the whole inbox but do the work for a team only, 68 = 56 + 12.
+- **A member's queue and board:** no company named, refused in words for all 27 others; a company named, the company's own answer; a company outside the request, refused; another team, finding 3.
+- **A lead in one company who calls in the other** reads only their own under All companies (19 customers, where the companies alone show 77 and 11), exactly as on `main`. That is the brief's settled rule of the narrowest role, not the sum.
+- **Everyone else against `main`:** caller, converter, General Manager (three kinds), Executive, accounts, project and store manager, in every view, and the team leads with one company chosen. This slice changes one thing in their answers: a duplicate card carries `mergeByManager: false`. All else that differs from `main` is the same with fu-teams alone: `unreviewedSizings` on a customer's leads, `routedReason` on tasks, and on a drafted reply its chat, when the customer wrote again, and which message it answers.
+
+**The tests can fail.** Each put into the code, seen, and taken out:
+
+| Break | My comparison | The slice's suite |
+|---|---|---|
+| the split taken out | 126 of 144 customers missing, and more | 25 of 47 fail |
+| a double left in | a card twice | not run |
+| the count by the inbox's grant alone | 33, where the list has 112 | 1 fails |
+| the count without the rule on whose work it is | 100 where the list has 92; 54 where it has 49 | not run |
+| a member's queue answered with no company | 27 queues and 27 boards answered | not run |
+
+**The report's open points.** I agree with both reasons. `duplicates.spec.ts` expects no pair in a company that `duplicate-scan.test.ts` writes pairs into, so it needs a database no suite has touched. No picture can be compared without the Linux image, and since the join fu-teams' screens need it as well.
+
+**Ran on `85e0ae371`:** typecheck, 12 of 12, not from the cache; the guard and `team-lead-across`, domain 57 and web 10; lint of the six files the join and its test commits touched and I named, clean. **On `b2c2f987a`:** `reader-parity`, `inbox-rights`, `teams` and `needs-team` passed in a run of 102 whose one failure was finding 2; the units of the touched queries, actions and screens, 19 and 120.
+
+**Not run:** the full security suite, the whole-repository lint, the build, any journey or picture; merges, undos and dismissals (their previews were compared, the web suite makes the changes); suggestions about projects; speed. fu-teams' migrations were not reviewed, and `main`'s code ran on this branch's schema, so a change they make to a row rule would not show in the comparison. The database on 54331 holds my rows and the suites' and must be made new before a journey.
