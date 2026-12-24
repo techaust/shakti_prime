@@ -2,7 +2,8 @@ import type { ProjectDto, SubsidyFlowDto } from '@shakti/contracts';
 import { StepLine, type Step } from '@shakti/ui/step-line';
 import { useTranslations } from 'next-intl';
 import { formatDate } from '../../screens/format';
-import { ROOFTOP_STAGES, stageDay, stageState } from '../../screens/project-page';
+import { stageDay, stageState } from '../../screens/project-page';
+import { ROOFTOP_STAGES } from '../../screens/rooftop-stages';
 import { useStepName } from './use-step-name';
 
 /**

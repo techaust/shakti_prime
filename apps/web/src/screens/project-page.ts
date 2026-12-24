@@ -10,8 +10,8 @@ import {
   type ProjectMilestoneDto,
   type Scope,
   type SubsidyFlowDto,
-  type SubsidyStage,
 } from '@shakti/contracts';
+import { ROOFTOP_STAGES } from './rooftop-stages';
 import { mayMove, stageMove, type StageMove } from './subsidy';
 
 /** What the reader may do with one project, from their grants and whether they are on it. */
@@ -30,7 +30,15 @@ export interface ProjectRights {
   readsCustomers: boolean;
   /** Reads their own customers, whom they write to. */
   writesToCustomer: boolean;
+  /** Reads any customer, whose handover kit they may then open. */
+  readsAnyCustomer: boolean;
   readsCosts: boolean;
+  /** Adds and reverses charges. */
+  writesCosts: boolean;
+  /** Reads the order's figures too. */
+  readsMoney: boolean;
+  /** Files papers, or takes one off again. */
+  files: boolean;
   readsCompany: boolean;
 }
 
@@ -51,7 +59,11 @@ export function projectRights(
     readsCustomers: can('crm.account.read'),
     // An engineer reads the project's place, not its customer, whoever else is theirs.
     writesToCustomer: can('crm.account.read', 'own') && !can('projects.write', 'own'),
+    readsAnyCustomer: can('crm.account.read', 'own'),
     readsCosts: can('finance.cost.read'),
+    writesCosts: can('projects.cost.write'),
+    readsMoney: can('finance.read'),
+    files: can('documents.write', 'own'),
     readsCompany: can('projects.read'),
   };
 }
@@ -92,20 +104,6 @@ export function projectMove(
     });
   return may ? { kind: 'stage', move: next.move } : undefined;
 }
-
-/** A rooftop's ten stages, in the order they run. */
-export const ROOFTOP_STAGES = [
-  'survey',
-  'load_enhancement',
-  'portal_registration',
-  'feasibility',
-  'agreement',
-  'material',
-  'installation',
-  'qc',
-  'net_metering',
-  'dbt_tracking',
-] as const satisfies readonly SubsidyStage[];
 
 /** Where a rooftop's stage stands on the line: past, here, or to come. */
 export function stageState(

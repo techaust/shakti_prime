@@ -16,7 +16,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatDate, formatDateTime } from '../../screens/format';
 import type { ProjectView } from '../../screens/project-list';
-import { ROOFTOP_STAGES, type ProjectMove, type ProjectRights } from '../../screens/project-page';
+import type { ProjectMove, ProjectRights } from '../../screens/project-page';
 import { projectFormHref, projectHref } from '../../screens/projects';
 import { istTime } from '../../screens/schedule';
 import { useVisitStepName } from '../schedule/use-visit-step-name';
@@ -24,6 +24,7 @@ import { Happened, type Happening } from './happened';
 import { StepAct } from './step-act';
 import { Ticks, type Tick } from './ticks';
 import { useStepName } from './use-step-name';
+import { useStepPlace } from './use-step-place';
 import { useWaitingWords } from './use-waiting-words';
 
 export interface StepsTabProps {
@@ -368,19 +369,9 @@ function PortalFacts({
 function LaterNeeds({ view, row, visits, papers }: StepsTabProps) {
   const t = useTranslations('projects.steps');
   const docs = useTranslations('documents.requirement');
-  const stages = useTranslations('subsidy.stages');
-  const stepName = useStepName();
   const visitStep = useVisitStepName();
   const { project } = view;
-  const where = (key: string) => {
-    if (project.flow === 'surya_ghar') {
-      const at = ROOFTOP_STAGES.findIndex((stage) => stage === key);
-      const stage = ROOFTOP_STAGES[at];
-      return stage === undefined ? null : t('at', { number: at + 1, step: stages(stage) });
-    }
-    const step = project.milestones.find((m) => m.key === key);
-    return step === undefined ? null : t('at', { number: step.position, step: stepName(step) });
-  };
+  const where = useStepPlace(project.flow, project.milestones);
   const ticks: Tick[] = (papers?.neededLater ?? []).map((need) => ({
     id: `${need.stepKey}-${need.requirementKey}`,
     state: 'waits',

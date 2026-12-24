@@ -18,8 +18,8 @@ export interface Act<T, I> extends Asked {
   action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>;
   /** What the command is given; the reason is empty when none is asked. */
   input: (reason: string) => I;
-  /** Said once it is done. */
-  done: string;
+  /** Said once it is done; what it says may depend on the answer. */
+  done: string | ((data: T) => string);
   onDone?: ((data: T) => void) | undefined;
   /** What the question names is still being read, so it is not answered yet. */
   waiting?: boolean;
@@ -60,7 +60,7 @@ export function ActQuestion<T, I>({
           input(reason),
           (data) => {
             onOpenChange(false);
-            toast.success(done);
+            toast.success(typeof done === 'string' ? done : done(data));
             onDone?.(data);
             router.refresh();
           },
