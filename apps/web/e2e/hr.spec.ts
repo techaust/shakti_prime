@@ -98,6 +98,29 @@ async function approveInQueue(page: Page, name: string, span: string) {
   await expect(request).toHaveCount(0);
 }
 
+/** Opens a person's page from Staff, found by name. */
+async function openPerson(page: Page, name: string) {
+  await page.goto('/hr/people');
+  await (await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))).fill(name);
+  await rowOf(dataGrid(page, 'Everyone who works here'), name).getByRole('link', { name }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+/** What HR does under a person's More. */
+async function fromMore(page: Page, name: string, item: string) {
+  await (await hydrated(page.getByRole('button', { name: `More about ${name}` }))).click();
+  await page.getByRole('menuitem', { name: item }).click();
+}
+
+/** The leave a person asked for, and the days left of each kind, on their page. */
+const askedBy = (page: Page, name: string) =>
+  dataGrid(page, `Leave ${name} asked for, newest first`);
+const leaveLeft = (page: Page) =>
+  page
+    .locator('dt')
+    .filter({ hasText: /^Leave left$/ })
+    .locator('xpath=..');
+
 test.describe('as a tele-caller and her team lead, leave', () => {
   test.use(signedInAs('teleCaller'));
 
@@ -189,10 +212,7 @@ test.describe('as a tele-caller and her team lead, leave', () => {
     await expect(
       page.getByRole('heading', { name: HR_JOURNEY.asker.name, level: 1 }),
     ).toBeVisible();
-    await expect(dataGrid(page, 'Days of each leave type')).toContainText(type);
-    await expect(rowOf(dataGrid(page, 'Days of each leave type'), type)).toContainText(
-      daysText(before - 1),
-    );
+    await expect(leaveLeft(page)).toContainText(`${type}: ${String(before - 1)}`);
     await expect(page.getByText(HR_JOURNEY.lead.name).first()).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -210,18 +230,15 @@ test.describe('as HR, leave for a person with no sign-in', () => {
     const type = HR_JOURNEY.leaveTypes[project];
     const day = plusDays(seededUsers().hr.noSignInLeaveDays[project], testInfo.retry);
     const note = `Asked by phone, call ${String(Date.now()).slice(-8)}`;
-    const span = `${dmy(day)} to ${dmy(day)}`;
+    const span = spanOf(day, day);
 
-    await page.goto('/hr/people');
-    await (await hydrated(page.getByLabel('Search by name'))).fill(name);
-    await rowOf(dataGrid(page, 'Staff'), name).getByRole('link', { name }).click();
-    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await openPerson(page, name);
     await expect(
-      page.getByText('Uses the system').locator('xpath=following-sibling::dd'),
+      page.getByText('Uses this system').locator('xpath=following-sibling::dd'),
     ).toHaveText('No');
 
-    const askButton = page.getByRole('button', { name: 'Ask for leave' });
-    await (await hydrated(askButton)).click();
+    const more = page.getByRole('button', { name: `More about ${name}` });
+    await fromMore(page, name, 'Ask for leave for them');
     const dialog = page.getByRole('dialog', { name: `Ask for leave for ${name}` });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByLabel('Leave type', { exact: true })).toBeFocused();
@@ -229,15 +246,15 @@ test.describe('as HR, leave for a person with no sign-in', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'leave-ask-for-person-dialog', { element: dialog });
 
-    // Both days are asked for before anything is sent, and Cancel leads back to the button.
+    // Both days are asked for before anything is sent, and Cancel leads back to More.
     await dialog.getByLabel('First day').fill(dmy(day));
     await dialog.getByRole('button', { name: 'Ask for leave' }).click();
     await expect(dialog.getByText('Type a date as DD-MM-YYYY.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(askButton).toBeFocused();
+    await expect(more).toBeFocused();
 
-    await askButton.click();
+    await fromMore(page, name, 'Ask for leave for them');
     await dialog.getByLabel('Leave type', { exact: true }).selectOption({ label: type });
     await dialog.getByLabel('First day').fill(dmy(day));
     await dialog.getByLabel('Last day').fill(dmy(day));
@@ -245,7 +262,7 @@ test.describe('as HR, leave for a person with no sign-in', () => {
     await dialog.getByRole('button', { name: 'Ask for leave' }).click();
     await expect(page.getByText('Leave asked for: 1 working day.')).toBeVisible();
     await expect(dialog).toHaveCount(0);
-    const asked = dataGrid(page, 'Leave asked for, newest first');
+    const asked = askedBy(page, name);
     await expect(rowOf(asked, span)).toContainText('Waiting');
     await expect(rowOf(asked, span)).toContainText(type);
     await expectNoAxeViolations(page);
@@ -256,7 +273,7 @@ test.describe('as HR, leave for a person with no sign-in', () => {
     await approveInQueue(lead, name, spanOf(day, day));
     await lead.goto(new URL(page.url()).pathname);
     await expect(lead.getByRole('heading', { name, level: 1 })).toBeVisible();
-    await expect(lead.getByRole('button', { name: 'Ask for leave' })).toHaveCount(0);
+    await expect(lead.getByRole('button', { name: /^More about/ })).toHaveCount(0);
     await lead.context().close();
 
     // Back with HR: approved.
@@ -270,21 +287,13 @@ test.describe('approved leave cancelled, and a request taken back', () => {
 
   /** HR asks for leave for the person whose page is open. */
   async function askFor(page: Page, name: string, type: string, from: string, to: string) {
-    await (await hydrated(page.getByRole('button', { name: 'Ask for leave' }))).click();
+    await fromMore(page, name, 'Ask for leave for them');
     const dialog = page.getByRole('dialog', { name: `Ask for leave for ${name}` });
     await dialog.getByLabel('Leave type', { exact: true }).selectOption({ label: type });
     await dialog.getByLabel('First day').fill(dmy(from));
     await dialog.getByLabel('Last day').fill(dmy(to));
     await dialog.getByRole('button', { name: 'Ask for leave' }).click();
     await expect(dialog).toHaveCount(0);
-  }
-
-  /** Opens a person's page from the staff list. */
-  async function openPerson(page: Page, name: string) {
-    await page.goto('/hr/people');
-    await (await hydrated(page.getByLabel('Search by name'))).fill(name);
-    await rowOf(dataGrid(page, 'Staff'), name).getByRole('link', { name }).click();
-    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
   }
 
   test('HR cuts approved leave short, the Executive cancels the rest, and the person sees both', async ({
@@ -298,16 +307,16 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     const first = plusDays(seededUsers().hr.leaveDays[project], 10 + testInfo.retry * 7);
     const [kept, last] = [plusDays(first, 1), plusDays(first, 4)];
     const word = String(Date.now()).slice(-8);
-    const balances = dataGrid(page, 'Days of each leave type');
-    const asked = dataGrid(page, 'Leave asked for, newest first');
+    const asked = askedBy(page, name);
     const cancelButton = (on: Page) =>
       on.getByRole('button', { name: `Cancel leave from ${dmy(first)}` });
 
     await openPerson(page, name);
-    const held = /(-?[\d.]+) days?/.exec((await rowOf(balances, type).textContent()) ?? '');
-    const before = Number(held?.[1]);
+    const held = (await leaveLeft(page).innerText()).split(`${type}: `)[1];
+    const before = Number.parseFloat(held ?? '');
+    expect(before).toBeGreaterThan(5);
     await askFor(page, name, type, first, last);
-    await expect(rowOf(asked, `${dmy(first)} to ${dmy(last)}`)).toContainText('Waiting');
+    await expect(rowOf(asked, spanOf(first, last))).toContainText('Waiting');
     await expect(cancelButton(page)).toHaveCount(0);
 
     // Whoever asked for it does not approve it, and reads who can.
@@ -337,7 +346,7 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await lead.context().close();
 
     await page.reload();
-    await expect(rowOf(balances, type)).toContainText(daysText(before - 5));
+    await expect(leaveLeft(page)).toContainText(`${type}: ${String(before - 5)}`);
     // With no signal the question does not open, and says so; the page stays, and the next press
     // with signal opens it.
     await hydrated(cancelButton(page));
@@ -407,14 +416,15 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await dialog.getByLabel('Why').fill(`Back at work ${word}`);
     await dialog.getByRole('button', { name: 'Cancel leave' }).click();
     await expect(page.getByText('Leave cancelled. Days given back: 3 days.')).toBeVisible();
-    const short = `${dmy(first)} to ${dmy(kept)}`;
+    const short = spanOf(first, kept);
     await expect(rowOf(asked, short)).toContainText('Approved');
     await expect(rowOf(asked, short)).toContainText(
-      `Ended early, it was to ${dmy(last)}. Back at work ${word}`,
+      new RegExp(`Ended early, it was to ${dmy(last)}\\. .*Back at work ${word}`),
     );
-    await expect(rowOf(balances, type)).toContainText(daysText(before - 2));
+    await expect(leaveLeft(page)).toContainText(`${type}: ${String(before - 2)}`);
+    await (await hydrated(page.getByText('Changes to the leave left', { exact: true }))).click();
     await expect(
-      rowOf(dataGrid(page, 'Changes to the leave balance, newest first'), `Back at work ${word}`),
+      rowOf(dataGrid(page, 'Changes to the leave left, newest first'), `Back at work ${word}`),
     ).toContainText('Days given back');
     await expectNoAxeViolations(page);
     // The notice closes before the picture (slice-integration §10); the dates and the reason carry
@@ -422,10 +432,7 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'person-leave-cut-short', {
       element: rowOf(asked, short),
-      mask: [
-        rowOf(asked, short).getByText(short, { exact: true }),
-        rowOf(asked, short).getByText(/^Ended early/),
-      ],
+      mask: [rowOf(asked, short).locator('time'), rowOf(asked, short).getByText(/^Ended early/)],
     });
 
     // The person reads what became of their leave, and cancels nothing.
@@ -435,9 +442,7 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await expect(own).toContainText(`Ended early on ${dmy(kept)}, it was to ${dmy(last)}.`);
     await expect(own).toContainText(`Back at work ${word}`);
     await person.goto(new URL(page.url()).pathname);
-    await expect(rowOf(dataGrid(person, 'Leave asked for, newest first'), short)).toContainText(
-      `Back at work ${word}`,
-    );
+    await expect(rowOf(askedBy(person, name), short)).toContainText(`Back at work ${word}`);
     await expect(cancelButton(person)).toHaveCount(0);
 
     // The Executive cancels what is left, and the balance is the one it began with.
@@ -450,8 +455,8 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await rest.getByRole('button', { name: 'Cancel leave' }).click();
     await expect(executive.getByText('Leave cancelled. Days given back: 2 days.')).toBeVisible();
     await expect(cancelButton(executive)).toHaveCount(0);
-    // The button went with the leave: the heading over the list has the focus, never the page.
-    await expect(executive.getByRole('heading', { name: 'Leave asked for' })).toBeFocused();
+    // The button went with the leave: the list has the focus, never the page.
+    await expect(executive.getByRole('group', { name: 'Leave asked for' })).toBeFocused();
     await executive.context().close();
 
     await person.goto('/my-work/leave');
@@ -466,16 +471,18 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     const { name } = HR_JOURNEY.noSignIn;
     const type = HR_JOURNEY.leaveTypes[project];
     const day = plusDays(seededUsers().hr.noSignInLeaveDays[project], 10 + testInfo.retry);
-    const span = `${dmy(day)} to ${dmy(day)}`;
+    const span = spanOf(day, day);
     await openPerson(page, name);
     await askFor(page, name, type, day, day);
-    const asked = dataGrid(page, 'Leave asked for, newest first');
+    const asked = askedBy(page, name);
     await expect(rowOf(asked, span)).toContainText('Waiting');
 
     const takeBack = page.getByRole('button', { name: `Take back the leave from ${dmy(day)}` });
     await (await hydrated(takeBack)).click();
     const dialog = page.getByRole('dialog', { name: 'Take back this leave' });
-    await expect(dialog).toContainText(`${type} for ${name}, ${span}, is still waiting`);
+    await expect(dialog).toContainText(
+      `${type} for ${name}, ${dmy(day)} to ${dmy(day)}, is still waiting`,
+    );
     await expectNoAxeViolations(page);
     // The day changes with every run.
     await snap(page, 'leave-take-back-dialog', {
@@ -492,7 +499,7 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     await expect(page.getByText('Leave taken back.')).toBeVisible();
     await expect(rowOf(asked, span)).toContainText('Taken back');
     await expect(takeBack).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Leave asked for' })).toBeFocused();
+    await expect(page.getByRole('group', { name: 'Leave asked for' })).toBeFocused();
   });
 });
 
@@ -602,10 +609,11 @@ test.describe('as the snapshot company’s Executive, the staff list', () => {
   }) => {
     const { helper, lead } = HR_JOURNEY.snapshot;
     await page.goto('/hr/people');
-    await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Staff', level: 1 })).toBeVisible();
     // Only the seed's staff of the snapshot company carry this word in their names.
-    await (await hydrated(page.getByLabel('Search by name'))).fill('Snapshot');
-    const list = dataGrid(page, 'Staff');
+    const search = await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }));
+    await search.fill('Snapshot');
+    const list = dataGrid(page, 'Everyone who works here');
     const row = rowOf(list, helper.name);
     await expect(row).toContainText(lead.name);
     await expect(row).toContainText(helper.office);
@@ -613,20 +621,11 @@ test.describe('as the snapshot company’s Executive, the staff list', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'hr-people');
 
-    // A search that cannot be answered shows no list, as everyone would seem to match it.
-    const search = page.getByLabel('Search by name');
-    await page.route('**/hr/people**', (route) =>
-      route.request().method() === 'POST' ? route.abort() : route.fallback(),
-    );
+    // Nobody by that name: the list says so and what to try.
     await search.fill('Snapshot nobody');
-    const again = page.getByRole('button', { name: 'Try again' });
-    await expect(again).toBeVisible();
+    await expect(page.getByText('Nobody by that name here')).toBeVisible();
     await expect(list).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.unroute('**/hr/people**');
-    await again.click();
-    await expect(page.getByText('No one on the staff list has that name.')).toBeVisible();
-    await expect(again).toHaveCount(0);
     await search.fill('Snapshot');
     await expect(list.getByRole('link')).toHaveCount(3);
 
@@ -713,27 +712,21 @@ test.describe('as HR, shifts, leave types and a balance', () => {
     });
 
     // A person's page: give the snapshot company's helper two days of it.
-    await page.goto('/hr/people');
-    await (await hydrated(page.getByLabel('Search by name'))).fill(helper.name);
-    await rowOf(dataGrid(page, 'Staff'), helper.name)
-      .getByRole('link', { name: helper.name })
-      .click();
-    await expect(page.getByRole('heading', { name: helper.name, level: 1 })).toBeVisible();
+    await openPerson(page, helper.name);
     await expectNoAxeViolations(page);
-    await (await hydrated(page.getByRole('button', { name: 'Change leave balance' }))).click();
-    const balance = page.getByRole('dialog', { name: `Change ${helper.name}'s leave balance` });
-    await balance.getByLabel('Leave type').selectOption({ label: leaveType });
+    await fromMore(page, helper.name, 'Change the leave left');
+    const balance = page.getByRole('dialog', { name: `Change the leave ${helper.name} has left` });
+    await balance.getByLabel('Leave', { exact: true }).selectOption({ label: leaveType });
     await balance.getByLabel('Days', { exact: true }).fill('2');
     await balance.getByLabel('Why').fill(reason);
     await expectNoAxeViolations(page);
     await balance.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Leave balance changed.')).toBeVisible();
-    await expect(rowOf(dataGrid(page, 'Days of each leave type'), leaveType)).toContainText(
-      '2 days',
-    );
+    await expect(page.getByText('The leave left is changed.')).toBeVisible();
+    await expect(leaveLeft(page)).toContainText(`${leaveType}: 2`);
+    await (await hydrated(page.getByText('Changes to the leave left', { exact: true }))).click();
     await expect(
-      rowOf(dataGrid(page, 'Changes to the leave balance, newest first'), reason),
-    ).toContainText('Days given');
+      rowOf(dataGrid(page, 'Changes to the leave left, newest first'), reason),
+    ).toContainText('2');
     await expectNoAxeViolations(page);
 
     // The leave type is archived again, so it is offered to no one after this run.

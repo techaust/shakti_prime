@@ -80,25 +80,39 @@ test.describe('as HR, incentive rules and statements', () => {
     const label = MONTH_LABELS[seed.month] ?? seed.month;
     await page.goto(`/hr/incentives?company=${String(entityId)}&month=${seed.month}`);
     await expect(page.getByRole('heading', { name: 'Incentives', level: 1 })).toBeVisible();
-    const payees = dataGrid(page, `What each person and partner earned in ${label}`);
-    await expect(rowOf(payees, 'Kishan Verma')).toBeVisible();
+    // Found by name, however many others the suites have given incentives in the month.
+    await (
+      await hydrated(page.getByRole('searchbox', { name: 'Find a person' }))
+    ).fill('Kishan Verma');
+    const payees = dataGrid(page, `Staff in ${label}`);
+    const row = rowOf(payees, 'Kishan Verma');
+    await expect(row).toContainText('₹1,000.00');
+    await expect(row).toContainText('1 order to be paid');
+    await expect(rowOf(payees, '₹')).toHaveCount(1);
     await expectNoAxeViolations(page);
+    // One person's row, apart from the month's figures, which other journeys and suites move.
+    await snap(page, 'incentive-month-hr', { element: row });
 
-    await rowOf(payees, 'Kishan Verma').getByRole('link', { name: 'Kishan Verma' }).click();
-    await expect(page).toHaveURL(new RegExp(`payee=person:${converterId}`));
-    await expect(
-      page.getByRole('heading', { name: 'Statement for Kishan Verma', level: 2 }),
-    ).toBeVisible();
-    const lines = dataGrid(page, 'What each line earned');
-    await expect(rowOf(lines, seed.waitingSoNo)).toContainText('Waiting');
-    await expect(rowOf(lines, seed.paidSoNo)).toContainText('Released');
-    await expect(
-      page.getByText('Earned ₹1,000.00. Released ₹500.00. Waiting ₹500.00. Taken back ₹0.00.'),
-    ).toBeVisible();
+    await row.getByRole('link', { name: 'Kishan Verma' }).click();
+    await expect(page).toHaveURL(new RegExp(`payee=person(:|%3A)${converterId}`));
+    await expect(page.getByRole('heading', { name: 'Kishan Verma', level: 1 })).toBeVisible();
+    await expect(page.getByText('at ₹500.00 for each order. Earned ₹1,000.00.')).toBeVisible();
+    await expect(page.getByText('₹500.00 is paid out.')).toBeVisible();
+    await expect(page.getByText('for 1 order to be paid in full')).toBeVisible();
+    const waits = page.getByRole('region', { name: 'What still waits' });
+    await expect(waits).toContainText(seed.waitingSoNo);
+    await expect(waits).not.toContainText(seed.paidSoNo);
+    await (await hydrated(page.getByText('Every line', { exact: true }))).click();
+    const lines = dataGrid(page, `What each result earned in ${label}`);
+    await expect(rowOf(lines, seed.waitingSoNo)).toContainText('Not yet');
+    await expect(rowOf(lines, seed.paidSoNo).getByText('₹500.00')).toHaveCount(3);
     await expectNoAxeViolations(page);
-    await snap(page, 'incentive-statement-hr', {
-      element: page.getByRole('region', { name: 'Statement for Kishan Verma' }),
-    });
+    await snap(page, 'incentive-statement-hr');
+
+    // The way back leads to everybody of the month.
+    await page.getByRole('main').getByRole('link', { name: 'Incentives', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Incentives', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`month=${seed.month}`));
   });
 });
 
