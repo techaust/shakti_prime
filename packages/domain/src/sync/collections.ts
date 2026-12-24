@@ -1,6 +1,7 @@
 import {
   SITE_EDIT_FIELDS,
   SURVEY_EDIT_FIELDS,
+  SyncAttendanceEventRecord,
   SyncAttendanceSiteRecord,
   SyncChecklistRecord,
   SyncExpenseClaimRecord,
@@ -35,7 +36,7 @@ import { doneSlot } from '../commands/projects/schedule-slots';
 import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 import { materialIssueOf, type JobDispatchRow } from '../queries/inventory/job-dispatches';
-import type { ConflictRule } from './conflicts';
+import { fieldStamps, type ConflictRule } from './conflicts';
 import { isoText, memberProjects } from './source';
 
 /**
@@ -48,10 +49,9 @@ import { isoText, memberProjects } from './source';
  * - the commands the app may push for it, each run through `executeCommand()` as the person.
  *
  * F2 registers `reference`, `projects`, `project_milestones` and `customer_sites`; F4
- * `attendance_sites` and `expense_claims`; F3 `schedule_slots`, `checklists`, `qc_inspections`,
- * `surveys`, `survey_photos` and `material_issues`. A later slice
- * adds its collection with one entry here and its record in `@shakti/contracts`
- * (`sync-records.ts`). The order is the pull's: reference data first, then each record after the
+ * `attendance_sites`, `attendance_events` and `expense_claims`; F3 `schedule_slots`, `checklists`,
+ * `qc_inspections`, `surveys`, `survey_photos` and `material_issues`. A later slice adds its
+ * collection with one entry here and its record in `@shakti/contracts` (`sync-records.ts`). The order is the pull's: reference data first, then each record after the
  * one it hangs from. A `code` names the collection in the cursor; a new shape of the record takes
  * a new code, so every phone reads that collection again from its start.
  */
@@ -108,6 +108,21 @@ const num = (v: unknown): number | null =>
   typeof v === 'number' ? v : typeof v === 'string' ? Number.parseFloat(v) : null;
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/** The names of these people, looked up once for a page; every signed-in person may read a name. */
+async function namesOf(
+  tx: RequestTx,
+  ids: readonly (string | null)[],
+): Promise<ReadonlyMap<string, string>> {
+  const wanted = [...new Set(ids.filter((id) => id !== null))];
+  if (wanted.length === 0) return new Map();
+  const p = schema.principals;
+  const rows = await tx
+    .select({ id: p.id, name: p.displayName })
+    .from(p)
+    .where(inArray(p.id, wanted));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
 
 // ---- reference --------------------------------------------------------------------------------
 
@@ -255,7 +270,8 @@ const projects: SyncCollectionSpec = {
 
 const projectMilestones: SyncCollectionSpec = {
   collection: 'project_milestones',
-  code: 'pm1',
+  // `pm2`: the record names who marked the step done.
+  code: 'pm2',
   record: SyncMilestoneRecord,
   scope:
     'The steps of the projects in the working set; a step changes with its project, which every step command writes.',
@@ -266,21 +282,25 @@ const projectMilestones: SyncCollectionSpec = {
            m.state, m.skip_reason, m.requires, ${isoText(sql`m.done_at`)} as done_at, m.done_by
       from public.project_milestones m
       join (${memberProjects()}) p on p.id = m.project_id`,
-  toRecords: (_tx, rows) =>
-    Promise.resolve(
-      rows.map((r) => ({
-        entityId: r.entity_id,
-        projectId: r.project_id,
-        position: r.position,
-        key: r.key,
-        title: text(r.title),
-        state: r.state,
-        skipReason: text(r.skip_reason),
-        requires: strings(r.requires),
-        doneAt: text(r.done_at),
-        doneBy: text(r.done_by),
-      })),
-    ),
+  async toRecords(tx, rows) {
+    const names = await namesOf(
+      tx,
+      rows.map((r) => text(r.done_by)),
+    );
+    return rows.map((r) => ({
+      entityId: r.entity_id,
+      projectId: r.project_id,
+      position: r.position,
+      key: r.key,
+      title: text(r.title),
+      state: r.state,
+      skipReason: text(r.skip_reason),
+      requires: strings(r.requires),
+      doneAt: text(r.done_at),
+      doneBy: text(r.done_by),
+      doneByName: names.get(String(r.done_by)) ?? null,
+    }));
+  },
   conflict: 'state',
   // F3: the customer's signature at handover is pushed with the steps.
   commands: [
@@ -325,13 +345,14 @@ const customerSites: SyncCollectionSpec = {
   code: 'cs1',
   record: SyncSiteRecord,
   scope:
-    'The sites of the projects in the working set, through app.sync_project_sites(): the place, never an address line or a phone number.',
+    'The sites of the projects in the working set, through app.sync_project_sites(), for a holder of projects.read: the place, never an address line or a phone number.',
   source: () => sql`
     select s.id, greatest(s.created_at, min(s.project_created_at)) as since,
            greatest(s.updated_at, max(s.project_created_at)) as changed_at,
            s.account_id, s.type, s.village, s.tehsil, s.district, s.pin, s.state_code,
            s.lat::float8 as lat, s.lng::float8 as lng, s.archived_at is not null as archived
-      from app.sync_project_sites(array(select p.id from (${memberProjects()}) p)) s
+      from (select 1 where (select app.has_perm('projects.read:own'))) allowed
+     cross join lateral app.sync_project_sites(array(select p.id from (${memberProjects()}) p)) s
      group by s.id, s.account_id, s.type, s.village, s.tehsil, s.district, s.pin, s.state_code,
               s.lat, s.lng, s.archived_at, s.created_at, s.updated_at`,
   toRecords: (_tx, rows) =>
@@ -358,8 +379,8 @@ const customerSites: SyncCollectionSpec = {
 /**
  * The offices and hubs of the request's companies, archived ones marked, so the app measures a
  * check-in offline. A check-in (`hr.attendance.check_in`) is pushed here: once recorded it is the
- * server's, and a refusal goes to the Conflicts screen (rule `state`). The app keeps its own
- * check-ins; none is pulled back.
+ * server's, and a refusal goes to the Conflicts screen (rule `state`). Those recorded come back
+ * in `attendance_events`.
  */
 const attendanceSites: SyncCollectionSpec = {
   collection: 'attendance_sites',
@@ -388,6 +409,49 @@ const attendanceSites: SyncCollectionSpec = {
   commands: [{ command: checkIn }],
 };
 
+// ---- attendance_events ------------------------------------------------------------------------
+
+/** How many days before today, in India, the person's check-ins stay on the phone. */
+const CHECK_IN_DAYS_BACK = 1;
+
+/**
+ * The person's own check-ins of today and yesterday (India's days), so the phone says since when
+ * and where they are in. Their own by the employee record that names them, whatever their role
+ * reads besides: HR and an Executive may read a company's check-ins, and get only their own here.
+ * Never the photo, the coordinates or the distance. A check-in is never changed; it joins the set
+ * when the office records it, however late, and the first round after midnight that finds one gone
+ * is a full one, as for a visit that leaves the days.
+ */
+const attendanceEvents: SyncCollectionSpec = {
+  collection: 'attendance_events',
+  code: 'ae1',
+  record: SyncAttendanceEventRecord,
+  scope:
+    "The person's own check-ins of today and yesterday, by their own employee record, under attendance_events_read.",
+  source: () => sql`
+    select ev.id, ev.created_at as since, ev.created_at as changed_at,
+           ev.entity_id::int as entity_id, ev.type, ${isoText(sql`ev.occurred_at`)} as occurred_iso,
+           ev.attendance_site_id, ev.project_id, ev.customer_site_id
+      from public.employees e
+      join public.attendance_events ev on ev.employee_id = e.id and ev.entity_id = e.entity_id
+     where e.user_id = (select app.user_id())
+       and ev.occurred_at >= ((pg_catalog.now() at time zone 'Asia/Kolkata')::date
+                              - ${CHECK_IN_DAYS_BACK}::int)::timestamp at time zone 'Asia/Kolkata'`,
+  toRecords: (_tx, rows) =>
+    Promise.resolve(
+      rows.map((r) => ({
+        entityId: r.entity_id,
+        type: r.type,
+        occurredAt: r.occurred_iso,
+        attendanceSiteId: text(r.attendance_site_id),
+        projectId: text(r.project_id),
+        siteId: text(r.customer_site_id),
+      })),
+    ),
+  conflict: 'none',
+  commands: [],
+};
+
 // ---- expense_claims (F4) ----------------------------------------------------------------------
 
 /**
@@ -397,14 +461,15 @@ const attendanceSites: SyncCollectionSpec = {
  */
 const expenseClaims: SyncCollectionSpec = {
   collection: 'expense_claims',
-  code: 'ec1',
+  // `ec2`: the record says why a claim was turned down.
+  code: 'ec2',
   record: SyncExpenseClaimRecord,
   scope:
     "The person's own expense claims with their lines, every draft and the rest made within the cursor's days, under expense_claims_read.",
   source: () => sql`
     select c.id, c.created_at as since, c.updated_at as changed_at, c.entity_id::int as entity_id,
            c.state, c.total::text as total, ${isoText(sql`c.submitted_at`)} as submitted_at,
-           ${isoText(sql`c.created_at`)} as created_at
+           c.rejection_reason, ${isoText(sql`c.created_at`)} as created_at
       from public.expense_claims c
       join public.employees e on e.id = c.employee_id and e.entity_id = c.entity_id
      where e.user_id = (select app.user_id())
@@ -430,6 +495,7 @@ const expenseClaims: SyncCollectionSpec = {
       state: r.state,
       total: r.total,
       submittedAt: text(r.submitted_at),
+      rejectionReason: text(r.rejection_reason),
       createdAt: r.created_at,
       lines: (byClaim.get(String(r.id)) ?? []).map((line) => ({
         id: line.id,
@@ -641,12 +707,14 @@ const surveyMerge: FieldMerge = {
 
 /**
  * The surveys of the projects in the working set (`surveys_read`), with when each answer last
- * changed on the server. Answers merge field by field (rule `fields`); the submit is a transition
- * (rule `state`), so a save or a submit after the survey was submitted is `state_changed`.
+ * changed on the server and who changed it. Answers merge field by field (rule `fields`); the
+ * submit is a transition (rule `state`), so a save or a submit after the survey was submitted is
+ * `state_changed`.
  */
 const surveys: SyncCollectionSpec = {
   collection: 'surveys',
-  code: 'sv1',
+  // `sv2`: the record names who changed each answer.
+  code: 'sv2',
   record: SyncSurveyRecord,
   scope: "The site surveys of the working set's projects, under surveys_read.",
   source: () => sql`
@@ -655,32 +723,38 @@ const surveys: SyncCollectionSpec = {
            ${isoText(sql`s.submitted_at`)} as submitted_at, s.submitted_by
       from public.surveys s
       join (${memberProjects()}) p on p.id = s.project_id`,
-  toRecords: (_tx, rows) =>
-    Promise.resolve(
-      rows.map((r) => {
-        const stamps =
-          typeof r.field_changed_at === 'object' && r.field_changed_at !== null
-            ? (r.field_changed_at as Record<string, { at?: unknown } | null>)
-            : {};
-        const answeredAt = Object.fromEntries(
-          Object.entries(stamps).flatMap(([field, stamp]) => {
+  async toRecords(tx, rows) {
+    const stamped = rows.map((r) => Object.entries(fieldStamps(r.field_changed_at)));
+    const names = await namesOf(
+      tx,
+      stamped.flatMap((stamps) => stamps.map(([, stamp]) => stamp?.by ?? null)),
+    );
+    return rows.map((r, i) => {
+      const stamps = stamped[i] ?? [];
+      return {
+        entityId: r.entity_id,
+        projectId: r.project_id,
+        kind: r.kind,
+        state: r.state,
+        answers: r.answers_json,
+        answeredAt: Object.fromEntries(
+          stamps.flatMap(([field, stamp]) => {
             const at = instant(stamp?.at);
             return at === null ? [] : [[field, at]];
           }),
-        );
-        return {
-          entityId: r.entity_id,
-          projectId: r.project_id,
-          kind: r.kind,
-          state: r.state,
-          answers: r.answers_json,
-          answeredAt,
-          engineerId: r.engineer_id,
-          submittedAt: text(r.submitted_at),
-          submittedBy: text(r.submitted_by),
-        };
-      }),
-    ),
+        ),
+        answeredBy: Object.fromEntries(
+          stamps.flatMap(([field, stamp]) => {
+            const name = names.get(stamp?.by ?? '');
+            return name === undefined ? [] : [[field, name]];
+          }),
+        ),
+        engineerId: r.engineer_id,
+        submittedAt: text(r.submitted_at),
+        submittedBy: text(r.submitted_by),
+      };
+    });
+  },
   conflict: 'fields',
   commands: [
     { command: saveSurvey, merge: surveyMerge, refusals: SURVEY_REFUSALS },
@@ -763,6 +837,7 @@ export const SYNC_REGISTRY: readonly SyncCollectionSpec[] = Object.freeze([
   customerSites,
   // F4 attendance and expense capture.
   attendanceSites,
+  attendanceEvents,
   expenseClaims,
   // F3 field jobs in the app.
   scheduleSlots,

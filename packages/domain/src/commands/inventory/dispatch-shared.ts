@@ -146,6 +146,7 @@ export interface DispatchFacts {
   /** Above the e-way bill threshold (`app.dispatch_needs_eway()`), null until `ready`. */
   ewayRequired: boolean | null;
   arrivalPhotoFileId: string | null;
+  challanId: string | null;
   challanNo: string | null;
   /** The latest e-way bill. */
   ewayBillNo: string | null;
@@ -167,6 +168,7 @@ interface DispatchRow {
   consignmentValue: string | null;
   ewayRequired: boolean | null;
   arrivalPhotoFileId: string | null;
+  challanId: string | null;
   challanNo: string | null;
   ewayBillNo: string | null;
   ewayValidFrom: Date | string | null;
@@ -191,7 +193,7 @@ export async function readDispatch(
            d.consignment_value::text as "consignmentValue",
            app.dispatch_needs_eway(d.id) as "ewayRequired",
            d.arrival_photo_file_id as "arrivalPhotoFileId",
-           c.challan_no as "challanNo",
+           c.id as "challanId", c.challan_no as "challanNo",
            b.ewb_no as "ewayBillNo", b.valid_from as "ewayValidFrom",
            b.valid_until as "ewayValidUntil",
            b.vehicle_no as "ewayVehicleNo"
@@ -221,6 +223,7 @@ export async function readDispatch(
     consignmentValue: row.consignmentValue,
     ewayRequired: row.ewayRequired,
     arrivalPhotoFileId: row.arrivalPhotoFileId,
+    challanId: row.challanId,
     challanNo: row.challanNo,
     ewayBillNo: row.ewayBillNo,
     ewayValidFrom: row.ewayValidFrom === null ? null : new Date(row.ewayValidFrom),

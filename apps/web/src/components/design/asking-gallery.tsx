@@ -362,7 +362,7 @@ function AskingWhatIsOnlyNamed() {
     prices: { label: t('pricesFact') },
   });
   return (
-    <>
+    <div className={join('flex', roomForButtons)}>
       <Button
         variant="secondary"
         onClick={() => {
@@ -393,7 +393,7 @@ function AskingWhatIsOnlyNamed() {
         }}
         failed={t('didNotOpen')}
       />
-    </>
+    </div>
   );
 }
 
