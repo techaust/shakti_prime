@@ -33,6 +33,10 @@ const SAVED_SHOWN_MS = 4000;
 /** How long the saving rests before the run of saved prices is read out once. */
 const RUN_ENDS_MS = 1200;
 
+/** A box whose answer is awaited. */
+const isOnTheWay = (box: TypedBox | undefined) =>
+  box?.state === 'saving' || box?.state === 'checking';
+
 /** A box that holds what nobody knows to be saved: leaving would lose it. */
 const isUnsaved = (box: TypedBox) => box.state !== 'saved' && box.state !== 'emptied';
 
@@ -108,7 +112,7 @@ export function useTypedPrices({
     run.current.saved += 1;
     clearTimeout(run.current.ends);
     run.current.ends = setTimeout(() => {
-      setSaid(t('savedRun', { count: run.current.saved }));
+      if (here.current) setSaid(t('savedRun', { count: run.current.saved }));
       run.current.saved = 0;
     }, RUN_ENDS_MS);
   }, [t]);
@@ -145,7 +149,7 @@ export function useTypedPrices({
           change(row.id, box);
           if (state === 'saved') {
             setTimeout(() => {
-              if (latest.current[row.id] === box) change(row.id, undefined);
+              if (here.current && latest.current[row.id] === box) change(row.id, undefined);
             }, SAVED_SHOWN_MS);
           }
         }
@@ -299,6 +303,8 @@ export function useTypedPrices({
             return row === undefined ? [] : [{ id, name: row.name, typed: boxes[id]?.typed ?? '' }];
           }),
     unsaved: closed === undefined ? unsaved : [],
+    /** Nothing has failed or waits to be entered: what is unsaved is being saved. */
+    onlyOnTheWay: unsaved.every((id) => isOnTheWay(boxes[id])),
     type,
     save,
     putBack,

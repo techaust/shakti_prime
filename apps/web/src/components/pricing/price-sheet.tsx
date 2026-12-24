@@ -7,7 +7,15 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { createContext, use, useCallback, useEffect, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { readPriceSheet } from '../../actions/pricing';
 import { formatDateTime, formatRupees } from '../../screens/format';
 import { PRICES, recordHref, sheetHref } from '../../screens/prices';
@@ -48,16 +56,39 @@ export function TypedPricesHolder({
     router.refresh();
   }, [router]);
   const typed = useTypedPrices({ priceListId, counts, asked, onNoLongerDraft });
-  const guard = useLeaveGuard(typed.unsaved.length > 0);
+  // A list that is a draft no longer keeps the page, to say what was not saved.
+  const guard = useLeaveGuard(typed.unsaved.length > 0, {
+    goOnceSaved: typed.closed === undefined,
+  });
+  const patient = usePatience(guard.question !== null && typed.onlyOnTheWay);
   return (
     <Typed value={typed}>
       {children}
       <p role="status" className="sr-only">
         {typed.said}
       </p>
-      {guard.question}
+      {patient ? null : guard.question}
     </Typed>
   );
+}
+
+/** How long a page asked for waits on a save before the question about it is shown. */
+const SAVE_WAITS_MS = 1000;
+
+/** Whether what `waits` has only just begun to. */
+function usePatience(waits: boolean): boolean {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => {
+      setOver(true);
+    }, SAVE_WAITS_MS);
+    return () => {
+      clearTimeout(timer);
+      setOver(false);
+    };
+  }, [waits]);
+  return waits && !over;
 }
 
 /** The views of the list, with how many each holds as the prices are saved. */

@@ -74,6 +74,7 @@ beforeEach(async () => {
   actions.setPrice = save.action;
   actions.readPriceSheet = read.action;
   router.refresh.mockClear();
+  router.push.mockClear();
   // jsdom lays nothing out: a box counts as in sight when it is in the table.
   Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
     configurable: true,
@@ -374,6 +375,58 @@ describe('against what the database holds', () => {
     });
     await press('Escape');
     expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  describe('another page chosen while a price is being saved', () => {
+    const question = () => document.querySelector('[role="dialog"], [role="alertdialog"]');
+    const leave = async () => {
+      actions.setPrice = save.action;
+      await enter(1, '10');
+      const link = [...document.querySelectorAll('a')].find((a) =>
+        a.textContent.includes('Changed'),
+      );
+      if (link === undefined) throw new Error('no view "Changed"');
+      await click(link);
+      await settled();
+    };
+
+    it('opens once the price is saved, and nothing is asked', async () => {
+      await leave();
+      expect(question()).toBeNull();
+      expect(router.push).not.toHaveBeenCalled();
+      await save.answer(0, saved('10.00'));
+      await settled();
+      expect(router.push).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('view=changed'));
+      expect(question()).toBeNull();
+    });
+
+    it('is asked about when the price is refused', async () => {
+      await leave();
+      await save.answer(0, { ok: false, error: 'price_item_missing' });
+      await settled();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(question()?.textContent).toContain(en.unsaved.title);
+    });
+
+    it('is asked about when the save takes long, and opens by itself if it ends well', async () => {
+      await leave();
+      await vi.waitFor(() => {
+        expect(question()?.textContent).toContain(en.unsaved.title);
+      }, 3000);
+      await save.answer(0, saved('10.00'));
+      await settled();
+      expect(router.push).toHaveBeenCalledOnce();
+      expect(question()).toBeNull();
+    });
+
+    it('stays when the list was approved meanwhile, to say what was not saved', async () => {
+      await leave();
+      list = { state: 'live', effectiveFrom: '2026-12-24', approvedAt: '2026-12-24T05:30:00Z' };
+      await save.answer(0, { ok: false, error: 'price_list_not_draft' });
+      await settled();
+      expect(router.push).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('Asha Rao approved this list');
+    });
   });
 
   it('sends a price typed over one being saved after it, never beside it', async () => {

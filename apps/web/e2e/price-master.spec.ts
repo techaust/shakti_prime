@@ -83,14 +83,6 @@ test.describe('as an Executive', () => {
       'In use',
     );
     await expectNoAxeViolations(page);
-    // On a narrow phone a name takes two lines, and the version stays under it.
-    const { width, height } = page.viewportSize() ?? { width: 1280, height: 800 };
-    await page.setViewportSize({ width: 320, height: 700 });
-    await expect(rowOf(page.locator('main'), list).filter({ visible: true })).toBeVisible();
-    const overlaps = await nameOverlaps(page);
-    expect(overlaps.length).toBeGreaterThan(0);
-    expect(Math.max(...overlaps)).toBeLessThanOrEqual(2);
-    await page.setViewportSize({ width, height });
     await page.getByRole('link', { name: list }).filter({ visible: true }).click();
     // A list in use is read here: a slip on it would reach the next quote.
     await expect(heading(page, list)).toBeVisible();
@@ -251,6 +243,13 @@ test.describe('as an Executive with a new price list', () => {
     await expect(box(panel)).toHaveValue('12500');
     await context.setOffline(false);
     await again.click();
+    // Until it is saved, leaving the view would ask about it.
+    await expect(
+      page
+        .locator('li, tr')
+        .filter({ has: page.getByRole('textbox', { name: `New price of ${panel}` }) })
+        .filter({ visible: true }),
+    ).toContainText('Saved');
     await expect(again).toBeHidden();
 
     // Opened again, the two are changes and wait under Not priced no more.
@@ -304,5 +303,14 @@ test.describe('as an Executive with a new price list', () => {
     await expect(page.getByRole('region', { name: 'Price changes' })).toContainText(
       'First price of the journey cable',
     );
+
+    // On a narrow phone the name of a list takes two lines, and its version stays under it.
+    await page.goto('/price-master/lists');
+    await page.setViewportSize({ width: 320, height: 700 });
+    const named = `${SIZING_AGENT.tier}, ${SIZING_AGENT.company.name}`;
+    await expect(page.getByRole('link', { name: named }).filter({ visible: true })).toBeVisible();
+    const overlaps = await nameOverlaps(page);
+    expect(overlaps.length).toBeGreaterThan(0);
+    expect(Math.max(...overlaps)).toBeLessThanOrEqual(2);
   });
 });
