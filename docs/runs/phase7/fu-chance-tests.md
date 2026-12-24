@@ -71,6 +71,21 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 17 | A day in India worked out when the file is read or its fixture is made, and rows read back by "today" later: `phase3-isolation` (domain, 14 s; web, 2.5 s), `job-costs`, `inventory-home`, `inventory`, `shadow-report`, `price-lists` | The file stands across 18:30 UTC: about 25 seconds a day for all of them, 3 runs in 10,000, and every time for a run that does | Both come from one clock: `databaseNow()` (new in `@shakti/db/testing`), or the time on the row itself |
 | 18 | The same with a month: `home`, `home-reports`, the lists of `job-costs`, `inventory`, `inventory-home` | The file stands across the month's last midnight: seconds a month | The same |
 
+**The mends, proven both ways** (each forced case ran against the old and the new version of the test):
+| Row | The chance, forced | Old | New | A planted fault still fails the new one |
+|---|---|---|---|---|
+| 1, 2 | An id, or a time, made to hold the figure: 19 figures | 19 of 19 fail | 19 of 19 pass | Yes: the figure beside an id, before it and directly after it is found, 19 of 19 |
+| 3 | A customer with a name like the first six letters | Fails | Passes | Yes: a customer planted with the whole name is found |
+| 8 | The second writer first (two pauses changed) | 4 of 5 fail | Pass | The same checks stand |
+| 9, 10 | The first delivery, and the start of the commit, held up | Fail (9 hangs 20 s) | Pass | The same checks stand |
+| 11 | The two waits held up by three seconds | 2 of 2 fail | Pass | A wrong wait never ends and meets the test's own limit |
+| 12 | A pause past the hold's second | Fails | Passes | The hold is checked to stand before it ends |
+| 13 | A pause of 60 ms; a slow pattern | Wall clock 60 ms, over the limit | 0.3 ms | Yes: a slow pattern takes 1,257 ms |
+| 14 | A second round on a used database | 2 fail | 3,963 pass | Still exactly six agents |
+| 15 | `/` straight after `goto`, plain and with a browser 12 times slower | 6 of 6 fail | 9 of 9 pass, scripts 1.5 s late among them | Yes: a button React never takes over fails `goto` after 30 s, by name |
+
+Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values.
+
 **Point 4: the clocks.** Runs with node's clock moved; the database's cannot be moved here (its login is not a superuser), so each was compared with a control at an ordinary hour.
 | Run | Node's clock | Result |
 |---|---|---|
