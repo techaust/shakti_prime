@@ -14,6 +14,7 @@ import {
   type PeriodProgressDto,
   type TargetMetric,
   type TargetPeriod,
+  type WhyNoTarget,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -307,6 +308,38 @@ async function teamCallers(ctx: Ctx, entityId: number, teamId: string): Promise<
     .limit(MAX_CALLERS);
 }
 
+/**
+ * Of people who are not among a team's callers, those who are in it all the same, each with why
+ * they show no target. Whether somebody can sign in is all that is asked of their account: the
+ * reader may not read more of it.
+ */
+async function whyNoTargetOf(
+  ctx: Ctx,
+  entityId: number,
+  teamId: string,
+  ids: readonly string[],
+): Promise<Map<string, WhyNoTarget>> {
+  const why = new Map<string, WhyNoTarget>();
+  if (ids.length === 0) return why;
+  const uer = schema.userEntityRoles;
+  const rp = schema.rolePermissions;
+  const rows = await ctx.tx
+    .select({
+      id: uer.userId,
+      signsIn: sql<boolean>`app.user_is_active(${uer.userId})`,
+      callsWith: rp.permissionKey,
+    })
+    .from(uer)
+    .leftJoin(rp, and(eq(rp.roleId, uer.roleId), eq(rp.permissionKey, 'calls.log')))
+    .where(and(eq(uer.entityId, entityId), eq(uer.teamId, teamId), inArray(uer.userId, [...ids])));
+  for (const { id, signsIn, callsWith } of rows) {
+    if (!signsIn) why.set(id, 'cannot_sign_in');
+    else if (callsWith === null) why.set(id, 'logs_no_calls');
+    // A caller past the most a team lists has neither reason.
+  }
+  return why;
+}
+
 /** The names of people who are not among a team's callers now; an archived one keeps theirs. */
 async function namesOf(ctx: Ctx, ids: readonly string[]): Promise<Member[]> {
   if (ids.length === 0) return [];
@@ -323,8 +356,9 @@ async function namesOf(ctx: Ctx, ids: readonly string[]): Promise<Member[]> {
  * period, and a leaderboard ranked by `metric` (highest first, then by name). Work counts for the
  * team its person was in at the moment of the work, so somebody who has left, is suspended or logs
  * no calls now still counts with their days here. The leaderboard lists the team's callers of now,
- * each with their own target, and whoever else did work here, with none: their target belongs to
- * the team they are in now.
+ * each with their own target, and whoever else did work here, with none. The target of somebody who
+ * left belongs to the team they are in now; somebody still in the team who is no caller of it, and
+ * a caller with none set, are given with the reason why none is shown.
  */
 export async function teamProgress(
   ctx: Ctx,
@@ -359,7 +393,17 @@ export async function teamProgress(
       !here.has(id) && METRICS.some((metric) => actuals[metric] > 0) ? [id] : [],
     );
     const figuresOf = (id: string): Actuals => people.get(id)?.actuals ?? NONE;
-    const leaderboard = [...members, ...(await namesOf(ctx, others))]
+    const targetOf = (id: string, metric: TargetMetric): number | undefined =>
+      callerTargets.get(keyOf(id, metric, input.period));
+    const [names, reasons] = await Promise.all([
+      namesOf(ctx, others),
+      whyNoTargetOf(ctx, entityId, teamId, others),
+    ]);
+    const whyNoTarget = (id: string): WhyNoTarget | null => {
+      if (!here.has(id)) return reasons.get(id) ?? null;
+      return METRICS.some((metric) => targetOf(id, metric) !== undefined) ? null : 'not_set';
+    };
+    const leaderboard = [...members, ...names]
       .sort(
         (x, y) =>
           figuresOf(y.id)[input.metric] - figuresOf(x.id)[input.metric] ||
@@ -373,12 +417,9 @@ export async function teamProgress(
           inTeam: here.has(m.id),
           joinedAt: people.get(m.id)?.joinedAt ?? null,
           leftAt: people.get(m.id)?.leftAt ?? null,
+          whyNoTarget: whyNoTarget(m.id),
           metrics: METRICS.map((metric) =>
-            metricProgress(
-              metric,
-              figuresOf(m.id),
-              callerTargets.get(keyOf(m.id, metric, input.period)),
-            ),
+            metricProgress(metric, figuresOf(m.id), targetOf(m.id, metric)),
           ),
         }),
       );

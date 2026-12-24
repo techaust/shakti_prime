@@ -186,6 +186,7 @@ async function progress(lead: Principal, period: TargetPeriod, now: Date, entity
           joinedAt: r.joinedAt,
           leftAt: r.leftAt,
           inTeam: r.inTeam,
+          whyNoTarget: r.whyNoTarget,
         },
       ]),
     ),
@@ -240,6 +241,7 @@ describe('a team’s figures count the work done while a person was in it', () =
       joinedAt: null,
       leftAt: at(14, '00:00:00').toISOString(),
       inTeam: false,
+      whyNoTarget: null,
     });
     const b = await progress(t.leadB, 'month', at(16, '12:00:00'));
     expect(b.team).toEqual({ calls: 2, qualified: 0, orders: 0, kw: 0 });
@@ -317,6 +319,68 @@ describe('a team’s figures count the work done while a person was in it', () =
     for (const who of [suspended, gone, storekeeper, removed]) {
       expect({ name: who.name, ...a.rows[who.name] }).toMatchObject({ calls: 1, inTeam: false });
     }
+  });
+
+  it('says why somebody has no target there, and nothing of who has one or has left', async () => {
+    const t = await twoTeams();
+    const stays: TeamChange[] = [{ teamId: t.a, from: LONG_AGO }];
+    const aimed = await caller('Day Aimed', stays);
+    const unset = await caller('Day Unset', stays);
+    const suspended = await caller('Day Suspended', stays);
+    const gone = await caller('Day Gone', stays);
+    const storekeeper = await caller('Day Other Role', stays);
+    const both = await caller('Day Suspended Storekeeper', stays);
+    const left = await caller('Day Left', stays);
+    const leftSuspended = await caller('Day Left Suspended', stays);
+    const everyone = [aimed, unset, suspended, gone, storekeeper, both, left, leftSuspended];
+    for (const who of everyone) await did.call(who, at(14, '10:00:00'));
+    // A target each for the day, so nobody but one is without for want of a target.
+    for (const who of everyone.filter((w) => w !== unset)) {
+      await run(t.leadA, setTarget, {
+        entityId: E,
+        scope: 'caller',
+        subjectId: who.id,
+        metric: 'calls',
+        period: 'day',
+        startsOn: '2031-05-01',
+        value: 40,
+      });
+    }
+    await asMigrator(async (m) => {
+      await m`update users set status = 'suspended'
+               where id = any (${[suspended.id, both.id, leftSuspended.id]})`;
+      await m`update users set status = 'offboarded' where id = ${gone.id}`;
+      await m`update user_entity_roles
+                 set role_id = (select id from roles where key = 'field_engineer')
+               where user_id = any (${[storekeeper.id, both.id]})`;
+      await m`update user_entity_roles set team_id = ${t.b}
+               where user_id = any (${[left.id, leftSuspended.id]})`;
+    });
+    for (const who of [left, leftSuspended]) {
+      await writeTeamHistory(who.id, E, [...stays, { teamId: t.b, from: at(14, '12:00:00') }]);
+    }
+    const why = async (period: TargetPeriod) => {
+      const { rows } = await progress(t.leadA, period, at(14, '18:00:00'));
+      return Object.fromEntries(
+        everyone.map(({ name }) => [name, [rows[name]?.target, rows[name]?.whyNoTarget]]),
+      );
+    };
+    expect(await why('day')).toEqual({
+      'Day Aimed': [40, null],
+      'Day Unset': [null, 'not_set'],
+      'Day Suspended': [null, 'cannot_sign_in'],
+      'Day Gone': [null, 'cannot_sign_in'],
+      'Day Other Role': [null, 'logs_no_calls'],
+      'Day Suspended Storekeeper': [null, 'cannot_sign_in'],
+      'Day Left': [null, null],
+      'Day Left Suspended': [null, null],
+    });
+    // A target of the day is none for the month.
+    expect(await why('month')).toMatchObject({
+      'Day Aimed': [null, 'not_set'],
+      'Day Suspended': [null, 'cannot_sign_in'],
+      'Day Left': [null, null],
+    });
   });
 
   it('a person of two companies: a move in one changes nothing in the other', async () => {

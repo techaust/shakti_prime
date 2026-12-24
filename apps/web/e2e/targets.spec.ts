@@ -64,7 +64,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await expect(
         page.getByText('No target is set for the team. Set one on the Targets page.'),
       ).toBeVisible();
-      const board = tableOrCards(page, /^Callers of your team with their Calls/);
+      const board = tableOrCards(page, /^Work done in your team, ranked by Calls/);
       const row = rowOf(board, /Neha Saini/);
       await expect(row).toBeVisible();
       await expect(row).toContainText('of 40');
@@ -91,7 +91,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await page.getByRole('link', { name: 'This week' }).click();
       await expect(page).toHaveURL(/period=week/);
       await expect(
-        tableOrCards(page, /^Callers of your team with their Calls for This week/),
+        tableOrCards(page, /^Work done in your team, ranked by Calls for This week/),
       ).toBeVisible();
     });
   });
@@ -161,7 +161,7 @@ test.describe('the lead of a team people joined and left this month', () => {
     await expect(
       page.getByText("Each person's figures here are for the time they were in this team."),
     ).toBeVisible();
-    const board = tableOrCards(page, /^Callers of your team with their Calls for This month/);
+    const board = tableOrCards(page, /^Work done in your team, ranked by Calls for This month/);
     const date = String.raw`\d{2}-\d{2}-\d{4}`;
     for (const [name, words] of [
       [joined, `Joined on ${date}`],
@@ -182,6 +182,13 @@ test.describe('the lead of a team people joined and left this month', () => {
       await expect(rowOf(board, name).locator('td, dd').nth(1)).toHaveText(calls);
     }
     await expect(rowOf(board, here)).not.toContainText(new RegExp(date));
+    // No target is set in this team: said of who is in it now, and nothing of one of who left.
+    for (const name of [here, joined, back]) {
+      await expect(rowOf(board, name)).toContainText('No target set for this month');
+    }
+    for (const name of [left, passing]) {
+      await expect(rowOf(board, name)).not.toContainText('No target set');
+    }
     await expectNoAxeViolations(page);
     // The dates are this month's, and the queues wait on the hour of the day.
     await snap(page, 'home-team-changed', {

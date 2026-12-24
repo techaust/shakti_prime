@@ -109,7 +109,7 @@ Each requirement states what the product does, then its acceptance criteria (*AC
   - *AC:* an unknown number opens the new-lead form with the number filled in.
 - **TEL-06 Targets and leaderboards** per caller and team for calls, qualified leads, conversions and kW; live progress; a team's figures count the work people did while they were in the team, so it stays with that team when they move; the same targets feed incentives.
   - *AC:* a person with `sales.targets.write` sets a target per caller or team, per metric (calls, qualified, orders, kW) and per day, week or month; the values are the workshop value (CALL-6).
-  - *AC:* a caller's home shows progress against each target, counting every logged call, qualification and confirmed order as soon as the page refreshes; the team leaderboard ranks the team's callers and whoever else worked in the team in the period, and says when a person joined or left it.
+  - *AC:* a caller's home shows progress against each target, counting every logged call, qualification and confirmed order as soon as the page refreshes; the team leaderboard ranks the team's callers and whoever else worked in the team in the period, and says when a person joined or left it, and why somebody in it shows no target.
   - *AC:* the incentive engine (HR-03) reads the same targets.
 
 ### 4.3 Price Master, quotes and sales orders (SAL)

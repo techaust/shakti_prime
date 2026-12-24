@@ -1396,7 +1396,7 @@
       "teamTargets": "Targets of {team}",
       "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
       "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Callers of your team with their {metric} for {period}, each against their target",
+      "leaderboardCaption": "Work done in your team, ranked by {metric} for {period}, with the targets of those who call for it now",
       "rank": "Rank",
       "caller": "Caller",
       "stayNote": "Each person's figures here are for the time they were in this team.",
@@ -1406,6 +1406,13 @@
         "between": "In the team from {from} to {to}",
         "oneDay": "In the team on {date}",
         "cameBack": "Came back on {date}"
+      },
+      "noTarget": {
+        "day": "No target set for today",
+        "week": "No target set for this week",
+        "month": "No target set for this month",
+        "cannotSignIn": "Can't sign in now, so no target is shown",
+        "logsNoCalls": "Doesn't log calls now, so no target is shown"
       },
       "queuesHeading": "Queues of your team",
       "rankBy": "Rank by"

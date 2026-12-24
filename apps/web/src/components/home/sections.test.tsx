@@ -58,6 +58,7 @@ describe('the leaderboard says who came or left in the period', () => {
     inTeam: true,
     joinedAt: null,
     leftAt: null,
+    whyNoTarget: null,
     metrics: (['calls', 'qualified', 'orders', 'kw'] as const).map((metric) => ({
       metric,
       target: null,
@@ -66,12 +67,12 @@ describe('the leaderboard says who came or left in the period', () => {
     })),
     ...over,
   });
-  const home = (leaderboard: LeaderboardRowDto[]) => {
+  const home = (leaderboard: LeaderboardRowDto[], period: TeamProgressDto['period'] = 'month') => {
     const team: TeamProgressDto = {
       entityId: 1,
       teamId: 'team',
       teamName: 'North team',
-      period: 'month',
+      period,
       startsOn: '2031-05-01',
       endsOn: '2031-05-31',
       metric: 'calls',
@@ -82,7 +83,7 @@ describe('the leaderboard says who came or left in the period', () => {
       LeadSection({
         teams: [team],
         queues: [],
-        period: 'month',
+        period,
         metric: 'calls',
         companies: COMPANIES,
       }),
@@ -116,5 +117,34 @@ describe('the leaderboard says who came or left in the period', () => {
     expect(html).toContain('Storekeeper');
     expect(html).not.toMatch(/Joined on|Left on|In the team|Came back/);
     expect(html).not.toContain('for the time they were in this team.');
+  });
+
+  it('a word why somebody has no target there, beside the name, on the cards and in the table', async () => {
+    const html = await home([
+      row('Unset', { whyNoTarget: 'not_set' }),
+      row('Suspended', { inTeam: false, whyNoTarget: 'cannot_sign_in' }),
+      row('Storekeeper', { inTeam: false, whyNoTarget: 'logs_no_calls' }),
+    ]);
+    for (const words of [
+      'No target set for this month',
+      'Can&#x27;t sign in now, so no target is shown',
+      'Doesn&#x27;t log calls now, so no target is shown',
+    ]) {
+      expect({ words, times: times(html, words) }).toEqual({ words, times: 2 });
+    }
+    const unset = [row('Unset', { whyNoTarget: 'not_set' })];
+    expect(times(await home(unset, 'day'), 'No target set for today')).toBe(2);
+    expect(times(await home(unset, 'week'), 'No target set for this week')).toBe(2);
+  });
+
+  it('no such word of who left, nor of who has a target; and a caption true of everybody', async () => {
+    const aimed = row('Aimed');
+    aimed.metrics = aimed.metrics.map((m) => ({ ...m, target: 40, fraction: 0.025 }));
+    const html = await home([aimed, row('Left', { inTeam: false, leftAt: NOON('15') })]);
+    expect(html).toContain('of 40 (3%)');
+    expect(html).not.toMatch(/No target set|no target is shown/);
+    // Who left is no caller of the team, and only who is one now has a target beside the figures.
+    expect(times(html, 'Work done in your team, ranked by Calls for This month')).toBe(3);
+    expect(html).not.toContain('each against their target');
   });
 });

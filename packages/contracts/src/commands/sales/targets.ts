@@ -154,6 +154,14 @@ export const TeamProgressInput = z
 export type TeamProgressInput = z.input<typeof TeamProgressInput>;
 
 /**
+ * Why a person who is in the team now shows no target: they cannot sign in (suspended,
+ * gone from the business, or invited and yet to sign in), their role logs no calls, or none is set
+ * for the period.
+ */
+export const WhyNoTargetSchema = z.enum(['cannot_sign_in', 'logs_no_calls', 'not_set']);
+export type WhyNoTarget = z.infer<typeof WhyNoTargetSchema>;
+
+/**
  * A person of the team with the work they did in it in the period. When they came into it and when
  * they left it are given for a moment inside the period, and are null otherwise; somebody who left
  * and is back joined later than they left.
@@ -166,6 +174,8 @@ export const LeaderboardRowDto = z
     inTeam: z.boolean(),
     joinedAt: z.iso.datetime().nullable(),
     leftAt: z.iso.datetime().nullable(),
+    /** Null when a target is shown, and of somebody who is not in the team now. */
+    whyNoTarget: WhyNoTargetSchema.nullable(),
     metrics: z.array(MetricProgressDto),
   })
   .strict();

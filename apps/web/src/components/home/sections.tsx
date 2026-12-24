@@ -17,7 +17,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { TeamQueues } from '../calling/team-queues';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
-import { meterPercent, metricNumber, targetMet, teamStay } from '../../screens/home';
+import { meterPercent, metricNumber, noTargetWords, targetMet, teamStay } from '../../screens/home';
 import { ordersHref } from '../../screens/order-filter';
 import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
 import { ScrollTable } from './scroll-table';
@@ -179,10 +179,36 @@ async function StayLine({ row }: { row: TeamProgressDto['leaderboard'][number] }
   const stay = teamStay(row);
   if (stay === null) return null;
   return (
-    <span className="text-text-muted block text-sm font-normal md:whitespace-nowrap">
+    <span className="text-text-muted text-sm font-normal md:whitespace-nowrap">
       {stay.words === 'between'
         ? t('between', { from: stay.from, to: stay.to })
         : t(stay.words, { date: stay.date })}
+    </span>
+  );
+}
+
+/**
+ * A name on the leaderboard, with a word beside it why somebody who is in the team shows no target,
+ * and the days they came or left below.
+ */
+async function Person({
+  row,
+  period,
+}: {
+  row: TeamProgressDto['leaderboard'][number];
+  period: TargetPeriod;
+}) {
+  const t = await getTranslations('home.lead.noTarget');
+  const why = noTargetWords(row.whyNoTarget, period);
+  return (
+    <span className="flex flex-col items-start">
+      <span className="flex flex-wrap gap-x-2">
+        <span className="min-w-0 break-words">{row.callerName}</span>
+        {why === null ? null : (
+          <span className="text-text-muted text-sm font-normal">{t(why)}</span>
+        )}
+      </span>
+      <StayLine row={row} />
     </span>
   );
 }
@@ -235,12 +261,7 @@ async function Leaderboard({ team }: { team: TeamProgressDto }) {
         label={caption}
         items={team.leaderboard.map((row, index) => ({
           key: row.callerId,
-          title: (
-            <>
-              {row.callerName}
-              <StayLine row={row} />
-            </>
-          ),
+          title: <Person row={row} period={team.period} />,
           fields: [
             { id: 'rank', label: t('rank'), value: index + 1, numeric: true },
             ...row.metrics.map((c) => ({
@@ -279,7 +300,7 @@ async function LeaderboardTable({
             <th scope="col" className="px-3 py-2 text-left font-medium">
               {t('rank')}
             </th>
-            <th scope="col" className="px-3 py-2 text-left font-medium">
+            <th scope="col" className="w-1/3 px-3 py-2 text-left font-medium">
               {t('caller')}
             </th>
             {TARGET_METRICS.map((metric) => (
@@ -300,8 +321,7 @@ async function LeaderboardTable({
             <tr key={row.callerId} className="border-border border-t">
               <td className="px-3 py-2 tabular-nums">{index + 1}</td>
               <th scope="row" className="px-3 py-2 text-left font-medium">
-                {row.callerName}
-                <StayLine row={row} />
+                <Person row={row} period={team.period} />
               </th>
               {row.metrics.map((c) => (
                 <td key={c.metric} className={number}>
