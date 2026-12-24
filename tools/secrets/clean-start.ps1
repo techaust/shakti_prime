@@ -14,9 +14,9 @@ $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $node = (Get-Command node -ErrorAction SilentlyContinue).Source
 if (-not $node) { $node = 'C:\Program Files\nodejs\node.exe' }
 
-$what = (Read-Host 'Type look to look only, or empty to empty the database').Trim()
-if ($what -cne 'look' -and $what -cne 'empty') {
-  Write-Host 'RESULT: neither word was typed - nothing was changed.' -ForegroundColor Red
+$what = (Read-Host 'Type look to look only, empty to empty the database, or back to make room for its copy').Trim()
+if ($what -cne 'look' -and $what -cne 'empty' -and $what -cne 'back') {
+  Write-Host 'RESULT: none of the three words was typed - nothing was changed.' -ForegroundColor Red
   Read-Host 'Press Enter to close'
   exit 1
 }

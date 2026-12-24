@@ -116,7 +116,7 @@ export async function noWork(
   if (work.length > 0) refuse(code, few(work));
 }
 
-async function agree(terminal: Terminal, words: string, first = ''): Promise<void> {
+export async function agree(terminal: Terminal, words: string, first = ''): Promise<void> {
   const typed = await terminal.ask(`${first === '' ? '' : `${first}\n`}To go on, type: ${words}`);
   if (typed.trim() !== words) refuse('not-agreed');
 }

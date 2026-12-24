@@ -123,6 +123,10 @@ const REFUSALS = {
     is: 'This tool does not run from the commit that the site runs, unchanged',
     todo: 'Take that commit into this folder, with nothing changed in it, then start again',
   },
+  'not-emptied': {
+    is: 'No clean start emptied this database, so there is no way back to go',
+    todo: 'Do not go on: this would remove the tables of a database that is whole',
+  },
   // The site.
   'site-serves': {
     is: 'The site still serves',
@@ -206,7 +210,15 @@ export type RefusalCode = keyof typeof REFUSALS;
 
 /** What stands in the database when the run stops; it ends every refusal's message. */
 export type Standing =
-  'untouched' | 'earlier-run' | 'unknown' | 'emptied' | 'lost' | 'note-gone' | 'ending' | 'ended';
+  | 'untouched'
+  | 'earlier-run'
+  | 'unknown'
+  | 'emptied'
+  | 'lost'
+  | 'no-room'
+  | 'note-gone'
+  | 'ending'
+  | 'ended';
 const STANDING: Record<Standing, string> = {
   untouched: 'Nothing was changed.',
   'earlier-run':
@@ -216,6 +228,8 @@ const STANDING: Record<Standing, string> = {
   emptied:
     "The database is emptied, and the site must stay shut: the app's logins are barred until a run ends this. Start again to end it.",
   lost: 'The database was emptied. Whether another run has ended this since is not known: keep the site shut and start again, and the tool reads it from the database.',
+  'no-room':
+    "The empty tables may be partly removed, and the app's logins are barred. Keep the site shut and start again with the same word.",
   'note-gone':
     "The database is emptied and the app's logins are barred, but this run's note was taken off by hand, and without it no run can go on. Keep the site shut and ask the lead developer, who puts it back.",
   ending:
