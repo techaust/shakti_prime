@@ -850,10 +850,22 @@ describe('documents waiting for a person', () => {
     return { customer, intakeId };
   }
 
+  /** The company's queue read to its end: earlier runs' documents wait before this one's. */
+  const wholeQueue = async (who: Principal) => {
+    const items = [];
+    let after: string | null = null;
+    do {
+      const page = await asPrincipal(who, (ctx) => listDocumentQueue(ctx, { entityId: E, after }));
+      items.push(...page.items);
+      after = page.next;
+    } while (after !== null);
+    return items;
+  };
+
   it('are listed oldest first for whoever writes their project, with why each waits', async () => {
     const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
-    const queue = await asPrincipal(manager, (ctx) => listDocumentQueue(ctx, { entityId: E }));
-    expect(queue.items.find((i) => i.intakeId === intakeId)).toMatchObject({
+    const queue = await wholeQueue(manager);
+    expect(queue.find((i) => i.intakeId === intakeId)).toMatchObject({
       projectId: customer.projectId,
       stepKey: 'survey',
       requirementKeys: ['electricity_bill', 'identity_proof'],
@@ -862,11 +874,11 @@ describe('documents waiting for a person', () => {
       reviewReason: 'low_confidence',
       canOpen: true,
     });
-    const times = queue.items.map((i) => i.receivedAt);
+    const times = queue.map((i) => i.receivedAt);
     expect([...times].sort()).toEqual(times);
     // An engineer on none of the projects sees none of them.
-    const theirs = await asPrincipal(engineer, (ctx) => listDocumentQueue(ctx, { entityId: E }));
-    expect(theirs.items.find((i) => i.intakeId === intakeId)).toBeUndefined();
+    const theirs = await wholeQueue(engineer);
+    expect(theirs.find((i) => i.intakeId === intakeId)).toBeUndefined();
     // The project's papers count it, name what the step still lacks and say it was asked for today.
     await asMigrator(
       (m) => m`insert into project_milestones (id, entity_id, project_id, position, key, state)

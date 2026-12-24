@@ -115,6 +115,7 @@ export async function ensureSalarySheetJourneys(ids: { executive: string }): Pro
         await tx`delete from expense_reimbursements where id = ${fixed.run}`;
         await tx`delete from incentive_accruals where entity_id = ${company} and user_id = ${fixed.user}`;
         await tx`delete from regularisations where employee_id = ${employee}`;
+        await tx`delete from leave_balances where employee_id = ${employee}`;
         await tx`delete from leave_requests where employee_id = ${employee}`;
         await tx`delete from attendance_events where employee_id = ${employee}`;
         await tx`delete from files where key like ${`${selfiePrefix(project)}%`}`;
@@ -141,13 +142,19 @@ export async function ensureSalarySheetJourneys(ids: { executive: string }): Pro
         await tx`insert into holidays (id, entity_id, on_date, name, created_by)
                  values (${newId()}, ${company}, ${days.holiday}, 'Salary sheet journeys holiday',
                          ${by})`;
+        const [paid, unpaid] = [newId(), newId()];
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
                                              to_date, days, state, requested_by, decided_by,
                                              decided_at) values
-          (${newId()}, ${company}, ${employee}, ${fixed.paidType}, ${days.paidLeave},
+          (${paid}, ${company}, ${employee}, ${fixed.paidType}, ${days.paidLeave},
            ${days.paidLeave}, 1, 'approved', ${fixed.user}, ${by}, ${`${days.first}T12:00:00+05:30`}),
-          (${newId()}, ${company}, ${employee}, ${fixed.unpaidType}, ${days.unpaidLeave},
+          (${unpaid}, ${company}, ${employee}, ${fixed.unpaidType}, ${days.unpaidLeave},
            ${days.unpaidLeave}, 1, 'approved', ${fixed.user}, ${by}, ${`${days.first}T12:00:00+05:30`})`;
+        // Each approval took its day off the balance, so a cancellation gives it back.
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                                             leave_request_id, created_by) values
+          (${newId()}, ${company}, ${employee}, ${fixed.paidType}, 'use', -1, ${paid}, ${by}),
+          (${newId()}, ${company}, ${employee}, ${fixed.unpaidType}, 'use', -1, ${unpaid}, ${by})`;
         // A correction of an absent day, waiting for HR's decision in the third journey.
         await tx`insert into regularisations (id, entity_id, employee_id, on_date, check_in_at,
                                               check_out_at, reason, state, requested_by)

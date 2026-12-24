@@ -7,6 +7,7 @@ import type {
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
+  SeenAway,
   SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
@@ -290,6 +291,9 @@ export function visitStep(
   return reason === '' ? 'askReason' : 'saveWithReason';
 }
 
+/** A drop's place, already checked, with the conflicts the check found or the save was refused for. */
+export type DroppedAt = SlotMove & { conflicts: ScheduleConflictDto[] };
+
 /** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
 export type VisitTarget =
   | {
@@ -313,8 +317,7 @@ export type VisitTarget =
         endsAt: string;
       };
       label: string;
-      /** A drop's place, already checked, with the conflicts it found. */
-      dropped?: SlotMove & { conflicts: ScheduleConflictDto[] };
+      dropped?: DroppedAt;
     };
 
 /** The form's first plan for a target: empty for a new visit, the drop's place or the visit's own. */
@@ -330,6 +333,19 @@ export function targetClashes(target: VisitTarget): ScheduleConflictDto[] | unde
   return target.mode === 'move' ? target.dropped?.conflicts : undefined;
 }
 
+/**
+ * The time away among the clashes a form shows, sent with the reason: the save alone reads approved
+ * leave the schedule does not hold yet, and asks again for any the person was not shown.
+ */
+export function seenAwayIn(shown: readonly ScheduleConflictDto[] | undefined): SeenAway[] {
+  const seen = new Map<string, SeenAway>();
+  for (const { kind, personId, unavailabilityKind } of shown ?? []) {
+    if (kind !== 'unavailable') continue;
+    seen.set(`${personId}:${unavailabilityKind ?? ''}`, { personId, kind: unavailabilityKind });
+  }
+  return [...seen.values()];
+}
+
 /** The check of a plan: the visit being moved by its id, a new one with none. */
 export function checkInputOf(target: VisitTarget, visit: SlotMove) {
   return {
@@ -340,8 +356,17 @@ export function checkInputOf(target: VisitTarget, visit: SlotMove) {
   };
 }
 
-/** The command's input for a plan: a proposal for the step, or a move of the visit. */
-export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason: string | null) {
+/**
+ * The command's input for a plan: a proposal for the step, or a move of the visit, with the reason
+ * and the clashes it was given for, when any were shown.
+ */
+export function saveInputOf(
+  target: VisitTarget,
+  visit: SlotMove,
+  overrideReason: string | null,
+  shown?: readonly ScheduleConflictDto[],
+) {
+  const seenAway = seenAwayIn(shown);
   return target.mode === 'propose'
     ? {
         entityId: target.entityId,
@@ -350,6 +375,7 @@ export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason
         subsidyStage: target.subsidyStage,
         ...visit,
         overrideReason,
+        seenAway,
       }
-    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason };
+    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason, seenAway };
 }

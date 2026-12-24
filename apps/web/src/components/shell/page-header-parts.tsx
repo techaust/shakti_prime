@@ -23,7 +23,9 @@ function BackLink({ href, label, className = '' }: PageBack & { className?: stri
   return (
     <Link
       href={href}
-      className={`text-text-muted hover:text-text text-body-dense max-md:min-h-control-phone -ml-1 inline-flex items-center gap-1 self-start ${className}`}
+      // On a phone it is 44 px high to press and stands as near the title as on a wide screen: what
+      // is over its words reaches into the page's margin and the space above the title.
+      className={`text-text-muted hover:text-text text-body-dense max-md:min-h-control-phone relative -ml-1 inline-flex items-center gap-1 self-start max-md:-mt-4 max-md:-mb-3 ${className}`}
     >
       <BackIcon aria-hidden className="size-4 shrink-0" />
       {label}

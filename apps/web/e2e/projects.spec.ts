@@ -7,6 +7,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -120,6 +121,7 @@ test.describe('as the Project Manager, a drafted project', () => {
     await expect(installation).toBeHidden();
 
     // On hold with a reason, from More, then resumed.
+    await savedMessagesGone(page);
     await (await moreOf(page)).getByRole('menuitem', { name: 'Put on hold' }).click();
     const hold = page.getByRole('alertdialog', { name: `Put the project of ${NAME} on hold?` });
     await expect(hold).toBeVisible();

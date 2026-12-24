@@ -21,5 +21,5 @@ Installation work started from confirmed orders: what each project waits for, an
 - Nobody signs off a check they filled in, or approves papers they sent.
 - A project is late only when its step has a time limit. The limits are in [Project steps](/settings/project-steps).
 - Running projects keep the steps they started with.
-- When a project is completed or cancelled, its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told.
+- When a project is completed or cancelled, its visits still to come are cancelled, and the engineers and crews of the confirmed ones are told. Their customer is told on WhatsApp once for all of them, or the question asks you to call them.
 - Book engineers' visits on [Visit schedule](/projects/schedule).

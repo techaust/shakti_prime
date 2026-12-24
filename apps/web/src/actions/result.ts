@@ -1,4 +1,4 @@
-import { ChangedMeanwhile, DomainError } from '@shakti/contracts';
+import { ChangedMeanwhile, DomainError, ScheduleConflictDto } from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -10,7 +10,8 @@ import { reportUnexpected } from '../log';
  * how many people, leads or tasks stand in the way when the refusal counted them
  * (`details.inTheWay`), who changed a setting and what since the form was opened
  * (`details.changed`), and, for an unexpected failure, the reference the person reads to support
- * (docs/08-design-system.md §11).
+ * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
+ * found them.
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -21,6 +22,7 @@ export type ActionResult<T> =
       field?: string;
       count?: number;
       changed?: ChangedMeanwhile;
+      conflicts?: ScheduleConflictDto[];
     };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
@@ -65,6 +67,13 @@ function firstIssueReason(
   return key === message ? key : undefined;
 }
 
+/** The clashes a refused save names, when it is the schedule's (`overrideFor()`). */
+function refusedClashes(domain: DomainError): ScheduleConflictDto[] | undefined {
+  if (domain.code !== 'conflict') return undefined;
+  const clashes = ScheduleConflictDto.array().min(1).safeParse(domain.details?.conflicts);
+  return clashes.success ? clashes.data : undefined;
+}
+
 /** The failure half of an `ActionResult`; an unexpected failure is logged with a reference. */
 export function actionFailure(
   action: string,
@@ -76,6 +85,8 @@ export function actionFailure(
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
   }
+  const conflicts = refusedClashes(domain);
+  if (conflicts !== undefined) return { ok: false, error, conflicts };
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);

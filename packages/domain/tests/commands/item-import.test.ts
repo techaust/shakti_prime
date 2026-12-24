@@ -8,11 +8,11 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
-import type { Command } from '../../src/command/define-command';
+import { defineCommand, type Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import { createItem } from '../../src/commands/catalogue/items';
+import { archiveItem, createItem, restoreItem } from '../../src/commands/catalogue/items';
 import { createKit } from '../../src/commands/catalogue/kits';
 import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
@@ -21,6 +21,7 @@ import { previewImportJob } from '../../src/commands/imports/preview-job';
 import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { getItem } from '../../src/queries/catalogue/catalogue-queries';
 import { listImportRows } from '../../src/queries/imports/import-queries';
 
 // The items import kind (phase3 §6.1, C5) on real Postgres: who may import, each refusal with its
@@ -323,5 +324,194 @@ describe('items imports: rows checked, added and changed', () => {
     const back = await run(gm, rollbackImportJob, { entityId: 1, jobId: job.id });
     expect(back.state).toBe('rolled_back');
     expect(await itemBySku(inKit)).toMatchObject({ archived: false });
+  });
+
+  /** An items job of these lines, checked. */
+  async function checkedJob(lines: readonly string[]): Promise<ImportJobDto> {
+    const job = await startedJob(gm, [HEADER, ...lines].join('\n') + '\n');
+    await run(gm, mapImportJob, { entityId: 1, jobId: job.id, mapping: MAPPING });
+    return run(gm, previewImportJob, { entityId: 1, jobId: job.id });
+  }
+
+  const undo = (job: ImportJobDto) => run(gm, rollbackImportJob, { entityId: 1, jobId: job.id });
+  const archived = async (skus: readonly string[]) =>
+    Promise.all(skus.map(async (sku) => (await itemBySku(sku))?.archived));
+
+  it('brings back what its undo took out of sale when the file is sent again', async () => {
+    const [one, two] = [code('AGAIN'), code('AGAIN')];
+    const lines = (months: number) => [
+      `${one},Cable sent again,Cable,8544,Metre,,,,${String(months)},,,`,
+      `${two},Second cable again,Cable,8544,Metre,,,,6,,,`,
+    ];
+    await committed(gm, await checkedJob(lines(12))).then(undo);
+    const ids = [(await itemBySku(one))?.id, (await itemBySku(two))?.id];
+    // Only an import's row brings one back, never a call of its own.
+    await expect(run(gm, restoreItem, { itemId: String(ids[0]) })).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await archived([one, two])).toEqual([true, true]);
+
+    // The corrected file: both rows are ready, and add the same two items again.
+    const again = await checkedJob(lines(18));
+    expect((await rowsOf(gm, again.id)).map((r) => [r.state, r.errors])).toEqual([
+      ['valid', []],
+      ['valid', []],
+    ]);
+    const done = await committed(gm, again);
+    expect(done).toMatchObject({ state: 'committed', committedRows: 2, invalidRows: 0 });
+    expect(await archived([one, two])).toEqual([false, false]);
+    expect(await itemBySku(one)).toMatchObject({ id: ids[0], warranty_months: 18 });
+    expect((await rowsOf(gm, again.id)).map((r) => [r.createdType, r.createdId])).toEqual([
+      ['item', ids[0]],
+      ['item', ids[1]],
+    ]);
+    // Coming back is on the Activity log of each item, by the person who imported.
+    const audits = await asMigrator(
+      (m) => m<{ aggregate_id: string; before: unknown; after: unknown }[]>`
+        select aggregate_id, before_json as before, after_json as after from audit_logs
+         where actor_principal_id = ${gm.id} and command = 'catalogue.item.restore'
+           and outcome = 'ok' and aggregate_id = any(${ids.map(String)})`,
+    );
+    expect(audits.map((a) => a.aggregate_id).sort()).toEqual(ids.map(String).sort());
+    expect(audits[0]).toMatchObject({ before: { isActive: false }, after: { isActive: true } });
+
+    // It is this job's now, so its own undo takes the items out of sale again, and so on.
+    await undo(done);
+    expect(await archived([one, two])).toEqual([true, true]);
+    expect((await checkedJob(lines(24))).validRows).toBe(2);
+  });
+
+  it('never brings back an item a person took out of sale', async () => {
+    const [before, after, free] = [code('BEFORE'), code('AFTER'), code('FREE')];
+    const lines = [before, after, free].map((sku) => `${sku},Taken out,Cable,8544,Metre,,,,,,,`);
+    const takeOut = async (sku: string) => {
+      const item = await itemBySku(sku);
+      if (item === undefined) throw new Error('the item was not added');
+      await run(gm, archiveItem, { itemId: item.id });
+    };
+    // One a person takes out before the undo, which leaves it as it is.
+    const first = await committed(gm, await checkedJob(lines));
+    await takeOut(before);
+    await undo(first);
+    const second = await checkedJob(lines);
+    const refused = ['invalid', [{ field: 'sku', code: 'item_archived' }]];
+    expect((await rowsOf(gm, second.id)).map((r) => [r.state, r.errors])).toEqual([
+      refused,
+      ['valid', []],
+      ['valid', []],
+    ]);
+    // One a person takes out after a second file brought it back: the first undo no longer counts,
+    // with that second file standing and with it undone as well.
+    const added = await committed(gm, second);
+    expect(added).toMatchObject({ committedRows: 2 });
+    await takeOut(after);
+    const states = async (job: ImportJobDto) => (await rowsOf(gm, job.id)).map((r) => r.state);
+    expect(await states(await checkedJob(lines))).toEqual(['invalid', 'invalid', 'valid']);
+    await undo(added);
+    const last = await checkedJob(lines);
+    expect(await states(last)).toEqual(['invalid', 'invalid', 'valid']);
+    await committed(gm, last);
+    expect(await archived([before, after, free])).toEqual([true, true, false]);
+  });
+
+  it('leaves out an item a person takes out of sale after the undo did', async () => {
+    const [kept, free] = [code('STAYOUT'), code('COMEBACK')];
+    const lines = [kept, free].map((sku) => `${sku},Undone,Cable,8544,Metre,,,,,,,`);
+    await committed(gm, await checkedJob(lines)).then(undo);
+    const itemId = (await itemBySku(kept))?.id;
+    const sheet = () => asPrincipal(gm, (ctx) => getItem(ctx, { itemId: String(itemId) }));
+    expect(await sheet()).toMatchObject({ isActive: false, takenOutByUndo: true });
+    expect(await run(gm, archiveItem, { itemId })).toMatchObject({ isActive: false });
+    expect(await sheet()).toMatchObject({ isActive: false, takenOutByUndo: false });
+    // It is the person's word now: no file brings it back, and there is nothing more to take out.
+    const again = await checkedJob(lines);
+    expect((await rowsOf(gm, again.id)).map((r) => [r.state, r.errors])).toEqual([
+      ['invalid', [{ field: 'sku', code: 'item_archived' }]],
+      ['valid', []],
+    ]);
+    await expect(run(gm, archiveItem, { itemId })).rejects.toMatchObject({
+      details: { reason: 'catalogue_item_missing' },
+    });
+  });
+
+  it('sets a row aside when its item was brought back and taken out by a person since the check', async () => {
+    const sku = code('SINCE');
+    const line = `${sku},Cable since,Cable,8544,Metre,,,,,,,`;
+    await committed(gm, await checkedJob([line])).then(undo);
+    const waiting = await checkedJob([
+      line,
+      `${code('OTHER')},Other cable,Cable,8544,Metre,,,,,,,`,
+    ]);
+    expect(waiting.validRows).toBe(2);
+    await committed(gm, await checkedJob([line]));
+    const item = await itemBySku(sku);
+    await run(gm, archiveItem, { itemId: item?.id });
+    const done = await committed(gm, waiting);
+    expect(done).toMatchObject({ state: 'committed', committedRows: 1, invalidRows: 1 });
+    expect((await rowsOf(gm, done.id))[0]?.errors).toEqual([
+      { field: 'sku', code: 'item_archived' },
+    ]);
+    expect(await archived([sku])).toEqual([true]);
+  });
+});
+
+describe('catalogue.item.restore', () => {
+  /** What an import batch does for one of its rows. */
+  const asImportRow = defineCommand({
+    name: 'test.import_row.restore',
+    permission: 'catalogue.write',
+    minScope: 'entity',
+    input: z.object({ itemId: z.string() }).strict(),
+    output: z.object({ isActive: z.boolean() }).strict(),
+    auditFields: [],
+    async handler(ctx, input) {
+      const item = await ctx.run(restoreItem, input, { inImportBatch: true });
+      return { isActive: item.isActive };
+    },
+  });
+
+  /** An item a person took out of sale. */
+  async function takenOut(): Promise<string> {
+    const made = await run(gm, createItem, {
+      sku: code('OUT'),
+      name: 'Cable taken out',
+      category: 'cable',
+      hsn: '8544',
+      unit: 'metre',
+      specs: {},
+    });
+    await run(gm, archiveItem, { itemId: made.id });
+    return made.id;
+  }
+
+  it('is denied without catalogue.write, and for a request of one company', async () => {
+    const itemId = await takenOut();
+    const caller = await createTestPrincipal('tele_caller_cc', [1]);
+    await expect(run(caller, restoreItem, { itemId })).rejects.toMatchObject({ code: 'forbidden' });
+    const one = await createTestPrincipal('general_manager', [1]);
+    await expect(run(one, restoreItem, { itemId })).rejects.toMatchObject({
+      code: 'forbidden',
+      details: { reason: 'catalogue_needs_all_companies' },
+    });
+  });
+
+  it('is refused to an item no undo took out of sale, in an import or outside one', async () => {
+    const itemId = await takenOut();
+    for (const attempt of [
+      () => run(gm, restoreItem, { itemId }),
+      () => run(gm, asImportRow, { itemId }),
+    ]) {
+      await expect(attempt()).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'catalogue_item_missing' },
+      });
+    }
+    const [row] = await asMigrator(
+      (m) =>
+        m<
+          { out: boolean }[]
+        >`select archived_at is not null as out from items where id = ${itemId}`,
+    );
+    expect(row?.out).toBe(true);
   });
 });

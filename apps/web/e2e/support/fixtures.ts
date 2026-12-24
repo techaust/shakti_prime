@@ -4,7 +4,7 @@ import { storageStatePath, type ProjectName, type SignedInRole } from './users';
 
 export { expect };
 export { expectNoAxeViolations } from './axe';
-export { snap } from './snap';
+export { savedMessagesGone, snap } from './snap';
 
 /**
  * Playwright's `test`, whose every browser context serves the Turnstile stand-in (turnstile.ts).
