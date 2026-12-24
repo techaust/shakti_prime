@@ -68,6 +68,8 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     await (await hydrated(ask)).click();
     const question = page.getByRole('alertdialog', { name: `Ask ${customer} for papers?` });
     await expect(question).toContainText('You can ask again tomorrow.');
+    // Our own photos of the site are not asked of the customer, and the question says so.
+    await expect(question).toContainText('do not come from the customer: Site photos.');
     await expectNoAxeViolations(page);
     await question.getByRole('button', { name: 'Ask on WhatsApp' }).click();
     await expect(page.getByText('The message is on its way.')).toBeVisible();
