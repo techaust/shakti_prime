@@ -594,4 +594,80 @@ Word for word:
 > "Two reviews: seat 7's seven in the run file, seat 15's ten on origin/review/fu-leave-cancel-2 (take that branch in). All of them, each with a test seen to fail on the old code. The lead's answers. First review: 1, the event is raised whenever a visit comes to stand on a day it did not stand on before, for whoever is on it. 2 (and the second's 2), the days that stay are counted afresh by today's calendar and shift, everything else of the leave goes back; the dialog, the balance, the board, attendance and the sheet say the same number, and the design's point says so. 3, whoever books visits is told leave from today on alone, never leave gone by. 4, judged over every company the person has a role in, as main did. 5, as proposed. 6, the reason is kept out of the audit row, which says that one was given; it stands on the request; the helper says who reads it. 7 (and the second's 4), the person's own list shows until when it was and the reason, and the person gets the notice an approval gives, if approvals give one. Second review: 1, the dialog names the days cancelled, today among them, and says that a day gone by with no check-in becomes Absent, on the salary sheet too; it opens on the days still to come for leave under way. 3, joining a crew while on approved leave names the clash and asks for a reason, as main did, whoever the person is: judged at the save, without waiting for the event. 5 to 10 as proposed. Take in origin/main (#475); migrations after 0454. What cannot be run in ten minutes the lead runs on GitHub: say so. If you need a fresh database and cannot make one, say it once in the report."
 
 ### Check of the fixes (seat 6, lane 839), 24-12-2026
-Under way at `354b3aa3e`; the findings follow.
+Checked at `3502a6da1`, with `main` at #475 inside it, on this slot's own Postgres and the production build.
+
+**Verdict: not yet.** Nothing critical or high was found, and all seventeen findings of the two reviews are mended as they were written. Two of the five things the lead's note asks for do not hold in full: a visit moved onto leave does not say that it is leave (N1), and a scheduler can still find the days gone of leave under way in the database (N2). Mend both first; they are small. N3, N4 and N5 need the lead's answer before the merge, and need code only if the answer is to change what `main` does. The prep below comes after.
+
+| The lead's condition | Holds |
+|---|---|
+| The days that stay are one number | The dialog, the command, the request and the balance: yes, in every case tried. Attendance and the salary sheet: the same dates, but every calendar day of them (N4) |
+| Whoever books visits reads leave from today on | The board, Time away and every command: yes. The database: not for leave under way (N2). Team attendance shows a Project Manager all of it (N3) |
+| HR's reason: the person and HR alone; not in the trail nor in an event | Trail, events, notices, log, refusals: yes. Its readers are wider than HR (N5) |
+| A visit moved ahead for the same person names the leave | It is refused and asks for a reason, but does not name the leave (N1) |
+| The person is told | Yes, in their own list. No notice goes out, as approvals give none |
+
+#### New findings
+
+| # | Severity | Where | What is wrong, and how a person meets it | Evidence | Fix |
+|---|---|---|---|---|---|
+| N1 | Medium, slice, confirmed | `visit-form.tsx:309`, `:328`; `en.json:711`; the same for a visit's details (`slot-dialog.tsx`) and a crew (`crews-panel.tsx:125`, `en.json:730`) | (a) A Project Manager moves a visit to a day its person is on leave that the schedule does not hold yet. The form says only "This visit clashes with another booking or someone's time away". It names neither the person nor the leave. (b) When the check before the save has already named another clash, the reason typed for that one saves over the leave too, and nobody is told of the leave at the save | Browser, visit of a person in Accounts moved to 09-02-2027. (a) The sentence above, and no list. After the move the visit's details did say "is away at this time (Leave)". (b) With a second visit at that hour the form named that visit alone; the save went through with "Visit moved." and no word of leave | Give the refused save's clashes back to the form, and show them in the list it already has. Send with the reason which clashes were shown, and refuse again when the save finds one more |
+| N2 | Medium, slice, confirmed in the database; no screen or command shows it | `0457:496`, `:504`, `:424`; `sync_leave_unavailability()` at `:231` | Leave that began before today and is not over. (a) A row written before the leave began keeps its first day, and a scheduler's direct read answers it. (b) `app.schedule_busy()`, asked about a window wholly in the past, answers a line when the leave covered it, so asking day by day finds the first day. (c) `app.leave_meeting_visit()` answers the same way when the schedule holds no row | As the Project Manager, leave begun four days ago: the direct read gives that first day, on both pools. `schedule_busy` for three to two days ago answers a line, and none for a window before the leave. Leave that is over is told by none of the three. The list, the board and the commands (which refuse a start in the past) are right | (b), (c): for leave, compare the window with `greatest(starts_at, app.start_of_today())`. (a): schedulers read leave through a definer that begins it today, or the daily run moves the first day on (then a day may show until it has run). A test with a row begun before today: the present one covers only rows written today |
+| N3 | Medium, `main`'s rule, confirmed; for the lead | `seeds/role-permissions.ts:245` (`hr.attendance.read` for the company), `app.attendance_leave_days()` (0346) | The Project Manager, the role that books visits, opens Team attendance on a day gone by and reads who was on leave, for everybody in the company | Browser, 22-12-2026: "On leave" beside a tele-caller and an engineer, computer and phone. The definer answered that role leave of 04-12 to 06-12 on both pools, where `leave_requests` answers nothing | Decide: keep it, and have SECURITY (`docs/07-security.md:357`) say that Team attendance shows it; or narrow the grant in a slice of its own |
+| N4 | Medium, `main`'s rule (phase 5 §7.4), confirmed; for the lead | The salary sheet and `classifyAttendanceDay()` | A day off or holiday inside leave counts as a day of leave on the sheet and not in the balance. For unpaid leave the CA reads more unpaid days than HR agreed | The table below: 5 days of unpaid leave are 8 on the sheet | Decide: keep it, and have the design and the sheet say that they count calendar days; or count working days, in a slice of its own with the CA |
+| N5 | Low, for the lead | `leave_requests` and `leave_balances`, as on `main` | The reason is also read by the person's manager, the General Manager and the Executive. The question tells HR so, truthfully | Read as each role on the database. Not by the Project Manager, Accounts, store, tele-caller or engineer, nor by anybody in another company | Accept (lead's answer 6 asked that the helper say who reads it), or narrow the reads |
+| N6 | Low, slice, confirmed | `commands/hr/leave.ts:433` and the answer it returns | The reason stays in `idempotency_keys` for seven days, readable by its sender alone (the builder's point 7) | One row after a cancellation in the browser. The slice's test runs without that store, so it does not see it | Leave `withdrawReason` out of the command's answer |
+| N7 | Low, slice, confirmed | `queries/projects/schedule-board.ts:421`; `0457:489`; `0457:424` | Three of the bounds at today are held by no test: the first day in Time away, the first day in busy times, and the bound on the leave met at the save | Each taken out alone: `schedule.test.ts` still passes, 52 of 52 | One test with a row that began before today covers them, with N2's |
+
+#### The seventeen findings
+"Fails without it": the fix was taken out here, the test failed, and the fix was put back. "Not planted": the test was run or read, and the builder's word taken for the rest.
+
+| Finding | Mended | The test, and whether it fails without the fix |
+|---|---|---|
+| First 1, visits that move, projects that end | yes | `schedule.test.ts`: "a visit moved to another day…" fails without it; "the end of a project…", both cases, fail without it |
+| First 2, second 2, the days that stay | yes (N4) | `leave-days-agree.test.ts` and `leave-withdrawal.test.ts`: 8 cases fail without it. The days shown and sent back: 1 fails |
+| First 3, leave gone by | in part (N2, N7) | "whoever books visits is told leave from today on…" fails without the policy's bound, without the bound on leave that is over in busy times, and without the daily run's |
+| First 4, visits judged over every company | yes | `leave-events.test.ts` fails when the worker does only the event's company. The rule of who goes on the board: 7 cases fail |
+| First 5, the sheet's sentence | yes, seen in the browser | `cancel-leave-effect.test.tsx`; not planted |
+| First 6, the reason in the trail | yes | 2 cases of `leave-days-agree.test.ts` fail without it |
+| First 7, second 4, the person's list | yes, seen on computer and phone | `leave-screen.test.tsx`; not planted |
+| Second 1, the days cancelled, Absent | yes, seen: leave under way opens on the days after today | `cancel-leave-effect.test.tsx`; not planted |
+| Second 3, the save finds leave | in part (N1) | The crew: 2 cases fail without it. The visit: 1 fails. What the form then says has no test |
+| Second 5 and 6, no signal | yes | `hr.spec.ts`, passed here; not planted |
+| Second 7, the focus | yes | `hr.spec.ts`, passed here; not planted |
+| Second 8, 9 and 10 | yes | Unit tests, read; not planted. The dates stay whole at 1280 px |
+
+#### One number, by data
+Leave made, approved and cut with the commands; the question's figure and the command's were the same in every row.
+
+| Case | Stays: dialog, request, balance | Attendance and the sheet |
+|---|---|---|
+| No shift at approval, five-day week since; Monday to Sunday kept | 5 | 7 |
+| A holiday added inside the part kept | 4 | 5 |
+| A holiday taken away after approval | 4 | 4 |
+| Two holidays taken away, only the last day cut | 4 (never more than was approved; five working days are left) | 5 |
+| Unpaid, over a weekend and a holiday | 5 | 8 |
+| Over the year's end, December's sheet made | 6 | 8 |
+| A half day in the balance, the whole leave cancelled, the sheet made | 0, balance 1.5 again; the month is named | The made sheet keeps 5; the next reads 0 |
+| Every day kept is a holiday | refused, nothing left to keep | not changed |
+
+The day begins at 18:30 UTC, to the millisecond (`app.start_of_today()`). A person of two companies was checked through the slice's tests, not in the table.
+
+#### Sound
+- The reason is in no audit row (kept input included), outbox event, notice or refusal, nor in the server's log. The trail says only that one was given.
+- The new definers have an empty `search_path` and no execute for everyone; those that write are not open to the reading pool.
+- `/api/v1`, the field app's sync and the Ask tools read neither time away nor leave (read, not called).
+- The question on computer and phone: nothing cut off or out of line.
+
+#### Ran, read, not checked
+- **Ran:** the db security suite, whole, because it had not been run with 0457: 120 files, 3,911 passed. `leave-days-agree` and `leave-withdrawal`, 49 of 49; `schedule.test.ts`, 52 of 52; the production build. Journeys `hr` and `schedule`, desktop light and phone: 36 passed, 1 failed; `salary-sheet` passed in an earlier run. No picture compared.
+- **The one failure** is "books a visit from the queue…" on the phone, the one the builder names. Rows the suites left widen the queue's table: the page is 525 px wide with them and 425 px without, on a 412 px screen. It has to pass on a fresh database before the merge; that is not shown.
+- **Only read:** the web unit tests, the documents, a person's own export.
+- **Not checked:** the whole domain and web suites (the builder's last runs stand), dark theme, `EXPLAIN`, `js-budget`, the workers over HTTP, real phones.
+- On this slot's database I removed the Field Engineer roles the suites had left, as the builder did, and moved seeded visits by hand. It is used up; a fresh one is needed next.
+
+#### The merge, for the prep
+1. `main` is still #475 and is in the branch. Everything this slice redefines is `main`'s latest text with this slice's changes alone, compared by data: `leave_requests_guard`, `unavailability_guard`, `schedule_busy`, `privacy_export_records`, the policies `leave_balances_insert` and `unavailability_read`, and the checks on `leave_balances`.
+2. After `fix/fu-calls-lists` (0455 to 0458), move the three migrations to 0459 to 0461, with journal times after 0458. That branch redefines none of the above. The conflicts are the journal, the snapshots and `docs/data`: make them again, and correct the numbers in DATABASE.
+3. **`fix/fu-erase-own` redefines `app.privacy_export_records()` in its 0456 without this slice's three keys** (`approvedToDate`, `cancelledAt`, `cancelReason`), and git shows no clash. Whichever comes second joins the two.
+4. `feat/vs-people` holds this slice's three migrations byte for byte; `feat/vs-visits` holds the first two as its 0457 and 0458, and not the third. One copy must stay, with `fu_leave_cancel_fixes` after the other two.
+5. Then, on a fresh database: the three security suites, every journey, and the pictures the builder lists.
