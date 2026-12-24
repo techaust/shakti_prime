@@ -6,13 +6,17 @@ import {
   ConfirmIncentiveMonthInput,
   ListIncentiveMonthInput,
   ListIncentiveMonthsInput,
+  ListIncentivePayeesInput,
   ListIncentiveRulesInput,
   PublishIncentiveRuleInput,
+  ReadIncentiveMonthSummaryInput,
   ReadIncentiveStatementInput,
   type IncentiveAccrualMovedDto,
   type IncentiveMonthConfirmedDto,
   type IncentiveMonthPageDto,
+  type IncentiveMonthSummaryDto,
   type IncentiveMonthsDto,
+  type IncentivePayeePageDto,
   type IncentiveRuleDto,
   type IncentiveRuleListDto,
   type IncentiveStatementDto,
@@ -26,8 +30,10 @@ import {
   executeQuery,
   listIncentiveMonth as listMonthQuery,
   listIncentiveMonths as listMonthsQuery,
+  listIncentivePayees as listPayeesQuery,
   listIncentiveRules as listRulesQuery,
   publishIncentiveRule as publishCommand,
+  readIncentiveMonthSummary as monthSummaryQuery,
   readIncentiveStatement as readStatementQuery,
   readOwnIncentiveLines as ownLinesQuery,
   type AnyCommand,
@@ -89,6 +95,30 @@ export async function listIncentiveMonth(
     const { principal, input, scope } = await companyRead(ListIncentiveMonthInput, rawInput);
     return executeQuery(principal, scope, (context) => listMonthQuery(context, input), {
       name: 'listIncentiveMonth',
+    });
+  });
+}
+
+/** A month of the company in figures: what it came to, whether it is confirmed, whom it pays. */
+export async function readIncentiveMonthSummary(
+  rawInput: unknown,
+): Promise<ActionResult<IncentiveMonthSummaryDto>> {
+  return toResult('readIncentiveMonthSummary', async () => {
+    const { principal, input, scope } = await companyRead(ReadIncentiveMonthSummaryInput, rawInput);
+    return executeQuery(principal, scope, (context) => monthSummaryQuery(context, input), {
+      name: 'readIncentiveMonthSummary',
+    });
+  });
+}
+
+/** The people or the partners of a month, by name, a page at a time. */
+export async function listIncentivePayees(
+  rawInput: unknown,
+): Promise<ActionResult<IncentivePayeePageDto>> {
+  return toResult('listIncentivePayees', async () => {
+    const { principal, input, scope } = await companyRead(ListIncentivePayeesInput, rawInput);
+    return executeQuery(principal, scope, (context) => listPayeesQuery(context, input), {
+      name: 'listIncentivePayees',
     });
   });
 }

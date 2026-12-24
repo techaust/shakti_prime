@@ -14,9 +14,11 @@ import {
   ListHolidaysInput,
   ListLeaveTypesInput,
   ListShiftsInput,
+  ListStaffInput,
   ReadDaysOffInput,
   ReadLeaveAwayInput,
   ReadLeaveRequestInput,
+  ReadPersonFiguresInput,
   RequestLeaveInput,
   SetHolidayInput,
   SetLeaveTypeInput,
@@ -40,8 +42,10 @@ import {
   type LeaveTypeListDto,
   type LeaveWithdrawalDto,
   type LeaveWithdrawnDto,
+  type PersonFiguresDto,
   type ShiftDto,
   type ShiftListDto,
+  type StaffPageDto,
 } from '@shakti/contracts';
 import {
   adjustLeave as adjustLeaveCommand,
@@ -59,10 +63,12 @@ import {
   listHolidays as listHolidaysQuery,
   listLeaveTypes as listLeaveTypesQuery,
   listShifts as listShiftsQuery,
+  listStaff as listStaffQuery,
   readDaysOff as readDaysOffQuery,
   readLeaveAway as readLeaveAwayQuery,
   readLeavePreview as readLeavePreviewQuery,
   readLeaveRequest as readLeaveRequestQuery,
+  readPersonFigures as figuresQuery,
   rejectLeave as rejectLeaveCommand,
   requestLeave as requestLeaveCommand,
   setHoliday as setHolidayCommand,
@@ -73,7 +79,7 @@ import {
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, testNow, type Schema } from './support';
 
 // Thin wrappers (docs/06-api.md §4) for HR1's screens (docs/03-roadmap-appendix/phase5.md §5):
 // parse → request context → command or query → DTO. Every one runs in the caller's own request,
@@ -360,6 +366,34 @@ export async function readLeaveRequest(rawInput: unknown): Promise<ActionResult<
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => readLeaveRequestQuery(ctx, input), {
       name: 'readLeaveRequest',
+    });
+  });
+}
+
+/** HR › Staff: who lacks something, who works here and who left, by name, a page at a time. */
+export async function listStaff(rawInput: unknown): Promise<ActionResult<StaffPageDto>> {
+  return toResult('listStaff', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListStaffInput, rawInput);
+    const { requestId } = await requestMeta();
+    const now = (await testNow()) ?? new Date();
+    return executeQuery(principal, { requestId }, (ctx) => listStaffQuery(ctx, input, now), {
+      name: 'listStaff',
+    });
+  });
+}
+
+/** What a person's page says beside their record: only what its reader may have is in it. */
+export async function readPersonFigures(
+  rawInput: unknown,
+): Promise<ActionResult<PersonFiguresDto>> {
+  return toResult('readPersonFigures', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadPersonFiguresInput, rawInput);
+    const { requestId } = await requestMeta();
+    const now = (await testNow()) ?? new Date();
+    return executeQuery(principal, { requestId }, (ctx) => figuresQuery(ctx, input, now), {
+      name: 'readPersonFigures',
     });
   });
 }
