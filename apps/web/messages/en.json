@@ -15730,7 +15730,7 @@
     },
     "standing": {
       "heading": "Still in the name of {name}",
-      "unread": "An Executive sees the rest, such as open leads and teams.",
+      "unread": "An Executive also sees what is not shown here, such as open leads and teams.",
       "line": {
         "openLeads": "{count, plural, one {# open lead} other {# open leads}}",
         "visits": "{count, plural, one {# visit to come} other {# visits to come}}",
@@ -15762,7 +15762,7 @@
       "nobodyTold": "No other Executive works here, so no one would be told to close it. Make another person an Executive before they go.",
       "standing": "Still in their name:",
       "standingLine": "{what}: {where}",
-      "standingUnread": "An Executive sees the rest, such as open leads and teams.",
+      "standingUnread": "An Executive also sees what is not shown here, such as open leads and teams.",
       "leftOn": "Last day on the staff",
       "dateHelper": "As DD-MM-YYYY.",
       "leftOnMissing": "Type their last day.",

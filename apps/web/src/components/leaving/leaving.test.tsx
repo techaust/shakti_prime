@@ -192,7 +192,7 @@ describe("HR's question before Mark as left", () => {
       standing: { ...nothing, leaveToDecide: [{ entityId: 1, count: 2 }], openLeads: null },
     });
     expect(html).toContain('2 leave decisions to make: First');
-    expect(html).toContain('An Executive sees the rest');
+    expect(html).toContain('An Executive also sees what is not shown here');
   });
 
   it('asks for the last day', () => {
