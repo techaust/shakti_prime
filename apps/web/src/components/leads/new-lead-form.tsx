@@ -240,6 +240,9 @@ export function NewLeadForm({
     <SignalPlace>
       <form
         ref={formRef}
+        // Pressed before the page's scripts are here, the browser sends the form itself: never with
+        // the customer's name and number in the address.
+        method="post"
         onSubmit={submit}
         {...guard.boxes}
         className="flex max-w-xl flex-col gap-5"

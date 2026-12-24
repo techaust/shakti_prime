@@ -11,6 +11,7 @@ import {
   test,
 } from './support/fixtures';
 import { openLead } from './support/lead-work';
+import { saveButton } from './support/new-lead';
 import { WHATSAPP } from './support/users';
 
 // The forms of the leads area ask before what was typed is lost (docs/runs/phase7/vs-leads.md, the
@@ -134,6 +135,25 @@ for (const form of [
     });
   });
 }
+
+test.describe('New lead, saved before its scripts are here', () => {
+  test.use(signedInAs('teleCaller'));
+
+  test('never puts the customer’s name or number in the address', async ({ page }) => {
+    const letThrough = await holdScripts(page);
+    await page.goto('/leads/new', { waitUntil: 'commit' });
+    await page.getByLabel('Customer name').fill('Kamla Devi Meena');
+    await page.getByLabel('Mobile number').fill('98765 43210');
+    const sent = page.waitForRequest((request) => request.isNavigationRequest());
+    await saveButton(page).click();
+    const request = await sent;
+    expect(request.method()).toBe('POST');
+    expect(request.url()).toMatch(/\/leads\/new$/);
+    letThrough();
+    await expect(page.getByRole('heading', { name: 'New lead', level: 1 })).toBeVisible();
+    await expect(page).toHaveURL(/\/leads\/new$/);
+  });
+});
 
 test.describe('the size of a lead, half filled', () => {
   test.use(signedInAs('teleCaller'));
