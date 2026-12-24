@@ -252,7 +252,7 @@ Known, and `fix/fu-two-tabs`'s: a second window chooses Shakti Motor Pumps, the 
 | Tabs that slide | They fade at the side where there is more. P14 |
 
 #### Searches
-212 words, each typed in the box by the role named. Not found always said what to try; nobody was shown a screen or a record that is not theirs.
+About 200 searches, each typed in the box by the role named. Not found always said what to try; nobody was shown a screen or a record that is not theirs.
 
 | Role | Found | Too low, or beside it | Not found |
 |---|---|---|---|
@@ -267,10 +267,10 @@ Known, and `fix/fu-two-tabs`'s: a second window chooses Shakti Motor Pumps, the 
 | General Manager | staff, report, target, approval | "late": eight customers of like names; "teams": Team attendance | users, leaderboard, gst; a colleague's name (as for HR) |
 
 #### Sound
-- **Notices:** a due call opens the calling list, an enquiry the Agent Inbox, the briefing Home, feedback its screen, every other its own record or its customer, whose page names the possible duplicate. Back led to the page before, each time. A record gone or no longer theirs: "We couldn't find this customer", with its list. Read in one window, the other follows within 15 s, and a press on the stale row does no harm. 130 unread show 99+ and come 20 at a time. None at all: HR and an empty centre are told why.
+- **Notices:** a due call opens the calling list, an enquiry the Agent Inbox, the briefing Home, feedback its screen, every other its own record or its customer, whose page names the possible duplicate. Back led to the page before, each time. A record gone or no longer theirs: "We couldn't find this customer", with its list. Read in one window, the other's count follows within 16 s, and a press on the stale row does no harm. 130 unread show 99+ and come 20 at a time. None at all: HR and an empty centre are told why.
 - **The settings are true:** with *A lead was given to you* off under the bell, a team lead gave Neha a lead through the app, and her bell stayed quiet. "2130" and "7" become times; "9 pm", one time alone and two equal times are each told at the box. Leaving unsaved asks, by the bar and by the search. A double press on Save saved once.
-- **Not found and failed,** both provoked: 15 addresses by five roles, each with a way on that opened. Eight pages whose read failed, and one that threw, say so with a reference, and Try again brought each back. No code and no inner name.
-- **Keyboard,** 1280 and 1440 px: the focus is always in sight, search and Help hold it, and all three panels give it back. **Axe:** none on seven screens, 320 and 1440 px, light and dark. No page or panel is wider than 320 px, doubled text too; what is pressed is 44 px at 320 px.
+- **Not found and failed,** both provoked: 15 addresses by four roles, each with a way on that opened. Nine pages whose read failed, and one that threw, say so with a reference, and Try again brought each back. No code and no inner name.
+- **Keyboard,** 1280 and 1440 px: the focus is always in sight, search and Help hold it, and all three panels give it back. **Axe:** none on seven screens, 320 and 1440 px, light and dark. No page or panel is wider than 320 px, doubled text too; what is pressed is 44 px at 320 px, but with doubled text the inbox and the bell narrow to 38 px for seven roles (88 px high, so over the 24 px that WCAG 2.2 AA asks).
 - **Slow line** (1.2 s each way): the search button shows that it waits, the box opens in 3.2 s, "Looking for matches" stands, found in 2.4 s. Signal back: Try again opens the search, and a save goes through with what was typed.
 - **Tests:** no limit of `js-budget.json` moved. The new skips are for another screen size. The one journey removed, Taking new leads on the profile, has its place in `shell.spec.ts`. The shared parts changed outside the slice's files are the ones its report names.
 
@@ -293,7 +293,7 @@ What keeps each from 10: **search** P1 to P4, P8, P10; **notices** P6, P8; **set
 #### Not checked
 - **No journey was run,** and no suite, lint, typecheck or budget; the whole security suite was not run by me. I read `search.spec.ts` as far as its failed search, and the filter row's part of `shell.spec.ts`; of `notifications`, `help`, `profile` and the rest of `shell` only the titles and what the diff takes away.
 - A late step's question; alerts on a device (no key for them here, so only its sentence was seen); quiet hours against an alert; the printed guide; the last-resort page (read); changing a password.
-- A real phone, its keyboard, sunlight and a real screen reader. The notices pressed were mostly rows I wrote into the test database, not made by their events.
+- A real phone, its keyboard, sunlight and a real screen reader. To provoke the failures I took the read right from some tables of the lane's test database, or renamed them, for a moment, and put each back. The notices pressed were mostly rows I wrote into the test database, not made by their events.
 
 ### Data and weight, seat 11, lane 1001 (in progress, 24-12-2026)
 Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers were read signed in as the eleven seeded people, with records of my own in companies 1, 2 and 3 whose names, numbers and totals nothing else holds.
