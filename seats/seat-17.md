@@ -1,6 +1,6 @@
 seat: 17
 max_agents: 2
-updated: 24-12-2026 15:25 UTC
+updated: 24-12-2026 16:42 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 923
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-buying.md
 wait_for: none
 done_when: report: vs-buying fixes
 note: Your own area, with two reviews in hand and the lead's rulings at the end of the reports. S1 and D1 first.
+
+lane: 1002
+role: fix
+branch: feat/vs-sales
+run_file: docs/runs/phase7/vs-sales.md
+wait_for: none
+done_when: report: vs-sales fixes
+note: Start now with the data's findings 2 to 7 (seat 20's); the screens' review is being written by seat 1 and joins the same round. The lead's word stands at the end of the reports.
