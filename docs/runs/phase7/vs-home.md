@@ -437,6 +437,10 @@ This is the page everybody sees every morning, so **all nineteen are mended, L11
 
 GitHub's run showed nothing else but pictures. Then `report: vs-home fixes` with your scores; the same reviewer looks again. **The bar for this page is 9 or more on every one of the five homes.**
 
+### 24-12-2026, the lead: one more for this round, from the homes of the work
+
+`homeVisits()` counts visits confirmed and done, while the schedule it opens also shows the times kept and not confirmed, so the General Manager's and the Executive's line says fewer than the page. It counts what the schedule shows (`homeSchedule()` on `feat/vs-home-work` is the read). And Home's two lines of purchase orders open Buying's list (`/procurement/orders?view=attention&only=late`, `&only=approve`) once `feat/vs-buying` is on `main`.
+
 ## Review
 
 ### 24-12-2026, seat 17
