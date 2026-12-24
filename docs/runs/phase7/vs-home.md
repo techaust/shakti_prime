@@ -7,7 +7,7 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), for this part and for [vs-home-work](vs-home-work.md): many new reads, every one inside one company at a time as the person acts there, and no new write. It becomes A if any read is made to cross companies in one statement (lead to confirm) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 19 (lane 541), Opus 5.6 at high, 23-12-2026 |
 | Line | `fix/fu-phone-signout` at `b71ceea69` taken in by merge commit `4ce119690` on 23-12-2026 (`main` at `809114a64`, with calling, stock, the Inbox and the phone; migrations to 0446) |
-| State | Built; the fix round of 24-12-2026 has all nineteen findings of the review and the lead's point about visits, with `feat/vs-kit-rows` taken in |
+| State | Built; the fix round of 24-12-2026 has all nineteen findings of the review and the lead's point about visits, with `main` up to #490 taken in |
 | Next step | the same reviewer looks again; then the integration, with the Linux pictures the fix round names. The choices marked (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows home |
 
 ## Brief
@@ -496,7 +496,7 @@ All nineteen findings of the review and the lead's point about the visits are in
 
 **Not in this round**
 - **The two purchase-order lines to Buying's list:** `feat/vs-buying` is not on `main`. Two addresses in `home-waiting.ts` change once it is.
-- **`main`** has moved to `63a819c69` (#488), whose work came with the kit's branch; it is not taken in again.
+- **`main`** after #490: #491 came while the checks ran. It merges without a conflict and is left to the pull request.
 
 **Plans at volume** (`home-explain.ts --plans`, on the slot's Postgres before the merge, one company, as `app_user`, 200,000 leads; every volume row taken away after)
 
@@ -522,10 +522,25 @@ The new read is Home's dearest for a team lead. It runs in its own part of the p
 | Journeys `home`, `inventory-home`, `targets`, `teams`, pictures not compared, after the merge | 60 of 60 in each of desktop-light, phone and desktop-dark |
 | Journeys `margins`, `converting`, `job-costs`, `chief-briefing`, `orchestrator`, `reports`, before the merge | passed in each of the three projects |
 | `check-doc-links.py` | the one known finding, `fu-label-files.md` |
-| `pnpm test:security`, whole, on an empty database, on `e88e387e9` | db 3,964 and domain 3,751 passed; web 996 passed, 3 skipped, 1 failed, the same as in GitHub's run 51622027675. **The one:** the clean-up of "the late calls of a team lead are those of the queue each line opens" left its caller in the record of who was in which team, which came with `main`. It clears that record by `clearTeamChanges()` now; what it checks is unchanged, and the file passes again, 24 of 24. The whole suite has not run since |
+| `pnpm test:security`, whole, on an empty database, on `e88e387e9` | db 3,964 and domain 3,751 passed; web 996 passed, 3 skipped, 1 failed, the same as in GitHub's run 51622027675. **The one:** the clean-up of "the late calls of a team lead are those of the queue each line opens" left its caller in the record of who was in which team, which came with `main`. It clears that record by `clearTeamChanges()` now; what it checks is unchanged, and the file passes again, 24 of 24. It has not run whole since |
 | Journeys `home`, `inventory-home`, `targets` on `d43f67a62`, on the database the security suite had used | 54 of 56 in each project. The two that failed, the General Manager's and the group Executive's, count late projects: the suites had left the company 61, and a list shows 50 a page. On an empty database they passed on GitHub |
 
 **GitHub's run 51622027675** (`a5ebc5d62`), read journey by journey: every first try that failed did so on a picture, but one (`dispatch-gates.spec.ts` on the phone, which passed on its second try). Of its other three findings the class table's was settled in the page and not in the kit: the phone's order is written `[order:2]`, a form the table knows, so `cn-classes.ts` is untouched and its test passes.
+
+**On the merged tree** (25-12-2026, 01:40 IST). `main` is taken in at `10c43f0cd` (#490, with #489) by one merge commit, `2720907dc`: no conflict, no migration of this branch, and no difference from `main` in the kit, the tokens, the shell or the budgets. Every message key was compared with both sides, and none was lost.
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck`, whole; `pnpm lint`, whole; `format:check`; `copy-lint` | passed |
+| `pnpm db:generate`; `pnpm db:docs` | no change; no difference |
+| `pnpm test`, every package | passed: web 3,676 (1 skipped), domain 4,491, contracts 382, ui 272 (the class table with it), db 249 and the rest |
+| `pnpm build`; `js-budget` | passed; `/home` 183.6 of 185 kB, no limit changed |
+| On Postgres, domain: `home-day`, `reader-parity`, `several-company-reads` | 113 passed |
+| On Postgres, domain: `home`, `home-reports` | 21 passed |
+| On Postgres, web: `home-day` | 24 passed |
+| Journeys `home`, `inventory-home`, `targets`, pictures not compared, phone and desktop-light, on the used database | 54 of 56 in each. The two are the same as above, for the same cause: 61 late projects left by the suites, 50 on a page |
+
+**Left to GitHub**, on empty databases: the whole security suite, every journey, and the pictures.
 
 **Pictures for the prep, on Linux:** `home-caller` (now with a month's target), `home-list`, `home-converter`, `home-lead`, `home-quiet`, `home-team-changed` (`targets.spec.ts`, whose page is new), and all the pictures of Home the report of `done` names, since the parts and links moved.
 
