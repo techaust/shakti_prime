@@ -1,20 +1,12 @@
 seat: 18
 max_agents: 2
-updated: 24-12-2026 01:18 UTC
+updated: 24-12-2026 05:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 834
-role: prep
-branch: feat/vs-shell
-run_file: docs/runs/phase7/vs-shell.md
-wait_for: none
-done_when: report: vs-shell on the line
-note: Superb work, both rounds. First in line: put the menu on the line that goes to main before it. git merge origin/fix/fu-customers-across: it holds main (#475), the error sentences (#480: they leave every page, useSayError() and useErrorWords() are the only readers), the public pages, the settings' safety as it ended (keep src/instrumentation-client.ts and components/screens/history-first.ts from there; no script in app/providers.tsx, no window.leaveGuard), the teams and the customers across companies. Twelve files clash (the lead looked): e2e/design.spec.ts, en.json (keep both sides whole), design/page.tsx, parts-gallery.tsx, profile-menu.tsx, use-company-switch.ts, i18n/add-messages.tsx, client-messages.tsx, client-namespaces.test.ts, nav.ts, DESIGN, reader-parity.test.ts. What no conflict shows: Teams (/admin/teams) gets its line in the settings and in menu.test.ts for each role; the catalogue opens by anyOf in nav.ts, so staffMenu() reads anyOf; every new entry of nav.ts has an icon of yours; every new reader of errors.* moves; the pages new since (Teams, public) keep the header's rules; the js-budget line of /settings and of /admin/teams both stay, no other limit moves; the size of /leads. No migration of yours. Then typecheck, lint, all unit tests, build, js-budget, and in one project the journeys shell, leave-guard, teams, catalogue, orders-without-prices, admin and public. The pictures, about 450, are the lead's, from GitHub's run on your report; design-form is new, so make that one with e2e:snap in the three projects.
-
-lane: 832
+lane: 856
 role: build
-branch: feat/vs-settings-systems
-run_file: docs/runs/phase7/vs-settings-systems.md
+branch: feat/vs-sales
+run_file: docs/runs/phase7/vs-sales.md
 wait_for: none
-done_when: report: vs-settings-systems early check
-note: Superb work on the frame, both rounds. The lead joins it with the line and makes the pictures. Next: The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen, those come after. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/main (#475); number a migration after its last.
+done_when: report: vs-sales done
+note: Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. You know the frame best. The note it had: Your guard is on the line with everything before it: excellent work. Next, an area's screens: quotes, orders, dealers and prices. Its early check (seat 9) is approved, the lead's answers stand in the run file; the dealer's credit before an order (mark 15) is asked of the owner and goes last. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475: an order opens without prices for whoever sends the goods; keep that to the letter). Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10.

@@ -1,28 +1,20 @@
 seat: 6
 max_agents: 2
-updated: 24-12-2026 02:24 UTC
+updated: 24-12-2026 05:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 799
-role: fix
-branch: fix/fu-calls-lists
-run_file: docs/runs/phase7/fu-calls-lists.md
+lane: 847
+role: build
+branch: feat/vs-home
+run_file: docs/runs/phase7/vs-home.md
 wait_for: none
-done_when: report: fu-calls-lists fixes
-note: Before your build of the error sentences where both need the machine. Seat 8's review stands in the run file: 1 to 7, each with its test seen to fail; 8 is vs-leads'. The lead's answers: 1, what a person archived is never deleted nor brought back by an undo or a file, and the test's vendor has no item. 2, the look for a twin is made again as each batch of rows goes in, under one lock for the company and the kind, so the second of two files sees what the first has added; the rows it holds back are shown as those found at the start are; the lock is held for a batch and not for the whole file, and the reviewer's 25 rounds are the test. 3 and 4, the words say what happens. 5, as proposed: a person's archive of a record taken back takes the undo's mark off, so it stays out. 6, the archived namesake is shown on the row, a warning. 7, the digits of every script are 0 to 9. Then origin/main (#474) is taken in, its migrations to 0451, and origin/fix/fu-orders-without-prices, on its way to main as pull request 475, to 0454: yours follow that. What the seat cannot run in ten minutes the lead runs on GitHub: say so in the report.
+done_when: report: vs-home done
+note: Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. Home first of all: it is what the owner looks at first. The note it had: Home, the first area on the new frame, and the one the owner looks at first. Your reads are approved. Take in origin/feat/vs-shell (its report is in: menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main. Seat 18 mends its reviews' findings meanwhile (the form's header, the filters): take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. Now the screens, each role's Home as the approved drawing has it, on the computer and the phone, light and dark, with much, little and nothing on it, and with a part that does not answer. Every figure opens the list it counts, and the list shows the same number. Then the journeys, the pictures looked at one by one beside the drawing, your scores against the 10/10 checklist with what keeps each from 10. Push every ten minutes.
 
-lane: 839
-role: review
-branch: fix/fu-leave-cancel
-run_file: docs/runs/phase7/fu-leave-cancel.md
+lane: 848
+role: build
+branch: fix/fu-visit-cancelled
+run_file: docs/runs/phase7/fu-visit-cancelled.md
 wait_for: none
-done_when: review: fu-leave-cancel check
-note: After the guard on package updates. The check of the fixes of both reviews, by data: the days that stay after a changed shift or holiday are the same number in the dialog, the balance, the board, attendance and the salary sheet; whoever books visits reads leave from today on and nothing before, by no way; HR's reason is read by the person and HR alone, not in the audit trail nor in an event; a visit moved ahead for the same person names the leave; the person is told. Verdict: may it merge.
-
-lane: 845
-role: review
-branch: fix/fu-lockfile-judged
-run_file: docs/runs/phase7/fu-lockfile-judged.md
-wait_for: report: fu-lockfile-judged last hole
-done_when: review: fu-lockfile-judged last check
-note: The best find of the push: thank you. Opens when seat 15 has reported 'last hole'. Your trial once more on the finished files, with the install scripts on, and the 54 real changes: does nothing new run unseen, and does an ordinary bump still pass. Verdict: may it go to the owner's label.
+done_when: report: fu-visit-cancelled done
+note: Moved here on 24-12-2026, 11:30 IST: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. The note it had: Moved here on 24-12-2026: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. The note it had: continue. The lead read your early check: excellent, the table of races above all. Now the screens of point 6: Cancel visit on the schedule, the four questions that end a project, the order's one sentence; the template in WhatsApp templates and in the client's pack; the journeys as a Project Manager and as somebody who only books visits. Take in fix/fu-visits-end when it reports its preparation, and main (pull request 472 is on it: stock, calling, the Inbox, the shared parts; migrations to 0446). main does not hold fu-phone-signout yet: it waits for the owner's label, and a merge of main takes its code out of your branch; that is right, let it go. The lockfile guard's fixes (731) still come first when that review is in.
