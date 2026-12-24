@@ -1,7 +1,7 @@
 'use client';
 
 import type { CallLeadDto, CallQueueItemDto, CallQueuePageDto } from '@shakti/contracts';
-import { Button, cn, EmptyState, StatusBadge, type StatusTone } from '@shakti/ui';
+import { Button, cn, EmptyState, Skeleton, StatusBadge, type StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -34,8 +34,13 @@ import {
 } from './calling-parts';
 import { useCallLogging } from './use-call-logging';
 import { useOpenLead } from './use-open-lead';
-import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
+import { useCopilot } from '../../screens/copilot/use-copilot';
 
+// The Co-pilot's panel loads after the page: what it shows takes a moment to read in any case.
+const CopilotPanel = dynamic(
+  () => import('../../screens/copilot/copilot-panel').then((m) => m.CopilotPanel),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
+);
 // The detail dialog loads when an outcome first needs it. Without a `loading` of its own the whole
 // page would give way to its loading screen meanwhile, the open lead and its call with it.
 const OutcomeDialog = dynamic(() => import('./outcome-dialog').then((m) => m.OutcomeDialog), {

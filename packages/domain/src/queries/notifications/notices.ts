@@ -64,11 +64,12 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
     select p.id, p.entity_id, p.type, p.subject_type, p.subject_id, p.payload_json, p.created_at,
            p.created_at::text as created_text, p.read_at,
            -- The customer the notice names, else the project's or the dispatched order's. One read
-           -- each: one read over a coalesce of the three goes through every customer there is.
+           -- each: one read over a coalesce of the three goes through every customer there is. The
+           -- name of a customer whose data was erased is empty, which is no name.
            coalesce(
-             (select a.name from accounts a where a.id = (p.payload_json ->> 'accountId')::uuid),
-             (select a.name from accounts a where a.id = pj.account_id),
-             (select a.name from accounts a where a.id = dp.account_id)) as customer_name,
+             (select nullif(a.name, '') from accounts a where a.id = (p.payload_json ->> 'accountId')::uuid),
+             (select nullif(a.name, '') from accounts a where a.id = pj.account_id),
+             (select nullif(a.name, '') from accounts a where a.id = dp.account_id)) as customer_name,
            (select qt.quote_no from quotes qt
              where qt.id = (p.payload_json ->> 'quoteId')::uuid
                and qt.entity_id = p.entity_id) as quote_no,
@@ -81,8 +82,12 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
              where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name,
            pj.project_no, dp.dispatch_no, dp.sales_order_id as dispatch_order_id,
            pu.po_no, pu.vendor_name,
-           -- AG2: whether a late step's alert still stands.
-           (select sa.dismissed_at is null from project_sla_alerts sa
+           -- AG2: whether a late step still waits for an answer: none was given, and the step is
+           -- still to be done on a project in progress.
+           (select sa.dismissed_at is null and ms.state = 'open' and lp.state = 'active'
+              from project_sla_alerts sa
+              join project_milestones ms on ms.id = sa.milestone_id
+              join projects lp on lp.id = sa.project_id
              where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
                and sa.entity_id = p.entity_id) as alert_open
       from (select n.* from notifications n
@@ -182,7 +187,7 @@ async function customerNames(ctx: Ctx, ids: readonly string[]): Promise<Map<stri
     .select({ id: a.id, name: a.name })
     .from(a)
     .where(inArray(a.id, [...new Set(ids)]));
-  return new Map(rows.map((r) => [r.id, r.name]));
+  return new Map(rows.flatMap((r) => (r.name === '' ? [] : [[r.id, r.name] as const])));
 }
 
 /** What the names on a notice are read under. */
@@ -241,9 +246,10 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         quoteId: payload.quoteId ?? null,
         customerName:
           r.customer_name ??
-          (r.dispatch_order_id === null ? undefined : orders.get(r.dispatch_order_id))
-            ?.customerName ??
-          null,
+          // The same for whoever sends the goods without reading the order in full.
+          ((r.dispatch_order_id === null ? undefined : orders.get(r.dispatch_order_id))
+            ?.customerName ||
+            null),
         quoteNo: r.quote_no,
         orderNo: r.order_no ?? orders.get(r.subject_id)?.soNo ?? null,
         feedback:

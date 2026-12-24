@@ -95,6 +95,9 @@ afterAll(async () => {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       const mine = tx`select id from projects where created_by = ${maker}`;
+      await tx`set local session_replication_role = replica`;
+      await tx`delete from project_sla_alerts where project_id in (${mine})`;
+      await tx`delete from project_milestones where project_id in (${mine})`;
       await tx`delete from project_assignments where project_id in (${mine})`;
       for (const table of [
         'dispatches',
@@ -232,6 +235,70 @@ describe('what a notice says of the record it is about', () => {
     const one = await read(both, [2]);
     expect(new Set(one.map((n) => n.entityId))).toEqual(new Set([2]));
     expect(Object.fromEntries(one.map((n) => [n.type, said(n)]))).toEqual(whole(2));
+  });
+
+  it('asks of a late step only while it is to be done, on a project in progress (D2)', async () => {
+    const manager = await person('general_manager', [1]);
+    const [step, alert] = [newId(), newId()];
+    const { project } = of(1);
+    const set = (write: Parameters<typeof asMigrator>[0]) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await write(tx as unknown as Parameters<typeof write>[0]);
+        }),
+      );
+    await set(async (m) => {
+      await m`insert into project_milestones (id, entity_id, project_id, position, key)
+        values (${step}, 1, ${project}, 1, 'survey')`;
+      await m`insert into project_sla_alerts (id, entity_id, project_id, milestone_id, recipient_id, days_late, created_by)
+        values (${alert}, 1, ${project}, ${step}, ${manager.id}, 3, ${maker})`;
+      await m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json, dedupe_key)
+        values (${newId()}, ${manager.id}, 1, 'project_step_late', 'project_sla_alert', ${alert},
+                ${JSON.stringify({ projectId: project })}::text::jsonb, ${`project_step_late:${newId()}`})`;
+    });
+    const asks = async () => (await read(manager)).map((n) => n.alertOpen);
+    expect(await asks()).toEqual([true]);
+    await set((m) => m`update projects set state = 'on_hold' where id = ${project}`);
+    expect(await asks()).toEqual([false]);
+    await set((m) => m`update projects set state = 'active' where id = ${project}`);
+    await set(
+      (m) => m`update project_milestones set state = 'done', done_at = now(), done_by = ${maker}
+                where id = ${step}`,
+    );
+    expect(await asks()).toEqual([false]);
+    await set(
+      (m) => m`update project_milestones set state = 'open', done_at = null, done_by = null
+                where id = ${step}`,
+    );
+    expect(await asks()).toEqual([true]);
+    await set(
+      (m) => m`update project_sla_alerts set dismissed_at = now(), dismissed_by = ${manager.id},
+                      dismiss_reason = 'in_hand' where id = ${alert}`,
+    );
+    expect(await asks()).toEqual([false]);
+  });
+
+  it('gives no name for a customer whose data was erased (D3)', async () => {
+    const [manager, stock] = [
+      await person('general_manager', [1]),
+      await person('inventory_manager', [1]),
+    ];
+    const { dealer, dispatch } = of(1);
+    await tell(manager, 1);
+    await tell(stock, 1);
+    const erase = (name: string) =>
+      asMigrator((m) => m`update accounts set name = ${name} where id = ${dealer}`);
+    await erase('');
+    try {
+      for (const who of [manager, stock]) {
+        const told = await read(who);
+        expect(told.map((n) => n.customerName)).toEqual(told.map(() => null));
+        expect(told.find((n) => n.subjectId === dispatch)?.dispatchNo).toBe(DISPATCH_NO + 1);
+      }
+    } finally {
+      await erase(`${TAG} Dealer 1`);
+    }
   });
 
   it('names a team lead of two companies the customer and the order of their own team alone', async () => {

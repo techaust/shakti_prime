@@ -18,12 +18,14 @@ import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
-import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
-import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
-import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
+import {
+  OrderLoanPanel,
+  OrderPaymentsPanel,
+  OrderRemindersPanel,
+  OrderWithoutPricesScreen,
+  StartProject,
+} from '../../../../../components/orders/order-parts';
 import { OrderScreen } from '../../../../../components/orders/order-screen';
-import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
-import { StartProject } from '../../../../../components/projects/start-project';
 import { orderProject } from '../../../../../actions/projects';
 import { projectHref } from '../../../../../screens/projects';
 import { FailureMessage } from '../../../../../components/screens/failure';

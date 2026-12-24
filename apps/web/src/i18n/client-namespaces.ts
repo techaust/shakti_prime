@@ -210,12 +210,14 @@ export type ClientScope = keyof typeof CLIENT_SCOPES;
 
 /**
  * Words of a scope that one page alone shows. Its layout leaves them out and the page adds them
- * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB).
+ * (`PageMessages`), so the leads list does not carry the board's words and both forms' (2.3 kB), and
+ * no staff page those of the notification settings.
  */
 export const PAGE_WORDS = {
   '/leads/board': { scope: '/leads', group: 'leads', part: 'board' },
   '/leads/new': { scope: '/leads', group: 'leads', part: 'new' },
   '/leads/walk-in': { scope: '/leads', group: 'leads', part: 'walkIn' },
+  '/settings/notifications': { scope: 'bos', group: 'notifications', part: 'settings' },
 } as const satisfies Record<string, { scope: ClientScope; group: Namespace; part: string }>;
 
 export type PageWithWords = keyof typeof PAGE_WORDS;

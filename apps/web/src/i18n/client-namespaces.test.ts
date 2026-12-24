@@ -133,7 +133,8 @@ describe('the words one page alone shows', () => {
     expect(readFileSync(file, 'utf8')).toContain(`<PageMessages page="${page}">`);
     expect([...clientNamespaces([file], PART)]).toContain(`${group}.${part}`);
     // No other page of the scope shows them, since its layout leaves them out.
-    const others = routeFiles(join(bos, `.${scope}`)).filter((other) => other !== file);
+    const folder = scope === 'bos' ? bos : join(bos, `.${scope}`);
+    const others = routeFiles(folder).filter((other) => other !== file);
     for (const other of others) {
       expect([...clientNamespaces([other], PART)], other).not.toContain(`${group}.${part}`);
     }

@@ -24,7 +24,7 @@ import {
 } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import type { ComponentType } from 'react';
+import { useRef, type ComponentType } from 'react';
 import { markNoticesRead, type NoticeView } from '../../actions/notifications';
 import { dismissLateStep } from '../../actions/projects';
 import { noticeHref } from '../../screens/notices';
@@ -92,6 +92,7 @@ export function NoticeRow({
   const mark = useCommand(markNoticesRead);
   const answer = useCommand(dismissLateStep);
   const unread = notice.readAt === null;
+  const link = useRef<HTMLAnchorElement>(null);
   const Icon = ICONS[notice.type];
   const { who, number } = useAbout(notice);
   const title = t(`types.${notice.type}`);
@@ -101,13 +102,28 @@ export function NoticeRow({
     mark.run({ ids: [notice.id] }, onRead);
   }
 
+  /** The question goes with its buttons; the keyboard's place is then the notice itself. */
+  function answered() {
+    link.current?.focus();
+    onAnswered();
+  }
+
   function late(reason: SlaDismissReason) {
     if (answer.pending) return;
-    answer.run({ entityId: notice.entityId, alertId: notice.subjectId, reason }, () => {
-      onAnswered();
-      toast.success(t(reason === 'in_hand' ? 'lateInHandDone' : 'lateNotLateDone'));
-      read();
-    });
+    answer.run(
+      { entityId: notice.entityId, alertId: notice.subjectId, reason },
+      () => {
+        answered();
+        toast.success(t(reason === 'in_hand' ? 'lateInHandDone' : 'lateNotLateDone'));
+        read();
+      },
+      {
+        // Somebody else was first: the row says so, and asks no more.
+        onFailed: ({ error }) => {
+          if (error === 'sla_alert_dismissed') answered();
+        },
+      },
+    );
   }
 
   return (
@@ -125,6 +141,7 @@ export function NoticeRow({
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <Link
+          ref={link}
           href={noticeHref(notice)}
           className={
             unread

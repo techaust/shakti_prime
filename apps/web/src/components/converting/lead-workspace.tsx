@@ -19,7 +19,7 @@ import { DialNumber, LeadCompany, Outcomes, Panel } from '../calling/calling-par
 import type { useCallLogging } from '../calling/use-call-logging';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
-import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
+import { useCopilot } from '../../screens/copilot/use-copilot';
 import { FailureMessage } from '../screens/failure';
 
 // The sizing form and the quote form load when their panel first opens, so the screen's first
@@ -39,6 +39,12 @@ const WhatsAppChats = dynamic(
 // The lead's qualification details, shown with the sizing they feed.
 const QualificationCard = dynamic(
   () => import('../leads/qualification-card').then((m) => m.QualificationCard),
+  { loading: () => <Skeleton className="h-40 w-full" /> },
+);
+
+// The Co-pilot's panel, after the page as in the calling workspace.
+const CopilotPanel = dynamic(
+  () => import('../../screens/copilot/copilot-panel').then((m) => m.CopilotPanel),
   { loading: () => <Skeleton className="h-40 w-full" /> },
 );
 

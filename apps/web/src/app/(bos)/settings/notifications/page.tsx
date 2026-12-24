@@ -9,6 +9,7 @@ import { NotificationSettingsForm } from '../../../../components/notifications/n
 import { PushToggle } from '../../../../components/notifications/push-toggle';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
+import { PageMessages } from '../../../../i18n/client-messages';
 import { vapidConfig } from '../../../../notifications/push';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { reachesFieldApp } from '../../../../screens/notice-kinds';
@@ -55,14 +56,16 @@ export default async function NotificationSettingsPage() {
     );
   }
   return (
-    <NotificationSettingsForm saved={settings.data}>
-      <Section title={t('deviceHeading')}>
-        <PushToggle publicKey={vapidConfig()?.publicKey ?? null} />
-        {/* F5: the field app's alerts follow the same choices and quiet hours. */}
-        {reachesFieldApp(types.map((row) => row.type)) ? (
-          <p className="text-text-muted">{t('fieldApp')}</p>
-        ) : null}
-      </Section>
-    </NotificationSettingsForm>
+    <PageMessages page="/settings/notifications">
+      <NotificationSettingsForm saved={settings.data}>
+        <Section title={t('deviceHeading')}>
+          <PushToggle publicKey={vapidConfig()?.publicKey ?? null} />
+          {/* F5: the field app's alerts follow the same choices and quiet hours. */}
+          {reachesFieldApp(types.map((row) => row.type)) ? (
+            <p className="text-text-muted">{t('fieldApp')}</p>
+          ) : null}
+        </Section>
+      </NotificationSettingsForm>
+    </PageMessages>
   );
 }
