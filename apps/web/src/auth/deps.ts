@@ -59,10 +59,10 @@ const PUBLISHED_SECRETS = new Set([
 ]);
 const MIN_SECRET_LENGTH = 32;
 /**
- * Which hosted environment this is. The platform's own markers say only that a runtime is hosted,
- * not which environment it serves; this variable does.
+ * The one hosted environment there is (DECISIONS, 20-12-2026). A hosted runtime under any other name
+ * refuses to start, so nothing softer than production's rules can be reached on a hosted site.
  */
-const BOS_ENVIRONMENTS = ['dev', 'staging', 'production'] as const;
+const HOSTED_ENVIRONMENT = 'production';
 /** Cloudflare's published Turnstile test keys, which pass or fail every visitor. */
 const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
 
@@ -71,8 +71,8 @@ const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
  * runner (`next start` for the end-to-end journeys and Lighthouse), which uses the local stores
  * and the console mailer. It counts only with `BETTER_AUTH_URL` on this machine (localhost,
  * 127.0.0.1 or [::1]) and never on a hosted platform (`onHostedPlatform`). Any other production
- * runtime is hosted and fails closed: with the marker, `BOS_ENVIRONMENT` is not one of the three
- * hosted names, so it refuses to start.
+ * runtime is hosted and fails closed: with the marker, `BOS_ENVIRONMENT` is not `production`, so
+ * it refuses to start.
  */
 const LOCAL_PRODUCTION = 'local';
 const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]']);
@@ -119,8 +119,8 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
     );
   }
   const environment = env.BOS_ENVIRONMENT ?? '';
-  if (environment !== '' && !(BOS_ENVIRONMENTS as readonly string[]).includes(environment)) {
-    problems.push(`BOS_ENVIRONMENT must be one of ${BOS_ENVIRONMENTS.join(', ')}`);
+  if (environment !== '' && environment !== HOSTED_ENVIRONMENT) {
+    problems.push(`BOS_ENVIRONMENT must be ${HOSTED_ENVIRONMENT}: there is no other hosted one`);
   }
   const url = env.BETTER_AUTH_URL ?? '';
   if (url !== '' && !url.startsWith('https://')) problems.push('BETTER_AUTH_URL must use https');
@@ -130,26 +130,22 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
     }
   }
 
-  // Mail goes through SES (`MAILER=ses`, from the verified `SES_FROM`). A hosted environment other
-  // than production may instead log that a message went out, never the message: a set-password
-  // link in a log opens the account (AUDIT M9). Production sends through SES only.
+  // Mail goes through SES alone (`MAILER=ses`, from the verified `SES_FROM`): a set-password link
+  // in a log opens the account (AUDIT M9).
   const mailer = env.MAILER ?? '';
   if (mailer === 'ses') {
     if ((env.SES_FROM ?? '') === '') problems.push('MAILER=ses needs SES_FROM');
-  } else if (environment === 'production') {
-    if (mailer !== '')
-      problems.push(`MAILER=${mailer} is not a mail provider; production needs ses`);
-  } else if (mailer !== '' && mailer !== 'log') {
-    problems.push('MAILER must be "ses" or "log" on a hosted environment');
+  } else if (mailer !== '') {
+    problems.push(`MAILER=${mailer} is not a mail provider; production needs ses`);
   }
   // Production reports its failures and alerts to the owner through Sentry; without a DSN no
-  // alert is ever sent (audit 2026-10, OPS-4). Dev and staging may run without one.
-  if (environment === 'production' && (env.SENTRY_DSN ?? '').trim() === '') {
+  // alert is ever sent (audit 2026-10, OPS-4).
+  if ((env.SENTRY_DSN ?? '').trim() === '') {
     problems.push('SENTRY_DSN is required in production, or no failure or alert reaches the owner');
   }
   // The hourly jobs check reads the age of production's newest database copy there; without it no
   // one is told when the copies stop (docs/05-database.md §10).
-  if (environment === 'production' && (env.BACKUP_BUCKET ?? '').trim() === '') {
+  if ((env.BACKUP_BUCKET ?? '').trim() === '') {
     problems.push(
       'BACKUP_BUCKET is required in production, or no one is told when the copies stop',
     );
@@ -176,13 +172,12 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
       `WHATSAPP_BUTTON_SECRET must be at least ${String(MIN_SECRET_LENGTH)} characters when set`,
     );
   }
-  // The field app's key pair (F1): when set, both halves of one P-256 key. F5: required in
-  // production, where the app is rolled out; dev and staging may run without it (the mobile
-  // routes then answer unavailable).
+  // The field app's key pair (F1): both halves of one P-256 key, required where the app is rolled
+  // out (F5).
   problems.push(...mobileKeyProblems(env));
   // One half alone is already named by mobileKeyProblems(); production refuses neither.
   const keyNames = [MOBILE_KEY_ENV.private, MOBILE_KEY_ENV.public];
-  if (environment === 'production' && keyNames.every((name) => (env[name] ?? '').trim() === '')) {
+  if (keyNames.every((name) => (env[name] ?? '').trim() === '')) {
     problems.push(
       `${keyNames.join(' and ')} must be set in production, or the field app cannot sign in`,
     );

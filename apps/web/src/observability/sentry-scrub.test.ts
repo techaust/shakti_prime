@@ -278,15 +278,13 @@ describe('sentryInitOptions', () => {
         NODE_ENV: 'test',
         SENTRY_DSN: 'https://publickey@o4501.ingest.us.sentry.io/4502',
         BOS_COMMIT_SHA: 'f0543b1',
-        BOS_ENVIRONMENT: 'staging',
+        BOS_ENVIRONMENT: 'production',
       }),
-      // The draw that keeps a staging error.
-      () => 0,
     );
     expect(options).toMatchObject({
       dsn: 'https://publickey@o4501.ingest.us.sentry.io/4502',
       release: 'f0543b1',
-      environment: 'staging',
+      environment: 'production',
       sendDefaultPii: false,
     });
     const event = options?.beforeSend({ user: { id: PRINCIPAL, email: 'x@y.in' } });
@@ -300,40 +298,18 @@ describe('sentryInitOptions', () => {
   });
 });
 
-describe('the share of errors each environment sends (Sentry on its free plan)', () => {
-  const error = { exception: { values: [{ type: 'Error' }] } };
-  const keep = () => 0;
-  const drop = () => TRIAL_ERROR_SHARE;
-
-  it('sends every error from production', () => {
-    expect(keepsEvent('production', error, drop)).toBe(true);
-    // An environment not named (a misconfigured deployment) sends everything too.
-    expect(keepsEvent(undefined, error, drop)).toBe(true);
-  });
-
-  it('sends a share of the errors from dev and staging', () => {
-    for (const environment of ['dev', 'staging']) {
-      expect(keepsEvent(environment, error, keep)).toBe(true);
-      expect(keepsEvent(environment, error, drop)).toBe(false);
+describe('the errors that are sent (Sentry on its free plan)', () => {
+  it('is every one, from every environment: none is dropped before it is scrubbed', () => {
+    const error = { exception: { values: [{ type: 'Error' }] } };
+    for (const environment of ['production', 'ci', 'dev', undefined]) {
+      const options = sentryInitOptions(
+        serverSentrySettings({
+          NODE_ENV: 'test',
+          SENTRY_DSN: 'https://publickey@o4501.ingest.us.sentry.io/4502',
+          ...(environment === undefined ? {} : { BOS_ENVIRONMENT: environment }),
+        }),
+      );
+      for (let i = 0; i < 50; i += 1) expect(options?.beforeSend(error)).toEqual(error);
     }
-    expect(TRIAL_ERROR_SHARE).toBeGreaterThan(0);
-    expect(TRIAL_ERROR_SHARE).toBeLessThan(1);
-  });
-
-  it('always sends an alert, from every environment', () => {
-    for (const name of ALERT_NAMES) {
-      expect(keepsEvent('staging', { message: name, level: 'error' }, drop)).toBe(true);
-    }
-    expect(keepsEvent('staging', { message: 'something else' }, drop)).toBe(false);
-  });
-
-  it('drops the event in beforeSend, before it is scrubbed or sent', () => {
-    const settings = serverSentrySettings({
-      NODE_ENV: 'test',
-      SENTRY_DSN: 'https://publickey@o4501.ingest.us.sentry.io/4502',
-      BOS_ENVIRONMENT: 'dev',
-    });
-    expect(sentryInitOptions(settings, drop)?.beforeSend(error)).toBeNull();
-    expect(sentryInitOptions(settings, keep)?.beforeSend(error)).toEqual(error);
   });
 });

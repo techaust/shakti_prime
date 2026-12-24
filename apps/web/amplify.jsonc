@@ -18,7 +18,7 @@
     "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
   },
-  // The two Amplify environments; their plain variables are set on Amplify, and listed in
+  // The one Amplify environment; its plain variables are set on Amplify, and listed in
   // `AMPLIFY_VARIABLES` (src/config/hosted-secrets.ts).
-  "env": { "production": {}, "preview": {} }
+  "env": { "production": {} }
 }

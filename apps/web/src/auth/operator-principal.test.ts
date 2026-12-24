@@ -81,7 +81,7 @@ describe('assertCommandLine', () => {
       assertCommandLine({ NODE_ENV: 'development', NEXT_RUNTIME: 'nodejs' });
     }).toThrow(/command-line scripts only/);
     expect(() => {
-      assertCommandLine({ NODE_ENV: 'production', BOS_ENVIRONMENT: 'staging' });
+      assertCommandLine({ NODE_ENV: 'production', BOS_ENVIRONMENT: 'production' });
     }).toThrow(/command-line scripts only/);
     expect(() => {
       assertCommandLine({ NODE_ENV: 'development' });

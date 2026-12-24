@@ -21,14 +21,8 @@ describe('the DND register of each runtime (question 13)', () => {
     expect((await dndRegistry(journeys).check(listed)).onDnd).toBe(true);
   });
 
-  it('asks the fixture register on dev and staging', async () => {
-    for (const environment of ['dev', 'staging']) {
-      expect((await dndRegistry(hosted(environment)).check(listed)).onDnd).toBe(true);
-    }
-  });
-
-  it('has none on production, or on a hosted runtime that names no known environment', async () => {
-    for (const environment of ['production', undefined, 'local']) {
+  it('has none on a hosted runtime, whatever name it carries', async () => {
+    for (const environment of ['production', undefined, 'local', 'dev', 'staging']) {
       await expect(dndRegistry(hosted(environment)).check(listed)).rejects.toBeInstanceOf(
         DndRegistryNotSetUp,
       );

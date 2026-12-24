@@ -4,8 +4,8 @@
 // old unqualified leads each night, the quote expiry each day, the notification scan every five
 // minutes and the check of the database's scheduled jobs every hour. The ids, routes, crons and
 // retries are `qstashSchedules()` in src/workers/qstash-schedules.ts.
-// Run once per environment, with that environment's QSTASH_TOKEN, signing keys, BOS_ENVIRONMENT
-// (dev, staging or production) and BETTER_AUTH_URL set.
+// Run with production's QSTASH_TOKEN, signing keys, BOS_ENVIRONMENT=production and BETTER_AUTH_URL
+// set.
 // Usage: pnpm --filter web qstash-schedule
 import { Client } from '@upstash/qstash';
 import { qstashConfig } from '../src/workers/qstash';
@@ -28,11 +28,9 @@ if (!config.publishUrl.startsWith('https://')) {
   console.error(`QStash can only call a public https address, not ${config.publishUrl}`);
   process.exit(1);
 }
-// One QStash account serves every environment: a schedule named for its environment is never
-// overwritten by another's.
 const environment = hostedEnvironment(process.env.BOS_ENVIRONMENT);
 if (environment === undefined) {
-  console.error('set BOS_ENVIRONMENT (dev, staging or production) first');
+  console.error('set BOS_ENVIRONMENT=production first');
   process.exit(1);
 }
 

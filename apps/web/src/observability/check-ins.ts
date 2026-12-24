@@ -6,8 +6,7 @@ import { SENTRY_FLUSH_MS, sentryDsnSet } from './sentry-on';
  * The cron monitors Sentry holds, by environment. Sentry stays on its free plan, which holds one
  * cron monitor (DECISIONS, 15-10-2026): production's outbox publisher, which nothing in the app
  * can watch when QStash stops calling it. Every other job is watched by the in-app alerts
- * `job.failing` and `job.problem` (docs/runbooks/deploy.md §1 step 8), and dev and staging check
- * nothing in.
+ * `job.failing` and `job.problem` (docs/runbooks/deploy.md §1 step 8).
  */
 export const MONITORED_JOBS: Readonly<Record<string, readonly ScheduledRoute[]>> = {
   production: ['outbox-publish'],

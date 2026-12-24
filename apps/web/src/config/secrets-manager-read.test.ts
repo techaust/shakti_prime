@@ -7,7 +7,8 @@ import { readSecretsManager } from './secrets-manager-read';
 const secrets = mockClient(SecretsManagerClient);
 
 // Shaped like a real ARN; no such account or secret exists.
-const ARN = 'arn:aws:secretsmanager:ap-south-1:123456789012:secret:shakti-prime/staging/app-AbC123';
+const ARN =
+  'arn:aws:secretsmanager:ap-south-1:123456789012:secret:shakti-prime/production/app-AbC123';
 
 beforeEach(() => {
   secrets.reset();
@@ -40,7 +41,7 @@ describe('readSecretsManager', () => {
 
   it('reads nothing for anything but a secret’s full ARN', async () => {
     const answer = await readSecretsManager(
-      'shakti-prime/staging/app',
+      'shakti-prime/production/app',
       new AbortController().signal,
     );
     expect(answer).toBeUndefined();

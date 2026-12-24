@@ -1,25 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hostedRuntime, productionConfigProblems } from './deps';
 
-// Values shaped like real ones; none of them is a real credential.
-const GOOD: NodeJS.ProcessEnv = {
-  NODE_ENV: 'production',
-  // Every Amplify environment sets the plain hosted marker (new-deployment.md §3.1).
-  BOS_HOSTING: 'amplify',
-  BOS_ENVIRONMENT: 'staging',
-  BETTER_AUTH_SECRET: 'a private value of forty characters okay',
-  BETTER_AUTH_URL: 'https://bos.example.in',
-  TURNSTILE_SITE_KEY: '0x4AAAAAAAsitekeyvalue',
-  TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecretkeyvalue',
-  UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
-  UPSTASH_REDIS_REST_TOKEN: 'upstash-value',
-  MAILER: 'log',
-  DATABASE_URL_OUTBOX: 'postgres://outbox_publisher:value@db.example.in:6543/postgres',
-  QSTASH_TOKEN: 'qstash-value',
-  QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-value',
-  QSTASH_NEXT_SIGNING_KEY: 'qstash-next-value',
-};
-
 /** A DSN of the shape Sentry gives, naming no real project. */
 const DSN = 'https://publickey@o4501.ingest.us.sentry.io/4502';
 
@@ -46,6 +27,29 @@ const MOBILE_KEYS = {
   }),
 };
 
+// Values shaped like real ones; none of them is a real credential.
+const GOOD: NodeJS.ProcessEnv = {
+  NODE_ENV: 'production',
+  // Amplify sets the plain hosted marker (new-deployment.md §3.1).
+  BOS_HOSTING: 'amplify',
+  BOS_ENVIRONMENT: 'production',
+  BETTER_AUTH_SECRET: 'a private value of forty characters okay',
+  BETTER_AUTH_URL: 'https://bos.example.in',
+  TURNSTILE_SITE_KEY: '0x4AAAAAAAsitekeyvalue',
+  TURNSTILE_SECRET_KEY: '0x4AAAAAAAsecretkeyvalue',
+  UPSTASH_REDIS_REST_URL: 'https://example.upstash.io',
+  UPSTASH_REDIS_REST_TOKEN: 'upstash-value',
+  MAILER: 'ses',
+  SES_FROM: 'no-reply@shakti.example.in',
+  SENTRY_DSN: DSN,
+  ...BACKUP,
+  ...MOBILE_KEYS,
+  DATABASE_URL_OUTBOX: 'postgres://outbox_publisher:value@db.example.in:6543/postgres',
+  QSTASH_TOKEN: 'qstash-value',
+  QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-value',
+  QSTASH_NEXT_SIGNING_KEY: 'qstash-next-value',
+};
+
 /** F5: FCM's service account, shaped as Google makes them; the key a stand-in, never a real one. */
 const FCM = {
   FCM_PROJECT_ID: 'shakti-field-test',
@@ -55,8 +59,35 @@ const FCM = {
 };
 
 describe('productionConfigProblems (AUDIT M8, M9)', () => {
-  it('accepts a complete hosted configuration that is not production', () => {
-    expect(productionConfigProblems(GOOD)).toEqual([]);
+  it('accepts a complete hosted configuration, under either hosted marker', () => {
+    for (const marker of [{}, { BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' }]) {
+      expect(productionConfigProblems({ ...GOOD, ...marker })).toEqual([]);
+    }
+  });
+
+  it('refuses every other name of a hosted environment, whatever else is set', () => {
+    for (const BOS_ENVIRONMENT of ['dev', 'staging', 'preview', 'trial', 'prod', 'Production']) {
+      expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT })).toEqual([
+        'BOS_ENVIRONMENT must be production: there is no other hosted one',
+      ]);
+    }
+  });
+
+  it('gives no other name a softer rule: mail to a log, no Sentry, no copies and no field keys', () => {
+    for (const BOS_ENVIRONMENT of ['dev', 'staging', 'production']) {
+      const problems = productionConfigProblems({
+        ...GOOD,
+        BOS_ENVIRONMENT,
+        MAILER: 'log',
+        SENTRY_DSN: '',
+        BACKUP_BUCKET: '',
+        MOBILE_JWT_PRIVATE_KEY: '',
+        MOBILE_JWT_PUBLIC_KEY: '',
+      }).join('\n');
+      for (const named of ['MAILER=log', 'SENTRY_DSN', 'BACKUP_BUCKET', 'MOBILE_JWT_PRIVATE_KEY']) {
+        expect(problems).toContain(named);
+      }
+    }
   });
 
   it('names every missing variable', () => {
@@ -88,73 +119,22 @@ describe('productionConfigProblems (AUDIT M8, M9)', () => {
     expect(productionConfigProblems({ ...GOOD, ...change })).toHaveLength(1);
   });
 
-  it('accepts the log mailer on dev and staging, under either hosted marker', () => {
-    for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
-      for (const marker of [
-        {},
-        { BOS_HOSTING: '', AWS_LAMBDA_FUNCTION_NAME: 'shakti-prime-ssr' },
-      ]) {
-        expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT, ...marker })).toEqual([]);
-      }
-    }
+  it('refuses to start without SES', () => {
+    expect(productionConfigProblems({ ...GOOD, MAILER: 'log' })).toEqual([
+      'MAILER=log is not a mail provider; production needs ses',
+    ]);
   });
 
-  it('refuses production without SES', () => {
-    expect(
-      productionConfigProblems({
-        ...GOOD,
-        ...BACKUP,
-        ...MOBILE_KEYS,
-        BOS_ENVIRONMENT: 'production',
-        SENTRY_DSN: DSN,
-      }),
-    ).toEqual(['MAILER=log is not a mail provider; production needs ses']);
-  });
-
-  it('accepts SES from its verified sender, in production and elsewhere', () => {
-    const ses = { MAILER: 'ses', SES_FROM: 'no-reply@shakti.example.in' };
-    for (const BOS_ENVIRONMENT of ['dev', 'staging', 'production']) {
-      expect(
-        productionConfigProblems({
-          ...GOOD,
-          ...ses,
-          ...BACKUP,
-          ...MOBILE_KEYS,
-          BOS_ENVIRONMENT,
-          SENTRY_DSN: DSN,
-        }),
-      ).toEqual([]);
-    }
-  });
-
-  it('refuses production without a Sentry DSN, and lets dev and staging run without one (OPS-4)', () => {
-    const ses = { MAILER: 'ses', SES_FROM: 'no-reply@shakti.example.in' };
-    expect(
-      productionConfigProblems({
-        ...GOOD,
-        ...ses,
-        ...BACKUP,
-        ...MOBILE_KEYS,
-        BOS_ENVIRONMENT: 'production',
-      }),
-    ).toEqual(['SENTRY_DSN is required in production, or no failure or alert reaches the owner']);
-    expect(
-      productionConfigProblems({
-        ...GOOD,
-        ...ses,
-        ...BACKUP,
-        ...MOBILE_KEYS,
-        BOS_ENVIRONMENT: 'production',
-        SENTRY_DSN: ' ',
-      }),
-    ).toHaveLength(1);
-    for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
-      expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT })).toEqual([]);
+  it('refuses to start without a Sentry DSN (OPS-4)', () => {
+    for (const SENTRY_DSN of [undefined, '', ' ']) {
+      expect(productionConfigProblems({ ...GOOD, SENTRY_DSN })).toEqual([
+        'SENTRY_DSN is required in production, or no failure or alert reaches the owner',
+      ]);
     }
   });
 
   it('refuses SES without its sender', () => {
-    expect(productionConfigProblems({ ...GOOD, MAILER: 'ses' })).toEqual([
+    expect(productionConfigProblems({ ...GOOD, SES_FROM: '' })).toEqual([
       'MAILER=ses needs SES_FROM',
     ]);
   });
@@ -282,25 +262,20 @@ describe('productionConfigProblems for the field app (F5)', () => {
     ...MOBILE_KEYS,
   };
 
-  it("refuses production without the field app's key pair, and lets dev and staging run without it", () => {
+  it("refuses to start without the field app's key pair", () => {
     const none = { MOBILE_JWT_PRIVATE_KEY: '', MOBILE_JWT_PUBLIC_KEY: undefined };
     expect(productionConfigProblems({ ...PRODUCTION, ...none })).toEqual([
       'MOBILE_JWT_PRIVATE_KEY and MOBILE_JWT_PUBLIC_KEY must be set in production, or the field app cannot sign in',
     ]);
-    // One half alone is named once, as on every environment.
+    // One half alone is named once.
     expect(productionConfigProblems({ ...PRODUCTION, MOBILE_JWT_PUBLIC_KEY: '' })).toEqual([
       'MOBILE_JWT_PRIVATE_KEY and MOBILE_JWT_PUBLIC_KEY are set together or not at all',
     ]);
-    for (const BOS_ENVIRONMENT of ['dev', 'staging']) {
-      expect(productionConfigProblems({ ...GOOD, BOS_ENVIRONMENT })).toEqual([]);
-      expect(productionConfigProblems({ ...GOOD, ...MOBILE_KEYS, BOS_ENVIRONMENT })).toEqual([]);
-    }
   });
 
-  it('starts with FCM all set or not at all, on every environment', () => {
+  it('starts with FCM all set or not at all', () => {
     expect(productionConfigProblems(PRODUCTION)).toEqual([]);
     expect(productionConfigProblems({ ...PRODUCTION, ...FCM })).toEqual([]);
-    expect(productionConfigProblems({ ...GOOD, ...FCM })).toEqual([]);
   });
 
   it('refuses one or two of the FCM variables, and a malformed one, naming no value', () => {
@@ -392,11 +367,11 @@ describe('hostedRuntime', () => {
     // and the instance refuses to start (beside the address's own problem).
     expect(hostedRuntime(env)).toBe(true);
     expect(productionConfigProblems(env)).toEqual([
-      'BOS_ENVIRONMENT must be one of dev, staging, production',
+      'BOS_ENVIRONMENT must be production: there is no other hosted one',
       'BETTER_AUTH_URL must use https',
     ]);
     expect(productionConfigProblems({ ...env, BETTER_AUTH_URL: GOOD.BETTER_AUTH_URL })).toEqual([
-      'BOS_ENVIRONMENT must be one of dev, staging, production',
+      'BOS_ENVIRONMENT must be production: there is no other hosted one',
     ]);
   });
 });

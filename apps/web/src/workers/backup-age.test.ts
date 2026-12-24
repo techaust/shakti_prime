@@ -81,7 +81,7 @@ describe('the age of the newest database copy (docs/05-database.md §10)', () =>
       NODE_ENV: 'production',
       ...values,
     });
-    expect(configuredBackupCheck(env({ BOS_ENVIRONMENT: 'staging' }))).toBeUndefined();
+    expect(configuredBackupCheck(env({ BOS_ENVIRONMENT: 'local' }))).toBeUndefined();
     const production = env({ BOS_ENVIRONMENT: 'production', BACKUP_BUCKET: 'b' });
     expect(configuredBackupCheck(production)?.environment).toBe('production');
   });

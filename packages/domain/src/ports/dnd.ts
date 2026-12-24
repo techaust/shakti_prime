@@ -2,7 +2,7 @@
  * The DND register (TRAI's National Customer Preference Register), asked before a promotional
  * dial (BLUEPRINT §7.7, docs/03-roadmap-appendix/phase2.md §5.2). The scrub service is chosen with
  * the DLT registration in the final phase; until then the fixture adapter answers on development
- * and staging, and production has none, so every promotional dial whose check has gone stale is
+ * and in CI, and production has none, so every promotional dial whose check has gone stale is
  * refused (`dnd_unknown`) while a consented service call is never held up.
  */
 
@@ -32,7 +32,7 @@ export class DndRegistryUnavailable extends Error {
 export const FIXTURE_DND_NUMBERS: readonly string[] = ['+919999000001', '+919999000002'];
 
 /**
- * The register on development, staging and the tests: a fixed list, answering now. `unreachable`
+ * The register on a developer's machine and in the tests: a fixed list, answering now. `unreachable`
  * makes every lookup fail, as an outage would.
  */
 export function fixtureDndRegistry(
