@@ -1,0 +1,170 @@
+import { spawnSync } from 'node:child_process';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CleanStartRefused } from '../../src/clean-start/refusal';
+import { cleanStart } from '../../src/clean-start/run';
+import { PRE_LAUNCH_MARK } from '../../src/database-marks';
+import { openBench, type Bench } from './support/clean-start-bench';
+
+// The clean start stopped between any two of its steps, by ending its process at that point as a
+// closed window or a power cut does, so nothing it would do on the way out runs. After it the site
+// must stay shut (the app's logins cannot sign in, whatever the site answers), the pre-launch mark
+// must not be there for the demo data or the load test, and a second run must end it.
+
+const here = dirname(fileURLToPath(import.meta.url));
+const child = join(here, 'support/clean-start-child.ts');
+
+let bench: Bench;
+beforeEach(async () => {
+  bench = await openBench();
+});
+afterEach(async () => {
+  await bench.close();
+});
+
+function runAndKill(at: string): void {
+  const run = spawnSync(process.execPath, ['--import', 'tsx', child], {
+    cwd: join(here, '../..'),
+    encoding: 'utf8',
+    timeout: 60_000,
+    env: {
+      ...process.env,
+      BENCH: JSON.stringify({
+        spec: bench.spec,
+        project: bench.project,
+        copyLine: bench.copyLine,
+        at,
+      }),
+    },
+  });
+  expect({ signal: run.signal, stderr: run.stderr }).toEqual({ signal: 'SIGKILL', stderr: '' });
+}
+
+const refused = async () => {
+  try {
+    await cleanStart(bench.tools);
+  } catch (error) {
+    if (error instanceof CleanStartRefused) return error;
+    throw error;
+  }
+  throw new Error('no refusal');
+};
+
+describe('stopped before the emptying is kept', () => {
+  it.each(['asked', 'empty'])('changes nothing (%s), and a new run starts over', async (at) => {
+    runAndKill(at);
+    expect(await bench.state()).toEqual({ mark: PRE_LAUNCH_MARK, rows: 2, signIn: [true, true] });
+    await cleanStart(bench.tools);
+    expect(bench.questions).toHaveLength(3);
+    expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+  });
+});
+
+describe('stopped after it', () => {
+  it.each(['emptied', 'signed-out', 'migrate', 'seed', 'problems'])(
+    'leaves the site shut (%s), and a second run ends it',
+    async (at) => {
+      runAndKill(at);
+      const left = await bench.state();
+      expect(left.signIn).toEqual([false, false]);
+      expect(left.mark).toMatch(/^shakti clean start under way: /);
+      expect(left.rows ?? 0).toBe(0);
+
+      await cleanStart(bench.tools);
+      // The project and the agreement; no copy is asked for, since nothing is left to copy.
+      expect(bench.questions).toHaveLength(2);
+      expect(bench.questions.join()).not.toContain('copy');
+      expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+    },
+  );
+
+  it('refuses the second run while the site serves, with another project typed, or a mark of go-live', async () => {
+    runAndKill('migrate');
+    const left = await bench.state();
+    const closed = bench.site.reply;
+    bench.site.reply = () => ({ status: 200, body: '{}' });
+    const serving = await refused();
+    expect(serving.code).toBe('site-serves');
+    // It says what stands: nothing removed by this run, and the earlier one still to be ended.
+    expect(serving.message).toContain('An earlier clean start is still to be ended');
+    bench.site.reply = closed;
+
+    const answer = bench.hooks.answer;
+    bench.hooks.answer = () => 'another-project';
+    expect((await refused()).code).toBe('project-differs');
+    bench.hooks.answer = answer;
+
+    await bench.admin.unsafe(`comment on schema public is 'shakti live'`);
+    expect((await refused()).code).toBe('live');
+    expect(bench.steps).toEqual([]);
+    expect(await bench.state()).toEqual(left);
+  });
+
+  it('refuses the second run when records are there again: a copy was put back', async () => {
+    runAndKill('seed');
+    await bench.admin`insert into accounts default values`;
+    expect((await refused()).code).toBe('records-came-back');
+    expect(bench.steps).toEqual([]);
+    expect((await bench.state()).rows).toBe(1);
+  });
+
+  it('refuses the second run when the note is not whole', async () => {
+    runAndKill('migrate');
+    await bench.admin.unsafe(
+      `comment on database ${bench.project.split('/')[1] ?? ''} is 'shakti clean start under way: '`,
+    );
+    expect((await refused()).code).toBe('other-mark');
+  });
+});
+
+describe('the end of the run', () => {
+  it('stays shut, the note standing, when the database is not as on the first day', async () => {
+    bench.hooks.problems = () => ['the seed is not whole'];
+    const error = await refused();
+    expect(error.code).toBe('not-first-day');
+    expect(error.message).toContain('the seed is not whole');
+    expect(error.message).toContain('The database is emptied, and the site must stay shut');
+    expect((await bench.state()).signIn).toEqual([false, false]);
+    bench.hooks.problems = () => [];
+    await cleanStart(bench.tools);
+    expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+  });
+
+  it('stays shut when the site was opened before the end', async () => {
+    const worked = bench.hooks.worked;
+    const closed = bench.site.reply;
+    bench.hooks.worked = (step) => {
+      if (step === 'seed') bench.site.reply = () => ({ status: 200, body: '{}' });
+      return worked?.(step);
+    };
+    expect((await refused()).code).toBe('site-serves');
+    expect((await bench.state()).signIn).toEqual([false, false]);
+    bench.site.reply = closed;
+    bench.hooks.worked = worked;
+    await cleanStart(bench.tools);
+    expect((await bench.state()).mark).toBeNull();
+  });
+
+  it("ends the app's open sessions before it starts again", async () => {
+    const [role = ''] = bench.spec.loginRoles;
+    const { default: postgres } = await import('postgres');
+    const url = new URL(bench.spec.url);
+    url.username = role;
+    url.password = 'bench-login-password';
+    const session = postgres(url.href, { max: 1, idle_timeout: 0 });
+    await session`select 1`;
+    await cleanStart(bench.tools);
+    const [left] = await bench.admin<{ n: number }[]>`
+      select count(*)::int as n from pg_stat_activity where usename = ${role}`;
+    expect(left?.n).toBe(0);
+    await session.end();
+  });
+
+  it('stops, all put back, when what empties leaves a record behind', async () => {
+    bench.tools.work.empty = () => Promise.resolve();
+    const error = await refused();
+    expect(error.code).toBe('records-left');
+    expect(await bench.state()).toEqual({ mark: PRE_LAUNCH_MARK, rows: 2, signIn: [true, true] });
+  });
+});

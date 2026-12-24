@@ -1,0 +1,341 @@
+// The bench of the clean start's tests: a database of its own on this machine's Postgres, two login
+// roles of its own, a stand-in for the site on 127.0.0.1, a folder with a copy, a stand-in for
+// `pg_restore`, a terminal that answers by itself, and a stand-in for the part that empties, which
+// works on this database only. Nothing here reaches another machine. `cleanStartTools()` builds the
+// tools from plain values, so the child process that is killed in the middle builds the same ones.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import postgres from 'postgres';
+import { folderCopies } from '../../../src/clean-start/copy-store';
+import type { CleanStartTools } from '../../../src/clean-start/run';
+import { PRE_LAUNCH_MARK } from '../../../src/database-marks';
+import { requireEnv } from '../../../src/env';
+import { assertLocalDatabase } from '../../../src/testing/local-database';
+
+const PREFIX = 'clean_start_';
+const RECORD_TABLES = ['accounts', 'opportunities', 'sales_orders', 'payments', 'files', 'users'];
+
+/** The few tables the refusals read, with the columns they read, as the app's schema names them. */
+const TABLES = `
+  create table public.principals (id uuid primary key, display_name text not null);
+  create table public.entities (id int primary key, created_at timestamptz not null default now());
+  ${RECORD_TABLES.map(
+    (t) => `create table public.${t} (id uuid primary key default gen_random_uuid(),
+      created_at timestamptz not null default now(), created_by uuid);`,
+  ).join('\n')}
+  create schema audit_partitions;
+  create table audit_partitions.audit_logs_default (id uuid default gen_random_uuid(),
+    created_at timestamptz not null default now());`;
+
+export interface BenchSpec {
+  url: string;
+  site: string;
+  copies: string;
+  pgTools: string;
+  loginRoles: string[];
+}
+
+type Step = 'empty' | 'migrate' | 'seed' | 'problems';
+
+export interface BenchHooks {
+  /** What the person types, by what is asked. */
+  answer?: (question: string) => string | Promise<string>;
+  said?: (line: string) => void;
+  /** Called as each part of the work ends (inside its transaction, for `empty` and `problems`). */
+  worked?: (step: Step) => void | Promise<void>;
+  problems?: () => string[];
+}
+
+/** The number the question names, typed as it asks. */
+export const agree = (question: string): string => /type: (.+)$/m.exec(question)?.[1] ?? '';
+
+export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartTools {
+  const { worked = () => undefined } = hooks;
+  const own = async (sql: postgres.ISql): Promise<void> => {
+    const [row] = await sql<{ name: string }[]>`select current_database() as name`;
+    if (row?.name.startsWith(PREFIX) !== true) throw new Error('not a bench database');
+  };
+  const onItsOwn = async (run: (sql: postgres.Sql) => Promise<unknown>): Promise<void> => {
+    const sql = postgres(spec.url, { max: 1, onnotice: () => undefined });
+    try {
+      await own(sql);
+      await run(sql);
+    } finally {
+      await sql.end();
+    }
+  };
+  return {
+    env: {
+      DATABASE_URL_MIGRATOR: spec.url,
+      CLEAN_START_LOCAL_SITE: spec.site,
+      CLEAN_START_LOCAL_COPIES: spec.copies,
+      PG_TOOLS: spec.pgTools,
+      PATH: process.env.PATH,
+    },
+    terminal: {
+      isPerson: true,
+      say: (line) => hooks.said?.(line),
+      ask: async (question) => (await hooks.answer?.(question)) ?? '',
+    },
+    fetch,
+    copies: () => folderCopies(spec.copies),
+    loginRoles: spec.loginRoles,
+    work: {
+      async empty(tx) {
+        await own(tx);
+        await tx.unsafe(
+          `drop schema audit_partitions cascade;
+           drop table public.principals, public.entities, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
+        );
+        await worked('empty');
+      },
+      async migrate() {
+        await onItsOwn(async (sql) => {
+          const [row] = await sql<{ made: boolean }[]>`
+            select to_regclass('public.entities') is not null as made`;
+          if (row?.made !== true) await sql.unsafe(TABLES);
+        });
+        await worked('migrate');
+      },
+      async seed() {
+        await onItsOwn(
+          (sql) => sql`insert into entities (id) values (1), (2), (3), (4) on conflict do nothing`,
+        );
+        await worked('seed');
+      },
+      async problems() {
+        await worked('problems');
+        return hooks.problems?.() ?? [];
+      },
+    },
+  };
+}
+
+export interface CopyOptions {
+  /** Seconds before now at which the dump was started, and at which the copy was kept. */
+  startedAgo?: number;
+  keptAgo?: number;
+  /** Another database's four companies. */
+  otherProject?: boolean;
+  leaveOut?: string;
+}
+
+export interface Bench {
+  spec: BenchSpec;
+  hooks: BenchHooks;
+  /** The tools, to be changed by a test before it runs them. */
+  tools: CleanStartTools;
+  admin: postgres.Sql;
+  lines: string[];
+  questions: string[];
+  /** Each part of the work that ran, in order. */
+  steps: Step[];
+  site: { reply: () => { status: number; body: string }; asked: number };
+  project: string;
+  /** The line the copy's build printed; the person types it. */
+  copyLine: string;
+  copyFile: string;
+  pgTools: string;
+  makeCopy(options?: CopyOptions): Promise<void>;
+  canSignIn(role: string): Promise<boolean>;
+  /** Everything a refusal must leave as it was. */
+  state(): Promise<{ mark: string | null; rows: number | null; signIn: boolean[] }>;
+  close(): Promise<void>;
+}
+
+export const closedAnswer = (at = new Date()) => ({
+  status: 503,
+  body: JSON.stringify({ status: 'closed', time: at.toISOString() }),
+});
+
+const stamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
+
+/** A bench where every condition holds: the clean start would go through. */
+export async function openBench(): Promise<Bench> {
+  const base = requireEnv('DATABASE_URL_MIGRATOR');
+  assertLocalDatabase(base, false);
+  const tag = randomBytes(5).toString('hex');
+  const name = `${PREFIX}${tag}`;
+  const password = 'bench-login-password';
+  const loginRoles = [`cs_app_${tag}`, `cs_auth_${tag}`];
+  const cluster = postgres(base, { max: 1, onnotice: () => undefined });
+  await cluster.unsafe(`create database ${name}`);
+  for (const role of loginRoles) {
+    await cluster.unsafe(`create role ${role} login password '${password}'`);
+  }
+  const url = new URL(base);
+  url.hostname = '127.0.0.1';
+  url.pathname = `/${name}`;
+  const admin = postgres(url.href, { max: 1, onnotice: () => undefined });
+  await admin.unsafe(TABLES);
+  const [asha, ravi] = [randomUUID(), randomUUID()];
+  await admin`insert into principals values (${asha}, 'Demo Asha'), (${ravi}, 'Demo Ravi')`;
+  await admin`insert into entities (id, created_at) select g, now() - interval '20 days'
+                from generate_series(1, 4) g`;
+  for (const table of RECORD_TABLES) {
+    await admin`insert into ${admin(table)} (created_at, created_by) values
+      (now() - interval '3 days', ${asha}), (now() - interval '2 days', ${ravi})`;
+  }
+  await admin`insert into audit_partitions.audit_logs_default (created_at)
+                values (now() - interval '2 days')`;
+  await admin.unsafe(`comment on database ${name} is '${PRE_LAUNCH_MARK}'`);
+
+  const folder = mkdtempSync(join(tmpdir(), 'clean-start-'));
+  const copies = join(folder, 'copies');
+  const pgTools = join(folder, 'bin');
+  mkdirSync(pgTools);
+  writeFileSync(
+    join(pgTools, 'pg_restore'),
+    `#!/usr/bin/env bash
+here=$(dirname "$0")
+case " $* " in
+  *" --version "*) cat "$here/version" ;;
+  *" --list "*) cat "$here/list" ;;
+  *" --table=entities "*) cat "$here/entities" ;;
+  *) exit "$(cat "$here/whole")" ;;
+esac
+`,
+  );
+  chmodSync(join(pgTools, 'pg_restore'), 0o755);
+  writeFileSync(join(pgTools, 'version'), 'pg_restore (PostgreSQL) 17.6\n');
+  writeFileSync(join(pgTools, 'whole'), '0');
+
+  const site: Bench['site'] = { reply: () => closedAnswer(), asked: 0 };
+  const server = createServer((_request, response) => {
+    site.asked += 1;
+    const { status, body } = site.reply();
+    response.writeHead(status, { 'content-type': 'application/json' }).end(body);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const spec: BenchSpec = {
+    url: url.href,
+    site: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    copies,
+    pgTools,
+    loginRoles,
+  };
+
+  const canSignIn = async (role: string): Promise<boolean> => {
+    const own = new URL(url.href);
+    own.username = role;
+    own.password = password;
+    const sql = postgres(own.href, { max: 1, connect_timeout: 5 });
+    try {
+      await sql`select 1`;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      await sql.end();
+    }
+  };
+
+  const bench: Bench = {
+    spec,
+    hooks: {},
+    tools: undefined as unknown as CleanStartTools,
+    admin,
+    lines: [],
+    questions: [],
+    steps: [],
+    site,
+    project: `127.0.0.1:${url.port}/${name}`,
+    copyLine: '',
+    copyFile: '',
+    pgTools,
+    async makeCopy({ startedAgo = 120, keptAgo = 60, otherProject = false, leaveOut } = {}) {
+      const kept = new Date(Date.now() - keptAgo * 1000);
+      const started = new Date(Date.now() - startedAgo * 1000);
+      const compact = stamp(kept).replace(/[-:]/g, '');
+      const day = kept.toISOString().slice(0, 10).replaceAll('-', '/');
+      const key = `backups/local/${day}/${compact}-7.dump`;
+      const bytes = randomBytes(64);
+      bench.copyFile = join(copies, key);
+      mkdirSync(dirname(bench.copyFile), { recursive: true });
+      writeFileSync(bench.copyFile, bytes);
+      const sha = createHash('sha256').update(bytes).digest('hex');
+      const tables = await admin<{ schema: string; name: string }[]>`
+        select schemaname as schema, tablename as name from pg_tables
+         where schemaname in ('public', 'audit_partitions') order by 1, 2`;
+      writeFileSync(
+        join(pgTools, 'list'),
+        [
+          ';',
+          `; Archive created at ${stamp(started).replace('T', ' ').replace('Z', '')} UTC`,
+          ';     dbname: postgres',
+          ';     Format: CUSTOM',
+          ';     Dumped from database version: 17.6',
+          ';',
+          '; Selected TOC Entries:',
+          ';',
+          '215; 1259 16390 TABLE public accounts postgres',
+          ...tables
+            .filter((t) => `${t.schema}.${t.name}` !== leaveOut)
+            .map((t, i) => `${4000 + i}; 0 ${16390 + i} TABLE DATA ${t.schema} ${t.name} postgres`),
+          '',
+        ].join('\n'),
+      );
+      const companies = await admin<{ id: number; at: string }[]>`
+        select id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') as at
+          from entities order by id`;
+      writeFileSync(
+        join(pgTools, 'entities'),
+        [
+          "SET client_encoding = 'UTF8';",
+          'COPY public.entities (id, created_at) FROM stdin;',
+          ...companies.map(
+            (c) =>
+              `${c.id}\t${otherProject ? '2026-01-05 09:00:00.5' : c.at.replace(/\.?0+$/, '')}+00`,
+          ),
+          '\\.',
+          '',
+        ].join('\n'),
+      );
+      bench.copyLine = `Kept ${key}, version none (SHA-256 ${sha}), the data of ${tables.length} tables, 4.0K.`;
+    },
+    canSignIn,
+    async state() {
+      const [row] = await admin<{ mark: string | null; made: boolean }[]>`
+        select shobj_description(oid, 'pg_database') as mark,
+               to_regclass('public.accounts') is not null as made
+          from pg_database where datname = current_database()`;
+      const rows =
+        row?.made === true
+          ? ((await admin<{ n: number }[]>`select count(*)::int as n from accounts`)[0]?.n ?? 0)
+          : null;
+      const signIn: boolean[] = [];
+      for (const role of loginRoles) signIn.push(await canSignIn(role));
+      return { mark: row?.mark ?? null, rows, signIn };
+    },
+    async close() {
+      await admin.end();
+      await new Promise((done) => server.close(done));
+      await cluster.unsafe(`drop database if exists ${name} with (force)`);
+      for (const role of loginRoles) await cluster.unsafe(`drop role if exists ${role}`);
+      await cluster.end();
+      rmSync(folder, { recursive: true, force: true });
+    },
+  };
+  await bench.makeCopy();
+  bench.hooks = {
+    answer: (question) => {
+      bench.questions.push(question);
+      if (question.includes('project')) return bench.project;
+      if (question.includes('copy')) return bench.copyLine;
+      return agree(question);
+    },
+    said: (line) => bench.lines.push(line),
+    worked: (step) => void bench.steps.push(step),
+  };
+  bench.tools = cleanStartTools(spec, {
+    answer: (question) => bench.hooks.answer?.(question) ?? '',
+    said: (line) => bench.hooks.said?.(line),
+    worked: (step) => bench.hooks.worked?.(step),
+    problems: () => bench.hooks.problems?.() ?? [],
+  });
+  return bench;
+}

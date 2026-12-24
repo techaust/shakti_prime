@@ -1,0 +1,436 @@
+import { chmodSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CleanStartRefused, type RefusalCode } from '../../src/clean-start/refusal';
+import { cleanStart } from '../../src/clean-start/run';
+import { PRE_LAUNCH_MARK } from '../../src/database-marks';
+import { agree, closedAnswer, openBench, type Bench } from './support/clean-start-bench';
+
+// The clean start's refusals (docs/runs/phase7/production-only.md), each through the whole tool on
+// a database of its own: everything holds but the one thing the test takes away, and nothing may
+// have been emptied. What empties is a stand-in that works on that database only.
+
+let bench: Bench;
+beforeEach(async () => {
+  bench = await openBench();
+});
+afterEach(async () => {
+  await bench.close();
+});
+
+const untouched = { mark: PRE_LAUNCH_MARK, rows: 2, signIn: [true, true] };
+
+async function refusal(run: () => Promise<unknown> = () => cleanStart(bench.tools)) {
+  const error = await run().then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  if (!(error instanceof CleanStartRefused)) throw new Error('no refusal', { cause: error });
+  return error;
+}
+
+/** Refused for this reason, in words that say what happened and what to do, with nothing changed. */
+async function refusedUntouched(code: RefusalCode): Promise<CleanStartRefused> {
+  const error = await refusal();
+  expect(error.code).toBe(code);
+  expect(error.message).toMatch(/\. .+\.\nNothing was changed\.$/s);
+  expect(bench.steps).toEqual([]);
+  return error;
+}
+
+const answering = (word: string, answer: (question: string) => string | Promise<string>) => {
+  const before = bench.hooks.answer;
+  bench.hooks.answer = (question) =>
+    question.includes(word) ? answer(question) : (before?.(question) ?? '');
+};
+
+const setEnv = (values: Record<string, string | undefined>) => {
+  bench.tools.env = { ...bench.tools.env, ...values };
+};
+const hosted = (ref: string, login = 'postgres') =>
+  `postgresql://${login}.${ref}:made-up@aws-0-ap-south-1.pooler.supabase.com:5432/postgres`;
+const [refA, refB] = ['a'.repeat(20), 'b'.repeat(20)];
+
+describe('with every condition met', () => {
+  it('empties, starts again as on the first day, takes the mark off and lets the logins back in', async () => {
+    await cleanStart(bench.tools);
+    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems']);
+    expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+    expect(bench.lines.join('\n')).toMatch(/The site is still shut/);
+  });
+
+  it('says what it would remove, and who made the last ones, before it asks', async () => {
+    let shown = '';
+    answering('remove', (question) => {
+      shown = bench.lines.join('\n');
+      return agree(question);
+    });
+    await cleanStart(bench.tools);
+    for (const kind of ['Customers', 'Leads', 'Orders', 'Payments', 'Files', 'Team members']) {
+      expect(shown).toMatch(new RegExp(`${kind}: 2, the last made by Demo Ravi on \\d\\d-\\d\\d-`));
+    }
+    // Two rows in each of the six tables, two people, four companies and one line of the log.
+    expect(shown).toContain('All records together: 19');
+  });
+
+  it('cannot run a second time', async () => {
+    await cleanStart(bench.tools);
+    bench.steps.length = 0;
+    expect((await refusal()).code).toBe('no-mark');
+    expect(bench.steps).toEqual([]);
+  });
+});
+
+describe('who starts it', () => {
+  it('refuses with no person at a terminal, before it asks or opens anything', async () => {
+    bench.tools.terminal.isPerson = false;
+    bench.tools.env = { ...bench.tools.env, DATABASE_URL_MIGRATOR: 'not an address' };
+    await refusedUntouched('no-person');
+    expect(bench.questions).toEqual([]);
+    expect(bench.site.asked).toBe(0);
+  });
+
+  it.each(['CI', 'GITHUB_ACTIONS', 'CODEBUILD_BUILD_ID', 'CLAUDECODE', 'AI_AGENT', 'VITEST'])(
+    'refuses where %s is set, even at a terminal',
+    async (name) => {
+      setEnv({ [name]: '1' });
+      await refusedUntouched('automated');
+      expect(bench.questions).toEqual([]);
+    },
+  );
+});
+
+describe('the environment', () => {
+  it.each(['production', 'staging', 'local'])('refuses BOS_ENVIRONMENT=%s', async (value) => {
+    setEnv({ BOS_ENVIRONMENT: value });
+    await refusedUntouched('environment-named');
+    expect(bench.questions).toEqual([]);
+  });
+
+  it.each(['BETTER_AUTH_SECRET', 'QSTASH_TOKEN', 'BOS_SECRETS_ARN', 'MAILER'])(
+    "refuses a shell that holds the app's settings (%s)",
+    async (name) => {
+      setEnv({ [name]: 'made-up' });
+      await refusedUntouched('app-settings');
+    },
+  );
+
+  it('refuses a database address that is missing, unreadable or names two hosts', async () => {
+    setEnv({ DATABASE_URL_MIGRATOR: '' });
+    await refusedUntouched('address-missing');
+    for (const address of [
+      'made up',
+      bench.spec.url.replace('127.0.0.1', '127.0.0.1,db.example.com'),
+      `${bench.spec.url}?host=db.example.com`,
+      `postgres://postgres:made-up@db.example.com:5432/postgres`,
+      hosted(refA).replace(':5432', ':6543'),
+      hosted(refA, 'app_user'),
+    ]) {
+      setEnv({ DATABASE_URL_MIGRATOR: address });
+      await refusedUntouched('address-unreadable');
+    }
+  });
+
+  it('refuses a local run that would reach a hosted address, and a hosted run a local one', async () => {
+    setEnv({ DATABASE_URL: hosted(refA, 'app_user') });
+    await refusedUntouched('address-mixed');
+    setEnv({ DATABASE_URL: undefined, CLEAN_START_LOCAL_SITE: 'https://site.example.com' });
+    await refusedUntouched('address-mixed');
+    // A hosted database, with the site and the copies of this machine still set.
+    setEnv({ DATABASE_URL_MIGRATOR: hosted(refA), CLEAN_START_LOCAL_SITE: bench.spec.site });
+    await refusedUntouched('address-mixed');
+    setEnv({ CLEAN_START_LOCAL_SITE: undefined, CLEAN_START_LOCAL_COPIES: undefined });
+    setEnv({ DATABASE_URL: bench.spec.url });
+    await refusedUntouched('address-mixed');
+    expect(bench.questions).toEqual([]);
+  });
+});
+
+describe("the project's reference", () => {
+  it('refuses when it is not typed, or mistyped, and never says what it should be', async () => {
+    for (const [typed, code] of [
+      ['  ', 'project-not-typed'],
+      [bench.project.slice(0, -1), 'project-differs'],
+      [bench.project.toUpperCase(), 'project-differs'],
+    ] as const) {
+      answering('project', () => typed);
+      const error = await refusedUntouched(code);
+      expect(`${error.message}${bench.lines.join('')}`).not.toContain(bench.project);
+    }
+  });
+
+  it('refuses a hosted project that is not the one of every address, before it connects', async () => {
+    const all = { CLEAN_START_LOCAL_SITE: undefined, CLEAN_START_LOCAL_COPIES: undefined };
+    bench.tools.fetch = () => Promise.reject(new Error('no request may leave this machine'));
+    setEnv({ ...all, DATABASE_URL_MIGRATOR: hosted(refA) });
+    answering('project', () => refB);
+    await refusedUntouched('project-differs');
+    setEnv({ DATABASE_URL_AUTH: hosted(refB, 'auth_service') });
+    answering('project', () => refA);
+    await refusedUntouched('project-differs');
+  });
+});
+
+describe('two people at once', () => {
+  it('refuses the second while the first is still at the question', async () => {
+    let second: CleanStartRefused | undefined;
+    answering('remove', async (question) => {
+      second ??= await refusal(() => cleanStart({ ...bench.tools }));
+      return agree(question);
+    });
+    await cleanStart(bench.tools);
+    expect(second?.code).toBe('someone-else');
+    expect(second?.message).toContain('Nothing was changed.');
+    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems']);
+  });
+
+  it('refuses while the migrations of a release run', async () => {
+    await bench.admin`select pg_advisory_lock(hashtext('shakti.migrate'))`;
+    await refusedUntouched('release-running');
+  });
+
+  it('refuses when its connection was lost and made again behind the question', async () => {
+    answering('remove', async (question) => {
+      await bench.admin`select pg_terminate_backend(pid) from pg_stat_activity
+         where datname = current_database() and application_name = 'shakti-clean-start'`;
+      await new Promise((done) => setTimeout(done, 300));
+      return agree(question);
+    });
+    const error = await refusal();
+    expect(['connection-changed', 'database-unreadable']).toContain(error.code);
+    expect(bench.steps).toEqual([]);
+    expect(await bench.state()).toEqual(untouched);
+  });
+});
+
+describe('the marks', () => {
+  const mark = (text: string | null) =>
+    bench.admin.unsafe(
+      `comment on database ${bench.project.split('/')[1] ?? ''} is ${text === null ? 'null' : `'${text}'`}`,
+    );
+  const goLive = (text: string) => bench.admin.unsafe(`comment on schema public is '${text}'`);
+
+  it('refuses without the mark, and with another one', async () => {
+    await mark(null);
+    await refusedUntouched('no-mark');
+    for (const text of [
+      PRE_LAUNCH_MARK.toUpperCase(),
+      `${PRE_LAUNCH_MARK} `,
+      `${PRE_LAUNCH_MARK}.`,
+      'shakti clean start under way',
+      'default administrative connection database',
+    ]) {
+      await mark(text);
+      await refusedUntouched('other-mark');
+    }
+    expect(bench.site.asked).toBe(0);
+  });
+
+  it('refuses with a mark of go-live, whatever its words, the pre-launch mark beside it', async () => {
+    for (const text of ['shakti live', 'anything a person wrote there']) {
+      await goLive(text);
+      await refusedUntouched('live');
+    }
+    expect(await bench.state()).toEqual(untouched);
+  });
+
+  it('refuses when either changes while the question stands', async () => {
+    answering('remove', async (question) => {
+      await goLive('shakti live');
+      return agree(question);
+    });
+    await refusedUntouched('live');
+    await bench.admin.unsafe(`comment on schema public is null`);
+    answering('remove', async (question) => {
+      await mark(null);
+      return agree(question);
+    });
+    await refusedUntouched('no-mark');
+    expect(await bench.state()).toEqual({ ...untouched, mark: null });
+  });
+});
+
+describe('the site', () => {
+  const json = (body: unknown) => JSON.stringify(body);
+  const now = () => new Date().toISOString();
+
+  it('refuses while it serves', async () => {
+    for (const reply of [
+      { status: 200, body: json({ status: 'ok', time: now(), commit: null }) },
+      { status: 503, body: json({ status: 'ok', time: now(), commit: null }) },
+      { status: 200, body: json({ status: 'closed', time: now() }) },
+    ]) {
+      bench.site.reply = () => reply;
+      await refusedUntouched('site-serves');
+    }
+  });
+
+  it('refuses when its answer cannot be read, is an old one, or does not come', async () => {
+    for (const reply of [
+      { status: 503, body: '<html>Service Unavailable</html>' },
+      { status: 503, body: json({ status: 'closed' }) },
+      { status: 503, body: json({ status: 'closed', time: now(), more: 1 }) },
+      closedAnswer(new Date(Date.now() - 5 * 60_000)),
+      closedAnswer(new Date(Date.now() + 5 * 60_000)),
+    ]) {
+      bench.site.reply = () => reply;
+      await refusedUntouched('site-unreadable');
+    }
+    // A port nothing listens on.
+    setEnv({ CLEAN_START_LOCAL_SITE: 'http://127.0.0.1:1' });
+    await refusedUntouched('site-unreadable');
+  });
+
+  it('refuses when one of its answers still serves', async () => {
+    bench.site.reply = () =>
+      bench.site.asked % 3 === 0 ? { status: 200, body: '{}' } : closedAnswer();
+    await refusedUntouched('site-serves');
+  });
+
+  it('refuses when it is opened again while the question stands', async () => {
+    answering('remove', (question) => {
+      bench.site.reply = () => ({ status: 200, body: '{}' });
+      return agree(question);
+    });
+    await refusedUntouched('site-serves');
+    expect(await bench.state()).toEqual(untouched);
+  });
+});
+
+describe('the copy', () => {
+  it('refuses when none is named, or the line is not one the backup printed', async () => {
+    for (const line of [
+      '',
+      'none',
+      bench.copyLine.replace('Kept backups/local/', 'Kept backups/production/'),
+      bench.copyLine.replace('/local/', '/local/../'),
+      bench.copyLine.replace(/SHA-256 \w{4}/, 'SHA-256 '),
+      bench.copyLine.replace(/\d{8}T/, '20200101T'),
+    ]) {
+      answering('copy', () => line);
+      await refusedUntouched('copy-not-named');
+    }
+  });
+
+  it('refuses one kept, or started, more than an hour ago, and one from the future', async () => {
+    await bench.makeCopy({ startedAgo: 3700, keptAgo: 3650 });
+    await refusedUntouched('copy-too-old');
+    await bench.makeCopy({ startedAgo: 3700, keptAgo: 60 });
+    await refusedUntouched('copy-too-old');
+    await bench.makeCopy({ startedAgo: -900, keptAgo: -900 });
+    await refusedUntouched('copy-does-not-open');
+  });
+
+  it('refuses one that is not there', async () => {
+    rmSync(bench.copyFile);
+    await refusedUntouched('copy-missing');
+  });
+
+  it('refuses one that does not open: other bytes, not a copy, or damaged further in', async () => {
+    writeFileSync(bench.copyFile, 'other bytes');
+    await refusedUntouched('copy-does-not-open');
+    await bench.makeCopy();
+    writeFileSync(join(bench.pgTools, 'whole'), '1');
+    await refusedUntouched('copy-does-not-open');
+    writeFileSync(join(bench.pgTools, 'whole'), '0');
+    writeFileSync(join(bench.pgTools, 'list'), 'nothing a copy would say\n');
+    await refusedUntouched('copy-does-not-open');
+  });
+
+  it('refuses one it may not read', async () => {
+    // A folder in the file's place is what a refused read looks like to the root user too.
+    bench.tools.copies = () => ({ open: () => Promise.resolve({ state: 'shut' }) });
+    await refusedUntouched('copy-does-not-open');
+  });
+
+  it("refuses another project's, and one that lacks a table", async () => {
+    await bench.makeCopy({ otherProject: true });
+    await refusedUntouched('copy-other-project');
+    await bench.makeCopy({ leaveOut: 'audit_partitions.audit_logs_default' });
+    expect((await refusedUntouched('copy-incomplete')).message).toContain('audit_logs_default');
+  });
+
+  it('refuses one started before the last thing was written', async () => {
+    await bench.admin`insert into audit_partitions.audit_logs_default default values`;
+    await refusedUntouched('written-since-copy');
+  });
+
+  it('refuses one that grew older than an hour while the question stood', async () => {
+    await bench.makeCopy({ startedAgo: 3598, keptAgo: 3597 });
+    answering('remove', async (question) => {
+      await new Promise((done) => setTimeout(done, 3000));
+      return agree(question);
+    });
+    await refusedUntouched('copy-too-old');
+  });
+
+  it('refuses without the PostgreSQL 17 tools', async () => {
+    writeFileSync(join(bench.pgTools, 'version'), 'pg_restore (PostgreSQL) 16.9\n');
+    await refusedUntouched('tools-missing');
+    chmodSync(join(bench.pgTools, 'pg_restore'), 0o644);
+    await refusedUntouched('tools-missing');
+  });
+});
+
+describe('the count and the question', () => {
+  it('refuses any answer but the one asked for', async () => {
+    for (const typed of ['', 'yes', 'y', 'remove 18 records', 'Remove 19 records']) {
+      answering('remove', () => typed);
+      await refusedUntouched('not-agreed');
+    }
+    expect(await bench.state()).toEqual(untouched);
+  });
+
+  it('shows the new numbers and asks again when somebody still writes', async () => {
+    let asked = 0;
+    answering('remove', async (question) => {
+      asked += 1;
+      if (asked === 1) await bench.admin`insert into accounts default values`;
+      return agree(question);
+    });
+    // The new customer is also newer than the copy, so the second time ends in that refusal.
+    await refusedUntouched('written-since-copy');
+    expect(bench.lines.join('\n')).toContain('Customers: 3');
+    expect((await bench.state()).rows).toBe(3);
+  });
+
+  it('asks again for a change that no copy misses, and goes on with the new number', async () => {
+    const questions: string[] = [];
+    answering('remove', async (question) => {
+      questions.push(question);
+      if (questions.length === 1) {
+        await bench.admin`delete from files where id = (select id from files limit 1)`;
+      }
+      return agree(question);
+    });
+    await cleanStart(bench.tools);
+    expect(questions.map(agree)).toEqual(['remove 19 records', 'remove 18 records']);
+    expect(bench.steps[0]).toBe('empty');
+  });
+
+  it('gives up when it changes a third time', async () => {
+    answering('remove', async (question) => {
+      await bench.admin`delete from files where id = (select id from files limit 1)`;
+      await bench.admin`delete from payments where id = (select id from payments limit 1)`;
+      await bench.admin`delete from users where id = (select id from users limit 1)`;
+      await bench.admin`insert into audit_partitions.audit_logs_default (created_at)
+                          values (now() - interval '1 day')`;
+      return agree(question);
+    });
+    await refusedUntouched('still-changing');
+  });
+
+  it('refuses while something still works in a table, and leaves it be', async () => {
+    const other = bench.admin;
+    await other.unsafe('begin');
+    await other.unsafe('update accounts set created_at = created_at');
+    await refusedUntouched('database-busy');
+    await other.unsafe('rollback');
+    expect(await bench.state()).toEqual(untouched);
+  });
+
+  it("refuses a database without the app's tables", async () => {
+    await bench.admin`drop table sales_orders`;
+    await refusedUntouched('not-the-app');
+  });
+});
