@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 24-12-2026 15:17 UTC
+updated: 24-12-2026 15:25 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 880
@@ -18,11 +18,3 @@ run_file: docs/runs/phase7/vs-home-work.md
 wait_for: none
 done_when: report: vs-home-work done
 note: The early check is approved; the screens of the six homes are open. The lead's answers stand at the end of the report.
-
-lane: 985
-role: fix
-branch: feat/vs-settings-people
-run_file: docs/runs/phase7/vs-settings-people.md
-wait_for: none
-done_when: report: vs-settings-people last mends
-note: Beside the six homes, short. Your round held in every race; four small things are left, N1 first. The lead's word stands at the end of the reports.
