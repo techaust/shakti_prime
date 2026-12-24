@@ -332,4 +332,8 @@ Eleven changes, each made alone to a function and then taken back, are each caug
 - Of somebody who came more than once and is gone, only the last way out is given.
 - In a team of more than 200 callers, one beyond the 200 who has work would read `inTeam` false. The sum is right.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the record, its writer and the definers stand; the three decisions too. Go straight on with point 4: the screens, the copy and the help. `fix/fu-teams` now stands on today's `main` with the settings, the public pages and the error sentences (migrations 0455 to 0458): take its tip in, and number after it. A failure's sentence comes from `useSayError()` and `useErrorWords()` now, never from `useTranslations('errors')`.
+
 ## Review
