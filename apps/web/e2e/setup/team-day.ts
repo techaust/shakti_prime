@@ -85,6 +85,8 @@ export async function ensureTeamDayJourney(seed: TeamDaySeed): Promise<void> {
   for (const key of Object.keys(people) as (keyof typeof people)[]) {
     const history = stays[key];
     const id = await ensurePerson(key, people[key], history.at(-1)?.teamId ?? null);
+    // They have called, so they have signed in: Home says of the invited that they cannot yet.
+    await asMigrator((m) => m`update users set status = 'active' where id = ${id}`);
     await writeTeamHistory(id, E, history);
     // One call in each place they were this month, a minute after they came to it.
     for (let place = 0; place < history.length; place += 1) {
