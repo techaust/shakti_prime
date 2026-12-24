@@ -550,12 +550,14 @@ describe('the queue of Papers and approvals', () => {
 
   it('agrees with what each project waits for: the same turn and the same button', async () => {
     // The other two sent approvals stand at a stage that still lacks a paper, which the rule says first.
-    expect(await agreesFor(manager)).toBe(11);
+    expect(await agreesFor(manager)).toHaveLength(11);
   });
 
   it('offers a Field Engineer what the pages of their own projects offer, and never a paper with an identity or bank detail', async () => {
     // A colleague's check waits for the sign-off: the page says so, and nobody here acts on it.
-    expect(await agreesFor(engineer, [p.checkColleague], [p.sensitive])).toBe(5);
+    const same = await agreesFor(engineer, [p.checkColleague], [p.sensitive]);
+    const whole = [p.returned, p.toSend, p.paper, p.checkEngineer];
+    expect(same.sort()).toEqual(whole.map((one) => one.id).sort());
     // Filing such a paper asks `documents.sensitive.read`, which no Field Engineer holds.
     const rows = (await queue(engineer, { side: 'waiting' })).rows;
     expect(rows.find((r) => r.projectId === p.sensitive.id)).toMatchObject({
@@ -565,7 +567,7 @@ describe('the queue of Papers and approvals', () => {
   });
 
   /**
-   * Each project the reader's list names, said the same by the queue; how many were compared.
+   * Each project the reader's list names, said the same by the queue; those that were compared.
    * `absent` are those nobody but another person acts on, which the queue leaves out; `apart` are
    * looked at by the test itself.
    */
@@ -573,7 +575,7 @@ describe('the queue of Papers and approvals', () => {
     who: Principal,
     absent: readonly Made[] = [],
     apart: readonly Made[] = [],
-  ): Promise<number> {
+  ): Promise<string[]> {
     const [without, skipped] = [absent, apart].map((of) => new Set(of.map((one) => one.id)));
     const [todo, waiting] = [await queue(who), await queue(who, { side: 'waiting' })];
     const rows = [...todo.rows, ...waiting.rows];
@@ -588,7 +590,7 @@ describe('the queue of Papers and approvals', () => {
       papers_to_file: 'paper_to_check',
       customer_asked: 'customer_asked',
     };
-    let compared = 0;
+    const compared: string[] = [];
     for (const line of board.rows) {
       const kind = kinds[line.waiting.kind];
       if (kind === undefined || skipped?.has(line.id)) continue;
@@ -597,7 +599,7 @@ describe('the queue of Papers and approvals', () => {
         expect([row, line.waiting.action]).toEqual([undefined, null]);
         continue;
       }
-      compared += 1;
+      compared.push(line.id);
       expect({ project: line.projectNo, kind, action: row?.action }).toEqual({
         project: line.projectNo,
         kind,
