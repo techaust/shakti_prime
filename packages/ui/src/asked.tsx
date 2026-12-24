@@ -3,10 +3,14 @@
 import { LoaderCircle } from 'lucide-react';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 
+/** One question is on its way; the page is dark, and a keyboard reaches its other buttons still. */
+let onItsWay = false;
+
 /**
  * The code of a question, fetched once somebody asks it: `asked` says that one is open. Until it
  * is here the page shows `AskedComing`; Escape, or a fetch that failed, calls the question off
- * through `onGone`, so that the next press asks, and fetches, again.
+ * through `onGone`, so that the next press asks, and fetches, again. A second one asked meanwhile
+ * is called off at once: two dialogs never open one over the other.
  */
 export function useAskedPart<T>(
   load: () => Promise<T>,
@@ -20,6 +24,11 @@ export function useAskedPart<T>(
   const gone = useEffectEvent(onGone);
   useEffect(() => {
     if (!coming) return undefined;
+    if (onItsWay) {
+      gone(false);
+      return undefined;
+    }
+    onItsWay = true;
     let current = true;
     const leave = (event: KeyboardEvent) => {
       if (event.key === 'Escape') gone(false);
@@ -35,6 +44,7 @@ export function useAskedPart<T>(
     );
     return () => {
       current = false;
+      onItsWay = false;
       document.removeEventListener('keydown', leave);
     };
   }, [coming]);

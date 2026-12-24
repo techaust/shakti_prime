@@ -2482,6 +2482,10 @@
   },
   "earlyPress": {
     "waits": "The page is still loading. What you pressed is done as soon as it is ready.",
+    "escape": "Press Escape to stop.",
+    "doNotSend": "Do not send",
+    "stopped": "Nothing was sent. Press the button again when you are ready.",
+    "changed": "The form changed while the page was loading, so nothing was sent. Look it over, then press the button again.",
     "freed": "The page did not load fully, so nothing was sent. Check your signal, then press the button again. If that does not help, refresh the page."
   },
   "common": {
@@ -2496,7 +2500,7 @@
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
     "questionComing": "The question is opening",
-    "questionNotOpened": "The question did not open. Check your signal and try again.",
+    "questionNotOpened": "The question did not open. Check your signal and try again. If that does not help, refresh the page.",
     "notNow": "Not now",
     "device": "{browser} on {system}",
     "browser": {

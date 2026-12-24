@@ -8,12 +8,36 @@ type Kept = Box & {
   _valueTracker?: { setValue: (value: string) => void };
 };
 
+type Held = string | boolean;
+
 /** What is said of a press that is held, from the caller's catalogue. */
 export interface EarlyPressWords {
   /** The page is still on its way. */
   waits: string;
-  /** It did not come: nothing was sent, and the button can be pressed again. */
+  /** The way out for a keyboard, said after `waits`; a phone has the button alone. */
+  escape: string;
+  /** The button that calls the press off. */
+  stop: string;
+  /** It was called off: by Escape, by the button, or by going elsewhere. */
+  stopped: string;
+  /** A box no longer holds what the person left in it, so the press was not made. */
+  changed: string;
+  /** The page did not come: nothing was sent, and the button can be pressed again. */
   freed: string;
+}
+
+/** A press that waits for the page. */
+interface Hold {
+  form: HTMLFormElement;
+  /** The button pressed; none for Enter in a form without one. */
+  button: HTMLButtonElement | null;
+  /** The page that is one form, or the form. */
+  place: Element;
+  /** When, by the clock on the wall: a timer stands still while a phone sleeps. */
+  at: number;
+  path: string;
+  /** What each box held when the person last saw to it. */
+  saw: Map<Kept, Held>;
 }
 
 declare global {
@@ -31,82 +55,222 @@ declare global {
  * arrived, on a slow phone, the browser would send it itself, with everything typed in the address.
  * This holds the press back and marks its button. When the button's part of the page is ready it
  * says so, and then what the person did counts: the page hears what was typed and chosen, and the
- * button is pressed again, once however often they did, so the form goes by its own checks with
- * what its boxes then hold.
+ * button is pressed again, once however often they did, so the form goes by its own checks.
  *
- * A second later the page says that the press waits, and after 20 seconds the button is free again,
- * with a word that nothing was sent: the code may never come. That press is then over, and the
- * next one is held in the same way. Both sentences are read out by a screen reader.
+ * It never does what the person no longer wants, nor saves what they did not type. Escape, "Do not
+ * send", a link, any button but a form's own, a step back and another address end the press. It is
+ * not made either when a box then holds anything but what the person left in it, or after 20
+ * seconds, since the code may never come. Each time a sentence says that nothing was sent. While
+ * the press waits, one says so after a second. The sentence stands under the form, in room the page
+ * makes for it, and goes at the next typing.
+ *
+ * Typing is heard on the way down (`true`): while the page takes over a part, React stops the event
+ * before it comes up again. What a form has is read past its own names (`Element.prototype`), since
+ * a box named `closest` stands in the place of the form's own `closest`.
  *
  * Three kinds of form are let go: one the page's code has already taken (`defaultPrevented`), one
  * that says how it is sent (a server action's own post, which has an `action` too, or `get` for a
  * search that belongs in the address) and one React keeps by itself (a `javascript:` address,
  * `use-checked-form.ts`). A bare `method="post"` is held like the rest: the page it asks for would
- * come back with every box empty.
+ * come back with every box empty. An action's post goes once: a second one would take the place of
+ * the first one's answer, and with a new password it would come from a sign-in that has ended.
  */
 function earlyPress(words: EarlyPressWords): void {
   const mark = 'data-pressed-early';
+  const room = 'data-early-room';
+  const longest = 20_000;
+  const element = Element.prototype;
   /** The forms, and the pages that are one form, whose code is here. */
   const ready = new WeakSet<Element>();
-  const pageOf = (part: Element) => part.closest('[data-form-page]');
-  /** Where the two sentences stand; an `output` is read out politely when it changes. */
-  let note: HTMLOutputElement | undefined;
-  let later: number[] = [];
-  const say = (text: string) => {
-    if (note) note.textContent = text;
-  };
-  const quiet = () => {
-    later.forEach(clearTimeout);
-    say('');
-  };
-  const isTick = (box: Box): box is HTMLInputElement => /^(checkbox|radio)$/.test(box.type);
+  /** When a form was last sent by the browser as an action's own post. */
+  const posted = new WeakMap<Element, number>();
+  const holds = new Set<Hold>();
+  /** Why a press came to nothing, and the form it was made in. */
+  let word: { text: string; form: Element } | undefined;
+  /** The form the sentence stands under. */
+  let under: Element | undefined;
+  let note: HTMLElement | undefined;
+  let timer: number | undefined;
+  let telling = false;
 
-  addEventListener('submit', (event) => {
-    const form = event.target as HTMLFormElement;
-    // Whatever becomes of this press, the ones before it are over.
-    for (const part of [form, ...form.elements]) part.removeAttribute(mark);
-    quiet();
-    const action = form.getAttribute('action');
-    const method = form.getAttribute('method');
-    if (
-      event.defaultPrevented ||
-      method?.toLowerCase() === 'get' ||
-      (method !== null && action !== null) ||
-      action?.startsWith('javascript:')
-    )
-      return;
-    event.preventDefault();
-    (event.submitter ?? form).setAttribute(mark, '');
+  const pageOf = (part: Element) => element.closest.call(part, '[data-form-page]');
+  const isTick = (box: Box): box is HTMLInputElement => /^(checkbox|radio)$/.test(box.type);
+  const held = (box: Box): Held => (isTick(box) ? box.checked : box.value);
+  const boxesOf = (place: Element | null) =>
+    [...document.querySelectorAll<Kept>('input:not([type=hidden]),select,textarea')].filter(
+      (box) => box.form === place || pageOf(box) === place,
+    );
+  /** What boxes hold, by their names: the page may have put a new box in the place of one. */
+  const asText = (saw: Iterable<[Kept, Held]>) =>
+    [...saw]
+      .filter(([, value]) => value)
+      .map(([box, value]) => `${box.name || box.id}=${isTick(box) ? box.value : String(value)}`)
+      .sort()
+      .join('\n');
+  const read = (place: Element) => boxesOf(place).map((box): [Kept, Held] => [box, held(box)]);
+
+  /** The sentence of now, under its form. */
+  const show = () => {
+    const now = Date.now();
+    const waits = [...holds].filter((hold) => now - hold.at >= 1_000).pop();
+    const text = waits ? words.waits : (word?.text ?? '');
+    const form = waits?.form ?? word?.form;
+    if (!holds.size && !word) {
+      clearInterval(timer);
+      timer = undefined;
+    } else timer ??= window.setInterval(look, 250);
     if (!note) {
-      note = document.createElement('output');
+      if (!timer) return;
+      note = document.createElement('div');
       note.setAttribute('data-early-note', '');
+      // An `output` is read out politely when its words change, and only then.
+      const said = document.createElement('output');
+      const stop = document.createElement('button');
+      stop.type = 'button';
+      stop.textContent = words.stop;
+      said.append(document.createElement('span'), document.createElement('span'));
+      note.append(said, stop);
       document.body.append(note);
     }
-    later = [
-      window.setTimeout(say, 1_000, words.waits),
-      window.setTimeout(() => {
-        for (const part of document.querySelectorAll(`[${mark}]`)) part.removeAttribute(mark);
-        say(words.freed);
-      }, 20_000),
-    ];
+    const [said, stop] = note.children as unknown as [HTMLElement, HTMLElement];
+    const [sentence, keys] = said.children as unknown as [HTMLElement, HTMLElement];
+    const isNew = sentence.textContent !== text;
+    if (isNew) {
+      sentence.textContent = text;
+      keys.textContent = waits ? ` ${words.escape}` : '';
+    }
+    stop.hidden = !waits;
+    note.toggleAttribute('data-on', !!form);
+    if (under !== form && under) element.removeAttribute.call(under, room);
+    under = form;
+    if (!form) return;
+    element.setAttribute.call(form, room, '');
+    const root = document.documentElement;
+    const at = element.getBoundingClientRect.call(form);
+    const width = Math.min(Math.max(at.width, 288), root.clientWidth - 32);
+    const left = Math.max(Math.min(at.left, root.clientWidth - width - 16), 16);
+    note.style.width = `${String(width)}px`;
+    note.style.left = `${String(left + scrollX)}px`;
+    note.style.top = `${String(at.bottom + scrollY + 8)}px`;
+    root.style.setProperty('--early-room', `${String(note.offsetHeight + 16)}px`);
+    if (isNew) note.scrollIntoView({ block: 'nearest' });
+  };
+  /** A press is over; `text` says why nothing came of it. */
+  const drop = (hold: Hold, text?: string) => {
+    hold.button?.removeAttribute(mark);
+    holds.delete(hold);
+    if (text) word = { text, form: hold.form };
+  };
+  const isLate = (hold: Hold) => Math.abs(Date.now() - hold.at) >= longest;
+  /** Looks at the time, and where the forms are now. */
+  const look = () => {
+    for (const hold of holds)
+      if (!document.contains(hold.form)) drop(hold);
+      else if (isLate(hold)) drop(hold, words.freed);
+    if (word && !document.contains(word.form)) word = undefined;
+    show();
+  };
+  /** The person wants something else now, or may. */
+  const end = () => {
+    if (!holds.size) return;
+    for (const hold of holds) drop(hold, words.stopped);
+    show();
+  };
+
+  for (const way of ['popstate', 'beforeunload', 'pagehide']) addEventListener(way, end, true);
+  addEventListener(
+    'keydown',
+    ({ key, target }) => {
+      // Enter where there is no form chooses a line of a menu or of the search box.
+      const inForm = target instanceof Element && target.closest('form,[form]');
+      if (key === 'Escape' || (key === 'Enter' && !inForm)) end();
+    },
+    true,
+  );
+  addEventListener(
+    'click',
+    ({ target }) => {
+      const on =
+        target instanceof Element &&
+        target.closest('a[href],button,[role^=menuitem],[role=option]');
+      if (!on || (on as HTMLButtonElement).type === 'submit') return;
+      const [last] = [...holds].reverse();
+      end();
+      // Its own button goes with the press, so the focus goes back to the form's.
+      if (note?.contains(on)) last?.button?.focus();
+    },
+    true,
+  );
+
+  addEventListener(
+    'submit',
+    (event) => {
+      if (Date.now() - (posted.get(event.target as Element) ?? 0) > 60_000) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    true,
+  );
+  addEventListener('submit', (event) => {
+    const form = event.target as HTMLFormElement;
+    // Whatever becomes of this press, the ones before it in this form are over.
+    for (const hold of holds) if (hold.form === form) drop(hold);
+    if (word?.form === form) word = undefined;
+    const action = element.getAttribute.call(form, 'action');
+    const method = element.getAttribute.call(form, 'method');
+    if (
+      !event.defaultPrevented &&
+      method?.toLowerCase() !== 'get' &&
+      !action?.startsWith('javascript:')
+    ) {
+      if (method !== null && action !== null) posted.set(form, Date.now());
+      else {
+        event.preventDefault();
+        const button = event.submitter as HTMLButtonElement | null;
+        button?.setAttribute(mark, '');
+        const place = pageOf(form) ?? form;
+        holds.add({
+          form,
+          button,
+          place,
+          at: Date.now(),
+          path: location.pathname,
+          saw: new Map(read(place)),
+        });
+      }
+    }
+    show();
   });
 
-  addEventListener('input', (event) => {
-    const box = event.target as Kept;
-    const page = pageOf(box);
-    if ((box.form && ready.has(box.form)) || (page && ready.has(page))) return;
-    // Of a set of choices only the last one counts.
-    if (box.type === 'radio')
-      for (const other of box.form?.elements ?? [])
-        if ((other as Kept).name === box.name) delete (other as Kept).typedEarly;
-    box.typedEarly = isTick(box) ? box.checked : box.value;
-  });
+  addEventListener(
+    'input',
+    (event) => {
+      if (telling) return;
+      const box = event.target as Kept;
+      const page = pageOf(box);
+      // Of a set of choices only the last one counts.
+      const changed =
+        box.type === 'radio'
+          ? boxesOf(box.form).filter(({ form, name }) => form === box.form && name === box.name)
+          : [box];
+      for (const { place, saw } of holds)
+        if (place === box.form || place === page)
+          for (const other of changed) saw.set(other, held(other));
+      if (word) {
+        word = undefined;
+        show();
+      }
+      if ((box.form && ready.has(box.form)) || (page && ready.has(page))) return;
+      for (const other of changed) delete other.typedEarly;
+      box.typedEarly = held(box);
+    },
+    true,
+  );
 
   /** Has the page hear what a box holds, as if it were typed or chosen now. */
   const tell = (box: Kept) => {
     const now = box.typedEarly;
     delete box.typedEarly;
-    const held = () => (isTick(box) ? box.checked : box.value);
     const sent = isTick(box)
       ? box.defaultChecked
       : 'options' in box
@@ -114,14 +278,31 @@ function earlyPress(words: EarlyPressWords): void {
         : box.defaultValue;
     if (now === undefined || now === sent) return;
     // The page drew itself again meanwhile, and put back what it knew of.
-    if (held() === sent) {
+    if (held(box) === sent) {
       if (isTick(box)) box.checked = now === true;
       else box.value = String(now);
     }
     box._valueTracker?.setValue(String(sent));
     // A bare `click` tells React of a tick, and does not change it as a press would.
+    telling = true;
     for (const type of [...(isTick(box) ? ['click'] : []), 'input', 'change'])
       box.dispatchEvent(new Event(type, { bubbles: true }));
+    telling = false;
+  };
+
+  /** Presses again for the person, unless it is no longer what they want or what they see. */
+  const make = (hold: Hold) => {
+    const why = isLate(hold)
+      ? words.freed
+      : hold.path !== location.pathname
+        ? words.stopped
+        : asText(hold.saw) !== asText(read(hold.place))
+          ? words.changed
+          : '';
+    drop(hold, why);
+    if (why) return;
+    if (hold.button) hold.button.click();
+    else HTMLFormElement.prototype.requestSubmit.call(hold.form);
   };
 
   window.formReady = (part) => {
@@ -129,23 +310,14 @@ function earlyPress(words: EarlyPressWords): void {
     const place = button ? button.form : part && pageOf(part);
     if (!place || ready.has(place)) return;
     ready.add(place);
-    const parts = button
-      ? [place, ...(place as HTMLFormElement).elements]
-      : place.querySelectorAll('*');
     // Once every part of the page has made itself ready.
     queueMicrotask(() => {
-      for (const part of parts) if ('typedEarly' in part) tell(part as Kept);
+      for (const box of boxesOf(place)) if ('typedEarly' in box) tell(box);
     });
     setTimeout(() => {
-      // The mark is gone when the person pressed again before this. A form has one, on the button
-      // that was pressed, or on itself when it has none and Enter was.
-      for (const part of parts)
-        if (part.hasAttribute(mark)) {
-          part.removeAttribute(mark);
-          if ('requestSubmit' in part) (part as HTMLFormElement).requestSubmit();
-          else (part as HTMLElement).click();
-        }
-      if (!document.querySelector(`[${mark}]`)) quiet();
+      // Gone when the person pressed again before this.
+      for (const hold of holds) if (hold.form === place || hold.place === place) make(hold);
+      show();
     });
   };
 }

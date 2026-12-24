@@ -64,7 +64,14 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
     noticeCount(),
   ]);
   const early = await getTranslations('earlyPress');
-  const words = { waits: early('waits'), freed: early('freed') };
+  const words = {
+    waits: early('waits'),
+    escape: early('escape'),
+    stop: early('doNotSend'),
+    stopped: early('stopped'),
+    changed: early('changed'),
+    freed: early('freed'),
+  };
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
     <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>

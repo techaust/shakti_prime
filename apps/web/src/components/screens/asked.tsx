@@ -3,7 +3,7 @@
 import { toast } from '@shakti/ui';
 import { AskedComing, useAskedPart } from '@shakti/ui/asked';
 import { useTranslations } from 'next-intl';
-import { useState, type ComponentType } from 'react';
+import { useLayoutEffect, useState, type ComponentType } from 'react';
 
 /** What a dialog is told when it goes, by the name it has for it. */
 interface Closes {
@@ -12,6 +12,25 @@ interface Closes {
   onOpenChange?: (open: boolean) => void;
   /** A dialog that stays on the page between its openings says here whether it is open. */
   open?: boolean;
+}
+
+/**
+ * Gives the focus back to what opened the dialog, when closing it leaves the focus nowhere: Radix
+ * returns it only to a trigger of its own, and a dialog that names its places (`returnFocusTo`)
+ * has put it there by then or does so after.
+ */
+function useWayBack(open: boolean) {
+  // Before the dialog takes the focus, which it does in an effect.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    return () => {
+      setTimeout(() => {
+        if (document.activeElement === document.body && opener instanceof HTMLElement)
+          opener.focus();
+      });
+    };
+  }, [open]);
 }
 
 /**
@@ -31,6 +50,7 @@ export function asked<P extends Closes>(load: () => Promise<ComponentType<P>>): 
   return function Asked(props: P) {
     const t = useTranslations('common');
     const [had] = useState(() => known);
+    useWayBack(props.open !== false);
     const { part, coming } = useAskedPart(
       fetched,
       had === undefined && props.open !== false,

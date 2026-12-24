@@ -16,19 +16,58 @@ button[data-pressed-early] {
   cursor: progress;
 }
 
-/* What the page says of such a press. It never covers a button: a press goes through it. */
-output[data-early-note]:not(:empty) {
-  position: fixed;
-  z-index: 50;
-  inset: 4.5rem 1rem auto;
-  max-width: 28rem;
-  margin-inline: auto;
+/* What the page says of such a press, under its form, which keeps this much room free: it covers
+   nothing. It is there, and empty, before it has something to say, so that a screen reader hears it. */
+[data-early-room] {
+  margin-bottom: var(--early-room);
+}
+
+[data-early-note] {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+}
+
+[data-early-note][data-on] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  align-items: center;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
-  pointer-events: none;
+}
+
+[data-early-note] output {
+  flex: 1 1 14rem;
+}
+
+/* Escape is for whoever has a keyboard; a finger has the button. */
+@media (hover: none) and (pointer: coarse) {
+  [data-early-note] output span + span {
+    display: none;
+  }
+}
+
+[data-early-note] button {
+  min-height: var(--control-desktop);
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  font-weight: 500;
+}
+
+[data-early-note] button:hover {
+  background: var(--highlight);
+}
+
+@media (max-width: 767px) {
+  [data-early-note] button {
+    min-height: var(--control-phone);
+  }
 }
 
 @keyframes ui-fade-in {

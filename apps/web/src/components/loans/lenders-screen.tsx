@@ -3,16 +3,16 @@
 import type { LenderDto } from '@shakti/contracts';
 import { Button, Field, Select, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { listLenders, updateLender } from '../../actions/loans';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
 import { useScopedList } from '../screens/use-scoped-list';
 
 /** The add and rename dialog loads on first use. */
-const LenderDialog = dynamic(() => import('./lender-dialog').then((m) => m.LenderDialog));
+const LenderDialog = asked(() => import('./lender-dialog').then((m) => m.LenderDialog));
 
 interface Company {
   id: number;
