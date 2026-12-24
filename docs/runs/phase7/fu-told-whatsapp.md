@@ -137,4 +137,83 @@ Run `51622022245`: one thing failed until now, `src/docs/data-docs.test.ts`: `do
 
 Run `51622022245` is through: all three database suites passed on an empty database, and every journey failed at its first try on a picture alone (the notice settings, the WhatsApp templates, the question of a cancelled visit and the two new ones); the second tries stumble over what the first left. So neither the journeys nor the full suite need a database here any more: `pnpm db:docs`, commit, and `report: fu-told-whatsapp done`. The lead makes the five pictures at the merge.
 
+### 24-12-2026, the lead: the review, and one more round
+
+Sixty lives of a customer walked through, with a correction of its own numbers: a review to trust. **M1 and M2 are mended here,** though both stand on `main`: a farmer who waits for a team that does not come is what this slice is about.
+
+- **M1.** When a confirmed visit leaves a time (cancelled, moved, done, somebody else's), whoever was told of that time for another visit since cancelled, and has had no word, is looked at again: told now, or the office is asked to call. The four ways of the table are the tests.
+- **M2.** The two lines.
+- **L1, L2, L4, L8, L9 and L10** in the same round, each being small. **L3:** yes, a notice when a booking or a move fails after an earlier word to that customer, once. **L5:** the hourly sweep settles what was taken an hour ago with no answer: as not known, the office is asked to call, and nothing is sent again by itself. **L6:** where it is not known which day they read, the message names no day of its own but both. **L7:** the notice says that more than one person was told, and who by role ("the customer and one more person").
+
+Every notice goes once for one visit and one reason, whoever caused it. `report: fu-told-whatsapp fixes`; seat 20 looks at M1 and M2 by its walk.
+
 ## Review
+
+### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high
+**Verdict: yes, it may go to the prep. Nothing critical or high.** N1 to N5 and the two of point 6 hold in their own cases and in mine, but for the gaps below. Two medium findings, both on `main` too: M2 is mended by two small lines and is worth taking along; M1 wants a small slice of its own.
+
+Judged: the code of `b45b34898`; only documents came after it. Shown by the real commands, event workers, messaging worker, sweep and webhook worker on 54331, WhatsApp stood in for, people and numbers invented. "Run" means seen there, "read" means followed in the code. That something stands on `main` was read, not run.
+
+**A correction to my interim text of 72aa7bf47:** it said that one person with nothing failing showed no difference in 60 lives. That was wrong. The walk gave every event a second time before it compared, and that repaired what it should have shown. The numbers below compare first.
+
+#### Medium
+| | Finding | What the customer reads, what the office believes | Smallest mend |
+|---|---|---|---|
+| M1, run | **A silence is never taken up again.** A cancellation says nothing while another visit is confirmed for its time (0478, `app.visit_time_taken()`; `milestones.ts`, `handleVisitCancelled()`). When that other visit then leaves the time, nobody looks back at the first one's customer | Four ways, in the table below. The customer waits on a day nobody comes, the question said "The customer is told on WhatsApp." or "Nothing is sent", and nobody is asked to call. The likeliest: the engineer is unwell, the visit is cancelled and another booked for the same time, and that one is moved | When a confirmed visit leaves a time, by a move or a cancellation, call off for each person the project's cancelled visits they still know for that time |
+| M2, run | **Somebody else is told in the customer's place.** Whether only the person named may be told is asked only when several were told (`milestones.ts`, `thisPersonOnly: chats.length > 1`; 0478, `app.visit_cancel_check()`, `v_people > 1`) | The farmer was told on the old number, the number is replaced, and only his son writes on the new one. The son reads that a visit is cancelled he never heard of, the farmer waits, the question says "The customer is told on WhatsApp.", nobody is asked to call | `thisPersonOnly: threadId !== null` and `c.chat is not null`. **Tried and taken out again:** the question says `no_chat`, nobody is written to, one call is asked for; the 127 tests of the slice's three files pass |
+
+M1, day 1 told for visit A, and A cancelled:
+
+| Then | The customer has read | Office |
+|---|---|---|
+| B stood at day 1 untold, is moved to day 2 and cancelled | day 1; "cancelled: day 2" | question "told", no call |
+| B is booked for day 1 while A's cancellation waits (refused, silent); B is moved, its message fails | day 1 | no call |
+| B's move to day 2 is told | day 1 with A's engineer, day 1 and day 2 with B's | no call |
+| Two people: the farmer knew A, the son B; B is cancelled too | farmer: day 1; son: cancelled | question "told", no call |
+
+#### Low
+| | Finding | Failure | Mend |
+|---|---|---|---|
+| L1, run, `main` too | The last step does not ask whose chat it is now (`app.whatsapp_claim_send()`) | Two customers joined by mistake; a visit's message waits on the other one's chat; they are parted; it goes out all the same. The person reads of a visit that is not theirs: a time and an engineer's name | Refuse when the chat's customer is no longer the project's |
+| L2, run, `main` too | Another visit at the same time is looked for in the same project only | A customer with two projects, both visited at one time: "Our team will not come" for a time one team comes | Look over the customer's projects in the company |
+| L3, run, `main` too | A booking or a move that fails tells nobody | Told that nobody comes on day 1, then booked again for day 1 and that message fails: a team comes and the customer was last told it does not. After a failed move they wait on the old day | A notice when a booking fails after an earlier word. A decision for the lead |
+| L4, run, `main` too | A move goes to one chat, the rest of N2 | Told to the farmer, moved and told to the son: the farmer waits on the old day until a cancellation | As N2's second mend: a move to each chat told |
+| L5, run, `main` too | Two kinds of message still hang as *queued*: one taken by a worker that then stopped, also after its number is put out of use; and one on a number in use whose WhatsApp id was removed | The cancellation never goes, or nobody knows whether it did; the question said "told"; no call | The hourly sweep settles a message taken long ago with no answer as failed, and tells |
+| L6, run, `main` too, known as N4 (c) | A move WhatsApp took but whose answer timed out counts as not told | The customer read day 2, then "cancelled: day 1", and waits on day 2 | Name both days, or ask for a call |
+| L7, run | One notice for one act, whoever it was about | Two people were told; the farmer cannot be, so the office is asked to call "the customer". An hour later the son's message fails: no second notice | Say in the notice that more than one person was told |
+| L8, run, `main` too | A booking's refusal that is true no more is recorded; the new recheck in `app.whatsapp_record_send()` is for cancellations alone | Moved away and back within the moment between look and refusal: the customer never hears of the visit | Recheck bookings too, with who comes, or the worker looks for ever |
+| L9, read | The refusal is recorded before the notice. When the notice fails, nobody is told and it is not tried again. The builder names it for the worker; in `sweep-out-of-use.ts` the comment on `failures` says "tried again the next hour", which is untrue for it | The office believes the customer was told | Correct the comment, one line; the notice itself is a follow-up |
+| L10, run | No test holds the second reading after `not_due` (`milestones.ts`, `days(now) !== days(known)`): taken out, all 102 pass | Should it go, a report of failure at that moment would end in silence | One test |
+| L11, run | A company that enters its old number again in Settings gets a new row, so the chats on the old row stay "out of use" | They read `no_chat` and are refused although the number is in use. Told, not silent | A follow-up: bring back the old row |
+| L12, read | Three sentences, below | | Words for the lead |
+
+#### The question and its sentences
+Judged from the code, the queries' answers and `customer-told.test.tsx` (run here).
+
+| Case | It says | True? |
+|---|---|---|
+| One chat; two chats, both reachable | told on WhatsApp | yes, but for M1 and M2 |
+| Two chats, one not reachable | "We gave this time to more than one person, and not all of them can be told" | the call is right; "this time" is not, when each was given another day, or when a project ends with several visits. "We told more than one person" would do |
+| Another visit at the same time | "another visit of this project is confirmed for the same time" | yes. After a move the customer never heard of, the time meant is the one they were told, not the one on the screen. "for the time we gave them" would do |
+| The only chat is on a number out of use | "they have no WhatsApp chat with this company" | the call is right; the chat stands in **Messages** all the same. On `main` too |
+| None, STOP, no consent, no template, time passed | not told, please call | yes |
+
+#### What was tried and is sound
+- **Random lives,** seeded, each compared before any event came twice: 200 with times drawn freely, 1,106 messages read, and 120 that favour two visits at one time, 662 read. A customer left waiting for a cancelled visit, with no call asked for: 7 of the 200 and 5 of the 120, each of them M1. The rest are L3, L4, or rules of the brief: a visit nobody was told of is named by its own time, and a time booked and cancelled again is told again. No message hung.
+- **Twice:** the event given again, several workers, the job given again, a failure reported twice. An event given again long after a silence does send its cancellation once the time is free; the delivery's own record of handled events stands before that.
+- **Two people at once,** 24 rounds on two connections, both orders: 12 cancel against cancel, 12 cancel against move. Always one message, last word "cancelled", for the day last told, no needless call.
+- **A failure an hour later:** a call is asked for, not when somebody comes at that time; if that visit then moves, M1.
+- **A day without WhatsApp,** then everything at once, newest first: only what was still true went; the cancellation whose time had passed asked for a call.
+- **A number out of use:** put away while a job had the message (sent once, recorded), taken back (the waiting message went), replaced by the real command (refused, one call). **The sweep:** 120 hanging messages of four companies, two sweeps at once: each refused once; the 8 that do not hang were left.
+- **STOP, consent withdrawn, the template paused** between queueing and sending: refused, one call. Their lines in `app.whatsapp_claim_send()` and `decideSend()` are `main`'s.
+- **The migrations:** each redefined function compared with its last text on `main`, in 0183, 0188, 0296, 0342 and 0473: only the lines the brief needs differ. Every function has an empty `search_path`; the helpers and `app.documents_request_route()` are closed to every login role; none is open to `public` or `readonly_reporter`. With no settings each definer refuses; a field engineer, a project manager of another company and the workers cannot ask the question.
+- **Logs and events:** no phone number in the logs of these runs, nor in the visit and messaging events; the notice's payload is empty.
+- **Rules broken on purpose,** 11, each put back: 10 noticed by one to four tests, the last is L10. The unbroken run: 102 web and 66 domain tests pass.
+
+#### Not checked
+- **No browser was used:** how the two new sentences are drawn, at phone width and in dark, and that the line is read out as it changes.
+- The 24-hour window closing while a message waits: read, and held by the slice's unit tests; not run here.
+- The whole security suite, typecheck, lint, build and journeys: GitHub's run stands for them. The plans of the reads: the builder's numbers stand.
+- `docs/data`, which seat 2 still writes.
+- Several visits' changes of the project's site: no visit message names the site (read).
+- The database on 54331 is used: it holds these customers, and company 4's number was replaced.
