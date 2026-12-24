@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), both Opus 5.6 at high |
 | State | the early check passed; the screens are built, and their checks run (seat 18, lane 856) |
-| Next step | before `report: vs-sales done`: the order views' test looked at again on a database no journey used; the build and the script weights once more; on a fresh database the area's journeys in the three projects, the fourteen others in groups, `shell` and `leave-guard`; the pictures beside the drawing in dark and on a phone; the whole lint, `format:check`, copy-lint and the links; the scores. Then the review |
+| Next step | before `report: vs-sales done`, on a fresh database: `order-views.test.ts`; the area's journeys in the three projects, the fourteen others in groups, `shell` and `leave-guard`; the pictures beside the drawing in dark and on a phone. Then the whole lint, `format:check`, the links and the scores. After it the review |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -410,6 +410,13 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 | One order: history; paid; papers | 2; 0.2; 5 | | 2; 0.3; 6 | | |
 
 A team lead's counts stay near the target, as the early check said. The plans of the dealers and of the salespeople are new in the script.
+
+### 24-12-2026, seat 18, lane 856: where it stands at 13:00 UTC
+- `feat/vs-shell` taken in at `6c1708547` ("report: vs-shell pictures"). It has moved since, with `main` and new migrations: that is the integration's, where our two migrations move again.
+- On this code: typecheck of `web` and `@shakti/domain`; `web` unit tests 3,265 passed, 1 skipped; lint of the folders changed; copy-lint; `pnpm build` and every page inside its script limit, none raised (an order 211.2 of 212 kB, a quote 194.9 of 208, `/quotes` 189.2 of 192, `/orders` 188.0 of 193, both forms 182.8 of 190 and 191).
+- `order-views.test.ts` again after a change of form in `order-views.ts`: 11 of 12 on a used database. The twelfth counts the orders of customers named "Gopal", and the journeys' seed has four more there; two others need more than 20 seconds with some 1,300 orders of earlier runs.
+- The journeys mended since the first run, on a computer in light, on the used database: 43 passed, 5 failed, 16 not started behind them. Each failure is a row an earlier run used up: two seeded orders already have their dispatch, the serials are back already, a lender is on the company's list, and the dealers' page is full. They run again on a fresh database.
+- Found in the pictures and mended: the button over a proforma's total, the held stock's button out of sight, a button to the view already open, two buttons on two lines on a phone.
 
 ### 24-12-2026, the lead: what a person read is what happens
 
