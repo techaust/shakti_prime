@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026 |
-| State | early check: the table of point 1 and its mend, points 4 and 5; ready for the three suites |
-| Next step | the lead reads the early check; the frame's part waits for `feat/vs-shell` |
+| State | early check done: the table of point 1 and its mend, points 4 and 5, the three suites passed. Seat 19 goes straight on with the frame's part on this branch, as the lead's note of lane 858 says |
+| Next step | the lead reads the early check; seat 19 takes in `main` and `feat/vs-shell` and builds points 1 to 3 in the frame |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -117,7 +117,7 @@ Not asked for the early check, but on the branch since it began, so checked with
 | `pnpm build`, `js-budget` | passed; all 137 pages within budget |
 | `pnpm copy-lint`, `pnpm format:check` | clean |
 | `check-doc-links.py` | 1 bad link, on `main` before this slice: `docs/runs/phase7/fu-label-files.md` names a branch as if it were a path |
-| `pnpm test:security` in full, each suite on a fresh database | the seat session runs the three; results follow |
+| `pnpm test:security` in full, each suite on a fresh database | run by the seat session on `37cdab0fa`: db 3,898 in 120 files, domain 3,702 in 202, web 872 passed and 3 skipped in 78; none failed |
 | Journeys and pictures | not run: they come with the frame's part |
 
 Also on the branch, not part of the early check: the server and stylesheet part of point 3, and the guard for a link pressed with no signal (point 2), both outside `components/shell`; their journeys (`two-tabs.spec.ts`, `profile.spec.ts`) have not run.
@@ -130,6 +130,10 @@ Also on the branch, not part of the early check: the server and stylesheet part 
 - A form opened for company 1 whose save changes records of company 1 and of another company with it (a customer both share) is stored: one record of its own company is enough.
 
 #### For the lead
+- **The contrast migration's place in a release:** code from before this slice cannot read an empty contrast and would let nobody sign in. Nothing is deployed, so nothing meets it now; once something is, the code goes out one release before the migration.
+- **The number 0455 is taken** on many other branches (listed under "The migration"); `0455_fu_teams` is the main one, and `feat/vs-shell` carries it. The migration is renumbered after the last one when that branch is taken in.
+- **What the new guard refuses, and what it lets pass:** a write is refused when *every* company record it changed is of a company the form was not opened for. A write that changes a record of the form's company and one of another passes. That is right, because some writes belong to several companies by design (a customer two companies share, an import whose rows name their companies), and one record of its own company shows the form was sent where it was meant to go; the request context still refuses any company the person does not have in view. What it cannot catch is a form that changes its own company's record and, by a mistake of the page, another company's with it.
+- **Ten commands are not held by that guard:** suspend, reactivate, end a sign-in, reset the two-step sign-in, clear a lock and revoke a phone (a person's account and phone are of no company); the invitation (its companies are chosen in the form); an event sent again and an order printed again (nothing typed goes with them); and the order of stages (nothing moved in the trial; a stage that moves is audited, and so held).
 - After the early check, still to build: point 1 in the frame (the tab that hears of the change, and the choice when something is unsaved), the switch of point 3, and every journey. A person who has not chosen, on a device set to more contrast, sees the stronger contrast while the profile's switch says off (`theme.tsx`, `ContrastSwitch`): it is to show what the device gives.
 - Not of this slice, found on the way: two Executives, both viewing all companies, editing one person's roles at the same time: the later save still wins over the earlier one. The role editor has a fingerprint for that; this form has none.
 - A signed-in cookie that has ended gives a download address an empty 401 page, not the sign-in page (`file/route.ts`, `pdf/route.ts`).
