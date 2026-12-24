@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write. It becomes A if the lead keeps a read across companies (point 21) (lead to confirm). The marks (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money` |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; built by seat 17 (lane 706), Opus 5.6 at high |
-| State | early check reported; no screen built |
-| Next step | the lead reads the early check; the screens wait for vs-shell |
+| State | early check approved; the screens are built; the pictures and the last journeys are being made |
+| Next step | the builder runs each project's journeys on a fresh database, then reports `done` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the drawing's lane `money`, and Staff and Incentives of its lane `rest`. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); the drawing's `money.js`, `rest.js` (Staff, Incentives) and their reports (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`, "money" and "rest"); the audit [finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md), whose numbers stand in brackets below; [phase 5's design](../../03-roadmap-appendix/phase5.md) §4 to §8 for what each figure means.
@@ -231,5 +231,27 @@ What counts as owed is now one rule, `OPEN_PAYMENT` (`finance/open-payments.ts`)
 - **A month's value:** it asks for `inventory.stock.read`, as the command does. The check that the month is over is written again in the query, since commands are outside this slice.
 
 **Not done:** the screens, journeys and pictures (they wait for vs-shell); `pnpm build` and the page-weight check, since `apps/web` changed only in one test's data. No skill was loaded: the brief names none for the reads.
+
+### 24-12-2026, in the cloud: the security suite on the screens
+**Two checks are red, and both come from vs-shell, not from this slice.**
+1. **`apps/web/tests/settings-page.test.ts`** ("executive gets the lines its grants open") expects 21 lines and finds 22: the Teams line that came with `fix/fu-customers-across`. This slice changes neither the test nor the settings list, so vs-shell has to mend it.
+2. **`margins.spec.ts`, picture `job-cost-variance`.** It fails the same way on `feat/vs-shell` alone (bfd94f74e, built and run here): 991 px wide in place of 992 on a computer, 392 px high in place of 384 on a phone. The other 24 cases pass in each project.
+   - The width moved in 2dd35309b (the frame): a menu of 232 px in place of 240, and other margins and a line beside the page.
+   - The height moved in 718991e7c (the drawing's type sizes): the body line on a phone is 22 px in place of 20, and the form has four labels.
+   - Both causes are worked out from the code; the two commits were not built one by one. This slice changes no file of that form. The baseline is left as it was.
+
+**`pnpm test:security` has not passed in one run.** It was started on an empty database at 61e43b91d and stopped at the first failing workspace. The rest was run by hand on the same database.
+
+| Part | Commit | Result |
+|---|---|---|
+| db | 61e43b91d | 3,906 passed |
+| domain | 61e43b91d | 3,481 passed, **1 failed** |
+| the failing file after its fix | 4b5baec1d | 24 passed |
+| web | 4b5baec1d | 880 passed, **2 failed**, 3 skipped |
+| the two failing files after the fix | 5a502f072 | 47 passed, **1 failed** (point 1 above) |
+
+- **Two of the three failures were this slice's own, and are mended.** The test of a record's place ordered `tally_vouchers` by a column it does not have; it now goes by `received_at`. The four new pages were missing from the list of the phase's pages (`packages/db/src/testing/phase5.ts`); each stands there with its own guard. Neither was a fault of the product.
+- `pnpm build` and `js-budget` on 5a502f072: every page inside its limit.
+- The loading and the failed states of Payments due, Tally work and Expense claims were looked at on a computer and a phone, light, with their tables locked: the title, the tabs and the filters stay, and Try again stands under a plain sentence.
 
 ## Review
