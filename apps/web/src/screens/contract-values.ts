@@ -207,6 +207,7 @@ export {
   STOCK_COUNT_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_LINE_STATES,
+  STOCK_ITEMS_ONLY,
 } from './contract-values-by-area/stock';
 
 // Warranty claims.

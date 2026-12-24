@@ -16,6 +16,8 @@ export async function ItemMovements({
   hubs,
   canReverse,
   later,
+  counting,
+  list,
 }: {
   entityId: number;
   itemId: string;
@@ -24,18 +26,27 @@ export async function ItemMovements({
   canReverse: boolean;
   /** Whether newer movements stand before these. */
   later: boolean;
+  /** A live count of a hub hides what moved there from the reader. */
+  counting: boolean;
+  /** The Stock list the item was opened from, for the way back. */
+  list?: string | undefined;
 }) {
   const t = await getTranslations('inventory.itemPage');
   const words = await getTranslations('inventory.movements');
   const here = stockCardHref(entityId, itemId);
-  const to = (from?: string) => withQuery(here, { movements: 'all', from }) as Route;
+  const to = (from?: string) => withQuery(here, { movements: 'all', from, list }) as Route;
   return (
     <>
       {card.hiddenByCount ? (
         <NoticeBand tone="plain" title={t('counted')} detail={t('countedNote')} />
       ) : null}
       {card.movements.length === 0 ? (
-        <EmptyState title={words('empty')} message={words('emptyNote')} />
+        card.hiddenByCount ? null : (
+          <EmptyState
+            title={words(counting ? 'emptyCounted' : 'empty')}
+            message={words(counting ? 'emptyCountedNote' : 'emptyNote')}
+          />
+        )
       ) : (
         <MovementsList
           entityId={entityId}

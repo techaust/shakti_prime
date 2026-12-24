@@ -5,6 +5,7 @@ import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { dispatchActHref, dispatchHref, pickHref, type DispatchTab } from '../../screens/dispatch';
+import { ROW_NAME } from '../inventory/row-name';
 import { dayWords, EWAY_HOLDS } from './dispatch-words';
 
 /** Whom a dispatch goes to: its customer, or the hub a transfer goes to. */
@@ -22,7 +23,7 @@ async function goesTo(row: DispatchWorkRowDto, company: string | undefined) {
   ];
   return (
     <span className="flex min-w-0 flex-col">
-      <Link href={dispatchHref(row.id)} className="font-semibold hover:underline">
+      <Link href={dispatchHref(row.id)} className={ROW_NAME}>
         {name}
       </Link>
       <span className="text-text-muted text-body-dense">{facts.join(', ')}</span>

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { createDispatch } from '../../actions/dispatch';
 import { pickHref } from '../../screens/dispatch';
-import { FailureMessage } from '../screens/failure';
+import { SaveFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
 /**
@@ -51,7 +51,7 @@ export function MakeDispatch({
           </li>
         ))}
       </ul>
-      {create.failure === undefined ? null : <FailureMessage failure={create.failure} />}
+      {create.failure === undefined ? null : <SaveFailure failure={create.failure} />}
     </div>
   );
 }

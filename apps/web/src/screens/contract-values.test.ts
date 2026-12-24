@@ -39,6 +39,7 @@ import {
   // HR3 incentives
   INCENTIVE_MODES as CONTRACT_INCENTIVE_MODES,
   PIECE_UNITS as CONTRACT_PIECE_UNITS,
+  STOCK_ITEMS_ONLY as CONTRACT_STOCK_ITEMS_ONLY,
   INCENTIVE_REASON_MAX as CONTRACT_INCENTIVE_REASON_MAX,
   INCENTIVE_RELEASES as CONTRACT_INCENTIVE_RELEASES,
   INCENTIVE_SLAB_PCT_MAX as CONTRACT_INCENTIVE_SLAB_PCT_MAX,
@@ -354,6 +355,7 @@ import {
   ITEM_SORT_COLUMNS,
   ITEM_UNITS,
   PIECE_UNITS,
+  STOCK_ITEMS_ONLY,
   KIT_PRICE_SORT_COLUMNS,
   KIT_SORT_COLUMNS,
   PRICE_LIST_STATES,
@@ -837,6 +839,7 @@ describe('the contract values copied for the browser', () => {
     expect(SALARY_SHEET_REASON_MAX).toBe(CONTRACT_SALARY_SHEET_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
     expect(PIECE_UNITS).toEqual(CONTRACT_PIECE_UNITS);
+    expect(STOCK_ITEMS_ONLY).toEqual(CONTRACT_STOCK_ITEMS_ONLY);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);
     expect(FILE_STATUSES).toEqual(FileStatusSchema.options);

@@ -10293,7 +10293,9 @@
       "reverseNamed": "Reverse: {reason}, {when}",
       "pages": "More movements",
       "newest": "Newest movements",
-      "earlier": "Earlier movements"
+      "earlier": "Earlier movements",
+      "emptyCounted": "No movements to show now",
+      "emptyCountedNote": "A hub is being counted. What moved there shows again when the count ends."
     },
     "dialogs": {
       "serials": "Serial numbers",
@@ -10694,7 +10696,11 @@
           "noneNote": "The store adds what it finds, then sends the count for review. Or cancel it."
         },
         "foundFrom": "The records had {serial} in bin {bin}, {hub}.",
-        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
+        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock.",
+        "recountTitle": "Count {name} again?",
+        "recountIntro": "It goes back to the counter for bin {bin}. The count cannot be posted until it is counted again and sent for review.",
+        "recountKeep": "Keep what was counted",
+        "recountFailed": "The question did not open. Check your connection and try again."
       },
       "cancelCount": "Cancel the count",
       "cancelMovedOn": "Someone has started counting. Look at what is counted before you cancel.",
@@ -10758,7 +10764,11 @@
         "hub": "Hub",
         "anyHub": "Any hub",
         "category": "Category",
-        "anyCategory": "Any category"
+        "anyCategory": "Any category",
+        "only": "Kind of stock",
+        "anyStock": "Any stock",
+        "no_movement": "No movement in {days} days",
+        "in_quarantine": "In quarantine"
       },
       "empty": {
         "noMatch": "No item matches",
@@ -10792,7 +10802,8 @@
       "runningLow": "Running low",
       "hubOf": "{hub} for {company}",
       "counted": "{count, plural, one {{hubs} is being counted} other {These are being counted: {hubs}}}",
-      "countedNote": "The stock being counted is not in this list. It shows again when the count ends."
+      "countedNote": "The stock being counted is not in this list. It shows again when the count ends.",
+      "onPhone": "{onHand} on hand, {held} held, {free} free"
     },
     "lowList": {
       "caption": "Items running low, the most pressing first",
@@ -10819,7 +10830,10 @@
       "nothingComes": "Nothing is ordered",
       "belowLevel": "Below its reorder level",
       "noVendor": "No preferred vendor is chosen",
-      "partCounted": "Part of its stock is being counted"
+      "partCounted": "Part of its stock is being counted",
+      "level": "{free} free, level {level}",
+      "levelAt": "{hub}: {free} free, level {level}",
+      "onPhone": "{free} free, {held} held, {due} due in"
     },
     "level": {
       "title": "Reorder level of {name}",
@@ -10887,7 +10901,8 @@
         "dueLate": "The order is late",
         "noneDue": "Nothing is ordered",
         "waiting": "Waiting",
-        "forOrders": "{count, plural, =0 {No order waits} one {for 1 order} other {for {count, number} orders}}"
+        "forOrders": "{count, plural, =0 {No order waits} one {for 1 order} other {for {count, number} orders}}",
+        "withoutCounted": "Without what is being counted"
       },
       "holds": {
         "title": "Held for orders",
@@ -10934,7 +10949,8 @@
         "bins": "{hub}, {count, number} bins",
         "heldFree": "{held} held, {free} free",
         "heldFreeOther": "{held} held, {free} free, {other} set apart",
-        "onHand": "On hand"
+        "onHand": "On hand",
+        "withoutCounted": "On hand, without what is being counted"
       },
       "value": {
         "title": "Value at cost",
@@ -10951,7 +10967,8 @@
       "last": {
         "title": "Last movements",
         "none": "No movements yet.",
-        "all": "Show all movements"
+        "all": "Show all movements",
+        "counted": "What moved in a hub being counted shows again when the count ends."
       }
     },
     "shelf": {
@@ -10963,7 +10980,8 @@
       "takeOff": "Take {code} off",
       "type": "Or type the serial number",
       "add": "Add",
-      "showAll": "Show all {count, number}"
+      "showAll": "Show all {count, number}",
+      "counted": "Counted now"
     }
   },
   "warranty": {
@@ -13887,7 +13905,8 @@
       "noBin": "No bin holds it",
       "hsnOf": "HSN {code}",
       "serialCount": "{count, plural, one {1 serial number} other {{count, number} serial numbers}}",
-      "until": "until {when}"
+      "until": "until {when}",
+      "beingCounted": "Being counted"
     },
     "actions": {
       "vehicle": "Vehicle number",
@@ -14017,6 +14036,10 @@
       "payment": {
         "waiting": "Waits for a payment due before dispatch",
         "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+      },
+      "accounts": {
+        "title": "Cannot leave yet",
+        "detail": "Accounts sees to it."
       }
     },
     "about": "A dispatch is made from its order, once the stock is held.",
@@ -14044,7 +14067,10 @@
       "anyDay": "Any day",
       "today": "Today",
       "week": "Last 7 days",
-      "month": "Last 30 days"
+      "month": "Last 30 days",
+      "bills": "E-way bills",
+      "anyBill": "Any bill",
+      "billEnds": "Runs out"
     },
     "work": {
       "found": "Dispatches found",
@@ -14096,7 +14122,8 @@
         "payment_milestone_open": "Payment before dispatch",
         "loan_gate_pending": "Customer's loan",
         "loan_rejected": "Loan turned down",
-        "dcr_serials_unvalidated": "Panel check"
+        "dcr_serials_unvalidated": "Panel check",
+        "accounts_to_clear": "Cannot leave yet"
       },
       "movedOnBy": {
         "eway_bill_required": "Accounts or the store records it",
@@ -14106,7 +14133,8 @@
         "payment_milestone_open": "Accounts records it",
         "loan_gate_pending": "The salesperson records its progress",
         "loan_rejected": "The salesperson records a new loan",
-        "dcr_serials_unvalidated": "The Inventory Manager puts it in order"
+        "dcr_serials_unvalidated": "The Inventory Manager puts it in order",
+        "accounts_to_clear": "Accounts sees to it"
       }
     },
     "empty": {
@@ -14245,6 +14273,11 @@
           "title": "The made-in-India (DCR) panels are not in order",
           "detail": "The list under Before it leaves names each panel.",
           "who": "The Inventory Manager records a missing certificate number."
+        },
+        "accounts_to_clear": {
+          "title": "This dispatch cannot leave yet",
+          "detail": "Something has to be settled first.",
+          "who": "Accounts sees to it."
         }
       }
     }
@@ -15586,7 +15619,7 @@
       "claimsSerialIdentified": "Claims with the serial identified",
       "claimsReplacementIssued": "Claims with a replacement given",
       "supplierClaims": "Claims with the supplier",
-      "belowReorder": "Below reorder level",
+      "belowReorder": "Running low",
       "noMovement": "No movement in {days} days",
       "inQuarantine": "Held in quarantine"
     },
@@ -15595,7 +15628,9 @@
     "reportsLink": "Stock reports",
     "views": "Home views",
     "ownView": "Overview",
-    "inventoryView": "Inventory"
+    "inventoryView": "Inventory",
+    "zero": "{count, plural, one {1 figure is at zero} other {{count, number} figures are at zero}}",
+    "nothing": "Nothing waits here now."
   },
   "inventoryReports": {
     "title": "Stock reports",

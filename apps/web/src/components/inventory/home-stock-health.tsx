@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { readInventoryHome } from '../../actions/inventory-reports';
 import type { ActionResult } from '../../actions/result';
 import { FailureMessage } from '../screens/failure';
-import { HomeFigures, type HomeFigure } from './home-tile';
+import { FoldedFigures, HomeFigures, type HomeFigure } from './home-tile';
 import { settle } from '../screens/settle';
 
 /**
@@ -24,6 +24,7 @@ export function HomeStockHealth({
   loading,
   hiddenByCount,
   title,
+  zero,
 }: {
   entityId: number;
   figures: readonly InventoryHomeFigure[];
@@ -33,6 +34,8 @@ export function HomeStockHealth({
   hiddenByCount: string;
   /** What these figures are about, for their list's name. */
   title: string;
+  /** What the folded line of the figures of zero says, for one, two and so on. */
+  zero: readonly string[];
 }) {
   const [answer, setAnswer] = useState<ActionResult<InventoryHomeDto>>();
   const asked = figures.join(',');
@@ -71,6 +74,7 @@ export function HomeStockHealth({
     <>
       {answer.data.hiddenByCount ? <p className="text-text-muted">{hiddenByCount}</p> : null}
       <HomeFigures label={title} figures={read} />
+      <FoldedFigures figures={read} names={zero} />
     </>
   );
 }

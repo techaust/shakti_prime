@@ -77,6 +77,21 @@ describe('an item whose stock is being counted', () => {
     expect(part).toContain(places.withoutCounted);
   });
 
+  it('says what a count of a hub hides of what moved, when the shelf there is empty now', async () => {
+    const parts = renderToStaticMarkup(
+      await LastMovements({
+        entityId: 1,
+        itemId: ID,
+        movements: [],
+        hubs: new Map(),
+        hidden: false,
+        counting: true,
+      }),
+    );
+    expect(parts).toContain(last.counted);
+    expect(parts).not.toContain(last.none);
+  });
+
   it('says that there is none where nothing is hidden', async () => {
     const all = await page(false, []);
     for (const words of EMPTY) expect(all).toContain(words);

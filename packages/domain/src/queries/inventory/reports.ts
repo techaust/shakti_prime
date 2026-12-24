@@ -96,10 +96,7 @@ const ORDER_OPEN_STATES = ['draft', 'approved', 'sent', 'partially_received'] as
  * A balance report 1 shows, over `b` (stock_balances) and `bn` (its bin): above zero, in the hub
  * and the bin kind asked for.
  */
-export function balanceShown(filters: {
-  hubId?: string | undefined;
-  binKind?: string | undefined;
-}): SQL {
+function balanceShown(filters: { hubId?: string | undefined; binKind?: string | undefined }): SQL {
   return sql`(b.qty_on_hand > 0 or b.qty_reserved > 0)
     ${filters.hubId === undefined ? sql`` : sql`and b.warehouse_id = ${filters.hubId}`}
     ${filters.binKind === undefined ? sql`` : sql`and bn.kind = ${filters.binKind}`}`;
@@ -142,7 +139,7 @@ export function belowReorderFor(principal: Principal): SQL {
  * stops at its first balance on hand, so a counter's blind-count policy (H3) is weighed on that
  * row rather than on every balance of the company (point 8's plans).
  */
-export function heldItem(entityId: number): SQL {
+function heldItem(entityId: number): SQL {
   return sql`exists (select 1 from stock_balances b
                       where b.entity_id = ${entityId} and b.item_id = i.id and b.qty_on_hand > 0
                      offset 0)`;
@@ -267,13 +264,14 @@ async function stockOnHandRows(
     });
   }
   // The page's items first (in category and code order, each holding a balance the report
-  // shows), then their hubs: the items are found by the company's balances of each, so no scan
-  // of the company's balances is needed.
+  // shows), then their hubs. `offset 0` keeps the balances a probe per item that stops at the first
+  // one shown, as in `heldItem()`, so a counter's blind-count policy is weighed on that row alone.
   const items = (await ctx.tx.execute(sql`
     select i.id, i.category::text as category, i.sku
       from items i
      where exists (select 1 from stock_balances b join bins bn on bn.id = b.bin_id
-                    where b.entity_id = ${entityId} and b.item_id = i.id and ${balanceShown(filters)})
+                    where b.entity_id = ${entityId} and b.item_id = i.id and ${balanceShown(filters)}
+                   offset 0)
        ${category}
        ${
          after === undefined

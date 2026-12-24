@@ -27,8 +27,11 @@ export type DispatchTab = (typeof DISPATCH_TABS)[number];
 /** What the address asks the list for. */
 export interface DispatchListAsk {
   view: DispatchTab;
-  /** Only what is to be picked, or only what is ready, on *To do*. */
-  kind?: 'to_pick' | 'ready';
+  /**
+   * Only what is to be picked, or only what is ready, on *To do*; only what has an e-way bill that
+   * runs out, *On the road*.
+   */
+  kind?: 'to_pick' | 'ready' | 'bill_ends';
 }
 
 /** The list's tab and kind of work from its address. */
@@ -36,7 +39,8 @@ export function dispatchAsk(
   view: string | string[] | undefined,
   kind: string | string[] | undefined,
 ): DispatchListAsk {
-  if (view === 'on_the_road' || view === 'delivered') return { view };
+  if (view === 'on_the_road') return kind === 'bill_ends' ? { view, kind } : { view };
+  if (view === 'delivered') return { view };
   return kind === 'to_pick' || kind === 'ready' ? { view: 'to_do', kind } : { view: 'to_do' };
 }
 
