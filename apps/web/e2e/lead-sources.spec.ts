@@ -89,11 +89,25 @@ test.describe('lead sources as an Executive', () => {
       .filter({ hasText: label });
     await expect(key.getByText(`Ends with ${secret.slice(-4)}`)).toBeVisible();
     await expect(key.getByText(`For ${name}`)).toBeVisible();
-    await key.getByRole('button', { name: `Turn off ${label}` }).click();
+    // It says what stops and asks first; saying no leaves the key as it was.
+    const question = page.getByRole('dialog');
+    const turnOff = key.getByRole('button', { name: `Turn off ${label}` });
+    await turnOff.click();
+    await expect(question.getByRole('heading', { name: `Turn off ${label}?` })).toBeVisible();
+    await expect(question).toContainText('The key cannot be turned on again');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await expect(turnOff).toBeFocused();
+    await expect(key.getByText(/^Turned off on /)).toHaveCount(0);
+    await turnOff.click();
+    await question.getByRole('button', { name: 'Turn off' }).dblclick();
     await expect(key.getByText(/^Turned off on /)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Website keys' })).toBeFocused();
 
     // Disconnected, the website leaves the list.
     await item.getByRole('button', { name: `Disconnect ${name}` }).click();
+    await expect(question).toContainText('Leads already here stay.');
+    await question.getByRole('button', { name: 'Disconnect' }).click();
     await expect(page.getByText(`${name} is disconnected.`)).toBeVisible();
     await expect(item).toHaveCount(0);
   });

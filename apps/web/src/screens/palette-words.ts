@@ -66,6 +66,7 @@ const WORDS: Readonly<Record<string, string>> = {
   imports: 'upload, excel, spreadsheet, csv, bulk upload, load data',
   'admin-users':
     'user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account',
+  'admin-teams': 'group, team lead, callers of a team, no team',
   'admin-roles': 'permission, access, right, who can see',
   'admin-activity': 'audit, history, log, who changed, change history',
   'admin-integrations': 'connection, whatsapp status, sync, not working, failed messages',
@@ -89,7 +90,6 @@ const WORDS: Readonly<Record<string, string>> = {
   'settings-payment-terms': 'advance, balance, payment term, instalment, credit days',
   'settings-lenders': 'bank, loan, finance scheme, financer, emi',
   'admin-privacy': 'data, consent, erase, delete customer data, grievance, complaint',
-  design: 'colour, theme, button',
   // The palette's own screens, which the menu does not list (`OWN_SCREENS`).
   profile: 'my account, dark mode, dark theme, light theme, contrast, away, my phone, signed in',
   'change-password': 'password, new password, forgot password, reset password, security',

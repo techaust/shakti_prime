@@ -16,14 +16,16 @@ const SNAP_CSS = join(import.meta.dirname, 'snap.css');
  * - the main menu: its entries come from the principal's grants, which the `visibleNav` unit tests
  *   cover (apps/web/src/nav.test.ts, screens/palette.test.ts). In the Linux runs the Executive's menu
  *   showed Converting in some runs and not in others, with no change to its grants, so a picture
- *   of a screen never depends on the menu;
+ *   of a screen never depends on the menu; and with it the bar at a phone's foot and the person's
+ *   button, which differ by role as well;
  * - the top bar's notification bell and Agent Inbox, whose counts (shown, or not shown at none)
  *   move as other journeys file notices and suggestions;
  * - the bot check's widget.
  */
 function alwaysMasked(page: Page): Locator[] {
   return [
-    page.getByRole('navigation', { name: 'Main menu' }),
+    page.getByRole('navigation', { name: /^Main (menu|screens)$/ }),
+    page.getByRole('button', { name: /^Your account: / }),
     page.locator('header button[aria-haspopup="dialog"]'),
     page.locator('header a[href="/inbox"]'),
     page.locator('div[data-dynamic]'),
@@ -117,7 +119,14 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
 export async function snap(
   page: Page,
   name: string,
-  options: { mask?: Locator[]; fullPage?: boolean; element?: Locator; screenHeight?: number } = {},
+  options: {
+    mask?: Locator[];
+    fullPage?: boolean;
+    element?: Locator;
+    screenHeight?: number;
+    /** For the picture of the menu itself, which every other picture masks. */
+    unmasked?: boolean;
+  } = {},
 ): Promise<void> {
   if (process.platform !== 'linux') return;
   await test.step(`screenshot ${name}`, async () => {
@@ -162,7 +171,10 @@ export async function snap(
         ...(options.element === undefined ? { fullPage } : {}),
         // A long page (the design board) takes more than one quick capture to settle.
         timeout: 60_000,
-        mask: shownIn(options.element, [...alwaysMasked(page), ...changing]),
+        mask: shownIn(options.element, [
+          ...(options.unmasked === true ? [] : alwaysMasked(page)),
+          ...changing,
+        ]),
         stylePath: SNAP_CSS,
       });
     } finally {

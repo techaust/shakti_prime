@@ -5,13 +5,15 @@ import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, useTransition, type SyntheticEvent } from 'react';
 import { publishProjectTemplate } from '../../actions/projects';
 import { DEFAULT_PROJECT_STEPS } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { stepKeyFrom } from '../../screens/projects';
 import { FailureMessage } from '../screens/failure';
+import { ListWait } from '../screens/list-wait';
 import { useCommand } from '../screens/use-command';
+import { BUTTONS_UNDER_NAME_ON_PHONE } from './name-row';
 import { useStepName } from './use-step-name';
 
 /** The most steps a checklist holds (`PROJECT_STEPS_MAX`). */
@@ -45,6 +47,8 @@ export function StepsScreen({
   const stepName = useStepName();
   const router = useRouter();
   const [editing, setEditing] = useState<ProjectSegment | undefined>();
+  // While another company's page is on its way, nothing of this one stands under its name.
+  const [leaving, startLeaving] = useTransition();
   const ids = Object.keys(companies).map(Number);
 
   return (
@@ -54,7 +58,10 @@ export function StepsScreen({
           <Select
             defaultValue={String(entityId)}
             onChange={(e) => {
-              router.push(`/settings/project-steps?company=${e.currentTarget.value}` as Route);
+              const next = `/settings/project-steps?company=${e.currentTarget.value}` as Route;
+              startLeaving(() => {
+                router.push(next);
+              });
             }}
           >
             {ids.map((id) => (
@@ -65,7 +72,8 @@ export function StepsScreen({
           </Select>
         </Field>
       ) : null}
-      {initial.segments.map((s) => {
+      {leaving ? <ListWait /> : null}
+      {(leaving ? [] : initial.segments).map((s) => {
         const steps: ProjectStep[] =
           s.current?.steps ??
           DEFAULT_PROJECT_STEPS.map((key) => ({
@@ -202,6 +210,7 @@ function StepsEditor({
           <li key={row.id}>
             <Field
               id={`step-${segment}-${String(row.id)}`}
+              className={BUTTONS_UNDER_NAME_ON_PHONE}
               label={t('stepName', { number: index + 1 })}
               actions={
                 <>

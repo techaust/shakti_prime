@@ -111,8 +111,8 @@ describe('signInAttemptsMail', () => {
       new Date('2026-11-29T21:40:00Z'),
     );
     expect(mail.text).toContain('the last on 30-11-2026 03:10 (India time)');
-    expect(mail.text).toContain(`open "${en.shell.profileMenu}" at the top right`);
-    expect(mail.text).toContain(`choose "${en.shell.changePassword}"`);
+    expect(mail.text).toContain('press your name at the foot of the menu');
+    expect(mail.text).toContain(`choose "${en.shell.person.password}"`);
     expect(mail.text).not.toContain('home screen');
   });
 });

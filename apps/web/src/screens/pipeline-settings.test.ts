@@ -3,13 +3,16 @@ import { describe, expect, it } from 'vitest';
 import {
   dispositionsInput,
   districtList,
+  edited,
   emptyRule,
+  hasUnsaved,
   moveItem,
   nextFreeKey,
   outcomeDrafts,
   pipelineChanges,
   ruleDraft,
   ruleInput,
+  savedAs,
   scopeOf,
   scoreRulesInput,
   stageChanges,
@@ -27,6 +30,41 @@ describe('moveItem', () => {
     expect(moveItem(['a', 'b', 'c'], 0, -1)).toEqual(['a', 'b', 'c']);
     expect(moveItem(['a', 'b', 'c'], 2, 1)).toEqual(['a', 'b', 'c']);
     expect(moveItem([], 0, 1)).toEqual([]);
+  });
+});
+
+describe('hasUnsaved', () => {
+  const rows = [
+    { rowId: 'a', points: '5' },
+    { rowId: 'b', points: '10' },
+  ];
+  it('has nothing to lose as read or saved, or once a change is put back by hand', () => {
+    expect(hasUnsaved(edited(rows))).toBe(false);
+    expect(hasUnsaved(edited([]))).toBe(false);
+    expect(hasUnsaved({ saved: rows, rows: rows.map((r) => ({ ...r })) })).toBe(false);
+  });
+  it('has something to lose after a change, an added row, a removed one or a new order', () => {
+    const changed = rows.map((r) => (r.rowId === 'b' ? { ...r, points: '11' } : r));
+    expect(hasUnsaved({ saved: rows, rows: changed })).toBe(true);
+    expect(hasUnsaved({ saved: rows, rows: [...rows, { rowId: 'c', points: '' }] })).toBe(true);
+    expect(hasUnsaved({ saved: rows, rows: rows.slice(0, 1) })).toBe(true);
+    expect(hasUnsaved({ saved: rows, rows: rows.toReversed() })).toBe(true);
+  });
+});
+
+describe('savedAs', () => {
+  const sent = [{ rowId: 'new', points: '11' }];
+  const stored = [{ rowId: 'stored', points: '11' }];
+  it('shows the rows as stored when nothing changed since Save was pressed', () => {
+    const after = savedAs({ rows: sent, saved: [] }, sent, stored);
+    expect(after).toEqual({ rows: stored, saved: stored });
+    expect(hasUnsaved(after)).toBe(false);
+  });
+  it('keeps what was typed since, as a change still to be saved', () => {
+    const typed = [{ rowId: 'new', points: '12' }];
+    const after = savedAs({ rows: typed, saved: [] }, sent, stored);
+    expect(after.rows).toBe(typed);
+    expect(hasUnsaved(after)).toBe(true);
   });
 });
 

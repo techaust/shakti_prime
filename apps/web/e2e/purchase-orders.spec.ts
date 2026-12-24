@@ -1,3 +1,4 @@
+import { browserHistory } from './support/browser-history';
 import {
   dataGrid,
   expect,
@@ -40,7 +41,8 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('drafts a purchase order with its rate and sees the tax split', async ({ page }) => {
     await page.goto('/procurement/orders');
     await expect(page.getByRole('heading', { name: 'Purchase orders', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Purchase orders' })).toHaveAttribute(
+    const tabs = page.getByRole('navigation', { name: 'Procurement pages' });
+    await expect(tabs.getByRole('link', { name: 'Purchase orders' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -81,7 +83,9 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('is asked before the lines of an order are lost, and keeps the keyboard’s place', async ({
     page,
   }) => {
-    await page.goto('/procurement/orders/new');
+    // Opened from the list, so Back has a page of the app to go to.
+    await page.goto('/procurement/orders');
+    await (await hydrated(page.getByRole('link', { name: 'New purchase order' }))).click();
     const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
     await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
     const add = page.getByLabel('Add an item');
@@ -106,17 +110,30 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(vendor).toBeFocused();
     await expect(removes).toHaveCount(1);
 
-    // Leaving asks too, by Back and by any link of the app.
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
-    const leave = page.getByRole('dialog', { name: 'Leave without saving' });
-    await leave.getByRole('button', { name: 'Not now' }).click();
+    // Leaving asks too: by the form's Back, by the browser's own as often as it is pressed, and by
+    // any link of the app.
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    await back.click();
+    const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await expectNoAxeViolations(page);
+    await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toHaveCount(0);
+    await expect(back).toBeFocused();
     await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
+    const history = await browserHistory(page);
+    for (let i = 0; i < 2; i += 1) {
+      await history.back();
+      await expect(leave).toBeVisible();
+      await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
+      await leave.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(leave).toHaveCount(0);
+      await expect(removes).toHaveCount(1);
+    }
     const away = page.locator('a[href^="/"]:not([href*="#"])').filter({ visible: true }).first();
     await away.click();
     await expect(leave).toBeVisible();
     await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
-    await leave.getByRole('button', { name: 'Not now' }).click();
+    await leave.getByRole('button', { name: 'Keep editing' }).click();
 
     await vendor.selectOption({ label: PURCHASE_ORDER_JOURNEY.emailVendor });
     await change.getByRole('button', { name: 'Change vendor' }).click();
@@ -126,6 +143,21 @@ test.describe('as the Inventory Manager of company 1', () => {
     await away.click();
     await leave.getByRole('button', { name: 'Leave' }).click();
     await expect(page).not.toHaveURL(/\/procurement\/orders\/new$/);
+    await expect(leave).toHaveCount(0);
+
+    // Leave after the form's Back goes to the page before, asked once; with nothing typed at once.
+    await page.goto('/procurement/orders');
+    const start = page.getByRole('link', { name: 'New purchase order' });
+    await (await hydrated(start)).click();
+    await (await hydrated(vendor)).selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await back.click();
+    await leave.getByRole('button', { name: 'Leave' }).click();
+    await expect(page).toHaveURL(/\/procurement\/orders$/);
+    await expect(leave).toHaveCount(0);
+    await (await hydrated(start)).click();
+    await (await hydrated(back)).click();
+    await expect(page).toHaveURL(/\/procurement\/orders$/);
+    await expect(leave).toHaveCount(0);
   });
 
   test('sends an approved order by email to the supplier’s person', async ({ page }) => {
