@@ -134,4 +134,9 @@ All on the real Postgres as `app_user` or `app_reader` with the request's settin
 2. Accounts reads the salary check, so the names now show it who has a correction waiting. It knew only how many. Is that right?
 3. The queue as HR grows with the years, about 40 ms for each 12,000 check-ins ever marked for a look. It is well inside the limit now. Leave it, or plan a change to how a decision is kept?
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the reads and their four decisions stand. 1. Neither: whoever is an Executive needs no manager, so nothing is missing for them; no new field. 2. Right: Accounts makes the sheet and has to know whom to ask; the name and that something waits, never what it says. 3. Leave it, written down as the first thing to change if HR's queue is ever slow.
+Go on with the screens. `/hr/leave/[id]` gets its read here, by the rule of who reads the request today.
+
 ## Review
