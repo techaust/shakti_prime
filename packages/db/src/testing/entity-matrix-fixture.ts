@@ -1180,7 +1180,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const leadRow = newId();
         const only = [e];
 
-        await tx`insert into teams (id, entity_id, name) values (${team}, ${e}, ${`matrix team ${e}`})`;
+        await tx`insert into teams (id, entity_id, name) values (${team}, ${e}, ${`matrix team ${e} ${team}`})`;
         await tx`insert into contacts (id, name, created_by) values (${contact}, ${`matrix contact ${e}`}, ${ownerId})`;
         await tx`insert into contact_phones (id, contact_id, e164, created_by)
           values (${phone}, ${contact}, ${`+9197000${(10000 + e).toString()}`}, ${ownerId})`;

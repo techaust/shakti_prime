@@ -5,6 +5,7 @@ import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { ownPresences, savePresence } from '../../actions/handover';
+import { useSayError } from '../../i18n/use-error-words';
 import { settle } from '../screens/settle';
 
 interface Row {
@@ -24,7 +25,7 @@ export function useOwnPresences(): {
   read: () => void;
   set: (entityId: number, presence: CallerPresence) => void;
 } {
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const app = useTranslations('app');
   const [rows, setRows] = useState<readonly Row[] | undefined>();
   const [failed, setFailed] = useState(false);
@@ -59,8 +60,7 @@ export function useOwnPresences(): {
     void settle(() => savePresence({ entityId, presence }, key)).then((result) => {
       if (result.ok) return;
       show(entityId, before);
-      const reason = result.error;
-      toast.error(errors(errors.has(reason) ? reason : 'internal'), {
+      toast.error(sayError(result.error, result.reference), {
         ...(result.reference === undefined
           ? {}
           : { description: app('reference', { reference: result.reference }) }),

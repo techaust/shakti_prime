@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): settings of a company, keys and connectors |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check (lane 469) and points 3 to 10 (lane 535) built by seat 13, reviewed (lane 643) and fixed (lane 658) by seat 11, all Opus 5.6 at high |
-| State | fixes done: all twelve findings of the review, the security suite green on an empty database; pictures not made |
-| Next step | a second look at the leave guard by another seat (recommended), then the prep: `main` in, the pictures (`e2e:snap`), the two other guards replaced once they are on `main` |
+| State | on the line: `main` `e3b147768` is in and the one leave guard holds every guarded page; GitHub's run is left |
+| Next step | the lead integrates it; a second look at the leave guard by another seat is still recommended |
 
 ## Brief
 Settings that save something other than what the person sees, and strong actions on one press. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-settings:docs/14-reviews/2026-12-ux-audit/settings.md`. **Needs:** nothing unmerged.
@@ -274,6 +274,151 @@ The guard adds about 1 kB to a page's first load, where fu-stock-truth fetched i
 | `pnpm build`, `js-budget` | pass, 137 pages, no limit raised |
 | Journeys, no retries, pictures not compared | 276 passed, 13 skipped, none failed, in one pass of 14 spec files in three projects (289 counted with `--list` first) on the new database: `leave-guard`, `settings-safety`, `tally`, `tally-read-again`, `tally-releases`, `lead-sources`, `privacy`, `handover`, `roles`, `pipelines`, `catalogue`, `documents`, `finance`, `loans`. On the old database six had failed on desktop light. Two were faults of my new journeys (an empty list taken for granted, Next.js's own second try not waited for), corrected before this pass. The other four (`handover` twice, `finance`, `loans`) pass here, on the same build, so the cause was the rows the mistaken run had used up |
 | `check-doc-links.py` | 1 problem: this run file is linked from no document, as before |
+
+### Integration prep, 23-12-2026, seat 11 (lane 659, cloud)
+
+**Ready for the lead to integrate.** `main` is in, every part of `integrate.sh` but the journeys passes, the journeys are green in all three projects and the pictures are made. `main` was taken in twice: `454de48a4`, then `1d9eade01` (pull request 468) on the lead's word. This slice has no migration, so none was renumbered; `main`'s last is 0441. No skill was loaded.
+
+**Know first:**
+- **`fix/fu-test-suites` is in,** so the server refuses the five shared Tally actions too, not only the screen.
+- **I changed the slice's code for what the merge broke** (next table). The last code commit is `e2886ba98`; after it only pictures and this file changed. The lead read that commit; no other seat has read the whole guard again since the fix round.
+- **Back on an unsaved claim now leads elsewhere.** On `main`, Back and then *Leave* showed the person's list of claims. With the guard that stays it goes to the page before My expenses, as Back does when nothing is unsaved. *Back to your claims* still goes to the list. The question also no longer names *Save for later*; its words are the general ones.
+- **Two pages are almost at the limit of their HTML,** which `js-budget` does not show and only a journey checks: the sign-in page and the leads list (below).
+
+**What the merge broke, and the fix**
+
+| What | Fix |
+|---|---|
+| Two leave guards and two question dialogs, which git did not flag in full | `claim-editor.tsx` uses `useLeaveGuard(unsaved)`; `leave-guard.ts`, its test and `expenses.leaveDialog` are gone. `ConfirmDialog` is one file, `main`'s with this slice's one extra line; its users on `main` (reconciliation, holidays, offices, the Tally check) are unchanged |
+| After *Back to your claims* and *Leave*, the keyboard's place went to the page's content, not to *New claim* | The question leaves the place alone when the page has already set it |
+| My expenses was not sent the question's words | `/expenses` is sent `common` and `unsaved` |
+| `main`'s short table of class names did not know `scroll-mb` | Added to `cn-classes.ts`, as its comment asks |
+| The sign-in page's HTML was 6,019 bytes of 6,000. No earlier lane ran `public.spec.ts` | The script that hears Back first is now one call; the rest is in the guard's own code |
+| The leads list's HTML was over 55 kB on one try in the first light run | The words of the question and of a list being read are groups of their own, `unsaved` and `listWait`, sent only where they are used. The script is given by `app/providers.tsx`, so it is in the page once, not twice |
+
+**The merged `tally.connector.retire_key`,** read whole. The order of refusals: not an Executive, keys not named, not every company in the request (command, then definer), no new key waiting, keys other than those shown (compared after the definer has locked the row). New test in `tally.test.ts`: an Executive of one company is refused all five actions with `tally_needs_all_companies`, also with the right pair of keys, and nothing changes; the same pair then works for all companies. `main`'s own test now sends the two hints. The other conflicts were lists of imports, `incidents.md` §38, `phase5.md` and `08-design-system.md`; both sides are kept.
+
+**Redefinitions:** none by this slice (`packages/db` is the same as `main`'s), so no function, check or key was compared. No key is twice in `en.json`, the namespaces or the testing lists.
+
+**The tests of fu-money-confirm's guard, none dropped:**
+- `leave-guard.test.ts` (3): its cases are in `leaving.test.ts`, two of them added here.
+- `confirm-questions.test.ts`: the case that the question comes with the form now checks that the guard fetches it as the form opens.
+- `expenses.spec.ts`: My expenses is reached inside the app, so that Back has a page to go to; Back uses the browser's history. Its own button, two Backs, a link, *Leave* by each and no signal are kept, and a reload is new. The no-signal journey waits until the page has loaded everything, since the question arrives just after the form.
+
+**The browser's own Back,** pressed with the mouse under Xvfb on the final build, as the fix round describes: on a role's page and on an unsaved claim, five Backs and then three quick ones stayed, with one question and the change kept (the role's page also kept its scroll). *Leave* went one page back. A role changed and put back was left by one Back with no question.
+
+**Parts of `integrate.sh`.** "Final" is `e2886ba98`'s code; the runs' commits after it add only pictures. The first run of the unit part, on the merge of `454de48a4`, failed on the class table and on My expenses' words (above).
+
+| Part | Code | Verdict |
+|---|---|---|
+| install, lint, format, copylint, generated, typecheck | final | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0, typecheck 12 of 12 tasks |
+| unit | final | `INTEGRATION PARTIAL (unit)`: copy-lint 20, tokens 209, voice 51, voice-agent 71, contracts 382, db 209, ui 213, tally-connector 148 and 1 skipped, domain 4,299, web 2,369 and 1 skipped |
+| security, dbverify | `bcffc7480` | `INTEGRATION PARTIAL (security dbverify)`: db 3,652 (115 files), domain 2,905 (186), web 815 and 3 skipped (73) |
+| the web security suite again, on an empty database (`pnpm test:security --filter=web`) | final | rc=0: web 815 and 3 skipped (73 files) |
+| audit, build, jsbudget, gitleaks | final | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)`: 137 pages within budget, no leaks |
+
+The db and domain suites were not run again: after `bcffc7480` only `apps/web` and this file changed, and neither suite reads them. Four web suites read the catalogue, so web was.
+
+**Journeys and pictures,** each part on a fresh database, in the Linux image, `--update-snapshots=changed`. On the final code none failed and none was flaky. A `--list` showed that `E2E_PART` reaches the container (49 and 53 spec files).
+
+| Project | Part | Code | Result | Pictures changed |
+|---|---|---|---|---|
+| desktop-light | 1 | final | 259 passed, 3 skipped | 2 |
+| desktop-light | 2 | `79619f6bf` | 274 passed, 1 failed (the sign-in page's weight, fixed in `e2886ba98`) | 0 |
+| desktop-dark | 1 | final | 250 passed, 12 skipped | 2 |
+| desktop-dark | 2 | final | 254 passed, 21 skipped | 0 |
+| phone | 1 | final | 251 passed, 11 skipped | 2 |
+| phone | 2 | final | 254 passed, 21 skipped | 0 |
+
+- For light part 2 on the final code, `public` and `settings-safety` ran with `expenses`, `leave-guard` and `leads` in light and phone: 144 passed, 1 skipped. The skips are the specs' own: steps that one project does, and the upload of a customer's paper in `documents.spec.ts`, which needs the reading model this VM's server has not.
+- **The same two pictures in each project,** each looked at: `tax-rates-one-company` and `admin-agents`. In both only the sentence of point 4 changed and takes more lines; everything under it moved down and is otherwise the same. The assistants' page itself was not touched: its sentence is `agents.admin.levelCompany` in the catalogue, changed in `7737c65b4`.
+- No picture of the Tally connector, a role's page, an incident or a phone's steps changed: at rest they are the same, or no journey takes one.
+- **The comparing run was not made: it is CI's.**
+
+**Sizes on the final code**
+
+| Page | Now | Limit | Left |
+|---|---|---|---|
+| Sign-in, HTML | 5,974 to 5,981 bytes over 40 loads | 6,000 | **19 bytes** (60 without the script) |
+| Leads, HTML | 54.4 kB with 30 leads, 55.0 with 32 | 55 kB | depends on the leads |
+| A role's page, JavaScript | 178.3 kB | 186 | 7.7 kB |
+| Lead sources | 182.4 | 190 | 7.6 kB |
+| Tally connector | 182.3 | 190 | 7.7 kB |
+| My expenses | 183.3 | 198 | 14.7 kB |
+
+`main`'s smaller pages gave the JavaScript its room back; all 137 pages pass, and no limit was raised.
+
+**For the lead**
+- **The leads list's check can fail in CI by the order of the journeys.** A lead adds about 280 bytes, and the check runs when the tele-caller has about 30; at 32 it is at the limit. This slice adds about 75 bytes to `main`'s page (an estimate, `main`'s own page was not built), so the risk is mostly `main`'s. A check with a fixed number of leads would end it. That journey is not this slice's, so I left it.
+- **The next word or script on the sign-in page, or on every page, can break its limit.**
+- On the assistants' page `main` tells a General Manager of one company, under *Talk to Shakti*, to "Choose All companies at the top to change this" (`agents.voice.chooseAll`, from fu-voice-fallbacks). That is point 4's fault again, in words this slice does not own.
+- On a phone the assistants' boxes run past the edge of their card. `main`'s picture shows the same.
+- Found in the guard: if its question has not arrived and there is no signal, a press on *Back to your claims* or a link does nothing and says nothing until the next press with a signal. Nothing is lost.
+- `check-doc-links.py` names one file no document links, `vs-kit.md`, which is `main`'s.
+- `fu-stock-truth` was not in the `main` taken here; its guard is replaced in the next entry.
+
+### Integration prep, on the line, 23-12-2026, seat 11 (lane 747, cloud)
+
+**Ready for GitHub's run.** `main` `e3b147768` (pull request 474) is in, with fu-stock-truth and the second kit, and the third leave guard is gone. The last code commit is `be79ba89e`. This slice still has no migration; `main`'s last is 0451. Where this entry and the one before it differ, this one holds.
+
+**Know first:**
+- **For whoever merges vs-shell, which took in `e2886ba98`:** keep `src/instrumentation-client.ts` and `components/screens/history-first.ts` from this branch. No script is left in `app/providers.tsx` (it is `main`'s file again), and `window.leaveGuard` is gone.
+- **The guard hears Back from another place now.** With `main`'s news the sign-in page's HTML stood at 5,993 to 6,000 bytes of 6,000 with the script in it. The listener is added by `src/instrumentation-client.ts`, which Next.js runs before the app starts; the router adds its own later. No page's HTML carries anything for it.
+
+**Conflicts:** `docs/05-database.md` and `docs/08-design-system.md`, each `main`'s line with this slice's words put in; `cn-classes.ts`, which now names `scroll-mt`, `scroll-mb` and `scroll-my`, the last winning over both others.
+
+**The three guards are one.** The nine points of fu-stock-truth's note, against the code:
+
+| Point | Done |
+|---|---|
+| 1, its guard and test | `components/procurement/leave-guard.ts` and its test are gone |
+| 2, the form | `useLeaveGuard(touched)`, with the question outside the form. The vendor question still loads once something is typed |
+| 3, the form's Back | `askBeforeLeaving()`. Going back also says the form is untouched, as before, so where there is no page to go back to, the next change is asked about again |
+| 4 to 6 | The leave question, its three sentences and the button key `leaveConfirm` are gone; `/procurement` is sent the group `unsaved` |
+| 7, the journey | *Keep editing* for *Not now*; the browser's Back twice; *Leave* after the form's Back; Back at once with nothing typed. The company switch waits for vs-shell |
+| 8, the weights | below |
+| 9 | Not done: the two files named `confirm-dialog.tsx` stay, the lead's choice |
+
+- **The browser's own Back is now asked about on the order form,** which it was not.
+- **The shell can ask the form too:** its unsaved state is in `unsaved.ts`, as every guarded page's.
+- **No other user** of an old guard, or of `LeaveQuestion` in `confirm-dialog.tsx`, is in the code. `main`'s `use-held.ts` also asks before the tab closes, but for a press held for ten seconds, not for unsaved changes; it stays.
+
+**The cases of its `leave-guard.test.ts`,** all in `leaving.test.ts`, none lost:
+
+| Its case | Where it stands |
+|---|---|
+| A plain press on a link of the app names the path, with query and place | "answers the path of another page of the app, with its query and place" |
+| Ctrl, the middle button, a press already prevented, a new tab, a download | "lets a click that keeps this page open go through" |
+| A place on the same page, whose address has a query | "counts a change of the page's query as leaving, and a place on it with the same one as not" |
+| Another site | "leaves another site to the browser, which asks by itself" |
+
+**Weights on `be79ba89e`,** no limit changed, 137 pages pass:
+
+| Page | Now | Limit |
+|---|---|---|
+| New purchase order; Change purchase order | 181.4; 181.7 kB | 188 kB |
+| A role's page | 180.9 | 186 |
+| Lead sources; Tally connector | 184.9; 184.8 | 190 |
+| My expenses | 185.5 | 198 |
+| Sign-in, HTML | 5,957 to 5,962 bytes over 60 loads, 38 left | 6,000 |
+
+**Checks**
+
+| Check | Commit | Result |
+|---|---|---|
+| Journeys `purchase-orders`, `leave-guard`, `settings-safety`, with `expenses` and `public` added since the guard changed; three projects, one empty database, the Linux image, pictures compared | `be79ba89e` | 200 passed, 2 skipped (a phone's menu on the desktops), none flaky, no picture differs |
+| Chrome's own Back under Xvfb, on a role's page, an unsaved claim and the order form, each reached inside the app and then again after a fresh load of the page itself | `be79ba89e` | all six: five Backs, then three quick ones, stayed with one question and the change kept; *Leave* went one page back |
+| The same with nothing unsaved, on a role's page and the order form | `be79ba89e` | one Back left at once, no question |
+| install, lint, format, copylint, generated, typecheck (12 of 12 tasks) | `be79ba89e`'s code | `INTEGRATION PARTIAL (install lint format copylint generated typecheck)`, every step rc=0 |
+| unit | the same | `INTEGRATION PARTIAL (unit)`: copy-lint 20, tokens 209, voice 51, voice-agent 71, contracts 382, db 240, ui 253, tally-connector 148 and 1 skipped, domain 4,399, web 2,778 and 1 skipped |
+| audit, build, jsbudget, gitleaks over the branch's commits | the same | `INTEGRATION PARTIAL (audit build jsbudget gitleaks)`, no leaks |
+| Domain on real Postgres: `agent-refusals`, `shared-writes`, `phase4-sweep`, `tally`, `documents` | the same | 222 passed (5 files) |
+| Web on real Postgres: `phase4-identity`, `discom-pack-render`, `handover-kit-render`, `purchase-order-render`, `tally-connector`, then `actions` and `record-place` | the same | 41 passed, 1 skipped (5 files); 53 passed (2 files) |
+| `check-doc-links.py` | the same | 2 problems, both in `main`'s own files: `fu-label-files.md` and `vs-kit.md` |
+
+**The security suite was not asked for.** Both sides changed `command-inputs.ts`, so I ran the three domain suites that read it, the two of this slice's commands, and the web suites that read the catalogue or this slice's Tally command.
+
+**Left to GitHub's run:** the whole security suite, every other journey and its pictures, Lighthouse, and the leads list's weight, which was not measured again here.
 
 ## Review
 

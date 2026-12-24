@@ -238,7 +238,7 @@ export function mergeSearches(
  * that starts with it, then the one highest in its own list. A record of two companies (a shared
  * customer, a vendor) is one hit, where it ranks best.
  */
-function mergeHits<T extends { id: string }>(
+export function mergeHits<T extends { id: string }>(
   { q, limit }: { q: string; limit: number },
   lists: readonly T[][],
   name: (hit: T) => string,

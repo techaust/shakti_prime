@@ -7,10 +7,13 @@ import { reportUnexpected } from '../log';
  * What a command or query action answers (review 3, `docs/14-reviews/2026-09-review3-audit.md`):
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
- * and, for an unexpected failure, the reference the person reads to support (docs/08-design-system.md §11).
+ * how many people, leads or tasks stand in the way when the refusal counted them
+ * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
+ * (docs/08-design-system.md §11).
  */
 export type ActionResult<T> =
-  { ok: true; data: T } | { ok: false; error: ErrorKey; reference?: string; field?: string };
+  | { ok: true; data: T }
+  | { ok: false; error: ErrorKey; reference?: string; field?: string; count?: number };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
 function firstIssuePath(
@@ -22,6 +25,19 @@ function firstIssuePath(
   if (typeof first !== 'object' || first === null || !('path' in first)) return undefined;
   const path = first.path;
   return typeof path === 'string' && path !== '' ? path : undefined;
+}
+
+/** A path into an input as an input problem writes it: names, and positions in a list. */
+const INPUT_PATH = /^[a-z][a-z_]{0,40}(?:\.(?:[a-z][a-z_]{0,40}|\d{1,4})){0,8}$/i;
+
+/**
+ * The field a domain error names itself (a claim's line whose receipt cannot be used,
+ * `lines.2.receiptFileId`), when it is a path into the input; never an id or a text. Every error
+ * that names one is listed in `error-fields.test.ts`.
+ */
+function namedField(details: Readonly<Record<string, unknown>> | undefined): string | undefined {
+  const field = details?.field;
+  return typeof field === 'string' && INPUT_PATH.test(field) ? field : undefined;
 }
 
 /**
@@ -52,8 +68,16 @@ export function actionFailure(
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
   }
-  const field = domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined;
-  return field === undefined ? { ok: false, error } : { ok: false, error, field };
+  const field =
+    (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
+    namedField(domain.details);
+  const inTheWay = domain.details?.inTheWay;
+  return {
+    ok: false,
+    error,
+    ...(field === undefined ? {} : { field }),
+    ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
+  };
 }
 
 /** Runs an action's body and answers its result: the data, or the failure as a catalogue key. */

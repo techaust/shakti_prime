@@ -10,6 +10,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { ActivityRecord } from '../../activities/activity';
 import { defineCommand } from '../../command/define-command';
 import { findDuplicates, recordDuplicates } from '../../crm/duplicates';
+import { holdOwnTeam } from '../../crm/hold-team';
 import { emitLeadCreated } from '../../crm/lead-events';
 import { toLeadDto } from '../../queries/crm/lead-dto';
 import { applyLeadAttribution } from './lead-attribution';
@@ -121,6 +122,9 @@ export const createLead = defineCommand({
       });
     }
 
+    // Before any row is held: the lead and its customer are the caller's, on their team as it is now.
+    const teamId = await holdOwnTeam(ctx, input.entityId);
+
     const [pipeline] = await ctx.tx
       .select({ id: schema.pipelines.id, segment: schema.pipelines.segment })
       .from(schema.pipelines)
@@ -163,7 +167,6 @@ export const createLead = defineCommand({
     }
 
     const actor = ctx.principal.id;
-    const teamId = ctx.principal.teamId ?? null;
     const entityId = input.entityId;
 
     let account: { id: string; type: string; name: string };

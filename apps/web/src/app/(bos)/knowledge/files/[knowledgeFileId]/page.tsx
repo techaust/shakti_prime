@@ -10,6 +10,7 @@ import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { firstFailure } from '../../../../../screens/result';
+import { PageErrorSentences } from '../../../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,18 +52,21 @@ export default async function KnowledgeFilePage({
   const vault = file.data;
   // A recording is played from its checked upload; one the store cannot sign shows a sentence.
   const played = vault.sourceType === 'audio' ? await playKnowledgeRecording(vault.id) : undefined;
+  const archived = played?.ok === false && played.error === 'knowledge_file_archived';
   const names = companyNames(access);
   return (
     <Page title={vault.title} width="detail" actions={back}>
-      <KnowledgeFileScreen
-        initial={vault}
-        company={vault.entityId === null ? undefined : (names[vault.entityId] ?? undefined)}
-        // A file of the whole group is changed in a request for every company (ADR 0016).
-        entityId={vault.entityId ?? principal.entityIds[0] ?? 0}
-        canCorrect={can('knowledge.vault.write', 'all')}
-        {...(played?.ok === true ? { audioUrl: played.data.url } : {})}
-        audioArchived={played?.ok === false && played.error === 'knowledge_file_archived'}
-      />
+      <PageErrorSentences keys={[vault.errorReason, archived ? 'knowledge_file_archived' : null]}>
+        <KnowledgeFileScreen
+          initial={vault}
+          company={vault.entityId === null ? undefined : (names[vault.entityId] ?? undefined)}
+          // A file of the whole group is changed in a request for every company (ADR 0016).
+          entityId={vault.entityId ?? principal.entityIds[0] ?? 0}
+          canCorrect={can('knowledge.vault.write', 'all')}
+          {...(played?.ok === true ? { audioUrl: played.data.url } : {})}
+          audioArchived={archived}
+        />
+      </PageErrorSentences>
     </Page>
   );
 }

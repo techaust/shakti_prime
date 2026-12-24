@@ -8,13 +8,30 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LeadCall } from './call-plan';
 import { listCallQueue } from '../../actions/calling';
-import { isTypingTarget, nextLead, outcomeForKey, shortcutFor } from '../../screens/calling';
+import {
+  isTypingTarget,
+  nextLead,
+  outcomeForKey,
+  queueInput,
+  shortcutFor,
+  withNextPage,
+  type MemberQueue,
+  type ViewedCompanies,
+} from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { TimelineRow } from '../customers/timeline-row';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { DialNumber, Key, Outcomes, Panel, Search, UnsavedCalls } from './calling-parts';
+import {
+  DialNumber,
+  Key,
+  LeadCompany,
+  Outcomes,
+  Panel,
+  Search,
+  UnsavedCalls,
+} from './calling-parts';
 import { useCallLogging } from './use-call-logging';
 import { useOpenLead } from './use-open-lead';
 import { CopilotPanel, useCopilot } from '../../screens/copilot/copilot-panel';
@@ -186,12 +203,14 @@ function Checklist({ lead }: { lead: CallLeadDto }) {
 export function CallingScreen({
   initialQueue,
   initialLead,
-  callerId,
+  member,
+  companies,
 }: {
   initialQueue: CallQueuePageDto;
   initialLead: CallLeadDto | null;
-  /** A team member whose queue a team lead is viewing; absent for the caller's own. */
-  callerId?: string;
+  /** The team member whose queue a team lead is viewing; absent for the caller's own. */
+  member?: MemberQueue;
+  companies: ViewedCompanies;
 }) {
   const t = useTranslations('calling');
   const [queue, setQueue] = useState(initialQueue);
@@ -203,11 +222,8 @@ export function CallingScreen({
   const moreQuery = useQuery<CallQueuePageDto>();
 
   const refreshQueue = useCallback(() => {
-    queueQuery.load(
-      () => listCallQueue({ limit: 50, ...(callerId === undefined ? {} : { callerId }) }),
-      setQueue,
-    );
-  }, [queueQuery, callerId]);
+    queueQuery.load(() => listCallQueue(queueInput(member)), setQueue);
+  }, [queueQuery, member]);
 
   // A call saved: the lead and the queue are read again. The workspace takes the keyboard back,
   // unless the caller is already typing the next lead's name.
@@ -255,9 +271,9 @@ export function CallingScreen({
     const cursor = queue.nextCursor;
     if (cursor === null) return;
     moreQuery.load(
-      () => listCallQueue({ limit: 50, cursor, ...(callerId === undefined ? {} : { callerId }) }),
+      () => listCallQueue(queueInput(member, cursor)),
       (page) => {
-        setQueue((all) => ({ ...page, items: [...all.items, ...page.items] }));
+        setQueue((all) => withNextPage(all, page));
       },
     );
   }
@@ -271,6 +287,7 @@ export function CallingScreen({
         >
           <Search
             inputRef={searchRef}
+            companies={companies}
             onOpen={(hit) => {
               open({ entityId: hit.entityId, opportunityId: hit.id });
             }}
@@ -309,6 +326,7 @@ export function CallingScreen({
                   >
                     {lead.customerName}
                   </h2>
+                  <LeadCompany companies={companies} entityId={lead.entityId} />
                   <p className="text-text-muted text-sm">
                     {t('lead.stage', { pipeline: lead.pipelineName, stage: lead.stageName })}
                     {lead.village === null ? '' : ` · ${lead.village}`}

@@ -10,12 +10,21 @@ import {
   ListDuplicatesInput,
   PreviewCustomerMergeInput,
   type DuplicateSideDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { checkPermission, isAgent } from '../../command/run-command';
+import {
+  companyScope,
+  readAcrossCompanies,
+  readsTeamsApart,
+  type CompanyRead,
+} from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -39,6 +48,27 @@ const Cursor = z.object({ c: z.number().int(), t: z.string().max(40), id: z.uuid
 
 const PG_TIME = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
 
+/** What a card and its two sides are read under. */
+const CARD_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
+
+/** The order of the cards: the surest first, then the newest (`duplicate_candidates_open_idx`). */
+const CARD_ORDER: MergeOrder = {
+  key: { type: 'integer', nullable: false },
+  direction: 'desc',
+  then: ['timestamptz'],
+};
+
+/** One candidate with its place in the order. */
+interface ListedCandidate {
+  place: RowPlace;
+  row: CandidateRow;
+}
+
+const listed = ({ row, createdText }: { row: CandidateRow; createdText: string }) => ({
+  place: { value: String(row.confidence), id: row.id, then: [createdText] },
+  row,
+});
+
 /** Neither side of the pair was merged away. */
 function bothLive(): SQL {
   const d = schema.duplicateCandidates;
@@ -50,53 +80,59 @@ function bothLive(): SQL {
                             and o.archived_at is not null)`;
 }
 
-/** The two sides of each candidate as its card shows them, read under the caller's policies. */
-async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<DuplicateRowDto[]> {
-  if (rows.length === 0) return [];
+/** The leads the lead candidates of a page name. */
+async function leadsOf(ctx: Ctx, rows: readonly CandidateRow[]) {
   const o = schema.opportunities;
   const leadIds = rows.flatMap((r) =>
     r.kind === 'lead' && r.opportunityId !== null && r.otherOpportunityId !== null
       ? [r.opportunityId, r.otherOpportunityId]
       : [],
   );
-  const leads =
-    leadIds.length === 0
-      ? []
-      : await ctx.tx
-          .select({
-            id: o.id,
-            accountId: o.accountId,
-            state: o.state,
-            pipelineName: schema.pipelines.name,
-            stageName: schema.pipelineStages.name,
-            ownerName: schema.principals.displayName,
-          })
-          .from(o)
-          .innerJoin(schema.pipelines, eq(schema.pipelines.id, o.pipelineId))
-          .innerJoin(schema.pipelineStages, eq(schema.pipelineStages.id, o.stageId))
-          .leftJoin(schema.principals, eq(schema.principals.id, o.ownerId))
-          .where(inArray(o.id, leadIds));
-  const leadById = new Map(leads.map((l) => [l.id, l]));
-  const accountIds = [
-    ...new Set([
-      ...rows.flatMap((r) =>
-        r.kind === 'customer' && r.accountId !== null && r.otherAccountId !== null
-          ? [r.accountId, r.otherAccountId]
-          : [],
-      ),
-      ...leads.map((l) => l.accountId),
-    ]),
-  ];
+  if (leadIds.length === 0) return [];
+  return ctx.tx
+    .select({
+      id: o.id,
+      accountId: o.accountId,
+      state: o.state,
+      pipelineName: schema.pipelines.name,
+      stageName: schema.pipelineStages.name,
+      ownerName: schema.principals.displayName,
+    })
+    .from(o)
+    .innerJoin(schema.pipelines, eq(schema.pipelines.id, o.pipelineId))
+    .innerJoin(schema.pipelineStages, eq(schema.pipelineStages.id, o.stageId))
+    .leftJoin(schema.principals, eq(schema.principals.id, o.ownerId))
+    .where(inArray(o.id, leadIds));
+}
+
+type CandidateLead = Awaited<ReturnType<typeof leadsOf>>[number];
+
+/** The customers a page's candidates name, by themselves or through their leads. */
+const customersOf = (rows: readonly CandidateRow[], leads: readonly CandidateLead[]): string[] => [
+  ...new Set([
+    ...rows.flatMap((r) =>
+      r.kind === 'customer' && r.accountId !== null && r.otherAccountId !== null
+        ? [r.accountId, r.otherAccountId]
+        : [],
+    ),
+    ...leads.map((l) => l.accountId),
+  ]),
+];
+
+/** What the sides of the cards say about some customers, read under the caller's policies. */
+async function customerFacts(ctx: Ctx, accountIds: readonly string[]) {
   const a = schema.accounts;
   const ac = schema.accountContacts;
   const ph = schema.contactPhones;
   const cs = schema.customerSites;
   const ae = schema.accountEntities;
+  const o = schema.opportunities;
   const q = schema.quotes;
   const so = schema.salesOrders;
   const by = schema.principals;
+  const ids = [...accountIds];
   const [accounts, phones, villages, relationships, leadCounts, quoteCounts, orderCounts] =
-    accountIds.length === 0
+    ids.length === 0
       ? [[], [], [], [], [], [], []]
       : await Promise.all([
           ctx.tx
@@ -111,46 +147,78 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
             })
             .from(a)
             .leftJoin(by, eq(by.id, a.createdBy))
-            .where(inArray(a.id, accountIds)),
+            .where(inArray(a.id, ids)),
           ctx.tx
             .select({ accountId: ac.accountId, e164: ph.e164 })
             .from(ac)
             .innerJoin(ph, and(eq(ph.contactId, ac.contactId), eq(ph.isPrimary, true)))
-            .where(and(inArray(ac.accountId, accountIds), eq(ac.role, 'owner'))),
+            .where(and(inArray(ac.accountId, ids), eq(ac.role, 'owner'))),
           ctx.tx
             .selectDistinctOn([cs.accountId], { accountId: cs.accountId, village: cs.village })
             .from(cs)
-            .where(
-              and(inArray(cs.accountId, accountIds), isNull(cs.archivedAt), isNotNull(cs.village)),
-            )
+            .where(and(inArray(cs.accountId, ids), isNull(cs.archivedAt), isNotNull(cs.village)))
             .orderBy(cs.accountId, asc(cs.createdAt)),
           ctx.tx
-            .select({ accountId: ae.accountId, entityId: ae.entityId })
+            .select({ accountId: ae.accountId, entityId: ae.entityId, ownerId: ae.ownerId })
             .from(ae)
-            .where(inArray(ae.accountId, accountIds))
+            .where(inArray(ae.accountId, ids))
             .orderBy(asc(ae.entityId)),
           // What each customer holds: its leads, quotes and orders the caller may read.
           ctx.tx
             .select({ accountId: o.accountId, n: count() })
             .from(o)
-            .where(and(inArray(o.accountId, accountIds), isNull(o.archivedAt)))
+            .where(and(inArray(o.accountId, ids), isNull(o.archivedAt)))
             .groupBy(o.accountId),
           ctx.tx
             .select({ accountId: q.accountId, n: count() })
             .from(q)
-            .where(inArray(q.accountId, accountIds))
+            .where(inArray(q.accountId, ids))
             .groupBy(q.accountId),
           ctx.tx
             .select({ accountId: so.accountId, n: count() })
             .from(so)
-            .where(inArray(so.accountId, accountIds))
+            .where(inArray(so.accountId, ids))
             .groupBy(so.accountId),
         ]);
-  const accountById = new Map(accounts.map((x) => [x.id, x]));
-  const phoneOf = new Map(phones.map((x) => [x.accountId, x.e164]));
-  const villageOf = new Map(villages.map((x) => [x.accountId, x.village]));
+  return { accounts, phones, villages, relationships, leadCounts, quoteCounts, orderCounts };
+}
+
+type CustomerFacts = Awaited<ReturnType<typeof customerFacts>>;
+
+/**
+ * The facts of one read, or of one read per company put together: a customer reads the same in each
+ * company, and a relationship, a lead, a quote and an order each belong to one, so the companies'
+ * counts add up and a shared customer names both.
+ */
+function joinFacts(parts: readonly CustomerFacts[]): CustomerFacts {
+  return {
+    accounts: parts.flatMap((p) => p.accounts),
+    phones: parts.flatMap((p) => p.phones),
+    villages: parts.flatMap((p) => p.villages),
+    relationships: parts.flatMap((p) => p.relationships),
+    leadCounts: parts.flatMap((p) => p.leadCounts),
+    quoteCounts: parts.flatMap((p) => p.quoteCounts),
+    orderCounts: parts.flatMap((p) => p.orderCounts),
+  };
+}
+
+/**
+ * Each candidate as its card shows it, its two sides from what was read of them; one with a side
+ * the caller may not read is left out. `apart` is the team reader of several companies, whose
+ * merge of a pair another company shares is a manager's work (`managersMerge()`).
+ */
+function cardsOf(
+  rows: readonly CandidateRow[],
+  leads: readonly CandidateLead[],
+  facts: CustomerFacts,
+  apart?: Principal,
+): DuplicateRowDto[] {
+  const leadById = new Map(leads.map((l) => [l.id, l]));
+  const accountById = new Map(facts.accounts.map((x) => [x.id, x]));
+  const phoneOf = new Map(facts.phones.map((x) => [x.accountId, x.e164]));
+  const villageOf = new Map(facts.villages.map((x) => [x.accountId, x.village]));
   const countOf = (counts: readonly { accountId: string; n: number }[], accountId: string) =>
-    counts.find((x) => x.accountId === accountId)?.n ?? 0;
+    counts.reduce((sum, x) => (x.accountId === accountId ? sum + x.n : sum), 0);
 
   const side = (accountId: string, leadId: string | null): DuplicateSideDto | undefined => {
     const account = accountById.get(accountId);
@@ -163,13 +231,15 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
       accountType: account.type as DuplicateSideDto['accountType'],
       phoneLast4: phone === undefined ? null : phone.slice(-4),
       village: villageOf.get(accountId) ?? null,
-      entityIds: relationships.filter((r) => r.accountId === accountId).map((r) => r.entityId),
+      entityIds: facts.relationships
+        .filter((r) => r.accountId === accountId)
+        .map((r) => r.entityId),
       addedAt: account.addedAt.toISOString(),
       addedByName: account.addedByName,
       holds: {
-        leads: countOf(leadCounts, accountId),
-        quotes: countOf(quoteCounts, accountId),
-        orders: countOf(orderCounts, accountId),
+        leads: countOf(facts.leadCounts, accountId),
+        quotes: countOf(facts.quoteCounts, accountId),
+        orders: countOf(facts.orderCounts, accountId),
       },
       opportunityId: lead?.id ?? null,
       pipelineName: lead?.pipelineName ?? null,
@@ -204,9 +274,70 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
         createdAt: r.createdAt.toISOString(),
         first,
         second,
+        mergeByManager:
+          apart !== undefined &&
+          r.kind === 'customer' &&
+          managersMerge(
+            apart,
+            r.entityId,
+            [first.accountId, second.accountId],
+            facts.relationships,
+          ),
       }),
     ];
   });
+}
+
+/** The two sides of each candidate as its card shows them, read in the one request. */
+async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<DuplicateRowDto[]> {
+  if (rows.length === 0) return [];
+  const leads = await leadsOf(ctx, rows);
+  return cardsOf(rows, leads, await customerFacts(ctx, customersOf(rows, leads)));
+}
+
+/**
+ * The same for a team reader of several companies: the leads come with their candidates, each read
+ * in its company, and what the cards say of the customers is read in every company and put
+ * together, so a card says what the companies say one by one.
+ */
+async function withSidesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rows: readonly CandidateRow[],
+  leads: readonly CandidateLead[],
+): Promise<DuplicateRowDto[]> {
+  if (rows.length === 0) return [];
+  const accountIds = customersOf(rows, leads);
+  const facts = await readAcrossCompanies(principal, CARD_READ, undefined, read, (ctx) =>
+    customerFacts(ctx, accountIds),
+  );
+  return cardsOf(rows, leads, joinFacts(facts), principal);
+}
+
+/** A customer's relationship with a company, as far as a merge asks about it. */
+interface Relationship {
+  accountId: string;
+  entityId: number;
+  ownerId: string | null;
+}
+
+/** Whether both customers are only with the company of the card, as far as the caller reads. */
+const onlyWith = (entityId: number, relationships: readonly Relationship[]): boolean =>
+  relationships.every((r) => r.entityId === entityId);
+
+/**
+ * Whether merging the pair is a General Manager's or an Executive's work for a team reader of
+ * several companies: one customer is with another company than the card's, so the merge runs with
+ * every company, where the reader holds no team, and not every relationship is their own.
+ */
+function managersMerge(
+  principal: Principal,
+  entityId: number,
+  accountIds: readonly string[],
+  relationships: readonly Relationship[],
+): boolean {
+  const theirs = relationships.filter((r) => accountIds.includes(r.accountId));
+  return !onlyWith(entityId, theirs) && theirs.some((r) => r.ownerId !== principal.id);
 }
 
 /**
@@ -216,6 +347,66 @@ async function withSides(ctx: Ctx, rows: readonly CandidateRow[]): Promise<Dupli
  */
 export async function listDuplicates(ctx: Ctx, rawInput: unknown = {}): Promise<DuplicatePageDto> {
   const input = parseQueryInput(ListDuplicatesInput, rawInput, 'crm.duplicates.list');
+  const { rows, more } = await openCandidates(ctx, input);
+  return DuplicatePageDto.parse({
+    items: await withSides(
+      ctx,
+      rows.map((r) => r.row),
+    ),
+    nextCursor: cardCursor(more, rows.at(-1)),
+  });
+}
+
+/**
+ * The list of a whole request (`/duplicates`): for a team reader of several companies, the cards
+ * each company shows them (`readAcrossCompanies()`) and those of the whole request, a pair of their
+ * own customers with one in each company, each card once.
+ */
+export async function listDuplicatesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown = {},
+): Promise<DuplicatePageDto> {
+  if (!readsTeamsApart(principal, CARD_READ)) {
+    return read({}, (ctx) => listDuplicates(ctx, rawInput));
+  }
+  const input = parseQueryInput(ListDuplicatesInput, rawInput, 'crm.duplicates.list');
+  const cards = async (ctx: Ctx) => {
+    const page = await openCandidates(ctx, input);
+    const leads = await leadsOf(
+      ctx,
+      page.rows.map((r) => r.row),
+    );
+    return { ...page, leads };
+  };
+  // The whole request after the companies, so a page never holds more connections than companies.
+  const parts = [
+    ...(await readAcrossCompanies(principal, CARD_READ, undefined, read, cards)),
+    await read({}, cards),
+  ];
+  const { rows, more } = mergeParts(CARD_ORDER, parts, input.limit);
+  return DuplicatePageDto.parse({
+    items: await withSidesAcross(
+      principal,
+      read,
+      rows.map((r) => r.row),
+      parts.flatMap((p) => p.leads),
+    ),
+    nextCursor: cardCursor(more, rows.at(-1)),
+  });
+}
+
+function cardCursor(more: boolean, last: ListedCandidate | undefined): string | null {
+  return more && last !== undefined
+    ? encodeCursor({ c: last.row.confidence, t: last.place.then?.[0], id: last.row.id })
+    : null;
+}
+
+/** One request context's page of open candidates after the cursor, in order. */
+async function openCandidates(
+  ctx: Ctx,
+  input: z.output<typeof ListDuplicatesInput>,
+): Promise<{ rows: ListedCandidate[]; more: boolean }> {
   checkPerson(ctx);
   checkPermission(ctx.principal, 'crm.lead.merge', 'team');
   const after = input.cursor === undefined ? undefined : decodeCursor(Cursor, input.cursor);
@@ -239,18 +430,7 @@ export async function listDuplicates(ctx: Ctx, rawInput: unknown = {}): Promise<
     )
     .orderBy(desc(d.confidence), desc(d.createdAt), desc(d.id))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
-  return DuplicatePageDto.parse({
-    items: await withSides(
-      ctx,
-      page.map((r) => r.row),
-    ),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ c: last.row.confidence, t: last.createdText, id: last.row.id })
-        : null,
-  });
+  return { rows: rows.slice(0, input.limit).map(listed), more: rows.length > input.limit };
 }
 
 /**
@@ -264,6 +444,74 @@ export async function listAccountDuplicates(
   rawInput: unknown,
 ): Promise<AccountDuplicatesDto> {
   const input = parseQueryInput(ListAccountDuplicatesInput, rawInput, 'crm.duplicates.account');
+  const { candidates, merges } = await accountCards(ctx, input);
+  const rows = candidates.rows.map((c) => c.row);
+  return AccountDuplicatesDto.parse({
+    candidates: await withSides(ctx, rows),
+    merges: merges.rows.map((m) => m.item),
+    canMerge: mayMerge(ctx.principal),
+  });
+}
+
+/**
+ * The cards of one customer for a whole request: for a team reader of several companies, those the
+ * company shows them and those of the whole request (a pair of their own customers with one in each
+ * company), each once.
+ */
+export async function listAccountDuplicatesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<AccountDuplicatesDto> {
+  if (!readsTeamsApart(principal, CARD_READ)) {
+    return read({}, (ctx) => listAccountDuplicates(ctx, rawInput));
+  }
+  const input = parseQueryInput(ListAccountDuplicatesInput, rawInput, 'crm.duplicates.account');
+  const cards = async (ctx: Ctx) => {
+    const page = await accountCards(ctx, input);
+    const leads = await leadsOf(
+      ctx,
+      page.candidates.rows.map((c) => c.row),
+    );
+    return { ...page, leads };
+  };
+  const parts = await Promise.all([read({ entityIds: [input.entityId] }, cards), read({}, cards)]);
+  const candidates = mergeParts(
+    CARD_ORDER,
+    parts.map((p) => p.candidates),
+    ACCOUNT_CARDS,
+  );
+  return AccountDuplicatesDto.parse({
+    candidates: await withSidesAcross(
+      principal,
+      read,
+      candidates.rows.map((c) => c.row),
+      parts.flatMap((p) => p.leads),
+    ),
+    merges: mergeParts(
+      MERGE_ORDER,
+      parts.map((p) => p.merges),
+      ACCOUNT_CARDS,
+    ).rows.map((m) => m.item),
+    canMerge: mayMerge(principal),
+  });
+}
+
+/** The most cards, and the most merges to undo, one customer's page shows. */
+const ACCOUNT_CARDS = 20;
+
+/** The merges of a customer's page: the newest first. */
+const MERGE_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+const mayMerge = (principal: Principal): boolean =>
+  hasGrant(principal.permissions, 'crm.lead.merge', 'team') &&
+  hasGrant(principal.permissions, 'crm.account.write', 'own');
+
+/** One request context's open candidates that name the customer, and the merges into it. */
+async function accountCards(ctx: Ctx, input: z.output<typeof ListAccountDuplicatesInput>) {
   checkPerson(ctx);
   if (!hasGrant(ctx.principal.permissions, 'crm.account.read', 'own')) {
     checkPermission(ctx.principal, 'crm.lead.read', 'own');
@@ -302,7 +550,7 @@ export async function listAccountDuplicates(
   const keptSide = alias(schema.accounts, 'kept_side');
   const [candidates, merges] = await Promise.all([
     ctx.tx
-      .select()
+      .select({ row: d, createdText: sql<string>`${d.createdAt}::text` })
       .from(d)
       .where(
         and(
@@ -313,7 +561,7 @@ export async function listAccountDuplicates(
         ),
       )
       .orderBy(desc(d.confidence), desc(d.createdAt), desc(d.id))
-      .limit(20),
+      .limit(ACCOUNT_CARDS),
     ctx.tx
       .select({
         id: m.id,
@@ -325,29 +573,33 @@ export async function listAccountDuplicates(
           ${keptSide.erasureReachedAt}, ${keptSide.anonymisedAt}) is not null`,
         moved: m.movedJson,
         mergedAt: m.createdAt,
+        mergedText: sql<string>`${m.createdAt}::text`,
       })
       .from(m)
       .leftJoin(merged, eq(merged.id, m.mergedAccountId))
       .leftJoin(keptSide, eq(keptSide.id, m.keptAccountId))
       .where(and(eq(m.keptAccountId, input.accountId), isNull(m.undoneAt)))
-      .orderBy(desc(m.createdAt))
-      .limit(20),
+      .orderBy(desc(m.createdAt), desc(m.id))
+      .limit(ACCOUNT_CARDS),
   ]);
-  return AccountDuplicatesDto.parse({
-    candidates: await withSides(ctx, candidates),
-    merges: merges.map((x) => ({
-      id: x.id,
-      entityId: x.entityId,
-      mergedAccountId: x.mergedAccountId,
-      mergedAccountName: x.mergedAccountName,
-      undoable: !x.erased,
-      moved: countsOf(x.moved),
-      mergedAt: x.mergedAt.toISOString(),
-    })),
-    canMerge:
-      hasGrant(ctx.principal.permissions, 'crm.lead.merge', 'team') &&
-      hasGrant(ctx.principal.permissions, 'crm.account.write', 'own'),
-  });
+  return {
+    candidates: { rows: candidates.map(listed), more: false },
+    merges: {
+      rows: merges.map((x) => ({
+        place: { value: x.mergedText, id: x.id },
+        item: {
+          id: x.id,
+          entityId: x.entityId,
+          mergedAccountId: x.mergedAccountId,
+          mergedAccountName: x.mergedAccountName,
+          undoable: !x.erased,
+          moved: countsOf(x.moved),
+          mergedAt: x.mergedAt.toISOString(),
+        },
+      })),
+      more: false,
+    },
+  };
 }
 
 /** How many of each kind a merge moved, from its record; a list it cannot read counts none. */
@@ -430,4 +682,92 @@ export async function countMergeMoves(
       (select count(*) from activities a where a.account_id = ${from}::uuid)::int as activities
   `)) as unknown as Record<string, number>[];
   return CustomerMergePreviewDto.parse(row ?? {});
+}
+
+/** Where a change to a pair runs. */
+export interface PairScope {
+  scope: { entityIds?: readonly number[] };
+  /** The caller is a team reader of several companies, so the scope was worked out from the pair. */
+  apart: boolean;
+  /** Merging the pair is a General Manager's or an Executive's work (`managersMerge()`). */
+  byManager: boolean;
+}
+
+/** What the pair's changes are allowed under: any of these held for a team makes the scope matter. */
+const PAIR_WRITE: readonly PermissionKey[] = [
+  ...CARD_READ,
+  'crm.lead.merge',
+  'crm.account.write',
+  'crm.lead.write',
+];
+
+/**
+ * The scope of a change to a pair of customers: the merge, what it would move, and its undo
+ * (`mergeId`, when the pair is that merge's). A team belongs to one company, so the whole request of
+ * a team reader of several carries none, and a teammate's customers could not be merged in it. When
+ * both customers are only with the company of the card, as far as the reader sees in each company,
+ * the change runs narrowed to it, with their team there; otherwise in the whole request, as
+ * everyone else's does, since it must see each company of both. The merge definers decide in either,
+ * so the scope adds no right.
+ */
+export async function customerPairScope(
+  principal: Principal,
+  read: CompanyRead,
+  pair: { entityId: number } & ({ accountIds: readonly string[] } | { mergeId: string }),
+): Promise<PairScope> {
+  if (!principal.entityIds.includes(pair.entityId) || !readsTeamsApart(principal, PAIR_WRITE)) {
+    return { scope: {}, apart: false, byManager: false };
+  }
+  const ae = schema.accountEntities;
+  const m = schema.customerMerges;
+  let accountIds = 'accountIds' in pair ? [...pair.accountIds] : [];
+  if ('mergeId' in pair) {
+    const inCompany = async (ctx: Ctx) =>
+      ctx.tx
+        .select({ kept: m.keptAccountId, merged: m.mergedAccountId })
+        .from(m)
+        .where(and(eq(m.id, pair.mergeId), eq(m.entityId, pair.entityId)));
+    const [merge] = await read({ entityIds: [pair.entityId] }, inCompany);
+    if (merge === undefined) return { scope: {}, apart: true, byManager: false };
+    accountIds = [merge.kept, merge.merged];
+  }
+  const parts = await readAcrossCompanies(principal, PAIR_WRITE, undefined, read, (ctx) =>
+    ctx.tx
+      .select({ accountId: ae.accountId, entityId: ae.entityId, ownerId: ae.ownerId })
+      .from(ae)
+      .where(inArray(ae.accountId, accountIds)),
+  );
+  const relationships = parts.flat();
+  return onlyWith(pair.entityId, relationships)
+    ? { scope: { entityIds: [pair.entityId] }, apart: true, byManager: false }
+    : {
+        scope: {},
+        apart: true,
+        byManager: managersMerge(principal, pair.entityId, accountIds, relationships),
+      };
+}
+
+/** The scope of a merge of two leads, which are always one company's: narrowed to it alike. */
+export function leadPairScope(principal: Principal, entityId: number): PairScope['scope'] {
+  return companyScope(principal, PAIR_WRITE, entityId);
+}
+
+/**
+ * The scope a card is dismissed in: narrowed to its company for a team reader of several, where
+ * they see the card there, and the whole request for a card only that shows (a pair of their own
+ * customers with one in each company) and for everyone else.
+ */
+export async function dismissScope(
+  principal: Principal,
+  read: CompanyRead,
+  card: { entityId: number; candidateId: string },
+): Promise<PairScope['scope']> {
+  if (!principal.entityIds.includes(card.entityId) || !readsTeamsApart(principal, PAIR_WRITE)) {
+    return {};
+  }
+  const d = schema.duplicateCandidates;
+  const [seen] = await read({ entityIds: [card.entityId] }, (ctx) =>
+    ctx.tx.select({ id: d.id }).from(d).where(eq(d.id, card.candidateId)),
+  );
+  return seen === undefined ? {} : { entityIds: [card.entityId] };
 }

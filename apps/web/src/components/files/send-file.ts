@@ -5,6 +5,7 @@ import type { UploadControls, UploadResult } from '@shakti/ui';
 import { percentOf } from '@shakti/ui';
 import { fileStatus, finishUpload, startUpload } from '../../actions/files';
 import type { ActionResult } from '../../actions/result';
+import { errorWords } from '../../i18n/error-words';
 import type { ErrorKey } from '../../i18n/types';
 import { settle } from '../screens/settle';
 
@@ -18,11 +19,12 @@ export interface SendFileText {
   checkingLong: string;
   ready: string;
   failed: string;
-  error: (key: ErrorKey) => string;
+  error: (key: ErrorKey, reference?: string) => string;
 }
 
 /** Failures the person can fix by trying again, as opposed to a file the checks refused. */
 const RETRYABLE: ReadonlySet<string> = new Set([
+  'connection_lost',
   'internal',
   'integration_unavailable',
   'conflict',
@@ -72,7 +74,7 @@ function put(
 function failedWith<T>(result: Extract<ActionResult<T>, { ok: false }>, text: SendFileText) {
   return {
     status: 'failed' as const,
-    message: text.error(result.error),
+    message: text.error(result.error, result.reference),
     canRetry: RETRYABLE.has(result.error),
   };
 }
@@ -144,9 +146,11 @@ async function waitForChecks(
   while (Date.now() - started < CHECK_WAIT_MS && !signal.aborted) {
     if (current.status === 'ready') return { status: 'done', message: text.ready };
     if (current.status === 'rejected') {
+      const reason = current.rejectReason ?? 'file_unreadable';
+      await errorWords.ready(reason);
       return {
         status: 'failed',
-        message: text.error(current.rejectReason ?? 'file_unreadable'),
+        message: text.error(reason),
         canRetry: false,
       };
     }

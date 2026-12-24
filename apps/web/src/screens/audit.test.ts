@@ -126,9 +126,16 @@ describe('what changed', () => {
 
   it('reads roles, prices, times and a recorded consent', () => {
     const rows = auditChanges(
-      { entityRoles: [{ entityId: 1, roleKey: 'accounts', roleId: 'r' }], price: '100.00' },
       {
-        entityRoles: [{ entityId: 2, roleKey: 'store_manager' }],
+        entityRoles: [
+          { entityId: 1, roleId: 'r', roleKey: 'accounts', teamId: null, teamName: null },
+        ],
+        price: '100.00',
+      },
+      {
+        entityRoles: [
+          { entityId: 2, roleId: 's', roleKey: 'tele_caller_cc', teamId: 't', teamName: 'North' },
+        ],
         price: '24750.00',
         revokedAt: '2026-09-27T10:00:00.000Z',
         consent: null,
@@ -138,8 +145,8 @@ describe('what changed', () => {
     expect(rows.map((r) => [r.field, r.before, r.after])).toEqual([
       [
         'entityRoles',
-        { kind: 'roles', roles: [{ entityId: 1, roleKey: 'accounts' }] },
-        { kind: 'roles', roles: [{ entityId: 2, roleKey: 'store_manager' }] },
+        { kind: 'roles', roles: [{ entityId: 1, roleKey: 'accounts', team: null }] },
+        { kind: 'roles', roles: [{ entityId: 2, roleKey: 'tele_caller_cc', team: 'North' }] },
       ],
       ['price', { kind: 'money', amount: '100.00' }, { kind: 'money', amount: '24750.00' }],
       ['revokedAt', { kind: 'empty' }, { kind: 'time', iso: '2026-09-27T10:00:00.000Z' }],
