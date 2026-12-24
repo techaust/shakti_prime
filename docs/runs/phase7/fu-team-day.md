@@ -5,9 +5,9 @@
 | Branch | `fix/fu-team-day` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: figures people are measured by ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 12 (lane 738), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted, for the lead to read and edit |
-| Next step | the lead settles "For the lead"; the build waits for `fix/fu-teams` on `main` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 12 (lane 738), Opus 5.6 at high, 23-12-2026; the early check built on seat 4 and finished on seat 16, Opus 5.6 at high |
+| State | early check reported on 24-12-2026: points 1 to 3 built and checked, no screen yet |
+| Next step | the lead reads the early check; then a lane with a fresh database builds point 4 |
 
 ## Brief
 **The owner, 23-12-2026:** a team's figures and targets count work for the team a person was in on the day they did it, not for the team they are in now. **Needs:** `fix/fu-teams`, which lets an Executive move people between teams.
@@ -268,5 +268,68 @@ Each with what the draft recommends. 1 to 3 change or may change what people are
 ### 24-12-2026, the lead's answers
 
 Every mark (lead to confirm) stands as recommended: the table of changes, the one trigger that writes it, the first row that covers what came before, the leaderboard with who joined and left, a caller's own target beside them, the team branch taken out of `app.target_actuals()`, and a team's target that stays with the team. Where "For the lead" asks: a report stays what its reader may read, and the help says in one sentence that a report follows the records and the page follows the days; incentives are paid and do not change here. The build opens when `fix/fu-teams` has reported its preparation; Tier B with two reviews, since people are measured by it.
+
+### 24-12-2026, early check, seat 16
+
+Points 1 to 3 are built with their tests and plans; no screen and no copy yet. Built by seat 4 (lanes 751 and 756), read again, corrected and checked here (lane 793), all on Opus 5.6 at high. Skills: `add-table`, `writing-guidelines` (its rules were not fetched: they live on a site outside the package registries).
+
+**Kept from seat 4:** the table `team_membership_changes` and migrations 0451 and 0452 (the record, the deferred trigger `app.record_team_change()`, `app.team_stays()`, `app.team_actuals_figures()`, `app.team_actuals()`, and `app.target_actuals()` without its team branch); `teamProgress()` on the new definer; `LeaderboardRowDto` with `inTeam`, `joinedAt` and `leftAt`; Ask's `callers`, the callers of now; the lists of AGENTS §6; the journeys' seed, which gives the team with the role; the documents.
+
+**Changed here:**
+- `packages/domain/tests/spike/team-move-explain.ts` of `fix/fu-teams` had been lost: this slice's script had the same name and the merge kept ours alone. Theirs is back word for word; ours is `team-day-explain.ts`.
+- `app_user` no longer has execute on the trigger function, and the test asks about it too: its title said "no request role" and it left `app_user` out.
+- Two rules of the writer were not held by any test: dating by `clock_timestamp()` and taking the person's lock could each be taken out with every test green. One new check and one new test hold them.
+- One lint error in the plans' script; the row of `user_entity_roles` in DATABASE, with the dictionary generated again.
+
+**Seen to fail without the change.** With the queries, the DTO and `app.target_actuals()` of `fix/fu-teams` put back (then restored, and the restored function compared equal), `team-day.test.ts` had 12 of 19 fail:
+- Nine on the figures or on who is listed: cases 1, 2, 3, 4, 7 and 9, the lead qualified twice, the kW rounded once, the leaderboard's rows.
+- Ask's test on its figure.
+- Two only because the DTO had no dates: "a person of two companies" (case 6) and "no joining date". Their figures were right before, as the brief says of case 6.
+- The seven that passed: case 10, and the six on the writer, which the migration brings. Case 11 is in `incentives.test.ts`, passes, and was not run without the change.
+
+Eleven changes, each made alone to a function and then taken back, are each caught by a test: the writer dated by `now()`, without its lock, writing the same team again, blind to a role taken away; the first row not covering what came before; the end of a stay counted twice; a lead counted for each time it was qualified; and `app.team_actuals()` answering an agent, a system principal, any team lead, or a team of another company.
+
+**The twelve cases:** 1 to 4, 6, 7, 9, 10 and 12 in `packages/domain/tests/commands/team-day.test.ts` (20 tests); 5, 8 and 9 in `packages/db/tests/security/team-membership.test.ts` (10 tests); 9 also in `targets.test.ts` of the db suite; 11 in `incentives.test.ts`.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| Full security suite on its own fresh database (54340), run on commit `39623e023` | rc=0 at 00:08:44, INTEGRATION PARTIAL: db 3,869 passed in 119 files, domain 3,149 in 199, web 833 passed and 3 skipped in 75; `db:verify` rc=0 |
+| After that commit | Two empty commits, this report, and the plans' script (its comment and one table name; format, lint and typecheck run again), which no suite runs |
+| `pnpm typecheck` | rc=0 |
+| Lint of `packages/db`, `packages/contracts`, `apps/web/e2e`, `apps/web/src/components/home` | rc=0 |
+| Lint of `packages/domain` | One error, corrected; the two folders and files changed since are clean. The whole folder was not run a second time |
+| Unit tests, forced | contracts 382, db 240, domain 4,402, web 2,793 passed and 1 skipped |
+| `pnpm format:check`, `pnpm copy-lint`, `db:generate` and `db:docs` with nothing to write | rc=0 |
+| `check-doc-links.py` | rc=1: `docs/runs/phase7/vs-kit.md` is linked from nowhere. It is on `fix/fu-teams` already and is not this slice's |
+| 0451 and 0452 over a database that stood at 0450 with three roles | Three rows dated `-infinity`, each with its team or none |
+| The journeys' seed, twice | Both pass; the second adds no row to the record, and the calls of today count for both teams |
+
+**Plans** (`team-day-explain.ts`: 40 teams, 700 people with five changes each, 840,000 calls and 168,000 stage moves in 60 days, 21,000 orders; 40 runs, warm):
+
+| Period | `teamProgress()` p95 | `app.team_actuals()` p95 | The same count by the team of now, p95 |
+|---|---|---|---|
+| Day | 15.1 ms | 10.4 ms | 2.6 ms |
+| Week | 18.4 ms | 12.4 ms | 4.0 ms |
+| Month | 30.2 ms | 22.7 ms | 11.8 ms |
+
+- The first read of the month, partly from disk, took 43.8 ms. The trigger adds 0.4 ms at p95 to a change of team (4.1 ms the first time). All are far under 300 ms.
+- **No work table is read whole.** The plans inside the definer, for a month, by `auto_explain`: `calls_caller_started_idx`; the index on actor and time of each part of `activities`; `sales_orders_confirmed_by_idx`; `sizings_opportunity_kind_latest_idx`.
+- The record itself is read for the whole company, by its unique key, twice a read: 4,002 rows, about 2.5 ms each. `team_membership_changes_team_idx`, which the brief asked for, is not used by these reads; it serves the foreign key to `teams`.
+- `teamProgress()` as a whole was not timed before the change: the last column is its counting alone.
+
+**Not run:** any journey, `pnpm build`, the JavaScript budget and screenshots (the screen is the next stage); `spike:targets`, whose two labels changed; gitleaks, which CI runs.
+
+**For the lead:**
+- **Migration numbers clash with `main`,** which holds other migrations as 0447 to 0451 (`0451_fu_joined_customers_rls` from #474 against our `0451_fu_team_day`; 0447 to 0450 against those of `fix/fu-teams`). Several open branches also use 0452 and later. `main`'s five redefine no function of this slice. DATABASE names 0451 and 0452 and follows the renumbering, as does the dictionary.
+- **The database on 54332 now holds the plans' volume.** The next lane needs a fresh one before any journey.
+- **The help still says the old rule** (`apps/web/help/targets.md:13`), and Home lists people who left without saying so, until point 4 is built. The branch should not merge before that, or at least not without the help's sentence.
+- `sections.test.tsx` (seat 4) tests sentences `fix/fu-teams` wrote for somebody in no team. It passes and is not one of this brief's points; kept.
+
+**Decisions the brief did not settle:**
+- A person in the team now whose role logs no calls is listed when they have work, with `inTeam` false and no `leftAt`; the screen must not say they left.
+- Of somebody who came more than once and is gone, only the last way out is given.
+- In a team of more than 200 callers, one beyond the 200 who has work would read `inTeam` false. The sum is right.
 
 ## Review

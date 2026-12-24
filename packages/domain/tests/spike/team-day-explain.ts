@@ -4,8 +4,9 @@
 // team five times in the year, 20,000 leads, 840,000 calls and 168,000 stage moves of 60 days and
 // 21,000 orders, and then prints, for a day, a week and a month:
 // - `EXPLAIN (ANALYZE, BUFFERS)` of app.team_actuals() as a team lead and as an Executive;
-// - what one read took from each table by an index and by reading it whole (a definer's plan shows
-//   no more than its own line);
+// - whether the reads took a table by an index or whole (a definer's plan shows no more than its own
+//   line). The counts add up over the transactions before, so only "whole 0 times" is a finding;
+//   activities is partitioned and is not counted here: read its plan with auto_explain;
 // - the time of the whole teamProgress(), and of the counting by today's team that it replaces;
 // - the time the trigger adds to a change of team.
 // Local database only (prepareDatabase refuses any other host). Not part of CI.
@@ -28,7 +29,7 @@ import { periodBounds, periodStartOn } from '../../src/sales/targets';
 const E = 4;
 const NOW = new Date();
 const RUNS = 40;
-const TABLES = ['calls', 'activities', 'sales_orders', 'sizings', 'team_membership_changes'];
+const TABLES = ['calls', 'sales_orders', 'sizings', 'team_membership_changes'];
 const PERIODS = ['day', 'week', 'month'] as const;
 
 const say = (text: string) => process.stdout.write(`${text}\n`);
@@ -134,7 +135,7 @@ async function fill(): Promise<{ team: string; lead: string; people: string[] }>
   );
 }
 
-/** The plan of one read, and what the transaction took from each table meanwhile. */
+/** The plan of one read, and how each table has been read until then. */
 async function explain(label: string, who: Principal, query: ReturnType<typeof teamActualsSql>) {
   await asPrincipal(who, async ({ tx }) => {
     const plan = (await tx.execute(
