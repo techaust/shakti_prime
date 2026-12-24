@@ -265,8 +265,10 @@ export async function homePurchaseOrdersToApprove(
       : [];
   const linesOf = groupRows(lines, (l) => l.po_id);
   const approves = rates && hasGrant(principal.permissions, 'procurement.po.approve', 'entity');
-  const decide = (o: OrderWords): { amount: string | null; mayDecide: boolean } => {
-    if (!rates) return { amount: null, mayDecide: false };
+  const decide = (
+    o: OrderWords,
+  ): { amount: string | null; mayDecide: boolean; reason: string | null } => {
+    if (!rates) return { amount: null, mayDecide: false, reason: null };
     const own: TotalsLine[] = (linesOf.get(o.id) ?? []).map((l) => ({
       amount: l.amount,
       taxRatePct: l.tax_rate_pct,
@@ -287,7 +289,16 @@ export async function homePurchaseOrdersToApprove(
       principal,
       now,
     );
-    return { amount: totals?.grandTotal ?? null, mayDecide: approves && holds.length === 0 };
+    return {
+      amount: totals?.grandTotal ?? null,
+      mayDecide: approves && holds.length === 0,
+      // Above the limit only an Executive approves, whoever drafted it; only an approver is told.
+      reason: !approves
+        ? null
+        : (holds.find((h) => h === 'po_approval_limit') ??
+          holds.find((h) => h === 'po_self_approval') ??
+          null),
+    };
   };
   return waiting('purchase_orders_to_approve', entityId, set, (r) => {
     const o = orders.get(r.id);

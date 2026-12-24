@@ -127,7 +127,10 @@ export const HomeWaitingRowDto = z
     days: count.nullable().default(null),
     /** What the record is worth or owes; a purchase order's only with `procurement.rate.read`. */
     amount: MoneySchema.nullable().default(null),
-    /** Why an order is held for credit; of a team's late call, which call it is. */
+    /**
+     * Why an order is held for credit, or an approver may not approve a purchase order; of a team's
+     * late call, which call it is.
+     */
     reason: z.string().nullable().default(null),
     /** How far a held order takes its dealer over the limit; only for who decides on credit. */
     overBy: MoneySchema.nullable().default(null),

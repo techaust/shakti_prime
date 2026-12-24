@@ -44,7 +44,10 @@ async function comingIn(reach: HomeReach, now: Date): Promise<DayLane[]> {
     const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
     return {
       id: m.id,
-      text: m.name ?? m.number ?? '',
+      text:
+        from === undefined
+          ? t('expectedFrom', { vendor: m.name ?? '' })
+          : (m.name ?? m.number ?? ''),
       state: m.tone === 'done' ? 'done' : 'next',
       stateText: t(m.tone === 'done' ? 'tone.cameIn' : 'tone.expected'),
       timeText:
@@ -116,7 +119,7 @@ async function engineers(now: Date): Promise<{ lanes: DayLane[]; more: number }>
         return {
           id: `away-${String(i)}`,
           text: t('away'),
-          state: 'done',
+          state: 'next',
           stateText: t('tone.away'),
           timeText: whole
             ? t('times.allDay')
@@ -295,7 +298,7 @@ async function staff(now: Date): Promise<DayLane[]> {
         {
           id: 'on_leave',
           text: t('people', { count: sum.onLeave }),
-          state: 'done',
+          state: 'next',
           stateText: t('tone.away'),
           timeText: t('times.allDay'),
         },

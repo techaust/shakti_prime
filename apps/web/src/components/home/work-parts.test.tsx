@@ -444,7 +444,7 @@ describe('the Field Engineer', () => {
       },
     ];
     const shown = await html(<JobNeeds />);
-    expect(shown).toContain('Fill these in in the field app');
+    expect(shown).toContain('Done in the field app');
     expect(shown).toContain('At the site since on 22-12-2026');
     expect(shown).toContain('24 points to fill in');
     expect(shown).not.toContain('href=');

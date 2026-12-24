@@ -42,6 +42,17 @@ export async function LineButton({
   );
 }
 
+/**
+ * The word on who acts, for a person who may not: why this very purchase order is not theirs, for
+ * an approver, and else who does it.
+ */
+function cannotKey(kind: WaitingLine['kind'], row: WaitingRow | undefined): string {
+  const own =
+    kind === 'purchase_orders_to_approve' &&
+    (row?.reason === 'po_approval_limit' || row?.reason === 'po_self_approval');
+  return `kind.${kind}.${own ? row.reason : 'cannot'}`;
+}
+
 /** The sentences of one record of a kind: its title and the facts under it. */
 async function recordWords(
   kind: WaitingLine['kind'],
@@ -85,7 +96,7 @@ async function recordWords(
     ...(row.person === null || row.person.id === me
       ? []
       : [say(kind === 'projects_late' ? 'owner' : 'has', { name: row.person.name })]),
-    ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
+    ...(cannot && say.has(cannotKey(kind, row)) ? [say(cannotKey(kind, row))] : []),
   ];
   const { stop } = WAITING[kind];
   const late = !WAITING[kind].late
@@ -205,7 +216,7 @@ export async function WaitingLineItem({
             }),
           ]),
       ...(have.length === 0 ? [] : [`${have.slice(0, 4).join(', ')}.`]),
-      ...(cannot && say.has(`kind.${kind}.cannot`) ? [say(`kind.${kind}.cannot`)] : []),
+      ...(cannot && say.has(cannotKey(kind, first)) ? [say(cannotKey(kind, first))] : []),
     ].join(' ');
   const { stop } = WAITING[kind];
   const late = !line.late

@@ -1,4 +1,5 @@
 import { IncentivesIcon, SalarySheetsIcon, StockIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
@@ -136,11 +137,13 @@ export async function MonthEnd({
   return (
     <Section title={t('title')}>
       <p className="text-text-muted text-body-dense">
-        {t('ends', {
-          month: nameOf(today.slice(0, 7)),
-          count: daysToMonthEnd(today),
-          date: formatDate(firstDayAfter(today.slice(0, 7))),
-        })}
+        {keepDates(
+          t('ends', {
+            month: nameOf(today.slice(0, 7)),
+            count: daysToMonthEnd(today),
+            date: formatDate(firstDayAfter(today.slice(0, 7))),
+          }),
+        )}
       </p>
       <TodoList label={t('title')}>
         {steps.map(({ id, action, ...item }) => (

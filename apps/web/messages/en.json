@@ -1597,7 +1597,8 @@
       "people": "{count, plural, one {# person} other {# people}}",
       "noNumber": "{who} has none",
       "noNumbers": "{count} have none",
-      "lateCalls": "{count, plural, one {# late call} other {# late calls}}"
+      "lateCalls": "{count, plural, one {# late call} other {# late calls}}",
+      "expectedFrom": "{vendor}, today"
     },
     "actions": {
       "startCalling": "Start calling",
@@ -1769,7 +1770,9 @@
           "detail": "Purchase order {number}, drafted {when}.",
           "details": "The oldest was drafted {when}.",
           "amount": "Purchase order {number} for {amount}, drafted {when}.",
-          "cannot": "An Executive or the Inventory Manager approves."
+          "cannot": "An Executive or the Inventory Manager approves.",
+          "po_approval_limit": "It is above your limit, so an Executive approves it.",
+          "po_self_approval": "You drafted it, so somebody else approves it."
         },
         "purchase_orders_late": {
           "one": "Goods from {who} are late",
@@ -1878,8 +1881,8 @@
           "details": "A new order from any of them is held until somebody decides."
         },
         "attendance_to_decide": {
-          "one": "A day of {who} waits for your answer",
-          "many": "{count, plural, one {# day waits for your answer} other {# days wait for your answer}}",
+          "one": "A day of attendance of {who} waits for your answer",
+          "many": "{count, plural, one {# day of attendance waits for your answer} other {# days of attendance wait for your answer}}",
           "detail": "For {from}.",
           "details": "The oldest came {when}."
         },
@@ -2163,7 +2166,7 @@
     },
     "job": {
       "title": "What this job needs",
-      "note": "Fill these in in the field app",
+      "note": "Done in the field app",
       "none": "No visit is left today",
       "next": "Your next visit is {when} at {time}.",
       "noneNext": "New visits show here as soon as they are booked for you.",
@@ -2227,7 +2230,7 @@
       "dealer": "Dealer",
       "limit": "Limit",
       "noLimit": "None set",
-      "owes": "Owes"
+      "owes": "Credit used"
     },
     "monthEnd": {
       "title": "Month end",

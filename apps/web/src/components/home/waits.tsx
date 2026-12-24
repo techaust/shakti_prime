@@ -16,6 +16,7 @@ import {
   lateCallsHref,
   listedLines,
   thingsIn,
+  WAITING,
   waitingLines,
   type HomeReach,
   type WaitingLine,
@@ -222,8 +223,10 @@ export async function HomeWaits({
   const words = await homeWords(now);
   const lines = listedLines(waitingLines(waiting.data), sections);
   const teamCalls = has('lead') ? await readTeamCalls() : undefined;
-  const late = lines.filter((l) => l.late);
-  const other = lines.filter((l) => !l.late);
+  // For who sends goods or enters the number, goods that cannot leave come before what is late.
+  const stopped = (l: WaitingLine) => works && WAITING[l.kind].stop !== undefined;
+  const late = [...lines.filter(stopped), ...lines.filter((l) => l.late && !stopped(l))];
+  const other = lines.filter((l) => !l.late && !stopped(l));
   const next =
     has('caller') || has('converter') || has('store') ? firstOf(day.ok ? day.data.next : []) : null;
   const toCall = caller?.ok === true ? sum(caller.data.map((c) => c.waiting)) : 0;

@@ -983,10 +983,15 @@ describe('homePurchaseOrdersToApprove', () => {
     }
     // Accounts reads the rates and approves nothing.
     const accounts = await lists(d.people.accounts, query, 'purchaseOrders', want, never);
-    expect(accounts.row('large')).toMatchObject({ amount: '1062000.00', mayDecide: false });
+    expect(accounts.row('large')).toMatchObject({
+      amount: '1062000.00',
+      mayDecide: false,
+      reason: null,
+    });
     // The Inventory Manager drafted both, and the large one is over their limit.
     const manager = await lists(d.people.inventory_manager, query, 'purchaseOrders', want, never);
-    expect(manager.row('large').mayDecide).toBe(false);
+    expect(manager.row('large')).toMatchObject({ mayDecide: false, reason: 'po_approval_limit' });
+    expect(manager.row('small')).toMatchObject({ mayDecide: false, reason: 'po_self_approval' });
   });
 });
 

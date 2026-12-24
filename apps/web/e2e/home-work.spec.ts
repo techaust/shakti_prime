@@ -177,7 +177,7 @@ journey('homeEngineer', 'the field engineer', async (page) => {
   await expect(open).toHaveAttribute('href', /^\/projects\/4\//);
   const job = part(page, 'What this job needs');
   await inOrder(page, job);
-  await expect(job).toContainText('Fill these in in the field app');
+  await expect(job).toContainText('Done in the field app');
   await expect(job).toContainText('2 points to fill in');
   await expect(job).toContainText('on the way');
   await expect(job.getByRole('link')).toHaveCount(0);
