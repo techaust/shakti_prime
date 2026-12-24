@@ -2982,42 +2982,32 @@
     }
   },
   "users": {
-    "title": "Team members",
-    "intro": "Everyone who can sign in, their role and team in each company and how they sign in.",
+    "title": "People",
+    "intro": "Everyone who can sign in to Shakti Prime.",
     "invite": "Invite a person",
-    "caption": "Team members",
-    "groupNote": "Some people here also work in a company you are not viewing. To change their roles, suspend them, reset their authenticator app or end their sign-ins, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-    "empty": "No one else is on the team yet. Invite the first person.",
-    "onlyEmpty": "This person has no role in the company you are viewing. Show everyone, or change the company at the top of the screen.",
-    "everyone": "Show everyone",
+    "caption": "People",
+    "groupNote": "To change their roles, suspend them, reset their authenticator app or end their sign-ins, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "onlyEmpty": "This person has no role in the company you are viewing, or they are no longer here. Choose the company at the top of the screen, or find them in the list.",
     "columns": {
-      "name": "Name",
-      "email": "Email",
-      "status": "Status",
-      "roles": "Roles",
-      "authenticator": "Authenticator app",
-      "lastSignIn": "Last sign-in",
-      "actions": "Actions"
+      "person": "Person",
+      "about": "What it is about",
+      "lastHere": "Last here"
     },
     "status": {
       "invited": "Invited",
-      "active": "Active",
+      "active": "Working",
       "suspended": "Suspended",
       "offboarded": "Left"
     },
-    "roleIn": "{company}: {role}",
     "authenticatorOn": "Set up",
     "authenticatorOff": "Not set up",
     "you": "{name} (you)",
     "menu": {
       "changeRoles": "Change roles",
-      "sessions": "Sign-ins",
       "suspend": "Suspend",
-      "reactivate": "Reactivate",
+      "reactivate": "Let them work again",
       "resetAuthenticator": "Reset authenticator app",
-      "liftLock": "Lift sign-in lock",
-      "moveLeads": "Move all leads",
-      "phones": "Phones"
+      "moveLeads": "Move all leads"
     },
     "rolesField": {
       "legend": "Role and team in each company",
@@ -3047,7 +3037,7 @@
     },
     "inviteDialog": {
       "title": "Invite a person",
-      "intro": "They get an email with a link to choose their password. The link works for one day. Someone already invited gets a new link only: to change their role or team, use Change roles in their row.",
+      "intro": "They get an email with a link to choose their password. The link works for one day. Someone already invited gets a new link only: to change their role or team, use Change roles on their own page.",
       "name": "Full name",
       "email": "Work email",
       "submit": "Send invitation",
@@ -3061,41 +3051,40 @@
       "done": "Roles changed for {name}."
     },
     "suspendDialog": {
-      "title": "Suspend {name}",
-      "intro": "They are signed out on every device and can't sign in until someone reactivates them.",
-      "reason": "Reason",
+      "title": "Suspend {name}?",
+      "intro": "They are signed out on every device and cannot sign in until someone lets them work again. Their open leads stay with them until you move them.",
+      "reason": "Reason, if you want to keep one",
       "reasonHelper": "Optional. Kept in the activity log.",
       "submit": "Suspend",
-      "done": "{name} is suspended."
+      "done": "{name} is suspended.",
+      "keep": "Keep them working"
     },
     "reactivateDialog": {
-      "title": "Reactivate {name}",
+      "title": "Let {name} work again?",
       "intro": "They can sign in again with their own password.",
-      "submit": "Reactivate",
-      "done": "{name} can sign in again."
+      "submit": "Let them work again",
+      "done": "{name} can sign in again.",
+      "keep": "Not now"
     },
     "resetDialog": {
-      "title": "Reset the authenticator app for {name}",
+      "title": "Reset the authenticator app for {name}?",
       "intro": "Do this only after you have confirmed who is asking, by phone or in person. Someone who only sends a message or an email may not be who they say they are.",
       "effect": "They are signed out on every device and set up the app again at their next sign-in. We email them to say it was reset.",
       "submit": "Reset the app",
-      "done": "The authenticator app for {name} is reset."
+      "done": "The authenticator app for {name} is reset.",
+      "keep": "Not now"
     },
     "liftLockDialog": {
-      "title": "Lift the sign-in lock for {name}",
-      "intro": "Do this only after you have confirmed who is asking, by phone or in person. They can try their password again straight away.",
-      "submit": "Lift the lock",
-      "done": "{name} can try signing in again."
+      "title": "Have you spoken to {name}?",
+      "intro": "They can try their password again at once. Do this only after you have confirmed who is asking, by phone or in person.",
+      "submit": "Let them try again",
+      "done": "{name} can try signing in again.",
+      "keep": "Not yet"
     },
     "sessions": {
-      "title": "Sign-ins for {name}",
-      "intro": "The devices this person has signed in from, newest first. Sign out any you don't recognise.",
-      "empty": "This person has not signed in yet.",
       "address": "Network address {address}",
       "started": "Signed in {time}",
       "lastSeen": "Last active {time}",
-      "active": "Signed in",
-      "ended": "Ended",
       "endedAt": "Ended {time}",
       "signOut": "Sign out",
       "signOutLabel": "Sign out {device}",
@@ -3110,7 +3099,10 @@
         "absolute_expiry": "Signed in for 12 hours",
         "timedOut": "Not used for a while",
         "signed_out_by_user": "Signed out by the person"
-      }
+      },
+      "question": "Sign out {device}?",
+      "questionDetail": "{name} has to sign in again on that device.",
+      "keep": "Leave it"
     },
     "moveLeadsDialog": {
       "title": "Move all leads from {name}",
@@ -3127,12 +3119,7 @@
       "doneTeamOnly": "Leads outside your team stay with {name}."
     },
     "phones": {
-      "title": "Phones of {name}",
-      "intro": "The phones this person has signed in to the field app on, newest first. Sign out one that is lost, stolen or no longer theirs.",
-      "empty": "This person has not signed in to the field app yet.",
       "phone": "Android phone",
-      "signedIn": "Signed in",
-      "signedOut": "Signed out",
       "started": "Signed in {time}",
       "lastUsed": "Last used {time}",
       "version": "App version {version}",
@@ -3154,9 +3141,99 @@
       "neverSynced": "Not synced yet",
       "syncFailing": "{count, plural, one {The last try to sync did not get through, at {time}.} other {The last # tries to sync did not get through, since {time}.}}",
       "waiting": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, =0 {no photos} one {# photo} other {# photos}}",
-      "waitingOldest": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, one {# photo} other {# photos}} (the oldest taken {oldest})"
+      "waitingOldest": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, one {# photo} other {# photos}} (the oldest taken {oldest})",
+      "question": "Sign out {phone}?",
+      "questionDetail": "The app on that phone asks {name} for the email and password the next time it is opened.",
+      "keep": "Leave it"
     },
-    "roleInTeam": "{company}: {role}, {team}"
+    "rolesPage": "Roles",
+    "views": {
+      "label": "Views of People",
+      "needs_you": "Needs you",
+      "working": "Working",
+      "invited": "Invited",
+      "suspended": "Suspended",
+      "all": "All",
+      "urgent": "{count, plural, one {# person needs you} other {# people need you}}"
+    },
+    "nobodyNeeds": "Nobody needs you now, so everyone at work is shown.",
+    "none": {
+      "needs_you": "Nobody here needs you.",
+      "working": "Nobody here is at work yet.",
+      "invited": "No invitation is waiting.",
+      "suspended": "Nobody here is suspended.",
+      "all": "Nobody is here yet. Invite the first person.",
+      "filtered": "Nobody matches. Change the search or the filters, or look in All."
+    },
+    "filters": {
+      "label": "Find people",
+      "search": "Name or email",
+      "company": "Company",
+      "anyCompany": "Any company",
+      "role": "Role",
+      "anyRole": "Any role"
+    },
+    "rolePlaces": "{role}, {places}",
+    "placeTeam": "{company} ({team})",
+    "notYet": "Not yet",
+    "need": {
+      "sign_in_refused": "Could not sign in",
+      "sign_in_refusedDetail": "Last refused <time>{when}</time>",
+      "leaves_open_leads": "{count, plural, one {# open lead is still theirs} other {# open leads are still theirs}}",
+      "never_signed_in": "Invited {date}",
+      "never_signed_inDetail": "Not signed in yet",
+      "needs_team": "Needs a team",
+      "needs_teamDetail": {
+        "sees_own_work": "At {company} they see only their own work",
+        "no_target": "At {company} no target can be set for them"
+      },
+      "chooseTeam": "Choose a team",
+      "chooseTeamFor": "Choose a team for {name}"
+    },
+    "person": {
+      "back": "People",
+      "subtitle": "{leads, plural, =0 {{roles}} one {{roles}, with # open lead} other {{roles}, with # open leads}}",
+      "more": "More actions for {name}",
+      "elsewhereTitle": "{name} also works in a company you are not viewing",
+      "refusedTitle": "Sign-in was refused after too many wrong passwords",
+      "refusedDetail": "The last try was <time>{when}</time>. Speak to {name} first, by phone or in person. Someone who only sends a message or an email may not be who they say they are.",
+      "leadsTitle": "{count, plural, one {# open lead is still with {name}} other {# open leads are still with {name}}}",
+      "leadsDetail": "Nobody works on them until they are moved to someone else.",
+      "teamTitle": "{name} needs a team at {company}",
+      "teamDetail": {
+        "sees_own_work": "Without one they see only their own work.",
+        "no_target": "No target can be set for them until they are in one."
+      },
+      "invitedTitle": "{name} has not signed in yet",
+      "invitedDetail": "Invited {date}. The link in the email works for one day. To send a new one, invite them again with the same email.",
+      "canDo": "What they can do",
+      "noAccess": "No access",
+      "inTeam": "In the team {team}",
+      "noTeamNeeds": {
+        "team": "No team, so they see only their own work",
+        "target": "No team, so no target can be set for them"
+      },
+      "signingIn": "Signing in",
+      "email": "Email",
+      "phone": "Phone",
+      "phoneNone": "Not added",
+      "authenticator": "Authenticator app",
+      "lastSignedIn": "Last signed in",
+      "signedInOn": "Signed in on",
+      "columns": {
+        "device": "Device",
+        "lastUsed": "Last used",
+        "ended": "Ended",
+        "action": "What to do with it"
+      },
+      "notSignedIn": "Not signed in on any browser now.",
+      "earlier": "Earlier sign-ins",
+      "earlierCaption": "Sign-ins that have ended",
+      "phones": "Phones with the field app",
+      "noPhones": "No phone is signed in to the field app now.",
+      "phonesOut": "Phones signed out",
+      "phonesOutCaption": "Phones signed out of the field app"
+    }
   },
   "activity": {
     "title": "Activity log",
@@ -4458,7 +4535,7 @@
       },
       "screen": {
         "leads": "Leads",
-        "team_members": "Team members",
+        "team_members": "People",
         "price_lists": "Price lists",
         "imports": "Imports",
         "customers": "Customers",
@@ -6914,7 +6991,7 @@
       "audit_read": "See the activity log",
       "imports_write": "Bring in leads, customers and items from files",
       "profile_write": "Change their own screen settings, such as light or dark",
-      "admin_users_write": "Manage team members",
+      "admin_users_write": "Manage the people who can sign in",
       "admin_roles_write": "Manage roles",
       "admin_entities_write": "Manage company details",
       "admin_integrations_write": "Manage connections to other systems",
@@ -8992,7 +9069,7 @@
       "save": "Save target",
       "saved": "The target is saved.",
       "removed": "The target is taken away.",
-      "noSubjectsMake": "There are no callers or teams to set a target for yet. Make a team first, then add each caller to it in Team members.",
+      "noSubjectsMake": "There are no callers or teams to set a target for yet. Make a team first, then add each caller to it in People.",
       "openTeams": "Open Teams"
     },
     "current": {
@@ -15371,7 +15448,7 @@
         "about": "What a step cannot finish without"
       },
       "teamMembers": {
-        "name": "Team members",
+        "name": "People",
         "about": "Who can sign in, and in which company"
       },
       "teams": {
@@ -15425,7 +15502,7 @@
   },
   "teams": {
     "title": "Teams",
-    "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in Team members.",
+    "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in People.",
     "caption": "Teams",
     "add": "Add a team",
     "rename": "Rename",
@@ -15456,7 +15533,7 @@
     },
     "addDialog": {
       "title": "Add a team",
-      "intro": "A team belongs to one company. Once it is made, choose it for each person in Team members.",
+      "intro": "A team belongs to one company. Once it is made, choose it for each person in People.",
       "company": "Company",
       "chooseCompany": "Choose a company",
       "needsCompany": "Choose the company this team belongs to.",
@@ -15464,8 +15541,8 @@
       "nameHelper": "A name your staff will know, such as the town or the kind of work.",
       "needsName": "Enter a name for the team.",
       "submit": "Add team",
-      "done": "{name} is added. Choose it for each person in Team members.",
-      "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in Team members."
+      "done": "{name} is added. Choose it for each person in People.",
+      "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in People."
     },
     "renameDialog": {
       "title": "Rename {name}",
@@ -15476,7 +15553,7 @@
     "archiveDialog": {
       "title": "Archive {name}",
       "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
-      "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in Team members, then archive it.} other {# people are still in this team. Move them to another team in Team members, then archive it.}}",
+      "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in People, then archive it.} other {# people are still in this team. Move them to another team in People, then archive it.}}",
       "submit": "Archive team",
       "done": "{name} is archived.",
       "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",

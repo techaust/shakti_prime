@@ -23,6 +23,8 @@ import {
   SuspendUserInput,
   type RevokedSessionsDto,
   type SessionListDto,
+  type PersonDto,
+  type UserCountsDto,
   type UserDto,
   type UserPageDto,
 } from '@shakti/contracts';
@@ -37,6 +39,8 @@ import {
   listRoles as listRolesQuery,
   listUserSessions as listUserSessionsQuery,
   listUsers as listUsersQuery,
+  countUsers as countUsersQuery,
+  readUser as readUserQuery,
   queryAudit,
   reactivateUser as reactivateUserCommand,
   replayDeadLetter as replayDeadLetterCommand,
@@ -339,7 +343,29 @@ export async function clearSignInLock(
   });
 }
 
-/** Admin › Team members: staff with a role in the companies being viewed, a page at a time. */
+/** Admin › People: how many people each view holds under the filter given. */
+export async function countUsers(rawInput: unknown): Promise<ActionResult<UserCountsDto>> {
+  return toResult('countUsers', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (context) => countUsersQuery(context, rawInput), {
+      name: 'countUsers',
+    });
+  });
+}
+
+/** Admin › People, one person: what they can do, what they need and their open leads. */
+export async function readUser(rawInput: unknown): Promise<ActionResult<PersonDto>> {
+  return toResult('readUser', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (context) => readUserQuery(context, rawInput), {
+      name: 'readUser',
+    });
+  });
+}
+
+/** Admin › People: staff with a role in the companies being viewed, a page at a time. */
 export async function listUsers(rawInput: unknown): Promise<ActionResult<UserPageDto>> {
   return toResult('listUsers', async () => {
     const principal = await signedIn();

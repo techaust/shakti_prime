@@ -142,7 +142,7 @@ export function TermsEditor({
   return (
     <FormPage
       title={t('terms.editTitle')}
-      description={`${company.name}, ${parts(`lines.${segment}`)}. ${t('terms.editIntro')}`}
+      description={`${company.name}, ${parts(`lines.${segment}`)}`}
       back={{ href: page, label: t('terms.backTo') }}
       changes={changes}
       save={
@@ -157,6 +157,7 @@ export function TermsEditor({
       }
     >
       <form id={FORM} onSubmit={submit} className="flex flex-col gap-4" noValidate>
+        <p className="text-text-muted">{t('terms.editIntro')}</p>
         <ol className="flex flex-col gap-3" aria-label={t('terms.stepsCaption')}>
           {rows.map((row, index) => (
             <li key={row.id} className="border-border flex flex-col gap-3 rounded-lg border p-3">
