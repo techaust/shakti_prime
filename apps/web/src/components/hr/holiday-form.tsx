@@ -146,7 +146,7 @@ export function HolidayForm({
           </p>
           <div className="flex flex-wrap gap-5">
             <div className="border-border flex w-full max-w-sm flex-col gap-2 rounded-xl border p-3">
-              <div className="self-center">
+              <div className="@container flex justify-center">
                 <MonthSteps
                   month={month}
                   first={first}

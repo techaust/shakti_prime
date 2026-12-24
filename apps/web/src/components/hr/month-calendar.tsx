@@ -242,9 +242,14 @@ export function MonthSteps({
     );
   };
   return (
-    <div className="flex items-center gap-2.5">
+    // In a box (`@container`) with no room for the three beside each other, as at twice the text on a
+    // phone, the month stands over its two buttons.
+    <div className="flex items-center gap-2.5 @max-[15.75rem]:flex-wrap @max-[15.75rem]:justify-center">
       {step(-1, words.before, <BackIcon aria-hidden />)}
-      <Heading aria-live="polite" className="text-h3 min-w-36 text-center">
+      <Heading
+        aria-live="polite"
+        className="text-h3 min-w-36 text-center @max-[15.75rem]:order-first @max-[15.75rem]:w-full @max-[15.75rem]:min-w-0"
+      >
         {monthName(month)}
       </Heading>
       {step(1, words.after, <OpenIcon aria-hidden />)}

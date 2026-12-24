@@ -1,5 +1,6 @@
-import type { Locator, Page, Response } from '@playwright/test';
+import type { Browser, Locator, Page, Response } from '@playwright/test';
 import { ATTENDANCE_JOURNEY } from './support/attendance';
+import { browserHistory } from './support/browser-history';
 import {
   dataGrid,
   expect,
@@ -85,6 +86,35 @@ const noNotice = (page: Page) =>
 
 const saysNothingIsSaved = (page: Page) =>
   page.getByRole('dialog', { name: 'Leave without saving?' });
+
+/** Another person's own browser: the Executive's, who may change these settings too. */
+async function another(browser: Browser): Promise<Page> {
+  const context = await browser.newContext(signedInAs('executive'));
+  return context.newPage();
+}
+
+/** Shows the rows not in use, or those in use again. */
+async function showNotInUse(page: Page, on: boolean) {
+  const filter = await hydrated(page.getByRole('button', { name: /^Not in use/ }));
+  if ((await filter.getAttribute('aria-pressed')) !== String(on)) await filter.click();
+}
+
+/** Nothing of the page's own reaches past its side, but what slides in a box of its own. */
+async function expectNothingPastTheSide(page: Page) {
+  const past = await main(page).evaluate((el) => {
+    const side = document.documentElement.clientWidth;
+    const slides = (part: Element): boolean =>
+      part !== el &&
+      (getComputedStyle(part).overflowX === 'auto' ||
+        (part.parentElement !== null && slides(part.parentElement)));
+    return [...el.querySelectorAll('*')]
+      .filter((part) => part.getClientRects().length > 0 && !part.closest('.sr-only'))
+      .filter((part) => !slides(part))
+      .filter((part) => part.getBoundingClientRect().right > side + 1)
+      .map((part) => `${part.tagName} ${part.textContent.slice(0, 40)}`);
+  });
+  expect(past).toEqual([]);
+}
 
 test('the tabs of the line lead from Shifts to Kinds of leave and Holidays by keyboard', async ({
   page,
@@ -199,6 +229,18 @@ test('with no signal a shift keeps what was typed, and a refusal goes with its q
   const row = rowOf(dataGrid(page, 'Shifts in use'), name);
   await expect(row).toBeVisible();
 
+  // A form opened, changed and left with no signal still asks, and still lets go (finding 7).
+  await noNotice(page);
+  await page.waitForLoadState('networkidle');
+  await context.setOffline(true);
+  await open(page, 'Add a shift', 'Add a shift');
+  await page.getByLabel('Name', { exact: true }).fill('Left behind');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await saysNothingIsSaved(page).getByRole('button', { name: 'Leave' }).click();
+  await expect(heading(page, 'Shifts')).toBeVisible();
+  await expect(main(page).getByRole('button', { name: 'Add a shift' }).first()).toBeFocused();
+  await context.setOffline(false);
+
   // The question reads the list and the count of people again; the signal goes after both are in.
   let answers = 0;
   const count = (response: Response) => {
@@ -233,9 +275,18 @@ test('a shift of all companies has no button while one company is viewed, and sa
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Shift saved.')).toBeVisible();
   const row = rowOf(dataGrid(page, 'Shifts in use'), name);
-  await expect(row.getByRole('button', { name: `Change ${name}` })).toBeVisible();
+  // Its form's address is kept, and the company then changed.
+  await row.getByRole('button', { name: `Change ${name}` }).click();
+  await expect(heading(page, `Change ${name}`)).toBeVisible();
+  const kept = page.url();
+  expect(kept).toContain('change=');
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(row.getByRole('button', { name: `Change ${name}` })).toBeFocused();
 
   await showCompany(page, SNAPSHOT_COMPANY.name);
+  await page.goto(kept);
+  await expect(heading(page, 'Shifts')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
   await expect(row).toContainText('All companies');
   await expect(row.getByRole('button')).toHaveCount(0);
   await expect(
@@ -244,8 +295,135 @@ test('a shift of all companies has no button while one company is viewed, and sa
   await expectNoAxeViolations(page);
 
   await showCompany(page, 'All companies');
+  await page.goto('/hr/shifts');
   await takeOut(page, name);
   await expect(row).toHaveCount(0);
+});
+
+test('a shift another person changed meanwhile keeps their change', async ({ page, browser }) => {
+  const name = `Journey two people ${String(Date.now()).slice(-8)}`;
+  await page.goto('/hr/shifts');
+  await open(page, 'Add a shift', 'Add a shift');
+  await page.getByLabel('For', { exact: true }).selectOption({ label: SNAPSHOT_COMPANY.name });
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Save' }).click();
+  const inUse = (on: Page) => rowOf(dataGrid(on, 'Shifts in use'), name);
+  await expect(inUse(page)).toBeVisible();
+  await takeOut(page, name);
+  await expect(inUse(page)).toHaveCount(0);
+
+  /** Changes the hour the shift ends at, and says no more. */
+  const endAt = async (on: Page, time: string) => {
+    await inUse(on)
+      .getByRole('button', { name: `Change ${name}` })
+      .click();
+    await on.getByLabel('Ends at').fill(time);
+    await on.getByRole('button', { name: 'Save' }).click();
+  };
+
+  // The other one's list was read while the shift was out of use. Meanwhile it is used again, ends
+  // at another hour and is taken out again: Use again there keeps the new hour (finding 1).
+  const other = await another(browser);
+  await other.goto('/hr/shifts');
+  await showNotInUse(other, true);
+  await expect(rowOf(dataGrid(other, 'Shifts not in use'), name)).toBeVisible();
+  await showNotInUse(page, true);
+  await chooseMore(page, name, 'Use again');
+  await expect(page.getByText(`${name} is in use again.`)).toBeVisible();
+  if ((await page.getByRole('button', { name: /^Not in use/ }).count()) > 0) {
+    await showNotInUse(page, false);
+  }
+  await endAt(page, '16:22');
+  await expect(inUse(page)).toContainText('to 16:22');
+  await takeOut(page, name);
+  await expect(inUse(page)).toHaveCount(0);
+  await chooseMore(other, name, 'Use again');
+  await expect(other.getByText(`${name} is in use again.`)).toBeVisible();
+  if ((await other.getByRole('button', { name: /^Not in use/ }).count()) > 0) {
+    await showNotInUse(other, false);
+  }
+  await expect(inUse(other)).toContainText('to 16:22');
+
+  // A form opened before the other's change is refused, and leads to what they changed (finding 9).
+  await page.reload();
+  await (await hydrated(inUse(page).getByRole('button', { name: `Change ${name}` }))).click();
+  await page.getByLabel('Ends at').fill('15:00');
+  await endAt(other, '16:33');
+  await expect(inUse(other)).toContainText('to 16:33');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(main(page).getByRole('alert')).toContainText(
+    'Someone else changed this while you had it open, so nothing was saved.',
+  );
+  await expect(page.getByLabel('Ends at')).toHaveValue('15:00');
+  await expectNoAxeViolations(page);
+  await main(page).getByRole('link', { name: 'Shifts' }).click();
+  await saysNothingIsSaved(page).getByRole('button', { name: 'Leave' }).click();
+  await expect(inUse(page)).toContainText('to 16:33');
+
+  // On a slow line the question's button waits for the row, and takes it out as it is by then.
+  await endAt(other, '16:11');
+  await expect(inUse(other)).toContainText('to 16:11');
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/hr/shifts**', async (route) => {
+    if (route.request().method() === 'POST') await held;
+    await route.continue();
+  });
+  await chooseMore(page, name, 'Take out of use');
+  const question = page.getByRole('alertdialog', { name: `Take ${name} out of use?` });
+  const confirm = question.getByRole('button', { name: 'Take out of use' });
+  await confirm.click();
+  await expect(confirm).toHaveAttribute('aria-busy', 'true');
+  release();
+  await expect(question).toHaveCount(0);
+  await showNotInUse(page, true);
+  await expect(rowOf(dataGrid(page, 'Shifts not in use'), name)).toContainText('to 16:11');
+  await other.context().close();
+});
+
+test('a form left by any way gives the row the keyboard, and Back then leaves the page', async ({
+  page,
+}) => {
+  const name = `Journey way back ${String(Date.now()).slice(-8)}`;
+  await page.goto('/hr/leave-types');
+  await expect(heading(page, 'Kinds of leave')).toBeVisible();
+  await (await hydrated(page.getByRole('link', { name: 'Shifts', exact: true }).first())).click();
+  await expect(heading(page, 'Shifts')).toBeVisible();
+  const history = await browserHistory(page);
+  const before = await history.pages();
+  await open(page, 'Add a shift', 'Add a shift');
+  await page.getByLabel('For', { exact: true }).selectOption({ label: SNAPSHOT_COMPANY.name });
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Shift saved.')).toBeVisible();
+  const change = rowOf(dataGrid(page, 'Shifts in use'), name).getByRole('button', {
+    name: `Change ${name}`,
+  });
+  await expect(change).toBeFocused();
+  expect((await history.pages()).at).toBe(before.at);
+
+  const ways: (() => Promise<void>)[] = [
+    () => page.getByRole('button', { name: 'Cancel' }).click(),
+    () => main(page).getByRole('link', { name: 'Shifts' }).click(),
+    () => history.back(),
+  ];
+  for (const typed of [false, true]) {
+    for (const leave of ways) {
+      await change.click();
+      await expect(heading(page, `Change ${name}`)).toBeVisible();
+      if (typed) await page.getByLabel('Name', { exact: true }).fill('Another name');
+      await leave();
+      if (typed) await saysNothingIsSaved(page).getByRole('button', { name: 'Leave' }).click();
+      await expect(heading(page, 'Shifts')).toBeVisible();
+      await expect(change).toBeFocused();
+      expect((await history.pages()).at).toBe(before.at);
+    }
+  }
+  await takeOut(page, name);
+  await history.back();
+  await expect(heading(page, 'Kinds of leave')).toBeVisible();
 });
 
 test('adds a kind of leave, takes it out of use and uses it again', async ({ page }) => {
@@ -413,6 +591,71 @@ test('sets a holiday for one company, sees it in its year and takes it off again
   await expect(page.locator('button:focus')).toHaveAccessibleName(/^(Rename |Add a holiday$)/);
 });
 
+test('next year entered from this year’s list loses no day', async ({ page }) => {
+  const year = new Date().getFullYear() + 1;
+  // A third day of the project's own, twenty days on.
+  const iso = new Date(
+    Date.parse(`${String(year)}-${HR_JOURNEY.holiday.days[projectName()]}T00:00:00Z`) +
+      20 * 86_400_000,
+  )
+    .toISOString()
+    .slice(0, 10);
+  const name = `Journey first name ${String(Date.now()).slice(-8)}`;
+  await page.goto('/hr/holidays');
+  await open(page, 'Add a holiday', 'Add a holiday');
+  await page.getByLabel('For', { exact: true }).selectOption({ label: HR_JOURNEY.holiday.company });
+  const date = page.getByLabel('Date', { exact: true });
+  const already = main(page).getByText(`This day is already ${name}`);
+  await date.fill(dmy(iso));
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await expect(already).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save and add another' }).click();
+  await expect(page.getByText('Holiday saved.')).toBeVisible();
+  await expect(date).toHaveValue('');
+  await expect(
+    page.getByRole('button', { name: new RegExp(`^${named(iso, 'long')}.*${name}`) }),
+  ).toBeVisible();
+  await date.fill(dmy(iso));
+  await expect(already).toBeVisible();
+  // It stays said when the calendar is stepped to another year.
+  for (let i = 0; i < 4; i++) {
+    await page.getByRole('button', { name: /^The month before/ }).click();
+  }
+  await expect(page.getByRole('table', { name: /to choose the day/ })).toHaveAccessibleName(
+    new RegExp(String(year - 1)),
+  );
+  await expect(already).toBeVisible();
+  await expectNoAxeViolations(page);
+
+  // At twice the text on a phone the form and the list stay inside the page (finding 8).
+  await page.setViewportSize({ width: 400, height: 800 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expectNothingPastTheSide(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  await main(page).getByRole('link', { name: 'Holidays' }).click();
+  await saysNothingIsSaved(page).getByRole('button', { name: 'Leave' }).click();
+  await page.goto(`/hr/holidays?year=${String(year)}`);
+  const row = rowOf(dataGrid(page, `Holidays in ${String(year)}`), name);
+  await expect(row).toContainText(named(iso));
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  await expectNothingPastTheSide(page);
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  await chooseMore(page, name, 'Remove');
+  await page
+    .getByRole('alertdialog', { name: `Remove ${name}?` })
+    .getByRole('button', { name: 'Remove the holiday' })
+    .click();
+  await expect(row).toHaveCount(0);
+});
+
 test.describe('offices', () => {
   const J = ATTENDANCE_JOURNEY;
 
@@ -510,6 +753,7 @@ const RULE_ROLES: Record<ProjectName, string> = {
 
 test('publishes an incentive rule on its page, reads it back in words and stops it', async ({
   page,
+  browser,
 }) => {
   const { entityId } = seededUsers().incentives;
   const role = RULE_ROLES[projectName()];
@@ -562,8 +806,34 @@ test('publishes an incentive rule on its page, reads it back in words and stops 
     element: main(page),
     mask: [page.getByLabel('Starts in'), words],
   });
+
+  // Another person writes a rule for the same role and work, before this one is published.
+  const other = await another(browser);
+  await other.goto(`/hr/incentive-rules/new?company=${String(entityId)}`);
+  await (await hydrated(other.getByLabel('Role', { exact: true }))).selectOption({ label: role });
+  await main(other).getByText('Orders', { exact: true }).click();
+  await other.getByLabel('From % of the target').fill('90.123');
+  await other.getByLabel('Rupees for each order').fill('600');
+  await other.getByRole('radio', { name: 'The level reached pays for every order' }).check();
+  await other.getByRole('radio', { name: 'Once HR confirms the month' }).check();
+  const theirs = other.getByRole('button', { name: 'Publish' });
+  await theirs.click();
+  await expect(other.getByText('Give at most two digits after the point.')).toBeVisible();
+  await other.getByLabel('From % of the target').fill('90.12');
+
   await publish.click();
   await expect(page.getByText('Rule published.')).toBeVisible();
+
+  // Theirs is refused, keeps what was typed and says what it would do now (findings 9 and 14).
+  await theirs.click();
+  await expect(main(other).getByRole('alert')).toContainText(
+    'Someone else changed the rules of this role a moment ago, so nothing was published.',
+  );
+  await expect(other.getByLabel('From % of the target')).toHaveValue('90.12');
+  await expect(other.getByRole('region', { name: 'The rule in words' })).toContainText(
+    `It takes the place of the rule from ${thisMonth}.`,
+  );
+  await other.context().close();
 
   const section = page.getByRole('region', { name: role });
   await expect(section).toContainText('In force');
@@ -572,6 +842,23 @@ test('publishes an incentive rule on its page, reads it back in words and stops 
   await expect(section).toContainText('Each level pays only for the orders inside it.');
   await expect(section).toContainText('Paid out once the order is paid in full.');
   await expectNoAxeViolations(page);
+
+  // While a stop is still to come it can be taken back, and not stopped again (finding 3).
+  const last = monthLater(3);
+  await chooseMore(page, `Orders for ${role}`, 'Stop');
+  const stopping = page.getByRole('alertdialog', { name: `Stop the rule of ${role} for orders?` });
+  await stopping.getByLabel('Stop from').selectOption(last);
+  await stopping.getByRole('button', { name: 'Stop the rule' }).click();
+  await expect(section).toContainText(`Stops from ${monthOf(last)}`);
+  const more = page.getByRole('button', { name: `Actions for Orders for ${role}` });
+  await (await hydrated(more)).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Do not stop']);
+  await expectNoAxeViolations(page);
+  await page.getByRole('menuitem', { name: 'Do not stop' }).click();
+  await expect(page.getByText('The stop is taken back, and the rule goes on.')).toBeVisible();
+  await expect(section).not.toContainText(`Stops from ${monthOf(last)}`);
+  await expect(section).toContainText(`From ${monthOf(last)}`);
+  await expect(more).toBeFocused();
 
   // A change starts from the rule there is, and says what it takes the place of.
   await section.getByRole('link', { name: `Change Orders for ${role}` }).click();

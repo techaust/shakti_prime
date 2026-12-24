@@ -36,6 +36,16 @@ const idOf = (h: HolidayDto) => h.id ?? `${String(h.entityId)}-${h.date}`;
 /** Several names in one sentence: "Holi, Diwali and Eid". */
 const all = new Intl.ListFormat('en-IN');
 
+/** The weekday and the date in one line; on a card at twice the text, the date under the weekday. */
+function DayOff({ day }: { day: string }) {
+  const [weekday, date] = dayWithName(day).split(' ');
+  return (
+    <span className="@md:whitespace-nowrap">
+      {weekday} <span className="whitespace-nowrap">{date}</span>
+    </span>
+  );
+}
+
 /** The year whose holidays the page shows, in the address: this year is the page's own. */
 export function HolidayYears({ year, thisYear }: { year: number; thisYear: number }) {
   const t = useTranslations('hr.holidays');
@@ -201,7 +211,7 @@ export function HolidaysScreen({
           id: 'day',
           header: t('columns.day'),
           numeric: true,
-          cell: (h) => <span className="whitespace-nowrap">{dayWithName(h.date)}</span>,
+          cell: (h) => <DayOff day={h.date} />,
         },
         {
           id: 'name',
