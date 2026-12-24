@@ -11,7 +11,7 @@ import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { rulesBeforeStop } from '../../hr/incentive-rule-standing';
-import { readIncentiveRules } from '../../queries/hr/incentives';
+import { readIncentiveRules } from '../../hr/incentive-rules';
 import { requireEntity } from '../crm/opportunity-shared';
 import { monthStart, one } from './incentives-shared';
 

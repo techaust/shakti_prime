@@ -1622,8 +1622,8 @@ describe('incentive rules', () => {
     const [audited] = await asMigrator(
       (m) => m<{ rows: number }[]>`
         select count(*)::int as rows from audit_logs
-         where aggregate_id = any (${back.rules.map((r) => r.id)}::uuid[])
-           and action = 'hr.incentive.rule.resume'`,
+         where aggregate_id = any (${back.rules.map((r) => r.id)}::text[])
+           and command = 'hr.incentive.rule.resume'`,
     );
     expect(audited?.rows).toBe(2);
 
