@@ -1,0 +1,119 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { unsavedParts } from './unsaved';
+import { keepTab, leftFields, watchFields, workInHand } from './work-in-hand';
+
+/** A field as far as this reads it: what it is, what it holds, and what it stands in. */
+class FakeField extends EventTarget {
+  checked = false;
+  constructor(
+    readonly tag: string,
+    readonly type: string,
+    public value = '',
+    readonly inside = '',
+  ) {
+    super();
+  }
+  matches(selector: string) {
+    return selector.split(', ').includes(this.tag);
+  }
+  closest(selector: string) {
+    return this.inside !== '' && selector.includes(this.inside) ? this : null;
+  }
+}
+
+/** The page hears what happens to a field, as a listener that captures does. */
+class FakePage extends EventTarget {
+  dialog = false;
+  querySelector() {
+    return this.dialog ? {} : null;
+  }
+  tell(type: string, target: EventTarget) {
+    const event = new Event(type);
+    Object.defineProperty(event, 'target', { value: target });
+    this.dispatchEvent(event);
+  }
+}
+
+let page: FakePage;
+let stop: () => void;
+beforeEach(() => {
+  page = new FakePage();
+  vi.stubGlobal('Element', FakeField);
+  vi.stubGlobal('document', page);
+  stop = watchFields(page as unknown as Document);
+});
+afterEach(() => {
+  stop();
+  unsavedParts.clear();
+  vi.unstubAllGlobals();
+});
+
+function type(field: FakeField, text: string) {
+  page.tell('focusin', field);
+  field.value = text;
+  page.tell('input', field);
+}
+
+describe('what a tab holds that would be lost', () => {
+  it('is nothing on a page that is only read', () => {
+    page.tell('focusin', new FakeField('input', 'text', 'As it was'));
+    page.tell('pointerdown', new FakeField('a', ''));
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is text typed into a field, until it is as it was or another page is opened', () => {
+    const field = new FakeField('textarea', 'textarea', 'As it was');
+    type(field, 'Something else');
+    expect(workInHand()).toBe(true);
+    type(field, 'As it was');
+    expect(workInHand()).toBe(false);
+    type(field, 'Something else');
+    leftFields();
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is a tick, also one set by its label without coming to the box', () => {
+    const box = new FakeField('input', 'checkbox', 'on');
+    box.checked = true;
+    page.tell('input', box);
+    expect(workInHand()).toBe(true);
+    box.checked = false;
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is a field that was filled in before anybody came to it', () => {
+    page.tell('input', new FakeField('select', 'select-one', 'bikaner'));
+    expect(workInHand()).toBe(true);
+  });
+
+  it('is not what a list is searched or filtered by', () => {
+    type(new FakeField('input', 'search'), 'pump');
+    type(new FakeField('select', 'select-one', '', '[role="search"]'), 'open');
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is an open dialog, and nothing of it once it is closed', () => {
+    page.dialog = true;
+    type(new FakeField('input', 'text', '', '[role="dialog"]'), 'Asked for a call back');
+    expect(workInHand()).toBe(true);
+    page.dialog = false;
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is what a screen says is unsaved, unless the person has given it up', () => {
+    const part = { ask: () => undefined, givenUp: false };
+    unsavedParts.add(part);
+    expect(workInHand()).toBe(true);
+    part.givenUp = true;
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is a talk, until it has ended', () => {
+    const first = keepTab();
+    const second = keepTab();
+    first();
+    expect(workInHand()).toBe(true);
+    second();
+    expect(workInHand()).toBe(false);
+  });
+});

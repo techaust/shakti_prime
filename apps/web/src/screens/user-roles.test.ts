@@ -1,6 +1,8 @@
 import { SetUserRolesInput, type TeamOptionsDto, type UserDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  changedMeanwhile,
+  choicesAfter,
   entityRolesFrom,
   needsEveryCompany,
   roleChoicesOf,
@@ -193,6 +195,60 @@ describe('row actions', () => {
     expect(userActions(user({ status: 'offboarded' }), 'me')).toMatchObject({
       changeRoles: false,
       liftLock: false,
+    });
+  });
+});
+
+describe('the roles form after somebody else changed the roles', () => {
+  const row = (
+    entityId: number,
+    roleKey: UserDto['entityRoles'][number]['roleKey'],
+    teamId: string | null,
+  ) => ({
+    entityId,
+    roleKey,
+    teamId,
+  });
+  const read = [row(1, 'tele_caller_cc', team), row(2, 'accounts', null)];
+
+  it('names each company with another role or team, a new one and one taken away', () => {
+    expect(changedMeanwhile(read, read, companies)).toEqual([]);
+    const now = [row(1, 'tele_caller_cc', otherTeam), row(3, 'hr_admin', null)];
+    expect(changedMeanwhile(read, now, companies)).toEqual([
+      { entityId: 1, before: read[0], now: now[0] },
+      { entityId: 2, before: read[1], now: undefined },
+      { entityId: 3, before: undefined, now: now[1] },
+    ]);
+  });
+
+  it('keeps what the person chose, and follows the change where they chose nothing', () => {
+    const now = [row(1, 'sales_team_lead', otherTeam), row(3, 'hr_admin', null)];
+    const chosen = {
+      ...roleChoicesOf(read, companies),
+      // A role chosen here; the team was left alone.
+      1: { roleKey: 'store_manager', teamId: team },
+    };
+    expect(choicesAfter(chosen, read, now, companies)).toEqual({
+      1: { roleKey: 'store_manager', teamId: otherTeam },
+      2: { roleKey: '', teamId: '' },
+      3: { roleKey: 'hr_admin', teamId: '' },
+    });
+    // A team chosen here stays too, and so does a role given back or taken away here.
+    expect(
+      choicesAfter(
+        {
+          1: { roleKey: 'tele_caller_cc', teamId: '' },
+          2: { roleKey: '', teamId: '' },
+          3: { roleKey: 'accounts', teamId: '' },
+        },
+        read,
+        now,
+        companies,
+      ),
+    ).toEqual({
+      1: { roleKey: 'sales_team_lead', teamId: '' },
+      2: { roleKey: '', teamId: '' },
+      3: { roleKey: 'accounts', teamId: '' },
     });
   });
 });

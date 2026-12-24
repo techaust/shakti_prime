@@ -88,6 +88,7 @@ vi.mock('../src/auth/current-principal', () => ({
 }));
 
 const { switchEntity } = await import('../src/actions/auth');
+const { companyInView, stayInCompany } = await import('../src/actions/company');
 const {
   assignOpportunity,
   createLead,
@@ -235,6 +236,45 @@ describe('server actions (AUDIT M41)', () => {
     expect(request.jar.get('entity')).toBe('2');
     await expect(switchEntity(form(''))).rejects.toThrow('redirect /home');
     expect(request.jar.has('entity')).toBe(false);
+  });
+
+  it('a tab asks which company is in view, and brings its own back only if the user holds it', async () => {
+    const signedOut = { ok: false, error: 'unauthorized' };
+    await expect(companyInView()).resolves.toMatchObject(signedOut);
+    await expect(stayInCompany({ company: 1 })).resolves.toMatchObject(signedOut);
+    expect(request.jar.has('entity')).toBe(false);
+
+    request.session = { access: { entities: [{ entityId: 1 }, { entityId: 2 }] } };
+    request.principal = await createTestPrincipal('tele_caller_cc', [2]);
+    expect(ok(await companyInView())).toEqual({ company: 2 });
+    request.principal = await createTestPrincipal('tele_caller_cc', [1, 2]);
+    expect(ok(await companyInView())).toEqual({ company: null });
+
+    expect(ok(await stayInCompany({ company: 1 }))).toEqual({ company: 1 });
+    expect(request.jar.get('entity')).toBe('1');
+    await expect(stayInCompany({ company: 3 })).resolves.toEqual({ ok: false, error: 'forbidden' });
+    await expect(stayInCompany({ company: '2' })).resolves.toMatchObject({
+      ok: false,
+      error: 'validation_failed',
+    });
+    expect(request.jar.get('entity')).toBe('1');
+    expect(ok(await stayInCompany({ company: null }))).toEqual({ company: null });
+    expect(request.jar.has('entity')).toBe(false);
+  });
+
+  it('a change of roles says what it was chosen from, and is refused over a newer one', async () => {
+    request.principal = await createTestPrincipal('executive');
+    const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
+    const entityRoles = [{ entityId: 1, roleKey: 'store_manager' }];
+    const sent = { key: newId(), openedFor: [...request.principal.entityIds] };
+    await expect(setUserRoles({ userId: target.id, entityRoles }, sent)).resolves.toMatchObject({
+      ok: false,
+      error: 'validation_failed',
+    });
+    await expect(
+      setUserRoles({ userId: target.id, entityRoles, rolesRead: [] }, sent),
+    ).resolves.toEqual({ ok: false, error: 'user_roles_changed_meanwhile' });
+    expect(request.forgotten).toEqual([]);
   });
 
   it('the company switcher returns to the screen it was on, and only to a BOS screen', async () => {
