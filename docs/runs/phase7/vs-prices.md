@@ -357,5 +357,63 @@ What keeps each from 10:
 
 ## Review
 
-### 24-12-2026, seat 1 (lane 870), Opus 5.6 at high: work in progress
-Sound so far: `app.dealer_credit_positions()` equals `app.dealer_credit_position()` in some 9,500 random dealer positions of my own (13 seeds, two synced companies, shared names and GSTINs, tombstoned and linked vouchers), and is refused as the old one is on both pools. Being checked: typing a list down with a lost answer, a replayed key, a closed tab, two people, an approval meanwhile and a paste. Confirmed already: a name that wraps on a phone runs into the line under it (`catalogue/record-link.tsx`, the negative margin); `listPriceChanges()` and `countUnpriced()` do not refuse the customised Inventory Manager; the price changes no longer say which version of a list, so a draft's price reads as a change made.
+### 24-12-2026, seat 1 (lane 870), Opus 5.6 at high, on `03265d7b4`
+
+**Verdict: not to be prepared yet.** The definer, the reads and the rights are sound. The typed list is not: in four ordinary cases it shows as saved, or leaves without a question, a price the database does not hold, or changes a list in use without asking. Findings 1 to 4 are fixed first; 5 to 10 are small and belong in the same round. Every finding was reproduced on this build unless it says otherwise. All paths are under `apps/web/src/` where none is named.
+
+#### High
+| # | Where | What is wrong, and how it was seen | Fix |
+|---|---|---|---|
+| 1 | `components/pricing/use-typed-prices.ts` 107, 125 to 132, 155 | **After a lost answer the page takes the old price for the stored one.** The server saved 777 and the answer was lost: the box is marked, rightly. Typing the old price back sends nothing (`readTypedPrice()` finds it equal to `row.price`), and Escape puts the old price back. Both times the page showed 6460 (6461), no mark, no question on leaving, and the database held 777 (888). The Executive approves a price they believe they undid | After an answer that never came, what is stored is not known: read the row again before the mark goes, or keep a "not known" flag on the row so that the next price is always sent and Escape reads first |
+| 2 | the same, 119 to 121, 134 | **"Saved" over a price that is not.** The key of a lost price is kept for that row and price. 901 (answer lost), then 902 (saved), then 901 again: the old key is replayed, the command answers from its record and writes nothing. The page said "Saved" and "1 price saved"; the database held 902, and the box went back to 902 four seconds later | Keep one key a row, for the last price sent: drop it as soon as another price of that row is sent |
+| 3 | the same, 26 | **A price being saved does not count as unsaved.** Saves go one after another, two calls each, so on a slow line they queue in the browser. Ten prices typed, all "Saving", the tab closed: no question, and one of the ten was stored | Count `saving` in `isUnsaved()` for the leave guard and for Approve |
+| 4 | the same, 143 to 150; the ruling of mark 19 | **A list approved meanwhile is still typed on, and it is in use.** One person has the draft open, another approves it, starting today. The first types 5: "Saved", the badge still says Draft, and quotes use ₹5.00 at once, with no question. The answer read back after each save carries the list's state and nobody looks at it | When the list read back is no longer a draft, stop the typing, say so, and refresh the page. One price can still slip through before that; closing the gap wholly needs the command to be told that a draft was meant, which is the lead's to rule |
+
+#### Medium
+| # | Where | What is wrong, and how it was seen | Fix |
+|---|---|---|---|
+| 5 | `screens/format.ts` 40, by `screens/typed-price.ts` 14 | Three cells copied from a sheet (100, 200, 300) and pasted in one box come in as "100 200 300", are read as one number, and ₹10,02,00,300.00 is "Saved". `moneyFromTyped()` is older than the slice, but pasting down a column is what this page invites. Set a price, on a list in use, reads the same way | A space between digits is not a price: answer `wrong` |
+| 6 | `packages/domain/src/queries/pricing/price-history.ts` 148, `list-prices.ts` 95 | `listPriceChanges()`, which the new item page calls, and `countUnpriced()` ask only `pricing.read`. An Inventory Manager whose customised role kept it is refused by the five new reads and answered by these, old and new price included. The page leads them away; the server action does not. Border 33 says every read of a price here, and SECURITY says "whatever their role is granted" | `checkPriceReader()` in both, `app.require_price_reader()` in the first; `listPrices()` and `listKitPrices()` have no screen left and can have it too |
+| 7 | `components/pricing/price-changes.tsx` 38 to 47 | A change on a draft reads as a change that happened: "Retail, All companies: from ₹5,848.00 to ₹100.00", while the price in use never moved, and a new draft's copy reads as a second "first price". `main` said which version of the list; that is gone. A tele-caller reads it with a customer on the phone | Name the version or the draft with its start day; the DTO has the version |
+| 8 | `components/pricing/priced-record-page.tsx` 84, `set-price.tsx` 97, `price-on-lists.tsx` 24 | A draft whose start day has passed is the first choice in Set a price, with "Quotes use it from 20-12-2026, once the list is approved", which can never be; the price typed is lost work. "What waits" shows it too | Leave such a draft out of both |
+| 9 | `components/catalogue/record-link.tsx` 13 | On a phone a name of two lines or more runs into the line under it (`-my-2` is meant for one line). Seen on the kits' list, a kit's page and, at 320 px, the price lists | Take the margin off where the name wraps, or give the height by padding |
+| 10 | `components/pricing/price-box.tsx` 65, 80 | On a phone "Saved" is cut: over the card's edge at 400 px, "Save" at 360, a tick and one letter at 320. It is the only sign for the eye | Put it under the box on a phone |
+| 11 | `use-typed-prices.ts` 64 to 66 | `latest.current = boxes` in an effect can put an older state over a newer one. With no signal and no pause between keys, 27 of 80 boxes stayed on "Saving" for good: never saved and never marked; by the code neither Enter nor Escape frees one, only typing in it again. At 20 to 80 ms a key, also on a slowed processor, 0 of 320, so a person will hardly meet it. The cause is read from the code, not proved | Drop the effect: `change()` already keeps `latest` |
+| 12 | `components/pricing/sheet-actions.tsx` 41, 84 | Type a price and press Approve at once: if that save then fails, the question is open over the marked box and still approves without it | Ask again on confirm; with finding 3, wait for what is being saved |
+
+#### Low
+- **Rules no test holds** (each was taken out and all stayed green): a failed price asks before leaving; Approve refuses while a price is unsaved; a draft past its start day is not typed on. Findings 1 to 4 have none either.
+- **One dealer:** in Earlier figures the day still breaks in two ("24-12-" over "2026") at 1280 px with an ordinary invoice number (`components/dealer-credit/dealer-parts.tsx` 269).
+- **One item on a phone:** the link to the waiting draft is 36 px high; the rule is 44 (`price-on-lists.tsx` 72).
+- **Differences from the drawing that the report does not name** (checklist point 9): the band stands under the views, not over them; no counts on Items, Kits and Price lists; no In stock filter; no "18 of 45 shown"; a list says how many are not priced, not how many are.
+- **Items on a computer:** rows of 40 px hold two lines that touch the lines between them; the drawing's are 61.
+- `countUnpriced()` in `actions/pricing.ts` has no caller left.
+- **Right after a large first sync,** before the database has counted its tables, the definer took 0.43 s for one company and 2.4 s for four (below).
+
+#### Scores, given before the builder's were compared
+| Screen | Score | What takes points |
+|---|---|---|
+| Prices and items: Items, Kits, Price lists | 8 | finding 9; tight rows; two notices over the list with one company chosen |
+| One item | 7 | findings 7 and 8; stock far down on a phone |
+| Its edit page | 9 | a long form; the full name twice at the top |
+| A kit | 8 | finding 9 |
+| The draft being typed | 5 | findings 1 to 5 and 10. The layout itself is the drawing's, and clear |
+| The approval question | 8 | finding 12 |
+| Dealer credit | 9 | on a phone the third view is cut at the edge |
+| One dealer | 9 | the broken days; what is left or over said three times |
+
+By checklist point 10 (9 or more) only the edit page and the two dealer screens pass now.
+
+#### Checked and sound
+- **The two definers.** My own generator, not the builder's: 14 seeds of 250 or 400 dealers in rolled-back transactions, two synced companies with two books each, one with a cursor that never moved, one never synced; shared names and GSTINs, dealers of several companies, archived, no GSTIN, credit notes, tombstoned and reversed sales, part payments, links undone. No difference in some 9,900 positions. At volume, 5,818 positions of 3,000 dealers with 36,000 vouchers: no difference, 22.5 s one by one against 0.16 s. A joined dealer was not made by the join itself; the one put away is left out, as archived.
+- **Time** as `app_user` and `app_reader`, three runs each: one company of 1,475 dealers 74 to 80 ms, four of 5,818 169 to 182 ms, one dealer 4 ms. Dealer credit opens in 120 to 170 ms for Accounts and 250 to 370 ms for an Executive of four companies; Accounts' home in 110 to 140 ms.
+- **The edges:** exactly at the limit and on the last credit day is within; ₹0.01 more or one day more is not.
+- **Who may ask:** no request, null companies, another company, no grant, the `own` scope, an agent and the workers are refused on both pools. `search_path` and grants are as DATABASE says. A dealer of another company named by id gives no row.
+- **Who reads a price:** eleven roles over seventeen addresses, reading the page as sent. The seeded Inventory Manager gets items and kits with no price in the page's data; the Field Engineer and HR find nothing; only an Executive and Accounts open Dealer credit. No key of any answer names a cost, a rate or a margin.
+- **Typing:** twenty prices with the tenth refused: nineteen saved, one marked, "19 prices saved" said once. Signal gone and back: every failed one marked, and Try again saved it. The same price twice writes one change. Two people: the last wins, both are in the log.
+- **Rules taken out:** 13 in the definers and the queries and 3 in the web app were each caught by a test, and 4 in the pages were not, one of which (a list in use is only read) its journey holds; all put back.
+- **Screens:** the main ones in light and dark at 1280 and 400 px and in light at 320, the others at 1280 and 400: axe clean, no page slides sideways. Failed states keep the page and offer Try again. By Tab one goes from box to box; names are said in full.
+- `js-budget` inside every limit; `copy-lint` clean; the slice's own suites green (7, 35 and 51 tests).
+
+#### Not checked
+The whole security suite, the journeys as a run, Lighthouse, a real voice reader and a real phone. `/api/v1`, exports, prints and the audit view were looked for in the code only: none reads the new queries. This database is filled with test rows and needs to be made fresh before the next run.
