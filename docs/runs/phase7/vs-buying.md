@@ -605,3 +605,24 @@ The form's rate boxes and the new order's, given to everybody, change nothing a 
 *Observation, main:* the tag of `import-vendors.test.ts` turns every digit into a K, so a run on a database that has been used before now and then meets the names of an older run and two or three cases fail (twice in 38 runs here: 36 different tags, two met again). A fresh database, as CI has, is not affected.
 
 **Not checked:** the whole security suite, typecheck, lint and build (seat 4 ran the suite and the build on this code); letters really sent and PDFs really printed (who may read the file was tried, with file rows made by hand); the screens, which are seat 4's; adding by hand between check and adding for customers, items and opening stock (the slice changes the vendors' adding alone); two receipts of different companies into one hub at the same moment; the plans at more than 40,000 orders.
+
+### 24-12-2026, seat 20 (lane 1066), Opus 5.6 at high: the check after the fix round
+
+**Being written.** Judged: the code of 56b4f7988 (only my own mark stands on top). The data first, the screens after.
+
+**Data, so far**
+
+| | Verdict | How |
+|---|---|---|
+| D1 | mended | run: a typed rate is saved as typed, also when the quote it equals was withdrawn and replaced; a quote is taken by its id and refused when withdrawn, ended, of another vendor, item or company; the older field of the command is refused |
+| D2 | mended | run: tabs and list agree page by page for a General Manager and an Executive, with four opening stock files between |
+| D3 | mended as found | run, 254 sums of my own; see N1 for what still cannot be taken back |
+| D4 | mended | run, ten things a colleague may write |
+| D5 | mended, N2 and N3 are small gaps in *named as kept* | run, eleven things a colleague may do; at once with a writing, six times |
+| D6 | mended | run: every read refuses a role that writes orders and reads no stock |
+| D7 | mended | the index is used as reported; read, not measured again |
+| D8 | mended | run: a number entered since, moved to another vendor since, and added by a second file since are each held back |
+| S1, data | mended | run: two after each other, a third press, four at once six times, the same answer asked twice, a taking back between |
+| S3, data | mended | run: refused to an Inventory Manager and to an Executive, also on a page read before |
+
+New so far, all low: N1 to N4, below in the last version.
