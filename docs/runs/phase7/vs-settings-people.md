@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) in the cloud, Opus 5.6 at high, 24-12-2026 |
-| State | the five pages and the page of a new rule are built, 24-12-2026; the last suites run |
+| State | the five pages and the page of a new rule are built, 24-12-2026; the suites on Postgres wait for a fresh database |
 | Next step | the lead reads the early check; the screens, once `vs-shell`, `vs-money`, `vs-people` and `fu-settings-safety` are on `main` |
 
 ## Brief
@@ -340,9 +340,14 @@ Points 1 to 7 of the checklist pass, but for Lighthouse, which CI runs; 8 waits 
 **Checks**
 | Check | Result |
 |---|---|
-| The suites on Postgres | running |
+| Journeys `settings-hr`, `hr`, `attendance`, `incentives`, three projects, pictures not compared | 79 passed; after two later changes to the test file, the holiday, office, tabs and no-signal tests and the setting's header of `shell.spec.ts` again: 34 passed |
+| `pnpm typecheck` | 12 of 12 tasks |
+| `pnpm test` | all passed; web 3,481 and domain 4,481 |
+| `js-budget` | every page within its limit |
+| `pnpm format:check` | clean |
+| `test:security` | not run yet: it waits for a fresh database |
 
-The slot's database, 54331, was fresh at the start of the lane. The journeys ran on it before any suite, but not on a clean one: it held rows of earlier runs of the same journeys and, between runs, my rows for the pictures, which were taken out before each run. The suites ran on it afterwards.
+The slot's database, 54331, was fresh at the start of the lane. The journeys ran on it before any suite, but not on a clean one: it held rows of earlier runs of the same journeys and, between runs, my rows for the pictures, which were taken out before each run. The suites run on a fresh one.
 
 **For other seats**
 - **vs-shell:** the catalogue fault above. "Clear them" (`shell.filters.clear` in `components/shell/list-filters.tsx`) reads wrong where a page has one filter. The one word *Leave types* in `shell.spec.ts` is changed to *Kinds of leave* here.
@@ -360,6 +365,6 @@ The slot's database, 54331, was fresh at the start of the lane. The journeys ran
 - Seven new button keys are added to `copy-lint.config.json`, as `CLAUDE.md` asks.
 
 **Unfinished or uncertain**
-- The whole suites run now.
+- The whole suites on Postgres wait for a fresh database; a run started on the journeys' database was stopped and counts for nothing. The new test in `hr-settings.test.ts` has not run yet either.
 
 ## Review
