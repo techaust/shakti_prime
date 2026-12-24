@@ -214,3 +214,64 @@ Six files of `packages/domain/tests/commands` write rows out with their random i
 **The same fault, by reading, in files the lead did not name** (left alone): `procurement.test.ts:407`, `:451`; `documents.test.ts:143`; `salary-sheets.test.ts:419`; `privacy-coverage.test.ts:376`; `attendance-review.test.ts:516`; `queries/warranty.test.ts:98`; `queries/no-order-amounts.test.ts:167`. `packages/domain/tests/security/ask-cost.test.ts:72` has a `withoutIds` of its own from `main`, for text only; it works, and can take the shared one when that file is next changed.
 
 ## Review
+
+### 24-12-2026, seat 1 (lane 882, cloud): the independent review, stopped before its end
+
+**Verdict: the slice's code at `d4a61264d` may merge; nothing critical, high or medium was found.** The review stopped early: two commits of lane 888 (`39da744c8`, `3ceb0b713`) came onto the branch while it ran, so by its instructions it neither merged nor pushed. `3ceb0b713` changes three test files; it was read, not run, and is not part of this verdict.
+
+**Taken as this slice's:** `69a998263`, `37861dac5`, `3cc9ed515`, `f2416e023`, `3ddc335d7`, `4d02c3964`, the renumbering in `6266f1bbe` and `a7389b20f`, and its report commits. The migration's SQL is byte for byte the same from 0455 to 0465.
+
+| Severity | Where | What | State |
+|---|---|---|---|
+| low | `apps/web/src/workers/outbox.test.ts:30` (the stand-in claim) | The clock and the claims are stand-ins that never yield. With the end on an empty claim taken out, vitest hangs and no case fails by name: ended by a 90 s limit of the reviewer's. In CI a broken loop would cost the job's whole time. Fix: the stand-in claim throws past a fixed number of claims | confirmed; `3ceb0b713` does this, not run here |
+| low | `apps/web/e2e/handover.spec.ts`, after `qualify()` in the first case | It saves a second lead because "here the next save by anyone" sends the notice. That is no longer so, and the extra save hides a nudge that stopped working. Fix: take the save and its comment out, in a slice that may touch the file | confirmed by reading |
+| low | `packages/db/src/testing/without-ids.ts:1` | A figure written inside a complete UUID shape (`…-000000012000`) is cut away with it, for all 16 looks. No row those looks read was seen to be written so, and no pattern can tell it from an id. Nothing to change | confirmed |
+
+**1. `app.documents_missing()`: sound.** The text on `main` (`c02a70fa5`, 0365) was put beside the new one under another name and asked the same, on `app_user` and `app_reader`:
+- *Who:* 29 grant sets (the 11 staff roles, the 6 agents, `system:workers`, 11 customised roles of one or two grants), each as the project's owner, its assignee, the engineer of a confirmed visit on it, the lead of its owner's team, the customer's owner, and nobody; with one, another, two, all and no company in the request.
+- *What:* a project of theirs, a colleague's, another company's, another customer's, one that does not exist, none; the company, customer and step each also null.
+- *Result:* 125,280 cells. The new answers equal the brief's rule, written again by hand, in every cell; the pools agree; no answer is null; nothing is answered that was refused before, and no answer changed its content. The part that computes the answer is identical text.
+
+| Refused now, answered before | Cells |
+|---|---|
+| the call names no company | 15,360 |
+| the project is another company's | 10,350 |
+| the project is another customer's, or no customer is named | 4,914 |
+| the project does not exist | 4,374 |
+| a colleague's project, with `projects.read` below company scope | 456 |
+| `projects.write` alone | 288 |
+
+- *Seeded roles who lose an answer on the customer's own project:* Lead Converter and Field Engineer, only on projects they neither own nor are assigned to. A visit alone never opened a step to them: `app.project_missing_documents()` refused it already.
+- *Its callers:* the catalogue holds one, `app.project_missing_documents()`; behind it `subsidy_applications_guard` and `subsidy_gates_guard`. No policy, view or job calls either. In the code, `missingDocuments()` with no project (`actions/documents.ts:62`); the step's guard, the subsidy stage, the request, the queue, the Orchestrator's candidates and its cards use the project's function.
+- *What they do:* `app.project_missing_documents()` over old and new, 20,880 cells: none differs. A refusal is raised as 42501 and becomes `forbidden`, so no caller can read it as "nothing is missing". A null or unknown step answers "nothing" as before; each caller passes a stored or checked step.
+- *Later writers:* none on `main`, on the line or on any branch on GitHub.
+- Owner, `search_path`, volatility and grants are as before.
+
+**2. The nudge: sound.** Nine cases on the real `outbox_events` with the real claim, the worker replaced:
+
+| Case | Time | Delivered | Twice | Left |
+|---|---|---|---|---|
+| a chain of three written by workers | 0.07 s | 4 | 0 | 0 |
+| a worker that always writes another | 10.1 s | 86 | 0 | 1, sent by the next nudge |
+| five workers that throw | 0.04 s | 5 tries | 0 | 5, one attempt each, waiting out the backoff |
+| throws and writes another each time | 10.0 s | 146 tries | 0 | 147 |
+| two at once over 350, workers writing 30 more | 0.8 s | 380 | 0 | 0 |
+| two at once, never empty | 10.1 s | 138 | 0 | 4 |
+| the second finds nothing while the first holds the event | 0.8 s | 2 | 0 | 0, the holder sends what its worker wrote |
+| 40 events of 0.7 s each | 10.5 s | 15 | 0 | 25 given back, no attempt used, sent by the next nudge |
+| a worker that nudges by itself, five deep | 0.08 s | 6 | 0 | 0 |
+
+The shortest backoff is 48 s, so a failed event cannot come round inside one nudge. By reading: a claim that throws ends the nudge, and `executeCommand` logs it and keeps the change.
+
+**3. `withoutIds()`: sound but for the third finding.** Each look's own pattern, with each figure in 16 forms: number, text, in a sentence, as a key, against an id before and after, between two, with a colon, dash or underscore, in part of an id, in 32 digits without dashes, in a document number. The helper hides none; what a look does not find there it did not find without the helper either (`12,000.00` with its separator, for 19 of 21 patterns and figures).
+
+**Rules taken out, and who notices:** `is true` 1 case fails; the company in the request 4; the whole project clause 9; the project's company 1; its customer 8; the customer's owner 8; the nudge's loop 5; its end on an empty claim, the hang of the first finding. The function's hash and `outbox.ts` were put back exactly.
+
+**Not run**
+- Taking out `p_project_id is not null`, `app.project_is_mine()`, `projects.read:own`, `projects.read:entity` and the site photo's project, and putting `projects.write` back: the matrix holds the behaviour, the builder's table says which tests notice.
+- Taking out the nudge's end at the budget, what is left of it for each pass, the hosted check and the queue's return.
+- The 16 looks inside their own suites with a figure put in; only their patterns were probed.
+- The domain suites (projects, subsidy, field jobs, documents, reader parity), `turn-timing`, `first-load`, `precompile`, typecheck and lint. Run here: `documents.test.ts` and `phase4-sweep.test.ts`, 134 passed; `outbox.test.ts`, 20 passed.
+- `handover.spec.ts` and `channels.spec.ts` were read only. A nudge now also carries what other journeys' workers write, up to 10 s a save: only CI's full run shows whether a journey's wait is too short for it.
+
+The slice's database holds made-up customers, people and events of these probes: use a fresh one before the next suite or journey.
