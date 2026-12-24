@@ -88,4 +88,73 @@ For point 6: `feat/vs-settings` has `components/companies/on-demand` (a dialog t
 
 The press held in the page, once for all forms and without a change to one of them, is the right answer, and lighter than any other. **Go on to done:** point 6 with the shared part, the list of the 49 with their branches, the journeys (scripts held back; signal off, press, signal on, press), and what the held button says to a screen reader. Two things to prove in the report: the script adds nothing to a page for a visitor who is not signed in, and it holds nothing back when scripts are off or broken for good (the button is free again after a while, with a sentence). It merges soon and before the areas, which then only take their files off the lists.
 
+### 24-12-2026, seat 8: done
+
+**Point 6, one way for a question fetched at the press.** `asked()` in `apps/web/src/components/screens/asked.tsx` stands in for `dynamic()`, used as the dialog itself is. With no signal the page stays, the focus stays on the button, a message says "The question did not open. Check your signal and try again.", and the next press fetches again. While the dialog is on its way the page darkens and Escape calls it off.
+- **feat/vs-settings' `on-demand`** was read and is the same idea. `asked()` adds the wait, Escape and the sentence of the brief, and needs no `giveUp`: it calls the dialog's own `onClose`, `onCancel` or `onOpenChange`, which covers all 15 uses there. That branch was not taken in. At its merge its nine files change `onDemand(load, giveUp)` to `asked(load)`, and `components/companies/on-demand.tsx` goes.
+- The kit's `Question` and `asked()` share one hook, `useAskedPart` (`packages/ui/src/asked.tsx`).
+- **Changed here:** the four files no open branch draws anew: the agents' inbox, Knowledge, the playbook and Leftover stock.
+
+**The 49 files still on `dynamic()`,** under `apps/web/src/components`, by the branch that takes each off the list. The third column is what the source test will name at that branch's merge, from running it over each branch today; `feat/vs-home-work` carries the others' files too.
+
+| Branch | On the list | New on the branch |
+|---|---|---|
+| `feat/vs-buying` | procurement/receive-screen, procurement/vendors-screen | procurement/add-vendor, procurement/vendor-tasks |
+| `feat/vs-customers` | customers/account-screen, documents/customer-documents, duplicates/account-duplicates, duplicates/duplicates-screen, leads/lead-board-screen | calling/exit-checks, calling/outcomes, customers/customer-screen, leads/lead-actions, leads/leads-list |
+| `feat/vs-home-work` | none | catalogue/record-more, dealer-credit/credit-button, dispatch/dispatch-tasks, inventory/counts/count-tasks, inventory/counts/counting-screen, inventory/counts/start-count, inventory/hub-tasks, inventory/item-tasks, inventory/serial-more, pricing/new-list, procurement/add-vendor, procurement/vendor-tasks, projects/papers-tab |
+| `feat/vs-leads` | calling/calling-screen, converting/lead-workspace | calling/exit-checks, calling/outcomes, leads/lead-actions |
+| `feat/vs-money` | finance/expense-claim-screen, finance/expense-reimbursements-screen, finance/reconciliation-screen, tally/tally-checks-screen | none |
+| `feat/vs-people` | expenses/my-expenses-screen | none |
+| `feat/vs-people-hr` | hr/people-screen, hr/person-screen, hr/salary-sheet-month-screen, hr/salary-sheets-screen | none |
+| `feat/vs-prices` | catalogue/items-screen, catalogue/kits-screen, orders/dealer-credit-screen, pricing/price-master-screen | catalogue/record-more, dealer-credit/credit-button, pricing/new-list |
+| `feat/vs-projects` | none | projects/papers-tab |
+| `feat/vs-returns` | inventory/raise-claim-button, inventory/warranty-claim-screen | dispatch/dispatch-tasks, inventory/counts/count-tasks, inventory/counts/counting-screen, inventory/counts/start-count, inventory/hub-tasks, inventory/item-tasks, inventory/serial-more |
+| `feat/vs-sales` | finance/order-payments-panel, loans/order-loan-panel, quotes/quote-screen | none |
+| `feat/vs-settings` | companies/companies-screen, finance/payment-terms-screen, loans/lenders-screen, profile/sign-ins-panel, roles/role-editor, tax/tax-settings-screen, whatsapp-templates/templates-screen | none |
+| `feat/vs-settings-people` | hr/holidays-screen, hr/offices-screen | none |
+| `feat/vs-settings-systems` | activity/activity-screen, privacy/privacy-incidents-screen, privacy/privacy-register-screen, tally/read-again-button | tally/tally-asks |
+| `feat/vs-settings-work` | lead-sources/lead-sources-screen, pipelines/pipeline-card | pipelines/commission-screen, pipelines/partners-screen, pipelines/pipeline-form |
+| `feat/vs-shell-panels` | design/component-gallery | none |
+| `feat/vs-stock` | dispatch/dispatch-actions, inventory/hubs-screen, inventory/serial-screen, inventory/stock-card-screen | dispatch/dispatch-tasks, inventory/counts/count-tasks, inventory/counts/counting-screen, inventory/counts/start-count, inventory/hub-tasks, inventory/item-tasks, inventory/serial-more |
+| `feat/vs-visits` | schedule/schedule-screen | projects/papers-tab |
+| `fix/fu-erase-own` | privacy/privacy-case-screen | none |
+
+On `feat/vs-sales` (its three), `calling-screen`, `customer-documents`, `lead-board-screen` and `component-gallery` the branch still has `dynamic()` today.
+
+**Forms the test will name at a merge:** `feat/vs-leads` New lead and Walk-in, and `feat/vs-customers` New lead: they say `method="post"`, which is held all the same; take the `method` out, and their `useTypedEarly`, which the page's script now does (`boxesAsSent` stays for their guard). `feat/vs-visits`, and `feat/vs-home-work` after it, `paper-form`, `away-form`, `crew-form` and `visit-form`: a bare hidden submit button; on a `FormPage` it can go. `feat/vs-settings-systems`' `assistant-record` is a search kept in the address and joins that list. `feat/vs-insight` takes the stock report off it.
+
+**What a held press says, and when it ends.** The button is dimmed. After a second the page shows, and a screen reader reads out politely (an `output`): "The page is still loading. What you pressed is done as soon as it is ready." After 20 seconds the button is free and the page says: "The page did not load fully, so nothing was sent. Check your signal, then press the button again. If that does not help, refresh the page." Everything typed is still there. A second press is held in the same way: it does not go by the address, and both sentences come again. If the scripts come after the button was freed, nothing is sent by itself; the next press is a normal one. A unit test and a journey (every script refused, two presses) hold this.
+
+**The two proofs asked for.**
+1. **A visitor who is not signed in gets nothing of it.** The script stands in the staff layout only. The HTML of `/`, `/privacy`, `/sign-in`, `/forgot-password`, `/set-password` and an unknown page holds none of it, nor does `/leads` asked for without a session, which goes to sign-in; a journey checks five of them. Their scripts carry one new thing, the few lines that keep an early email on the two sign-in forms. Those two pages load 0.1 kB more script (163.1 of 170, 162.6 of 167); the other public pages load what they did.
+2. **Scripts broken for good:** as above, free after 20 seconds, with a sentence.
+
+**With scripts turned off altogether** the inline script does not run either, and the browser would send a form by its address as before. Tried on 79 staff pages: on nearly all, New lead, Walk-in, Customers and Orders among them, the page's content is never shown without scripts (it waits behind the loading picture), so there is no form to press. The exceptions have no loading picture: `/knowledge` (its box has no name, so nothing goes with it), `/settings/notifications` (the same), `/settings/pipelines` (sent `?name=…&lockHours=48`: a pipeline's name, no person's detail), `/ask` and `/voice` (their buttons are off). Sign-in does nothing without scripts, so nobody gets in that way. **Left as it is**; no form with a person's details can be reached. It would change if an area drew such a form on a page with no loading picture.
+
+**Put-in faults that no test noticed.** In the run at 691ceb721, 17 faults were put in and two passed 11 of 11:
+- *The marks stay after a second press.* The test's form guarded itself, so a second sending could not show. The test now uses a form with no guard, and the fault fails it.
+- *What is typed on while the page takes over is told again.* The line changed nothing a person could see (the page only heard the same words twice), so the line went, not the test.
+
+Six more faults went into the new part (never freed; no word while it waits; a press given up made later; the word stays; the marks stay; the words not escaped), and each fails a test.
+
+**The journey that still failed at 12:25 UTC** was "a new lead on a slow line" on the phone, in both attempts: a fault of the test. It counted the customer by table row, and the phone shows cards. There was one record. It counts rows or cards now.
+
+**On the code before,** all five journeys of `early-press.spec.ts` as it then was fail on `feat/vs-shell` at 31d8c7713 (two of them for what they show: `?q=Nobody+Of+This+Name` in the address, and the early email gone), and three of the unit tests.
+
+**Pictures, before and after,** the build of `main`'s sources and this one on the same machine, once the pages are ready: sign-in, forgotten password, New lead, Walk-in and Customers in light, dark and on a phone. 14 of 15 are the same to the byte. Walk-in in light differs in a strip 7 pixels wide along the right edge of its boxes, the drawing of round corners; looked at, nothing is moved or dimmed.
+
+| Check | On | Result |
+|---|---|---|
+| `form-rules.test.ts` with `main` at 63a819c69 taken in | 7a2d83627 | 6 passed: no new form or dialog breaks a rule |
+| `pnpm typecheck` | 7a2d83627 | 12 of 12 |
+| `pnpm format:check`, `pnpm copy-lint` | 7a2d83627 | clean |
+| Unit tests | 7a2d83627 | `web` 3,496 passed, 1 skipped; `@shakti/ui` 265; `copy-lint` 20 |
+| `pnpm lint`, whole | 7a2d83627 | clean |
+| `pnpm build`, `js-budget` | 7a2d83627 | built; all 139 pages within their unchanged limits, at most 0.5 kB larger |
+| `early-press.spec.ts`, three projects | 3df458d45 | 41 passed (21 journeys, 20 sign-ins of the set-up) |
+| 18 neighbouring files, with pictures, seeded again on a used database | 3df458d45 | **84 failed**, 419 passed, 9 skipped, 21 did not run. Every first attempt failed on a picture alone, about 1 % of the pixels (this machine draws letters otherwise than the baselines' image). It proves nothing past each test's first picture |
+| The same files without pictures, on a fresh database | | still to run, waiting for the database |
+
+**Not run:** `pnpm test:security` (no schema, command, query or suite touched); the pictures against their baselines, which need the Playwright image; `check-doc-links.py` names one line, in `fu-label-files.md`, which is `main`'s.
+
 ## Review
