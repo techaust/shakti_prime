@@ -40,4 +40,8 @@ Found by reading and by running, on `main`:
 
 ## Report
 
+### 24-12-2026, the lead: two proofs for points 2 and 3
+
+Both seen again by the reviews of `feat/vs-settings` (D4, D6, M1): an Executive whose only company is archived counts as one who remains, though they can open nothing: they do not count. And somebody let back who never signed in reads "with their own password", stands under Working and cannot be invited again: with the status of before, *Send the invitation again* is their way in, and the sentence says so.
+
 ## Review
