@@ -7,7 +7,6 @@ import {
   type ListPurchaseWorkInput,
   type Principal,
   type PurchaseWorkPageDto,
-  type RoleKey,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -375,7 +374,7 @@ describe('Purchase orders: the three views (B1)', () => {
 
   it('opens on the work of the person: what needs somebody for who writes or approves, else what is due in', async () => {
     for (const { key } of ROLE_SEED) {
-      const who = principalFor(key as RoleKey, [1]);
+      const who = principalFor(key, [1]);
       const acts = who.permissions.some(
         (g) => g.key === 'procurement.po.write' || g.key === 'procurement.po.approve',
       );
@@ -502,13 +501,13 @@ describe('the companies of the lists', () => {
 
   it('refuses every role that reads no order, and answers nobody without a context', async () => {
     for (const { key } of ROLE_SEED) {
-      const grants = grantsForRole(key as RoleKey);
+      const grants = grantsForRole(key);
       const reads = grants.some(
         (g) =>
           (g.key === 'inventory.stock.read' || g.key === 'procurement.po.write') &&
           (g.scope === 'entity' || g.scope === 'all'),
       );
-      const who = principalFor(key as RoleKey, [1]);
+      const who = principalFor(key, [1]);
       const queries: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
         listPurchaseWork: (ctx) => listPurchaseWork(ctx, { view: 'due' }, NOW),
         readPurchaseTabs: (ctx) => readPurchaseTabs(ctx, {}, NOW),
@@ -635,7 +634,7 @@ describe('what a page of orders comes to (B2)', () => {
 
   it('is refused to every role without procurement.rate.read, agents included', async () => {
     for (const { key } of ROLE_SEED) {
-      const who = principalFor(key as RoleKey, [1]);
+      const who = principalFor(key, [1]);
       const may =
         who.permissions.some(
           (g) => g.key === 'procurement.rate.read' && (g.scope === 'entity' || g.scope === 'all'),
@@ -903,7 +902,7 @@ describe('the vendors with what is open (B4)', () => {
   it('is refused to a role that reads no vendor; one that reads no order is told of none', async () => {
     let without = 0;
     for (const { key } of ROLE_SEED) {
-      const who = principalFor(key as RoleKey, [1]);
+      const who = principalFor(key, [1]);
       const grant = who.permissions.find((g) => g.key === 'inventory.stock.read');
       const writes = who.permissions.some((g) => g.key === 'procurement.po.write');
       if (grant === undefined && !writes) {

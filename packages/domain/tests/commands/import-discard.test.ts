@@ -144,7 +144,7 @@ describe('who may throw an import away', () => {
     const job = await uploaded();
     const refusedRoles: RoleKey[] = [];
     for (const { key } of ROLE_SEED) {
-      const person = principalFor(key as RoleKey, [1]);
+      const person = principalFor(key, [1]);
       if (person.permissions.some((g) => g.key === 'imports.write')) continue;
       refusedRoles.push(person.roleKey);
       await expect(run(person, discardImportJob, ref(job)), key).rejects.toMatchObject({
@@ -369,14 +369,14 @@ describe('what throwing an import away does', () => {
          where aggregate_id = ${job.id} and type = 'imports.job.discarded'`,
     ]);
     expect(rows).toHaveLength(1);
-    expect(rows?.[0]).toMatchObject({
+    expect(rows[0]).toMatchObject({
       actor: gm.id,
       before: { state: 'previewed' },
       after: { state: 'discarded', clearedRows: 3 },
     });
-    expect(rows?.[0]?.text).not.toMatch(/Ram Lal|Sita Devi|Sikar/);
+    expect(rows[0]?.text).not.toMatch(/Ram Lal|Sita Devi|Sikar/);
     expect(events).toHaveLength(1);
-    expect(events?.[0]?.payload).toMatchObject({ kind: 'leads', clearedRows: 3 });
+    expect(events[0]?.payload).toMatchObject({ kind: 'leads', clearedRows: 3 });
   });
 
   it('answers a repeated key as the first time, and refuses a second throw', async () => {
