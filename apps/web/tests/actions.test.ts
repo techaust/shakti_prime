@@ -936,7 +936,8 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
+      // All twelve letters: six resemble some other suite's customer about once in ten runs.
+      const found = ok(await searchPalette({ q: tag.slice(-12) })).found;
       expect(found.serials.map((s) => s.id)).toEqual([serial]);
       expect(found.customers).toEqual([]);
       expect(found.quotes).toEqual([]);
