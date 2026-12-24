@@ -68,7 +68,7 @@ const work = (over: Partial<ReturnWorkRowDto> = {}) =>
     createdAt: '2030-03-05T05:00:00.000Z',
     stateChangedAt: '2030-03-05T05:00:00.000Z',
     ...over,
-  }) as ReturnWorkRowDto;
+  });
 
 const BOTH: ReturnRights = { customer: true, supplier: true };
 const NONE: ReturnRights = { customer: false, supplier: false };

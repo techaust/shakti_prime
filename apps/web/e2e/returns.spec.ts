@@ -23,7 +23,10 @@ import { RETURNS_IDS, RETURNS_JOURNEY } from './support/users';
 
 test.describe.configure({ mode: 'serial' });
 
-const DIALOG_ONLY = { include: '[role="dialog"]' };
+const DIALOG_ONLY = { include: '[role="dialog"], [role="alertdialog"]' };
+
+/** What the page asks: a form, or a question that has to be answered. */
+const asked = (page: Page) => page.getByRole('dialog').or(page.getByRole('alertdialog'));
 
 const id = (n: number) => RETURNS_IDS.project(projectName(), n);
 
@@ -32,7 +35,7 @@ let supplierReturn = '';
 
 async function dialogDo(page: Page, opener: string, confirm: string): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: opener }).first())).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = asked(page);
   await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.getByRole('button', { name: confirm }).click();
@@ -70,7 +73,7 @@ test.describe('returns and leftover stock', () => {
       await snap(page, 'return-form');
       // What is filled in is not lost without a question.
       await page.getByRole('link', { name: 'Another delivery' }).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
+      await asked(page).getByRole('button', { name: 'Keep editing' }).click();
       await expect(page.getByLabel(kept)).toBeChecked();
       await record.click();
       await expect(page).toHaveURL(/\/inventory\/returns\/[0-9a-f-]+$/);
@@ -91,7 +94,7 @@ test.describe('returns and leftover stock', () => {
       await item.getByLabel('Which bin?').selectOption({ index: 0 });
       // A decision nobody saved is not lost without a question.
       await page.getByRole('link', { name: 'Returns and leftovers' }).first().click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
+      await asked(page).getByRole('button', { name: 'Keep editing' }).click();
       const bin = item.getByLabel('Which bin?');
       if ((await bin.inputValue()) === '') await bin.selectOption({ index: 1 });
       await item.getByRole('button', { name: 'Save this part' }).click();
@@ -157,7 +160,7 @@ test.describe('returns and leftover stock', () => {
         await hydrated(leftovers.getByRole('button', { name: `Use leftover stock for ${panel}` }))
       ).click();
       // The dialog loads on first use, so it is checked once it shows.
-      const dialog = page.getByRole('dialog');
+      const dialog = asked(page);
       await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await dialog.getByLabel('Lot of 1').fill('1');
@@ -192,7 +195,7 @@ test.describe('returns and leftover stock', () => {
       supplierReturn = new URL(page.url()).pathname;
       await expect(page.getByText('They leave with the vehicle’s number.')).toBeVisible();
       await (await hydrated(page.getByRole('button', { name: 'Send it' }))).click();
-      const dialog = page.getByRole('dialog');
+      const dialog = asked(page);
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await snap(page, 'return-send-dialog', { element: dialog });
       await dialog.getByRole('button', { name: 'Send it' }).click();
@@ -213,7 +216,7 @@ test.describe('returns and leftover stock', () => {
       };
       await start();
       await chooseMore(page, /^More actions for return /, 'Cancel this return');
-      const dialog = page.getByRole('dialog');
+      const dialog = asked(page);
       await dialog.getByLabel('Why it is cancelled').fill('Recorded by mistake');
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await dialog.getByRole('button', { name: 'Cancel the return' }).click();
@@ -224,7 +227,7 @@ test.describe('returns and leftover stock', () => {
       const mine = new URL(page.url()).pathname;
       await page.goto('/inventory/returns?company=1');
       await page.locator(`a[href="${mine}?act=receive"]`).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Take them in' }).click();
+      await asked(page).getByRole('button', { name: 'Take them in' }).click();
       await expect(page.getByText('1 item to decide', { exact: true })).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`${mine}$`));
     });
@@ -236,7 +239,7 @@ test.describe('returns and leftover stock', () => {
     test('cancels the order wholly returned', async ({ page }) => {
       await page.goto(`/orders/1/${id(13)}`);
       await (await hydrated(page.getByRole('button', { name: 'Cancel the order' }))).click();
-      const dialog = page.getByRole('dialog');
+      const dialog = asked(page);
       await dialog.getByLabel('Why it is cancelled').fill('The customer returned every item');
       await dialog.getByRole('button', { name: 'Cancel the order' }).click();
       await expect(page.getByText('Order cancelled.')).toBeVisible();

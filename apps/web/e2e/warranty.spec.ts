@@ -87,6 +87,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
       .selectOption({ label: `${storageBin} (Storage)` });
     await adjust.getByLabel('Change').selectOption({ label: 'Found (add stock)' });
     await adjust.getByLabel('Serial numbers').fill(replacementNo);
+    await adjust.getByLabel('Serial numbers').press('Enter');
     await adjust.getByLabel('Reason').fill(`Replacement stock, walk ${run}`);
     await adjust.getByRole('button', { name: 'Save adjustment' }).click();
     await expect(page.getByText('Stock adjusted.')).toBeVisible();
@@ -112,7 +113,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await snap(page, 'warranty-start', { mask: [page.getByRole('radiogroup')] });
     // What is filled in is not lost without a question.
     await page.getByRole('link', { name: 'Warranty claims' }).first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Keep editing' }).click();
+    await page.getByRole('button', { name: 'Keep editing' }).click();
     await start.click();
     await expect(page.getByRole('heading', { name: j.farm, level: 1 })).toBeVisible();
     await expect(page.getByText(`No water since Monday, walk ${run}`).first()).toBeVisible();
@@ -193,7 +194,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expectNoAxeViolations(page);
     await find.getByRole('button', { name: 'Not now' }).click();
     await chooseMore(page, /^More actions for claim /, 'Turn down this claim');
-    const reject = page.getByRole('dialog', { name: 'Turn down this claim?' });
+    const reject = page.getByRole('alertdialog', { name: 'Turn down this claim?' });
     await reject.getByLabel('Why').fill(`Damage, not a fault, walk ${run}`);
     await expectNoAxeViolations(page);
     await reject.getByRole('button', { name: 'Turn it down' }).click();
