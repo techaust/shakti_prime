@@ -2,7 +2,7 @@
 // (docs/03-roadmap-appendix/phase3.md §7.2): line by line, by whom and when.
 
 import type { ReceiveGoodsDto } from '@shakti/contracts';
-import { plainQty } from './purchase-orders';
+import { plainQty } from './order-quantities';
 
 /** A line of which more, or less, is in than when the person began to count. */
 export interface MovedLine {

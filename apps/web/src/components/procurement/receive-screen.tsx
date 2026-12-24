@@ -12,7 +12,7 @@ import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { getReceiveGoods, postGoodsReceipt } from '../../actions/purchase-orders';
 import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { purchaseHref } from '../../screens/buying-links';
-import { outstanding, plainQty } from '../../screens/purchase-orders';
+import { outstanding, plainQty } from '../../screens/order-quantities';
 import { quantityWords } from '../../screens/quantity-words';
 import {
   readReceipt,

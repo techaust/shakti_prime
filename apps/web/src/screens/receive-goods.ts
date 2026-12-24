@@ -3,7 +3,7 @@
 // order, and the first thing to put right. The command checks all of it again.
 
 import type { PurchaseOrderLineDto } from '@shakti/contracts';
-import { compareQty, outstanding, plainQty, unitsToScan } from './purchase-orders';
+import { compareQty, outstanding, plainQty, unitsToScan } from './order-quantities';
 
 /** One line as the person fills it; the count starts empty, so only what was counted is saved. */
 export interface LineEntry {
