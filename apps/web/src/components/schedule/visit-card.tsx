@@ -49,7 +49,7 @@ function CardWords({ visit, member = false, on, short = false }: Omit<VisitCardP
       ? [
           place === null ? words.work : t('board.workPlace', { work: words.work, place }),
           words.times,
-          clash ? clashWords : visit.state === 'proposed' ? words.state : undefined,
+          clash ? clashWords : visit.state === 'confirmed' ? undefined : words.state,
         ]
       : [
           place === null ? from : t('board.timePlace', { time: from, place }),

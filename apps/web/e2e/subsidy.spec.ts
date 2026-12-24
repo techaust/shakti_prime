@@ -98,17 +98,16 @@ test.describe('as the General Manager, the approvals waiting', () => {
 
   test('list the feasibility approval, which is returned with a reason', async ({ page }) => {
     const projectNo = SUBSIDY_JOURNEY.projectNo[projectName()];
-    await page.goto('/projects/subsidy');
-    await expect(page.getByRole('heading', { name: 'Subsidy approvals', level: 1 })).toBeVisible();
-    const waiting = page.getByRole('table', {
-      name: 'Approvals waiting, the longest waiting first',
-    });
+    await page.goto(`/projects/approvals?kind=approval&q=${encodeURIComponent(projectNo)}`);
+    await expect(
+      page.getByRole('heading', { name: 'Papers and approvals', level: 1 }),
+    ).toBeVisible();
+    const waiting = page.getByRole('table', { name: 'For you to do, the longest waiting first' });
     const row = waiting.getByRole('row').filter({ hasText: projectNo });
     await expect(row).toContainText('Feasibility');
-    await expect(row).toContainText('Waiting for approval');
     await expectNoAxeViolations(page);
 
-    await row.getByRole('link', { name: projectNo }).click();
+    await row.getByRole('link', { name: SUBSIDY_JOURNEY.customer }).first().click();
     await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
     const gate = feasibility(page);
     await (await hydrated(gate.getByRole('button', { name: 'Record return' }))).click();

@@ -487,7 +487,7 @@ export async function measureBoard(options: {
       const context = await newContext(browser, options.baseUrl);
       const page = await context.newPage();
       await signIn(page, person);
-      const url = `/projects/schedule?company=${String(E)}&tab=board&day=${BOARD_WEEK}&range=week&view=engineer`;
+      const url = `/projects/schedule?company=${String(E)}&tab=week&day=${BOARD_WEEK}`;
       const last = local ? `G4 board engineer ${String(ENGINEERS)}` : undefined;
       for (let round = 0; round < options.rounds; round += 1) {
         const scripts: Promise<void>[] = [];
