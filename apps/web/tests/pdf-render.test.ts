@@ -444,17 +444,23 @@ describe('POST /api/v1/workers/pdf/render (ADR 0009)', () => {
   const recordGuide = async (fileId: string, guide: Guide) => {
     const key = uploadKey(ENTITY, 'role_guide', fileId, 'application/pdf');
     await state.store?.put(key, PDF, 'application/pdf');
-    await executeCommand(worker, { entityIds: [ENTITY], requestId: newId() }, recordRenderedFile, {
-      entityId: ENTITY,
-      fileId,
-      purpose: 'role_guide',
-      bucket: 'local',
-      key,
-      name: 'Guide.pdf',
-      size: PDF.length,
-      sha256: sha256Hex(PDF),
-      documentVersion: guideVersion(guide),
-    });
+    await executeCommand(
+      worker,
+      { entityIds: [ENTITY], requestId: newId() },
+      recordRenderedFile,
+      {
+        entityId: ENTITY,
+        fileId,
+        purpose: 'role_guide',
+        bucket: 'local',
+        key,
+        name: 'Guide.pdf',
+        size: PDF.length,
+        sha256: sha256Hex(PDF),
+        documentVersion: guideVersion(guide),
+      },
+      state.store === undefined ? {} : { fileStore: state.store },
+    );
   };
 
   it('prints nothing for a job of another edition, before or after the current one is printed', async () => {

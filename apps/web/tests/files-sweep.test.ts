@@ -191,6 +191,7 @@ async function replacedProofIn(store: FileStore, entityId = 1) {
         size: PAGE.length,
         sha256: sha256Hex(PAGE),
       },
+      { fileStore: store },
     );
     return { id, key };
   };
@@ -214,16 +215,22 @@ async function packageLabelsIn(store: FileStore, entityId = 1, age = '31 days') 
   const id = newId();
   const key = uploadKey(entityId, 'package_label_sheet', id, 'application/pdf');
   await store.put(key, PAGE, 'application/pdf');
-  await executeCommand(workers, { entityIds: [entityId], requestId: newId() }, recordRenderedFile, {
-    entityId,
-    fileId: id,
-    purpose: 'package_label_sheet',
-    bucket: store.bucket,
-    key,
-    name: '3 labels.pdf',
-    size: PAGE.length,
-    sha256: sha256Hex(PAGE),
-  });
+  await executeCommand(
+    workers,
+    { entityIds: [entityId], requestId: newId() },
+    recordRenderedFile,
+    {
+      entityId,
+      fileId: id,
+      purpose: 'package_label_sheet',
+      bucket: store.bucket,
+      key,
+      name: '3 labels.pdf',
+      size: PAGE.length,
+      sha256: sha256Hex(PAGE),
+    },
+    { fileStore: store },
+  );
   // The days run by the database's clock, so a test ages the file, never the sweep's clock.
   await asMigrator(
     (m) => m`update files set created_at = now() - ${age}::interval where id = ${id}`,

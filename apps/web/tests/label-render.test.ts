@@ -580,6 +580,7 @@ describe('a sheet of package labels whose bytes and record part', () => {
     const dying: FileStore = {
       ...store(),
       // The process is gone: nothing after the bytes happens, the clean-up included.
+      head: () => Promise.reject(new Error('the process died')),
       get: () => Promise.reject(new Error('the process died')),
       delete: () => Promise.reject(new Error('the process died')),
     };
