@@ -17,7 +17,9 @@ interface LeftRow {
   user_id: string;
   name: string;
   on_staff_elsewhere: boolean;
+  last_executive: boolean;
   can_change_access: boolean;
+  roles: { entityId: number; roleKey: string }[];
   companies: { entityId: number; employeeId: string; leftOn: string }[];
 }
 
@@ -25,9 +27,15 @@ interface LeftRow {
 export function leftSignInsSql(day: string, limit: number): SQL {
   const u = schema.users;
   return sql`
-    select ${u.id} as user_id, ${u.name} as name, l.on_staff_elsewhere, l.companies,
-           ${canChangeAccess} as can_change_access
+    select ${u.id} as user_id, ${u.name} as name, l.on_staff_elsewhere, l.last_executive, l.companies,
+           ${canChangeAccess} as can_change_access,
+           (select coalesce(jsonb_agg(jsonb_build_object('entityId', r.entity_id, 'roleKey', ro.key)
+                                      order by r.entity_id), '[]'::jsonb)
+              from user_entity_roles r
+              join roles ro on ro.id = r.role_id
+             where r.user_id = ${u.id}) as roles
       from (select user_id, bool_or(on_staff_elsewhere) as on_staff_elsewhere,
+                   bool_or(last_executive) as last_executive,
                    min(left_on) as first_day,
                    jsonb_agg(jsonb_build_object('entityId', entity_id, 'employeeId', employee_id,
                                                 'leftOn', left_on)
@@ -40,12 +48,13 @@ export function leftSignInsSql(day: string, limit: number): SQL {
 }
 
 /**
- * The people who left a company of the request and can still sign in and open its records
- * (`admin.users.write` at group scope, as whoever may close a sign-in): what waits for the
- * Executives on Home and Team members, the longest gone first. Read from the staff lists and the
- * sign-ins as they stand, so a person goes from it whatever closed their sign-in or took their role
- * in that company away, or when they are back on the staff list, and comes back to it if their
- * sign-in is opened again.
+ * The people who left a company of the request and can still sign in (`admin.users.write` at group
+ * scope, as whoever may close a sign-in): what waits for the Executives on Home and Team members,
+ * the longest gone first. Whoever is on no staff list any more has left, whatever roles they still
+ * hold, and stays here until the sign-in is closed; whoever another company still has on its staff
+ * list stays until their role in the company they left is taken away. Read from the staff lists and
+ * the sign-ins as they stand, so a person goes from it whatever closed it, or when they are back on
+ * the staff list, and comes back to it if their sign-in is opened again.
  */
 export async function listLeftSignIns(
   ctx: QueryContext,
@@ -61,6 +70,8 @@ export async function listLeftSignIns(
       name: r.name,
       companies: r.companies,
       onStaffElsewhere: r.on_staff_elsewhere,
+      roles: r.roles,
+      lastExecutive: r.last_executive,
       canChangeAccess: r.can_change_access,
     })),
     more: rows.length > LEFT_SIGN_INS_LIMIT,
@@ -68,9 +79,9 @@ export async function listLeftSignIns(
 }
 
 /**
- * Whether a person on the staff list can sign in and open the company's records, which HR's
+ * Whether a person on the staff list can still sign in once they are marked as left, which HR's
  * question before *Mark as left* says (`hr.employee.write`, as the command). A person HR may not
- * read, or with no sign-in, answers no.
+ * read, or with no open sign-in, answers no.
  */
 export async function readEmployeeSignIn(
   ctx: QueryContext,

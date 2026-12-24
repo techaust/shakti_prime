@@ -20,10 +20,10 @@ interface LeftRow {
  * after their last day, as the platform (`system:workers`, the platform-only `hr.signins.close`).
  * It does nothing while `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `tell`. The definer finds the
  * people itself, so no caller names one, and closes a sign-in as *Suspend* does: the sign-ins and
- * the phones end with it. It leaves whoever another company still has on its staff list, whoever
- * holds a role in a company whose staff list does not say they left, and the last Executive of as
- * many companies; they stay among what waits for the Executives. One audit row a person says what
- * closed it and the last day it was closed for.
+ * the phones end with it. Whoever is on no staff list any more has left, whatever roles they hold
+ * elsewhere. It leaves whoever another company still has on its staff list, and the last Executive
+ * of as many companies; they stay among what waits for the Executives. One audit row a person says
+ * what closed it and the last day it was closed for.
  */
 export const closeLeftSignIns = defineCommand({
   name: 'hr.sign_in.close_left',

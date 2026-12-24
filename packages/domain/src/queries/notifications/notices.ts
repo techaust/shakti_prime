@@ -98,12 +98,10 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
       -- A person who left, read as whoever manages people reads them (users_read) and only while
-      -- their staff record is ended, with whether they can still sign in and open the company.
+      -- their staff record is ended, with whether they can still sign in.
       left join lateral (
         select u.id as user_id, u.name, e.left_on::text as left_on,
-               u.status in ('active', 'invited')
-                 and exists (select 1 from user_entity_roles r
-                              where r.user_id = u.id and r.entity_id = e.entity_id) as can_sign_in
+               app.left_person_open(e.id) as can_sign_in
           from employees e
           join users u on u.id = e.user_id
          where p.subject_type = 'employee' and e.id = p.subject_id and e.entity_id = p.entity_id

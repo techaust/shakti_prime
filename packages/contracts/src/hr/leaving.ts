@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { StaffRoleKeySchema } from '../roles';
 import { CalendarDateSchema } from '../tax/engine';
 
 /*
@@ -7,21 +8,24 @@ import { CalendarDateSchema } from '../tax/engine';
  * company, and their sign-in, which is one for the group, stays open until somebody closes it.
  */
 
-/** Whether a person on the staff can sign in and open the records of this company, for HR. */
+/** Whether a person on the staff can still sign in once they are marked as left, for HR. */
 export const EmployeeSignInInput = z.object({ id: IdSchema }).strict();
 export type EmployeeSignInInput = z.input<typeof EmployeeSignInInput>;
 export const EmployeeSignInDto = z.object({ canSignIn: z.boolean() }).strict();
 export type EmployeeSignInDto = z.infer<typeof EmployeeSignInDto>;
 
-/** A company of the request the person left, and their last day there. */
+/**
+ * A company the person left, and their last day there: one of the request, or one in the archive
+ * where that was the only staff list they were ever on.
+ */
 export const LeftCompanyDto = z
   .object({ entityId: EntityIdSchema, employeeId: IdSchema, leftOn: CalendarDateSchema })
   .strict();
 export type LeftCompanyDto = z.infer<typeof LeftCompanyDto>;
 
 /**
- * A person who left a company of the request, their last day reached, and can still sign in and
- * open its records.
+ * A person who left, their last day reached, and can still sign in and open the records of the
+ * company they left, or of any other they hold a role in once no staff list has them any more.
  */
 export const LeftSignInDto = z
   .object({
@@ -34,6 +38,13 @@ export const LeftSignInDto = z
      * is what goes then, not their sign-in.
      */
     onStaffElsewhere: z.boolean(),
+    /** The roles they still hold in the request's companies, by company. */
+    roles: z.array(z.object({ entityId: EntityIdSchema, roleKey: StaffRoleKeySchema }).strict()),
+    /**
+     * Whether no other active Executive holds as many companies: their sign-in is not closed until
+     * somebody else is given the role in every company.
+     */
+    lastExecutive: z.boolean(),
     /** As `UserDto.canChangeAccess`: whether every company they work in is in the request. */
     canChangeAccess: z.boolean(),
   })
