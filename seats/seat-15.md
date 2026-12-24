@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 20:53 UTC
+updated: 24-12-2026 21:43 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 974
-role: review
-branch: feat/vs-buying
-run_file: docs/runs/phase7/vs-buying.md
-wait_for: report: vs-buying fixes
-done_when: review: vs-buying data check
-note: D1 to D9 by the ways you found them, the receipts taken back by your own sums, the seven planted faults again; then what the fixes brought with them.
 
 lane: 1007
 role: build

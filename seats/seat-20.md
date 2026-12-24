@@ -1,15 +1,15 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 21:29 UTC
+updated: 24-12-2026 21:43 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1057
+lane: 1066
 role: review
-branch: feat/vs-home
-run_file: docs/runs/phase7/vs-home.md
+branch: feat/vs-buying
+run_file: docs/runs/phase7/vs-buying.md
 wait_for: none
-done_when: review: vs-home check
-note: Start now; the review you follow stands in the run file with its scenarios, take each one again as it was found. Your nineteen findings by the ways you found them, your script of figures against lists run again, a person with two roles in two companies, the team lead's first screen on a phone at the brief's volume. Then what the fixes brought with them, and your scores. A very fine review.
+done_when: review: vs-buying check
+note: Start now, both checks in one: the data (D1 to D9 by the ways you found them, the receipts taken back by your own sums, the seven planted faults again; then what the fixes brought with them.) and the screens (Your findings by the ways you found them, then what the fixes brought with them, and your scores.). The two reviews you follow stand in the run file with their scenarios.
 
 lane: 1009
 role: review
@@ -50,11 +50,3 @@ run_file: docs/runs/phase7/fu-erase-own.md
 wait_for: report: fu-erase-own ready
 done_when: review: fu-erase-own last look
 note: N1 on two connections, N2 and N4 by the ways you found them, and nothing else.
-
-lane: 1064
-role: review
-branch: feat/vs-home
-run_file: docs/runs/phase7/vs-home.md
-wait_for: report: vs-home ready
-done_when: review: vs-home last look
-note: N1 to N4 and H1 by the ways you found them, the 20 pairs first, and nothing else; then it merges.
