@@ -708,3 +708,9 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - Two people were tried in two windows of one computer. *Move between bins*, *Make a dispatch* and a panel's certificate were read, not run, with a lost answer.
 - Six journeys behind the one that failed on the broken build did not run there, so the key's break was met by the rest only.
 - Pictures against the baselines prove nothing here: the fonts differ, and the baselines are the old screens'.
+
+### 24-12-2026, seat 9 (lane 894), in the cloud: the check of the fixes (wip)
+
+**0479, the blind count by company** (on Postgres, in copies of the seeded database).
+- **Who reads what:** every pair of the seven staff roles that read stock, one in each of two companies, with a live count of a whole hub in both; under either company alone and under *All companies*; the rows of balances, movements, serial numbers and holds; both pools; then the same with the policies of `main` put back. Of 147 readers none is told what a live count hides where their role counts blind; with `main`'s policies 18 answers told it. Nobody reads fewer rows than before who should not. The two pools never differ.
+- **On a million balances with counts live in four companies:** a reader who counts nowhere pays about 1 ms a statement and nothing by the row; a Store Manager waits as long as with `main`'s policies (6.1 and 6.0 s for a company's sum); a person of two roles pays only in the company where they count (9.3 s there, 0.2 s in the next).
