@@ -1,4 +1,4 @@
-import type { PermissionKey, Scope } from '@shakti/contracts';
+import { hasGrant, type PermissionKey, type Scope } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { projectMove, projectRights, stageDay, stageState } from './project-page';
 
@@ -8,13 +8,13 @@ const nobody = { ownerId: OTHER, assigneeIds: [] };
 
 function rights(
   grants: Partial<Record<PermissionKey, Scope>>,
-  project: Parameters<typeof projectRights>[1] = nobody,
+  project: Parameters<typeof projectRights>[2] = nobody,
 ) {
   const permissions = Object.entries(grants).map(([key, scope]) => ({
     key: key as PermissionKey,
     scope,
   }));
-  return projectRights({ id: ME, permissions }, project);
+  return projectRights(ME, (key, scope) => hasGrant(permissions, key, scope), project);
 }
 
 describe('what a person may do on a project', () => {

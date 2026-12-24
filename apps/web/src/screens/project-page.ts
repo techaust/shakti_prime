@@ -2,14 +2,12 @@
 // and the one move that closes where the project stands. Pure functions, so the page, its own
 // pages and their tests share them. The commands decide again on every press.
 
-import {
-  hasGrant,
-  type PermissionKey,
-  type Principal,
-  type ProjectDto,
-  type ProjectMilestoneDto,
-  type Scope,
-  type SubsidyFlowDto,
+import type {
+  PermissionKey,
+  ProjectDto,
+  ProjectMilestoneDto,
+  Scope,
+  SubsidyFlowDto,
 } from '@shakti/contracts';
 import { ROOFTOP_STAGES } from './rooftop-stages';
 import { mayMove, stageMove, type StageMove } from './subsidy';
@@ -42,14 +40,15 @@ export interface ProjectRights {
   readsCompany: boolean;
 }
 
+/** `holds` asks the person's grants (`screenAccess()`). */
 export function projectRights(
-  principal: Pick<Principal, 'id' | 'permissions'>,
+  me: string,
+  holds: (key: PermissionKey, scope: Scope) => boolean,
   project: Pick<ProjectDto, 'ownerId' | 'assigneeIds'>,
 ): ProjectRights {
-  const can = (key: PermissionKey, scope: Scope = 'entity') =>
-    hasGrant(principal.permissions, key, scope);
+  const can = (key: PermissionKey, scope: Scope = 'entity') => holds(key, scope);
   const manages = can('projects.write');
-  const onIt = project.ownerId === principal.id || project.assigneeIds.includes(principal.id);
+  const onIt = project.ownerId === me || project.assigneeIds.includes(me);
   return {
     manages,
     writes: manages || (can('projects.write', 'own') && onIt),

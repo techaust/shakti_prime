@@ -37,11 +37,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SendPage({ params, searchParams }: Props) {
   const opened = await openProject(params, searchParams);
   const t = await getTranslations('projects.send');
-  const { ref, from } = opened;
+  const { ids, from } = opened;
   if (!opened.project.ok) return <FormUnavailable title={t('packs')} failed={opened.project} />;
   const { view, name, rights } = opened.project.data;
   const back = projectBack(opened, name);
-  const subsidy = view.project.flow === 'surya_ghar' ? await getSubsidyFlow(ref) : undefined;
+  const subsidy = view.project.flow === 'surya_ghar' ? await getSubsidyFlow(ids) : undefined;
   if (subsidy?.ok === false) {
     return <FormUnavailable title={t('packs')} back={back} failed={subsidy} />;
   }
@@ -49,7 +49,7 @@ export default async function SendPage({ params, searchParams }: Props) {
   if (subsidy === undefined || flow === null) {
     return <FormUnavailable title={t('packs')} back={back} why="noApprovals" />;
   }
-  const project = { entityId: ref.entityId, id: ref.projectId };
+  const project = { entityId: ids.entityId, id: ids.projectId };
   const connection = [
     flow.discom,
     flow.consumerNo,
@@ -78,7 +78,7 @@ export default async function SendPage({ params, searchParams }: Props) {
               name: docs(key),
               filed: !missing.has(key),
             })),
-          href: projectHref(ref.entityId, ref.projectId, { tab: 'papers', from }),
+          href: projectHref(ids.entityId, ids.projectId, { tab: 'papers', from }),
         }}
         connection={connection}
         subtitle={t('subtitle', { gate: gates(gate.gate), name })}

@@ -90,7 +90,7 @@ export default async function ProjectPage({
   searchParams: Promise<Query>;
 }) {
   const opened = await openProject(params, searchParams);
-  const { ref, from, query, principal } = opened;
+  const { ids, from, query, principal } = opened;
   const t = await getTranslations('projects');
   const back = { href: projectsHref(from ?? 'going'), label: t('title') };
   if (from === undefined) back.href = '/projects';
@@ -111,12 +111,12 @@ export default async function ProjectPage({
   const tab: ProjectTab = asked !== undefined && tabs.includes(asked) ? asked : 'steps';
 
   const [wait, visits, papers, subsidy, survey, contact] = await Promise.all([
-    loadProjectWait(ref),
-    projectVisits(ref),
-    loadProjectPapers(ref),
-    rooftop ? getSubsidyFlow(ref) : undefined,
-    rooftop ? getProjectSurvey(ref) : undefined,
-    rights.schedules ? visitContact(ref) : undefined,
+    loadProjectWait(ids),
+    projectVisits(ids),
+    loadProjectPapers(ids),
+    rooftop ? getSubsidyFlow(ids) : undefined,
+    rooftop ? getProjectSurvey(ids) : undefined,
+    rights.schedules ? visitContact(ids) : undefined,
   ]);
   const row = valueOf(wait);
   const subsidyView = valueOf(subsidy);
@@ -124,7 +124,7 @@ export default async function ProjectPage({
   const inBand = bandHoldsMove(row);
   const open = project.state === 'active' || project.state === 'on_hold';
   const shown: Shown = {
-    ref,
+    ids,
     from,
     view,
     name,
@@ -137,10 +137,10 @@ export default async function ProjectPage({
     subsidy: subsidyView,
     move: inBand ? undefined : move,
   };
-  const order = view.soNo === null ? undefined : orderHref(ref.entityId, project.salesOrderId);
+  const order = view.soNo === null ? undefined : orderHref(ids.entityId, project.salesOrderId);
   const people =
-    rights.manages && open ? projectFormHref(ref.entityId, project.id, 'people', from) : undefined;
-  const company = companyNames(opened.access)[ref.entityId] ?? '';
+    rights.manages && open ? projectFormHref(ids.entityId, project.id, 'people', from) : undefined;
+  const company = companyNames(opened.access)[ids.entityId] ?? '';
   const flow = subsidyView?.flow;
 
   return (
@@ -170,7 +170,7 @@ export default async function ProjectPage({
       more={
         rights.manages && (open || order !== undefined) ? (
           <ProjectMore
-            project={{ entityId: ref.entityId, id: project.id, name }}
+            project={{ entityId: ids.entityId, id: project.id, name }}
             offers={{
               people,
               order,
@@ -211,7 +211,7 @@ export default async function ProjectPage({
             visits={shown.visits}
             contact={valueOf(contact) ?? null}
             customer={
-              rights.readsCustomers ? customerHref(project.accountId, ref.entityId) : undefined
+              rights.readsCustomers ? customerHref(project.accountId, ids.entityId) : undefined
             }
             people={people}
             schedules={rights.schedules}
@@ -232,7 +232,7 @@ export default async function ProjectPage({
 
 /** What every part of the page is drawn from. */
 interface Shown {
-  ref: { entityId: number; projectId: string };
+  ids: { entityId: number; projectId: string };
   from: ProjectView | undefined;
   view: Parameters<typeof ProjectBeside>[0]['view'];
   name: string;
@@ -319,7 +319,7 @@ async function EndedBand({ view: { project } }: Shown) {
 async function ProjectTabs({
   tabs,
   tab,
-  ref,
+  ids,
   from,
   papers,
   row,
@@ -345,7 +345,7 @@ async function ProjectTabs({
                 })}
             asChild
           >
-            <Link href={projectHref(ref.entityId, ref.projectId, { tab: key, from })}>
+            <Link href={projectHref(ids.entityId, ids.projectId, { tab: key, from })}>
               {t(key)}
             </Link>
           </PageTab>
@@ -363,7 +363,7 @@ type BodyProps = Shown & {
 
 /** The open tab's content, read as the tab opens. */
 async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
-  const { ref, view, rights, name } = shown;
+  const { ids, view, rights, name } = shown;
   const { project } = view;
   switch (tab) {
     case 'steps': {
@@ -371,7 +371,7 @@ async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
       const key = project.milestones.find((m) => m.state === 'open')?.key;
       const qc =
         project.flow === 'standard' && project.state === 'active' && key !== undefined
-          ? await getProjectQc(ref)
+          ? await getProjectQc(ids)
           : undefined;
       return (
         <StepsTab
@@ -382,7 +382,7 @@ async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
       );
     }
     case 'survey': {
-      const read = survey ?? (await getProjectSurvey(ref));
+      const read = survey ?? (await getProjectSurvey(ids));
       return read.ok ? <SurveyTab view={read.data} /> : <ReadFailed failure={firstFailure(read)} />;
     }
     case 'papers':
@@ -393,8 +393,8 @@ async function TabBody({ tab, survey, subsidyFailed, ...shown }: BodyProps) {
       return <Costs {...shown} />;
     case 'handover': {
       const [handover, signature] = await Promise.all([
-        getProjectHandover(ref),
-        getHandoverSignature(ref),
+        getProjectHandover(ids),
+        getHandoverSignature(ids),
       ]);
       return handover.ok ? (
         <HandoverTab
@@ -419,7 +419,7 @@ function limitOf(purpose: 'customer_document' | 'qc_photo') {
   return { contentTypes: [...found.contentTypes], maxBytes: found.maxBytes };
 }
 
-async function Papers({ view, rights, papersRead }: Shown) {
+function Papers({ view, rights, papersRead }: Shown) {
   if (!papersRead.ok) return <ReadFailed failure={firstFailure(papersRead)} />;
   const { project } = view;
   return (
@@ -435,8 +435,8 @@ async function Papers({ view, rights, papersRead }: Shown) {
   );
 }
 
-async function Checks({ ref, view, rights, me, papers }: Shown) {
-  const qc = await getProjectQc(ref);
+async function Checks({ ids, view, rights, me, papers }: Shown) {
+  const qc = await getProjectQc(ids);
   if (!qc.ok) return <ReadFailed failure={firstFailure(qc)} />;
   const photoIds = qc.data.steps.flatMap((step) =>
     step.inspections.flatMap((inspection) =>
@@ -447,15 +447,15 @@ async function Checks({ ref, view, rights, me, papers }: Shown) {
     photoIds.length === 0
       ? undefined
       : valueOf(
-          await getPhotoCaptures({ entityId: ref.entityId, fileIds: photoIds.slice(0, 200) }),
+          await getPhotoCaptures({ entityId: ids.entityId, fileIds: photoIds.slice(0, 200) }),
         );
   const { project } = view;
   const going = project.state === 'active';
   const open = going ? project.milestones.find((m) => m.state === 'open') : undefined;
   return (
     <ChecksTab
-      entityId={ref.entityId}
-      projectId={ref.projectId}
+      entityId={ids.entityId}
+      projectId={ids.projectId}
       qc={qc.data}
       rights={{
         me,
@@ -478,20 +478,20 @@ async function Checks({ ref, view, rights, me, papers }: Shown) {
   );
 }
 
-async function Costs({ ref, view, rights }: Shown) {
+async function Costs({ ids, view, rights }: Shown) {
   const [costs, contractors] = await Promise.all([
-    getProjectCosts(ref),
-    rights.writesCosts ? listContractors({ entityId: ref.entityId }) : undefined,
+    getProjectCosts(ids),
+    rights.writesCosts ? listContractors({ entityId: ids.entityId }) : undefined,
   ]);
   if (!costs.ok) return <ReadFailed failure={firstFailure(costs)} />;
   return (
     <div className="flex min-w-0 flex-col gap-8">
       {rights.readsMoney ? (
-        <JobCostsTabSummary entityId={ref.entityId} orderId={view.project.salesOrderId} />
+        <JobCostsTabSummary entityId={ids.entityId} orderId={view.project.salesOrderId} />
       ) : null}
       <CostsTab
-        entityId={ref.entityId}
-        projectId={ref.projectId}
+        entityId={ids.entityId}
+        projectId={ids.projectId}
         costs={costs.data}
         contractors={valueOf(contractors)?.contractors ?? []}
         canWrite={rights.writesCosts}

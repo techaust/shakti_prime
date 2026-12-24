@@ -177,7 +177,7 @@ async function Filters({
   );
 }
 
-async function View(props: Shown & { canRenew: boolean }) {
+function View(props: Shown & { canRenew: boolean }) {
   switch (props.view) {
     case 'steps':
       return <StepsView {...props} />;

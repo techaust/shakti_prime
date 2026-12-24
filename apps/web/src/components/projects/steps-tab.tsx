@@ -163,9 +163,7 @@ function StepNeeds({
 
   const flow = subsidy?.flow;
   const gate = flow?.gates.find((g) => g.gate === flow.stage);
-  if (gate !== undefined) {
-    ticks.push(...useGateTicks(view, gate, { rights, me, from }));
-  }
+  ticks.push(...useGateTicks(view, gate, { rights, me, from }));
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <Ticks label={t('needs', { step })} ticks={ticks} />
@@ -246,10 +244,11 @@ function useCheckTicks(
 /** An approval in two ticks: our papers sent, and the answer. */
 function useGateTicks(
   { project }: ProjectViewDto,
-  gate: SubsidyGateDto,
+  gate: SubsidyGateDto | undefined,
   { rights, me, from }: Pick<StepsTabProps, 'rights' | 'me' | 'from'>,
 ): Tick[] {
   const t = useTranslations('projects.steps');
+  if (gate === undefined) return [];
   const portal = gate.gate === 'portal_registration';
   const link = (form: 'send' | 'answer', label: string) => (
     <Button asChild variant="secondary" size="sm">
@@ -397,6 +396,14 @@ function LaterNeeds({ view, row, visits, papers }: StepsTabProps) {
   );
 }
 
+/** Each move of an approval, by the key that names it in `projects.happened.events`. */
+const EVENT = {
+  submit: 'sent',
+  resubmit: 'sentAgain',
+  approve: 'approved',
+  reject: 'returned',
+} as const;
+
 function History({ view, visits, subsidy, survey }: StepsTabProps) {
   const t = useTranslations('projects.happened');
   const gates = useTranslations('projects.gateIn');
@@ -429,7 +436,7 @@ function History({ view, visits, subsidy, survey }: StepsTabProps) {
         items.push({
           id: event.id,
           at: event.at,
-          title: t(event.event, { gate: gates(gate.gate) }),
+          title: t(`events.${EVENT[event.event]}`, { gate: gates(gate.gate) }),
           detail: [nameOf(event.actorId), event.reason]
             .filter((words) => words !== null && words !== undefined)
             .join(': '),

@@ -26,12 +26,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function DetailsPage({ params, searchParams }: Props) {
   const opened = await openProject(params, searchParams);
   const t = await getTranslations('projects.details');
-  const { ref } = opened;
+  const { ids } = opened;
   if (!opened.project.ok) return <FormUnavailable title={t('title')} failed={opened.project} />;
   const { view, name, rights } = opened.project.data;
   const back = projectBack(opened, name);
   if (!rights.writes) return <FormUnavailable title={t('title')} back={back} why="notYours" />;
-  const subsidy = view.project.flow === 'surya_ghar' ? await getSubsidyFlow(ref) : undefined;
+  const subsidy = view.project.flow === 'surya_ghar' ? await getSubsidyFlow(ids) : undefined;
   if (subsidy?.ok === false) {
     return <FormUnavailable title={t('title')} back={back} failed={subsidy} />;
   }
@@ -40,6 +40,6 @@ export default async function DetailsPage({ params, searchParams }: Props) {
     return <FormUnavailable title={t('title')} back={back} why={flow ? 'ended' : 'noApprovals'} />;
   }
   return (
-    <DetailsForm project={{ entityId: ref.entityId, id: ref.projectId }} flow={flow} back={back} />
+    <DetailsForm project={{ entityId: ids.entityId, id: ids.projectId }} flow={flow} back={back} />
   );
 }

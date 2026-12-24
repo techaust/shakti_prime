@@ -41,7 +41,7 @@ async function nameOf({ customerName, village }: ProjectViewDto): Promise<string
 }
 
 export interface OpenProject extends ScreenAccess {
-  ref: { entityId: number; projectId: string };
+  ids: { entityId: number; projectId: string };
   /** The view of the list the person came from, which the way back returns to. */
   from: ProjectView | undefined;
   query: Query;
@@ -57,13 +57,13 @@ export async function openProject(
   searchParams: Promise<Query>,
 ): Promise<OpenProject> {
   const access = await screenAccess(navRequires('projects'));
-  const [ref, query] = [refOf(await params), await searchParams];
-  if (ref === undefined || !access.principal.entityIds.includes(ref.entityId)) notFound();
-  const result = await read(ref.entityId, ref.projectId);
+  const [ids, query] = [refOf(await params), await searchParams];
+  if (ids === undefined || !access.principal.entityIds.includes(ids.entityId)) notFound();
+  const result = await read(ids.entityId, ids.projectId);
   if (!result.ok && ['project_missing', 'forbidden'].includes(result.error)) notFound();
   return {
     ...access,
-    ref,
+    ids,
     query,
     from: projectView(query.from),
     project: result.ok
@@ -72,7 +72,7 @@ export async function openProject(
           data: {
             view: result.data,
             name: await nameOf(result.data),
-            rights: projectRights(access.principal, result.data.project),
+            rights: projectRights(access.principal.id, access.can, result.data.project),
           },
         }
       : result,
@@ -85,11 +85,11 @@ export async function projectTitle(
   title?: (name: string) => string,
 ): Promise<Metadata> {
   const t = await getTranslations('projects');
-  const ref = refOf(await params);
+  const ids = refOf(await params);
   const own = await screenTitle(navRequires('projects'), t('title'));
   // Somebody who may not open the screen gets the app's own name, and nothing is read for them.
-  if (ref === undefined || own.title === undefined) return own;
-  const result = await read(ref.entityId, ref.projectId);
+  if (ids === undefined || own.title === undefined) return own;
+  const result = await read(ids.entityId, ids.projectId);
   if (!result.ok) return own;
   const name = await nameOf(result.data);
   return { title: title === undefined ? name : title(name) };
@@ -97,8 +97,8 @@ export async function projectTitle(
 
 /** The way back from one of a project's own pages: to the project, by its name. */
 export function projectBack(
-  { ref, from }: Pick<OpenProject, 'ref' | 'from'>,
+  { ids, from }: Pick<OpenProject, 'ids' | 'from'>,
   name: string,
 ): PageBack {
-  return { href: projectHref(ref.entityId, ref.projectId, { from }), label: name };
+  return { href: projectHref(ids.entityId, ids.projectId, { from }), label: name };
 }

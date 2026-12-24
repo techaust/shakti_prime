@@ -126,16 +126,14 @@ describe('what stands beside a project of its customer', () => {
   const phone = { e164: '+919800000001', mayCall: true };
 
   it('calls only a number that may be called, and says so of one that may not', () => {
-    const calls = render({ contact: { phone } as unknown as VisitContactDto });
+    const calls = render({ contact: { phone } });
     expect(calls).toContain('href="tel:+919800000001"');
     const refused = render({
-      contact: { phone: { ...phone, mayCall: false } } as unknown as VisitContactDto,
+      contact: { phone: { ...phone, mayCall: false } },
     });
     expect(refused).not.toContain('tel:');
     expect(refused).toContain('asked not to be called.');
-    expect(render({ contact: { phone: null } as unknown as VisitContactDto })).toContain(
-      'No phone number is saved.',
-    );
+    expect(render({ contact: { phone: null } })).toContain('No phone number is saved.');
   });
 
   it('gives directions only to a saved point, in a tab that is told nothing else', () => {
