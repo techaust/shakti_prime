@@ -12,7 +12,7 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { resolvePrincipalFromGrants } from '../../src/auth/resolve-principal';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
@@ -59,6 +59,18 @@ async function waitForLockWaiter(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   throw new Error('no change queued on the lock');
+}
+
+/** The person's roles by company, and whether their sign-in is open. */
+async function standing(userId: string) {
+  const [row] = await asMigrator(
+    (m) => m<{ status: string; roles: string[] }[]>`
+      select u.status, array_agg(r.key || ':' || uer.entity_id order by uer.entity_id) as roles
+        from users u join user_entity_roles uer on uer.user_id = u.id
+        join roles r on r.id = uer.role_id
+       where u.id = ${userId} group by u.status`,
+  );
+  return row;
 }
 
 async function revokedIds(userId: string): Promise<string[]> {
@@ -459,18 +471,6 @@ describe('admin commands stay inside the request scope (AUDIT H2)', () => {
     expect(suspended.status).toBe('suspended');
   });
 
-  /** The person's roles by company, and whether their sign-in is open. */
-  async function standing(userId: string) {
-    const [row] = await asMigrator(
-      (m) => m<{ status: string; roles: string[] }[]>`
-        select u.status, array_agg(r.key || ':' || uer.entity_id order by uer.entity_id) as roles
-          from users u join user_entity_roles uer on uer.user_id = u.id
-          join roles r on r.id = uer.role_id
-         where u.id = ${userId} group by u.status`,
-    );
-    return row;
-  }
-
   // Inside one transaction, as if it had been done while the command waited for the lock.
   it.each([
     [
@@ -554,6 +554,80 @@ describe('admin commands stay inside the request scope (AUDIT H2)', () => {
       );
     }
     expect((await standing(exec.id))?.status).toBe('active');
+  });
+});
+
+/** A suspension and the archiving of a company, on two real connections, in either order. */
+describe('a company put away while a sign-in is closed', () => {
+  const EXTRA = 98;
+  const roles = [...ALL_ENTITY_IDS, EXTRA].map((entityId) => ({
+    entityId,
+    roleKey: 'executive' as const,
+  }));
+
+  beforeEach(async () => {
+    await asMigrator(
+      (m) => m`insert into entities (id, code, legal_name, brand_name, state_code)
+               values (${EXTRA}, 'ZX', 'fixture extra entity', 'Extra', '27')`,
+    );
+  });
+  afterEach(async () => {
+    await asMigrator(async (m) => {
+      await m`delete from user_entity_roles where entity_id = ${EXTRA}`;
+      await m`delete from entities where id = ${EXTRA}`;
+    });
+  });
+
+  it('waits for the suspension, and the archive then counts who is left', async () => {
+    const a = await createTestExecutive();
+    const b = await createTestExecutive();
+    const met = await meets(await heldCommand(a, suspendUser, { userId: b.id }), () =>
+      asMigrator((m) => m`update entities set archived_at = now() where id = ${EXTRA}`),
+    );
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect((await standing(b.id))?.status).toBe('suspended');
+  });
+
+  it('holds the suspension back, which then reads the companies as they are', async () => {
+    const actor = await createTestExecutive();
+    const target = await createTestUser(roles);
+    // Before the archiving, the target works in a company outside the request.
+    await expect(
+      asPrincipal(actor, (context) =>
+        runCommand(suspendUser, { context, audit, outbox }, { userId: target.id }),
+      ),
+    ).rejects.toMatchObject({ details: { reason: 'user_roles_outside_scope' } });
+
+    let release!: () => void;
+    let isHeld!: (pid: number) => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const held = new Promise<number>((resolve) => (isHeld = resolve));
+    const archiving = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update entities set archived_at = now() where id = ${EXTRA}`;
+        const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        isHeld(me?.pid ?? 0);
+        await released;
+      }),
+    );
+    const met = await meets({ pid: await held, commit: () => (release(), archiving) }, () =>
+      asPrincipal(actor, (context) =>
+        runCommand(suspendUser, { context, audit, outbox }, { userId: target.id }),
+      ),
+    );
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect((await standing(target.id))?.status).toBe('suspended');
+  });
+
+  it('refuses the Executive whose company went while they waited', async () => {
+    const actor = { ...(await createTestExecutive()), entityIds: [...ALL_ENTITY_IDS, EXTRA] };
+    const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
+    await asMigrator((m) => m`update entities set archived_at = now() where id = ${EXTRA}`);
+    await expect(
+      asPrincipal(actor, (context) =>
+        runCommand(suspendUser, { context, audit, outbox }, { userId: target.id }),
+      ),
+    ).rejects.toMatchObject({ details: { reason: 'own_access_changed' } });
   });
 });
 

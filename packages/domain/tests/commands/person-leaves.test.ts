@@ -39,6 +39,7 @@ import { notifyEvent, scanNotices } from '../../src/commands/notifications/notif
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readEmployeeSignIn, listLeftSignIns } from '../../src/queries/hr/leaving';
+import { listUsers } from '../../src/queries/admin/list-users';
 import { listNotices } from '../../src/queries/notifications/notices';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { heldCommand, meets } from '../held-command';
@@ -441,6 +442,14 @@ describe('suspend and reactivate give the true status', () => {
       'invited',
     );
     expect((await run<UserDto>(exec, reactivateUser, { userId: active.id })).status).toBe('active');
+    // Team members reads each so too: Invited, and not among the people who work.
+    for (const [person, status] of [
+      [invited, 'invited'],
+      [active, 'active'],
+    ] as const) {
+      const page = await asPrincipal(exec, (ctx) => listUsers(ctx, { userId: person.id }));
+      expect(page.items.map((u) => [u.id, u.status])).toEqual([[person.id, status]]);
+    }
     // The invitation is sent again as to anybody invited: the same person, unchanged.
     const again = await run<UserDto>(exec, inviteUser, {
       email: invited.email,

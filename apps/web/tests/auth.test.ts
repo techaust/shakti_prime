@@ -3,6 +3,7 @@ import { asMigrator, closeDb, createTestExecutive, createTestUser } from '@shakt
 import {
   createSignInGuard,
   executeCommand,
+  inviteUser,
   memoryKeyValue,
   memoryLogger,
   memoryMailer,
@@ -195,15 +196,15 @@ describe('invite, set password, sign in', () => {
       );
       return row?.status;
     };
+    const freshLink = async (email: string) => {
+      await auth.api.requestPasswordReset({ body: { email, redirectTo: '/set-password' } });
+      return /reset-password\/([^?\s]+)/.exec(mailer.sent.at(-1)?.text ?? '')?.[1] ?? '';
+    };
     const invited = async () => {
       const user = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }], {
         status: 'invited',
       });
-      await auth.api.requestPasswordReset({
-        body: { email: user.email, redirectTo: '/set-password' },
-      });
-      const token = /reset-password\/([^?\s]+)/.exec(mailer.sent.at(-1)?.text ?? '')?.[1] ?? '';
-      return { user, token };
+      return { user, token: await freshLink(user.email) };
     };
     const setPassword = (token: string) =>
       auth.api.resetPassword({
@@ -218,6 +219,29 @@ describe('invite, set password, sign in', () => {
     await setPassword(first.token);
     expect(await statusOf(first.user.id)).toBe('active');
     expect((await signIn(first.user.email, GOOD_PASSWORD)).cookie).toContain(
+      'shakti.session_token=',
+    );
+
+    // Their invitation ran out meanwhile: the old link is refused, and one sent again as to anybody
+    // invited opens the sign-in.
+    const late = await invited();
+    await act(suspendUser, late.user.id);
+    await asMigrator(
+      (m) => m`update auth_verifications set expires_at = now() - interval '1 minute'
+                where value = ${late.user.id} and identifier like 'reset-password:%'`,
+    );
+    await act(reactivateUser, late.user.id);
+    await expect(setPassword(late.token)).rejects.toBeDefined();
+    expect(await statusOf(late.user.id)).toBe('invited');
+    const again = await executeCommand(exec, { entityIds: exec.entityIds }, inviteUser, {
+      email: late.user.email,
+      displayName: 'Invited again',
+      entityRoles: [{ entityId: 1, roleKey: 'field_engineer' }],
+    });
+    expect(again).toMatchObject({ id: late.user.id, status: 'invited' });
+    await setPassword(await freshLink(late.user.email));
+    expect(await statusOf(late.user.id)).toBe('active');
+    expect((await signIn(late.user.email, GOOD_PASSWORD, { ip: '10.0.7.8' })).cookie).toContain(
       'shakti.session_token=',
     );
 

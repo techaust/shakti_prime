@@ -15,6 +15,7 @@ import {
   createTestUser,
   principalFor,
   withoutContext,
+  type MigratorTx,
 } from '../../src/testing/index';
 
 // The definers of a person who leaves (docs/05-database.md §4.1): who may ask each, for which
@@ -117,12 +118,13 @@ describe('who may ask', () => {
                array(select r from unnest(array['app_user', 'app_reader', 'readonly_reporter']) r
                       where has_function_privilege(r, p.oid, 'execute')) as roles
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
-         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'widest_executive']})
+         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'widest_executive', 'entities_archive_guard']})
          order by p.proname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
       close_left_sign_ins: ['app_user'],
       employee_can_sign_in: ['app_user', 'app_reader'],
+      entities_archive_guard: [],
       executive_reach: ['app_user'],
       left_sign_ins: ['app_user', 'app_reader'],
       left_staff: [],
@@ -166,5 +168,87 @@ describe('for which companies', () => {
     expect(await still({ ...exec, entityIds: [OTHER] })).toBe(true);
     await asMigrator((m) => m`update users set status = 'invited' where id = ${exec.id}`);
     expect(await still({ ...exec, entityIds: [OTHER] })).toBe(false);
+  });
+});
+
+describe('a company in the archive', () => {
+  const undo = new Error('rolled back');
+  /** Runs in one transaction that is rolled back, where the people given are the only active Executives. */
+  async function onlyExecutives(
+    people: Principal[],
+    fn: (tx: MigratorTx, reach: () => Promise<number>) => Promise<void>,
+  ): Promise<void> {
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`update users set status = 'suspended'
+                    where status = 'active' and id <> all (${people.map((p) => p.id)}::uuid[])
+                      and id in (select r.user_id from user_entity_roles r
+                                   join roles o on o.id = r.role_id where o.key = 'executive')`;
+          await fn(tx, async () => {
+            const [row] = await tx<{ n: number }[]>`select app.widest_executive(null) as n`;
+            return row?.n ?? -1;
+          });
+          throw undo;
+        }),
+      ),
+    ).rejects.toBe(undo);
+  }
+  const archive = (tx: MigratorTx, id: number) =>
+    tx`update entities set archived_at = now() where id = ${id}`;
+
+  it('counts for nobody: an Executive of that company alone is not one who remains', async () => {
+    const one = await createTestExecutive([OTHER]);
+    const two = await createTestExecutive([1, OTHER]);
+    await onlyExecutives([one, two], async (tx, reach) => {
+      expect(await reach()).toBe(2);
+      await archive(tx, OTHER);
+      expect(await reach()).toBe(1);
+      await tx`update users set status = 'suspended' where id = ${two.id}`;
+      expect(await reach()).toBe(0);
+    });
+  });
+
+  it('is not made of the only company in use of the last Executive', async () => {
+    const one = await createTestExecutive([OTHER]);
+    await onlyExecutives([one], async (tx) => {
+      // Another company goes: the last Executive keeps theirs.
+      await archive(tx, E);
+      await expect(tx.savepoint((sp) => archive(sp, OTHER))).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'entities_last_executive',
+      });
+    });
+    // One who holds another in use as well is no reason to refuse, and nor is there being nobody.
+    const two = await createTestExecutive([1, OTHER]);
+    await onlyExecutives([one, two], async (tx, reach) => {
+      await archive(tx, OTHER);
+      expect(await reach()).toBe(1);
+    });
+    await onlyExecutives([], async (tx, reach) => {
+      await archive(tx, OTHER);
+      expect(await reach()).toBe(0);
+    });
+  });
+
+  it('leaves one who holds every company holding every one in use, and gives theirs back with it', async () => {
+    const all = await createTestExecutive();
+    const rest = await createTestExecutive(ALL_ENTITY_IDS.filter((id) => id !== OTHER));
+    const inUse = ALL_ENTITY_IDS.length;
+    await onlyExecutives([all, rest], async (tx, reach) => {
+      expect(await reach()).toBe(inUse);
+      await archive(tx, OTHER);
+      expect(await reach()).toBe(inUse - 1);
+      await tx`update entities set archived_at = null where id = ${OTHER}`;
+      expect(await reach()).toBe(inUse);
+      // While it was away the other Executive held every company in use, so the first might go.
+      await archive(tx, OTHER);
+      await tx`update users set status = 'suspended' where id = ${all.id}`;
+      expect(await reach()).toBe(inUse - 1);
+      // Taken back into use with nobody who holds it: not refused, and the widest still counts, so
+      // the people of the other companies are managed as before.
+      await tx`update entities set archived_at = null where id = ${OTHER}`;
+      expect(await reach()).toBe(inUse - 1);
+    });
   });
 });

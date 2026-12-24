@@ -197,6 +197,36 @@ grant execute on function app.executive_reach() to app_user;
 drop function app.active_executive_count();
 --> statement-breakpoint
 
+--    A company put away, or taken back into use, changes what every Executive holds, so whoever
+--    writes it waits for the same lock as a change of a person, and the two never miss each other.
+--    One who held every company in use still does when one of them goes; what it can do is take the
+--    only company of the only Executive, after which nobody could manage anybody: that is refused.
+--    Taking a company back is never refused: whoever holds a role in it holds it again, and where
+--    nobody does the widest Executive still counts, as when a company is added.
+create function app.entities_archive_guard() returns trigger
+  language plpgsql security definer set search_path = '' as $$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('admin.executives'));
+  if new.archived_at is not null and app.widest_executive(null) = 0 and exists (
+    select 1
+      from public.user_entity_roles r
+      join public.users u on u.id = r.user_id and u.status = 'active'
+      join public.roles ro on ro.id = r.role_id and ro.key = 'executive' and ro.archived_at is null
+     where r.entity_id = new.id) then
+    raise exception 'no Executive would be left with a company in use'
+      using errcode = '23514', constraint = 'entities_last_executive';
+  end if;
+  return null;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.entities_archive_guard() from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+create trigger entities_archive_guard after update of archived_at on public.entities
+  for each row when ((old.archived_at is null) <> (new.archived_at is null))
+  execute function app.entities_archive_guard();
+--> statement-breakpoint
+
 -- 7. Whether the caller still is who the request says: a request's rights are read when it starts,
 --    so one that waited for the admin changes' lock asks again whether its person's sign-in is
 --    open and still manages people in every company of the request.

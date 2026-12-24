@@ -3076,7 +3076,7 @@
     },
     "reactivateDialog": {
       "title": "Reactivate {name}",
-      "intro": "They can sign in again with their own password.",
+      "intro": "They can sign in again with their own password. If they never set one, send them the invitation again.",
       "submit": "Reactivate",
       "done": "{name} can sign in again."
     },
