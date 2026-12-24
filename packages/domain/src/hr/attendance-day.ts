@@ -266,6 +266,11 @@ export interface AttendanceTotals {
   waitingReview: number;
 }
 
+/** The working days in a set of days, present or not: all but holidays, days off and days to come. */
+export function workingDaysIn(totals: AttendanceTotals): number {
+  return totals.present + totals.halfDays + totals.absent + totals.onLeave + totals.waitingReview;
+}
+
 /** The totals of a set of classified days, a person's month for HR4. */
 export function attendanceTotals(days: readonly Pick<AttendanceDay, 'status'>[]): AttendanceTotals {
   const count = (s: AttendanceDayStatus) => days.filter((d) => d.status === s).length;

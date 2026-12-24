@@ -28,7 +28,12 @@ import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
-import { attendancePresence, attendanceTotals, type AttendanceDay } from '../../hr/attendance-day';
+import {
+  attendancePresence,
+  attendanceTotals,
+  workingDaysIn,
+  type AttendanceDay,
+} from '../../hr/attendance-day';
 import {
   loadAttendanceDays,
   type AttendanceCheckIn,
@@ -160,7 +165,7 @@ export async function readMyAttendanceMonth(
         reason: 'employee_missing',
       });
     }
-    return { ...base, employeeId: null, days: [], totals: null };
+    return { ...base, employeeId: null, days: [], totals: null, workingDays: null };
   }
   const { from, to } = monthSpan(input.month);
   const { days, checkIns } = await loadAttendanceDays(ctx.tx, [person], from, to, now);
@@ -181,11 +186,13 @@ export async function readMyAttendanceMonth(
     ctx.tx,
     [...checkIns.values()].map((c) => c.attendanceSiteId),
   );
+  const totals = attendanceTotals(own);
   return {
     ...base,
     employeeId: person.id,
     days: own.map((d) => toDayDto(d, checkIns, names, waitingOn.get(d.date) ?? null)),
-    totals: attendanceTotals(own),
+    totals,
+    workingDays: workingDaysIn(totals),
   };
 }
 

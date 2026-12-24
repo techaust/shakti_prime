@@ -325,6 +325,15 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'LeaveDecisionDto',
     run: (ctx) => hrQ.readLeaveRequest(ctx, { id: R.approvedLeave }),
   },
+  readDaysOff: {
+    dto: 'DaysOffDto',
+    run: (ctx) =>
+      leaveReadsQ.readDaysOff(ctx, {
+        employeeId: R.ownEmployee,
+        fromDate: '2098-02-01',
+        toDate: '2098-02-28',
+      }),
+  },
   readLeaveAway: {
     dto: 'LeaveAwayDto',
     run: (ctx) =>

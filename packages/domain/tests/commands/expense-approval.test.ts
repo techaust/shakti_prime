@@ -554,6 +554,28 @@ describe('My expenses', () => {
     expect(own.claims.map((c) => c.id)).toContain(claim.id);
   });
 
+  it('adds up what is approved and not paid yet, and tells the person who took each step', async () => {
+    const someone = await person('store_manager', 'fn5 to be paid');
+    const own = () => asPrincipal(someone.principal, (context) => getMyExpenses(context));
+    expect((await own()).toPay).toEqual({ claims: 0, total: '0.00' });
+    const first = await submitted(someone);
+    const second = await submitted(someone);
+    await run(gm.principal, managerApproveExpenseClaim, decide(first));
+    await run(accounts.principal, accountsApproveExpenseClaim, decide(first));
+    await run(gm.principal, rejectExpenseClaim, {
+      ...decide(second),
+      reason: 'The bill cannot be read',
+    });
+    expect((await own()).toPay).toEqual({ claims: 1, total: first.total });
+    const mine = (claim: ExpenseClaimDto) =>
+      asPrincipal(someone.principal, (context) => readExpenseClaim(context, decide(claim)));
+    const approved = await mine(first);
+    expect(approved).toMatchObject({ mine: true, state: 'approved' });
+    expect(approved.managerApproval?.by).toMatch(/\S/);
+    expect(approved.can).toEqual({ managerApprove: false, accountsApprove: false, reject: false });
+    expect((await mine(second)).rejection?.by).toMatch(/\S/);
+  });
+
   it('names the job of an old claim once the job is over', async () => {
     const over = await newProject(gm.principal.id, engineer.principal.id);
     await submitted(engineer, [{ projectId: over }]);

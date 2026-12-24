@@ -51,6 +51,21 @@ export const LeavePreviewDto = z
   .strict();
 export type LeavePreviewDto = z.infer<typeof LeavePreviewDto>;
 
+/** `readDaysOff`: the days that are no working day for one person, a year at most. */
+export const ReadDaysOffInput = z
+  .object({ employeeId: IdSchema, fromDate: CalendarDateSchema, toDate: CalendarDateSchema })
+  .strict();
+export type ReadDaysOffInput = z.input<typeof ReadDaysOffInput>;
+
+export const DaysOffDto = z
+  .object({
+    days: z.array(
+      z.object({ date: CalendarDateSchema, kind: z.enum(['holiday', 'weekly_off']) }).strict(),
+    ),
+  })
+  .strict();
+export type DaysOffDto = z.infer<typeof DaysOffDto>;
+
 /** The most days one look at who is away covers. */
 export const LEAVE_AWAY_DAYS_MAX = 62;
 /** The most people it names; the counts always cover everyone. */

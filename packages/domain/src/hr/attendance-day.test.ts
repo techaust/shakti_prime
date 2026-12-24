@@ -1,6 +1,7 @@
 import type { AttendanceEventType } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  workingDaysIn,
   attendanceDayWindow,
   attendancePresence,
   attendanceTotals,
@@ -439,5 +440,22 @@ describe('classifyAttendanceDay, properties', () => {
     ).toBe(31);
     expect(t.daysPresent).toBe(t.present + t.halfDays / 2);
     expect(t.late).toBeLessThanOrEqual(t.present);
+  });
+});
+
+describe('workingDaysIn', () => {
+  it('counts every day there was work, present or not, and no day off or day to come', () => {
+    const statuses = [
+      'present',
+      'late',
+      'half_day',
+      'absent',
+      'on_leave',
+      'waiting_review',
+      'holiday',
+      'weekly_off',
+      'not_due',
+    ] as const;
+    expect(workingDaysIn(attendanceTotals(statuses.map((status) => ({ status }))))).toBe(6);
   });
 });

@@ -32,7 +32,7 @@ import {
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getLeaveScreen, readLeaveRequest } from '../../src/queries/hr/hr';
-import { readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
+import { readDaysOff, readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
 
 /**
  * Leave before it is asked for, and who is away (docs/runs/phase7/vs-people.md points 14 and 17,
@@ -524,5 +524,32 @@ describe('readLeaveRequest', () => {
     });
     expect(await one(hr, id)).toMatchObject({ canDecide: true, canApprove: false });
     expect(await one(lead, id)).toMatchObject({ canDecide: true, canApprove: true });
+  });
+});
+
+describe('readDaysOff', () => {
+  const off = (p: Principal, employeeId: string, fromDate: string, toDate: string) =>
+    asPrincipal(p, (ctx) => readDaysOff(ctx, { employeeId, fromDate, toDate }));
+
+  it('gives exactly the days the preview leaves out, each by why it is one', async () => {
+    const span = { fromDate: '2041-12-23', toDate: '2042-01-02' };
+    const { days } = await off(caller, own.id, span.fromDate, span.toDate);
+    expect(days).toEqual([
+      { date: '2041-12-25', kind: 'holiday' },
+      { date: '2041-12-29', kind: 'weekly_off' },
+      { date: '2042-01-01', kind: 'holiday' },
+    ]);
+    const taken = await preview(caller, { employeeId: own.id, leaveTypeId: casual.id, ...span });
+    expect(taken.days + days.length).toBe(11);
+  });
+
+  it('is of oneself, or of anyone for HR, and never of a colleague', async () => {
+    expect((await off(hr, team.id, '2041-12-25', '2041-12-25')).days).toHaveLength(1);
+    expect(await refusal(off(lead, team.id, '2041-12-25', '2041-12-25'))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await refusal(off(caller, team.id, '2041-12-25', '2041-12-25'))).toMatchObject({
+      code: 'not_found',
+    });
   });
 });

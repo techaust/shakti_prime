@@ -1455,7 +1455,7 @@ export {
 } from './queries/hr/attendance';
 // My work and people (docs/runs/phase7/vs-people.md).
 export { listAttendanceToDecide, readAttendanceDecision } from './queries/hr/attendance-to-decide';
-export { readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
+export { readDaysOff, readLeaveAway, readLeavePreview } from './queries/hr/leave-reads';
 export { listStaff, readPersonFigures } from './queries/hr/staff';
 export {
   attendanceDayWindow,

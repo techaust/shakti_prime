@@ -283,7 +283,7 @@ import {
   listAttendanceToDecide,
   readAttendanceDecision,
 } from '../../src/queries/hr/attendance-to-decide';
-import { readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
+import { readDaysOff, readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
 import { listStaff, readPersonFigures } from '../../src/queries/hr/staff';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
@@ -1049,6 +1049,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readLeavePreview(ctx, {
       employeeId: newId(),
       leaveTypeId: newId(),
+      fromDate: '2031-03-03',
+      toDate: '2031-03-04',
+    }),
+  readDaysOff: (ctx) =>
+    readDaysOff(ctx, {
+      employeeId: newId(),
       fromDate: '2031-03-03',
       toDate: '2031-03-04',
     }),

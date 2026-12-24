@@ -195,6 +195,9 @@ describe('readMyAttendanceMonth', () => {
     expect(day('2026-10-11')?.status).toBe('weekly_off');
     expect(month.totals).toMatchObject({ late: 1, waitingReview: 1 });
     expect(month.totals?.present).toBeGreaterThanOrEqual(2);
+    expect(month.workingDays).toBe(
+      month.days.filter((d) => !['holiday', 'weekly_off', 'not_due'].includes(d.status)).length,
+    );
   });
 
   it('answers no record for someone not on the staff, and refuses another’s record', async () => {
@@ -202,7 +205,7 @@ describe('readMyAttendanceMonth', () => {
     const none = await read(outsider, (ctx) =>
       readMyAttendanceMonth(ctx, { month: '2026-10' }, NOW),
     );
-    expect(none).toMatchObject({ employeeId: null, days: [], totals: null });
+    expect(none).toMatchObject({ employeeId: null, days: [], totals: null, workingDays: null });
     await expect(
       read(lead.principal, (ctx) =>
         readMyAttendanceMonth(ctx, { month: '2026-10', employeeId: asker.employeeId }, NOW),

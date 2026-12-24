@@ -4,7 +4,13 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { istDay } from '../projects/schedule';
 import { holidaysBetween } from './calendar';
-import { countLeaveDays, datesBetween, isCalendarDate, shortenLeaveDays } from './leave-days';
+import {
+  countLeaveDays,
+  datesBetween,
+  isCalendarDate,
+  shortenLeaveDays,
+  type LeaveSpan,
+} from './leave-days';
 import type { LeaveRequestRow } from './rows';
 
 /** The working days of a span for one person: by their shift's days off and the holidays now. */
@@ -14,6 +20,16 @@ export async function workingDaysOf(
   fromDate: string,
   toDate: string,
 ): Promise<number> {
+  return countLeaveDays({ fromDate, toDate, ...(await daysOffOf(tx, person, fromDate, toDate)) });
+}
+
+/** What makes a day no working day for a person: their shift's days off, and the holidays. */
+export async function daysOffOf(
+  tx: RequestTx,
+  person: { entityId: number; shiftId: string | null },
+  fromDate: string,
+  toDate: string,
+): Promise<Pick<LeaveSpan, 'weeklyOffDays' | 'holidays'>> {
   let weeklyOffDays: readonly number[] = [];
   if (person.shiftId !== null) {
     const s = schema.shifts;
@@ -24,8 +40,7 @@ export async function workingDaysOf(
       .limit(1);
     weeklyOffDays = shift?.weeklyOffDays ?? [];
   }
-  const holidays = await holidaysBetween(tx, person.entityId, fromDate, toDate);
-  return countLeaveDays({ fromDate, toDate, weeklyOffDays, holidays });
+  return { weeklyOffDays, holidays: await holidaysBetween(tx, person.entityId, fromDate, toDate) };
 }
 
 /** Which cancelled days are gone or today, and count as Absent when there is no check-in. */

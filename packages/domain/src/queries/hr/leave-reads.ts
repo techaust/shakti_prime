@@ -1,4 +1,5 @@
 import {
+  DaysOffDto,
   DomainError,
   hasGrant,
   LEAVE_AWAY_DAYS_MAX,
@@ -6,6 +7,7 @@ import {
   LeaveAwayDto,
   LeavePreviewDto,
   LeavePreviewInput,
+  ReadDaysOffInput,
   ReadLeaveAwayInput,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -13,8 +15,8 @@ import { sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertLeaveSpan, assertLeaveTypeOffered, personAskedFor } from '../../hr/leave-asking';
 import { approvedAway } from '../../hr/leave-away';
-import { datesBetween, spanDays } from '../../hr/leave-days';
-import { workingDaysOf } from '../../hr/leave-withdrawal';
+import { datesBetween, isoWeekday, spanDays } from '../../hr/leave-days';
+import { daysOffOf, workingDaysOf } from '../../hr/leave-withdrawal';
 import { parseQueryInput } from '../parse-input';
 
 /**
@@ -53,6 +55,27 @@ export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<Lea
     balance,
     leftAfter: balance - days,
     waitingDays: Number(held?.waiting ?? 0),
+  });
+}
+
+/**
+ * The days between two that are no working day for a person, by the shift they have now and the
+ * holidays kept: what the calendar they pick leave on shows, and what the preview leaves out.
+ */
+export async function readDaysOff(ctx: Ctx, rawInput: unknown): Promise<DaysOffDto> {
+  const input = parseQueryInput(ReadDaysOffInput, rawInput, 'hr.leave.days_off');
+  checkPermission(ctx.principal, 'hr.leave.request', 'own');
+  const person = await personAskedFor(ctx, input.employeeId);
+  assertLeaveSpan(input.fromDate, input.toDate);
+  const off = await daysOffOf(ctx.tx, person, input.fromDate, input.toDate);
+  return DaysOffDto.parse({
+    days: datesBetween(input.fromDate, input.toDate).flatMap((date) =>
+      off.holidays.has(date)
+        ? [{ date, kind: 'holiday' }]
+        : off.weeklyOffDays.includes(isoWeekday(date))
+          ? [{ date, kind: 'weekly_off' }]
+          : [],
+    ),
   });
 }
 

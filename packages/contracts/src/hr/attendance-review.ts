@@ -227,6 +227,8 @@ export const MyAttendanceMonthDto = z
     employeeId: IdSchema.nullable(),
     days: z.array(AttendanceDayDto),
     totals: AttendanceTotalsDto.nullable(),
+    /** The month's working days so far: `totals` without its holidays and days off. */
+    workingDays: z.number().int().min(0).nullable(),
     /** Today in India, the last day that may be corrected. */
     today: CalendarDateSchema,
   })

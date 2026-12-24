@@ -1911,6 +1911,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       leftAfter mine names note othersAway state toDate withdrawReason withdrawnAt`),
   },
   // My work and people: leave before it is asked for, who is away, and the staff.
+  DaysOffDto: { slice: 'HR1', fields: words('date days kind') },
   LeavePreviewDto: { slice: 'HR1', fields: words('balance days leftAfter waitingDays') },
   LeaveAwayDto: {
     slice: 'HR1',
@@ -1948,7 +1949,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     fields: words(`absent atSite checkIns date days daysPresent distanceM employeeId entityId
       firstInAt halfDays holidays id lastOutAt late marks minutesWorked month needsReview
       occurredAt onLeave placeName present records review status today totals type
-      waitingRegularisationId waitingReview weeklyOff withinGeofence`),
+      waitingRegularisationId waitingReview weeklyOff withinGeofence workingDays`),
   },
   TeamAttendanceDayDto: {
     slice: 'HR2',
