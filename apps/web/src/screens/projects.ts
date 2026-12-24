@@ -2,13 +2,40 @@
 // tabs and the steps editor's keys. Pure functions, so the screens and their tests share them.
 // Browser code: types only from the contracts.
 
-import type { ProjectState } from '@shakti/contracts';
+import type { ProjectFlow, ProjectState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import type { ProjectView } from './project-list';
+
+/** Where on a project's page an address opens, and the view of the list its way back returns to. */
+export interface ProjectPlace {
+  tab?: ProjectTab;
+  from?: ProjectView | undefined;
+}
+
+function withPlace(path: string, { tab, from }: ProjectPlace): Route {
+  const params = new URLSearchParams();
+  if (tab !== undefined) params.set('tab', tab);
+  if (from !== undefined) params.set('from', from);
+  const query = params.toString();
+  return query === '' ? path : `${path}?${query}`;
+}
 
 /** The project page of one project. */
-export function projectHref(entityId: number, projectId: string): Route {
-  return `/projects/${String(entityId)}/${projectId}` as Route;
+export function projectHref(entityId: number, projectId: string, place: ProjectPlace = {}): Route {
+  return withPlace(`/projects/${String(entityId)}/${projectId}`, place);
+}
+
+/** A project's own pages: each is one form, which loads with its page. */
+export type ProjectForm = 'answer' | 'send' | 'details' | 'people';
+
+export function projectFormHref(
+  entityId: number,
+  projectId: string,
+  form: ProjectForm,
+  from?: ProjectView,
+): Route {
+  return withPlace(`/projects/${String(entityId)}/${projectId}/${form}`, { from });
 }
 
 /** Documents to check of one company: the choice stays in the address. */
@@ -24,40 +51,34 @@ export const PROJECT_STATE_TONE: Record<ProjectState, StatusTone> = {
   cancelled: 'neutral',
 };
 
-/**
- * The project page's tabs, in order: the key that names the tab in `projects.tabs`. Each later
- * slice adds its tab here, one line each (Documents J3, Schedule J5, QC and Costs J6, Loan J2),
- * and its panel in the page's `TAB_PANELS`.
- */
-export const PROJECT_TABS = [
-  'milestones',
-  // F3: the site survey the engineer filled in on the field app, read-only here.
-  'survey',
-  // J7 document collection on WhatsApp
-  'documents',
-  // J4 PM Surya Ghar: shown for a Surya Ghar project only, and its first tab.
-  'subsidy',
-  // J6: the quality checks, and the costs only with finance.cost.read (`visibleProjectTabs`).
-  'qc',
-  'costs',
-  // J11: the handover, the warranties, the kit and, for PM Surya Ghar, the CMC.
-  'handover',
-] as const;
+/** The project page's tabs, in order: the key that names the tab in `projects.tabs`. */
+export const PROJECT_TABS = ['steps', 'survey', 'papers', 'checks', 'costs', 'handover'] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 
-/** The tab a `?tab=` value names, the first tab for anything else. */
-export function projectTab(value: string | undefined): ProjectTab {
-  return (PROJECT_TABS as readonly string[]).includes(value ?? '')
-    ? (value as ProjectTab)
-    : PROJECT_TABS[0];
+/** The tabs of addresses kept from before: in notices, messages and people's bookmarks. */
+const EARLIER_TABS: Readonly<Record<string, ProjectTab>> = {
+  milestones: 'steps',
+  subsidy: 'steps',
+  documents: 'papers',
+  qc: 'checks',
+};
+
+/** The tab a `?tab=` value names; nothing for a value that names none. */
+export function projectTab(value: string | string[] | undefined): ProjectTab | undefined {
+  if (typeof value !== 'string') return undefined;
+  if ((PROJECT_TABS as readonly string[]).includes(value)) return value as ProjectTab;
+  return EARLIER_TABS[value];
 }
 
 /**
- * The tabs a caller sees (J6): the Costs tab only for a holder of `finance.cost.read` for the
- * company (PRD PRJ-05); its address answers not found to anyone else.
+ * The tabs a caller sees of a project: Costs only for a holder of `finance.cost.read` for the
+ * company (PRD PRJ-05), whose address answers not found to anyone else; and Checks on a project
+ * with steps alone, since a rooftop's quality check is a stage of its own.
  */
-export function visibleProjectTabs(readsCosts: boolean): readonly ProjectTab[] {
-  return PROJECT_TABS.filter((tab) => tab !== 'costs' || readsCosts);
+export function visibleProjectTabs(flow: ProjectFlow, readsCosts: boolean): readonly ProjectTab[] {
+  return PROJECT_TABS.filter(
+    (tab) => (tab !== 'costs' || readsCosts) && (tab !== 'checks' || flow === 'standard'),
+  );
 }
 
 /**
@@ -76,4 +97,10 @@ export function stepKeyFrom(title: string, taken: ReadonlySet<string>): string {
   let key = base;
   for (let n = 2; taken.has(key); n += 1) key = `${base}_${String(n)}`;
   return key;
+}
+
+/** A map in a new tab, told the site's point and nothing else. */
+export function mapHref(point: { lat: number; lng: number }): string {
+  const query = `${point.lat.toFixed(6)},${point.lng.toFixed(6)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 }

@@ -1690,6 +1690,7 @@ const FIELD_KINDS = [
   ['inspectedOn', 'date'],
   ['subsidyGate', 'subsidyGate'],
   ['subsidyGateState', 'subsidyGateState'],
+  ['handedInOn', 'date'],
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],

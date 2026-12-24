@@ -919,6 +919,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       1: sql`null::real`,
     }),
   },
+  'app.projects_goods(uuid[])': { of: 'the project screens' },
+  'app.projects_missing_documents(uuid[])': { of: 'the project screens' },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
     control: { by: 'owner:project_manager' },

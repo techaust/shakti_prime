@@ -1609,6 +1609,23 @@ export {
   orderProject,
   projectListQuery,
 } from './queries/projects/list-projects';
+// What a project waits for, and the project screens' reads across companies.
+export {
+  needsAttention,
+  projectWaiting,
+  type ProjectFacts,
+  type ProjectWait,
+  type WaitingViewer,
+} from './projects/waiting';
+export {
+  listContracts,
+  listFinishedProjects,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
+} from './queries/projects/project-board';
+export { readProjectPapers } from './queries/projects/project-papers';
+export { listProjectStaff } from './queries/projects/project-staff';
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';

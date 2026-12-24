@@ -127,9 +127,29 @@ export const UpdateSubsidyApplicationInput = z
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;
 
-/** A gate of a company: submit, resubmit or approve it. */
-export const SubsidyGateInput = z.object({ entityId: EntityIdSchema, gateId: IdSchema }).strict();
+/**
+ * `projects.subsidy.gate.submit`, `.resubmit`: a gate of a company goes to the portal or the
+ * DISCOM, with the day its papers were handed in when it is given (not after today in India).
+ */
+export const SubsidyGateInput = z
+  .object({ entityId: EntityIdSchema, gateId: IdSchema, handedInOn: z.iso.date().optional() })
+  .strict();
 export type SubsidyGateInput = z.input<typeof SubsidyGateInput>;
+
+/**
+ * `projects.subsidy.gate.approve`: the portal's or the DISCOM's approval, with the day it was given
+ * and, for feasibility, the load it allows, both kept on the application in the same change. The
+ * load must be the one the gate was sent with: it is frozen while the answer is awaited.
+ */
+export const ApproveSubsidyGateInput = z
+  .object({
+    entityId: EntityIdSchema,
+    gateId: IdSchema,
+    answeredOn: z.iso.date().optional(),
+    sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
+  })
+  .strict();
+export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;
 
 /** `projects.subsidy_gate.reject`: the portal or the DISCOM returned the gate, with its reason. */
 export const RejectSubsidyGateInput = z
@@ -163,6 +183,8 @@ export const SubsidyGateDto = z
     stateChangedAt: z.iso.datetime(),
     submittedAt: z.iso.datetime().nullable(),
     submittedBy: IdSchema.nullable(),
+    /** The day the last submission's papers were handed in, when it was given. */
+    handedInOn: z.iso.date().nullable(),
     decidedAt: z.iso.datetime().nullable(),
     decidedBy: IdSchema.nullable(),
     rejectionReason: z.string().nullable(),

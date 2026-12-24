@@ -827,6 +827,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
       'app.project_search_ids(text,real,integer)',
+      // Whether the goods of many projects left the hub, and the papers their steps still need.
+      'app.projects_goods(uuid[])',
+      'app.projects_missing_documents(uuid[])',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',

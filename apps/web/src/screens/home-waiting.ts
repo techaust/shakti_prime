@@ -140,8 +140,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     icon: PeopleIcon,
     late: true,
     screen: 'hr-attendance-team',
-    row: (r, day) =>
-      teamAttendanceHref({ company: String(r.entityId), view: 'day', date: day }),
+    row: (r, day) => teamAttendanceHref({ company: String(r.entityId), view: 'day', date: day }),
     button: 'open',
   },
   leads_new: { icon: CallIcon, late: false, screen: 'customers', row: customer, button: 'open' },

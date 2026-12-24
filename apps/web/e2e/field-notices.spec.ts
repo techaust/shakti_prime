@@ -7,6 +7,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { onProject } from './support/projects';
 import { FIELD_NOTICES_JOURNEY, storageStatePath } from './support/users';
 
 // F5 (docs/03-roadmap-appendix/phase4.md §9.2, PRD RPT-04): a visit the Project Manager confirms
@@ -68,7 +69,7 @@ test.describe('a visit confirmed for a Field Engineer', () => {
 
     await notice.getByRole('link', { name: 'A visit was booked for you' }).click();
     await expect(engineer).toHaveURL(new RegExp(`/projects/1/${projectId}`));
-    await expect(engineer.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+    await onProject(engineer, FIELD_NOTICES_JOURNEY.customer, projectNo);
     await context.close();
   });
 });

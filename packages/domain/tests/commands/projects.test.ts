@@ -752,6 +752,20 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
+  it('gives whoever opens the project its place on the map, once one is saved, and nobody else', async () => {
+    const point = async (who: Principal) =>
+      (await asPrincipal(who, (ctx) => getProject(ctx, { entityId: E, projectId: mine }))).mapPoint;
+    expect(await point(strangerEngineer)).toBeNull();
+    await asMigrator(
+      (m) => m`update customer_sites set lat = 26.9124, lng = 75.7873
+                where id = (select site_id from projects where id = ${mine})`,
+    );
+    // The engineer reads the place to go to it, not the customer's record.
+    expect(await point(strangerEngineer)).toEqual({ lat: 26.9124, lng: 75.7873 });
+    expect(await point(manager)).toEqual({ lat: 26.9124, lng: 75.7873 });
+    await expect(point(engineer)).rejects.toMatchObject({ code: 'not_found' });
+  });
+
   it("Account 360 lists the customer's projects, and the order page links its project", async () => {
     const view = await asPrincipal(manager, (ctx) =>
       getProject(ctx, { entityId: E, projectId: mine }),
