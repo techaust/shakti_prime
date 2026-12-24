@@ -196,9 +196,10 @@ test.describe('as the General Manager again, the approval', () => {
     page,
   }) => {
     await page.goto(`${here()}/answer`);
-    // The load the papers went with stands there; another one is not taken with an approval.
+    // The load is typed from their letter; another than the papers went with is not taken.
     const load = page.getByLabel('Load they allow (kW)');
-    await expect(load).toHaveValue(LOAD);
+    await expect(load).toHaveValue('');
+    await expect(page.getByText(`The papers were sent with ${LOAD} kW.`)).toBeVisible();
     await (await hydrated(load)).fill('7');
     const save = page.getByRole('button', { name: 'Record the approval' });
     await save.click();
@@ -213,7 +214,7 @@ test.describe('as the General Manager again, the approval', () => {
     // Leaving with something typed asks first.
     await page.getByLabel('Approved on').fill(dayInIndia(-1));
     await page.getByRole('button', { name: 'Go back' }).click();
-    const lost = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    const lost = page.getByRole('dialog', { name: 'Leave without saving?' });
     await lost.getByRole('button', { name: 'Keep editing' }).click();
     await expect(page.getByLabel('Approved on')).toHaveValue(dayInIndia(-1));
     await save.click();

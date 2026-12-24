@@ -211,7 +211,7 @@ test.describe('as the Project Manager, a drafted project', () => {
 
     // Something is typed, so leaving asks first.
     await page.getByRole('button', { name: 'Go back' }).click();
-    const lost = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    const lost = page.getByRole('dialog', { name: 'Leave without saving?' });
     await expect(lost).toBeVisible();
     await expectNoAxeViolations(page);
     await lost.getByRole('button', { name: 'Keep editing' }).click();
@@ -264,11 +264,14 @@ test.describe('as the Project Manager, the views of the list', () => {
     await expect(going).toContainText('Survey');
     await expect(going).not.toContainText('Farmer pumps');
 
-    // By village: other journeys move what is there, but its name leads every row.
+    // By village, a word typed wrong included: every row found is of that village or one like it.
     await page.goto('/projects?view=going');
     await find(page, PROJECT_VISIT_JOURNEY.village);
     await expect(going).toContainText(PROJECT_VISIT_JOURNEY.customer);
-    await expect(going).not.toContainText(PROJECT_JOURNEY.customer);
+    // By its number, one project and no other.
+    await find(page, SUBSIDY_JOURNEY.projectNo[projectName()]);
+    await expect(going).toContainText(SUBSIDY_JOURNEY.customer);
+    await expect(going).not.toContainText(PROJECT_VISIT_JOURNEY.customer);
 
     await search(page).fill('No such village anywhere');
     await expect(page.getByText('No project matches')).toBeVisible();

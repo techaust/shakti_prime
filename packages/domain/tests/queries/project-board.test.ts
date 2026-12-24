@@ -740,6 +740,16 @@ describe('a project’s papers', () => {
     }
   });
 
+  it('a paper only another kind of project’s step asks for is not said to be filed', async () => {
+    const short = await project({ steps: ['install', 'handover'] });
+    expect(await papers(manager, short)).toMatchObject({
+      neededNow: [],
+      neededLater: [],
+      filed: [],
+      filedUnseen: [],
+    });
+  });
+
   it('today’s ask and what waits to be filed; nothing is needed once a project has ended', async () => {
     expect(await papers(manager, ours.asked)).toMatchObject({
       stepKey: 'agreement',

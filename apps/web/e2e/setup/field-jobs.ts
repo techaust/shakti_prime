@@ -8,6 +8,9 @@
 // Fixed ids, so a run replaces the last.
 // Every name and figure here is a test value for these journeys alone.
 import { asMigrator, tierId } from '@shakti/db/testing';
+import { createHash } from 'node:crypto';
+import { fileStore } from '../../src/files/store';
+import { solidPng } from '../support/png';
 import { FIELD_JOBS_JOURNEY, PROJECTS, STOCK_JOURNEY } from '../support/users';
 
 const P = '01990000-0000-7000-8000-0000e2f3';
@@ -15,7 +18,15 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 const ACCOUNT = id(0x0001);
 const LINK = id(0x0002);
 const SITE = id(0x0003);
-const SHA = 'a'.repeat(64);
+
+/** The pictures the phone took: a colour each, so one is told from another on the page. */
+const PICTURES = {
+  placed: solidPng(320, 240, [200, 215, 190]),
+  unplaced: solidPng(320, 240, [215, 205, 185]),
+  signed: solidPng(320, 120, [245, 245, 240]),
+  arrived: solidPng(320, 240, [190, 205, 220]),
+} as const;
+const shaOf = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');
 
 const ANSWERS = {
   pumpType: 'submersible',
@@ -37,6 +48,20 @@ export async function ensureFieldJobJourneys(people: {
   fieldEngineer: string;
 }): Promise<void> {
   const e = FIELD_JOBS_JOURNEY.entityId;
+  const store = fileStore();
+  if (store === undefined) throw new Error('no local file store for the field job journeys');
+  const keyOf = (fileId: string) => `journey/${fileId}.png`;
+  // The bytes again on every run: the local store may have been cleared since.
+  for (const [i] of PROJECTS.entries()) {
+    for (const [fileId, bytes] of [
+      [id(0x0600 + i), PICTURES.placed],
+      [id(0x0700 + i), PICTURES.unplaced],
+      [id(0x0800 + i), PICTURES.signed],
+      [id(0x0c00 + i), PICTURES.arrived],
+    ] as const) {
+      await store.put(keyOf(fileId), bytes, 'image/png');
+    }
+  }
   const engineer = people.fieldEngineer;
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -91,14 +116,14 @@ export async function ensureFieldJobJourneys(people: {
           values (${id(0x0200 + 0x10 + i)}, ${e}, ${projectId}, ${engineer}, ${people.projectManager})`;
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                    status, captured_at, captured_lat, captured_lng, captured_accuracy_m, created_by) values
-          (${placed}, ${e}, 'survey_photo', 'journey', ${`journey/${placed}.jpg`}, 'site.jpg', 'image/jpeg',
-           1, ${SHA}, 'ready', '2098-03-10T05:30:00Z', 26.91234, 75.78765, 8, ${engineer}),
-          (${unplaced}, ${e}, 'survey_photo', 'journey', ${`journey/${unplaced}.jpg`}, 'site.jpg',
-           'image/jpeg', 1, ${SHA}, 'ready', '2098-03-10T05:35:00Z', null, null, null, ${engineer}),
-          (${signed}, ${e}, 'signature', 'journey', ${`journey/${signed}.png`}, 'signature.png',
-           'image/png', 1, ${SHA}, 'ready', '2098-03-12T09:00:00Z', 26.91234, 75.78765, 12, ${engineer}),
-          (${arrived}, ${e}, 'arrival_photo', 'journey', ${`journey/${arrived}.jpg`}, 'arrival.jpg',
-           'image/jpeg', 1, ${SHA}, 'ready', '2098-03-11T07:15:00Z', 26.91234, 75.78765, 6, ${engineer})`;
+          (${placed}, ${e}, 'survey_photo', ${store.bucket}, ${keyOf(placed)}, 'site.png', 'image/png',
+           ${PICTURES.placed.length}, ${shaOf(PICTURES.placed)}, 'ready', '2098-03-10T05:30:00Z', 26.91234, 75.78765, 8, ${engineer}),
+          (${unplaced}, ${e}, 'survey_photo', ${store.bucket}, ${keyOf(unplaced)}, 'site.png',
+           'image/png', ${PICTURES.unplaced.length}, ${shaOf(PICTURES.unplaced)}, 'ready', '2098-03-10T05:35:00Z', null, null, null, ${engineer}),
+          (${signed}, ${e}, 'signature', ${store.bucket}, ${keyOf(signed)}, 'signature.png',
+           'image/png', ${PICTURES.signed.length}, ${shaOf(PICTURES.signed)}, 'ready', '2098-03-12T09:00:00Z', 26.91234, 75.78765, 12, ${engineer}),
+          (${arrived}, ${e}, 'arrival_photo', ${store.bucket}, ${keyOf(arrived)}, 'arrival.png',
+           'image/png', ${PICTURES.arrived.length}, ${shaOf(PICTURES.arrived)}, 'ready', '2098-03-11T07:15:00Z', 26.91234, 75.78765, 6, ${engineer})`;
         // The delivery the engineer recorded as arrived in the app; its number is the company's next.
         await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
                    state, vehicle_no, driver_name, consignment_value, departed_at, delivered_at,

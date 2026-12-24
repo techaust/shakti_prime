@@ -97,7 +97,7 @@ test.describe('a quality check, filled in by the Project Manager and signed off 
 
     // Leaving asks first; with no signal nothing is saved and the answers stay.
     await form.getByRole('button', { name: 'Go back' }).click();
-    const lost = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    const lost = page.getByRole('dialog', { name: 'Leave without saving?' });
     await lost.getByRole('button', { name: 'Keep editing' }).click();
     await context.setOffline(true);
     await send.click();
