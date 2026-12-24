@@ -3,7 +3,6 @@ import {
   type DeliveredEvent,
   type Principal,
   type WhatsAppTemplateDto,
-  type WhatsAppWebhook,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -286,11 +285,7 @@ async function eventsOf(
   }));
 }
 
-async function deliver(
-  events: readonly DeliveredEvent[],
-  times = 1,
-  now: Date | undefined = undefined,
-): Promise<void> {
+async function deliver(events: readonly DeliveredEvent[], times = 1, now?: Date): Promise<void> {
   for (let i = 0; i < times; i += 1) {
     for (const event of events) {
       const worker = EVENT_WORKERS[event.type];
@@ -1072,7 +1067,7 @@ describe('WhatsApp does not take the message', () => {
                 ],
               },
             ],
-          } as WhatsAppWebhook,
+          },
           { inboxId: newId(), requestId: newId(), attempts: 1 },
         );
       }
