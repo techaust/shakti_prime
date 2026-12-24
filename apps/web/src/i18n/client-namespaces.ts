@@ -133,7 +133,7 @@ export const CLIENT_SCOPES = {
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
-  '/imports': ['common', 'files', 'imports', 'leads'],
+  '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
   '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
