@@ -260,3 +260,11 @@ What the browser found, mended since: the question took a key meant for the form
 Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
 
 ## Review
+
+### 24-12-2026, seat 14 (lane 1012)
+
+**Under way.** Read whole: the diff, the brief, the report. The build is running; the browser, the suites and the weights follow.
+
+So far:
+- **The migration holds:** tried in a transaction on a database at this branch's last migration, put back to the old default first, with twelve kinds of people (never chose, refused, failed, chose either, changed back, theme only, another person's row, suspended, invited, a high contrast with no trail), and run twice. Only a chosen contrast stays, the second run changes nothing, a new person starts empty, and another word is still refused.
+- **Read, still to be tried:** a file chosen on a page that is no dialog does not count as work in hand, since the uploader empties its own field at once.
