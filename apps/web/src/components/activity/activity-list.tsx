@@ -1,10 +1,9 @@
 'use client';
 
 import type { AuditLogDto, AuditPageDto, AuditQueryInput } from '@shakti/contracts';
-import { Button, StatusBadge, useFocusTargets } from '@shakti/ui';
+import { Button, StatusBadge, toast, useDeferredPart, useFocusTargets } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { listAuditLog } from '../../actions/admin';
 import { actionKey } from '../../screens/audit';
@@ -15,9 +14,8 @@ import { useQuery } from '../screens/use-command';
 import { OUTCOME_TONE } from './outcome';
 
 /** The detail sheet of one row, fetched when a row is first opened rather than with the page. */
-const ActivityDetailsSheet = dynamic(() =>
-  import('./activity-details').then((m) => m.ActivityDetailsSheet),
-);
+const loadSheet = () => import('./activity-details').then((m) => m.ActivityDetailsSheet);
+type DetailsSheet = Awaited<ReturnType<typeof loadSheet>>;
 
 /**
  * What was done, newest first: who, then what they did, with the details of one row in a sheet. On
@@ -27,12 +25,15 @@ export function ActivityList({
   initial,
   asked,
   companies,
+  programs,
   screenNames,
 }: {
   initial: AuditPageDto;
   /** What the page asked for, for the rows after these. */
   asked: AuditQueryInput;
   companies: Record<number, string>;
+  /** What did it when no person did, by its id: the assistants and the system itself. */
+  programs: Record<string, string>;
   /** Every screen's name by its id: this page alone names screens its reader may not open. */
   screenNames: Record<string, string>;
 }) {
@@ -41,16 +42,34 @@ export function ActivityList({
   const [rows, setRows] = useState(initial.items);
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [open, setOpen] = useState<AuditLogDto | undefined>();
+  const [Sheet, setSheet] = useState<DetailsSheet>();
+  const [opening, setOpening] = useState<string>();
+  const sheet = useDeferredPart(loadSheet);
   // Focus goes back to the row's own button, in the table or the phone's list that shows.
   const buttons = useFocusTargets<string>();
   const more = useQuery<AuditPageDto>();
-  const who = (row: AuditLogDto) => row.actorName ?? t('system');
+  const who = (row: AuditLogDto) =>
+    programs[row.actorPrincipalId ?? ''] ?? row.actorName ?? t('system');
   const what = (row: AuditLogDto) => t(`actions.${actionKey(row.command)}`);
   const where = (row: AuditLogDto) =>
     row.entityId === null ? t('noCompany') : (companies[row.entityId] ?? t('noCompany'));
   const result = (row: AuditLogDto) => (
     <StatusBadge tone={OUTCOME_TONE[row.outcome]}>{t(`outcome.${row.outcome}`)}</StatusBadge>
   );
+
+  const view = (row: AuditLogDto, pressed: HTMLElement) => {
+    setOpening(row.id);
+    sheet.request(
+      [pressed],
+      (part) => {
+        setSheet(() => part);
+        setOpen(row);
+      },
+      () => {
+        toast.error(common('openFailed'));
+      },
+    );
+  };
 
   if (rows.length === 0) return <p className="text-text-muted">{t('empty')}</p>;
   return (
@@ -67,9 +86,10 @@ export function ActivityList({
                 ref={buttons.ref(r.id)}
                 variant="ghost"
                 size="sm"
+                pending={sheet.pending && opening === r.id}
                 aria-label={t('viewLabel', { action: what(r), time: formatDateTime(r.createdAt) })}
-                onClick={() => {
-                  setOpen(r);
+                onClick={(event) => {
+                  view(r, event.currentTarget);
                 }}
               >
                 {t('view')}
@@ -103,8 +123,9 @@ export function ActivityList({
               ref={buttons.ref(r.id)}
               aria-haspopup="dialog"
               className="hover:bg-surface-2 flex min-h-control-phone w-full flex-col gap-0.5 py-2.5 text-left"
-              onClick={() => {
-                setOpen(r);
+              aria-busy={sheet.pending && opening === r.id}
+              onClick={(event) => {
+                view(r, event.currentTarget);
               }}
             >
               <span className="flex w-full items-baseline justify-between gap-3">
@@ -141,9 +162,9 @@ export function ActivityList({
           </Button>
         </div>
       )}
-      {open === undefined ? null : (
-        <ActivityDetailsSheet
-          row={open}
+      {open === undefined || Sheet === undefined ? null : (
+        <Sheet
+          row={{ ...open, actorName: who(open) }}
           companies={companies}
           screenNames={screenNames}
           closeLabel={common('close')}

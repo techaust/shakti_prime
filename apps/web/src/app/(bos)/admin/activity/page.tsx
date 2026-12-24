@@ -8,7 +8,9 @@ import { Page } from '../../../../components/shell/page';
 import { screenNames } from '../../../../help/screen-names';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
+import { peopleNamed, programNames } from '../../../../screens/activity-names';
 import { activityAsked } from '../../../../screens/audit';
+import { agentNameKey } from '../../../../screens/contract-values';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -39,16 +41,23 @@ export default async function ActivityPage({
     limit: 50,
   };
   const page = await listAuditLog(input);
+  const agents = await getTranslations('agents.names');
+  const programs = programNames((agent) => agents(agentNameKey(agent)), t('system'));
   return (
     <Page title={t('title')} description={t('intro')}>
       {page.ok && people.ok ? (
         <>
-          <ActivityFilters from={dates.from} to={dates.to} people={people.data} />
+          <ActivityFilters
+            from={dates.from}
+            to={dates.to}
+            people={peopleNamed(people.data, programs)}
+          />
           <ActivityList
             key={JSON.stringify(input)}
             initial={page.data}
             asked={input}
             companies={companyNames(access)}
+            programs={programs}
             screenNames={screenNames()}
           />
         </>
