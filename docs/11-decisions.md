@@ -19,6 +19,17 @@ The decisions that govern day-to-day work now, each with its row below:
 
 | Date | Decision | Decided by | Applied in |
 |---|---|---|---|
+| 24-12-2026 | Whoever may make a dealer's order sees that dealer's credit limit and what they owe before making it | Owner | `feat/vs-sales` |
+| 24-12-2026 | The files a customer sent on WhatsApp are deleted with the customer at 24 months, not kept for three years | Owner | `fix/fu-joined-retention` |
+| 24-12-2026 | When a confirmed visit is cancelled and WhatsApp may not be used, the office may call a customer who asked not to be called, once and about that visit alone; the note beside the number stays | Owner | `fix/fu-visit-cancelled` |
+| 24-12-2026 | A warranty claim that waits 15 days for the vendor's answer asks for a person | Owner | `feat/vs-returns` |
+| 24-12-2026 | The load test and the pentest run on production while it holds made-up data alone, behind a mark set by hand on the database, and never after the clean start. This takes the place of "load tests on staging" (27-11-2026) and of the harness's "never production" | Owner | `feat/production-only` |
+| 24-12-2026 | Named people of the group sign in to production for the acceptance tests, on made-up data, before anybody works in it | Owner | `feat/production-only`, the UAT sheets |
+| 24-12-2026 | The owner starts a copy of the database by hand before every release | Owner | `feat/production-only` (`release.yml`) |
+| 24-12-2026 | Production keeps no point-in-time recovery, as decided on 11-12-2026: at worst about seven hours of work are lost | Owner | phase 7's design and G7's brief are corrected |
+| 24-12-2026 | The kept Supabase organisation and AWS account are used; Amplify Pro and Supabase's Small compute are paid from the acceptance tests on | Owner | `feat/production-only`, accounts |
+| 24-12-2026 | The vendors' test accounts (calls, WhatsApp, voice) stand on production during the tests only, and are taken out at the clean start | Owner | `feat/production-only` |
+| 24-12-2026 | Whether the EC2 server takes Amplify's place is decided at the end of the first release's checks, before any tester signs in | Owner | `feat/production-only`, ADR 0022 |
 | 24-12-2026 | Production has one database, and no second project is ever opened: all testing (the group's testers, the load test, the pentest) happens on production with made-up data, and then all of it is cleaned out once, before the first real record, so that the group starts fresh. The clean start rebuilds the database in place, and is refused once the group has started | Owner | the go-live plan, `feat/production-only` |
 | 23-12-2026 | A customer who cannot sign may accept a handover with a tick and their name, with the photo and the place kept, once the electricity company and the bank say they accept it; until then the signature stays required | Owner | built after their answer |
 | 23-12-2026 | The Inventory Manager opens every order of their companies without a price, a rate, an amount or a margin, a dealer's own order included, which they opened with its prices before; a delivery's value stays, since the e-way bill needs it | Owner | `fix/fu-orders-without-prices` |
