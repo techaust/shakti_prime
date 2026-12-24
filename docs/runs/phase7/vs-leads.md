@@ -361,5 +361,10 @@ Code under `apps/web/src` and `packages/*/src` is the same from `d05b2f6b9` to t
 Under way (24-12-2026), on `d3947c34b`, on the production build with the journeys' seed. Findings so far, all met in the browser and compared with the database's rows:
 
 1. **High, confirmed.** A number key held down, or an outcome pressed twice, saves the outcome on the next customers too. A tele-caller held `3` for 1.8 seconds: six outcomes were saved on six customers, and Undo takes back the last one only. Two presses of Not reachable 200 to 700 ms apart saved two customers. `shortcutFor()` (`apps/web/src/screens/calling.ts`) does not look at `event.repeat`, and the next lead's outcomes can be pressed at once.
+2. **Medium, confirmed.** A call that rings takes a person off a lead's own page while their own call is on the line, and the call bar is gone (`apps/web/src/calls/auto-open.ts`).
+3. **Medium, confirmed.** In Answered today an open chat never shows what the customer writes next, and a lead's Messages tab never does (`messages-screen.tsx`, `whatsapp-chats.tsx`).
+4. **Medium, confirmed.** A draft that comes while a person writes their own reply stays after it is sent, and then stands in the box to be sent as a second answer (`reply-box.tsx`).
+5. **Medium, confirmed (on `main` too).** Save pressed on New lead or Walk-in before the scripts arrive puts the customer's name and whole number in the address (question 2 of 24-12-2026).
+6. **Low, confirmed.** The lead that is open is not read again when a colleague takes it; the keys act while the More menu is open; DATABASE names migration 0447 where it is 0459.
 
 Sound so far: fifty calls in a row by keyboard and by thumb (50 wanted, 50 saved, none lost or doubled, five taken back and none of those saved, about 185 ms to the next lead, the focus on its name each time); an outcome with the page reloaded, left or closed inside the ten seconds is saved once; an answer lost on the way is said, and the same outcome pressed again is saved once.
