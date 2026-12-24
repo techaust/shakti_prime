@@ -142,7 +142,24 @@ describe('a team lead of two companies with All companies chosen', () => {
     expect(every).toEqual([...first, ...second].toSorted());
     const nobody = async () =>
       ok(await loadCallingTeam({})).unowned.map((company) => company.entityId);
-    expect(await views(nobody)).toEqual([[1, 2], [1], [2]]);
+    expect(await views(nobody)).toEqual([[], [], []]);
+    // One lead of each team is given to nobody, and back to its caller.
+    const given = [
+      { lead: f.leads.A2, caller: f.callers.one.id },
+      { lead: f.leads.B, caller: f.callers.two.id },
+    ];
+    const giveTo = (owner: (g: (typeof given)[number]) => string | null) =>
+      asMigrator(async (m) => {
+        for (const g of given) {
+          await m`update opportunities set owner_id = ${owner(g)} where id = ${g.lead}`;
+        }
+      });
+    await giveTo(() => null);
+    try {
+      expect(await views(nobody)).toEqual([[1, 2], [1], [2]]);
+    } finally {
+      await giveTo((g) => g.caller);
+    }
     const found = async () => ok(await searchCallLeads({ q: f.tag })).length;
     expect(await views(found)).toEqual([7, 5, 2]);
     const tasks = async () => ok(await listMyTasks({})).items.map((t) => t.id);
