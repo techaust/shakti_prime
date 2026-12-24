@@ -64,6 +64,7 @@ The report names, for each point, the areas that gain and whether a page has to 
 - **Without a word from the page** every value stays, with its name, and the last `numeric` column is the figure. Empty values are left out.
 - **It is read in the order of the columns,** as `dt` and `dd` in a list of rows.
 - **`DataGrid` draws the table or the rows, not both,** once the page works. The server's page holds both, since it does not know the screen, so the list is there before the scripts are. Layout shift measured on Leads, Orders and Team members at 400 px: 0. Elements in the page: 1,893 against 2,812, 1,440 against 2,003, 1,869 against 2,918. A phone turned on its side draws both from then on, so that a question open in a row is not lost. `PlainTable` goes by its own width, on the server, and still draws both.
+- **The figure's name stands in the page once.** It was there twice at first, for the eye and for a screen reader, and the reconciliation journey found two "Paid". The styles draw it for the eye now.
 - **Tests:** `phone-rows.test.tsx` (new); journeys in `design.spec.ts` for the names said, the places, 44 px, the table or the rows, and 320 to 430 px with text at twice its size. `/design?view=rows` (new) shows it.
 
 **2. The last column keeps room for its button.** In a picture: `snap.ts` gave a fixed layout the width of the head, 1 px for the button's column; it now measures the button. Journey: "a picture keeps the room of the button". In the page I found nothing to mend: `PlainTable`'s button keeps to one line and the table slides.
@@ -81,6 +82,16 @@ The report names, for each point, the areas that gain and whether a page has to 
 **8.** `ListBeside` is 300 px wide, or 264 with `listWidth="narrow"`; `FormPage` takes a `note`; `PageMore` a `buttonRef`; `AssistantIcon` and `PinCodeIcon`.
 
 **9. A choice drawn as cards.** Built, on the radio list: `look="cards"`. One that cannot be chosen says why.
+
+**10. What a closed fold holds is not masked** (`shownIn` in `snap.ts`): only a place that is drawn gets a mask. Journey.
+
+**11. A date never breaks at its hyphens.** `keepDates()` (`@shakti/ui/keep-dates`) holds the dates of a sentence together. Rows, tables, `Facts`, the bands, a thing to do and a page's own line do it by themselves, and so does a `time` with a date alone. A page does it for a sentence of its own. Unit test and journey.
+
+**12. The header of a page and of a form.** The count's empty place was what stood between the title and the line under it: it is beside the title now. More alone stays beside the title at 320 px, however long the line under it is. If every other button draws nothing, a phone's bar is not drawn and More stands in the header. The form's `note` is under the buttons, and over them on a phone; beside them it took the room of a long title, which a journey caught.
+
+**13. `WaitBand` is a region named by its title;** one that went wrong is still read out at once.
+
+**14. `UndoIcon`** is in the table.
 
 #### Who gains, and what a page chooses
 Every area gains point 1, 3, 5 and 7 without a change. These lists read better once their columns say their place; until then each value stands there with its name:
@@ -123,6 +134,7 @@ The first form was 1.0 kB heavier. The row's looks went to the kit's styles, and
 #### Tests that named the old look
 - `costs-panel.test.tsx`: the classes of the list. `parts.test.tsx`, `components.test.tsx`, `choices.test.tsx`: the name under the figure, the style of the figure, the classes of the heading and of the tick's label. `data-grid.test.tsx`: two imports. `source-rules.test.ts`: the named exception moved with its class to `styles.css`.
 - `reports.spec.ts`: the name of a row is found by `.phone-name`.
+- `whole-sentences.test.tsx`: the day of a moment is held together in its `time`.
 - `shell.spec.ts`, "ends every page above it": what a closed explanation holds is no longer measured, since it is not drawn. It asks the same of everything that is.
 
 #### For the lead: the last round
