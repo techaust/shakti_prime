@@ -54,6 +54,7 @@ export default async function VoicePage() {
       companies={companies}
       reader={{ playbook: can('knowledge.playbook.draft', 'all') }}
       openCommands={open.ok ? open.data : []}
+      openFailure={firstFailure(open)}
     />
   );
 }

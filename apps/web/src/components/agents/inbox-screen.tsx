@@ -153,12 +153,15 @@ export function InboxScreen({
   counts,
   companies,
   opened,
+  openedFailure,
 }: {
   initial: InboxPageDto;
   counts: InboxWaitingDto['groups'];
   companies: Record<number, string>;
   /** The item the address names, when the first page lacks it; null when it is not in the inbox. */
   opened?: InboxItemDto | null | undefined;
+  /** Why the item the address names could not be read. */
+  openedFailure?: CommandFailure | undefined;
 }) {
   const t = useTranslations('agentInbox');
   const words = useInboxWords();
@@ -544,7 +547,16 @@ export function InboxScreen({
                     ),
                   }
                 : chosenId !== null && known === undefined
-                  ? { id: chosenId, label: t('title'), body: <Gone /> }
+                  ? {
+                      id: chosenId,
+                      label: t('title'),
+                      body:
+                        openedFailure === undefined ? (
+                          <Gone />
+                        ) : (
+                          <FailureMessage failure={openedFailure} />
+                        ),
+                    }
                   : null
             }
             back={

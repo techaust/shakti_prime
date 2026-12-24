@@ -281,6 +281,14 @@ describe('the address', () => {
     expect(page()).toContain(words.list.gone);
   });
 
+  it('names an item that could not be read: it says why, and never that it is gone', async () => {
+    goTo(`/inbox?item=${CHETAN.id}`);
+    const openedFailure = { error: 'internal' as const, sentence: en.errors.internal, attempt: 0 };
+    await mount(screen([ASHA], { openedFailure }));
+    expect(page()).toContain(en.errors.internal);
+    expect(page()).not.toContain(words.list.gone);
+  });
+
   it('names an item further down than the first page: it opens', async () => {
     goTo(`/inbox?item=${CHETAN.id}`);
     await mount(screen([ASHA], { opened: CHETAN }));

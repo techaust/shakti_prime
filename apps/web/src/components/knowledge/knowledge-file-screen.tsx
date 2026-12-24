@@ -26,7 +26,7 @@ import { formatDate } from '../../screens/format';
 import { filesHref } from '../../screens/knowledge';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { askBeforeLeaving } from '../screens/unsaved';
 import { Page } from '../shell/page';
 import { FileText } from './file-text';
@@ -72,20 +72,26 @@ export interface FileKeeper {
 export function KnowledgeFileScreen({
   initial,
   text: initialText,
+  textFailure,
   company,
   keeper,
   rules,
+  rulesFailure,
   part,
   find = '',
   audio,
 }: {
   initial: KnowledgeFileFactsDto;
   text: KnowledgeFileTextDto;
+  /** Why its text could not be read. */
+  textFailure?: CommandFailure | undefined;
   /** The company's name; undefined for a file of every company. */
   company: string | undefined;
   keeper?: FileKeeper | undefined;
   /** The rules made from it, for a person who may write rules. */
   rules?: RulesFromFileDto | undefined;
+  /** Why those rules could not be read. */
+  rulesFailure?: CommandFailure | undefined;
   /** The part the address opens, counted from 1. */
   part?: number | undefined;
   /** The words the file was found by. */
@@ -286,6 +292,9 @@ export function KnowledgeFileScreen({
                   <p className="break-words whitespace-pre-line">
                     {file.transcript ?? t(waiting ? 'file.transcribing' : 'file.noTranscript')}
                   </p>
+                ) : textFailure !== undefined && text === initialText ? (
+                  // Never "no text" for one that was not read; what the page reads later stands.
+                  <FailureMessage failure={textFailure} />
                 ) : (
                   <FileText initial={text} opened={part} find={find} />
                 )}
@@ -297,9 +306,10 @@ export function KnowledgeFileScreen({
           <Section title={t('file.about')}>
             <Facts items={factsOf(file)} />
           </Section>
-          {rules === undefined ? null : (
+          {rules === undefined && rulesFailure === undefined ? null : (
             <Section title={t('file.rules.title')}>
-              <RulesOfFile rules={rules} />
+              <FailureMessage failure={rulesFailure} />
+              {rules === undefined ? null : <RulesOfFile rules={rules} />}
             </Section>
           )}
         </div>

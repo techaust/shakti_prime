@@ -82,6 +82,7 @@ export default async function KnowledgeFilePage({
         key={vault.id}
         initial={vault}
         text={text.ok ? text.data : none}
+        textFailure={firstFailure(text)}
         company={vault.entityId === null ? undefined : names[vault.entityId]}
         {...(canWrite
           ? {
@@ -92,7 +93,11 @@ export default async function KnowledgeFilePage({
               },
             }
           : {})}
-        {...(rules?.ok === true ? { rules: rules.data } : {})}
+        {...(rules === undefined
+          ? {}
+          : rules.ok
+            ? { rules: rules.data }
+            : { rulesFailure: firstFailure(rules) })}
         part={part}
         find={find}
         audio={{ ...(played?.ok === true ? { url: played.data.url } : {}), archived }}

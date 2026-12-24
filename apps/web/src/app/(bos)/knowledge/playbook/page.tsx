@@ -54,6 +54,8 @@ export default async function PlaybookPage({
     about === undefined ? undefined : loadPlaybookPeople(about),
   ]);
   const rule = review?.ok === true ? review.data : undefined;
+  const gone =
+    review?.ok === false && ['playbook_directive_missing', 'forbidden'].includes(review.error);
   // A link to a rule alone, from a file or an answer of Ask: its own list stands beside it.
   if (look.state === undefined && rule !== undefined) {
     redirect(playbookHref({ ...look, state: rule.directive.state }));
@@ -121,7 +123,8 @@ export default async function PlaybookPage({
           page={page.data}
           review={rule}
           people={people?.ok === true ? people.data : undefined}
-          gone={review !== undefined && !review.ok}
+          gone={gone}
+          ruleFailure={review === undefined || gone ? undefined : firstFailure(review)}
           writer={writer}
           canApprove={can('knowledge.playbook.approve', 'all')}
           empty={

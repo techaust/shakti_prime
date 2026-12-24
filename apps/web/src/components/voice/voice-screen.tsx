@@ -80,6 +80,7 @@ export function VoiceScreen({
   companies,
   reader,
   openCommands = [],
+  openFailure,
 }: {
   setUp: boolean;
   /** An Executive stopped Talk to Shakti for everyone (`voice.stop.set`). */
@@ -92,6 +93,8 @@ export function VoiceScreen({
   reader: SourceReader;
   /** VC1: the person's open proposals of the last minutes, read under their sign-in. */
   openCommands?: readonly VoiceCommandDto[];
+  /** Why those proposals could not be read. */
+  openFailure?: CommandFailure | undefined;
 }) {
   const t = useTranslations('voice');
   const [mode, setMode] = useState<TalkMode>('ask');
@@ -427,6 +430,12 @@ export function VoiceScreen({
           />
         )}
         {live === undefined ? null : <TalkNotices live={live} />}
+        {openFailure === undefined || commands.length > 0 ? null : (
+          <div className="flex flex-col gap-1">
+            <p>{t('command.notRead')}</p>
+            <FailureMessage failure={openFailure} />
+          </div>
+        )}
         {commands.length === 0 ? null : (
           <VoiceCommands commands={commands} onChange={setCommands} />
         )}

@@ -35,7 +35,7 @@ import {
   type PlaybookLook,
 } from '../../screens/playbook';
 import { FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import type { RuleWriter } from './new-rule';
 import type { RuleAct } from './rule-pane';
 import type { AskedOfRule } from './rule-question';
@@ -71,6 +71,7 @@ export function PlaybookScreen({
   review: opened,
   people,
   gone,
+  ruleFailure,
   writer,
   canApprove,
   empty,
@@ -82,6 +83,8 @@ export function PlaybookScreen({
   people?: PlaybookPeopleDto | undefined;
   /** The address names a rule this person cannot open. */
   gone: boolean;
+  /** Why the rule the address names could not be read, when it was not refused. */
+  ruleFailure?: CommandFailure | undefined;
   writer: RuleWriter;
   canApprove: boolean;
   /** What stands here when the list has no rule. */
@@ -219,7 +222,7 @@ export function PlaybookScreen({
     };
   }, []);
 
-  if (rules.length === 0 && rule === undefined && !gone) return empty;
+  if (rules.length === 0 && rule === undefined && !gone && ruleFailure === undefined) return empty;
 
   const state = look.state ?? 'draft';
   return (
@@ -228,6 +231,7 @@ export function PlaybookScreen({
       data-beside-open={rule === undefined ? undefined : ''}
     >
       {gone ? <NoticeBand tone="plain" title={t('review.gone')} /> : null}
+      <FailureMessage failure={ruleFailure} />
       <ListBeside
         listLabel={t(`list.${state}`)}
         list={

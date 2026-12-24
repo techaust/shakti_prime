@@ -276,10 +276,15 @@ function useFactsOf(
 ) {
   const t = useTranslations('playbook');
   const byOn = (name: string | null | undefined, on: string) =>
-    t.rich('review.byOn', {
-      name: name ?? t('review.someone'),
-      date: () => <time dateTime={on}>{formatDate(on)}</time>,
-    });
+    // The names were not read: the day alone, never that nobody knows the person.
+    people === undefined ? (
+      <time dateTime={on}>{formatDate(on)}</time>
+    ) : (
+      t.rich('review.byOn', {
+        name: name ?? t('review.someone'),
+        date: () => <time dateTime={on}>{formatDate(on)}</time>,
+      })
+    );
   return [
     { id: 'for', label: t('review.for'), value: companyName ?? t('list.everyCompany') },
     { id: 'who', label: t('review.who'), value: t(`audience.${d.audience}`) },

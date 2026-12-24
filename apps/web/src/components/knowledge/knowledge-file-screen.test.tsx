@@ -128,6 +128,18 @@ describe('a file’s page', () => {
     expect(html).not.toContain(words.openButton);
   });
 
+  it('says that its text or its rules could not be read, never that there are none', async () => {
+    const failed = { error: 'internal' as const, sentence: en.errors.internal, attempt: 0 };
+    const html = await shown(
+      {},
+      { text: textOf(0, 0, 0), textFailure: failed, rules: undefined, rulesFailure: failed },
+    );
+    expect(html).not.toContain(words.noText);
+    expect(html).not.toContain(words.rules.none);
+    expect(html).toContain(words.rules.title);
+    expect(html.split(en.errors.internal)).toHaveLength(3);
+  });
+
   it('offers nothing the server would refuse', async () => {
     for (const html of [
       await shown({ state: 'archived' }),

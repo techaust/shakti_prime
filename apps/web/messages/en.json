@@ -10159,6 +10159,7 @@
       "you": "you",
       "unknownLead": "a lead you can no longer see",
       "unknownPerson": "a person you can no longer see",
+      "notRead": "Requests that wait for you to confirm could not be shown.",
       "heading": "Waiting for you to confirm",
       "intro": "Nothing is done until you tap Confirm.",
       "more": "{count, plural, one {One more after this.} other {# more after this.}}",

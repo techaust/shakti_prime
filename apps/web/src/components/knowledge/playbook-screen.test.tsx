@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { PlaybookDirectiveDto, PlaybookReviewDto } from '@shakti/contracts';
+import type { PlaybookDirectiveDto, PlaybookPeopleDto, PlaybookReviewDto } from '@shakti/contracts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../../testing/mount';
 import { router } from '../../testing/navigation';
 import { there } from '../../testing/there';
+import type { CommandFailure } from '../screens/use-command';
 import { PlaybookScreen } from './playbook-screen';
 
 const actions = vi.hoisted(() => ({
@@ -89,14 +90,23 @@ const screen = (
     canApprove = true,
     rules = list,
     gone = false,
-  }: { canApprove?: boolean; rules?: PlaybookDirectiveDto[]; gone?: boolean } = {},
+    people = { writtenByName: 'A Manager', approvedByName: null },
+    ruleFailure,
+  }: {
+    canApprove?: boolean;
+    rules?: PlaybookDirectiveDto[];
+    gone?: boolean;
+    people?: PlaybookPeopleDto | null;
+    ruleFailure?: CommandFailure;
+  } = {},
 ) => (
   <PlaybookScreen
     look={{ ...LOOK, rule: review?.directive.id }}
     page={{ directives: rules, nextCursor: null }}
     review={review}
-    people={{ writtenByName: 'A Manager', approvedByName: null }}
+    people={people ?? undefined}
     gone={gone}
+    ruleFailure={ruleFailure}
     writer={{
       companies: [{ id: 1, name: 'Shakti Supreme' }],
       allCompanies: true,
@@ -262,6 +272,21 @@ describe('the list beside the rule', () => {
     box.focus();
     await press('j');
     expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('says why the rule the address names was not read, and never that it is gone', async () => {
+    const failure = { error: 'internal' as const, sentence: en.errors.internal, attempt: 0 };
+    await mount(screen(undefined, { ruleFailure: failure }));
+    await settled();
+    expect(document.body.textContent).toContain(en.errors.internal);
+    expect(document.body.textContent).not.toContain(words.review.gone);
+  });
+
+  it('gives the day alone when the names could not be read', async () => {
+    await mount(screen(reviewOf(directive(1)), { people: null }));
+    await settled();
+    expect(document.body.textContent).toContain(words.review.writtenBy);
+    expect(document.body.textContent).not.toContain(words.review.someone);
   });
 
   it('says that a rule the address names cannot be opened', async () => {

@@ -184,6 +184,14 @@ describe('/voice before a talk', () => {
     expect(page()).toContain(words.typed.heading);
   });
 
+  it('says when what waits for a yes could not be read, and still offers a talk', async () => {
+    const openFailure = { error: 'internal' as const, sentence: en.errors.internal, attempt: 0 };
+    await show({ openFailure });
+    expect(page()).toContain(words.command.notRead);
+    expect(page()).toContain(en.errors.internal);
+    expect(start()).toBeDefined();
+  });
+
   it('names three talks and asks the recording question, with no answer filled in', async () => {
     await show();
     for (const talk of ['ask', 'command', 'teach'] as const)

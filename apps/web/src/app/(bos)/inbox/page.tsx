@@ -101,6 +101,7 @@ async function waitingBody(
         counts={counted.ok ? counted.data.groups : []}
         companies={companies}
         opened={opened}
+        openedFailure={named === undefined ? undefined : firstFailure(named)}
       />
     </PageErrorSentences>
   );
