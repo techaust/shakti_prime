@@ -242,6 +242,10 @@ The search as this round changes it, staff with their numbers and addresses firs
 
 On a phone with the text doubled *Set targets* runs 3 px past its button in the bar at the foot (`ActionBar`); a caller's row with a late call is taller than the others; the sort icons stand away from headings of two lines (`PlainTable`). With the points above.
 
+### 25-12-2026, the lead: one more point for the kit
+
+From the check of `fix/fu-person-leaves` (PC8): at 320 px, and with twice the text, a question with a long text opens scrolled down to its buttons, its title and first lines out of sight. The kit's question opens at its top, with the first focus where it is now (`focus({ preventScroll: true })` or the like); a journey or unit test with a long text.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
