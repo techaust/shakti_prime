@@ -73,3 +73,32 @@ export function monthKey(month: string): MonthKey {
 export function monthParam(value: string | string[] | undefined): string | undefined {
   return typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : undefined;
 }
+
+/** A money string (`1234.50`) in paise, for a difference shown while a person types. */
+const paiseOf = (money: string) => BigInt(money.replace('.', ''));
+
+/**
+ * How the stock's value here stands to Tally's, both as money strings: more, less or the same, and
+ * by how much. The record keeps the server's own figure; this one is said beside the box.
+ */
+export function stockDifference(
+  here: string,
+  tally: string,
+): { stands: 'more' | 'less' | 'same'; by: string } {
+  const paise = paiseOf(here) - paiseOf(tally);
+  const digits = String(paise < 0n ? -paise : paise).padStart(3, '0');
+  return {
+    stands: paise === 0n ? 'same' : paise > 0n ? 'more' : 'less',
+    by: `${digits.slice(0, -2)}.${digits.slice(-2)}`,
+  };
+}
+
+/** The months the form offers, the newest first: those over, of the years it goes back. */
+export function offeredMonths(current: string): string[] {
+  const oldest = `${String(offeredYears(current).at(-1) ?? 0)}-01`;
+  const months: string[] = [];
+  for (let month = previousMonth(current); month >= oldest; month = previousMonth(month)) {
+    months.push(month);
+  }
+  return months;
+}

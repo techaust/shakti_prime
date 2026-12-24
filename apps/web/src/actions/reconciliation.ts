@@ -4,15 +4,12 @@
 // wrappers (docs/06-api.md §4): parse → request context → command or query → DTO.
 
 import {
-  SearchReconTargetsInput,
   LinkVoucherInput,
   ReconQueueInput,
   UnlinkVoucherInput,
   type LinkedVoucherPageDto,
-  type ReconCandidateDto,
   type ReconQueuePageDto,
   type VoucherLinkDto,
-  TallyWorkInput,
   type TallyWorkCountsDto,
   TallyWorkInput,
   type TallyLastReadDto,
@@ -24,7 +21,6 @@ import {
 import {
   executeCommand,
   executeQuery,
-  searchReconTargets as searchReconTargetsQuery,
   linkVoucher as linkVoucherCommand,
   listLinkedVouchers as listLinkedVouchersQuery,
   listReconQueue as listReconQueueQuery,
@@ -65,23 +61,6 @@ export async function listLinkedVouchers(
       { entityIds: [input.entityId], requestId },
       (ctx) => listLinkedVouchersQuery(ctx, input),
       { name: 'listLinkedVouchers' },
-    );
-  });
-}
-
-/** The orders and proformas of one company with the number typed. */
-export async function searchReconTargets(
-  rawInput: unknown,
-): Promise<ActionResult<ReconCandidateDto[]>> {
-  return toResult('searchReconTargets', async () => {
-    const principal = await signedIn();
-    const input = parseInput(SearchReconTargetsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (ctx) => searchReconTargetsQuery(ctx, input),
-      { name: 'searchReconTargets' },
     );
   });
 }

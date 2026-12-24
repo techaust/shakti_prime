@@ -5,13 +5,12 @@ import { Button, toast } from '@shakti/ui';
 import { DownloadIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
 import { exportExpenseReimbursement, reimburseExpenses } from '../../actions/expense-approval';
 import { reimbursementCsv } from '../../screens/expense-approval';
 import { formatCount, formatRupees } from '../../screens/format';
 import { useCommand } from '../screens/use-command';
 import { saveCsv } from './save-csv';
+import { useAsking } from './use-asking';
 import { useFailureText } from './use-failure-text';
 
 /**
@@ -29,23 +28,13 @@ export function PayMonth({
 }) {
   const t = useTranslations('finance.expenses.pay');
   const common = useTranslations('common');
-  const router = useRouter();
-  const failureText = useFailureText();
-  const { run, pending, failure } = useCommand(reimburseExpenses);
-  const [asking, setAsking] = useState(false);
+  const { ask, run, question } = useAsking(reimburseExpenses);
   const total = formatRupees(preview.total);
   return (
     <>
-      <Button
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        {t('open', { total })}
-      </Button>
+      <Button onClick={ask}>{t('open', { total })}</Button>
       <Question
-        open={asking}
-        onOpenChange={setAsking}
+        {...question}
         title={t('question', { total, month })}
         detail={t('detail', {
           count: preview.claimCount,
@@ -53,15 +42,8 @@ export function PayMonth({
         })}
         confirmLabel={t('confirm')}
         keepLabel={common('notNow')}
-        pending={pending}
-        error={failureText(failure)}
-        failed={common('openFailed')}
         onConfirm={() => {
-          run({ entityId: preview.entityId, month: preview.month }, () => {
-            setAsking(false);
-            toast.success(t('done', { month }));
-            router.refresh();
-          });
+          run({ entityId: preview.entityId, month: preview.month }, () => t('done', { month }));
         }}
       />
     </>
