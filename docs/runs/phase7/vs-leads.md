@@ -282,4 +282,9 @@ From `fix/fu-customers-across` (seat 16, its points 1 to 3), which comes to `mai
 
 GitHub's run showed it in a journey (`uat.spec.ts:232`): the company chosen on New lead before the page's scripts have arrived stays chosen on the screen, while the lines of business stay those of the first company. On a slow phone a person meets the same. When you draw New lead and Walk-in customer, the form reads what the boxes hold once it is ready, or the boxes cannot be used before.
 
+### Questions for the lead, 24-12-2026, seat 8
+
+1. **`LOAD_PATHS` in `.github/workflows/ci.yml` needs one more name.** The load run follows the new Calling and calls `apps/web/src/actions/leads-page.ts`, which the list does not name, so `e2e/support/ci-journeys.test.ts` fails ("runs for every action and page its scenarios call"). The line `^apps/web/src/actions/(calling|files|imports|orders|quotes|result|search|support)\.ts$` becomes `(calling|files|imports|leads-page|orders|quotes|result|search|support)`. A seat does not change a workflow, so the test is left failing and the file as it is. The change needs the owner's `checks-ok`, as the new line of `js-budget.json` does.
+2. **A form pressed before its scripts arrive: a slice of its own?** What is chosen and typed before then counts now. Save pressed before then is another matter: by the code, not yet tried in a browser, the browser sends the form itself as a plain page load, with the name and the phone number in the address. Every staff form built as `<form onSubmit>` would do the same, so it is not mended here for two of them.
+
 ## Review
