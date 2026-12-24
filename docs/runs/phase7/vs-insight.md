@@ -465,14 +465,14 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 |---|---|---|---|
 | F1 | The grid's columns go by the room its own box has against the size of the text; with less, a person's targets stand under each other | `components/targets/targets-grid.tsx:275`, `target-row.tsx:48` | `e2e/targets.spec.ts:491`: nine widths, and text at twice its size |
 | F2 | No choices are drawn where there is nothing to choose | `components/reports/report-page.tsx:201` | `report-page.test.tsx:140` |
-| F3 | "Orders from these leads" and "Value of orders from these leads"; a line under them gives the orders confirmed in the days and their value by Home's own rule (`salesBySegmentSql()`), with a link to Time to deliver orders for the same days for whoever may open it. Who is shown no such count on Home, a team lead for one, is not shown the line | `packages/domain/src/queries/reports/leads-and-orders.ts:70`, `components/reports/leads-report.tsx:251` | `report-pages.test.ts:361`, `:378`, `:392`; `reports.test.tsx:141`; `e2e/reports.spec.ts:190`, beside Home |
-| F4 | Every step at which a project waits is a row, whichever days are chosen; the sentence says so when none started | `packages/domain/src/queries/reports/project-cycle.ts:109`, `screens/report-answers.ts:153` | `report-pages.test.ts:509`, `reports.test.tsx:451` |
+| F3 | "Orders from these leads" and "Value of orders from these leads"; a line under them gives the orders confirmed in the days and their value by Home's own rule (`salesBySegmentSql()`), with a link to Time to deliver orders for the same days for whoever may open it. Who is shown no such count on Home, a team lead for one, is not shown the line | `packages/domain/src/queries/reports/leads-and-orders.ts:70`, `components/reports/leads-report.tsx:251` | `report-pages.test.ts:367`, `:384`, `:398`; `reports.test.tsx:141`; `e2e/reports.spec.ts:190`, beside Home |
+| F4 | Every step at which a project waits is a row, whichever days are chosen; the sentence says so when none started | `packages/domain/src/queries/reports/project-cycle.ts:109`, `screens/report-answers.ts:153` | `report-pages.test.ts:519`, `reports.test.tsx:451` |
 | F5 | `signedInIn()` for the grid and for setting a target; the sentence of an empty grid goes by the company's own grants | `actions/targets.ts:40`, `:98`; `app/(bos)/targets/page.tsx:44` | `report-companies.test.ts:372` to `:412`, `targets/page.test.tsx:56` |
 | F6 | The tab names a report only to whoever may open it | `app/(bos)/reports/[report]/page.tsx:54` | `report-page.test.tsx:168` |
 | F7 | A dash where a loan or an application is over | `components/reports/standing-report.tsx:37`, `:54` | `reports.test.tsx:464` |
 | F8 | A tab with no signal keeps the page and says why, on the reports, the jobs and Targets | `components/reports/view-link.tsx:12` | `view-link.test.tsx:55`, `:60`, `:66`; `e2e/reports.spec.ts:290` |
 | F9 | Choose dates puts two dates in the address and nothing else | `components/reports/report-page.tsx:46` | `report-page.test.tsx:118` |
-| F10 | The page asks the clock once, and each read is sent that day | `components/reports/report-page.tsx:68`, `period-report-page.tsx:244`, `stock-report-page.tsx:70`; `packages/domain/src/queries/reports/shared.ts:98` | `report-page.test.tsx:98`, `report-pages.test.ts:402` |
+| F10 | The page asks the clock once, and each read is sent that day | `components/reports/report-page.tsx:68`, `period-report-page.tsx:244`, `stock-report-page.tsx:70`; `packages/domain/src/queries/reports/shared.ts:98` | `report-page.test.tsx:98`, `report-pages.test.ts:408` |
 | F11 | Where the table does not fit, each row opens to all its figures. The table of leads had the same fault at 820 px and has the same mend | `components/reports/open-rows.tsx`, used at `jobs-report.tsx:167`, `:308` and `leads-report.tsx:200` | `reports.test.tsx:302`, `e2e/reports.spec.ts:218` |
 | F12 | The library's rows go by their own room; the header of Targets has its line only once the page is scrolled | `components/reports/find-report.tsx:85`, `components/targets/targets-grid.tsx` (`useScrolled()`) | `e2e/reports.spec.ts:218`, `e2e/targets.spec.ts:491` |
 | "Under a day" | The tables say it in the chart's words | `steps-report.tsx:55`, `delivery-report.tsx` | `reports.test.tsx:421` |
@@ -495,8 +495,11 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 | Unit tests | `08bcd0fa8` | web 3,732 passed, 1 skipped; domain 4,571, ui 275, contracts 392, db 249 passed |
 | `pnpm build`, `js-budget` | `08bcd0fa8` | pass; 139 pages within their limits |
 | `check-doc-links.py` | `dd15d0152` | `bad 1`, `main`'s run file of fu-label-files |
-| `pnpm test:security` | `08bcd0fa8` | SUITES |
+| `pnpm test:security`, whole, once, on a new empty database | `08bcd0fa8` | db 122 files, 3,970 passed; web 85 files, 1,118 passed, 3 skipped; domain 217 files, 3,723 passed, **6 failed** (below) |
+| The three files of the six, alone, on that same database | `b38754481` | 78 passed |
 | Journeys on the production build | | JOURNEYS |
+
+**The six failures were this round's own,** in `report-pages.test.ts` (4), `reports.test.ts` and `reports-export.test.ts`, all on the project steps. Since F4 a step where anybody waits now is a row whichever days are chosen, and the files run before these leave 12 active projects at another step of the same company. The tests expected the steps of their own projects and no other row, which holds only while nobody else waits. The code does what F4 asks, so the tests were wrong and are mended: they compare the steps of their own days, and each further row must have somebody waiting and time nothing (`stepsOfTheDays()` in `tests/fixtures/report-data.ts`). On the same database the six fail as they were and pass as they are, and F4's test still fails on the code before F4. **The whole domain suite was not run again after the mend;** only tests changed.
 
 **How fast,** `EXPLAIN (ANALYZE)` at 50,000 leads, 100 runs, the 95th in milliseconds as `app_user` / `app_reader`, measured before the second merge
 
