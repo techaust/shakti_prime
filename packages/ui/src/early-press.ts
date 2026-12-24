@@ -116,5 +116,5 @@ function earlyPress(): void {
   };
 }
 
-/** The first script of every page (`app/layout.tsx`), written into its HTML. */
+/** The first script of every staff page, written into its HTML by `app/(bos)/layout.tsx`. */
 export const EARLY_PRESS_SCRIPT = `(${earlyPress.toString()})()`;
