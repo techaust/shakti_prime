@@ -19,6 +19,11 @@ const none = vi.hoisted(() => () => Promise.reject(new Error('no action runs in 
 vi.mock('../../actions/privacy', () => ({ choosePrivacyItem: none, erasePrivacyRequest: none }));
 vi.mock('../../actions/dialling', () => ({ playRecording: none }));
 vi.mock('../../actions/documents', () => ({ openDocument: none }));
+// The part of the section that loads beside the page, at once.
+vi.mock('next/dynamic', async () => {
+  const { ErasureChoices } = await import('./erasure-choices');
+  return { default: () => ErasureChoices };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 /** The page as its words, and the raw markup for what is not a word. */

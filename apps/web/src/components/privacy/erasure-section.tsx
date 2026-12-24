@@ -5,9 +5,13 @@ import { Button } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { formatDateTime } from '../../screens/format';
-import { ErasureChoices, type Chosen } from './erasure-choices';
+import type { Chosen } from './erasure-choices';
+
+// Only an erasure in hand asks about records: every other case is read without this part.
+const ErasureChoices = dynamic(() => import('./erasure-choices').then((m) => m.ErasureChoices));
 
 /** What the last question before an erasure says of the choices made; none when none was asked. */
 export interface EraseQuestion {
