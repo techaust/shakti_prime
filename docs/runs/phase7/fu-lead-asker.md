@@ -314,6 +314,18 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 - The queue's order, the opt-out mark and the rule that one person's withdrawn consent stops calls to the customer are unchanged.
 - The language a lead is handed over by, the payment reminder, the papers asked for and the visit's number stay the customer's, as the brief says.
 
+### 24-12-2026, the lead: the review of data and rights, and the fix round
+
+Father, son and one phone, tried to the end: this is what the review is for. All five findings are mended here.
+
+1. **The erasure's text:** this slice stands on `fix/fu-erase-own` as it is when its fixes are reported, never on a copy taken earlier. Take that branch in last, write both functions afresh from its text plus this slice's lines, and show the difference of each body in the report. This slice merges after it.
+2. **Somebody else's words on a lead.** When the name given is not the lead's person's and nobody can be named, the row says so: asked by somebody else, not known who. Such a row, its words and its papers are left out of the lead person's copy and are not the lead person's at an erasure; at the erasure of anybody on that number or that customer the office is shown them and decides, as for every unclear record. The lead's page says "Another person asked on this number", with the name given while it is kept.
+3. **One lead, one person told.** `app.whatsapp_customer_chat()` takes the lead: a chat on a number of that lead's person comes first, then the order as `main` has it. Every message of an order, a dispatch, a visit and a handover goes by it, with one test for each kind.
+4. **A join undone:** what a person who is no longer on the customer asked again on that lead is treated as shared: left out of the copy, asked about at the erasure.
+5. **The walk-in's audit row** keeps neither name nor number, as `crm.lead.ingest` does. The rows written before are found by the erasure where the lead or the customer they made names them, else they go with the audit's own months; say which.
+
+Seat 4's review of the people's side is still being written: its findings of medium and more come into this round when they stand here. `report: fu-lead-asker fixes`.
+
 ## Review
 
 ### Data and rights, seat 11, lane 979
@@ -324,15 +336,67 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 | # | Severity | Where | What is wrong, and what it does | Fix |
 |---|---|---|---|---|
 | 1 | **High**, for the prep (confirmed by the texts) | `0475_fu_lead_asker_rls.sql`, `app.privacy_shared_records()` and `app.erase_privacy_subject()` | **Both are written on an old text of the erasure.** The report says that the erasure's later commits touch "its run file only". They do not any more: against the text taken in here, its migration now changes `erase_privacy_subject()` by +191 −50 lines and `privacy_shared_records()` by +60 −48, changes nine more functions and adds seven. Merged with the files as they stand, this slice's later migration (a) puts the old erasure back, without looking again once an order has closed, the claims and the counts, and (b) makes a second `privacy_shared_records(uuid[], uuid[])` beside the erasure's new one with three arguments, the last with a default: Postgres then refuses each call with two arguments as "not unique", so every copy fails | Make the two again from the erasure's latest text, by hand, with only this slice's lines (listed below), then run this slice's and the erasure's suites on the result |
-| 2 | **Medium**, a gap until the rest of point 6 is built (by the code; a run of it is waiting for the lock) | `app.whatsapp_customer_chat()` on `main` (0473), called by `app.whatsapp_queue_milestone()` and `app.visit_cancel_check()` | **One lead's messages go to two people.** The quote now goes to the lead's person. `main`'s function still orders by the chat it is given, then by the newest message, so a message sent with no chat named goes to whoever of the customer wrote last: the order, dispatch, visit or handover message of the son's lead can reach another person of the family | As the report says: the lead as one more argument, "a chat on a number of that lead's person" between the two order lines of both branches (`p_lock` or not), the old four-argument function dropped, its revoke repeated from `public, app_user, app_reader, readonly_reporter`, and both callers changed in one migration |
+| 2 | **High** (run) | `app.ingest_lead_write()`, the `enquiry_repeated` row; `app.privacy_shared_records()`, `asked_again`; and the form's `attachEnquiry()` in the same way by the code | **A son's words and bill are given to his father, and stay when the son is erased.** The son fills in the website form under his own name from his father's phone, and it joins his father's open lead. The platform sees that the name is not the father's and rightly names nobody, but it then writes that down nowhere: the row looks as if nothing was known. The lead names the father, so all on it is his. Run, with the son on the same customer on a number of his own: the father's copy held "Please send me the subsidy papers for my own roof", the son's electricity consumer number and his monthly bill; the son's copy held nothing; his erasure asked about nothing | Say it on the row when a name was given and is not the lead's person's (a flag, no name), and let `asked_again` make such a lead unclear, as another person's id does. A case with the note and the answers, for the copy and for both erasures |
+| 3 | **Medium**, point 6 is no longer waiting (run on this branch; `main`'s text read) | `app.whatsapp_customer_chat()` on `main` (0473), called by `app.whatsapp_queue_milestone()` and `app.visit_cancel_check()` | **One lead's messages go to two people.** Run with two people of one customer: the quote went to the lead's person, and the confirmation of its order, with its number and "Rs 67,200.00", to the other, who had written last. `main`'s function keeps that rule, for the order, dispatch, visit and handover messages | As the report says: the lead as one more argument, "a chat on a number of that lead's person" between the two order lines of both branches (`p_lock` or not), the old four-argument function dropped, its revoke repeated from `public, app_user, app_reader, readonly_reporter`, and both callers changed in one migration |
+| 4 | **Medium** (run) | `app.privacy_export_records()` with `lead`/`asked_again` | **After a join is undone, one customer's copy holds the other's words.** A and B joined, B's person writes on A's lead, the join undone. The row says by id who asked, yet A's copy held "Bhanu words" and B's two consent entries; B's erasure asked about nothing, so they stay. An unclear record is left out of a copy only on a customer others share, and A's is A's alone again | In the copy, leave out what stands on a lead another person asked again on from that moment, or treat `asked_again` by someone not on the customer as shared |
+| 5 | **Medium**, *before* (run) | `commands/crm/take-enquiry.ts`, its audit row | **A walk-in's name outlives the erasure.** `crm.enquiry.take` writes an audit row of its own with the typed name and the last four digits, and no aggregate or customer id, so no erasure finds it. After the son's erasure his full name was still in `audit_logs.input_json`, with *Keep* and with *Erase* | An `auditInput` without the person's name and number, as `crm.lead.ingest` has |
 
 #### Against `main` at `63a819c69`, by the texts
 - `main`'s 0472 and 0473 redefine none of the functions, checks, triggers, grants or policies that this branch's four migrations do. The numbers alone clash, and the erasure's branch has already moved its two to 0474 and 0475, so this slice's two go after those.
 - `app.ensure_account_entity()` (0016, its search path set again in 0024), `app.ingest_lead_write()` (0457) and `app.unmerge_customers()` (0451) differ from `main`'s latest by the brief's lines only.
 - `packages/domain/src/sales/quote-whatsapp.ts` conflicts: `main`'s join to the numbers the company uses now and this slice's order both stay.
 
-#### Still to run
-The probes of each way a lead is made, of the rights by role and pool, and of the erasure and the copy are written and wait for the machine's lock. Nothing of them is claimed here yet.
+#### Who is named, each way (run by the commands, the tables read as their owner)
+| The case | The form and a walk-in | Website, Meta, Google | WhatsApp, IVR, missed call |
+|---|---|---|---|
+| Known number, own name | a new customer, its own person | him | him |
+| Another name on that number | a new customer, its own person | nobody | the one who has the number, as the brief decides |
+| Father and son on one number, the son writes | a new customer, its own person | the son | nobody |
+| The same, a third name | a new customer, its own person | nobody | nobody |
+| B joined into A, B's person writes | a new customer, its own person | B's person, on A | B's person, on A |
+| The same, undone | a new customer, its own person | B's person, on B | B's person, on B |
+| A person archived, or erased before, writes again | a new customer | a new customer | a new customer |
+| One person typed in on two customers | a new customer | the record of the customer the lead is on | the same |
+| Again, on the father's open lead, from the son's own number | the lead stays the father's, the row says the son | the same | the same |
+
+All of them are right by the brief. That the form makes a new customer for a known number is `main`'s rule (a duplicate card), not this slice's.
+- **Two at once, one new number,** six pairs: the second waited each time and nobody was named wrongly. A form after a website lead makes a second customer when the names differ, as on `main`.
+- **While the lead is open:** a contact cannot be deleted (its key), an erased one's lead is archived and blanked, and no request role may delete a link.
+
+#### Rights (run, 19 roles, companies 1, 2 and both, on both pools)
+- A stranger of the company, one of another company and an id that does not exist are refused alike by the table, for every role; no role changes a lead's person or moves a link. Company 2 alone sees no lead, person or number of company 1.
+- `account_contacts`: `app_user` may update `role` and the stamps only, and nobody but the owner deletes. Its writers on `main`, here and on `feat/vs-customers` only insert, or are definers, so nothing breaks.
+- The events of a lead hold codes only, no person.
+
+- As the lead's owner, each of the six roles that work leads, in one company and in two, on both pools: the list, the queue, the bar with `askedBy`, and the number shown are all the lead's person's.
+- Project manager, Accounts, the sizing assistant and the briefing see that person's name in the list, as they saw the Owner's; triage and the Co-pilot get the person's id on the lead and no name.
+
+#### The erasure and the copy (run: one person made eight enquiries by the form, a walk-in and the integrations' command, then every id, text and JSON column of every table searched)
+- Each of the two copies held no name, number or id of the other, where the one who asked again was known.
+- Name and number after the erasure: only finding 5's audit row, and the answer kept in `idempotency_keys` (name and number), which goes with its key when that expires.
+- The id stays, on purpose or as before: on the blanked contact, its consents, its erased lead, the audit rows and the seven `enquiry_repeated` rows, those on the father's kept lead too. It leads to a contact with no name.
+- A lead made after a join by a person who then goes back names nobody and is not reached by that person's erasure, as the lead agreed.
+
+#### Finding 2, against before
+The same scene with the father's lead emptied of its person, which is how the rules read it before this slice: his copy held no lead, note or answer, and both erasures asked about the lead and the note. With the lead naming him, his copy hands them over and the son's erasure asks nothing. So it comes with this slice.
+
+#### One more, low
+| # | Severity | Where | What is wrong | Fix |
+|---|---|---|---|---|
+| 6 | Low (run) | `packages/db/tests/security/lead-makers.test.ts` | A fourth way of my own, in `packages/domain/src/commands/crm`, passed the suite (6 of 6): `schema['opportunities']` under a short name, and an insert through a helper that takes the table | Match the bracket form, and count any `.insert(` of a bare name in a file that mentions the leads |
+
+#### Whose the migrations are
+0472 and 0473 here are `fix/fu-erase-own`'s, an old text of its 0474 and 0475; they are dropped at the prep and were read only where this slice leans on them. This slice's own are 0474 (the column) and 0475. Its lines to carry onto the erasure's new text: in `privacy_shared_records()`, `contact_id` in `lead_shown` and the person named read first (after the erasure's own `v_theirs` and `v_kept`), `asked_again`, and the two tests in `lead`; in `erase_privacy_subject()`, the wider lock on the leads, `contact_id` in the update of the erased leads, and the emptying of the kept ones. The erasure's update now skips a lead erased before, which is right for the link too. When it looks again after an order closes, an erased person's own `enquiry_repeated` row reads as somebody else's: a case for that belongs in the prep.
+
+#### Not checked
+- **No journey was run,** and no screen, picture or dark or narrow page: seat 4's part. I listed the cases of the calling, dialling, leads, walk-in, WhatsApp quote, duplicates, privacy and lead sources specs and read part of the privacy one. None of the listed cases is named for a call or a quote on a customer of two people.
+- The web workers themselves (a signed Meta, Google, WhatsApp or website delivery): their code was read to the command, and the command was run. An import was read, not run here; the builder's cases cover it.
+- The full suites, the build and the plans again: the builder's figures leave no doubt that asked for it.
+- The slice merged with `main` and with the erasure as it is now.
+
+#### Verdict
+**Not ready to merge.** Findings 1 and 2 block it. Finding 3 is the open half of the brief's point 6 and belongs in the same round. Findings 4 and 6 can follow; 5 was there before and is a small change. Who is named, the refusals, the rights and the undoing are sound.
+
 ### Review, people (seat 4, lane 980)
 
 24-12-2026, Opus 5.6 at high, on `37edd9074`, the production build in the cloud VM. The verdict comes last. *Slice*: this branch brings it. *Before*: so without it. *Erasure*: `fix/fu-erase-own`'s lines. "Tried" is on the screens, with the stored row read beside it; "read" is the code only.
