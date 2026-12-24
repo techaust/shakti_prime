@@ -170,6 +170,12 @@ export const PaperToCheckDto = z
     askedFor: z.array(DocumentRequirementKeySchema),
     /** The papers the project's current step still needs: their kinds are offered first. */
     needed: z.array(DocumentRequirementKeySchema),
+    /** What each of those takes in this company, so a kind of paper goes where it is accepted. */
+    accepts: z.array(
+      z
+        .object({ requirementKey: DocumentRequirementKeySchema, kinds: z.array(DocumentKindSchema) })
+        .strict(),
+    ),
     /**
      * False for an identity or bank paper the reader may not open, file or reject. A kind of that
      * sort is filed only with the same right (`mayFileSensitive`).

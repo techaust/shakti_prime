@@ -172,19 +172,17 @@ function itemsSql(
     ),`;
 
   if (wanted('approval')) {
-    // To send and to put right: whoever writes the company's projects or records the answers. A
-    // Field Engineer's queue holds the papers of their projects, and what they sent themselves.
-    if (reader.writesCompany || reader.approves) {
-      parts.push(sql`
+    // To send and to put right: whoever writes the project, the company's or their own, as its
+    // page offers it.
+    parts.push(sql`
         select 'todo', 'approval_returned', g.id, g.entity_id, g.project_id, g.state_changed_at,
                false, true
           from gates g where g.state = 'rejected' and ${writes(reader, sql`g.project_id`)}`);
-      parts.push(sql`
+    parts.push(sql`
         select 'todo', 'approval_to_send', g.id, g.entity_id, g.project_id, g.stage_since, false, true
           from gates g
          where g.state = 'pending' and ${writes(reader, sql`g.project_id`)}
            and not exists (select 1 from missing m where m.project_id = g.project_id)`);
-    }
     parts.push(sql`
         select 'waiting', 'with_authority', g.id, g.entity_id, g.project_id,
                coalesce(g.submitted_at, g.state_changed_at), g.submitted_by = ${reader.id}::uuid,
@@ -424,6 +422,13 @@ export function paperToCheckQuery(
            i.sensitive, i.may_file, r.step_key, r.requirement_keys,
            coalesce((select m.missing from app.projects_missing_documents(array[i.project_id]) m),
                     '{}') as needed,
+           coalesce((select json_agg(json_build_object('requirementKey', a.requirement_key,
+                                                       'kinds', a.kinds) order by a.requirement_key)
+                       from (select d.requirement_key, array_agg(distinct k.kind order by k.kind) as kinds
+                               from document_requirements d
+                              cross join lateral unnest(d.accepted_kinds) k(kind)
+                              where d.entity_id = i.entity_id and d.active
+                              group by d.requirement_key) a), '[]') as accepts,
            (select count(*)::int from todo) as left_to_check,
            (select json_build_object('intakeId', n.id, 'entityId', n.entity_id) from todo n
              where n.id <> i.id
@@ -461,6 +466,7 @@ export async function readPaperToCheck(
     step_key: string;
     requirement_keys: string[];
     needed: string[];
+    accepts: { requirementKey: string; kinds: string[] }[];
     left_to_check: number;
     next: { intakeId: string; entityId: number } | null;
   }[];
@@ -470,6 +476,7 @@ export async function readPaperToCheck(
     });
   }
   const customer = (await customersOf(ctx, [row.project_id])).get(row.project_id);
+  const places = new Set([...row.requirement_keys, ...row.needed]);
   return PaperToCheckDto.parse({
     intakeId: row.id,
     entityId: row.entity_id,
@@ -486,6 +493,7 @@ export async function readPaperToCheck(
     stepKey: row.step_key,
     askedFor: row.requirement_keys,
     needed: row.needed,
+    accepts: row.accepts.filter((a) => places.has(a.requirementKey)),
     mayFile: row.may_file,
     mayFileSensitive: reader.filesPapers && reader.readsSensitive,
     next: row.next,

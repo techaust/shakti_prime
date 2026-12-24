@@ -1933,6 +1933,13 @@ describe('one visit, what waits in each company, and the times for a move', () =
       waitingSince: '2026-12-05T10:00:00.000Z',
     });
     expect((await ruled())?.since).toBe('2026-12-05T10:00:00.000Z');
+    // Seven days in India are allowed, whatever the hour; the eighth is late.
+    const on = async (now: string) =>
+      (await read(manager, (ctx) => scheduleQueue(ctx, { entityId: E }, new Date(now)))).items.find(
+        (i) => i.projectId === project.projectId,
+      );
+    expect(await on('2026-12-12T23:59:00+05:30')).toMatchObject({ daysWaited: 7, late: false });
+    expect(await on('2026-12-13T00:01:00+05:30')).toMatchObject({ daysWaited: 8, late: true });
   });
 
   for (const pool of pools) {
@@ -1962,11 +1969,13 @@ describe('one visit, what waits in each company, and the times for a move', () =
           pool,
         );
         const toBook = board.rows.filter((r) => r.waiting.kind === 'visit_to_book');
-        const listed = new Map(queue.map((i) => [i.projectId, i.waitingSince]));
+        const listed = new Map(queue.map((i) => [i.projectId, i]));
         for (const row of toBook) {
-          expect({ project: row.projectNo, since: listed.get(row.id) }).toEqual({
+          expect({ project: row.projectNo, ...listed.get(row.id) }).toMatchObject({
             project: row.projectNo,
-            since: row.waiting.since,
+            waitingSince: row.waiting.since,
+            daysWaited: row.daysWaited,
+            late: row.late,
           });
         }
       }

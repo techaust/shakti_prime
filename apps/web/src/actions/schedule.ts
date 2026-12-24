@@ -14,13 +14,16 @@ import {
   ScheduleBoardInput,
   ScheduleCompanyInput,
   ScheduleQueueInput,
+  ScheduleVisitInput,
   SuggestSlotsInput,
   type CrewDto,
   type CrewsDto,
   type ProjectVisitsDto,
   type ScheduleBoardDto,
+  type ScheduleCountsDto,
   type ScheduleQueueDto,
   type ScheduleSlotDto,
+  type ScheduleVisitDto,
   type SlotSuggestionsDto,
   type UnavailabilityDto,
   type UnavailabilityListDto,
@@ -45,7 +48,9 @@ import {
   removeUnavailability as removeUnavailabilityCommand,
   saveCrew as saveCrewCommand,
   scheduleBoard as scheduleBoardQuery,
+  scheduleCounts as scheduleCountsQuery,
   scheduleQueue as scheduleQueueQuery,
+  scheduleVisit as scheduleVisitQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
   visitContact as visitContactQuery,
   visitsToCome as visitsToComeQuery,
@@ -92,15 +97,46 @@ export async function scheduleBoard(rawInput: unknown): Promise<ActionResult<Sch
   });
 }
 
+/** What waits in every company chosen, for the row that picks one and the tabs. */
+export async function scheduleCounts(): Promise<ActionResult<ScheduleCountsDto>> {
+  return toResult('scheduleCounts', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: principal.entityIds, requestId },
+      (context) => scheduleCountsQuery(context),
+      { name: 'scheduleCounts' },
+    );
+  });
+}
+
+/** One visit with the day of whoever makes it, and the time offered when it clashes. */
+export async function scheduleVisit(rawInput: unknown): Promise<ActionResult<ScheduleVisitDto>> {
+  return toResult('scheduleVisit', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ScheduleVisitInput, rawInput);
+    const { requestId } = await requestMeta();
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => scheduleVisitQuery(context, input, now),
+      { name: 'scheduleVisit' },
+    );
+  });
+}
+
 export async function scheduleQueue(rawInput: unknown): Promise<ActionResult<ScheduleQueueDto>> {
   return toResult('scheduleQueue', async () => {
     const principal = await signedIn();
     const input = parseInput(ScheduleQueueInput, rawInput);
     const { requestId } = await requestMeta();
+    const now = await testNow();
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      (context) => scheduleQueueQuery(context, input),
+      (context) => scheduleQueueQuery(context, input, now),
       { name: 'scheduleQueue' },
     );
   });

@@ -149,7 +149,7 @@ export async function rejectWaitingDocument(
  */
 export async function openWaitingDocument(
   rawInput: unknown,
-): Promise<ActionResult<{ url: string }>> {
+): Promise<ActionResult<{ url: string; contentType: string }>> {
   return toResult('openWaitingDocument', async () => {
     const principal = await signedIn();
     const input = parseInput(OpenWaitingDocumentInput, rawInput);
@@ -173,7 +173,7 @@ export async function openWaitingDocument(
       throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
     }
     const get = await store.presignGet(file.key, { filename: file.name, disposition: 'inline' });
-    return { url: get.url };
+    return { url: get.url, contentType: file.contentType };
   });
 }
 

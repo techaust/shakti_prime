@@ -38,6 +38,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import {
   assessVisit,
@@ -57,6 +58,7 @@ import {
   type GeoPoint,
   type VisitFact,
 } from '../../projects/schedule';
+import { istDaysBetween } from '../../projects/sla';
 import { DISPATCH_STEP } from '../../projects/waiting';
 import { parseQueryInput } from '../parse-input';
 
@@ -451,6 +453,7 @@ export async function scheduleCounts(ctx: ScheduleReadContext): Promise<Schedule
 export async function scheduleQueue(
   ctx: ScheduleReadContext,
   rawInput: unknown,
+  now = new Date(),
 ): Promise<ScheduleQueueDto> {
   const input = parseQueryInput(ScheduleQueueInput, rawInput, 'projects.schedule.queue');
   requireScheduler(ctx, input.entityId);
@@ -467,6 +470,7 @@ export async function scheduleQueue(
     ctx.tx,
     rows.map((r) => r.project_id),
   );
+  const daysWaited = (since: Date | string) => Math.max(0, istDaysBetween(new Date(since), now));
   return ScheduleQueueDto.parse({
     items: rows.map((r) => ({
       projectId: r.project_id,
@@ -478,6 +482,10 @@ export async function scheduleQueue(
       customerName: customers.get(r.project_id)?.customerName ?? null,
       village: customers.get(r.project_id)?.village ?? null,
       waitingSince: new Date(r.waiting_since).toISOString(),
+      daysWaited: daysWaited(r.waiting_since),
+      late:
+        r.milestone_id !== null &&
+        daysWaited(r.waiting_since) > AGENT_DEFAULTS.orchestrator.stepSlaDays,
     })),
   });
 }

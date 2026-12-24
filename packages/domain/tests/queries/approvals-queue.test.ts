@@ -196,6 +196,7 @@ let p: Record<
   | 'sentByManager'
   | 'sentByEngineer'
   | 'toSend'
+  | 'toSendElse'
   | 'lacking'
   | 'paper'
   | 'sensitive'
@@ -245,6 +246,8 @@ beforeAll(async () => {
       on,
     }),
     toSend: await project({ stage: 'feasibility', since: 20, on }),
+    // A colleague's, ready to send and never this engineer's.
+    toSendElse: await project({ stage: 'feasibility', since: 18, on: [colleague.id] }),
     lacking: await project({ stage: 'feasibility', since: 19 }),
     paper: await project({ on }),
     sensitive: await project({ on }),
@@ -260,6 +263,7 @@ beforeAll(async () => {
     answered: await project({ stage: 'agreement', since: 6 }),
   };
   await filed(p.toSend, 'sanctioned_load_letter');
+  await filed(p.toSendElse, 'sanctioned_load_letter');
   paperIds = {
     paper: await sent(p.paper, 10, { kind: 'electricity_bill' }),
     sensitive: await sent(p.sensitive, 9, { sensitive: true }),
@@ -328,6 +332,7 @@ const said = (rows: readonly ApprovalsRowDto[]) =>
 const TODO = [
   ['approval_returned', 'returned', 'put_right'],
   ['approval_to_send', 'toSend', 'send'],
+  ['approval_to_send', 'toSendElse', 'send'],
   ['paper_to_check', 'paper', 'file_papers'],
   ['paper_to_check', 'sensitive', 'file_papers'],
   ['paper_to_check', 'colleagues', 'file_papers'],
@@ -364,7 +369,7 @@ describe('the queue of Papers and approvals', () => {
     it(`a General Manager decides the manager's own, and does not open an identity paper (${pool})`, async () => {
       const todo = await queue(gm, {}, pool);
       expect(said(todo.rows)).toEqual(
-        TODO.filter(([, name]) => name !== 'sensitive').toSpliced(6, 0, [
+        TODO.filter(([, name]) => name !== 'sensitive').toSpliced(7, 0, [
           'check_to_sign',
           'checkManager',
           'sign_off',
@@ -385,7 +390,7 @@ describe('the queue of Papers and approvals', () => {
       const all = await queue(executive, {}, pool);
       expect(said(all.rows)).toEqual([
         ...elsewhereRows,
-        ...TODO.toSpliced(7, 0, ['check_to_sign', 'checkManager', 'sign_off']),
+        ...TODO.toSpliced(8, 0, ['check_to_sign', 'checkManager', 'sign_off']),
       ]);
       const one = await queue(executive, { entityId: 3 }, pool);
       expect(said(one.rows)).toEqual([['approval_returned', 'company 3', 'put_right']]);
@@ -394,9 +399,13 @@ describe('the queue of Papers and approvals', () => {
       expect(said(two.rows)).toEqual(elsewhereRows.slice(1));
     });
 
-    it(`a Field Engineer has the papers of their own projects, and what they sent themselves (${pool})`, async () => {
+    it(`a Field Engineer has the papers and approvals of their own projects, and what they sent themselves (${pool})`, async () => {
       const todo = await queue(engineer, {}, pool);
-      expect(said(todo.rows)).toEqual([['paper_to_check', 'paper', 'file_papers']]);
+      expect(said(todo.rows)).toEqual([
+        ['approval_returned', 'returned', 'put_right'],
+        ['approval_to_send', 'toSend', 'send'],
+        ['paper_to_check', 'paper', 'file_papers'],
+      ]);
       const waiting = await queue(engineer, { side: 'waiting' }, pool);
       expect(said(waiting.rows)).toEqual([
         ['with_authority', 'sentByEngineer', null],
@@ -404,9 +413,10 @@ describe('the queue of Papers and approvals', () => {
         ['check_to_sign', 'checkEngineer', null],
         ['customer_asked', 'askedBefore', 'ask'],
       ]);
-      expect(waiting.counts).toEqual({ todo: 1, waiting: 4 });
+      expect(waiting.counts).toEqual({ todo: 3, waiting: 4 });
       // The colleague's own project, and nothing of the engineer's.
       expect(said((await queue(colleague, {}, pool)).rows)).toEqual([
+        ['approval_to_send', 'toSendElse', 'send'],
         ['paper_to_check', 'colleagues', 'file_papers'],
       ]);
       expect(said((await queue(colleague, { side: 'waiting' }, pool)).rows)).toEqual([
@@ -457,7 +467,7 @@ describe('the queue of Papers and approvals', () => {
         if (whole.has(role)) {
           expect({ role, here, there }).toEqual({
             role,
-            here: role === 'general_manager' ? 9 : 10,
+            here: role === 'general_manager' ? 10 : 11,
             there: 1,
           });
         } else if (role === 'field_engineer') {
@@ -523,7 +533,7 @@ describe('the queue of Papers and approvals', () => {
   });
 
   it('a kind narrows the rows and both counts together; a strange word finds nothing', async () => {
-    const byGroup = { approval: [2, 2], paper: [5, 2], check: [2, 1] } as const;
+    const byGroup = { approval: [3, 2], paper: [5, 2], check: [2, 1] } as const;
     for (const [group, [todo, waiting]] of Object.entries(byGroup)) {
       const page = await queue(manager, { group });
       const others = await queue(manager, { group, side: 'waiting' });
@@ -539,9 +549,17 @@ describe('the queue of Papers and approvals', () => {
   });
 
   it('agrees with what each project waits for: the same turn and the same button', async () => {
-    const [todo, waiting] = [await queue(manager), await queue(manager, { side: 'waiting' })];
+    // The other two sent approvals stand at a stage that still lacks a paper, which the rule says first.
+    expect(await agreesFor(manager)).toBe(11);
+    // What a Field Engineer may do on the page of their own project is what their queue offers.
+    expect(await agreesFor(engineer)).toBe(6);
+  });
+
+  /** Each project the reader's list names, said the same by the queue; how many were compared. */
+  async function agreesFor(who: Principal): Promise<number> {
+    const [todo, waiting] = [await queue(who), await queue(who, { side: 'waiting' })];
     const rows = [...todo.rows, ...waiting.rows];
-    const board = await asPrincipalOn(manager, 'app_user', (ctx) =>
+    const board = await asPrincipalOn(who, 'app_user', (ctx) =>
       readProjectBoard(ctx, { view: 'going', q: VILLAGE, limit: 100 }),
     );
     const kinds: Partial<Record<string, ApprovalsRowDto['kind']>> = {
@@ -565,9 +583,8 @@ describe('the queue of Papers and approvals', () => {
       });
       if (kind !== 'paper_to_check') expect(row?.since).toBe(line.waiting.since);
     }
-    // The other two sent approvals stand at a stage that still lacks a paper, which the rule says first.
-    expect(compared).toBe(10);
-  });
+    return compared;
+  }
 });
 
 describe('a paper beside its form', () => {
@@ -586,6 +603,7 @@ describe('a paper beside its form', () => {
         askedFor: ['agreement'],
         // The install step asks for no paper.
         needed: [],
+        accepts: [{ requirementKey: 'agreement', kinds: ['agreement'] }],
         mayFile: true,
         mayFileSensitive: true,
         next: { intakeId: paperIds.sensitive, entityId: E },

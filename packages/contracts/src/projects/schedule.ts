@@ -432,6 +432,10 @@ export const QueueItemDto = z
      * the queue's order, longest waiting first.
      */
     waitingSince: z.iso.datetime(),
+    /** Calendar days in India since then. */
+    daysWaited: z.number().int().min(0),
+    /** Past the days a step may stay current; never said of a subsidy stage, which has no limit. */
+    late: z.boolean(),
   })
   .strict();
 export type QueueItemDto = z.infer<typeof QueueItemDto>;
