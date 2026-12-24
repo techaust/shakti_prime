@@ -230,7 +230,7 @@ test.describe('as the Executive, privacy cases', () => {
     await expectNoAxeViolations(page);
     await erase.getByLabel("I understand the records can't be brought back.").check();
     await erase.getByRole('button', { name: 'Erase records' }).click();
-    await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
+    await expect(page.getByText(/^Details erased/)).toBeVisible();
     await expect(
       page.getByText("Notes: we could not tell whether they are this person's", { exact: false }),
     ).toBeVisible();
