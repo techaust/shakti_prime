@@ -23,11 +23,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadAccount360 } from '../../actions/crm';
-import {
-  CUSTOMER_PAGE_VIEWS,
-  customerHref,
-  type CustomerPageView,
-} from '../../screens/customers';
+import { CUSTOMER_PAGE_VIEWS, customerHref, type CustomerPageView } from '../../screens/customers';
 import { workTone } from '../../screens/customers-list';
 import { leadPageHref } from '../../screens/lead-page';
 import { dealerOrderHref, orderHref } from '../../screens/orders';

@@ -57,9 +57,7 @@ export function usePairFacts(
         more.lastContactAt === null ? t('noContact') : formatDate(more.lastContactAt),
       ),
       both('phone', ({ side }) =>
-        side.phoneLast4 === null
-          ? t('notRecorded')
-          : t('endsIn', { digits: side.phoneLast4 }),
+        side.phoneLast4 === null ? t('notRecorded') : t('endsIn', { digits: side.phoneLast4 }),
       ),
       both('village', ({ side }) => side.village ?? t('notRecorded')),
       both('company', ({ side }) =>

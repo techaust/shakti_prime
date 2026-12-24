@@ -19,7 +19,10 @@ export function pairHref(entityId: number, candidateId: string): Route {
 export const PAIRS_HREF = '/customers?view=may_be_same' as Route;
 
 /** How sure a match is, in words: a figure out of a hundred is no decision for anybody. */
-export function sureness(confidence: number): { key: 'very' | 'likely' | 'maybe'; tone: StatusTone } {
+export function sureness(confidence: number): {
+  key: 'very' | 'likely' | 'maybe';
+  tone: StatusTone;
+} {
   if (confidence >= 85) return { key: 'very', tone: 'warning' };
   return confidence >= 60 ? { key: 'likely', tone: 'info' } : { key: 'maybe', tone: 'neutral' };
 }

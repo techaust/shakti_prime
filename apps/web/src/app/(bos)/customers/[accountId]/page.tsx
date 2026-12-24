@@ -19,6 +19,7 @@ import {
   loadCustomerPeople,
   loadCustomerSales,
 } from '../../../../actions/customers';
+import { loadCustomerDocuments } from '../../../../actions/documents';
 import { listAccountDuplicates } from '../../../../actions/duplicates';
 import { listAccountLoans } from '../../../../actions/loans';
 import { accountProjects } from '../../../../actions/projects';
@@ -113,17 +114,9 @@ export default async function CustomerPage({
       ) : view === 'orders' ? (
         <Sales header={header.data} readsProjects={can('projects.read', 'own')} />
       ) : view === 'papers' ? (
-        <CustomerDocuments
-          entityId={header.data.entityId}
-          accountId={accountId}
-          limit={limitOf('customer_document')}
-        />
+        <Papers header={header.data} />
       ) : view === 'people' ? (
-        <People
-          header={header.data}
-          companies={companies}
-          logsCalls={can('calls.log', 'own')}
-        />
+        <People header={header.data} companies={companies} logsCalls={can('calls.log', 'own')} />
       ) : (
         <History header={header.data} query={query} />
       )}
@@ -204,6 +197,15 @@ async function Sales({
         ) : null
       }
     />
+  );
+}
+
+async function Papers({ header }: { header: CustomerHeaderDto }): Promise<ReactNode> {
+  const papers = await loadCustomerDocuments(here(header));
+  return papers.ok ? (
+    <CustomerDocuments initial={papers.data} limit={limitOf('customer_document')} />
+  ) : (
+    <FailureMessage failure={firstFailure(papers)} />
   );
 }
 

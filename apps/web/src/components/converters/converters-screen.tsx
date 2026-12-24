@@ -3,7 +3,6 @@
 import type { CallerProfilePersonDto } from '@shakti/contracts';
 import {
   Button,
-  DataGrid,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -17,33 +16,43 @@ import {
   StatusBadge,
   toast,
   useFocusTargets,
-  type DataGridColumn,
 } from '@shakti/ui';
+import { tickClasses } from '@shakti/ui/checkbox';
+import { Fold } from '@shakti/ui/fold';
+import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
+import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { saveCallerProfile } from '../../actions/handover';
 import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
 import { CUSTOMER_LANGUAGES, SEGMENTS } from '../../screens/contract-values';
+import { askFirst } from '../leads/ask-first';
+import { useFormGuard } from '../leads/use-form-guard';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+import { PageMore } from '../shell/page-more';
 
 type Language = (typeof CUSTOMER_LANGUAGES)[number];
 type Segment = (typeof SEGMENTS)[number];
 
 /**
- * Lead converters (docs/03-roadmap-appendix/phase1.md §8.2, PRD TEL-02): the people of one company who work on
- * leads, each with the switch that makes them a Lead Converter, the most open leads they take and
- * the languages and business lines they take. Presence is the person's own, shown here only.
+ * Lead converters (docs/03-roadmap-appendix/phase1.md §8.2, PRD TEL-02, and
+ * docs/runs/phase7/vs-customers.md, point 15): the people of one company who work on leads. Those
+ * who take qualified leads stand first, each with how many open leads they hold of the most they
+ * take; the rest are folded. Presence is the person's own, shown here only.
  */
 export function ConvertersScreen({
   initial,
+  held,
   entityId,
   companies,
   inTeam,
 }: {
   initial: CallerProfilePersonDto[];
+  /** The open leads each looks after, by person; empty when they could not be counted. */
+  held: Readonly<Record<string, number>>;
   entityId: number;
   /** The companies the caller may choose between, by id. */
   companies: Record<number, string>;
@@ -58,14 +67,31 @@ export function ConvertersScreen({
   const [moving, setMoving] = useState<CallerProfilePersonDto | undefined>(undefined);
   const moveNotice = useMoveLeadsNotice();
   const places = useFocusTargets<string>();
+  const boxes = useRef<HTMLDivElement>(null);
+  const guard = useFormGuard(boxes);
+  // A change nobody saved is asked about before the dialog closes.
+  const closeEdit = () => {
+    askFirst(() => {
+      setEditing(undefined);
+    });
+  };
 
-  const columns: DataGridColumn<CallerProfilePersonDto>[] = [
+  const listed = new Intl.ListFormat('en-IN');
+  const takes = (p: CallerProfilePersonDto) => {
+    if (p.segments.length === 0 && p.languages.length === 0) return t('takesAll');
+    return t('takesIn', {
+      work:
+        p.segments.length === 0
+          ? t('everyWork')
+          : listed.format(p.segments.map((s) => t(`segment.${s}`))),
+      languages:
+        p.languages.length === 0
+          ? t('anyLanguage')
+          : listed.format(p.languages.map((l) => t(`language.${l}`))),
+    });
+  };
+  const columns: PlainTableColumn<CallerProfilePersonDto>[] = [
     { id: 'name', header: t('columns.name'), primary: true, cell: (p) => p.name },
-    {
-      id: 'converter',
-      header: t('columns.converter'),
-      cell: (p) => (p.isConverter ? t('yes') : t('no')),
-    },
     {
       id: 'presence',
       header: t('columns.presence'),
@@ -76,59 +102,59 @@ export function ConvertersScreen({
       ),
     },
     {
-      id: 'capacity',
-      header: t('columns.capacity'),
-      numeric: true,
-      cell: (p) => p.maxOpen ?? t('noLimit'),
+      id: 'holds',
+      header: t('columns.holds'),
+      cell: (p) => {
+        const open = held[p.userId];
+        if (open === undefined) return '';
+        return (
+          <span className="flex flex-wrap items-center gap-2 tabular-nums">
+            {p.maxOpen === null
+              ? t('holdsAny', { open })
+              : t('holdsOf', { open, limit: p.maxOpen })}
+            {p.maxOpen !== null && open >= p.maxOpen ? (
+              <StatusBadge tone="warning">{t('full')}</StatusBadge>
+            ) : null}
+          </span>
+        );
+      },
     },
-    {
-      id: 'languages',
-      header: t('columns.languages'),
-      cell: (p) =>
-        p.languages.length === 0
-          ? t('allLanguages')
-          : p.languages.map((l) => t(`language.${l}`)).join(', '),
-    },
-    {
-      id: 'segments',
-      header: t('columns.segments'),
-      cell: (p) =>
-        p.segments.length === 0
-          ? t('allSegments')
-          : p.segments.map((s) => t(`segment.${s}`)).join(', '),
-    },
-    {
-      id: 'actions',
-      header: <span className="sr-only">{t('columns.actions')}</span>,
-      align: 'end',
-      cell: (p) => (
-        <div className="flex justify-end gap-1">
-          <Button
-            ref={places.ref(p.userId)}
-            variant="ghost"
-            size="sm"
-            aria-label={t('editLabel', { name: p.name })}
-            onClick={() => {
-              setEditing(p);
-            }}
-          >
-            {t('edit')}
-          </Button>
-          <Button
-            ref={places.ref(`move:${p.userId}`)}
-            variant="ghost"
-            size="sm"
-            aria-label={t('moveLeadsLabel', { name: p.name })}
-            onClick={() => {
-              setMoving(p);
-            }}
-          >
-            {t('moveLeads')}
-          </Button>
-        </div>
-      ),
-    },
+    { id: 'takes', header: t('columns.takes'), cell: takes },
   ];
+  // Whoever does not take leads has nothing set worth a line on a phone, and no limit to say.
+  const otherColumns = columns.filter((column) => column.id === 'name');
+  const actions = {
+    label: t('columns.actions'),
+    cell: (p: CallerProfilePersonDto) => (
+      <span className="flex justify-end gap-2">
+        <Button
+          ref={places.ref(p.userId)}
+          variant="secondary"
+          size="sm"
+          aria-label={t('editLabel', { name: p.name })}
+          onClick={() => {
+            setEditing(p);
+          }}
+        >
+          {t('edit')}
+        </Button>
+        <PageMore
+          label={t('more', { name: p.name })}
+          items={[
+            {
+              id: 'move',
+              label: t('moveLeads'),
+              onSelect: () => {
+                setMoving(p);
+              },
+            },
+          ]}
+        />
+      </span>
+    ),
+  };
+  const takers = rows.filter((p) => p.isConverter);
+  const others = rows.filter((p) => !p.isConverter);
 
   const ids = Object.keys(companies).map(Number);
   return (
@@ -151,17 +177,40 @@ export function ConvertersScreen({
           </Field>
         </div>
       ) : null}
-      <DataGrid
-        caption={t('caption')}
-        columns={columns}
-        rows={rows}
-        rowKey={(p) => p.userId}
-        empty={<EmptyState message={inTeam ? t('empty') : common('notInTeam')} />}
-      />
+      {rows.length === 0 ? (
+        <EmptyState message={inTeam ? t('empty') : common('notInTeam')} />
+      ) : (
+        <>
+          <Section title={t('takers')}>
+            {takers.length === 0 ? (
+              <p className="text-text-muted">{t('noTakers')}</p>
+            ) : (
+              <PlainTable
+                caption={t('caption')}
+                columns={columns}
+                rows={takers}
+                rowKey={(p) => p.userId}
+                actions={actions}
+              />
+            )}
+          </Section>
+          {others.length === 0 ? null : (
+            <Fold title={t('others')} count={others.length} open={takers.length === 0}>
+              <PlainTable
+                caption={t('others')}
+                columns={otherColumns}
+                rows={others}
+                rowKey={(p) => p.userId}
+                actions={actions}
+              />
+            </Fold>
+          )}
+        </>
+      )}
       <Dialog
         open={editing !== undefined}
         onOpenChange={(isOpen) => {
-          if (!isOpen) setEditing(undefined);
+          if (!isOpen) closeEdit();
         }}
       >
         {editing === undefined ? null : (
@@ -169,30 +218,31 @@ export function ConvertersScreen({
             closeLabel={common('close')}
             returnFocusTo={() => [places.get(editing.userId)]}
           >
-            <ProfileForm
-              person={editing}
-              entityId={entityId}
-              onCancel={() => {
-                setEditing(undefined);
-              }}
-              onDone={(saved) => {
-                setRows((all) =>
-                  all.map((p) =>
-                    p.userId === saved.userId
-                      ? {
-                          ...p,
-                          isConverter: saved.isConverter,
-                          maxOpen: saved.maxOpen,
-                          languages: saved.languages,
-                          segments: saved.segments,
-                        }
-                      : p,
-                  ),
-                );
-                setEditing(undefined);
-                toast.success(t('dialog.done', { name: editing.name }));
-              }}
-            />
+            <div ref={boxes} {...guard.boxes}>
+              <ProfileForm
+                person={editing}
+                entityId={entityId}
+                onCancel={closeEdit}
+                onDone={(saved) => {
+                  guard.saved();
+                  setRows((all) =>
+                    all.map((p) =>
+                      p.userId === saved.userId
+                        ? {
+                            ...p,
+                            isConverter: saved.isConverter,
+                            maxOpen: saved.maxOpen,
+                            languages: saved.languages,
+                            segments: saved.segments,
+                          }
+                        : p,
+                    ),
+                  );
+                  setEditing(undefined);
+                  toast.success(t('dialog.done', { name: editing.name }));
+                }}
+              />
+            </div>
           </DialogContent>
         )}
       </Dialog>
@@ -205,7 +255,7 @@ export function ConvertersScreen({
         {moving === undefined ? null : (
           <DialogContent
             closeLabel={common('close')}
-            returnFocusTo={() => [places.get(`move:${moving.userId}`)]}
+            returnFocusTo={() => [places.get(moving.userId)]}
           >
             <MoveLeadsForm
               user={{ id: moving.userId, displayName: moving.name }}
@@ -221,6 +271,7 @@ export function ConvertersScreen({
           </DialogContent>
         )}
       </Dialog>
+      {guard.question}
     </div>
   );
 }
@@ -280,10 +331,10 @@ function ProfileForm({
         <DialogTitle>{t('dialog.title', { name: person.name })}</DialogTitle>
         <DialogDescription>{t('dialog.intro')}</DialogDescription>
       </DialogHeader>
-      <label className="flex items-center gap-2 text-sm">
+      <label className="max-md:min-h-control-phone flex items-center gap-2">
         <input
           type="checkbox"
-          className="accent-accent size-4"
+          className={tickClasses}
           checked={isConverter}
           onChange={(e) => {
             setIsConverter(e.currentTarget.checked);
@@ -309,13 +360,13 @@ function ProfileForm({
         />
       </Field>
       <fieldset className="flex flex-col gap-1">
-        <legend className="text-sm font-medium">{t('dialog.languages')}</legend>
-        <p className="text-text-muted text-sm">{t('dialog.takesAllHelper')}</p>
+        <legend className="font-medium">{t('dialog.languages')}</legend>
+        <p className="text-text-muted text-body-dense">{t('dialog.takesAllHelper')}</p>
         {CUSTOMER_LANGUAGES.map((language) => (
-          <label key={language} className="flex items-center gap-2 text-sm">
+          <label key={language} className="max-md:min-h-control-phone flex items-center gap-2">
             <input
               type="checkbox"
-              className="accent-accent size-4"
+              className={tickClasses}
               checked={languages.includes(language)}
               onChange={(e) => {
                 setLanguages((all) => toggled(all, language, e.currentTarget.checked));
@@ -326,13 +377,13 @@ function ProfileForm({
         ))}
       </fieldset>
       <fieldset className="flex flex-col gap-1">
-        <legend className="text-sm font-medium">{t('dialog.segments')}</legend>
-        <p className="text-text-muted text-sm">{t('dialog.takesAllHelper')}</p>
+        <legend className="font-medium">{t('dialog.segments')}</legend>
+        <p className="text-text-muted text-body-dense">{t('dialog.takesAllHelper')}</p>
         {SEGMENTS.map((segment) => (
-          <label key={segment} className="flex items-center gap-2 text-sm">
+          <label key={segment} className="max-md:min-h-control-phone flex items-center gap-2">
             <input
               type="checkbox"
-              className="accent-accent size-4"
+              className={tickClasses}
               checked={segments.includes(segment)}
               onChange={(e) => {
                 setSegments((all) => toggled(all, segment, e.currentTarget.checked));

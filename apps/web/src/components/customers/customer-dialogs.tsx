@@ -407,14 +407,7 @@ function NewContactForm({ view, onDone, onCancel }: FormProps) {
         </Select>
       </Field>
       <Field id="new-contact-phone" label={t('contactPhone')} error={fieldError('phone')}>
-        <Input
-          name="phone"
-          type="tel"
-          inputMode="tel"
-          required
-          maxLength={20}
-          autoComplete="off"
-        />
+        <Input name="phone" type="tel" inputMode="tel" required maxLength={20} autoComplete="off" />
       </Field>
       <Field
         id="new-contact-language"

@@ -31,6 +31,8 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
+import { askFirst } from '../leads/ask-first';
+import { useFormGuard } from '../leads/use-form-guard';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -48,23 +50,47 @@ interface Props {
   onCancel: () => void;
 }
 
-export function DocumentDialog({ dialog, ...props }: Props & { dialog: DocumentDialogKind }) {
+/** Closing one asks first while it holds a choice or a reason nobody saved. */
+export function DocumentDialog({
+  dialog,
+  onDone,
+  onCancel,
+  ...props
+}: Props & { dialog: DocumentDialogKind }) {
   const common = useTranslations('common');
+  const boxes = useRef<HTMLDivElement>(null);
+  const guard = useFormGuard(boxes);
+  const cancel = () => {
+    askFirst(onCancel);
+  };
+  const form = {
+    ...props,
+    onCancel: cancel,
+    onDone: () => {
+      guard.saved();
+      onDone();
+    },
+  };
   return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) props.onCancel();
-      }}
-    >
-      <DialogContent closeLabel={common('close')}>
-        {dialog.kind === 'upload' ? (
-          <UploadForm {...props} requirementKey={dialog.requirementKey} />
-        ) : (
-          <UnfileForm {...props} document={dialog.document} />
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open
+        onOpenChange={(isOpen) => {
+          if (!isOpen) cancel();
+        }}
+      >
+        <DialogContent closeLabel={common('close')}>
+          <div ref={boxes} {...guard.boxes}>
+            {dialog.kind === 'upload' ? (
+              <UploadForm {...form} requirementKey={dialog.requirementKey} />
+            ) : (
+              <UnfileForm {...form} document={dialog.document} />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      {guard.question}
+    </>
   );
 }
 

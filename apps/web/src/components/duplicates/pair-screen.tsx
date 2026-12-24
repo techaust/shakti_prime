@@ -279,6 +279,11 @@ export function PairScreen({
             );
           })}
         </table>
+        {open && customers && !pair.mergeByManager ? (
+          <p className="text-text-muted max-w-form" aria-live="polite">
+            {t('after', { name: kept.accountName, moves })}
+          </p>
+        ) : null}
         {open && forced !== undefined ? <p className="text-text-muted">{t('keepOpen')}</p> : null}
       </SignalPlace>
       <Question

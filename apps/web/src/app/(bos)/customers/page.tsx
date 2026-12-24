@@ -19,10 +19,7 @@ import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import {
-  ACCOUNT_TYPES,
-  CUSTOMER_SEARCH_MIN_CHARS,
-} from '../../../screens/contract-values';
+import { ACCOUNT_TYPES, CUSTOMER_SEARCH_MIN_CHARS } from '../../../screens/contract-values';
 import { CUSTOMERS_PARAMS, customersAddress, customersHref } from '../../../screens/customers-list';
 import { formatCount } from '../../../screens/format';
 import { firstFailure } from '../../../screens/result';

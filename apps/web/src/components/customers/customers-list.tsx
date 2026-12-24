@@ -89,8 +89,7 @@ export function CustomersList({
       id: 'with',
       header: t('columns.with'),
       hideOnPhone: true,
-      cell: (row) =>
-        row.ownerName ?? <span className="text-text-muted">{t('nobody')}</span>,
+      cell: (row) => row.ownerName ?? <span className="text-text-muted">{t('nobody')}</span>,
     },
     {
       id: 'last',

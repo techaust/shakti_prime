@@ -472,7 +472,9 @@ function Tags({ header, view }: { header: CustomerHeaderDto; view: CustomerPeopl
           </span>
         )),
       )}
-      {header.canWorkLeads && lead !== undefined && (view.tags.length > 0 || header.canManageTags) ? (
+      {header.canWorkLeads &&
+      lead !== undefined &&
+      (view.tags.length > 0 || header.canManageTags) ? (
         <Button
           size="sm"
           variant="secondary"

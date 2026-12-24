@@ -104,7 +104,7 @@ export const CLIENT_SCOPES = {
   '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'roles', 'unsaved', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -123,26 +123,31 @@ export const CLIENT_SCOPES = {
     'sizing',
     'unsaved',
   ],
+  // The list with its views; a customer's page adds its own.
   '/customers': [
     'calling.near',
     'calling.nearDay',
     'common',
+    'customerWork',
+    'customersList',
+    'leadWaits',
+    'leads',
+    'leadsList',
+    'pairs',
+    'signal',
+  ],
+  '/customers/[accountId]': [
+    'customerPage',
     'customers',
-    // J3: the Documents section.
     'documents',
     'duplicates',
     'files',
-    'leads',
-    'loans',
     'messaging',
-    'orders',
     'pinLookup',
     'qualification',
-    'quotes',
-    'signal',
     'sizing',
     'unsaved',
-    // R3: Raise a warranty claim on Account 360.
+    // R3: Start a warranty claim.
     'warranty',
   ],
   '/dealer-credit': ['common', 'dealerCredit'],
@@ -150,7 +155,7 @@ export const CLIENT_SCOPES = {
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
   '/design': ['common', 'design', 'formPage', 'leadBoard', 'unsaved'],
-  '/duplicates': ['common', 'duplicates', 'leads'],
+  '/duplicates': ['common', 'pairs', 'signal'],
   '/home': ['calling.near', 'calling.nearDay'],
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;

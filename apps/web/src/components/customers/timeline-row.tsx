@@ -41,9 +41,7 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
       </time>
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="font-medium">{t(`timeline.type.${item.type}`)}</span>
-        {detail === null ? null : (
-          <span className="break-words whitespace-pre-line">{detail}</span>
-        )}
+        {detail === null ? null : <span className="break-words whitespace-pre-line">{detail}</span>}
         {item.type === 'call_logged' &&
         typeof item.payload.providerCallId === 'string' &&
         typeof item.payload.recordingCompany === 'number' ? (

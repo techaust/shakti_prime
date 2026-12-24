@@ -45,36 +45,32 @@ export async function SalesView({
   const orders = await getTranslations('orders');
   const priced = view.ordersWithoutPrices === null;
   const rows: SalesRow[] = [
-    ...view.quotes.map(
-      (q): SalesRow => ({
-        id: q.id,
-        href: quoteHref(q.entityId, q.id),
-        number: q.quoteNo,
-        what: t('quote'),
-        stands:
-          q.state === 'sent' || q.state === 'viewed'
-            ? t('validUntil', {
-                state: quotes(`state.${q.state}`),
-                date: formatDate(q.validUntil),
-              })
-            : quotes(`state.${q.state}`),
-        tone: QUOTE_STATE_TONE[q.state],
-        at: q.createdAt,
-        total: q.grandTotal,
-      }),
-    ),
-    ...(view.ordersWithoutPrices ?? view.orders).map(
-      (o): SalesRow => ({
-        id: o.id,
-        href: orderHref(o.entityId, o.id),
-        number: o.soNo,
-        what: t('order'),
-        stands: o.creditHeld ? orders('heldForCredit') : orders(`state.${o.state}`),
-        tone: o.creditHeld ? 'warning' : ORDER_STATE_TONE[o.state],
-        at: o.createdAt,
-        total: 'grandTotal' in o ? o.grandTotal : null,
-      }),
-    ),
+    ...view.quotes.map((q): SalesRow => ({
+      id: q.id,
+      href: quoteHref(q.entityId, q.id),
+      number: q.quoteNo,
+      what: t('quote'),
+      stands:
+        q.state === 'sent' || q.state === 'viewed'
+          ? t('validUntil', {
+              state: quotes(`state.${q.state}`),
+              date: formatDate(q.validUntil),
+            })
+          : quotes(`state.${q.state}`),
+      tone: QUOTE_STATE_TONE[q.state],
+      at: q.createdAt,
+      total: q.grandTotal,
+    })),
+    ...(view.ordersWithoutPrices ?? view.orders).map((o): SalesRow => ({
+      id: o.id,
+      href: orderHref(o.entityId, o.id),
+      number: o.soNo,
+      what: t('order'),
+      stands: o.creditHeld ? orders('heldForCredit') : orders(`state.${o.state}`),
+      tone: o.creditHeld ? 'warning' : ORDER_STATE_TONE[o.state],
+      at: o.createdAt,
+      total: 'grandTotal' in o ? o.grandTotal : null,
+    })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
   const columns: PlainTableColumn<SalesRow>[] = [
     {

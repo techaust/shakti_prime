@@ -81,9 +81,7 @@ export function OpenView({
             ? {}
             : {
                 link: (
-                  <Link href={customerHref(accountId, entityId, 'history')}>
-                    {t('everything')}
-                  </Link>
+                  <Link href={customerHref(accountId, entityId, 'history')}>{t('everything')}</Link>
                 ),
               })}
         >
@@ -353,4 +351,3 @@ function Where({ site }: { site: CustomerOpenDto['site'] }) {
     </Section>
   );
 }
-
