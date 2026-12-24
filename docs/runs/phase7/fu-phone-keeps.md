@@ -4,9 +4,9 @@
 |---|---|
 | Branch | `fix/fu-phone-keeps` on GitHub, from `main` once fu-phone-signout and fu-files-guides are on it |
 | Tier | A: points 6 and 7 delete files. Without them it is B |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
-| State | briefed |
-| Next step | the build lane: take `main` in first |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026 |
+| State | the early check is reported; the last checks of the whole slice run |
+| Next step | the done report |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -78,3 +78,42 @@ Sign-in, sign-out, the lock and the emptying of a phone (`auth/`; fu-phone-signo
 **A claim the office refused must be able to be put right.** When its first sending is refused (the person was taken off the job of a spend, a receipt is on another claim) and its page was left, My claims says "No claims yet", and To check offers only to take it off the list, which loses its spends and receipts. It belongs with this slice, which keeps what a person entered: the claim stays in My claims, "Not accepted" with the reason, opens with everything in it, can be changed and sent again, and is only ever given up by the person's own choice, with the question that says what goes. After a refused first sending no second refusal follows for the sending for approval. L3 (a spend added on the website before "theirs" goes for approval is shown first) and L5 in the same round.
 
 ## Review
+
+### 24-12-2026, seat 13: early check (lane 838)
+Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phone-keeps` (Postgres 54331; the full suite on 54334). `feat/vs-field-2` is taken in, with its fix round; `main` is not: the branch's tip has `main` in it since the prep, so I took it up to `49597bedd`.
+
+**Point 4, a survey's remarks can be emptied.** `SurveyEdits` takes null for a field the person emptied, and `projects.survey.save` merges it by its time as any other (`packages/contracts/src/projects/surveys.ts`, `packages/domain/src/commands/projects/survey.ts`). A field left out still means "not changed", so an app that sends none loses nothing.
+
+**Point 6, the photos and signatures no record names** (`app.unused_files_retire()`, `_due()`, `_gone()`; the commands `files.unused.retire` and `files.unused.record_deleted`; `apps/web/src/workers/files/sweep-unnamed.ts`)
+- 60 days after it came, a checked file of the six purposes a person takes for a record is refused (`file_unused`) when no record names it. Its bytes go at a later run, an hour or more after. One audit row a file for each of the two.
+- The 60 days are `WORKSHOP_DEFAULTS.retention.unusedFileDays`. The database holds them as a floor, by its own clock, whatever the caller passes.
+- The records that name a file are found in the catalogue at run time (every foreign key to `files`), and `qc_inspections.photo_file_ids`, an array no foreign key can hold. `FILE_COLUMNS` in `@shakti/db/testing` lists every column that can name a file with its purposes, and a test fails when one appears.
+- A record that comes later is refused: a trigger on the six tables locks the file it names, so a record and the pass never cross. The app says that the photo is no longer kept and to take it again, and keeps the rest.
+
+**Point 7, printed papers whose record failed** (`app.printed_keys_unnamed()`, `_resume()`, `_record()`; the command `files.printed_keys.record`)
+- The same hourly job lists the keys of the ten printed purposes under each company's own folder, a page of 1,000 at a time, at most 20 pages a company a run.
+- A key goes when it is over a day old, has the shape the worker writes, and no file row of any company names it, whatever its state, as its key or its original, nor has the id it carries. It is asked again by itself just before it goes.
+- Where a run stopped is kept in `retention_runs`; the next one goes on from there.
+
+**A legal hold.** The brief says that it stops every other deletion of files. **There was none anywhere in the code.** I built one as the flag `files.legal_hold` (`admin.flag.set`, an Executive's, audited), on for a company or the whole group; a company's own row that is off never lifts the group's. It stops these two deletions. It does not stop the older ones (selfies after 90 days, package labels, WhatsApp media, import files): that is a decision and a change of each.
+
+**For the lead: the migrations are 0455 and 0456, not after 0460.** `packages/db/src/migrate.ts` refuses a journal with a gap in it, so they follow the last one in this tree, and move at the merge.
+**Tests and checks** (Postgres 54331; the full suite is in the done report)
+
+| Suite | Exit | Result |
+|---|---|---|
+| `packages/db/tests/security/unnamed-files.test.ts` (35, new), `enum-sync`, `phase4-sweep` | 0 | 110 passed |
+| `packages/domain/tests/commands/unnamed-files.test.ts` (new), `field-jobs` (the emptied answers), `shared-writes` | 0 | 52 passed |
+| `apps/web/tests/unnamed-sweep.test.ts` (9, new), `files-sweep` | 0, twice | 32 passed |
+
+They hold: each purpose with and without a record, a day before and after the limit, two companies, a hold of the company and of the group, a store that refuses, a run out of time that goes on where it stopped, a record that comes late or while the pass runs, every printed purpose, a key with a row in any state. **On the old code** the emptied answers fail (1 of 18). The sweeps' own suites were not run there: the definers and commands they call do not exist in it.
+
+**Plans at volume** (`packages/domain/tests/spike/unnamed-files-explain.ts`: 220,000 photos, 100,000 prints, one in ten photos unnamed)
+
+| Read | Plan | Time |
+|---|---|---|
+| A page of 1,000 of the pass, from the oldest and from the middle | `Index Only Scan` on `files_field_ready_idx`, 1,014 buffers | 1.7 and 7.8 ms |
+| The quality checks that name 1,000 photos | `Bitmap Index Scan` on `qc_inspections_photos_idx` | 373 ms, 62 of them the test's own choice of the thousand |
+| One whole step of the pass (`app.unused_files_retire()`) | | 389 to 475 ms |
+| The refused files due | `Index Scan` on `files_unused_kept_idx` | 1.0 ms; the definer 45 ms |
+| 1,000 keys against the rows (`app.printed_keys_unnamed()`) | | 101 ms |
