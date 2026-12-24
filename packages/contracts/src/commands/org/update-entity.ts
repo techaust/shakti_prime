@@ -92,6 +92,14 @@ export const BankDetailsSchema = z
   .strict();
 export type BankDetails = z.infer<typeof BankDetailsSchema>;
 
+/** The parts of a bank account, as the activity log names the ones that changed. */
+export const BANK_PARTS = {
+  bankName: 'bank_name',
+  accountNumber: 'account_number',
+  ifsc: 'ifsc',
+  branch: 'branch',
+} as const satisfies Record<keyof BankDetails, string>;
+
 /**
  * Fields an Executive may change on an entity from Settings › Companies: the brand name, the UPI
  * id, the GSTIN, the registered address (workshop pack SALE-2) and how to reach the company: its

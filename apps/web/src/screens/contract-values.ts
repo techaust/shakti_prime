@@ -57,6 +57,7 @@ export {
 
 // WhatsApp and a company's channels.
 export {
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_THREAD_HANDLERS,

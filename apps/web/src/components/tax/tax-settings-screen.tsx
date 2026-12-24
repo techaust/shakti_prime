@@ -6,21 +6,20 @@ import type {
   TaxRateListRowDto,
   TaxSettingsDto,
 } from '@shakti/contracts';
-import { Button, EmptyState, useFocusTargets } from '@shakti/ui';
-import { Fold } from '@shakti/ui/fold';
+import { Button, useFocusTargets } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
-import { Section } from '@shakti/ui/section';
+import type { PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { formatDate } from '../../screens/format';
-import { byForce, type TaxView } from '../../screens/tax';
+import type { TaxView } from '../../screens/tax';
 import { Page } from '../shell/page';
 import { onDemand } from '../companies/on-demand';
+import { RowsByForce } from './rows-by-force';
 
 /** The two forms, fetched when first opened rather than with the page. */
 const RateDialog = onDemand(
@@ -312,65 +311,5 @@ export function TaxSettingsScreen({
         />
       )}
     </Page>
-  );
-}
-
-/** What applies now, then what is to come, and what has ended folded under them. */
-function RowsByForce<T extends TaxRateListRowDto | CompositeRuleListRowDto>({
-  rows,
-  columns,
-  takeBack,
-  today,
-  caption,
-  none,
-  noneNow,
-  now,
-  toCome,
-  toComeCaption,
-  earlier,
-  earlierCaption,
-}: {
-  rows: readonly T[];
-  columns: readonly PlainTableColumn<T>[];
-  takeBack: { label: string; cell: (row: T) => ReactNode };
-  today: string;
-  caption: string;
-  none: string;
-  noneNow: string;
-  now: string;
-  toCome: string;
-  toComeCaption: string;
-  earlier: string;
-  earlierCaption: string;
-}) {
-  if (rows.length === 0) return <EmptyState message={none} />;
-  const split = byForce(rows, today);
-  const table = (some: readonly T[], words: string) => (
-    <PlainTable
-      caption={words}
-      columns={columns}
-      rows={some}
-      rowKey={(row) => row.id}
-      {...(some.some((row) => row.takeBack !== null) ? { actions: takeBack } : {})}
-    />
-  );
-  return (
-    <>
-      <Section title={now}>
-        {split.inForce.length === 0 ? (
-          <p className="text-text-muted">{noneNow}</p>
-        ) : (
-          table(split.inForce, caption)
-        )}
-      </Section>
-      {split.toCome.length === 0 ? null : (
-        <Section title={toCome}>{table(split.toCome, toComeCaption)}</Section>
-      )}
-      {split.earlier.length === 0 ? null : (
-        <Fold title={earlier} count={split.earlier.length}>
-          {table(split.earlier, earlierCaption)}
-        </Fold>
-      )}
-    </>
   );
 }

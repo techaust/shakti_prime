@@ -1,4 +1,10 @@
-import { DomainError, EntityDto, UpdateEntityInput, type BankDetails } from '@shakti/contracts';
+import {
+  BANK_PARTS,
+  DomainError,
+  EntityDto,
+  UpdateEntityInput,
+  type BankDetails,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
@@ -27,14 +33,6 @@ const EDITABLE = [
 ] as const;
 
 type Changed = (typeof EDITABLE)[number] | 'bankDetails';
-
-/** The parts of a bank account, as the audit names them. */
-const BANK_PARTS = {
-  bankName: 'bank_name',
-  accountNumber: 'account_number',
-  ifsc: 'ifsc',
-  branch: 'branch',
-} as const satisfies Record<keyof BankDetails, string>;
 
 /** The parts that differ between two accounts; every part where one of them is not known. */
 function changedParts(before: BankDetails | null, after: BankDetails | null): string[] {

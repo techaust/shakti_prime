@@ -1042,8 +1042,6 @@ const FIELD_KINDS = [
   ['city', 'text'],
   ['pin', 'text'],
   ['website', 'text'],
-  // Written until the trail named the parts instead: the last four digits of the account.
-  ['bankAccount', 'text'],
   ['bankRecorded', 'yesNo'],
   ['bankParts', 'bankParts'],
   ['price', 'money'],

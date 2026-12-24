@@ -281,6 +281,7 @@ import {
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
+  BANK_PARTS,
   CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
@@ -313,6 +314,7 @@ import {
   ACCOUNT_TYPES,
   ACTIVITY_TYPES,
   CONSENT_CHANNELS,
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
@@ -645,6 +647,7 @@ describe('the contract values copied for the browser', () => {
     expect(SITE_TYPES).toEqual(SiteTypeSchema.options);
     expect(CUSTOMER_LANGUAGES).toEqual(CustomerLanguageSchema.options);
     expect(CONSENT_CHANNELS).toEqual(ConsentChannelSchema.options);
+    expect(BANK_PART_CODES).toEqual(Object.values(BANK_PARTS));
     expect(ENTITY_CHANNEL_KINDS).toEqual(EntityChannelKindSchema.options);
     expect(MESSAGING_REFUSALS).toEqual(MessagingRefusalSchema.options);
     expect(WHATSAPP_THREAD_HANDLERS).toEqual(WhatsAppThreadHandlerSchema.options);

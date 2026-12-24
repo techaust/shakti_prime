@@ -16,7 +16,8 @@ const actions = vi.hoisted(() => ({
 vi.mock('../../actions/tax', () => actions);
 vi.mock('../../actions/catalogue', () => ({}));
 const refresh = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+const router = { refresh, push: vi.fn() };
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const TODAY = '2026-12-24';
@@ -173,9 +174,10 @@ describe('adding a rate', () => {
     await open(button('Add a rate'));
     await type(field('rate-from'), '01-01-2027');
     await click(button('Cancel'));
-    await settled();
-    // The form is still there, under the question whether to leave what was typed.
+    await vi.waitFor(() => {
+      expect(text()).toContain('Leave without saving?');
+    });
+    // The form is still there, under the question.
     expect(field('rate-from').value).toBe('01-01-2027');
-    expect(document.querySelectorAll('[role="dialog"], [role="alertdialog"]').length).toBe(2);
   });
 });

@@ -18,6 +18,7 @@ import {
 } from '@shakti/contracts';
 import {
   archiveEntityChannel as archiveEntityChannelCommand,
+  checkPermission,
   clickToDialOn,
   executeCommand,
   executeQuery,

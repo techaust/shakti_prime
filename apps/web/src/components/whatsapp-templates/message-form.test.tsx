@@ -7,8 +7,9 @@ import { MessageForm } from './message-form';
 const setWhatsAppMilestone = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/whatsapp-templates', () => ({ setWhatsAppMilestone }));
 const push = vi.fn();
+const router = { push };
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push }),
+  useRouter: () => router,
   usePathname: () => '/settings/whatsapp-templates/installed',
 }));
 

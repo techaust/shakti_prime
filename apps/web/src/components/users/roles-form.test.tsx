@@ -8,13 +8,21 @@ import { RolesForm } from './roles-form';
 
 const countOpenLeads = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/teams', () => ({ countOpenLeads, listTeamOptions: vi.fn() }));
-vi.mock('../../actions/admin', () => ({ setUserRoles: vi.fn(), reactivateUser: vi.fn() }));
+vi.mock('../../actions/admin', () => ({
+  setUserRoles: vi.fn(),
+  reactivateUser: vi.fn(),
+  resetTwoFactor: vi.fn(),
+  suspendUser: vi.fn(),
+  clearSignInLock: vi.fn(),
+}));
+const listCallerProfiles = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/handover', () => ({
-  listCallerProfiles: vi.fn().mockResolvedValue({ ok: true, data: [] }),
+  listCallerProfiles,
   reassignAllLeads: vi.fn(),
 }));
+const router = { push: vi.fn(), refresh: vi.fn() };
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => '/admin/users',
 }));
 
@@ -44,6 +52,7 @@ afterEach(async () => {
 
 describe('taking a person’s access to a company away (M2)', () => {
   it('says how many open leads stay with them there, and opens Move all leads for that company', async () => {
+    listCallerProfiles.mockResolvedValue({ ok: true, data: [] });
     countOpenLeads.mockResolvedValue({ ok: true, data: [{ entityId: 2, openLeads: 3 }] });
     await mount(
       <RolesForm
