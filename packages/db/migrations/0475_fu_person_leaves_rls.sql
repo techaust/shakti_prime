@@ -435,3 +435,117 @@ $$;
 revoke execute on function app.close_left_sign_ins(smallint, integer) from public, app_reader, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.close_left_sign_ins(smallint, integer) to app_user;
+--> statement-breakpoint
+
+-- 11. A person taken back on the staff list keeps their record, and the days between are days they
+--     were not on the staff (`employees.away_days`): never absent, scheduled or paid for. HR writes
+--     them with the record.
+grant update (away_days) on public.employees to app_user;
+--> statement-breakpoint
+--     Those days of the people in `p_employee_ids` (at most 500) whom the caller's grant covers,
+--     cut to the span, as app.attendance_leave_days() answers their leave.
+create function app.attendance_away_days(p_employee_ids uuid[], p_from date, p_to date)
+  returns table (employee_id uuid, from_date date, to_date date)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or p_employee_ids is null or p_from is null or p_to is null
+     or p_to < p_from or cardinality(p_employee_ids) > 500 then
+    return;
+  end if;
+  return query
+    select e.id, lower(d.span), upper(d.span) - 1
+      from public.employees e
+     cross join lateral unnest(e.away_days * datemultirange(daterange(p_from, p_to, '[]')))
+                          as d(span)
+     where e.id = any (p_employee_ids)
+       and e.away_days <> '{}'
+       and app.attendance_covers(e.entity_id, e.user_id, e.manager_id);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.attendance_away_days(uuid[], date, date) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.attendance_away_days(uuid[], date, date) to app_user, app_reader;
+--> statement-breakpoint
+--     Who is on a month's salary sheet, as before, but that a person away the whole month was not
+--     employed in it.
+create or replace function app.salary_sheet_month_people(p_entity smallint, p_month_end date)
+  returns table (id uuid, name text, office text, shift_id uuid, joined_on date, left_on date,
+                 user_id uuid, employed boolean)
+  language sql stable set search_path = '' as $$
+  with month as (
+    select ((p_month_end + 1) - interval '1 month')::date as first_day
+  ), staff as (
+    select e.*,
+           case when e.joined_on <= p_month_end and (e.left_on is null or e.left_on >= m.first_day)
+                then not daterange(greatest(e.joined_on, m.first_day),
+                                   least(e.left_on, p_month_end), '[]') <@ e.away_days
+                else false end as employed
+      from public.employees e
+     cross join month m
+     where e.entity_id = p_entity
+  )
+  select e.id, e.name, e.office, e.shift_id, e.joined_on, e.left_on, e.user_id, e.employed
+    from staff e
+   where e.employed
+      or e.user_id in (select i.user_id
+                         from app.salary_sheet_month_incentives(p_entity, p_month_end) i)
+      or e.id in (select c.employee_id
+                    from app.salary_sheet_month_claims(p_entity, p_month_end) c)
+$$;
+--> statement-breakpoint
+--     What the sheet's days are decided from, as before, with one kind more: `away`, each span of
+--     days within the month between leaving and being taken back.
+create or replace function app.salary_sheet_attendance(p_entity smallint, p_month_end date)
+  returns table (kind text, id uuid, employee_id uuid, at timestamptz, event_type text,
+                 needs_review boolean, decision text, on_date date, check_in_at timestamptz,
+                 check_out_at timestamptz, decided_at timestamptz, from_date date, to_date date,
+                 is_paid boolean)
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_first date := ((p_month_end + 1) - interval '1 month')::date;
+  v_people uuid[];
+begin
+  perform app.salary_sheet_caller(p_entity);
+  select coalesce(pg_catalog.array_agg(p.id), '{}'::uuid[]) into v_people
+    from app.salary_sheet_month_people(p_entity, p_month_end) p
+   where p.employed;
+  return query
+    select 'check_in'::text, ev.id, ev.employee_id, ev.occurred_at, ev.type, ev.needs_review,
+           rv.decision, null::date, null::timestamptz, null::timestamptz, null::timestamptz,
+           null::date, null::date, null::boolean
+      from public.attendance_events ev
+      left join public.attendance_event_reviews rv on rv.event_id = ev.id
+     where ev.employee_id = any (v_people) and ev.entity_id = p_entity
+       and ev.occurred_at >= (v_first - 1)::timestamp at time zone 'Asia/Kolkata'
+       and ev.occurred_at < (p_month_end + 3)::timestamp at time zone 'Asia/Kolkata'
+    union all
+    select case r.state when 'approved' then 'regularisation' else 'waiting' end, r.id,
+           r.employee_id, null::timestamptz, null::text, null::boolean, null::text, r.on_date,
+           case when r.state = 'approved' then r.check_in_at end,
+           case when r.state = 'approved' then r.check_out_at end,
+           case when r.state = 'approved' then r.decided_at end,
+           null::date, null::date, null::boolean
+      from public.regularisations r
+     where r.employee_id = any (v_people) and r.entity_id = p_entity
+       and r.on_date between v_first and p_month_end
+       and (r.state = 'requested' or (r.state = 'approved' and r.decided_at is not null))
+    union all
+    select 'leave'::text, l.id, l.employee_id, null::timestamptz, null::text, null::boolean,
+           null::text, null::date, null::timestamptz, null::timestamptz, null::timestamptz,
+           greatest(l.from_date, v_first), least(l.to_date, p_month_end), t.is_paid
+      from public.leave_requests l
+      join public.leave_types t on t.id = l.leave_type_id
+     where l.employee_id = any (v_people) and l.entity_id = p_entity
+       and l.state = 'approved'
+       and l.from_date <= p_month_end and l.to_date >= v_first
+    union all
+    select 'away'::text, e.id, e.id, null::timestamptz, null::text, null::boolean, null::text,
+           null::date, null::timestamptz, null::timestamptz, null::timestamptz,
+           lower(d.span), upper(d.span) - 1, null::boolean
+      from public.employees e
+     cross join lateral unnest(e.away_days * datemultirange(daterange(v_first, p_month_end, '[]')))
+                          as d(span)
+     where e.id = any (v_people) and e.entity_id = p_entity;
+end
+$$;

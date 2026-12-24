@@ -57,6 +57,8 @@ export interface AttendanceDayInput {
   shift: AttendanceShift | null;
   joinedOn: string;
   leftOn: string | null;
+  /** A day between leaving and being taken back on the staff list. */
+  away: boolean;
   /** A holiday of the person's company or of the group. */
   holiday: boolean;
   /** A day of approved leave. */
@@ -200,6 +202,7 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
   if (
     input.date < input.joinedOn ||
     (input.leftOn !== null && input.date > input.leftOn) ||
+    input.away ||
     now < from ||
     (open && firstIn === null && !waiting)
   ) {

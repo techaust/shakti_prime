@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  customType,
   date,
   foreignKey,
   index,
@@ -24,6 +25,9 @@ import { principals } from './principals';
 // HR1: the employee directory, shifts, holidays and leave (docs/03-roadmap-appendix/phase5.md §5,
 // DATABASE §6.8). Read by the hr.* scopes, a person reading their own employee row, balance and
 // requests; the policies are in the custom migration beside this table's.
+
+/** Spans of calendar days, as Postgres writes them: `{[2026-01-01,2026-01-10)}`. */
+const dateSpans = customType<{ data: string }>({ dataType: () => 'datemultirange' });
 
 /** A number of days in halves. */
 const days = (name: string) => numeric(name, { precision: 5, scale: 1 });
@@ -112,7 +116,9 @@ export const leaveTypes = pgTable(
 
 /**
  * A person on the staff of one company: with their sign-in (`user_id`) or without one, at most
- * one record per person and company. `active` is false from the day they left.
+ * one record per person and company. `active` is false from the day they left. Whoever is taken back
+ * on the staff list keeps the record: `away_days` holds the days between, on which they were not on
+ * the staff.
  */
 export const employees = pgTable(
   'employees',
@@ -130,6 +136,9 @@ export const employees = pgTable(
     joinedOn: date('joined_on', { mode: 'string' }).notNull(),
     active: boolean('active').notNull().default(true),
     leftOn: date('left_on', { mode: 'string' }),
+    awayDays: dateSpans('away_days')
+      .notNull()
+      .default(sql`'{}'`),
     ...timestamps,
     ...actorsRequired,
   },

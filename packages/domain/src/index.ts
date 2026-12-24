@@ -1379,7 +1379,12 @@ export {
   sealConnectorKey,
 } from './tally/connector-key';
 // HR1 people and leave
-export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  createEmployee,
+  deactivateEmployee,
+  reinstateEmployee,
+  updateEmployee,
+} from './commands/hr/employees';
 export {
   adjustLeave,
   approveLeave,

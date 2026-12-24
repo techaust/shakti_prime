@@ -58,6 +58,7 @@ function day(over: Partial<AttendanceDayInput>): AttendanceDayInput {
     shift: DAY_SHIFT,
     joinedOn: '2026-01-01',
     leftOn: null,
+    away: false,
     holiday: false,
     onLeave: false,
     checkIns: [],
@@ -175,6 +176,14 @@ describe('classifyAttendanceDay', () => {
     // The day they joined and the day they left are working days.
     expect(classifyAttendanceDay(day({ joinedOn: MONDAY, checkIns })).status).toBe('present');
     expect(classifyAttendanceDay(day({ leftOn: MONDAY })).status).toBe('absent');
+  });
+
+  it('is not due between leaving and being taken back, whatever was recorded', () => {
+    const checkIns = worked('09:30', '18:00');
+    expect(classifyAttendanceDay(day({ away: true })).status).toBe('not_due');
+    expect(classifyAttendanceDay(day({ away: true, onLeave: true, checkIns })).status).toBe(
+      'not_due',
+    );
   });
 
   it('counts a check-in under review only once accepted, and never once rejected', () => {

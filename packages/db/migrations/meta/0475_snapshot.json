@@ -11757,6 +11757,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "away_days": {
+          "name": "away_days",
+          "type": "datemultirange",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",

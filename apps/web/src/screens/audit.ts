@@ -410,6 +410,7 @@ const ACTIONS = {
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
   'hr.employee.deactivate': 'employeeDeactivate',
+  'hr.employee.reinstate': 'employeeReinstate',
   'hr.sign_in.close_left': 'signInCloseLeft',
   'hr.shift.set': 'shiftSet',
   'hr.holiday.set': 'holidaySet',
@@ -1536,6 +1537,7 @@ const FIELD_KINDS = [
   // A J3 requirement's and an HR1 employee's state alike.
   ['active', 'yesNo'],
   ['leftOn', 'date'],
+  ['backOn', 'date'],
   ['shiftName', 'text'],
   ['startTime', 'text'],
   ['endTime', 'text'],

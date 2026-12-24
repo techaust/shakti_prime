@@ -38,7 +38,8 @@ export function shiftLengthMinutes(shift: AttendanceShift | null): number {
 
 /**
  * The working days scheduled: the dates within employment that are neither a weekly day off of the
- * person's shift nor a holiday. A person with no shift has no weekly day off known (HR2).
+ * person's shift nor a holiday. The days between leaving and being taken back are not within it. A
+ * person with no shift has no weekly day off known (HR2).
  */
 export function scheduledWorkingDays(
   dates: readonly string[],
@@ -46,11 +47,13 @@ export function scheduledWorkingDays(
   holidays: ReadonlySet<string>,
   joinedOn: string,
   leftOn: string | null,
+  away: ReadonlySet<string>,
 ): number {
   return dates.filter(
     (date) =>
       date >= joinedOn &&
       (leftOn === null || date <= leftOn) &&
+      !away.has(date) &&
       !holidays.has(date) &&
       !(shift?.weeklyOffDays.includes(isoWeekday(date)) ?? false),
   ).length;
@@ -110,6 +113,8 @@ export interface SalarySheetDaysInput {
   holidays: ReadonlySet<string>;
   joinedOn: string;
   leftOn: string | null;
+  /** The dates between leaving and being taken back on the staff list. */
+  away: ReadonlySet<string>;
   /** The dates of approved leave, each with whether its leave type is paid. */
   paidLeave: ReadonlyMap<string, boolean>;
 }
@@ -163,6 +168,7 @@ export function salarySheetDayFigures(input: SalarySheetDaysInput): SalarySheetD
       input.holidays,
       input.joinedOn,
       input.leftOn,
+      input.away,
     ),
     daysPresent: totals.daysPresent,
     lateDays: totals.late,

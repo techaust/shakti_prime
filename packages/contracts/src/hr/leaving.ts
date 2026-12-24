@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { StaffRoleKeySchema } from '../roles';
 import { CalendarDateSchema } from '../tax/engine';
+import { EmployeeDto } from './people';
 
 /*
  * When a person leaves (docs/03-roadmap-appendix/phase5.md §6.4): their staff record ends in one
@@ -67,3 +68,41 @@ export const CloseLeftSignInsDto = z
   .object({ closedUserIds: z.array(IdSchema), keptUserIds: z.array(IdSchema) })
   .strict();
 export type CloseLeftSignInsDto = z.infer<typeof CloseLeftSignInsDto>;
+
+/** The longest reason for taking a person back on the staff list, in characters. */
+export const REINSTATE_REASON_MAX = 300;
+
+/**
+ * `hr.employee.reinstate`: a person who was marked as left, by mistake or because they come back,
+ * on the staff list again from `backOn`, on the record they had. The first day back is after the
+ * last day they had, and today at the latest, or the very next day after a last day still to come.
+ */
+export const ReinstateEmployeeInput = z
+  .object({
+    id: IdSchema,
+    backOn: CalendarDateSchema,
+    reason: z.string().trim().min(1).max(REINSTATE_REASON_MAX),
+  })
+  .strict();
+export type ReinstateEmployeeInput = z.input<typeof ReinstateEmployeeInput>;
+
+/** Approved leave after the last day that was cancelled, and is not given back by itself. */
+export const LeaveStillCancelledDto = z
+  .object({
+    leaveTypeName: z.string(),
+    /** The days cancelled, both ends included. */
+    fromDate: CalendarDateSchema,
+    toDate: CalendarDateSchema,
+  })
+  .strict();
+export type LeaveStillCancelledDto = z.infer<typeof LeaveStillCancelledDto>;
+
+export const ReinstateEmployeeDto = z
+  .object({
+    employee: EmployeeDto,
+    /** Whether they can sign in now; null for a person with no sign-in. Only an Executive opens one. */
+    canSignIn: z.boolean().nullable(),
+    leaveStillCancelled: z.array(LeaveStillCancelledDto),
+  })
+  .strict();
+export type ReinstateEmployeeDto = z.infer<typeof ReinstateEmployeeDto>;

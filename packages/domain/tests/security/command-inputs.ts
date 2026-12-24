@@ -885,6 +885,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     joinedOn: '2030-01-01',
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.reinstate': { id: newId(), backOn: '2026-01-01', reason: 'Marked by mistake' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
