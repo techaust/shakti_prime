@@ -632,3 +632,22 @@ Nothing here stops the merge. The team's calls are the one to watch as the open 
 - **Drafts:** another caller, another team and another company cannot send one; two approvals at once send one message. A draft approved after a person answered is still sent: finding 4, confirmed from the server's side.
 
 **Not checked:** a real phone, provider or WhatsApp number; the messaging worker's own last look at the opt-out and the window (read only); holidays, which the calling hours do not know; whether the hand-over worker takes a lead from its converter after D7 (read only: it keeps the lead while the lock runs); suggestions at each level of trust, beyond the drafts above; a team lead whose role was changed to see calls and not to give leads. The whole security suite, typecheck, lint and journeys were not run by this review, and seat 11's new tests were not run by it either.
+
+## The check of the fixes, 24-12-2026, seat 12 (lane 1029)
+
+Under way. On the code of `8c9e2b153`: the production build, the slot's own database with the journeys' seed and fifty leads for each of three tele-callers, the clocks at 11 AM in India. Rows are added as they are confirmed.
+
+### Fifty calls in a row
+
+| Way | So far |
+|---|---|
+| By keyboard, the number shown by `D` | 35 of 35 on the customer each was meant for, none twice and none lost. The next lead opens after 166 ms (242 at most; the first review: 185 and 333), and Call can be pressed 99 ms later (127 at most). Among them: an outcome taken back by the keyboard (one Shift and Tab to Undo) and another given without a question; the same key twice, 150 ms apart, which only asks on the next customer; a key held 1.8 seconds, saved once |
+| By keyboard, on the company's line | 7 of 7 so far: a customer who rings during a call leaves the page and its call alone; a call back's time half typed stays when a customer rings; a save that met no signal is named, and the same outcome pressed again is stored once |
+
+### New findings so far
+
+| No. | Weight | Where | What happens |
+|---|---|---|---|
+| N1 | Low, confirmed, older than this round | `components/calling/use-lead-call.ts:37` (`way`, `reading`) | Where the company's line is set up, `D` or Call pressed in the first moment after Calling opens shows the number to dial by hand and does not place the call: Call can be pressed once the rules are read, and whether there is a line is asked after that. The call then goes from the caller's own number. Smallest fix: `reading` waits for that answer too |
+
+One more is being looked at: an outcome whose answer was lost, the customer called again, and the same outcome pressed.
