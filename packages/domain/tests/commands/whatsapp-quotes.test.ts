@@ -64,7 +64,6 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
-import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, PRD SAL-05,
 // WA-01, WA-03): a quote sent by WhatsApp and the reasons it is refused, the milestone map, a
