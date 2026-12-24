@@ -7,6 +7,7 @@ import { targetsGrid } from '../../../actions/targets';
 import { ReportOf } from '../../../components/reports/report-parts';
 import { Page } from '../../../components/shell/page';
 import { ChangedLately } from '../../../components/targets/changed-lately';
+import { targetBars } from '../../../components/targets/target-bars';
 import { TargetChoices } from '../../../components/targets/target-choices';
 import { TargetsGrid } from '../../../components/targets/targets-grid';
 import { navRequires } from '../../../nav';
@@ -74,6 +75,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
       companies={companies}
       company={names[entityId] ?? ''}
       tabs={tabs}
+      bars={await targetBars(answer.data)}
       changedLately={<ChangedLately history={answer.data.history} />}
     />
   );

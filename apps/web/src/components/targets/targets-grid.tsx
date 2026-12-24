@@ -31,6 +31,7 @@ import { settle } from '../screens/settle';
 import { leaveIfSignedOut } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
+import type { TargetBars } from './target-bars';
 import { TargetChoices } from './target-choices';
 import { boxId, TargetRow, type RefusedBoxes } from './target-row';
 
@@ -52,6 +53,7 @@ export function TargetsGrid({
   companies,
   company,
   tabs,
+  bars,
   changedLately,
 }: {
   data: TargetsGridDto;
@@ -60,6 +62,8 @@ export function TargetsGrid({
   /** The company's name. */
   company: string;
   tabs: ReactNode;
+  /** What was done against each target, drawn on the server. */
+  bars: TargetBars;
   /** The part under the grid, drawn on the server. */
   changedLately: ReactNode;
 }) {
@@ -275,7 +279,7 @@ export function TargetsGrid({
                 key={row.id}
                 row={row}
                 under={underName(row)}
-                gone={gone}
+                bars={bars[row.id]}
                 edits={edits[row.id]}
                 refused={refused[row.id]}
                 onType={type}

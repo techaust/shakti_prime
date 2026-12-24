@@ -1,18 +1,13 @@
 'use client';
 
-import type {
-  PeriodGoneDto,
-  TargetCellDto,
-  TargetMetric,
-  TargetsGridRowDto,
-} from '@shakti/contracts';
+import type { TargetCellDto, TargetMetric, TargetsGridRowDto } from '@shakti/contracts';
 import { Button, Input } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
-import { LimitBar } from '@shakti/ui/limit-bar';
 import { useTranslations } from 'next-intl';
-import { memo, useState } from 'react';
+import { memo, useState, type ReactNode } from 'react';
 import type { ErrorKey } from '../../i18n/types';
 import { boxText, isChanged, type RowEdits } from '../../screens/target-edits';
+import type { TargetBars } from './target-bars';
 
 /** Why a box was not saved: a sentence of `errors`, or that what is typed is no target. */
 export type RefusedBoxes = Readonly<Partial<Record<TargetMetric, ErrorKey | 'wrong' | undefined>>>;
@@ -27,7 +22,7 @@ export const boxId = (rowId: string, metric: TargetMetric) => `target-${rowId}-$
 export const TargetRow = memo(function TargetRow({
   row,
   under,
-  gone,
+  bars,
   edits,
   refused,
   onType,
@@ -35,8 +30,8 @@ export const TargetRow = memo(function TargetRow({
   row: TargetsGridRowDto;
   /** Under the name: how many people a team has, or a person's team. */
   under: string;
-  /** How much of the period is gone, for the mark; null where nobody should be anywhere yet. */
-  gone: PeriodGoneDto | null;
+  /** What was done against each target, drawn on the server. */
+  bars: TargetBars[string] | undefined;
   edits: RowEdits | undefined;
   refused: RefusedBoxes | undefined;
   onType: (rowId: string, metric: TargetMetric, text: string) => void;
@@ -57,7 +52,7 @@ export const TargetRow = memo(function TargetRow({
           <TargetBox
             row={row}
             cell={cell}
-            gone={gone}
+            bar={bars?.[cell.metric]}
             text={edits?.[cell.metric]}
             refused={refused?.[cell.metric]}
             onType={onType}
@@ -88,15 +83,15 @@ export const TargetRow = memo(function TargetRow({
 
 function TargetBox({
   row,
-  cell: { metric, target, actual, behind },
-  gone,
+  cell: { metric, target },
+  bar,
   text,
   refused,
   onType,
 }: {
   row: TargetsGridRowDto;
   cell: TargetCellDto;
-  gone: PeriodGoneDto | null;
+  bar: ReactNode;
   text: string | undefined;
   refused: ErrorKey | 'wrong' | undefined;
   onType: (rowId: string, metric: TargetMetric, text: string) => void;
@@ -128,19 +123,7 @@ function TargetBox({
       />
       <div id={`${id}-note`} className="text-body-dense min-w-0 max-md:contents md:pt-0.5">
         <div className="min-w-0 max-md:pt-1.5">
-          {target === null ? (
-            <p className="text-text-muted">{t('noTarget')}</p>
-          ) : actual === null ? null : (
-            <LimitBar
-              label={t('soFar', { count: boxText(actual) || '0' })}
-              text={null}
-              value={actual}
-              goal={target}
-              metText={t('met')}
-              {...(gone === null ? {} : { due: target * gone.byToday })}
-              {...(behind ? { behindText: t('behind') } : {})}
-            />
-          )}
+          {target === null ? <p className="text-text-muted">{t('noTarget')}</p> : bar}
         </div>
         {changed && target !== null ? (
           <p className="text-text-muted max-md:order-2 max-md:col-span-3">
