@@ -8,21 +8,25 @@ import { useCommand } from '../screens/use-command';
 import { useFailureWords } from './failure-words';
 import type { OpenedForm } from './form-dialog';
 
-/** Asks before a vendor leaves the list; its orders, quotes and people stay on record. */
+/**
+ * Asks before a vendor leaves the list; its orders, quotes and people stay on record. One the undo of
+ * an import archived is off it already: the question is whether it stays so (`undone`).
+ */
 export function ArchiveQuestion({
   vendor,
+  undone = false,
   returnFocusTo,
   onClose,
   onDone,
-}: OpenedForm & { vendor: Pick<VendorDto, 'id' | 'name'> }) {
-  const t = useTranslations('procurement.archiveVendor');
+}: OpenedForm & { vendor: Pick<VendorDto, 'id' | 'name'>; undone?: boolean }) {
+  const t = useTranslations(undone ? 'procurement.keepArchived' : 'procurement.archiveVendor');
   const common = useTranslations('common');
   const words = useFailureWords();
   const { run, pending, failure } = useCommand(archiveVendor);
   return (
     <Question
       open
-      serious
+      serious={!undone}
       onOpenChange={(open) => {
         if (!open) onClose();
       }}

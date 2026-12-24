@@ -11,7 +11,7 @@ import { useRef, useState } from 'react';
 import { commitImportJob, previewImportJob } from '../../actions/imports';
 import { formatCount } from '../../screens/format';
 import { jobHref } from '../../screens/import-file';
-import { rowParts, type RowView } from '../../screens/import-wizard';
+import { isPartlyAdded, rowParts, type RowView } from '../../screens/import-wizard';
 import { useFailureWords } from '../procurement/failure-words';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
@@ -21,6 +21,7 @@ import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { LookOnly, PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { JobMore } from './job-more';
 import { RowList, RowTabs } from './row-parts';
+import { SentBackBand, useSentBack } from './sent-back';
 
 /** The columns are matched but the rows were not checked, as when checking them failed. */
 export function CheckRowsStep({ job, kind, company, may }: StepProps) {
@@ -102,7 +103,11 @@ export function CheckStep({
   const [adding, setAdding] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const correctable = hasCorrections(job);
-  const none = job.validRows === 0;
+  // Rows adding left out come back here with the others added: those are undone, never thrown away,
+  // and the columns they were read by stay.
+  const partly = isPartlyAdded(job);
+  const ready = job.validRows - job.committedRows;
+  const none = ready === 0;
   const correct = (
     <Button variant="secondary" size="sm" pending={corrections.pending} onClick={corrections.save}>
       <DownloadIcon aria-hidden />
@@ -112,9 +117,11 @@ export function CheckStep({
   return (
     <Page
       title={t('check.title', { kind })}
-      description={t('check.nothingYet', { about: line(job, company) })}
+      description={
+        partly ? line(job, company) : t('check.nothingYet', { about: line(job, company) })
+      }
       back={
-        may === 'yes'
+        may === 'yes' && !partly
           ? { href: `${jobHref(job)}?step=columns`, label: t('steps.map') }
           : { href: IMPORTS_PATH, label: t('back') }
       }
@@ -131,7 +138,7 @@ export function CheckStep({
               setAdding(true);
             }}
           >
-            {t('check.add', { kind, count: job.validRows, shown: formatCount(job.validRows) })}
+            {t('check.add', { kind, count: ready, shown: formatCount(ready) })}
           </Button>
         )
       }
@@ -141,19 +148,20 @@ export function CheckStep({
           kind={kind}
           may={may}
           items={[
-            ...(may === 'yes'
+            ...(may === 'yes' && !partly
               ? [{ id: 'remap', label: t('check.remap'), href: `${jobHref(job)}?step=columns` }]
               : []),
             ...(correctable
               ? [{ id: 'correct', label: t('check.correctRows'), onSelect: corrections.save }]
               : []),
-            'discard',
+            partly ? 'undo' : 'discard',
           ]}
         />
       }
     >
       <ImportSteps state="previewed" />
       <LookOnly may={may} />
+      <SentBackBand job={job} />
       {none ? (
         <NoticeBand tone="failed" title={t('check.none')} detail={t('check.noneNote')} />
       ) : null}
@@ -206,7 +214,9 @@ function AddQuestion({
   const words = useFailureWords();
   const { run, pending, failure } = useCommand(commitImportJob);
   const { refresh, pending: reading } = useReadAgain();
-  const count = { kind, count: job.validRows, shown: formatCount(job.validRows) };
+  const { note } = useSentBack();
+  const ready = job.validRows - job.committedRows;
+  const count = { kind, count: ready, shown: formatCount(ready) };
   const left = job.invalidRows + job.skippedRows;
   return (
     <Question
@@ -222,7 +232,7 @@ function AddQuestion({
               {t('suggested', {
                 count: suggested,
                 shown: formatCount(suggested),
-                all: formatCount(job.validRows),
+                all: formatCount(ready),
               })}
             </span>
           ) : null}
@@ -239,7 +249,10 @@ function AddQuestion({
       failed={common('openFailed')}
       returnFocusTo={returnFocusTo}
       onConfirm={() => {
-        run({ entityId: job.entityId, jobId: job.id }, refresh);
+        run({ entityId: job.entityId, jobId: job.id }, (next) => {
+          note(next.state === 'previewed');
+          refresh();
+        });
       }}
     />
   );

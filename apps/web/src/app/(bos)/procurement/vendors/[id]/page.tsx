@@ -1,5 +1,4 @@
 import { executeQuery, requestCoversAllCompanies, UPLOAD_LIMITS } from '@shakti/domain';
-import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
@@ -9,6 +8,7 @@ import { getVendor } from '../../../../../actions/procurement';
 import { ReadAgain } from '../../../../../components/procurement/read-again';
 import {
   NewOrderButton,
+  VendorArchived,
   VendorOrders,
   VendorPeople,
   VendorSupplies,
@@ -79,10 +79,12 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
       </Page>
     );
   }
-  const { vendor, contacts, items } = result.data;
+  const { vendor, contacts, items, takenOffByUndo } = result.data;
   // The quotes arrive only for a reader of rates.
   const quotes = 'quotes' in result.data ? result.data.quotes : undefined;
   const writes = vendor.isActive && can('procurement.po.write', 'entity');
+  // Off the list by the undo of an import, which a later file may reverse until a person says no.
+  const mayKeep = takenOffByUndo && can('procurement.po.write', 'entity');
   const coversGroup =
     quotes !== undefined && writes
       ? await executeQuery(principal, {}, (ctx) => requestCoversAllCompanies(ctx), {
@@ -175,13 +177,7 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
               ),
             })}
       >
-        {vendor.isActive ? null : (
-          <NoticeBand
-            tone="plain"
-            title={t('vendor.archived.title')}
-            detail={t('vendor.archived.note')}
-          />
-        )}
+        {vendor.isActive ? null : <VendorArchived mayKeep={mayKeep} />}
         {first?.quote === undefined ? null : (
           <WaitBand
             tone="you"

@@ -35,7 +35,7 @@ const WithdrawQuestion = dynamic(() => questions().then((m) => m.WithdrawQuestio
 
 /** What a button or a menu of the vendor's page does. */
 export type VendorTask =
-  | { do: 'details' | 'people' | 'item' | 'archive' }
+  | { do: 'details' | 'people' | 'item' | 'archive' | 'keepArchived' }
   | { do: 'quote'; itemId?: string }
   | { do: 'withdraw'; quote: Pick<VendorQuoteDto, 'id' | 'itemName'> }
   | { do: 'document'; fileId: string }
@@ -148,6 +148,7 @@ export function VendorTasks({
         />
       ) : null}
       {task?.do === 'archive' ? <ArchiveQuestion {...opened} vendor={vendor} /> : null}
+      {task?.do === 'keepArchived' ? <ArchiveQuestion {...opened} vendor={vendor} undone /> : null}
       {task?.do === 'withdraw' ? <WithdrawQuestion {...opened} quote={task.quote} /> : null}
     </TasksContext>
   );

@@ -1,5 +1,6 @@
 import {
   IMPORT_LIMITS,
+  type ImplementedImportKind,
   type ImportJobDto,
   type ImportReconciliationDto,
   type ImportRowPage,
@@ -9,6 +10,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import type { ReactNode } from 'react';
 import { leadFormOptions } from '../../../../../actions/crm';
 import {
   getImportJob,
@@ -32,6 +34,7 @@ import {
   TakenBackStep,
 } from '../../../../../components/imports/end-step';
 import { MatchStep } from '../../../../../components/imports/match-step';
+import { SentBackMemory } from '../../../../../components/imports/sent-back';
 import { ReadAgain } from '../../../../../components/procurement/read-again';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -40,6 +43,7 @@ import { addressValue } from '../../../../../screens/buying-list';
 import { addedScreen } from '../../../../../screens/import-added';
 import { mayChange } from '../../../../../screens/import-file';
 import {
+  isPartlyAdded,
   rowFilterOf,
   rowParts,
   screenKind,
@@ -90,7 +94,22 @@ export default async function ImportJobPage({
     const failure = firstFailure(kinds);
     return failure === undefined ? <MissingImport /> : <Unread failure={failure} />;
   }
-  const job = found.data;
+  return (
+    <SentBackMemory key={found.data.id}>
+      {await jobStep(found.data, kinds.data, access, can, query)}
+    </SentBackMemory>
+  );
+}
+
+/** The step the import waits at, or how it ended, with what that needs read. */
+async function jobStep(
+  job: ImportJobDto,
+  kinds: readonly ImplementedImportKind[],
+  access: Access['access'],
+  can: Access['can'],
+  query: Record<string, string | string[] | undefined>,
+): Promise<ReactNode> {
+  const { id: jobId, entityId } = job;
   const kind = screenKind(job.kind);
   const step = {
     // A fresh screen for each change of the job, so every step starts from what was read.
@@ -98,7 +117,7 @@ export default async function ImportJobPage({
     job,
     kind,
     company: companyNames(access)[job.entityId] ?? '',
-    may: mayChange(kind, kinds.data, can),
+    may: mayChange(kind, kinds, can),
   };
   const { key, ...props } = step;
 
@@ -107,8 +126,9 @@ export default async function ImportJobPage({
     if (props.may !== 'yes' && job.state !== 'previewed') {
       return <WaitingStep key={key} {...props} />;
     }
-    // Only who may change the matching goes back to it.
-    const rematch = props.may === 'yes' && addressValue(query.step) === 'columns';
+    // Only who may change the matching goes back to it, while nothing is added.
+    const rematch =
+      props.may === 'yes' && !isPartlyAdded(job) && addressValue(query.step) === 'columns';
     if (job.state === 'uploaded' || rematch) {
       const [templates, top, options] = await Promise.all([
         listImportTemplates({ entityId, kind: job.kind }),
@@ -163,6 +183,8 @@ export default async function ImportJobPage({
       );
   }
 }
+
+type Access = Awaited<ReturnType<typeof screenAccess>>;
 
 /** The counts of a checked import (IMP-01, IMP-02), the part of its rows asked for and its first page. */
 async function checkedRows(

@@ -80,6 +80,7 @@ const counts: ImportReconciliationDto = {
   refused: 1,
   waiting: 2,
   undone: 0,
+  kept: 0,
   suggested: 2,
   refusedByReason: [{ reason: EMPTY_BOX, rows: 1 }],
 };
@@ -93,6 +94,7 @@ const row = (over: Partial<ImportRowDto>): ImportRowDto => ({
   createdType: null,
   createdId: null,
   committedBatch: null,
+  kept: false,
   ...over,
 });
 
@@ -122,14 +124,27 @@ function plain(over: Partial<ImportJobDto> = {}) {
   return { job: one, kind: screenKind(one.kind), company: 'Shakti Supreme', may: 'yes' as const };
 }
 
-function step(over: Partial<ImportJobDto> = {}, rows: ImportRowDto[] = wrong) {
+function step(
+  over: Partial<ImportJobDto> = {},
+  rows: ImportRowDto[] = wrong,
+  namesake: { archived?: boolean } = {},
+) {
   return {
     ...plain(over),
     rows: {
       rows,
       nextAfter: null,
       customers: {},
-      vendors: { [VENDOR]: { id: VENDOR, name: 'BALAJI PIPES', gstin: null, city: 'Ajmer' } },
+      vendors: {
+        [VENDOR]: {
+          id: VENDOR,
+          name: 'BALAJI PIPES',
+          gstin: null,
+          city: 'Ajmer',
+          archived: false,
+          ...namesake,
+        },
+      },
     },
   };
 }
@@ -218,6 +233,18 @@ describe('the check', () => {
     expect(listed).toContain('Same name as a vendor on your list: BALAJI PIPES, Ajmer.');
     expect(listed).toContain(html(check.finding.vendorHidden));
     expect(listed).toContain('Same name as row 2, and no GSTIN here.');
+  });
+
+  it('says that the vendor of the name was archived, and what the row does', () => {
+    const listed = draw(
+      <CheckStep
+        {...step({}, ready, { archived: true })}
+        reconciliation={counts}
+        view="suggested"
+      />,
+    );
+    expect(listed).toContain('Same name as an archived vendor: BALAJI PIPES, Ajmer.');
+    expect(listed).not.toContain('Same name as a vendor on your list');
   });
 
   it('offers the rows to correct as a file, and throwing the import away (P27, P32)', () => {
@@ -352,6 +379,33 @@ describe('the end of an import', () => {
     // Once in the table and once in the cards of a phone.
     expect(page.split(check.stays)).toHaveLength(3);
     expect(page).not.toContain('more:undo');
+  });
+
+  it('counts and names the rows an undo left because their record is in use', () => {
+    const undone = (kept: number) =>
+      draw(
+        <TakenBackStep
+          {...step({ state: 'rolled_back', committedRows: 2 }, [
+            row({ state: 'rolled_back', createdType: 'vendor', createdId: ID }),
+            row({
+              rowNo: 2,
+              state: 'rolled_back',
+              createdType: 'vendor_update',
+              createdId: VENDOR,
+              kept: kept > 0,
+            }),
+          ])}
+          reconciliation={{ ...after, undone: 2 - kept, kept, created: 0 }}
+          view="taken_back"
+        />,
+      );
+    const page = undone(1);
+    expect(page).toContain(done.figures.keptNote);
+    // One row, in the table and in the cards of a phone; both rows stand under the one tab.
+    expect(page.split(check.kept)).toHaveLength(3);
+    expect(page).toMatch(/Taken back.{0,80}2/);
+    const none = undone(0);
+    for (const absent of [done.figures.keptNote, check.kept]) expect(none).not.toContain(absent);
   });
 
   it('names the rows adding stopped at, and offers the undo', () => {

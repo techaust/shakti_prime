@@ -263,8 +263,14 @@ describe('the rows of the check step', () => {
   });
 
   describe('the parts of a file', () => {
-    const job = { state: 'previewed', totalRows: 10, invalidRows: 3, skippedRows: 1 } as const;
-    const none = { created: 0, attached: 0, undone: 0, suggested: 0 };
+    const job = {
+      state: 'previewed',
+      totalRows: 10,
+      invalidRows: 3,
+      skippedRows: 1,
+      committedRows: 0,
+    } as const;
+    const none = { created: 0, attached: 0, undone: 0, kept: 0, suggested: 0 };
     const said = (parts: ReturnType<typeof rowParts>) =>
       parts.map((part) => `${part.view} ${String(part.count)}`);
 
@@ -273,6 +279,17 @@ describe('the rows of the check step', () => {
         'attention 3',
         'suggested 2',
         'valid 6',
+        'skipped 1',
+      ]);
+    });
+
+    it('puts the rows left out for a match first where the others went in', () => {
+      const part = { ...job, invalidRows: 3, committedRows: 4 };
+      expect(said(rowParts(part, { ...none, created: 3, attached: 1, suggested: 2 }))).toEqual([
+        'suggested 2',
+        'attention 3',
+        'valid 2',
+        'committed 4',
         'skipped 1',
       ]);
     });
@@ -322,6 +339,8 @@ describe('the rows of the check step', () => {
     expect(standing({})).toEqual(['toCorrect', 3, 4]);
     expect(standing({ invalidRows: 0 })).toEqual(['ready', 4, 1]);
     expect(standing({ invalidRows: 0, validRows: 0 })[0]).toBe('nothingReady');
+    // Some rows went in, and the others wait to be looked at.
+    expect(standing({ committedRows: 3 })).toEqual(['partly', 3, 1]);
     expect(standing({ state: 'uploaded' })[0]).toBe('uploaded');
     expect(standing({ state: 'uploaded', purgedAt: '2026-12-01T06:00:00.000Z' })[0]).toBe('left');
     expect(standing({ state: 'committed', committedRows: 4 })).toEqual(['committed', 4, 4]);

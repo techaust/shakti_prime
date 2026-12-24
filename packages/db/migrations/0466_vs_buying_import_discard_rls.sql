@@ -5,7 +5,7 @@
 -- purge's record of a deleted file counts a job thrown away among the jobs that have ended.
 
 -- 1. Throws one import away: a job of a company of the request that nothing was added from yet
---    (`uploaded`, `mapped`, `previewed`). It clears at once exactly what app.purge_import_rows()
+--    (`uploaded`, `mapped`, or `previewed` with no row added). It clears at once exactly what app.purge_import_rows()
 --    clears later, what every row said and what it was read as, and the job becomes `discarded`,
 --    marked purged. As there, each row's state, the reasons it was refused (codes only) and its
 --    duplicate findings (ids only) stay, so the counts still add up. For a person holding
@@ -19,6 +19,7 @@ declare
   v_actor uuid := app.user_id();
   v_kind text;
   v_state text;
+  v_added integer;
   v_rows integer;
 begin
   if v_actor is null or not app.request_is_person()
@@ -28,7 +29,7 @@ begin
   if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
     raise exception 'the company is outside the request' using errcode = '42501';
   end if;
-  select j.kind, j.state into v_kind, v_state
+  select j.kind, j.state, j.committed_rows into v_kind, v_state, v_added
     from public.import_jobs j
    where j.id = p_job and j.entity_id = p_entity
      for update;
@@ -40,6 +41,9 @@ begin
   end if;
   if v_state not in ('uploaded', 'mapped', 'previewed') then
     raise exception 'an import that is % is not thrown away', v_state using errcode = '55000';
+  end if;
+  if v_added > 0 then
+    raise exception 'an import that added rows is not thrown away' using errcode = '55000';
   end if;
 
   update public.import_rows r

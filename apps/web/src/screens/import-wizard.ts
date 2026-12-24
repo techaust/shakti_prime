@@ -25,11 +25,13 @@ import type { StatusTone } from '@shakti/ui';
 // the column matching form, the rows' findings and the progress line. Only types come from the
 // contracts, so no schema reaches the browser; `import-wizard.test.ts` keeps the lists equal.
 
+/** A row's state, or that an undo left its record because it is in use. */
+export type ShownRowState = ImportRowState | 'kept';
+
 /**
  * What a row's status says. After an undo, a row it left because the record is in use reads as kept,
- * and a row whose change the undo leaves as it is (a customer
- * given another company, or an item or post office it changed, which names no record) still reads
- * as added, as the counts have it.
+ * and a row whose change the undo leaves as it is (a customer given another company, or an item or
+ * post office it changed, which names no record) still reads as added, as the counts have it.
  */
 export function shownRowState(
   row: Pick<ImportRowDto, 'state' | 'createdType' | 'kept'>,
@@ -153,6 +155,7 @@ export interface ImportStanding {
     | 'toCorrect'
     | 'ready'
     | 'nothingReady'
+    | 'partly'
     | 'committing'
     | 'failed'
     | 'left'
@@ -162,7 +165,7 @@ export interface ImportStanding {
   tone: StatusTone;
   /** The rows the words count. */
   count: number;
-  /** Rows of an added file that stayed out of the list. */
+  /** Rows of an added file that stayed out of the list, or those of a partly added one that wait. */
   leftOut: number;
 }
 
@@ -195,11 +198,23 @@ export function importStanding(
       if (job.purgedAt !== null) return says('left', 'neutral');
       if (job.state === 'uploaded') return says('uploaded', 'info');
       if (job.state === 'mapped') return says('mapped', 'info');
+      if (isPartlyAdded(job)) {
+        const waiting = job.validRows - job.committedRows;
+        return { ...says('partly', 'warning', job.committedRows), leftOut: waiting };
+      }
       if (job.invalidRows > 0) return says('toCorrect', 'warning', job.invalidRows);
       return job.validRows > 0
         ? says('ready', 'accent', job.validRows)
         : says('nothingReady', 'neutral');
   }
+}
+
+/**
+ * A job back at its check with some of its rows added: the others were left out while they went in,
+ * since a customer or vendor they may be came onto the list.
+ */
+export function isPartlyAdded(job: Pick<ImportJobDto, 'state' | 'committedRows'>): boolean {
+  return job.state === 'previewed' && job.committedRows > 0;
 }
 
 /** A job's kind as the screens treat it; a kind not built yet reads as leads, which it cannot be. */
@@ -614,10 +629,10 @@ export interface RowPart {
  * with no rows is left out, but for the ready ones before anything is added.
  */
 export function rowParts(
-  job: Pick<ImportJobDto, 'state' | 'totalRows' | 'invalidRows' | 'skippedRows'>,
-  counts: Pick<ImportReconciliationDto, 'created' | 'attached' | 'undone' | 'suggested'>,
+  job: Pick<ImportJobDto, 'state' | 'totalRows' | 'invalidRows' | 'skippedRows' | 'committedRows'>,
+  counts: Pick<ImportReconciliationDto, 'created' | 'attached' | 'undone' | 'kept' | 'suggested'>,
 ): RowPart[] {
-  const moved = counts.created + counts.attached + counts.undone;
+  const moved = counts.created + counts.attached + counts.undone + counts.kept;
   const attention = { view: 'attention' as const, count: job.invalidRows };
   const skipped = { view: 'skipped' as const, count: job.skippedRows };
   const waiting = {
@@ -625,11 +640,14 @@ export function rowParts(
     count: job.totalRows - job.invalidRows - job.skippedRows - moved,
   };
   if (job.state === 'previewed') {
-    const parts = [attention, { view: 'suggested' as const, count: counts.suggested }];
+    const suggested = { view: 'suggested' as const, count: counts.suggested };
+    // Where some rows went in, the ones left out for a match are what the person is asked about.
+    const parts = isPartlyAdded(job) ? [suggested, attention] : [attention, suggested];
+    const rest = [{ view: 'committed' as const, count: moved }, skipped];
     return [
       ...parts.filter((part) => part.count > 0),
       waiting,
-      ...(skipped.count > 0 ? [skipped] : []),
+      ...rest.filter((part) => part.count > 0),
     ];
   }
   const added = {

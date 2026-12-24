@@ -12,7 +12,7 @@ import { defineCommand } from '../../command/define-command';
 import { assertImportJobMove, notAtThisStep } from '../../imports/job-state';
 import { rollbackChunks } from '../../imports/row-key';
 import { restoreVendorUpdates } from '../../imports/vendor-restore';
-import { undoVendorRows } from '../../imports/vendor-rows';
+import { lockVendors, undoVendorRows } from '../../imports/vendor-rows';
 import { recheckSitePins } from '../../imports/commit-pin-codes';
 import { reverseOpeningStock } from '../../imports/opening-stock';
 import { undoInstalledBase } from '../../imports/installed-base';
@@ -213,6 +213,10 @@ export const rollbackImportJob = defineCommand({
     let removed = 0;
     let restored = 0;
     if (kind === 'vendors') {
+      await lockVendors(
+        ctx.tx,
+        committed.flatMap((row) => (row.createdId === null ? [] : [row.createdId])),
+      );
       const done = await restoreVendorUpdates(ctx, ctx.tx, job.id);
       restored = done.restored;
       for (const rowNo of done.keptRows) kept.add(rowNo);

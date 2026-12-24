@@ -15,6 +15,7 @@ import { formatCount } from '../../screens/format';
 import {
   commitProgress,
   failedBatchRange,
+  isPartlyAdded,
   rowParts,
   type RowView,
 } from '../../screens/import-wizard';
@@ -57,10 +58,14 @@ export function DiscardedStep({ job, company }: StepProps) {
   );
 }
 
-/** An import left unfinished until its rows were cleared: only a new one can add them. */
+/**
+ * An import left unfinished until its rows were cleared: only a new one can add them. Rows it added
+ * before that stay on the list, and can still be undone.
+ */
 export function LeftStep({ job, kind, company, may }: StepProps) {
   const t = useTranslations('imports');
   const line = useJobLine();
+  const partly = isPartlyAdded(job);
   return (
     <Page
       title={t('privacy.purgedTitle')}
@@ -72,9 +77,16 @@ export function LeftStep({ job, kind, company, may }: StepProps) {
           <Link href={`/imports/new?kind=${kind}`}>{t('privacy.uploadAgain')}</Link>
         </Button>
       }
-      more={<JobMore job={job} kind={kind} may={may} items={['discard']} />}
+      more={<JobMore job={job} kind={kind} may={may} items={[partly ? 'undo' : 'discard']} />}
     >
-      <p className="max-w-form">{t('privacy.purgedIntro')}</p>
+      <p className="max-w-form">
+        {partly
+          ? t('privacy.purgedPart', {
+              count: job.committedRows,
+              shown: formatCount(job.committedRows),
+            })
+          : t('privacy.purgedIntro')}
+      </p>
       <PrivacyNotes job={job} />
     </Page>
   );
@@ -245,6 +257,13 @@ export function TakenBackStep(props: EndProps) {
           count={reconciliation.undone}
           note={t('figures.undoneNote')}
         />
+        {reconciliation.kept === 0 ? null : (
+          <EndFigure
+            label={t('figures.kept')}
+            count={reconciliation.kept}
+            note={t('figures.keptNote')}
+          />
+        )}
         {reconciliation.attached === 0 ? null : (
           <EndFigure
             label={t('figures.stayed')}

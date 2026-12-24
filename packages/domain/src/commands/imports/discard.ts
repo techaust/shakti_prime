@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { transition } from '../../state-machines/define-machine';
 import { importJobMachine } from '../../state-machines/machines/import-job';
+import { notAtThisStep } from '../../imports/job-state';
 import { assertImportKindRights } from './kind-rights';
 import { assertEntityInScope, implementedKind, jobState, loadJob, toImportJobDto } from './shared';
 
@@ -14,8 +15,9 @@ import { assertEntityInScope, implementedKind, jobState, loadJob, toImportJobDto
  *   the import, as they may already go on with it. A person only, never an agent.
  * - **When:** from `uploaded`, `mapped` or `previewed`. The job's row is held first, as mapping,
  *   checking and adding hold it, so the two take turns: a check that runs now ends before the job is
- *   thrown away, and one asked for after finds it gone. Once adding has begun it is refused, and
- *   what was added is taken back by undoing the import.
+ *   thrown away, and one asked for after finds it gone. Once adding has begun it is refused, also
+ *   when some rows went in and the others came back to be looked at: what was added is taken back by
+ *   undoing the import.
  * - **What goes:** exactly what the import purge clears later, now: `app.discard_import_job()`
  *   clears what every row said and what it was read as, in this transaction, and marks the job
  *   purged. The file's bytes are deleted by the next hourly import purge, as for every import that
@@ -44,6 +46,8 @@ export const discardImportJob = defineCommand({
       now: ctx.now,
       params: {},
     });
+    // Back at its check with some of its rows added, it is undone instead.
+    if (job.committedRows > 0) throw notAtThisStep(before);
     const [answer] = (await ctx.tx.execute(
       sql`select app.discard_import_job(${input.entityId}::smallint, ${job.id}::uuid) as rows`,
     )) as unknown as { rows: number }[];

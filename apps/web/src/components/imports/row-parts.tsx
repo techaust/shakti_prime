@@ -78,11 +78,16 @@ export function RowList({
     rowValue(row, job.mapping, field) || (
       <span className="text-text-muted font-normal">{t('notRecorded')}</span>
     );
-  const found = (row: ImportRowDto): { text: string; wrong: boolean }[] => [
-    // An undo leaves some changes as they are, and its rows say so.
-    ...(row.state === 'rolled_back' && shownRowState(row, kind) !== row.state
+  /** An undo leaves some records and some changes as they are, and its rows say so. */
+  const left = (row: ImportRowDto): { text: string; wrong: boolean }[] => {
+    const reads = shownRowState(row, kind);
+    if (reads === 'kept') return [{ text: t('kept'), wrong: false }];
+    return row.state === 'rolled_back' && reads !== row.state
       ? [{ text: t('stays'), wrong: false }]
-      : []),
+      : [];
+  };
+  const found = (row: ImportRowDto): { text: string; wrong: boolean }[] => [
+    ...left(row),
     ...rowFindings(row, shown.customers, shown.vendors).map((f) => ({
       text: finding(f),
       wrong: f.kind === 'error',

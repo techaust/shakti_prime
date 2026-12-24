@@ -433,6 +433,38 @@ describe('what throwing an import away does', () => {
     expect(await kept(stopped.id)).toMatchObject({ said: 3, job: 'failed' });
   });
 
+  it('is refused once some rows went in and the others came back to be looked at', async () => {
+    const job = await previewed();
+    await run(gm, commitImportJob, ref(job));
+    // Somebody takes the second row's customer on meanwhile, so that row is held back.
+    const [second] = await asMigrator(
+      (m) => m<{ phone: string }[]>`
+        select raw_json ->> 'Mobile' as phone from import_rows
+         where job_id = ${job.id} and row_no = 2`,
+    );
+    await run(gm, createLead, {
+      entityId: 1,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: 'Sita Devi', phone: second?.phone },
+      account: { type: 'farm' },
+    });
+    let current = await run(gm, commitImportBatch, ref(job));
+    while (current.state === 'committing') current = await run(gm, commitImportBatch, ref(job));
+    expect(current).toMatchObject({ state: 'previewed', validRows: 2, committedRows: 1 });
+
+    await expect(run(gm, discardImportJob, ref(job))).rejects.toMatchObject(
+      refused('import_job_state'),
+    );
+    await expect(
+      asPrincipal(gm, ({ tx }) =>
+        tx.execute(sql`select app.discard_import_job(1::smallint, ${job.id}::uuid)`),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '55000' } });
+    expect(await kept(job.id)).toEqual({ rows: 3, said: 3, job: 'previewed', purged: false });
+    // What went in is taken back by undoing it.
+    expect((await run(gm, rollbackImportJob, ref(job))).state).toBe('rolled_back');
+  });
+
   it('lets a request put no import in that state by itself, with its rows kept', async () => {
     const job = await uploaded();
     await expect(

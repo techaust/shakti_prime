@@ -36,6 +36,7 @@ import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
+import { useSentBack } from './sent-back';
 import { JobMore } from './job-more';
 
 export interface PipelineChoice {
@@ -85,6 +86,7 @@ export function MatchStep({
   const map = useCommand(mapImportJob);
   const preview = useCommand(previewImportJob);
   const { refresh, pending: reading } = useReadAgain();
+  const { note } = useSentBack();
   const [start] = useState(() => {
     const fitting = job.mapping === null ? fittingTemplate(templates, job.columns) : undefined;
     return {
@@ -159,6 +161,7 @@ export function MatchStep({
     map.run(input, () => {
       preview.run({ entityId: job.entityId, jobId: job.id }, () => {
         setSent(true);
+        note(false);
         // The address without `?step=columns` shows the step the import now waits at.
         router.replace(jobHref(job));
         refresh();

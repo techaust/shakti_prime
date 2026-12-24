@@ -7,6 +7,7 @@ import type {
 import { Button, EmptyState, StatusBadge, type CardField } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
@@ -29,6 +30,26 @@ export interface VendorRights {
   writes: boolean;
   /** Records and withdraws quotes in at least one company. */
   quotes: boolean;
+}
+
+/**
+ * Says over the page that the vendor is off the list. One the undo of an import took off comes back
+ * with the next file that holds its GSTIN, so whoever may change vendors can keep it archived.
+ */
+export async function VendorArchived({ mayKeep }: { mayKeep: boolean }) {
+  const t = await getTranslations('buying.vendor.archived');
+  return (
+    <NoticeBand
+      tone="plain"
+      title={t('title')}
+      detail={t(mayKeep ? 'undone' : 'note')}
+      action={
+        mayKeep ? (
+          <VendorTaskButton task={{ do: 'keepArchived' }}>{t('keep')}</VendorTaskButton>
+        ) : undefined
+      }
+    />
+  );
 }
 
 /** The orders open with the vendor, each with where it stands; its total for a reader of rates. */

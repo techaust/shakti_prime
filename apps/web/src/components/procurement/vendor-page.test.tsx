@@ -13,7 +13,13 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { suppliedRows } from '../../screens/vendor-supplies';
 import { VendorList } from './vendor-list';
-import { VendorOrders, VendorPeople, VendorSupplies, VendorTerms } from './vendor-page';
+import {
+  VendorArchived,
+  VendorOrders,
+  VendorPeople,
+  VendorSupplies,
+  VendorTerms,
+} from './vendor-page';
 import type { VendorMoreItem } from './vendor-tasks';
 
 // The server's translator reads the request's catalogue; here it is the English one.
@@ -71,6 +77,22 @@ const quote: VendorQuoteDto = {
 };
 const ALL = { writes: true, quotes: true };
 const NONE = { writes: false, quotes: false };
+
+describe('a vendor off the list', () => {
+  const words = en.buying.vendor.archived;
+
+  it('offers to keep out one the undo of an import took off, and says why', async () => {
+    const html = await drawn(VendorArchived({ mayKeep: true }));
+    expect(html).toContain(words.undone);
+    expect(html).toContain(`${words.keep}</button>`);
+  });
+
+  it('says of any other, and to a reader, only that it is archived', async () => {
+    const html = await drawn(VendorArchived({ mayKeep: false }));
+    expect(html).toContain(words.note);
+    expect(html).not.toContain('<button');
+  });
+});
 
 describe('what a vendor supplies', () => {
   const supplies = (
