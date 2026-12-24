@@ -5,9 +5,9 @@
 | Branch | `fix/fu-customers-across` on GitHub, from `main`; the build starts by taking `main` in, once the slices under **Needs** are on it |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees which customer, across companies |
-| Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026; built on seat 16 (lanes 691 and 721), Opus 5.6 at high |
-| State | built and checked on seat 16 (lanes 691 and 721), 23-12-2026, with main at `809114a64`; the branch has no migration |
-| Next step | the review; the lead's word on the card's sentence (point 1 of the report's "For the lead") |
+| Usage | brief drafted on seat 19 (lane 585), Opus 5.6 at high, 23-12-2026; built on seat 16 (lanes 691 and 721), Opus 5.6 at high; the second review copied in and the fix round on seat 16 (lane 762), Opus 5.6 at high |
+| State | both reviews' findings fixed on seat 16 (lane 762), 24-12-2026 UTC, with `main` at `4ca005c5c` (#475); the branch has no migration |
+| Next step | the prep: take `main` in, every check again, and the pictures in the Linux image, which no lane has compared since the fixes |
 
 ## Brief
 A team belongs to one company. A request for several companies therefore carries no team (`app.team_id` is empty), and the row rules then show a team lead only what is their own. fu-sales-truth mended this for leads, quotes, orders and the customer's page, and fu-shell-search for the search; the same fault stands in the reads below. The worst is not the empty list but the wrong statement: "No customers yet", a merge that "moves nothing", a caller with "0 waiting", and an answer of Ask the Business with a figure that is too low.
@@ -374,7 +374,28 @@ The two new journeys, "tells the leads of a shared customer apart in the search 
 3. **Two older buttons can overlap on a phone** as the search hit did before I saw its picture: `h-auto` does not lift the button's fixed phone height, so a long name runs into the next row. `converting/lead-board.tsx` and `schedule/visit-form.tsx` have the same classes. Read in the code, not tried, and not this slice's.
 4. The search of four companies over 300 ms (seat 8's 6) stays open as a follow-up.
 
-**Checks: not finished; this is a draft.**
+**Checks.** The last code is `1fc9ce391`, with `main` at `4ca005c5c` (#475); later commits change this file alone.
+
+| Check | On which code | Result |
+|---|---|---|
+| **The full security suite**, one run on a new database on 54340, and `db:verify` | last (`main` at `4ca005c5c`) | `INTEGRATION PARTIAL`, rc=0: db 120 files, 3,898 passed; domain 203 files, 3,359 passed; web 78 files, 869 passed and 3 skipped; none failed |
+| `pnpm typecheck` | with #475; the guard's list changed after it, and `@shakti/domain` was checked again | 12 of 12 |
+| Lint and format of the 55 source files this branch changes | last | clean |
+| Unit tests, `web` and `@shakti/domain` | last | web 2,811 passed and 1 skipped; domain 4,429; none failed |
+| `pnpm copy-lint` | last | clean |
+| `pnpm build`; `js-budget` | last | passed; 137 pages within budget |
+| Journeys `team-lead-across`, `customers`, `duplicates`, `calling`, `converting`, desktop light and phone, pictures not compared | last | **79 passed, 2 failed**: one test on both, below |
+| The same five on desktop light, desktop dark and phone, on 54331 before any suite had written to it, pictures not compared | **before #474** | 112 passed, sign-ins included |
+| `pnpm lint` and `pnpm format:check`, the whole repository | **before #475** | clean |
+| Unit tests, every workspace, not from the cache | **before #475** | contracts 382, db 240, domain 4,405, ui 253, web 2,785 and 1 skipped, tokens 209, copy-lint 20, voice 51, voice-agent 71, tally-connector 148 and 1 skipped; none failed |
+| `db:generate`; `db:docs` | **before #475** | no change |
+| `check-doc-links.py` | last | `bad 1`: `docs/runs/phase7/fu-label-files.md` names a path that is not there. It came with #474 and is not this slice's |
+
+**Not green, and why**
+- `duplicates.spec.ts`, "the duplicates of the snapshot company, show none", fails on the last code on both projects. The company holds pairs of customers named "Scan …", made by the web suite `duplicate-scan.test.ts`, which had run on that database. The same test passed on all three projects before any suite ran there. It was not run again on a new database.
+- With the pictures compared, outside the Linux image and before #474, five tests failed on desktop light, each on its picture alone. In the three I opened (calling, converting board, duplicates) only the edges of the letters differ, across the whole page, on an unchanged screen too, and nothing has moved.
+
+**Not run:** the pictures in the Linux image (it needs Docker, which this lane may not run), so **no picture is verified**; none was remade. Every other journey, the dependency audit and the secret scan. No list's or search's own statement changed, so there is no new `EXPLAIN (ANALYZE)`; the two reads added (the names of a notice's customers by their ids, and whether the request covers every company) were not measured. No skill was loaded.
 
 ## Review
 
