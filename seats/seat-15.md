@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 14:44 UTC
+updated: 24-12-2026 14:47 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 968
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/vs-buying.md
 wait_for: report: vs-buying fixes
 done_when: review: vs-buying data check
 note: D1 to D9 by the ways you found them, the receipts taken back by your own sums, the seven planted faults again; then what the fixes brought with them.
+
+lane: 977
+role: review
+branch: fix/fu-read-then-done
+run_file: docs/runs/phase7/fu-read-then-done.md
+wait_for: none
+done_when: review: fu-read-then-done helper
+note: Right after the shared rows, short, since six areas build on it: the helper alone, at 3d0ad48d4. Can a refusal ever tell somebody what they may not read, by a value, a name, a time or by its silence; can two people both be told yes; can a press go round it (no seen, half a seen, an old one, a list in another order, 10 and 10.000, null and nothing); what the trail and the kept answers hold of it; the notice for the eye, the keyboard and a screen reader. Then its recipe in AGENTS, as somebody who builds the next command by it.
