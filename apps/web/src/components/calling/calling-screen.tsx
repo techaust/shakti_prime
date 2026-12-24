@@ -28,18 +28,22 @@ import {
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { leadPageHref } from '../../screens/lead-page';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
-import { LeadBand } from '../leads/lead-band';
 import { leadPlace } from '../leads/lead-place';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
-import { CallArea } from './call-bar';
 import { callableOf } from './callable-lead';
-import { LastCallLine } from './last-call-line';
 import { useLoadedAhead } from './loaded-ahead';
 import { ShortTime } from './near-time';
-import { Outcomes } from './outcomes';
-import { LeadSearch, QueueFrame, QueueGroup, QueueRow } from './queue-parts';
+import {
+  CallArea,
+  LastCallLine,
+  LeadBand,
+  LeadSearch,
+  loadLastCall,
+  Outcomes,
+} from './parts-beside';
+import { QueueFrame, QueueGroup, QueueRow } from './queue-parts';
 import { PartFailure, SignalPlace } from './signal';
 import { useLeadCall } from './use-lead-call';
 import { useNumberKeys } from './use-number-keys';
@@ -53,7 +57,7 @@ const CallingDetails = dynamic(loadDetails, {
   loading: () => <Skeleton className="h-60 w-full" />,
 });
 const StopCallsDialog = dynamic(loadStopCalls, { loading: () => null });
-const OPENS_LATER = [loadStopCalls];
+const OPENS_LATER = [loadStopCalls, loadLastCall];
 
 /** How often the queue is read again while the page is in sight: new leads come in all day. */
 const QUEUE_READ_MS = 60_000;

@@ -4,29 +4,34 @@ import type { LeadPageDto, SizingDto } from '@shakti/contracts';
 import { Button, Skeleton } from '@shakti/ui';
 import { BackIcon } from '@shakti/ui/icons';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import { StepLine } from '@shakti/ui/step-line';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import type { MouseEvent } from 'react';
 import type { CopilotState } from '../../screens/copilot/use-copilot';
 import { sizingKindFor } from '../../screens/converting';
-import { formatCount, formatDate } from '../../screens/format';
+import { formatCount } from '../../screens/format';
 import { LEAD_PAGE_TABS, leadPageHref, type LeadPageTab } from '../../screens/lead-page';
-import { CallArea } from '../calling/call-bar';
-import type { LeadCall } from '../calling/use-lead-call';
 import { useLoadedAhead } from '../calling/loaded-ahead';
-import { LeadBand } from './lead-band';
+import { CallArea, LeadBand, loadLastCall, loadOutcomes, Outcomes } from '../calling/parts-beside';
+import type { LeadCall } from '../calling/use-lead-call';
 
 const loadSizing = () => import('../sizing/sizing-panel').then((m) => m.SizingPanel);
 const loadQuote = () => import('../converting/quote-panel').then((m) => m.QuotePanel);
 const loadChats = () =>
   import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats);
 const loadQualification = () => import('./qualification-card').then((m) => m.QualificationCard);
-const loadOutcomes = () => import('../calling/outcomes').then((m) => m.Outcomes);
 const loadCalls = () => import('./calls-so-far').then((m) => m.CallsSoFar);
 const loadAside = () => import('./lead-aside').then((m) => m.LeadAside);
 /** What a tab or a button may open next, which must be here should the signal go. */
-const OPENS_LATER = [loadSizing, loadQuote, loadChats, loadQualification, loadOutcomes, loadCalls];
+const OPENS_LATER = [
+  loadSizing,
+  loadQuote,
+  loadChats,
+  loadQualification,
+  loadOutcomes,
+  loadLastCall,
+  loadCalls,
+];
 
 // Each part of a tab loads when its tab first opens, so the page's first load carries none. Each
 // names what stands in its place meanwhile: without one the whole page gives way to its loading
@@ -37,8 +42,10 @@ const WhatsAppChats = dynamic(loadChats, { loading: () => <Skeleton className="h
 const QualificationCard = dynamic(loadQualification, {
   loading: () => <Skeleton className="h-40 w-full" />,
 });
-const Outcomes = dynamic(loadOutcomes, { loading: () => <Skeleton className="h-52 w-full" /> });
 const CallsSoFar = dynamic(loadCalls, { loading: () => <Skeleton className="h-20 w-full" /> });
+const Stages = dynamic(() => import('./lead-stages').then((m) => m.LeadStages), {
+  loading: () => <Skeleton className="h-16 w-full" />,
+});
 const LeadAside = dynamic(loadAside, { loading: () => <Skeleton className="h-60 w-full" /> });
 
 /**
@@ -66,46 +73,6 @@ export interface LeadBodyProps {
   keys: { on: boolean; setOn: (on: boolean) => void };
   /** Told of each change saved here (a size, a quote), so the page reads the lead again. */
   onChanged: (sizing?: SizingDto) => void;
-}
-
-/** The stages the lead goes through, each with the day it was reached. */
-function Stages({ lead }: { lead: LeadPageDto }) {
-  const t = useTranslations('leadPage.stages');
-  const { stages } = lead;
-  const at = stages.findIndex((stage) => stage.current);
-  const next = stages.slice(at + 1).find((stage) => !stage.reached);
-  const current = stages[at];
-  return (
-    <StepLine
-      label={t('label')}
-      allLabel={t('all')}
-      progressText={t('progress', {
-        n: Math.max(at, 0) + 1,
-        total: stages.length,
-        name: current?.name ?? lead.stageName,
-      })}
-      {...(next === undefined ? {} : { nextText: t('next', { name: next.name }) })}
-      steps={stages.map((stage) => {
-        const state =
-          stage.current && stage.kind !== 'won' ? 'now' : stage.reached ? 'done' : 'next';
-        return {
-          id: stage.id,
-          name: stage.name,
-          state,
-          stateText: t(`state.${state}`),
-          ...(stage.reachedAt === null
-            ? {}
-            : {
-                detail: (
-                  <time dateTime={stage.reachedAt} className="tabular-nums">
-                    {formatDate(new Date(stage.reachedAt))}
-                  </time>
-                ),
-              }),
-        };
-      })}
-    />
-  );
 }
 
 export function LeadBody({

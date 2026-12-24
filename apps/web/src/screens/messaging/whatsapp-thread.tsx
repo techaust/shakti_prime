@@ -20,6 +20,7 @@ import { customerHref, isOneOf } from '../customers';
 import { sizeParts } from '../files';
 import { formatDate, formatPhone, formatTime } from '../format';
 import { istDay } from '../ist';
+import { ChatSkeleton } from './chat-skeleton';
 import { ReplyBox, ReplyFrame } from './reply-box';
 
 const loadReady = () => import('./ready-message').then((m) => m.ReadyMessage);
@@ -32,20 +33,6 @@ const ReadyMessage = dynamic(loadReady, { loading: () => <Skeleton className="h-
 const CustomerFile = dynamic(loadFile, { loading: () => <Skeleton className="h-9 w-40" /> });
 /** Reads its own offers, and shows nothing until there are any. */
 const VisitOffersLine = dynamic(loadOffers, { loading: () => null });
-
-/** The shape of a chat while it is read (M7). */
-function ChatSkeleton({ label }: { label: string }) {
-  return (
-    <div role="status" aria-label={label} className="flex min-w-0 flex-col gap-3">
-      <Skeleton className="h-6 w-48" />
-      <Skeleton className="h-4 w-32" />
-      <Skeleton className="mt-4 h-14 w-3/5 rounded-xl" />
-      <Skeleton className="h-14 w-1/2 self-end rounded-xl" />
-      <Skeleton className="h-14 w-2/5 rounded-xl" />
-      <Skeleton className="mt-4 h-28 w-full rounded-xl" />
-    </div>
-  );
-}
 
 /** The messages in order, a line for each day. */
 function byDay(messages: readonly WhatsAppMessageDto[]) {
@@ -163,7 +150,7 @@ export const WhatsAppThread = forwardRef<
 
   if (view === undefined) {
     return failure === undefined ? (
-      <ChatSkeleton label={t('loading')} />
+      <ChatSkeleton />
     ) : (
       <PartFailure failure={failure} onRetry={reload} />
     );

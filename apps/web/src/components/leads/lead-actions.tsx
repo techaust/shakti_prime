@@ -1,7 +1,7 @@
 'use client';
 
 import type { LeadPageDto, LeadStageDto } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { Button } from '@shakti/ui';
 import { MessagesIcon, QuotesIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
@@ -10,15 +10,13 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { customerHref } from '../../screens/customers';
-import { CallButton } from '../calling/call-bar';
+import { CallButton } from '../calling/call-button';
 import { useLoadedAhead } from '../calling/loaded-ahead';
-import { useNearTime } from '../calling/near-time';
 import type { LeadCall } from '../calling/use-lead-call';
 import { PageMore } from '../shell/page-more';
-import { useAnswerWords } from './answer-words';
 import type { AskedLead, LeadQuestion } from './lead-questions';
 
-const loadQuestion = () => import('./lead-questions').then((m) => m.LeadQuestionDialog);
+const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
 const LeadQuestionDialog = dynamic(loadQuestion, { loading: () => null });
 const OPENS_LATER = [loadQuestion];
 
@@ -33,8 +31,6 @@ export function useLeadQuestions(
   useLoadedAhead(OPENS_LATER);
   const [asked, setAsked] = useState<{ question: LeadQuestion; opportunityId: string }>();
   const moreRef = useRef<HTMLSpanElement>(null);
-  const words = useAnswerWords();
-  const near = useNearTime();
   const opportunityId = lead?.opportunityId;
   const ask = useCallback(
     (question: LeadQuestion) => {
@@ -57,11 +53,6 @@ export function useLeadQuestions(
         }}
         onAnswered={(answer) => {
           setAsked(undefined);
-          const stage =
-            'lead' in answer
-              ? (lead.stages.find((s) => s.id === answer.lead.stageId)?.name ?? '')
-              : '';
-          toast.success(words(answer, lead, stage, near));
           onAnswered(answer.question);
         }}
       />

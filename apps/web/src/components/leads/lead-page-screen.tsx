@@ -8,16 +8,16 @@ import { isTypingTarget, outcomeForKey, shortcutFor } from '../../screens/callin
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { callableOf } from '../calling/callable-lead';
-import { LastCallLine } from '../calling/last-call-line';
+import { LastCallLine } from '../calling/parts-beside';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
+import { askFirst } from './ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from './lead-actions';
 import { LeadBody } from './lead-body';
 import { leadPlace } from './lead-place';
-import { askFirst } from './use-form-guard';
 
 /**
  * A lead's own page (`/leads/[entityId]/[opportunityId]`, docs/runs/phase7/vs-leads.md, point 1):

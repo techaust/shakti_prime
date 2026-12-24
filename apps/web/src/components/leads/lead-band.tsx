@@ -6,22 +6,10 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { formatCount, formatDate, formatRupees } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { useNearMoment } from '../calling/near-time';
-
-/** The size that fits, in words: "2.7 kWp", "5 HP"; nothing while the lead has none. */
-export function useSizeWords(): (size: LeadPageDto['size']) => string | undefined {
-  const t = useTranslations('leadPage.size');
-  return (size) =>
-    size === null
-      ? undefined
-      : size.kind === 'pump' && size.hp !== null
-        ? t('hp', { hp: formatCount(size.hp) })
-        : size.kwp === null
-          ? undefined
-          : t('kwp', { kwp: formatCount(size.kwp) });
-}
+import { useSizeWords } from './size-words';
 
 /** What keeps a quote from being made, each in a sentence. */
 function Gaps({ gaps }: { gaps: readonly NonNullable<LeadPageDto['sizeGap']>[] }) {

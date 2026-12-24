@@ -6,7 +6,7 @@ import { loadConvertingBoard, loadConvertingTeam } from '../../../actions/conver
 import { loadLeadPage } from '../../../actions/leads-page';
 import { ConvertingScreen } from '../../../components/converting/converting-screen';
 import { ConvertersTable } from '../../../components/converting/team-table';
-import { FailureMessage } from '../../../components/screens/failure';
+import { PartFailure } from '../../../components/calling/signal';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
@@ -62,7 +62,7 @@ export default async function ConvertingPage({
             inTeam={can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)}
           />
         ) : (
-          <FailureMessage failure={firstFailure(team)} />
+          <PartFailure failure={firstFailure(team)} />
         )}
       </Page>
     );
@@ -78,7 +78,7 @@ export default async function ConvertingPage({
   if (!board.ok) {
     return (
       <Page title={t('title')} back={back}>
-        <FailureMessage failure={firstFailure(board)} />
+        <PartFailure failure={firstFailure(board)} />
       </Page>
     );
   }

@@ -6,6 +6,7 @@ import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { BackIcon, MessagesIcon } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import {
   useCallback,
@@ -16,16 +17,23 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { listChats, recheckChats } from '../../actions/messaging';
+import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { ShortTime } from '../../components/calling/near-time';
 import { PartFailure, SignalPlace } from '../../components/calling/signal';
-import { askFirst } from '../../components/leads/use-form-guard';
+import { askFirst } from '../../components/leads/ask-first';
 import { settle } from '../../components/screens/settle';
 import { useQuery } from '../../components/screens/use-command';
 import { isTypingTarget } from '../calling';
 import { formatPhone } from '../format';
+import { ChatSkeleton } from './chat-skeleton';
 import { chatHref } from './links';
 import { refreshed, refreshInput, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
-import { WhatsAppThread } from './whatsapp-thread';
+
+const loadChat = () => import('./whatsapp-thread').then((m) => m.WhatsAppThread);
+/** A phone shows the list alone, so a chat's code comes beside the page's own. */
+const WhatsAppThread = dynamic(loadChat, { loading: () => <ChatSkeleton /> });
+/** A chat opened next must open with the signal gone. */
+const OPENS_LATER = [loadChat];
 
 /** As wide as the list and a chat need beside the menu. */
 const ROOM_FOR_BOTH = '(min-width: 1024px)';
@@ -168,6 +176,7 @@ export function MessagesScreen({
   const { items, cursor } = list;
   const more = useQuery<ChatPageDto>();
   const reply = useRef<HTMLTextAreaElement>(null);
+  useLoadedAhead(OPENS_LATER);
   const rows = useRef(new Map<string, HTMLButtonElement>());
   const now = useMinute();
   const wide = useSyncExternalStore(

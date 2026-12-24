@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { loadLeadPage } from '../../../../../actions/leads-page';
 import { LeadPageScreen } from '../../../../../components/leads/lead-page-screen';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { PartFailure } from '../../../../../components/calling/signal';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -65,7 +65,7 @@ export default async function LeadPage({
   const nav = await getTranslations('nav');
   return (
     <Page title={t('pageTitle')} width="detail" back={{ href: '/leads', label: nav('leads') }}>
-      <FailureMessage failure={firstFailure(lead)} />
+      <PartFailure failure={firstFailure(lead)} />
     </Page>
   );
 }

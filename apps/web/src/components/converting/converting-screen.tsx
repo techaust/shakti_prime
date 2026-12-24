@@ -6,9 +6,10 @@ import type {
   LeadPageDto,
   NextActionDto,
 } from '@shakti/contracts';
-import { EmptyState } from '@shakti/ui';
+import { EmptyState, Skeleton } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadConvertingBoard } from '../../actions/converting';
 import { isTypingTarget, outcomeForKey } from '../../screens/calling';
@@ -24,22 +25,25 @@ import {
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import type { LeadPageTab } from '../../screens/lead-page';
 import { callableOf } from '../calling/callable-lead';
-import { LastCallLine } from '../calling/last-call-line';
 import { ShortTime } from '../calling/near-time';
-import { LeadSearch, QueueFrame, QueueGroup, QueueRow } from '../calling/queue-parts';
+import { LastCallLine, LeadSearch } from '../calling/parts-beside';
+import { QueueFrame, QueueGroup, QueueRow } from '../calling/queue-parts';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { useLeadCall } from '../calling/use-lead-call';
 import { useNumberKeys } from '../calling/use-number-keys';
 import { useOpenLead } from '../calling/use-open-lead';
+import { askFirst } from '../leads/ask-first';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
-import { useSizeWords } from '../leads/lead-band';
 import { LeadBody } from '../leads/lead-body';
 import { leadPlace } from '../leads/lead-place';
-import { askFirst } from '../leads/use-form-guard';
+import { useSizeWords } from '../leads/size-words';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import type { PageBack } from '../shell/page-header-parts';
-import { KeysHelp } from './keys-help';
+
+const KeysHelp = dynamic(() => import('./keys-help').then((m) => m.KeysHelp), {
+  loading: () => <Skeleton className="h-9 w-40" />,
+});
 
 /** How often the list is read again while the page is in sight. */
 const BOARD_READ_MS = 60_000;

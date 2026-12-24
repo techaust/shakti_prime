@@ -3,6 +3,7 @@
 import { Button } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import {
   createContext,
   use,
@@ -15,9 +16,14 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { FailureMessage } from '../screens/failure';
 import { answerLost } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
+import { useLoadedAhead } from './loaded-ahead';
+
+const loadMessage = () => import('../screens/failure').then((m) => m.FailureMessage);
+/** Its code comes beside the page's own, and before it is needed where the signal may go. */
+const FailureMessage = dynamic(loadMessage, { loading: () => null });
+const OPENS_LATER = [loadMessage];
 
 /** The answer never came, so nobody knows what became of what was asked. */
 export function neverAnswered(failure: CommandFailure | undefined): boolean {
@@ -120,6 +126,7 @@ export function PartFailure({
   /** Reads the part again. */
   onRetry?: () => void;
 }) {
+  useLoadedAhead(OPENS_LATER);
   const id = useId();
   const signal = use(SignalContext);
   const said = signal !== undefined && neverAnswered(failure);
@@ -133,5 +140,5 @@ export function PartFailure({
     if (!said || waits === undefined) return undefined;
     return waits(id, canRetry ? () => latest.current?.() : undefined);
   }, [said, waits, id, canRetry]);
-  return said ? null : <FailureMessage failure={failure} />;
+  return said || failure === undefined ? null : <FailureMessage failure={failure} />;
 }

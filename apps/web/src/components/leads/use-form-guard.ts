@@ -8,7 +8,6 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { askBeforeLeaving } from '../screens/unsaved';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 
 type Box = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
@@ -60,18 +59,6 @@ export function useTypedEarly<T extends HTMLElement>(
     early.current = false;
     if (form.current !== null) taken(form.current);
   }, [form]);
-}
-
-/**
- * Runs `go`, which puts another part, lead or chat in the place of one that may hold words nobody
- * saved, once the person agrees to lose them. Should `go` not get through (no signal), what stays
- * on the page is asked about again.
- */
-export function askFirst(go: () => void): void {
-  askBeforeLeaving((stayed) => {
-    stayed();
-    go();
-  });
 }
 
 /**

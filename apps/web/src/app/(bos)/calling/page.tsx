@@ -6,7 +6,7 @@ import { listCallQueue, listTeamQueues, loadCallingTeam } from '../../../actions
 import { loadLeadPage } from '../../../actions/leads-page';
 import { CallingScreen } from '../../../components/calling/calling-screen';
 import { TeamQueues } from '../../../components/calling/team-queues';
-import { FailureMessage } from '../../../components/screens/failure';
+import { PartFailure } from '../../../components/calling/signal';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
@@ -66,7 +66,7 @@ export default async function CallingPage({
             inTeam={can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)}
           />
         ) : (
-          <FailureMessage failure={firstFailure(team)} />
+          <PartFailure failure={firstFailure(team)} />
         )}
       </Page>
     );
@@ -80,7 +80,7 @@ export default async function CallingPage({
   if (!queue.ok) {
     return (
       <Page title={t('title')} back={back}>
-        <FailureMessage failure={firstFailure(queue)} />
+        <PartFailure failure={firstFailure(queue)} />
       </Page>
     );
   }

@@ -11,7 +11,7 @@ import { formatRupees } from '../../screens/format';
 import { QUOTE_STATE_TONE, quoteHref } from '../../screens/quotes';
 import { Happened } from '../calling/happened';
 import { NearTime } from '../calling/near-time';
-import { useSizeWords } from './lead-band';
+import { useSizeWords } from './size-words';
 
 /** The lead's quotes beside its facts, each with its state in words (V5). */
 function Quotes({ lead }: { lead: LeadPageDto }) {
