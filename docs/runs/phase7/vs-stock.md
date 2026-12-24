@@ -435,4 +435,144 @@ The other computer journeys of the suite were not run.
 
 **Databases:** I made `vs_dev` and `vs_base` on this slot's own Postgres for the screens and journeys, by changing the address in my own shell only, and dropped them at the end. `postgres` was only migrated before the whole suite ran on it.
 
+### 24-12-2026, the lead's answers to the review
+
+The first finished area sets the measure, so **every finding is mended, the low ones too,** each with a test seen to fail where a test can hold it.
+- **A quantity is what was typed.** No box corrects a number by itself: not to a whole one, not to what is left. What cannot be is refused with its reason.
+- **A Store Manager reads that a dispatch cannot leave yet** and who sees to it ("Accounts sees to it"), never that it is a loan or a payment, and the button is not offered.
+- **While a hub is counted** every sentence on the item and the dispatch is true: what is hidden is said to be hidden, in one place, and no "None on hand" stands under it.
+- **The camera:** `camera=(self)` in the header, with its test; SECURITY says why.
+- **The key of a press:** the test that fails when `run()` makes a new one each time.
+- The overview folds what is zero and opens lists, as the brief says; a figure and its list count the same.
+- **The kit:** the badge may wrap, and nothing else there changes; say who else draws it. The phone's bar at 320 px is `feat/vs-shell-panels`'.
+- *Stock on hand*, the older report, is asked with the way of the new lists, if that is the one change; else say so.
+Then your scores again, with what keeps each from 10.
+
+### 24-12-2026, the lead: and the number box of the kit
+
+`NumberStepper` and `settled()` in `packages/ui` may change for the first point, for every page that uses them: the steps are for the two buttons, what is typed stays as typed and is refused in words when it cannot be. Name the pages that use it in the report.
+
 ## Review
+
+**Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
+
+**Databases.** The slot's `postgres` was migrated, seeded and given the journeys' rows (`e2e:seed`); nothing else has run on it. Copies on the same server carried the rest, and are dropped: one for the browser, one for the volume, one for the rule files and their breaks, one fresh for each run of journeys. The copies were made by migrating a second database with a stand-in for `pg_cron`. The figures, the answers sent to the browser and the volume were read before any run that ages a database.
+
+### Findings
+
+| Severity | Where | What goes wrong, and when | Fix | Certainty |
+|---|---|---|---|---|
+| High | `apps/web/src/components/dispatch/picking-screen.tsx` lines 216 to 229 (`NumberStepper` with its step of 1), `packages/ui/src/number-value.ts` `settled()` | **Picking cable writes a quantity nobody typed.** Of a transfer of 12.5 metres I typed 7.5 and pressed Save: the screen said "Picked 8" and the ledger holds 8.000. With 4.5 left, a touch in the box and out of it makes 4 of it; with 0.5 left the box goes to 0 and Save is off, so the line can never be finished by a person who touches it. An order, a transfer and the ledger all take three decimals; the picking on `main` was a plain decimal box and took them. | Give the box the item's unit: whole steps for `nos` and `set`, `step={0.001}` or a plain decimal `Input` for metres, kilograms and litres; a test with 7.5 of 12.5 | Confirmed, in the browser and in the ledger |
+| Medium, to be fixed before the merge | `packages/domain/src/queries/inventory/dispatch-gates.ts`, `knownFactsOf()`, and the words of the dispatch's band and list | **A Store Manager is told a dispatch may leave when it may not.** Dispatch 960108 waits for the customer's loan. The Inventory Manager, Accounts, the Project Manager, the General Manager and the Executive read "Cannot leave yet" and "This dispatch waits for the customer's loan". The Store Manager reads "Ready to leave", "Everything is in place to leave. Nothing holds it. The store sends it off.", and "Everything is in place" in the list. A gate he may not know of is treated as no gate, and the screen turns that into a promise. The same follows for a payment that is due. | Tell the words whether a gate went unasked; then say that the dispatch is packed and that whoever sends it off checks the rest. Never say that nothing holds it. | Confirmed, in the browser as each role |
+| Medium | `apps/web/src/components/inventory/stock-dialogs.tsx` lines 358 and 473 | *Adjust stock* and *Move between bins* show a lost answer through `FailureMessage`, not `SaveFailure`. With the answer lost the movement of +3 was in the ledger, and the form said "Something went wrong on our side. Please try again in a minute." A second press is safe (one movement stands), but a person who believes the sentence, closes the form and does it again later adds it twice: a new form carries a new key. These are the two forms of the item's page that write to the ledger | `SaveFailure` in both; the same in `make-dispatch.tsx` line 54 and `serial-dcr.tsx` line 165 (read only) | Confirmed for *Adjust stock*, in the browser and in the ledger; read for the others |
+| Medium | `apps/web/src/components/inventory/item-parts.tsx` and the dispatch's table of what it carries | While a hub is counted, a Store Manager's page of an item says "Some of this stock is being counted", and under it "Free now 0, None on hand", "The company holds none of this item", "No stock is held for an order" and "No movements yet". The dispatch says "No bin holds it" of stock that is on the shelf. Each is false, and the counter cannot tell a hidden figure from an empty shelf. | Where a count hides it, say that it is being counted in the place of each zero and each empty line | Confirmed, in the browser |
+| Medium | `apps/web/src/screens/scan/scan-field.tsx`, `take()` (its `resolve` is awaited over codes read before the wait) | Two serial numbers scanned one straight after the other, on a slow line: the first is dropped and only "JCTDL-S2 found" is said. A handheld scanner sends a code and Enter in a blink, so it happens at the ordinary pace of a store. The line still says "2 more to scan", which is all that tells of it. | Take codes one at a time in a queue, or add to the newest list by a function | Confirmed, in the browser, with the answers held back 0.8 and 1.5 s |
+| Medium | `packages/ui/src/number-stepper.tsx` as the picking uses it (`max={left}`) | 20 typed for 2 is saved as 2 without a word: the box corrects itself in the moment of the press. The number is safe, but a person who took 20 off the shelf is told "Picked 2". | Refuse with the sentence the server already has ("That is more than is left to pick on this line") | Confirmed, in the browser |
+| Medium | `apps/web/src/components/inventory/counts/serial-count.tsx` and `errors.stock_count_serial_unknown` | A count takes any code as "added" and refuses the whole set at Save: "We don't know this serial number for this item." With three in the list it does not say which one, so the counter has to take them off one by one | Name the serial number in the sentence | Confirmed, in the browser |
+| Medium | `apps/web/src/components/inventory/bin-work.tsx`, `WorkCard`, at text of double size on 400 px | The bin beside the item's name does not give way, and the name breaks to one letter a line; the card becomes some 3,800 px high (WCAG 1.4.4) | Let the bin's chip shrink or stand above the name | Confirmed, by picture |
+| Medium | `apps/web/src/components/screens/use-command.ts`, `run()`, and the journeys | **No test fails when a form sends a new key on every press.** I made `run()` send a fresh key each time: the 127 web unit tests of the screens, the stock and the dispatch parts passed, and so did 25 journeys of the slice (one failed for another break, six behind it did not run), while *Adjust stock* then wrote +3 twice after a lost answer. The unit tests hold the functions that choose the key, none holds that `run()` sends it. The part is older than the slice, but the slice leans the whole ledger on it | One journey that loses the answer after the server has it (`route.fetch()`, then `abort()`), presses again and reads one movement | Confirmed, by breaking it |
+| Medium, on `main` too | `apps/web/next.config.ts` line 55 | *Scan with the camera* is offered on picking and counting and can never open: with a camera present and allowed, the browser answers "NotAllowedError", and the person is told to "Allow the camera for this site", which no setting of theirs can do. With text to type or a handheld scanner the work still goes on | `camera=(self)`, with a test of the header; until then, do not make it picking's main button | Confirmed, in the browser |
+| Medium, not the slice's | `packages/domain/src/queries/inventory/reports.ts`, `stockOnHandRows` without `belowReorder` | The older report *Stock on hand* takes 4.8 s at p95 for a Store Manager of one company at the brief's volume (178 ms for an Inventory Manager), because the counter's policy is asked of every balance. `main`'s index gives the same 4.8 s once it has grown by inserts, so the slice did not cause it; right after an index is built it takes 0.13 s with either. | Weigh the policy on one row for each item, as `heldItem()` does with `offset 0` | Measured |
+| Low | Brief, line 104, and `apps/web/src/screens/inventory-home.ts` | The brief says a figure "opens the list where the work is done, not a report" and that "figures of zero are folded in one line". Neither is built: the zeros stand in their places, and three figures open reports | Build it, or have the brief changed | Confirmed |
+| Low | `apps/web/src/screens/inventory-home.ts`, `ewayLapsing` | The overview's *E-way bills running out* says 0 and opens *On the road* with 1 row: the figure and its list are not of the same thing. `main` has the same link. | Open the list filtered to what it counts, or leave the link off at zero | Confirmed |
+| Low | `packages/domain/src/queries/inventory/count-work.ts`, `readCountDifferences` | One run of the review's read for each count in review: 75 ms at p95 for one count of 2,500 lines, 683 ms for eight, against 300 ms and against the brief's "none runs a read for each row" | One read over all the counts of the page | Measured |
+| Low | `apps/web/src/components/dispatch/picking-screen.tsx` line 117 | After a second pick on one line the toast says "Picked 10" to a person who took 2: it is the line's total | Say what was taken now, or "10 of 12.5" | Confirmed, in the browser |
+| Low | The counting page | Two people on one bin: the second one's 10 takes the place of the first one's 1 without a word to either. The review shows the difference, not that two people disagreed | Say on saving that another person had counted it, with no figure | Confirmed, in the browser and in the table |
+| Low | The counting box (`counting-screen.tsx` line 369) | 7.5 of an item counted in whole pieces is saved | Refuse a part of a piece for `nos` and `set` | Confirmed, in the browser |
+| Low | The review, *Count again* | One press takes the count out of review and back to the counters, with no question, and nothing puts it back but counting and sending again | Ask, or give the toast an undo | Confirmed, in the browser |
+| Low | The item's way back, and the tabs of Stock | From a list searched for "canal" the item's way back leads to `/inventory/stock?company=1`: the search and the tab are lost. *Hubs and bins* and *Overview* drop the chosen company; the other three tabs keep it | Carry the list's address and the company | Confirmed, in the browser |
+| Low | *Running low* | A row says "30 free, Nothing ordered" and not the level it is under (100), so the reason it is listed is not there; the drawing leaves it out too | Say "30 free, level 100" | Confirmed, by picture |
+| Low | The phone's lists | A row is a card of some 214 px, two on a screen, against about 110 px in the drawing; the item's three figures stand one under another against three across; the name that opens a row is 22 px high against the brief's 44 px | A row of the drawing's shape in the kit's table; the figures three across | Confirmed, by picture |
+
+**The shell's and the kit's, met here:** a Store Manager's bar on a phone holds Home, Customers, Converting, Quotes and Menu, so neither Stock nor Dispatch is in reach of the thumb, and at 320 px "Customers" and "Converting" touch; the menu's *Stock* opens the overview first; the kit's badge does not wrap, which causes most of the sideways movement below.
+
+### Scores
+
+I had seen the builder's table before I gave these, because it stands in the file I was sent to read. A dash means not shown.
+
+| Point | Stock, All items | An item | Dispatch, one dispatch | Picking | Stock counts | Counting | The review | Hubs and bins | Overview, value |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 9 | 8 | 9 | 10 | 9 | 10 | 10 | 9 | 9 |
+| 3 Actions | 10 | 10 | 10 | 8 | 10 | 10 | 8 | 10 | 10 |
+| 4 Menu and way back | 8 | 8 | 10 | 10 | 10 | 10 | 10 | 8 | 8 |
+| 5 Words and states | 9 | 6 | 6 | 6 | 10 | 7 | 10 | 10 | 8 |
+| 6 Accessibility | 8 | 9 | 8 | 9 | 8 | 6 | 9 | 9 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 7 | 6 | 7 | 6 | 7 | 7 | 7 | 7 | 7 |
+| 9 Beside the drawing | 8 | 7 | 9 | 9 | 9 | 9 | 9 | not drawn | not drawn |
+| 10 Critique | 8 | 7 | 7 | 5 | 9 | 7 | 8 | 8 | 7 |
+
+**What keeps each from 10, and where I differ from the builder**
+- **2:** on a phone a row is a tall card, and an item's three figures stand one under another; in the narrow column on a computer a hub's figures fall to a second line. The builder gave 10.
+- **3:** picking's main button on a phone or a computer is a camera that cannot open; *Count again* acts on one press. The builder gave 10.
+- **4:** the way back loses the search; two tabs lose the company.
+- **5:** where the builder gave 10 everywhere, the item's page and the dispatch tell a Store Manager things that are not so, picking corrects a number in silence, and counting does not name the serial number it refuses. *Running low* hides the level; the overview has a figure that its list does not match.
+- **6:** axe is clean on every screen. The marks are for text at double size (counting worst), and no screen reader was tried by anyone. The builder gave counting 9.
+- **7:** every page is within its budget; Lighthouse was not run, by me or in the report. Counting stands 0.7 kB under its limit.
+- **8:** the new pictures are not made. A lost answer that reached the server, a part of a metre and the Store Manager's words on a held dispatch have no journey.
+- **9:** the differences the builder names are right. Not named: the item's figures stacked on a phone.
+- **10:** picking is 5 while it can write a wrong quantity.
+
+### What was run
+
+- `pnpm build` (passed), the page budgets (138 pages within), copy lint (clean), the document links (one broken, in `fu-label-files.md`, not this slice's).
+- **Rule files:** `stock-work`, `dispatch-work`, `count-work`, `reader-parity`, `inventory-home`, `phase3-isolation` 82 of 82; the domain's `stock-counts` and `dispatch` commands 48 of 48; `stock-work-actions` 4 of 4; the database's `stock-counts` and `grants` 435 of 436. The one that failed ("no session may create temporary objects") is my copy's: the right is taken from the database itself, and the slot's own has it taken.
+- **Journeys**, on the built app and fresh copies, pictures not compared: on a computer, light: `stock-counts`, `dispatch`, `dispatch-gates` 35 passed; `inventory`, `labels`, `reservations`, `inventory-home`, `stock-valuation`, `returns`, `warranty` 56 passed; on a phone: `stock-counts`, `dispatch`, `dispatch-gates`, `inventory`, `labels`, `reservations`, `inventory-home` 54 passed, 2 skipped. Each count holds the 19 sign-ins.
+- **Axe and width:** 16 addresses for six roles (the Executive over all companies), at 1280 px light and dark, 400 px light and dark, 320 px, and 400 px with doubled text; the review's three tabs as the Executive: no axe violation, no page error.
+
+**Text at double size, 400 px:** *Running low* moves 46 px sideways, *To do* 21 to 35 px, *Stock counts* 49 px, counting 18 to 85 px. The report names the first only. At the usual size nothing is wider than the screen at 400 or 320 px.
+
+**By keyboard** (the item, Dispatch, one dispatch, counting, *Hubs and bins*): the order follows the page, every stop shows its ring, and *Adjust stock* gives the focus back to its button after Escape.
+
+**The camera.** The builder is right. The built app sends `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()`, and with a camera present and allowed the browser refuses it. `origin/main` has the same line, there since 04-12-2026 at the latest (this clone's history ends there), so the slice did not bring it.
+
+### What a person in a hurry leaves in the ledger
+
+| What was done | What the screen said | What the ledger holds |
+|---|---|---|
+| Save pressed, the answer lost, Save pressed again (serial number) | "The answer did not arrive. Check your connection, then try again. Nothing is saved twice.", then "Picked 1" | One movement of 1 |
+| A double press on Save (2 metres) | "Picked 10" (the total) | One movement of 2 |
+| A second person saves 4 from a page opened before the first one's 2 | "That is more than is left to pick on this line. Enter a smaller quantity." | Nothing more; the second person's page is made new |
+| A serial number of another item | "JCTDL-S1 is not known here" | Nothing |
+| A reload with serial numbers scanned and not saved | They are gone, without a warning | Nothing |
+| A count: a double press, the answer lost and pressed again | "Journey gated pump is saved."; the sentence above | One line each time; no movement before the count is posted |
+| A count: a tab left open after another tab sent the count for review | "This count is no longer open for counting. Refresh the page to see where it stands." | Nothing changed |
+| *Adjust stock*, the answer lost, pressed again | "Something went wrong on our side. Please try again in a minute.", then "Stock adjusted." | One movement of 3 |
+| 7.5 metres picked of 12.5 | "Picked 8" | One movement of 8: wrong |
+| A count of 7.5 for a pump, counted in whole pieces | "Journey dealer pump 3 is saved." | The line holds 7.5 |
+
+### The journeys' strength: six breaks, each undone
+
+| Break | What fails |
+|---|---|
+| The blind count lifted while a count is in review | One test of the domain, one of the database; not the slice's own files |
+| The blind count lifted altogether | The journey `stock-counts` ("is counted blind") |
+| The loan taken out of what holds a dispatch | Three tests of `dispatch-work`, and the journey `dispatch-gates` |
+| *Running low* counts orders that wait for nothing | One test of `stock-work`; no journey |
+| The value of a count's differences shown to everyone | Two tests of the domain's `stock-counts`; not the slice's own files |
+| A new key on every press | **Nothing** (see the findings) |
+
+The journeys' `expectBlind` reads the words on the page, not the data the browser is sent; that the data holds nothing is shown by the reads below and by the strict contracts.
+
+### Figures, answers and times
+
+**Figures against their lists** (the browser's copy: the seed's rows, three dispatches I made, one count of a whole hub). Every tab number of Stock, Dispatch and Stock counts equals the rows of the list it opens, for the Executive over all companies and over each of the four, and for the Inventory Manager, the Store Manager, Accounts, the Project Manager and the General Manager of company 1; the items, the waiting orders, the levels, the dispatches and the counts were counted again by SQL and agree. All 17 figures of the overview were opened, for each role and company: 16 agree, *E-way bills running out* does not (above).
+
+**What the browser is sent.** Every answer of 35 addresses was recorded for eight roles. No cost, supplier rate or value reaches a role without the grant: the only rupee figures of the Inventory Manager and the Store Manager are a dispatch's worth, which SECURITY keeps for them. While a whole hub was counted, no answer to the Store Manager held a quantity, a hold, a movement, a serial number or a bin of it: not the counting page's data, the item's page and movements, the four older reports, a serial's page (not found), the dispatch, the review or the sheet typed by hand (not found). A Tele-caller and a Field Engineer open none of these screens. The counter's search (Ctrl K) finds no serial number and no item, and a dispatch by its number only.
+
+**Reads at the brief's volume** (1,000,000 balances, 2,000,000 movements, 24,000 levels, four companies, eight counts in review of 2,500 lines), as `app_user` and `app_reader` with row security on, 40 runs each, p95 in ms: Running low by one item 44 and 39 (Inventory Manager), 198 and 202 (Store Manager, counts live); the older report below its level 42 and 41, and 199 and 200; All items over four companies 6 and 8, and 14 and 16; Running low over four companies 166 and 183, and 777 and 756 for a Store Manager, which confirms the miss the report names; Stock's tab numbers 39 and 39; who waits for an item 11 and 10; Dispatch's tab numbers 11 and 11; the counts' tab numbers 2 and 2. The overview's figure *no movement* takes 1,293 ms for a Store Manager; the slice did not change its rule.
+
+### Found sound
+
+- `app.dispatch_find_ids()` (0455) checks its right in its body, keeps to the companies of the request, has an empty search path, and stands in DATABASE; the three indexes of 0456 match the plans that asked for them.
+- One dispatch and one count hold against two people, a double press, an old tab and a lost answer, but for the findings above.
+- Every tab's number is its list's; no role reads a cost, a rate or a value it has no grant for.
+
+### Not shown
+
+- No role is limited to one hub (rights are for a company), so only the hub's filter was tried.
+- The full security suite, lint and typecheck were not run again; the dark journeys were not run; no Lighthouse, no screen reader, no real phone or handheld scanner.
+- Two people were tried in two windows of one computer. *Move between bins*, *Make a dispatch* and a panel's certificate were read, not run, with a lost answer.
+- Six journeys behind the one that failed on the broken build did not run there, so the key's break was met by the rest only.
+- Pictures against the baselines prove nothing here: the fonts differ, and the baselines are the old screens'.

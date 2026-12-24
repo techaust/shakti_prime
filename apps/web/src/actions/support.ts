@@ -5,7 +5,12 @@ import {
   newId,
   type Principal,
 } from '@shakti/contracts';
-import type { ClientMeta, ExecuteOptions, executeQuery } from '@shakti/domain';
+import {
+  executeQuery,
+  type ClientMeta,
+  type CompanyRead,
+  type ExecuteOptions,
+} from '@shakti/domain';
 import { cookies, headers } from 'next/headers';
 import { clientMeta, platformRequestId } from '../auth/client-address';
 import {
@@ -69,6 +74,14 @@ export async function sessionSectionEntities(section: HomeSection): Promise<numb
 export async function requestMeta(): Promise<{ requestId: string; client: ClientMeta }> {
   const h = await headers();
   return { requestId: platformRequestId(h) ?? newId(), client: clientMeta(h) };
+}
+
+/**
+ * How a list of several companies is read (`readAcrossCompanies()`): each read as the caller, in the
+ * companies they view or narrowed to the one the list names, under the action's own name.
+ */
+export function companyRead(principal: Principal, requestId: string, name: string): CompanyRead {
+  return (scope, read) => executeQuery(principal, { ...scope, requestId }, read, { name });
 }
 
 /**

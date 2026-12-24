@@ -1,6 +1,6 @@
 {
-  "id": "4b4dd5fa-b719-46e0-9cc9-a1d8ce9538f4",
-  "prevId": "6389d08a-d190-4faa-be71-762206393198",
+  "id": "293dc549-302d-4dc4-bfa3-becd9084cceb",
+  "prevId": "bc738616-722f-4cb9-867a-0489885e7ee9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -9670,34 +9670,6 @@
           "method": "btree",
           "with": {}
         },
-        "dispatches_delivered_idx": {
-          "name": "dispatches_delivered_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'delivered'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "dispatches_in_transit_idx": {
           "name": "dispatches_in_transit_idx",
           "columns": [
@@ -18347,27 +18319,6 @@
           "columns": [
             {
               "expression": "category",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "items_name_id_idx": {
-          "name": "items_name_id_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -36041,12 +35992,6 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
             }
           ],
           "isUnique": false,
@@ -45994,8 +45939,8 @@
           "method": "btree",
           "with": {}
         },
-        "warranty_claims_supplier_serial_unique": {
-          "name": "warranty_claims_supplier_serial_unique",
+        "warranty_claims_supplier_serial_idx": {
+          "name": "warranty_claims_supplier_serial_idx",
           "columns": [
             {
               "expression": "supplier_serial_id",
@@ -46004,7 +45949,7 @@
               "nulls": "last"
             }
           ],
-          "isUnique": true,
+          "isUnique": false,
           "where": "\"warranty_claims\".\"supplier_serial_id\" is not null",
           "concurrently": false,
           "method": "btree",

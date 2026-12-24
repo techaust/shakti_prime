@@ -187,6 +187,10 @@ export interface ReviewItem {
   /** Serial numbers the records have and the shelf had not, and the other way round. */
   missing: string[];
   extra: string[];
+  /** Of those too many: the other bin the records had one in, where its find moves it from. */
+  foundFrom: { serialNo: string; bin: string; hub: string }[];
+  /** One of those bins is not part of the count, so moving it changes no total. */
+  foundElsewhere: boolean;
   value: string | null;
   refusal: StockCountPostRefusal | null;
 }
@@ -256,6 +260,18 @@ export function reviewItems(lines: readonly StockCountReviewLineDto[]): ReviewIt
         differs: linesChangingStock(group) > 0,
         missing: serials(-1),
         extra: serials(1),
+        foundFrom: group.flatMap((line) =>
+          line.foundFrom === null || line.serialNo === null
+            ? []
+            : [
+                {
+                  serialNo: line.serialNo,
+                  bin: line.foundFrom.binCode,
+                  hub: line.foundFrom.hubName,
+                },
+              ],
+        ),
+        foundElsewhere: group.some((line) => line.foundFrom?.inCount === false),
         value: sumOrNull(
           group.map((line) => line.value),
           2,

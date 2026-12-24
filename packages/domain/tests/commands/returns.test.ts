@@ -49,6 +49,7 @@ import {
   readReturnSheet,
   readReturnSource,
 } from '../../src/queries/inventory/returns';
+import { getSerial } from '../../src/queries/inventory/stock';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { balanceOf, reservationFixture, reservationsOf } from '../stock/reservation-fixture';
@@ -442,13 +443,13 @@ describe('customer returns (point 4)', () => {
     expect(await orderState(orderId)).toBe('partially_dispatched');
 
     // At the cost each issue left with: the serial's own, the panels' at ₹40.
-    // One batch's movements share a millisecond, so their ids do not order them: sorted here.
-    expect(
-      (await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost]).sort(),
-    ).toEqual([
-      ['return_customer', '1.000', '500.0000'],
-      ['return_customer', '3.000', '40.0000'],
-    ]);
+    // In the order of the return's lines.
+    expect((await costsOf('stock_return', returnId)).map((c) => [c.reason, c.qty, c.cost])).toEqual(
+      [
+        ['return_customer', '1.000', '500.0000'],
+        ['return_customer', '3.000', '40.0000'],
+      ],
+    );
     // The cost is read only with finance.cost.read: the Inventory Manager reads none of it.
     const seen = await asPrincipal(w.manager, async ({ tx }) =>
       tx.execute(sql`select c.unit_cost from stock_movement_costs c
@@ -533,6 +534,43 @@ describe('customer returns (point 4)', () => {
     expect(await ledgerMismatches(E, pump)).toEqual([]);
     expect(await ledgerMismatches(E, panel)).toEqual([]);
     expect(await poolMismatches()).toEqual([]);
+  });
+
+  it('lists each of 60 units sent to leftover stock in one step as in it last, never as out of quarantine', async () => {
+    const item = await freshItem(w, true);
+    const units = Array.from({ length: 60 }, () => serialNo());
+    const sent = await deliveredOrder(w, [
+      { itemId: item, qty: '60', unitCost: '500', serialNos: units },
+    ]);
+    const [line] = await dispatchLinesOf(sent.dispatchId);
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'customer',
+      dispatchId: sent.dispatchId,
+      reason: 'The site was given up',
+      lines: [{ sourceLineId: line?.id, serialNos: units }],
+    });
+    await run(w.manager, receiveReturn, { entityId: E, returnId: made.returnId });
+    const [returned] = await returnLines(made.returnId);
+    await run(w.manager, disposeReturn, {
+      entityId: E,
+      returnId: made.returnId,
+      lineId: returned?.id,
+      decision: 'surplus',
+      serialNos: units,
+    });
+    const ids = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from serials where item_id = ${item}`,
+    );
+    const newest = await asPrincipal(w.manager, async (ctx) => {
+      const lines: (string | null)[] = [];
+      for (const { id } of ids) {
+        const serial = await getSerial(ctx, { entityId: E, serialId: id });
+        lines.push(serial.movements[0]?.to?.id ?? null);
+      }
+      return lines;
+    });
+    expect(newest).toEqual(units.map(() => w.surplus));
   });
 
   it('refuses more than the customer holds, a serial of another dispatch, a dispatch not delivered and a hub with no quarantine bin', async () => {

@@ -130,7 +130,7 @@ export const classConfig = (): Config<string, string> => ({
     'align-self': [{ self: ['auto', ...align, { baseline: ['', 'last'] }] }],
     // Space and size
     ...named(
-      ['p', 'px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl', 'scroll-mt', 'scroll-my', 'scroll-mb'],
+      ['p', 'px', 'py', 'ps', 'pe', 'pt', 'pr', 'pb', 'pl', 'scroll-mt', 'scroll-mb', 'scroll-my'],
       space,
     ),
     ...named(['m', 'mx', 'my', 'ms', 'me', 'mt', 'mr', 'mb', 'ml'], margin),

@@ -13,6 +13,7 @@ import { ImportSteps } from '../../../../components/imports/import-steps';
 import { Page } from '../../../../components/shell/page';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
+import { PageErrorSentences } from '../../../../i18n/client-messages';
 
 export const dynamic = 'force-dynamic';
 
@@ -71,12 +72,14 @@ export default async function NewImportPage({
       {companies.length === 0 ? (
         <EmptyState message={t('noCompany')} />
       ) : (
-        <UploadForm
-          companies={companies}
-          kinds={kinds}
-          {...(initialKind === undefined ? {} : { initialKind })}
-          limits={{ maxFileBytes: IMPORT_LIMITS.maxFileBytes, maxRows: IMPORT_LIMITS.maxRows }}
-        />
+        <PageErrorSentences keys={['import_file_type', 'import_file_empty']}>
+          <UploadForm
+            companies={companies}
+            kinds={kinds}
+            {...(initialKind === undefined ? {} : { initialKind })}
+            limits={{ maxFileBytes: IMPORT_LIMITS.maxFileBytes, maxRows: IMPORT_LIMITS.maxRows }}
+          />
+        </PageErrorSentences>
       )}
     </Page>
   );

@@ -8,6 +8,7 @@ import {
   StockCountRowDto,
   StockCountSheetDto,
   type SerialState,
+  type StockCountFoundFromDto,
   type StockCountMovementDto,
   type StockCountState,
   type ItemUnit,
@@ -21,6 +22,7 @@ import { assertEntityInScope } from '../../commands/imports/shared';
 import { checkPermission } from '../../command/run-command';
 import { countProgress } from '../../commands/inventory/counts-shared';
 import {
+  foundFromBin,
   fromMilli,
   serialLineRefusal,
   toMilli,
@@ -335,15 +337,49 @@ async function postedValues(ctx: Ctx, count: StockCountRowDto): Promise<LineValu
   };
 }
 
+/**
+ * For each line of the review whose find took its serial out of another bin, that bin by the
+ * line's id. While the count is live, the bin the post will take it from (`foundFromBin()`, which
+ * the plan posts by). Once posted, the bin of the count's own movement of the serial, since the
+ * serial may have moved on; that needs no cost, so it shows without `finance.cost.read`. A
+ * cancelled count found nothing.
+ */
+async function oldBins(
+  ctx: Ctx,
+  count: StockCountRowDto,
+  lines: readonly CountLineFacts[],
+): Promise<Map<string, string>> {
+  if (count.state === 'cancelled') return new Map();
+  const finds = lines.filter((l) => l.serialId !== null && (varianceMilli(l) ?? 0) > 0);
+  if (finds.length === 0) return new Map();
+  const left = new Map<string, string>();
+  if (count.state === 'posted') {
+    const rows = (await ctx.tx.execute(sql`
+      select m.serial_id as "serialId", m.from_bin_id as "binId"
+        from stock_movements m
+       where m.entity_id = ${count.entityId} and m.ref_type = 'stock_count'
+         and m.ref_id = ${count.id}::uuid and m.serial_id is not null
+         and m.from_bin_id is not null`)) as unknown as { serialId: string; binId: string }[];
+    for (const r of rows) left.set(r.serialId, r.binId);
+  }
+  return new Map(
+    finds.flatMap((l) => {
+      const bin = count.state === 'posted' ? left.get(l.serialId ?? '') : foundFromBin(l);
+      return bin === undefined || bin === null || bin === l.binId ? [] : [[l.lineId, bin] as const];
+    }),
+  );
+}
+
 interface NamesRaw {
-  bins: { id: string; code: string }[] | null;
+  bins: { id: string; code: string; hubCode: string | null; hubName: string | null }[] | null;
   items: { id: string; sku: string; name: string; unit: ItemUnit }[] | null;
 }
 
 /**
  * The review and the count's sheet for the record (`inventory.stock.adjust`): every line with
  * what the ledger expected at the start, what moved in the bin until it was counted, what was
- * counted and the variance, and why a serial's line cannot post as it stands; the movements into
+ * counted and the variance, the bin the records had a serial in that was found in another, and why
+ * a serial's line cannot post as it stands; the movements into
  * or out of the counted bins since the start; and, only with `finance.cost.read`, each variance's
  * value (at the moving average while the count is live, at the posted costs once posted).
  */
@@ -356,13 +392,30 @@ export async function getStockCountReview(
   const count = await readCountRow(ctx, input.countId);
   const lines = await readReviewLines(ctx.tx, input.countId);
   const binIds = [...new Set(lines.map((l) => l.binId))];
+  const foundFrom = await oldBins(ctx, count, lines);
+  const namedBins = [...new Set([...binIds, ...foundFrom.values()])];
   const itemIds = [...new Set(lines.map((l) => l.itemId))];
   const [names] = (await ctx.tx.execute(sql`
-    select (select json_agg(json_build_object('id', b.id, 'code', b.code)) from bins b
-             where b.id = any(${`{${binIds.join(',')}}`}::uuid[])) as bins,
+    select (select json_agg(json_build_object('id', b.id, 'code', b.code, 'hubCode', w.code,
+                                              'hubName', w.name))
+              from bins b left join warehouses w on w.id = b.warehouse_id
+             where b.id = any(${`{${namedBins.join(',')}}`}::uuid[])) as bins,
            (select json_agg(json_build_object('id', i.id, 'sku', i.sku, 'name', i.name, 'unit', i.unit))
               from items i where i.id = any(${`{${itemIds.join(',')}}`}::uuid[])) as items`)) as unknown as NamesRaw[];
-  const binCode = new Map((names?.bins ?? []).map((b) => [b.id, b.code]));
+  const bin = new Map((names?.bins ?? []).map((b) => [b.id, b]));
+  // The lines of the count by bin and serial: whether a find's old bin is counted for it too.
+  const counted = new Set(lines.map((l) => `${l.binId}/${l.serialId ?? ''}`));
+  const oldBinOf = (l: CountLineFacts): StockCountFoundFromDto | null => {
+    const from = bin.get(foundFrom.get(l.lineId) ?? '');
+    return from === undefined
+      ? null
+      : {
+          binCode: from.code,
+          hubCode: from.hubCode ?? '',
+          hubName: from.hubName ?? '',
+          inCount: counted.has(`${from.id}/${l.serialId ?? ''}`),
+        };
+  };
   const item = new Map((names?.items ?? []).map((i) => [i.id, i]));
 
   const showsValues = hasGrant(ctx.principal.permissions, 'finance.cost.read', 'entity');
@@ -382,7 +435,7 @@ export async function getStockCountReview(
     return {
       lineId: l.lineId,
       binId: l.binId,
-      binCode: binCode.get(l.binId) ?? '',
+      binCode: bin.get(l.binId)?.code ?? '',
       itemId: l.itemId,
       sku: i?.sku ?? '',
       itemName: i?.name ?? '',
@@ -397,6 +450,7 @@ export async function getStockCountReview(
       counted: l.recountOpen ? null : l.finalQty,
       recountOpen: l.recountOpen,
       variance: variance === null ? null : fromMilli(variance),
+      foundFrom: oldBinOf(l),
       value,
       postRefusal:
         count.state === 'posted' || count.state === 'cancelled' ? null : serialLineRefusal(l),
