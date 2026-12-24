@@ -91,9 +91,9 @@ describe('a call back set on a lead', () => {
   );
 });
 
-describe('what More offers on Calling once the customer asked for no more calls', () => {
-  /** The entries of More on Calling, by their words. */
-  async function entries(consentWithdrawn: boolean): Promise<string[]> {
+describe('what More offers once the customer asked for no more calls', () => {
+  /** The entries of More, on Calling or on a lead's page, by their words. */
+  async function entries(consentWithdrawn: boolean, onCalling = true): Promise<string[]> {
     let shown: string[] = [];
     function Header() {
       const { more } = leadHeader({
@@ -103,7 +103,7 @@ describe('what More offers on Calling once the customer asked for no more calls'
         }),
         call: { way: 'none' } as LeadCall,
         keys: true,
-        calling: { first: [], last: [] },
+        ...(onCalling ? { calling: { first: [], last: [] } } : {}),
         messages: { href: '/messages' as never },
         ask: () => undefined,
         moreRef: { current: null },
@@ -117,11 +117,20 @@ describe('what More offers on Calling once the customer asked for no more calls'
     await mount(<Header />);
     return shown;
   }
-  const { later, lose } = en.leadPage.actions;
+  const { later, lose, callBack } = en.leadPage.actions;
 
   it('is closing the lead, and no follow-up calls', async () => {
     const offered = await entries(true);
     expect(offered).toContain(lose);
+    expect(offered).not.toContain(later);
+  });
+
+  it('is no call back on a lead’s page and in Converting', async () => {
+    expect(await entries(false, false)).toEqual(expect.arrayContaining([callBack, later, lose]));
+    await unmount();
+    const offered = await entries(true, false);
+    expect(offered).toContain(lose);
+    expect(offered).not.toContain(callBack);
     expect(offered).not.toContain(later);
   });
 

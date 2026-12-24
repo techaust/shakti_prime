@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
 import { unsavedParts, type UnsavedPart } from '../components/screens/unsaved';
-import { isTyping, keepPage, opensOnArrival } from './auto-open';
+import { isTyping, opensOnArrival } from './auto-open';
+import { keepPage } from './in-hand';
 
 afterEach(() => {
   document.body.replaceChildren();

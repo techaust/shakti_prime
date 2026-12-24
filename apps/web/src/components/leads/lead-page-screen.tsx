@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadLeadPage, recheckLeadPage } from '../../actions/leads-page';
 import { outcomeForKey, shortcutFor } from '../../screens/calling';
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
-import { keepPage } from '../../calls/auto-open';
+import { keepPage } from '../../calls/in-hand';
 import { isPageKey } from '../../screens/page-key';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { callableOf } from '../calling/callable-lead';

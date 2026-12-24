@@ -50,6 +50,7 @@ import {
   SITE_TYPES,
   TASK_KINDS,
 } from '../../screens/contract-values';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
 import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
@@ -860,7 +861,11 @@ function TaskForm({ view, onDone, onCancel }: FormProps) {
   const { run, pending, failure } = useCommand(createTask);
   const fields = ['opportunityId', 'kind', 'dueAt', 'title'];
   const { fieldError, formFailure } = useFieldFailure(failure, fields);
-  const [soon] = useState(() => localFromIso(new Date(Date.now() + 3_600_000).toISOString()));
+  // In an hour, or tomorrow morning where a call back in an hour would be outside the calling hours.
+  const [soon] = useState(() => {
+    const inAnHour = localFromIso(new Date(Date.now() + 3_600_000).toISOString());
+    return inCallingHours(inAnHour) ? inAnHour : defaultCallbackLocal(new Date());
+  });
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();

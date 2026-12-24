@@ -33,6 +33,7 @@ import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
 import { executeQuery } from '../../src/command/execute';
+import { callBackIn } from '../fixtures/call-back-time';
 
 // The handover of qualified leads (PRD TEL-02, docs/03-roadmap-appendix/phase1.md §8.2) on real Postgres:
 // profiles, the worker's command with its callbacks, lock, customer relationship and routing to
@@ -337,7 +338,7 @@ describe('the handover', () => {
     await run(converterX, setPresence, { entityId: CO, presence: 'present' });
     await run(converterY, setPresence, { entityId: CO, presence: 'away' });
     const lead = await newLead();
-    const due = new Date(Date.now() + 3 * 3_600_000).toISOString();
+    const due = callBackIn(3);
     await run(caller, createTask, {
       entityId: CO,
       opportunityId: lead.id,
@@ -433,7 +434,7 @@ describe('the handover', () => {
       entityId: CO,
       opportunityId: lead.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+      dueAt: callBackIn(5),
     });
     const eventId = newId();
     const first = await handOver(lead, eventId);
@@ -590,7 +591,7 @@ describe('the call tasks and the machine on a handover', () => {
     expect(hasGrant(workers.permissions, 'crm.lead.write', 'own')).toBe(false);
     await onlyPresent(converterY);
     const lead = await newLead();
-    const later = new Date(Date.now() + 6 * 3_600_000).toISOString();
+    const later = callBackIn(6);
     await run(caller, createTask, {
       entityId: CO,
       opportunityId: lead.id,
@@ -625,7 +626,7 @@ describe('the call tasks and the machine on a handover', () => {
       entityId: CO,
       opportunityId: lead.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+      dueAt: callBackIn(1),
     });
     const stage = (await leadState(lead)).stage_id;
     const assign = (principal: Principal) =>
@@ -672,7 +673,7 @@ describe('crm.opportunity.assign from open and from nurture', () => {
       entityId: CO,
       opportunityId: lead.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+      dueAt: callBackIn(2),
     });
     await run(gm, assignOpportunity, {
       entityId: CO,
@@ -874,7 +875,7 @@ describe('crm.lead.reassign_all', () => {
           entityId: CO,
           opportunityId: lead.id,
           kind: 'callback',
-          dueAt: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+          dueAt: callBackIn(4),
         });
       }
       mine.push(lead);

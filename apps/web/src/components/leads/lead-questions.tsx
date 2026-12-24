@@ -21,7 +21,7 @@ import {
 } from '../../actions/crm';
 import { listLeadPeople } from '../../actions/leads-page';
 import type { ActionResult } from '../../actions/result';
-import { defaultCallbackLocal } from '../../screens/calling';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
 import {
   OPPORTUNITY_LOST_REASONS,
   OPPORTUNITY_NURTURE_REASONS,
@@ -245,12 +245,6 @@ function GiveQuestion(props: AskProps) {
     />
   );
 }
-
-/** Whether a time of a `datetime-local` box, which is India's, lies in the calling hours. */
-const inCallingHours = (local: string): boolean => {
-  const time = local.slice(11, 16);
-  return time >= '09:00' && time < '21:00';
-};
 
 /**
  * A call back at a time (`crm.task.create`), in the calls of whoever looks after the lead: set by

@@ -29,6 +29,7 @@ import {
   loadAccount360,
 } from '../../src/queries/crm/customers';
 import { listLeads } from '../../src/queries/crm/list-leads';
+import { callBackIn } from '../fixtures/call-back-time';
 
 // The customers list, Account 360, the timeline and the caller's tasks (docs/03-roadmap-appendix/phase1.md
 // §6.5), each read under the caller's own policies.
@@ -179,7 +180,7 @@ describe('loadAccount360 and listTimeline', () => {
       entityId: 1,
       opportunityId: k.leadId,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+      dueAt: callBackIn(1),
     });
     await run(caller, recordConsent, {
       entityId: 1,
@@ -359,13 +360,12 @@ describe('listMyTasks', () => {
   it('lists the caller’s open tasks, soonest first', async () => {
     const owner = await createTestPrincipal('tele_caller_cc', [1], { teamId });
     const k = await customer(owner, `${TAG} Tasks`, 'Churu');
-    const due = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
     for (const [kind, h] of [
-      ['review', 30],
+      ['review', 72],
       ['callback', 2],
-      ['follow_up', 10],
+      ['follow_up', 24],
     ] as const) {
-      await run(owner, createTask, { entityId: 1, opportunityId: k.leadId, kind, dueAt: due(h) });
+      await run(owner, createTask, { entityId: 1, opportunityId: k.leadId, kind, dueAt: callBackIn(h) });
     }
     const first = (await read(owner, listMyTasks, { limit: 2 })) as {
       items: { kind: string; accountName: string }[];

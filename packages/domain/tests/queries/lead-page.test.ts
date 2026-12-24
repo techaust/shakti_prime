@@ -384,6 +384,33 @@ describe('what the page says of a lead', () => {
     });
   });
 
+  it('the chats of its own company, and the sizes people made', async () => {
+    const lead = await newLead();
+    await chat(lead, new Date(NOW.getTime() - HOUR));
+    await sizeRoof(lead);
+    const { channelId } = await whatsappChannel(2);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The same customer of another company of the reader's, where they wrote too.
+        await tx`insert into account_entities (id, account_id, entity_id, created_by)
+                 select ${newId()}, o.account_id, 2, ${owner.id} from opportunities o where o.id = ${lead.opportunityId}`;
+        await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id, last_inbound_at, created_by)
+                 select ${newId()}, 2, ${channelId}, ${`91${testPhone()}`}, o.account_id, ${NOW}, ${owner.id}
+                   from opportunities o where o.id = ${lead.opportunityId}`;
+        // An assistant's proposal beside the size a person recorded.
+        await tx`insert into sizings
+                 select (jsonb_populate_record(null::sizings, to_jsonb(s) || jsonb_build_object(
+                          'id', ${newId()}::text,
+                          'created_by', ${AGENT_PRINCIPAL_IDS['agent:sizing']}::text))).*
+                   from sizings s where s.opportunity_id = ${lead.opportunityId}`;
+      }),
+    );
+    const both = await createTestPrincipal('general_manager', [2, E]);
+    const page = await load(both, lead);
+    expect(page.counts).toEqual({ sizes: 1, calls: 0, chats: 1 });
+    expect(page.lastContact?.at).not.toBe(NOW.toISOString());
+  });
+
   it('a lead put aside, and one closed that can be opened again for a while', async () => {
     const lead = await newLead();
     await move(lead, 2);

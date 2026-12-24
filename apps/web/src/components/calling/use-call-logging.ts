@@ -1,7 +1,7 @@
 'use client';
 
 import type { CallOutcomeDto, LogCallResultDto } from '@shakti/contracts';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { dialNumber, logCall } from '../../actions/calling';
 import { outcomeNeeds, type OutcomeNeed } from '../../screens/calling';
 import type { OutcomeDetail } from './outcome-dialog';
@@ -150,6 +150,15 @@ export function useCallLogging(
   const [last, setLast] = useState<SavedCall>();
   /** When the calls taken back by Undo began: the outcome picked instead is of the same call. */
   const undone = useRef(new Map<string, string>());
+  /** The lead whose outcome was just taken back, until it is left again: its next one is meant. */
+  const takenBack = useRef<string>(undefined);
+  const openId = lead?.opportunityId;
+  useEffect(
+    () => () => {
+      if (takenBack.current === openId) takenBack.current = undefined;
+    },
+    [openId],
+  );
 
   /** Lets go of a lead's failed save: a call on it is saved, or the caller has read of it. */
   const settled = useCallback((opportunityId: string) => {
@@ -260,8 +269,7 @@ export function useCallLogging(
       const called =
         meant ||
         (linked ?? number ?? refused) !== undefined ||
-        // Taken back a moment ago: it was meant then.
-        undone.current.has(opportunityId);
+        takenBack.current === opportunityId;
       const need = outcomeNeeds(outcome.nextAction, lead.state) ?? (called ? undefined : 'called');
       if (need !== undefined) {
         setPicked({ opportunityId, outcome, need });
@@ -310,6 +318,7 @@ export function useCallLogging(
     const press = undoHeld();
     if (press === null) return undefined;
     const { providerCallId, opportunityId, startedAt } = press.input;
+    takenBack.current = opportunityId;
     if (providerCallId === undefined) {
       undone.current.set(opportunityId, startedAt ?? pressedAtServer(press));
     } else {

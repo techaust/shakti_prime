@@ -138,11 +138,11 @@ export function leadHeader({
           },
         ]
       : []),
+    // Whoever asked for no more calls gets no call back and no follow-up calls either.
     { id: 'customer', label: t('customer'), href: customerHref(lead.accountId, lead.entityId) },
-    ...item('callBack', calling === undefined && can.write && live),
+    ...item('callBack', calling === undefined && can.write && live && !lead.consentWithdrawn),
     ...item('move', calling === undefined && can.write && open),
     ...item('give', can.assign && live),
-    // Whoever asked for no more calls gets no follow-up calls either.
     ...item('later', can.write && open && !lead.consentWithdrawn),
     ...item('reopen', can.write && lead.state === 'nurture'),
     ...item('win', calling === undefined && can.write && open && lead.sold),

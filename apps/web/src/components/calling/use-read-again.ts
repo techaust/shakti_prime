@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useEffectEvent } from 'react';
-import { nothingInHand } from '../../calls/auto-open';
+import { nothingInHand } from '../../calls/in-hand';
 import type { CallLogging } from './use-call-logging';
 
 /** How often a calling screen is read again while it is in sight: leads come and go all day. */

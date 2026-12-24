@@ -10,7 +10,7 @@ import { searchCallLeads } from '../../actions/calling';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { useQuery } from '../screens/use-command';
 import { Key } from './key';
-import { QueueRow } from './queue-parts';
+import { QueueRow } from './queue-rows';
 import { PartFailure } from './signal';
 
 /** Find a lead (`/`): the person's leads by name, village or the end of the phone number. */

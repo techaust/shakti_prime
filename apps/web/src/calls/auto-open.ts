@@ -1,4 +1,4 @@
-import { unsavedParts } from '../components/screens/unsaved';
+import { nothingInHand, pageKept } from './in-hand';
 
 /**
  * Where the screen-pop may open a page by itself (docs/03-roadmap-appendix/phase2.md §7.4): only
@@ -20,32 +20,9 @@ const QUIET_PAGES: readonly RegExp[] = [
   /^\/leads\/[^/]+\/[^/]+$/,
 ];
 
-/** What pages hold now that leaving them would take away. */
-const held = new Set<object>();
-
-/**
- * Says that the page must not be left by itself: a call without its result, an outcome that waits
- * to be sent. Answers what takes it back.
- */
-export function keepPage(): () => void {
-  const one = {};
-  held.add(one);
-  return () => {
-    held.delete(one);
-  };
-}
-
-/** Whether nothing on the page is typed and not saved, and no question or dialog is open. */
-export function nothingInHand(): boolean {
-  return (
-    unsavedParts.size === 0 &&
-    document.querySelector('[role="dialog"], [role="alertdialog"]') === null
-  );
-}
-
 /** Whether the call may open its page on arrival, from this page in this state. */
 export function opensOnArrival(pathname: string, typedHere: boolean): boolean {
-  if (typedHere || held.size > 0 || !nothingInHand()) return false;
+  if (typedHere || pageKept() || !nothingInHand()) return false;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return QUIET_PAGES.some((page) => page.test(path));
 }

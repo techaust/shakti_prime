@@ -931,6 +931,35 @@ describe('Calling, one call after another', () => {
     expect(shown).toEqual(['a', 'b', 'c']);
   });
 
+  it('never opens a lead by itself whose own call still waits for its result', async () => {
+    await mount(calling());
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await press('n');
+    expect(heading()).toContain(NAMES.b);
+    await pick();
+    expect(heading()).toContain(NAMES.c);
+    await pick();
+    // Only the first is left, and it is named with its button, not opened under the finger.
+    expect(heading()).not.toContain(NAMES.a);
+    expect(text()).toContain(en.calling.lastCall.left.replace('{name}', NAMES.a));
+    await press('3');
+    expect(asked()).toBeNull();
+    await click(button(en.calling.unsaved.open));
+    expect(heading()).toContain(NAMES.a);
+  });
+
+  it('asks again on a lead whose outcome was taken back, once it was left', async () => {
+    await mount(calling());
+    await pick();
+    await click(button(en.calling.lastCall.undo));
+    expect(heading()).toContain(NAMES.a);
+    await open('b');
+    await open('a');
+    await press('3');
+    expect((await question())?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.a));
+  });
+
   it('opens the next lead at once, and leaves the one being saved off the list', async () => {
     await mount(calling());
     await pick();
