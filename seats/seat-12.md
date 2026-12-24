@@ -1,6 +1,6 @@
 seat: 12
 max_agents: 2
-updated: 24-12-2026 13:11 UTC
+updated: 24-12-2026 14:25 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 945
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/production-only.md
 wait_for: none
 done_when: report: production-only early check
 note: The shared parts are a gift to ten areas, thank you. Now the one tool that may empty the group's database, and everything that must stop it: start with the refusals and their tests. The lead's last word stands at the end of the report section; the owner's decisions of 24-12-2026 above it.
+
+lane: 969
+role: build
+branch: fix/fu-field-server
+run_file: docs/runs/phase7/fu-field-server.md
+wait_for: none
+done_when: report: fu-field-server done
+note: Beside the clean start. Four times the phone sends the truth and the office refuses it. Small, exact, tests first.
