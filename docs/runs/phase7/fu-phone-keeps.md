@@ -73,4 +73,8 @@ Sign-in, sign-out, the lock and the emptying of a phone (`auth/`; fu-phone-signo
 - **838, `fu-phone-keeps`:** the server's points and the phone's are written and pushed (`aeb810080`), with a type error and a lint error left to mend. It waits for 871, whose branch it takes in: one agent does both.
 - **895, `vs-customers`:** every screen is written and has been opened once (`55aa4bbbf`); 3 of 3,193 web unit tests are red and lint is running. It waits for the machine, then come the journeys and the pictures.
 
+### 24-12-2026, the lead: one more point, from the last look at vs-field-2 (its L1, and L3 and L5)
+
+**A claim the office refused must be able to be put right.** When its first sending is refused (the person was taken off the job of a spend, a receipt is on another claim) and its page was left, My claims says "No claims yet", and To check offers only to take it off the list, which loses its spends and receipts. It belongs with this slice, which keeps what a person entered: the claim stays in My claims, "Not accepted" with the reason, opens with everything in it, can be changed and sent again, and is only ever given up by the person's own choice, with the question that says what goes. After a refused first sending no second refusal follows for the sending for approval. L3 (a spend added on the website before "theirs" goes for approval is shown first) and L5 in the same round.
+
 ## Review
