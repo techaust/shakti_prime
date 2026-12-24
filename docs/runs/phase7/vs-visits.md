@@ -223,11 +223,11 @@ In work. The full security suite, the journeys and the pictures have **not** run
 |---|---|---|
 | `main` | `bbf2ef661` (#479) | |
 | `feat/vs-shell` | `831cac5fe` | 0455 to 0460 |
-| `feat/vs-projects` | `f2268ccce` | 0461, 0462 |
+| `feat/vs-projects` | `8c8cdcc08` (reported) | 0461, 0462 |
 | `fix/fu-leave-cancel` | `26733203f` (its last fixes, reported) | 0463 to 0465, 0468 |
 | `fix/fu-visit-cancelled` | `e2fbd6788` (its first report) | 0466, 0467 |
 
-`fix/fu-visit-cancelled` is being mended on another seat; its later commits are not in. Compared: no function, check or policy is redefined on two sides; 0468 redefines `app.schedule_busy()`, `app.leave_meeting_visit()` and the policy `unavailability_read` after 0465, their latest text here.
+`fix/fu-visit-cancelled` is being mended on another seat; its later commits are not in, nor is `main` after `bbf2ef661` (#482, #485). Compared: no function, check or policy is redefined on two sides; 0468 redefines `app.schedule_busy()`, `app.leave_meeting_visit()` and the policy `unavailability_read` after 0465, their latest text here.
 
 #### The lead's points
 - **A Field Engineer's queue** offers what the project's page offers, by name, for one of their own projects and not for a colleague's (`approvals-queue.test.ts`).
@@ -247,6 +247,22 @@ In work. The full security suite, the journeys and the pictures have **not** run
 - `components/projects/customer-told.tsx` and its test (fu-visit-cancelled): a `span` for a `p`, since it stands inside a question's detail; the test drives the new questions.
 - `screens/visit-links.ts` (vs-projects) holds the schedule's addresses.
 - `packages/db/tests/security/phase4-sweep.test.ts`, `apps/web/tests/settings-page.test.ts`: their controls after the merges.
+
+#### Checks on this tree
+| Check | Result |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint` | clean, whole repository |
+| Unit tests | contracts 382; domain 4,505; web 3,333 (1 skipped); copy-lint 20; db 241 and 1 failed, the data documents without 0468: made again, their 23 pass |
+| `db:generate`, `machines:docs` | no change |
+| `pnpm build` | passes |
+| `js-budget` | every page of this slice is inside its line; **`/projects`, vs-projects' page, is 192.3 kB over a limit of 192** |
+| `check-doc-links.py` | two paths, in the run files of `fu-label-files` and `vs-projects` |
+| Security suites, journeys, pictures | **not run on this tree**; the database holds older migration numbers and `e2e:seed` refuses it |
+
+#### Never run yet
+- In `projects.test.ts`, the people of a company by role; in `schedule.test.ts`, the leave under way by who reads it; the domain tests that `fix/fu-leave-cancel` and `fix/fu-visit-cancelled` brought, against this slice's reads.
+- The journeys since their first run (desktop light, before these merges: 21 passed, 6 failed, 1 flaky, 15 did not run). The causes are mended; the seven specs have not run again.
+- `approvals-explain.ts` for the booking's search and `app.leave_under_way()`.
 
 #### Seen and left
 - vs-projects offers a Field Engineer the button to file a sensitive paper, which the command refuses (`waiting.ts`, `project-facts.ts`).
