@@ -1593,13 +1593,15 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
   'hr/people/new': {
     slice: 'HR1',
     nav: 'hr-people',
-    requires: [g('hr.leave.approve', 'team'), g('hr.employee.write', 'all')],
+    requires: [g('hr.leave.approve', 'team')],
+    also: [g('hr.employee.write', 'all')],
   },
   'hr/people/[id]': { slice: 'HR1', nav: 'my-leave', requires: [g('hr.leave.request', 'own')] },
   'hr/people/[id]/edit': {
     slice: 'HR1',
     nav: 'hr-people',
-    requires: [g('hr.leave.approve', 'team'), g('hr.employee.write', 'all')],
+    requires: [g('hr.leave.approve', 'team')],
+    also: [g('hr.employee.write', 'all')],
   },
   'hr/leave': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.approve', 'team')] },
   'hr/leave/[id]': { slice: 'HR1', nav: 'hr-leave', requires: [g('hr.leave.approve', 'team')] },
