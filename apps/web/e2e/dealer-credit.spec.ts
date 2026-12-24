@@ -49,11 +49,12 @@ test.describe('as Accounts', () => {
     await find(page, dealer.name);
     await page.getByRole('link', { name: dealer.name }).filter({ visible: true }).click();
 
-    // The dealer's page: no limit yet, so there is a sentence and no bar.
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
     const used = page.getByRole('region', { name: 'How the limit is used' });
-    await expect(used).toContainText('No limit is set');
-    await (await hydrated(page.getByRole('button', { name: 'Set limit and days' }))).click();
+    // A second run finds the limit the first one set.
+    await (
+      await hydrated(page.getByRole('button', { name: /^(Set|Change) limit and days$/ }))
+    ).click();
     const form = page.getByRole('dialog');
     await expect(
       form.getByRole('heading', { name: `Credit limit and days of ${dealer.name}` }),

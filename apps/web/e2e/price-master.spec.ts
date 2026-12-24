@@ -53,7 +53,7 @@ test.describe('as an Executive', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'price-master-executive');
 
-    const views = page.getByRole('navigation', { name: 'Views of the prices' });
+    const views = page.getByRole('navigation', { name: 'Prices and items' });
     await views.getByRole('link', { name: 'Kits' }).click();
     await expect(page).toHaveURL(/\/price-master\/kits/);
     await expectNoAxeViolations(page);
@@ -173,8 +173,10 @@ test.describe('as an Executive with a new price list', () => {
     await page.keyboard.type('twelve');
     await page.keyboard.press('Enter');
     await expect(
-      page.getByText('Enter the price in rupees, such as 24750 or 24750.50.'),
-    ).toBeVisible();
+      page
+        .getByText('Enter the price in rupees, such as 24750 or 24750.50.')
+        .filter({ visible: true }),
+    ).toHaveCount(1);
     await expect(box(panel)).toHaveValue('twelve');
     await expectNoAxeViolations(page);
 
@@ -211,10 +213,10 @@ test.describe('as an Executive with a new price list', () => {
     await expect(box(panel)).toHaveValue('12500');
 
     await page.getByRole('button', { name: 'Approve the list' }).click();
-    const approve = page.getByRole('dialog', { name: 'Approve Commercial, All companies?' });
+    const approve = page.getByRole('alertdialog', { name: 'Approve Commercial, All companies?' });
     await expect(approve).toContainText(`From ${starts}, quotes use the prices of this list.`);
     await expect(approve).toContainText(/items and kits have no price on it/);
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await approve.getByRole('button', { name: /^Approve with \d+ not priced$/ }).click();
     await expect(page.getByText('Commercial, All companies is approved.')).toBeVisible();
     await expect(page.getByText(`This list is approved and starts on ${starts}`)).toBeVisible();
@@ -222,8 +224,7 @@ test.describe('as an Executive with a new price list', () => {
 
     await (await hydrated(page.getByRole('button', { name: /^More actions for/ }))).click();
     await page.getByRole('menuitem', { name: 'Withdraw the list' }).click();
-    const withdraw = page.getByRole('alertdialog').or(page.getByRole('dialog'));
-    await expect(withdraw).toContainText('Withdraw Commercial, All companies?');
+    const withdraw = page.getByRole('alertdialog', { name: 'Withdraw Commercial, All companies?' });
     await withdraw.getByRole('button', { name: 'Withdraw the list' }).click();
     await expect(page).toHaveURL(/\/price-master\/lists$/);
   });

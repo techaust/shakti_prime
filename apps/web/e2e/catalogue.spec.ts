@@ -44,7 +44,7 @@ test.describe('as an Executive, acting for every company', () => {
       await expectNoAxeViolations(page);
       if (address === '/price-master') await snap(page, 'catalogue-add-item');
       // Nothing was typed, so nothing is asked.
-      await (await hydrated(page.getByRole('button', { name: 'Cancel' }))).click();
+      await (await hydrated(page.getByRole('link', { name: 'Cancel' }))).click();
       await expect(page.getByRole('heading', { name: 'Prices and items', level: 1 })).toBeVisible();
     }
   });
@@ -175,11 +175,11 @@ test.describe('stock and warranty, as an Executive acting for every company', ()
     await expectNoAxeViolations(page);
 
     // What was typed is not lost without a question.
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('link', { name: 'Cancel' }).click();
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(warranty).toHaveValue('400');
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('link', { name: 'Cancel' }).click();
     await leave.getByRole('button', { name: 'Leave' }).click();
     await expect(page.getByRole('heading', { name: CABLE, level: 1 })).toBeVisible();
   });
