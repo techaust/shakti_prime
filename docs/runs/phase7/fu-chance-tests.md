@@ -68,8 +68,9 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 14 | `lead-anonymise`, `fail-closed` (db), in the second round | They met another suite's rows: a quote on this file's price list; agents made by `createTestPrincipal()` | The list stays, as the file's actor does; the seeded agents are counted, still exactly six |
 | 15 | Journeys: `goto` answered before React had the page | A page's own shortcuts were lost: `/` pressed straight after `goto('/calling')` did nothing in 6 of 6, on a slowed browser and on a plain one; two journeys already repeated the key for it. Clicks and typed text I could **not** make fail (0 of 34 with scripts 1.5 s late or a browser 12 times slower), so for those the mend is a precaution | `e2e/support/ready.ts`: `goto` and `reload` answer once every box and button is taken over, in every page a journey opens; no journey had to be edited |
 | 16 | `shadow-pack`: a month free of agent runs, taken by `freePeriod()` | The journeys' seed dates every run of its picture company to tomorrow and leaves the proposals where they were: the month looks free and holds an earlier run's proposals. Every round after a seed, on a used database; never in CI | A free period is free of proposals too |
-| 17 | A day in India worked out when the file is read or its fixture is made, and rows read back by "today" later: `phase3-isolation` (domain, 14 s; web, 2.5 s), `job-costs`, `inventory-home`, `inventory`, `shadow-report`, `price-lists` | The file stands across 18:30 UTC: about 25 seconds a day for all of them, 3 runs in 10,000, and every time for a run that does | Both come from one clock: `databaseNow()` (new in `@shakti/db/testing`), or the time on the row itself |
-| 18 | The same with a month: `home`, `home-reports`, the lists of `job-costs`, `inventory`, `inventory-home` | The file stands across the month's last midnight: seconds a month | The same |
+| 17 | A day in India worked out when the file is read or its fixture is made, and rows read back by "today" later: `phase3-isolation` (domain, 14 s; web, 2.5 s), `job-costs`, `inventory-home`, `inventory`, `shadow-report`, `price-lists` | The file stands across 18:30 UTC: 25 seconds in all: 3 runs in 10,000 at a random hour. Of the runs whose domain suite (22 minutes) stands across that midnight, any night of the year, about 1 in 60 | Both come from one clock: `databaseNow()` (new in `@shakti/db/testing`), or the time on the row itself |
+| 18 | The same with a month: `home`, `home-reports`, the lists of `job-costs`, `inventory`, `inventory-home` | The file stands across the month's last midnight, the next one on 31-12 at 18:30 UTC. `home` and `home-reports` add 2 seconds to row 17's, so about 1 in 55 of the runs whose domain suite stands across it | The same |
+| 20 | `home-reports`, an agent's decisions counted before and after | On the first of a month the agent has no run yet and is not listed, so "before" reads 0 and "after" holds last month's decisions too: every first run of a month on a used database (210 for 5 in the forced run). Never in CI, whose database is new | Its run is made before the first reading |
 | 19 | `orders-without-prices.spec.ts:189`: 60 seconds over, no step named | Once in the 1,307 journeys run under load on the desktops. The journey stands between the page and the server. When a request got no answer, its handler returned without ending it, and `page.unrouteAll({ behavior: 'wait' })` waits for such a one without a limit. **Why no answer came is not known:** the trace was lost and the log names no error | The request is always ended, and the journey fails there and then with its address. This mends the wait, not the lost answer: should it come again, the failure now names it |
 
 **The mends, proven both ways** (each forced case ran against the old and the new version of the test):
@@ -84,6 +85,10 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 13 | A pause of 60 ms; a slow pattern | Wall clock 60 ms, over the limit | 0.3 ms | Yes: a slow pattern takes 1,257 ms |
 | 14 | A second round on a used database | 2 fail | 3,963 pass | Still exactly six agents |
 | 15 | `/` straight after `goto`, plain and with a browser 12 times slower | 6 of 6 fail | 9 of 9 pass, scripts 1.5 s late among them | Yes: a button React never takes over fails `goto` after 30 s, by name |
+| 16 | `shadow-pack`, then the journeys' seed, then `shadow-pack` | 8 of 16 fail | 16 pass | The figures are still compared exactly |
+| 17, 18, 20 | Node's clock on 1 January, 00:10 in India; a day on; and a day later between the file's reading and its tests | 17, 11 and 10 fail | 2, 1 and 1 fail, below | The same checks stand |
+
+What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
 
 Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values.
 
@@ -102,6 +107,7 @@ The 20 on 1 January, each with its reason:
 | `ask` and `ask-route`, 1 each | A key is kept 7 days from the database's `now()`; node stood 7 days and 4 hours ahead | Passes |
 | `promotion-path`, 3 (a person's undo) | An undo counts for 7 days (`demotion.windowDays`) | Passes |
 | `inventory`, the stock card | A movement may be reversed for 7 days (`stock.reversalDays`) | Passes |
-| `home` 1, `home-reports` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
+| `home-reports` 1 | Row 20, and row 18 | **Fails on a used database**, passes on a fresh one; mended |
+| `home` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
 
 ## Review

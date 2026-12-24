@@ -287,14 +287,21 @@ describe('homeAgents', () => {
     const copilot = agentPrincipal('agent:copilot', E).id;
     const facts = 'crm.lead.qualification.set';
     const at = new Date(NOW.getTime() - 3_600_000);
+    // A run this month puts the Co-pilot on the list. It comes before the first reading: on the
+    // first of a month an agent with last month's decisions alone is not listed yet.
+    await asMigrator(
+      (m) => m`
+        insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome,
+                                request_id, created_at)
+        values (${runId}, ${E}, 'agent:copilot', ${copilot}, 'record', ${facts}, 'proposed',
+                'rp1a', ${NOW})`,
+    );
     const before = await as(exec, (c) => homeAgents(c, NOW));
-    // A run this month, so the Co-pilot is on the list; then 3 approved as proposed, 1 approved
-    // after a change and 1 rejected, all filed under Needs approval; and 2 left waiting.
+    // Then 3 approved as proposed, 1 approved after a change and 1 rejected, all filed under Needs
+    // approval; and 2 left waiting.
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`set local session_replication_role = replica`;
-        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id, created_at)
-                 values (${runId}, ${E}, 'agent:copilot', ${copilot}, 'record', ${facts}, 'proposed', 'rp1a', ${NOW})`;
         for (const [n, state, edited] of [
           [3, 'approved', false],
           [1, 'approved', true],

@@ -132,7 +132,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     const first = await asPrincipal(exec, (context) =>
       runCommand(
         createPriceList,
-        { context, audit: recorded, outbox: emitted },
+        { context, audit: recorded, outbox: emitted, now: NOW },
         { tierCode: tier.code, effectiveFrom: today },
       ),
     );
@@ -200,7 +200,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     const scheduled = await asPrincipal(exec, (context) =>
       runCommand(
         approvePriceList,
-        { context, audit, outbox: approvals },
+        { context, audit, outbox: approvals, now: NOW },
         { priceListId: second.id },
       ),
     );
@@ -234,7 +234,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     });
 
     // 8. Price Master reads each list with its state.
-    const lists = await asPrincipal(exec, (ctx) => listPriceLists(ctx));
+    const lists = await asPrincipal(exec, (ctx) => listPriceLists(ctx, NOW));
     const mine = lists.filter((l) => l.tierCode === tier.code);
     expect(mine.map((l) => [l.version, l.state])).toEqual([
       [4, 'draft'],
@@ -334,7 +334,11 @@ describe('a tier from its first list to a scheduled second one', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
     const recorded = memoryAuditSink();
     const withdrawn = await asPrincipal(exec, (context) =>
-      runCommand(archivePriceList, { context, audit: recorded, outbox }, { priceListId: draft.id }),
+      runCommand(
+        archivePriceList,
+        { context, audit: recorded, outbox, now: NOW },
+        { priceListId: draft.id },
+      ),
     );
     expect(withdrawn).toMatchObject({ state: 'ended', open: false });
     expect(recorded.records).toEqual([
@@ -353,7 +357,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     await asPrincipal(exec, (context) =>
       runCommand(
         archivePriceList,
-        { context, audit, outbox: emitted },
+        { context, audit, outbox: emitted, now: NOW },
         { priceListId: scheduled.id },
       ),
     );
