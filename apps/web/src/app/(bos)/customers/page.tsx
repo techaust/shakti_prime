@@ -113,7 +113,7 @@ async function Customers({
     <>
       <ListFilters
         label={t('filtersLabel')}
-        search={{ param: 'q', label: t('find'), least: CUSTOMER_SEARCH_MIN_CHARS }}
+        search={{ param: 'q', label: t('searchHint'), least: CUSTOMER_SEARCH_MIN_CHARS }}
         filters={[
           ...(people.length === 0
             ? []

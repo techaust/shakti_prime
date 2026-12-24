@@ -69,7 +69,7 @@ export default async function LeadsPage({
       <div className="flex min-w-0 items-start justify-between gap-3 max-md:flex-col-reverse max-md:items-stretch md:flex-wrap">
         <ListFilters
           label={t('filtersLabel')}
-          search={{ param: 'q', label: t('find'), least: SEARCH_MIN_CHARS }}
+          search={{ param: 'q', label: t('searchHint'), least: SEARCH_MIN_CHARS }}
           filters={[
             ...(own || people.length === 0
               ? []
@@ -155,7 +155,7 @@ async function NoLeads({
   if (view === 'open') {
     return (
       <EmptyState
-        message={t(canAdd ? 'empty.open' : 'empty.openReadOnly')}
+        message={t(canAdd ? 'empty.allOpen' : 'empty.openReadOnly')}
         {...(canAdd
           ? {
               action: (
