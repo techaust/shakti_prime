@@ -102,6 +102,18 @@ In point 2's first red run one of the 7 failed on its own fixture (a project on 
 4. An office without this change refuses a field app that sends `seen`, since the input is strict: the office goes first.
 5. The migration redefines `app.privacy_export_records()`, `notifications_type_check` and `notification_preferences_type_check`; compare each with `main`'s latest when it moves.
 
+### 25-12-2026, the lead: the review, the fix round and the way to `main`
+
+The four points hold; what was found beside them is the same fault in other clothes, a person told yes while something else was kept. **M1 to M4 and L1 to L3 now:**
+
+- **M1.** Taken with the project's own site and marked for review, as the reviewer says; the refusal goes.
+- **M2.** The rule and its "closed" case, with a closed visit before it in the test.
+- **M3.** *Send for approval* holds to what the person saw, under the lock, by the helper that is on `main` since tonight (`assertAsRead()`, `useAsRead()`, AGENTS §5): the phone and the website both send it.
+- **M4.** The website's form too. `feat/vs-people` draws that form anew and merges before this branch: build it on theirs (take `origin/feat/vs-people` in once `report: vs-people last mends` stands there), so it is done once.
+- **L2.** A check-out more than a day after its check-in is for review.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #491, the field app's second part) by a merge commit, the migration after `main`'s last with its journal time, what the reviewer says of the migration beside `main`, `pnpm db:generate` finding nothing, `pnpm db:docs`, typecheck, lint, unit tests, build. The suites run on GitHub; no database is waited for but for the tests of these points. `report: fu-field-server ready`; seat 15 looks at M1 to M4 once more.
+
 ## Review
 
 ### Review (seat 15, lane 1011)
