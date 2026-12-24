@@ -20,7 +20,8 @@ import {
   listAskConversations,
   readAskConversation,
 } from '../../actions/ask';
-import { askedConversation, askHref, spokenAnswer, type SourceReader } from '../../screens/ask';
+import type { SourceReader } from '../../screens/ask';
+import { askedConversation, askHref } from '../../screens/ask-address';
 import type { StartQuestion } from '../../screens/ask-start';
 import { RelatedPages, type RelatedPage } from '../assistants/related-pages';
 import { DateTime, momentValues } from '../date-time';
@@ -34,6 +35,7 @@ import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 const loadTurn = () => import('./ask-turn');
 const AskTurn = dynamic(() => loadTurn().then((m) => m.AskTurn));
 const Question = dynamic(() => loadTurn().then((m) => m.Question));
+const Arrived = dynamic(() => loadTurn().then((m) => m.Arrived));
 
 interface Open {
   conversation: AskConversationDto;
@@ -109,7 +111,7 @@ export function AskScreen({
   // The question on its way with the lookups run for it so far, and the view it was asked in.
   const [asking, setAsking] = useState<{ question: string; lookups: AskLookup[]; view: number }>();
   const [shownView, setShownView] = useState(0);
-  const [arrived, setArrived] = useState('');
+  const [arrived, setArrived] = useState<AskMessageDto | undefined>();
   const earlier = useSearchParams().get('view') === 'earlier';
   const [failure, setFailure] = useState<CommandFailure | undefined>();
   const [notOpened, setNotOpened] = useState(initialFailure);
@@ -135,7 +137,7 @@ export function AskScreen({
     if (view.current === GONE) return;
     view.current += 1;
     setShownView(view.current);
-    setArrived('');
+    setArrived(undefined);
     setOpen(next);
     keepInAddress(next?.conversation.id);
   }
@@ -219,12 +221,7 @@ export function AskScreen({
         current?.conversation.id === conversation.id ? [...current.messages, message] : [message],
       sources: new Map([...(current?.sources ?? []), ...byId(event.sources)]),
     }));
-    setArrived(
-      t('arrived', {
-        answer:
-          message.outcome === 'no_answer' ? t('answer.noAnswer') : spokenAnswer(message.answer),
-      }),
-    );
+    setArrived(message);
     keepInAddress(conversation.id);
   }
 
@@ -237,7 +234,7 @@ export function AskScreen({
     setShownView(askedIn);
     setAsking({ question: text, lookups: [], view: askedIn });
     setQuestion('');
-    setArrived('');
+    setArrived(undefined);
     setFailure(undefined);
     setNotOpened(undefined);
     setNotice('');
@@ -439,7 +436,7 @@ export function AskScreen({
           {/* Read out as it goes: each step, then the answer. The focus stays where it is. */}
           <p role="status" className="sr-only">
             {working === undefined
-              ? arrived
+              ? arrived && <Arrived message={arrived} />
               : steps.length === 0
                 ? t('working')
                 : t(`lookup.${steps.at(-1) ?? 'list_leads'}`)}

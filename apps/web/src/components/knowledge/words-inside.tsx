@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { searchKnowledge } from '../../actions/knowledge';
-import { askAboutHref } from '../../screens/ask';
+import { askAboutHref } from '../../screens/ask-address';
 import { foundPiece } from '../../screens/found-words';
 import { fileHref } from '../../screens/knowledge';
 import { FailureMessage } from '../screens/failure';

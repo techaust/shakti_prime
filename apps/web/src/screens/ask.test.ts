@@ -2,8 +2,6 @@ import type { AskSourceKind } from '@shakti/contracts';
 import { UNSOURCED } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import {
-  askedConversation,
-  askHref,
   answerFigures,
   answerParts,
   citationNumbers,
@@ -11,6 +9,7 @@ import {
   spokenAnswer,
   UNSOURCED_MARK,
 } from './ask';
+import { askedConversation, askHref } from './ask-address';
 
 const A = '01990000-0000-7000-8000-00000000a001';
 const B = '01990000-0000-7000-8000-00000000a002';

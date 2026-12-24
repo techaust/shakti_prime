@@ -19,6 +19,7 @@ import {
   answerParts,
   citationNumbers,
   sourceHref,
+  spokenAnswer,
   type AnswerPart,
   type SourceReader,
 } from '../../screens/ask';
@@ -110,6 +111,14 @@ export function AskTurn({
       )}
     </article>
   );
+}
+
+/** That an answer has come and what it says, in one sentence for a screen reader. */
+export function Arrived({ message }: { message: AskMessageDto }) {
+  const t = useTranslations('ask');
+  return t('arrived', {
+    answer: message.outcome === 'no_answer' ? t('answer.noAnswer') : spokenAnswer(message.answer),
+  });
 }
 
 /** A question of the person's own, beside the answers. */

@@ -25,7 +25,7 @@ import {
   listInbox,
   rejectSuggestion,
 } from '../../actions/agents';
-import { inboxKeyAction } from '../../screens/agents';
+import { inboxKeyAction } from '../../screens/inbox-keys';
 import {
   actYourself,
   boxesOf,
@@ -51,7 +51,6 @@ import { DateTime } from '../date-time';
 import { ErrorFact, FailureMessage } from '../screens/failure';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
 import { useQuery, type CommandFailure } from '../screens/use-command';
-import { ListFilters } from '../shell/list-filters';
 import type { BoxProblem } from './inbox-item';
 import {
   addPage,
@@ -62,12 +61,13 @@ import {
   type InboxList,
 } from './inbox-list';
 import { useInboxWords } from './inbox-words';
-import { useWroteAgain } from './wrote-again';
+import { useWroteAgain } from './use-wrote-again';
 
 // The list comes first. The open item and the notice of the ten seconds are fetched once it stands,
 // before they are needed; the rest loads when it is first shown.
 const loadItem = () => import('./inbox-item');
 const loadNotice = () => import('@shakti/ui/held-notice');
+const ListFilters = dynamic(() => import('../shell/list-filters').then((m) => m.ListFilters));
 const InboxItem = dynamic(() => loadItem().then((m) => m.InboxItem));
 const HeldNotice = dynamic(() => loadNotice().then((m) => m.HeldNotice));
 const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
