@@ -1,8 +1,9 @@
 'use client';
 
-import type { ItemDto, StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
+import type { StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, StatusBadge } from '@shakti/ui';
 import { AddIcon, DoneIcon, SendIcon } from '@shakti/ui/icons';
+import { roomForButtons } from '@shakti/ui/join';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
@@ -141,18 +142,18 @@ export function CountingScreen({
   ) : undefined;
 
   const addUnlisted = (
-    <Button
-      ref={addButton}
-      variant={rows.length === 0 ? 'secondary' : 'ghost'}
-      // With large text its words go on in a second line.
-      className="max-md:min-h-control-phone min-h-control h-auto max-w-full py-1 whitespace-normal max-md:h-auto"
-      onClick={() => {
-        setAdding(true);
-      }}
-    >
-      <AddIcon aria-hidden />
-      {t('addUnlisted')}
-    </Button>
+    <div className={roomForButtons}>
+      <Button
+        ref={addButton}
+        variant={rows.length === 0 ? 'secondary' : 'ghost'}
+        onClick={() => {
+          setAdding(true);
+        }}
+      >
+        <AddIcon aria-hidden />
+        {t('addUnlisted')}
+      </Button>
+    </div>
   );
 
   return (
@@ -267,7 +268,7 @@ export function CountingScreen({
             setChosen(waiting.find((row) => keyOf(row) === id));
           }}
         >
-          {bins.length === 0 ? null : <div>{addUnlisted}</div>}
+          {bins.length === 0 ? null : addUnlisted}
         </WorkLines>
       ) : null}
       <WorkLines
@@ -304,12 +305,9 @@ export function CountingScreen({
           onClose={() => {
             setAdding(false);
           }}
-          onChoose={(bin, item) => {
+          onChoose={(found) => {
             setAdding(false);
-            setChosen(
-              rows.find((row) => row.binId === bin.id && row.itemId === item.id) ??
-                unlisted(bin, item),
-            );
+            setChosen(rows.find((row) => keyOf(row) === keyOf(found)) ?? found);
           }}
         />
       ) : null}
@@ -326,21 +324,6 @@ export function CountingScreen({
     </Page>
   );
 }
-
-/** An item found in a bin the sheet did not list it in, to be counted like the others. */
-const unlisted = (bin: StockCountBinDto, item: ItemDto): Row => ({
-  binId: bin.id,
-  binCode: bin.code,
-  itemId: item.id,
-  itemName: item.name,
-  sku: item.sku,
-  unit: item.unit,
-  isSerialTracked: item.isSerialTracked,
-  serialPattern: null,
-  state: 'to_count',
-  countedQty: null,
-  serialNos: null,
-});
 
 /** How much of the item is in the bin, typed. */
 function QuantityCount(props: CountFormProps) {
