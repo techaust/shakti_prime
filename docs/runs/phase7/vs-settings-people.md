@@ -462,7 +462,7 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 | N4 | `hr.holiday.set` carries `expectedUpdatedAt` (nothing for a day read as no holiday) and `hr.incentive.rule.archive` carries `expectedVersion`. A save, a rename, a removal or a stop over another person's change is refused, says so and reads the page again. Removing a holiday already gone is no error | `hr.test.ts` (8 same-moment rounds, one winner each), `incentives.test.ts`, `setting-actions.test.tsx`, journey *a day another person names meanwhile …* |
 | N5 | One sentence in the catalogue (`errors.hr_setting_changed_press_again`) and its one place (`setting-use.tsx`), so mended as allowed | `setting-actions.test.tsx` |
 
-Each guard was taken out once and its test seen to fail, the Postgres ones on the database: seven there, each with only its own test failing.
+Each guard was taken out once and its test seen to fail, the Postgres ones on the database: seven there, and only the tests of the mend failed.
 
 **The new command: `hr.incentive.rule.resume`** (`packages/domain/src/commands/hr/incentives-rules.ts`)
 - **Why publish could not do it.** A stop is a version over the ones before it. When a rule was still to come, two versions or more must go back, all of them or none, and one of them can itself be a stop. Publish writes one rule, takes no stop, and works by what a form sends. This command takes only the company, the role, the work counted and the version of the stop, and reads the rest itself, so no rate comes from the browser.
@@ -503,7 +503,7 @@ Each guard was taken out once and its test seen to fail, the Postgres ones on th
 | All unit tests | @UNIT@ |
 | Build and page limits | 154 pages within their limits; no limit rises, and five fall against vs-people's |
 | `pnpm test:security --continue`, once, fresh database | `db` 3,970 passed. `domain` 3,802 passed, 2 failed: a wrong cast in a new test and a reader exported among the queries, both this slice's, mended, their files run again and passed. `web` 987 passed, 1 failed, 3 skipped: the open point below |
-| Journeys, another fresh database, pictures not compared | desktop-light 108 passed, 10 skipped, the guard's one mended and its file then 29 passed; desktop-dark 50 passed; phone 50 passed. `settings-hr`, `hr`, `attendance`, `incentives` and `my-work` in all three, `shell` and `leave-guard` in light. No second try |
+| Journeys, another fresh database, pictures not compared | desktop-light 108 passed, 10 skipped, the guard's one mended and its file then 29 passed; desktop-dark 50 passed; phone 50 passed. `settings-hr`, `hr`, `attendance`, `incentives` and `my-work` in all three, `shell` and `leave-guard` in light. Nothing else needed a second try |
 
 The whole security suite was not run a second time after the two mends. No new list or search was added, so there is no new `EXPLAIN`: the page's read of the rules is the one there was, now shared with the commands.
 
@@ -517,7 +517,7 @@ The whole security suite was not run a second time after the two mends. No new l
 - **From the branches taken in, not this slice's:** My people's and Money's pictures stand as vs-people left them, drawn before the menu and the new rows. My people's own prep makes them, `my-work-overview` and `my-work-claims-empty` (no picture in any project) and the phone's `stock-valuation-record` among them. This branch then takes that work with `main`.
 
 **Open points**
-1. **The palette's search test on `main` fails by chance**, 2 of 6 runs here (`apps/web/tests/actions.test.ts`, *search the palette for a stock reader …*). It searches six random letters and expects no customer, but the search also finds names that differ from what was typed, by sound as it seems, and other tests leave customers with random names. Not this slice's. A search text that sounds like no name would end it.
+1. **The palette's search test on `main` fails by chance**, 2 of 6 runs here (`apps/web/tests/actions.test.ts`, *search the palette for a stock reader …*). It searches six random letters and expects no customer, but the search also finds names that are only like what was typed, and other tests leave customers with random names. Not this slice's. A search text like no name would end it.
 2. **The calendar at 320 px and twice the text** (vs-people's `month-calendar.tsx`): the two month buttons stand 16 px outside their box at the left, though inside the page, and the weekdays and numbers lie over each other. The heading's `min-w-36` is wider than the box; `min-w-[min(100%,9rem)]` in `MonthSteps` should bring the buttons back. Not changed here, since the calendar was to be taken as it stands.
 3. `tally-record-questions.test.tsx` (vs-money's) failed once in the first whole run and passed every time since.
 4. *Unused days do not carry over* still stands in nearly every row of Kinds of leave, as the check says.

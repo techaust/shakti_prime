@@ -3,7 +3,7 @@
 import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
 import type { LeaveQuestion } from './leave-question';
 import { leavesFor } from './leaving';
@@ -53,11 +53,17 @@ export function useLeaveGuard(unsaved: boolean): {
     toast.error(common('openFailed'));
     setLeaving(undefined);
   });
-  // Asked for as the screen opens and at each press, and not once more as a press gives up.
-  const opened = useRef(false);
+  // As the screen opens, and again at each press while it is not here.
   useEffect(() => {
-    if (opened.current && leaving === undefined) return;
-    opened.current = true;
+    import('./leave-question').then(
+      (m) => {
+        setQuestion(() => m.LeaveQuestion);
+      },
+      () => undefined,
+    );
+  }, []);
+  useEffect(() => {
+    if (leaving === undefined) return;
     import('./leave-question').then((m) => {
       setQuestion(() => m.LeaveQuestion);
     }, notHere);
