@@ -595,18 +595,89 @@ Light's database was seeded twice, since its first try was cut off while it seed
 ## Review
 
 ### Review, seat 10 (24-12-2026)
-**Not finished: the screens are being looked at now, so the ranks, the scores and the lists of what was checked are still to come.** What stands so far, from the real commands, reads, event workers and messaging worker on this slot's own database (WhatsApp stood in for), with invented people:
+**Verdict: not yet.** No critical finding and no leak between companies. The messages to the customer are true in every order I tried. Three high findings stand before the merge: a crew a member has left is stuck (H1), and two people at once still end in an untrue booking and an untrue message (H2, H3, for the `seen` round). The merge must also carry a mend of `main` that this slice's new form loses (M1).
 
-**Ran, and one truth.** After each step the board, the visit's page, the engineer's phone and the customer's last message agreed for: a clash, a visit moved twice, given to another engineer, cancelled with the customer told and not told, two people moving the same visit and one cancelling while the other moves it (on two connections, both orders), a visit over midnight and one at 00:00. A message that waited while its visit was moved was refused at sending, and the cancellation named the time the customer was last told.
+How: the slice's own difference, `8fdf9e859` to the branch. "Ran" is the real commands, reads, event workers and messaging worker on this slot's database with invented people (WhatsApp stood in for), or a production build on 3032 in Chromium, signed in as a Project Manager and as an Executive. "Read" is the code only.
 
-**Ran, and at fault** (ranks to follow):
-- **A crew whose member has left the company can be neither changed nor archived.** The form sends the person who left, who has no box to untick, and the command answers `crew_person_outside` (`apps/web/src/components/schedule/crew-form.tsx`, both `submit()` and `ArchiveCrew`). The screen before this slice sent them too.
-- **A reason typed for one clash covers a double booking made meanwhile by somebody else.** Shown a 15-minute gap on the road, the first person's save went through over a second person's new visit at the same hour, and the customer is told (`visit-form.tsx` `save()`; `overrideFor()` in `schedule-shared.ts` compares time away alone).
-- **Two people booking the same waiting step at once make two visits,** and the customer gets two messages, with two engineers and two hours.
-- **A suspended engineer is still offered and booked:** the customer is told that they come, and nobody gets a notice (`engineersQuery()` in `schedule-board.ts`).
-- **A customer who cannot be told of a booking or a move raises no notice to call them,** as a cancellation does.
-- **The engineer a visit is taken from is not told;** it only goes from their phone.
-- **Somebody who joins a crew with a visit already booked** gets the visit on the phone without its project, and no notice (the command is older than this slice).
-- **An archived crew's booked visit cannot be moved** (`crew_missing`), though the question says its visits stay as they are.
-- **Free times are offered on a public holiday and on a Sunday,** and a booking on a holiday is saved without a word.
+#### Findings
+Paths: `C` is `apps/web/src/components/schedule`, `D` is `packages/domain/src`.
 
+| | What, and where | How to see it, and who suffers | Smallest mend | |
+|---|---|---|---|---|
+| **High** | | | | |
+| H1 | **A crew cannot be changed or archived once a member has left the company.** `C/crew-form.tsx` (`submit()` and `ArchiveCrew`), refused at `D/commands/projects/schedule-crews.ts:94`. The old panel had the same fault; the new page keeps it. | Take the company's role from one of three. *Save the crew* and *Archive the crew* both answer "Everyone in a crew must work for its company", and the person has no box to untick. The crew stays bookable with somebody who is gone, and only a new crew helps. | Send only members who are in `people`; let an archive skip the check of the members. If the lead left, ask for a new one. | Ran, command and screen |
+| H2 | **A reason typed for one clash covers a double booking nobody saw.** `C/visit-form.tsx:192-198` skips the check while a clash shows; `overrideFor()` (`D/commands/projects/schedule-shared.ts:559`) looks only for unseen time away. | The first person is shown "15 minutes short". A second books the same engineer at that hour. The first saves with the old reason: both visits are confirmed and both customers told. The board shows the clash afterwards. | Refuse a conflict that was not among those shown, visits as well as time away. For the `seen` round. | Ran |
+| H3 | **Two people booking the same waiting step make two visits.** `D/commands/projects/visit-book.ts`; the page's "already booked" is as old as the page. | Both saved at once: the customer had "Bob, Friday 12:00 pm" and "Ann, Friday 10:00 am", and two engineers go. | Send the visits of the step the page showed, and refuse under the project's lock when there is another. For the `seen` round. | Ran |
+| **Medium** | | | | |
+| M1 | **The move page does not show who goes when that person is no Field Engineer, or the crew is archived.** `C/who-options.tsx:17-26`, `C/visit-form.tsx`. `main` mended this in the old form (`fix/fu-small-ones`, commit `934f73181`). | *Who goes* reads "Choose who goes", yet *Move the visit* saves it for the old person without a word. For an archived crew it is refused. | Offer the visit's own person or crew as an option, with `main`'s `visit-form.test.tsx` carried over. | Ran, screen |
+| M2 | **"No other visit that day" about an engineer who is busy in another company.** `C/day-of-who.tsx:103`; the board's column says "No visit". | An engineer with a visit in the next company from 10:00 to 13:00. The words stay even beside "already has a visit at this time". A scheduler of two companies trusts them. The visit's own page has it right. | Give the board the times `app.schedule_busy()` knows, or say "No other visit for this company". | Ran, screen |
+| M3 | **A suspended engineer is offered and booked.** `engineersQuery()`, `D/queries/projects/schedule-board.ts:127`; `listProjectPeople()`. Older than the slice. | The customer is told that they come; no notice reaches anybody, and they cannot sign in. | Leave out people who are not active, and refuse them in the command. | Ran |
+| M4 | **A booking or a move the customer cannot be told of asks nobody to call.** `D/commands/notifications/notify.ts:411-462`. | A customer with no WhatsApp: the cancellation raises `visit_cancel_not_told`, the booking and the move raise nothing. The pages say only "if they may be messaged". The customer waits at the old hour. | Say on the page whether they can be told, as the cancel question does, or raise the same notice. | Ran |
+| M5 | **The engineer a visit is taken from is not told.** `app.notice_visit_people` answers the people of now. Older than the slice, but its move page says who is told. | Given from one to another, the visit goes from the first one's phone without a word. | A notice to those who were on it, or a sentence on the move page. | Ran |
+| M6 | **An archived crew's visits do not "stay as they are".** `D/commands/projects/schedule-shared.ts:270`; `archiveAsk.detail`; the phone's list. | Such a visit can be neither moved nor confirmed for its crew, and the phone's day reads "Site survey, " with nobody named. | Name the count of visits in the question and ask to move them first; take the name from the board. | Ran, screen |
+| M7 | **Somebody added to a crew with a visit already confirmed** has it on the phone without its project, and no notice. `saveCrew` does not call `app.slot_assign_people`. Older than the slice. | The engineer sees an hour and no customer or address. | Assign on save, for the visits still to come. | Ran |
+| **Low** | | | | |
+| L1 | **Kept, begun and not over:** the band says "Confirm it, and the customer and whoever goes are told", and there is no such button. `C/visit-parts.tsx:130`, `apps/web/src/screens/schedule.ts:209-212`. | A kept visit half an hour old offers *Move the visit* and *Cancel the visit* only. | Use the passed words once it has begun. | Ran, screen |
+| L2 | **Free times on a public holiday and on Sunday,** and nothing on the board says so. The finder is older; HR keeps the holidays. | 09:30 on a holiday is offered, and booked without a clash. | Name the holiday on the day and beside the time. An owner's decision. | Ran |
+| L3 | **Leave approved over a booked visit tells no scheduler.** Its only worker is `leave-event.ts`. | The clash shows on that day's and week's board and on the visit, for whoever opens them. | A notice to the project's owner. | Ran the worker; the missing notice read |
+| L4 | **Half-hour visits side by side on the board show "Ra…", with no hour.** `C/visit-card.tsx`. | 1280 px, two visits at 13:30. The full name is in the link for a screen reader. | A tooltip, or the hour in place of the name. | Ran, screen |
+| L5 | **At 1280 px five of eight engineers fit,** in the order of names, so the clash in the band can stand out of sight. | *Look at the visit* does open it. | Those with visits first. | Ran, screen |
+| L6 | **"… already has a visit for RVW/PRJ/0029 at this time. It is not confirmed yet."** `clashKept`. | "It" reads as the other visit, and a project number stands where the drawing has a place. | "This visit is not confirmed yet"; the customer's name where the reader may see it. | Ran, screen |
+| L7 | **The filter reads "Papers, approvals and c",** and runs off a phone's edge. `apps/web/src/components/approvals/queue-filters.tsx`. | Also in the committed pictures. | "Everything", or a wider box. | Ran, screen |
+| L8 | **A visit over midnight** is in the week on its first day only, and next day's board reads "23:00 to 02:00" with no word of yesterday. | A visit from 23:00 to 02:00. | The day beside the hour. | Ran, screen |
+| L9 | **With only the text doubled,** the phone's list breaks names ("Ramki shore"). | 400 px. The browser's own zoom is sound. | Let the state go under the name. | Ran, screen |
+
+#### The note's cases
+| Case | Board and week | The visit's page | The phone | The customer | One truth |
+|---|---|---|---|---|---|
+| A clash | both marked | named, a free time offered | both visits | each told their own | yes |
+| Moved twice before the messages went | the last | the last | the last | the last only | yes |
+| Moved while a message waited, and back | follows | follows | follows | the old one refused at sending; the way back told | yes |
+| Given to another engineer | follows | follows | off one, on the other | told of the new one | yes, but M5 |
+| Cancelled, customer told | gone | cancelled | gone | names the time last told | yes |
+| Cancelled, not told | gone | cancelled | gone | nothing; a notice to call | yes |
+| Booked or moved, cannot be told | follows | follows | follows | nothing, and no notice | **no, M4** |
+| Moved by two at once, both orders | the last | the last | the last | the last | yes; the first is not told (`seen`) |
+| Cancelled and moved at once, both orders | cancelled | cancelled | gone | the time last told | yes; the move is refused |
+| The same step booked by two | two visits | two pages | one each | **two messages** | **no, H3** |
+| A booking nobody saw | a clash | a clash | both | both told | **no, H2** |
+| A crew of three; one out, one in | follows | follows | off the one; on the other without its project | told once | **no, M7** |
+| A member left the company | the crew stands | still names them | not judged: they cannot sign in | not told | **no, H1** |
+| Leave under way, or approved over a visit | time away and a clash | a clash, a free time | the visit stays | nothing | yes, but L3 |
+| Midnight; 00:00 IST | both days; its own day | right | right | right day and hour | yes, but L8 |
+| A public holiday | nothing | nothing | nothing | booked | L2 |
+| An engineer of two companies | "No visit" | "Busy with another visit" (read) | not run | not run | **no, M2** |
+
+**Several companies.** Each schedule action reads one company. The three reads over all chosen companies (`scheduleCounts`, `readApprovalsQueue`, `readPaperToCheck`) are in `several-company-reads.ts`; "All companies" gives what every company's role holds, at the narrowest. A Project Manager here who is a Field Engineer next door sees less, never more, and no word says so. Read, and its suites ran.
+
+#### Scores (light, dark, phone)
+| Screen | Builder | Mine | What keeps it down |
+|---|---|---|---|
+| Day and week | 9, 9, 9 | 8, 8, 8 | L4, L5, M2, M6 |
+| One visit | 9, 9, 9 | 8, 8, 8 | L1, L6 |
+| Book and move | 9, 9, 9 | 7, 7, 7 | M1, M2, M4 |
+| Time away and its form | 9, 9, 9 | 9, 9, 9 | |
+| Crews and their form | 9, 9, 9 | 6, 6, 6 | H1, M6 |
+| Papers and approvals | 8, 8, 8 | 8, 8, 8 | L7 |
+| Check a paper | 9, 9, 9 | 9, 9, 9 | |
+
+By the checklist, points 8 and 10 are not met yet; the rest hold but for L4 and L7 (cut words). Beside the drawing the differences are the ones the builder named, and L6.
+
+#### Checked and sound
+- 14 screens at 1280, 400 and 320 px, light and dark at 1280 and 400, text doubled at both, and 640 px (a computer at 200 %): nothing slides sideways, no page error. My first rows had ids of the wrong kind and failed the board, which showed its failed state and *Try again*.
+- Keyboard: every visit and *Book* is reached in the board's order with a visible ring; the question opens on *Go back*, Escape closes it, and focus returns to its button.
+- No signal: the form and the question say nothing was saved, and keep what was typed.
+- Suites, on this database: `schedule`, `approvals-queue`, `several-company-reads` and `phase4-sweep` 147 passed; `visit-cancelled` and `leave-events` 59 passed. No test was skipped or weakened; the removed queues' cases moved to the new read.
+- Reads through `executeQuery()` by name, writes through `executeCommand()`, `screenAccess()` on the menu pages, no migration of its own, a limit in `js-budget.json` for each new page, documents and help in step with the code.
+
+#### Not checked
+- **No journey was run:** I read `schedule.spec.ts` and the changes to the others, and used their set-up to sign in. No Linux picture was compared, no axe run of my own, no Lighthouse and no `js-budget` measurement.
+- The `EXPLAIN` figures, the map, dragging by the mouse, a real phone and the field app's own screens. The Field Engineer's queue is covered by its suite only.
+- The two faults with `fix/fu-told-whatsapp`, and `seen` itself, as told.
+
+#### What the merge must watch
+- **`main`'s mends of the old schedule files:** `schedule-screen.tsx` was changed there and is deleted here, and `visit-form.tsx` conflicts. The mend is M1 (and M6's name): taking "ours" loses it.
+- `actions/result.ts` and `use-command.ts` conflict with #491 (`seen`): the new forms must send it. `en.json`, `project-visits.spec.ts`, `docs/data` and the pictures `subsidy-tab` and `discom-packs-card` conflict too.
+- Migrations 0474 to 0476 clash with `main`'s; `feat/vs-projects` already holds them as 0477 to 0479. Take that branch first. Against it the conflicts are pictures, `en.json`, `project-visits.spec.ts`, `schedule-screen.tsx` and `visit-form.tsx`.
+- `feat/vs-projects` changed who files an identity paper: `approvals-queue.ts` must follow the same rule, which no conflict will show. `/projects` stands at 192.0 of 192 kB.
+- `js-budget.json` changes, so the pull request waits for `checks-ok`.
