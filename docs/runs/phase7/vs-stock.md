@@ -584,6 +584,12 @@ Baselines that change (made by nobody here; the branch still carries the old scr
 **Skills loaded:** none in this round, though the agent's rules ask for those the brief names; AGENTS §5 and §6 were followed as written.
 **`packages/ui/package.json`** has one more line, an export of the number's own rules; its scripts are as they were.
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+147 readers and not one told what a live count hides. **Now, by the reviewer's fixes: both medium ones and the low ones of the table.** The comma is the kit's (`packages/ui/src/number-value.ts`), and it is mended **here for the whole product**: a comma counts only where it groups thousands, as people here write them ("1,200", "12,500", "1,25,000"); any other is refused in words that show how to write it ("Write 1.2, with a point"). The two other copies (`screens/inventory.ts`, `screens/stock-counts.ts`) go to it. `feat/vs-sales` found the same in its boxes (S4, S7) and takes this from here.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; its migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function, policy and check they redefine compared with `main`'s latest text (slice-integration §10). One is known: `app.order_dispatch_payment_gate()` is redefined by `feat/vs-sales` too; whichever merges second joins both by hand, so name yours in the report. Typecheck, lint, unit tests, build, page sizes. The suites and journeys run on GitHub: no database is waited for but for the tests of these points. The report lists the pictures that are new or changed. `report: vs-stock ready`; no further look but the lead's.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
