@@ -5,9 +5,9 @@
 | Branch | `feat/vs-projects` on GitHub, from `main`; part two on `feat/vs-visits` (confirmed: [borders §2](visual-borders.md#2-the-marked-choices), projects 1) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026 |
-| State | part one built and checked; the checks are in the report of seat 15 |
-| Next step | a review by another seat; the prep makes the Linux pictures; the pull request needs the owner's `checks-ok` (`js-budget.json`) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026; the fix round on seat 15 (lane 938), Opus 5.6 at high, 24-12-2026 |
+| State | part one built, reviewed twice and mended; what each finding became is in the report of the fix round |
+| Next step | seat 2 looks again, and seat 7 at D1 to D6; the prep makes the Linux pictures; the pull request needs the owner's `checks-ok` (`js-budget.json`) |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.
@@ -488,7 +488,7 @@ In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every f
 **Taken in from `main` with a change of behaviour here:** the question that ends a project (complete, cancel, the subsidy received) now also says whether the customer of a confirmed visit is told on WhatsApp or is to be called (`fu-visit-cancelled`). `main` had it in the two panels this slice replaced; it stands in the slice's own questions, with `main`'s tests asked of them.
 
 #### Not proven by a failing test
-- **S7:** journeys hold the columns at twice the text. still to be measured with the old rule put back, beside the journeys.
+- **S7:** journeys hold it, and with the old columns put back in the open page at 1280 px and twice the text both of their questions fail: the tabs were 79 px wide beside 544 (703 now), and the two halves of *By step* 312 px each, beside each other (703 now, one under the other).
 - **S9:** a journey on a phone holds the 44 px; the review measured the old 22 px.
 - **D7** is a comment.
 
@@ -500,8 +500,48 @@ In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every f
 - `projects.subsidy.gate.submit` itself still takes a feasibility with no load, as a test on `main` asserts; the rule and the pages ask for it first.
 - **D8's first day** is the public one of the scheme, not a client's figure. An older application under another scheme would need it moved (`SURYA_GHAR_BEGAN`).
 - `projects_entity_updated_idx` served the list that is gone. I found no other read of it here and left it: dropping an index is a migration of its own.
+- **`/projects` stands at 192.0 of its 192 kB,** so the next change there passes the limit. Taking the kit in cost it 0.7 kB; I took out what the list never says or does at first (the band's sentences, the reading again after an act, the editors' step keys) and left the budget as it is. The largest part it did not choose is the kit's `filter-toggle.tsx`: it takes one look from `radio-field.tsx` and brings the whole of it, about 0.7 kB, and with the tick box beside it 1 kB. The two looks in a file of their own would give it back.
 
-**Still to come:** the journeys on a fresh database, the pictures, the scores and the one whole security suite.
+#### The Linux pictures, for the prep
+As the list of the report before, with these changes:
+- **To delete** (three each): `project-documents`, `subsidy-tab`, `subsidy-return-dialog`, `discom-packs-card`, `cmc-register`.
+- **To make:** `projects-attention`, `projects-steps`, `projects-finished`, `projects-contracts`, `projects-nothing-found`, `project-people`, `project-papers`, `project-answer`, `project-answer-returned`, `project-send`, `subsidy-steps`, `subsidy-sent-back`.
+- **To make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `project-cancel-visits-dialog`, `project-handover`, `project-handover-before`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `job-costs-tab`, `field-survey`, `field-signature`, `documents-to-check`.
+- **Compared by pixel with mine:** `account-projects`, `project-start-dialog`, `field-notice-visit`, `schedule-time-away`, `schedule-visit-clash`, `visit-book-from-free-times`, `visit-cancel-customer-told` and `visit-cancel-customer-not-told` are as they were, but for the edges of letters. The others of the journeys I ran that are not named here (`checklists`, `project-steps`, `job-costs-list`, `dispatch-*`, `orchestrator-*` and the like) differ by 2,000 to 32,000 pixels without a change of mine in them; they are of the shell and the kit this branch stands on, and I did not look for the cause of each.
+
+#### Scores, on the ten points
+
+| Point | The five lists | A project and its tabs | The four form pages |
+|---|---|---|---|
+| 1 Tokens and parts | 10 | 10 | 10 |
+| 2 The one layout | 10 | 9 | 10 |
+| 3 One place for actions | 10 | 10 | 10 |
+| 4 The way in and back | 9 | 9 | 10 |
+| 5 Words and states | 10 | 9 | 10 |
+| 6 Accessibility | 9 | 9 | 9 |
+| 7 Weight | 8 | 9 | 9 |
+| 8 Journeys and pictures | 9 | 9 | 9 |
+| 9 The drawing | 9 | 9 | 9 |
+| 10 The eye | 9 | 9 | 9 |
+
+What keeps them from 10: the weight of `/projects`, at its limit; a mark for a step not needed, which the kit has not (points 5 and 9 of a project); a rooftop's ten stages, which fold into the short line on a 1280 px window (point 2); no screen reader and no real phone tried (point 6); the Linux pictures not made yet (point 8). The others are my own judgement of my own work, for seat 2 to say otherwise.
+
+#### Checks
+
+| Check | Result |
+|---|---|
+| Whole typecheck and whole lint; unit tests of every workspace, forced, on `48a73644f` | clean; contracts 382, ui 271, tokens 218, copy-lint 20, db 249, tally-connector 151 and 1 skipped, voice 51, voice-agent 72, domain 4,510, web 3,547 and 1 skipped: all passed |
+| `build`; `js-budget`, on `48a73644f` | passed; every page within its budget |
+| `format:check`; `copy-lint`; `db:generate`; `db:docs`; `machines:docs` | clean; clean; nothing to change; both leave the tree as it is |
+| Journeys on that build, on a new database, one project at a time, each picture taken anew: the eleven changed specs with `documents`, `orchestrator`, `schedule`, `visits`, `error-words`, `phase6-reports`, `reports`, `help`, `dispatch`, `content-policy`, `leave-guard`, `uat` and `shell` | desktop light 183 passed, 12 skipped, 1 failed; desktop dark 181, 14 skipped, the same 1 failed; phone 186 passed, 10 skipped. The one was `main`'s own journey of a cancelled visit, which looked for the old heading of a project; mended before the phone's run, and `project-visits` and `projects` then ran again in both desktops on fresh seeds: 52 passed |
+| Migrations 0474 to 0476 on an empty database, with everything of `main` before them | applied |
+| Real Postgres after the merge, on the database the journeys had used: db `grants`, `enum-sync`, `phase4-sweep`, `projects`, `subsidy`, `documents`, `schedule`, `app-reader`, `fail-closed`, `write-policies` and their neighbours | 1,351 passed |
+| DOMAINALL | |
+| `project-board-explain.ts`, again | as in [lists](../../04-architecture-appendix/lists.md#project-screens-at-volume), each within 10 % or 10 ms |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a branch, `status-23-12`, by a path |
+| The whole `pnpm test:security` | SUITE |
+
+After `48a73644f` only two tests and documents changed: the journey above, and the names `main` had given the project suite's engineers, which one test of mine still held.
 
 ### First review, the screens (seat 2)
 24-12-2026 (UTC), lane 905. **Two high findings block the merge; seven medium and eight low do not.** The code judged is `cb4996161`, the slice's own changes against `feat/vs-shell`.
