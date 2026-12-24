@@ -36,6 +36,19 @@ export const takeEnquiry = defineCommand({
     // A referral partner's code, matched whole; an Executive may set one of twelve digits.
     'referralCode',
   ],
+  // The row names no lead or customer an erasure could find it by, so it keeps what was asked for
+  // and not who asked: no name, number or place. `crm.lead.create`'s own row holds those, on the
+  // lead.
+  auditInput: (input) => ({
+    entityId: input.entityId,
+    pipelineKey: input.pipelineKey,
+    existingAccountId: input.existingAccountId,
+    contactId: input.contactId,
+    accountType: input.account?.type,
+    sourceCode: input.sourceCode,
+    referralCode: input.referralCode,
+    consent: input.consent,
+  }),
   async handler(ctx, input) {
     try {
       return await ctx.savepoint((sp) => ctx.run(createLead, input, { tx: sp }));
