@@ -666,6 +666,10 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 | N1 | Low, confirmed, older than this round | `components/calling/use-lead-call.ts:37` (`way`, `reading`) | Where the company's line is set up, `D` or Call pressed in the first moment after Calling opens shows the number to dial by hand and does not place the call: Call can be pressed once the rules are read, and whether there is a line is asked after that. The call then goes from the caller's own number. Smallest fix: `reading` waits for that answer too |
 | N2 | **Medium**, confirmed: finding 4 is closed in part | `screens/messaging/whatsapp-thread.tsx:129` (`reads`), `reply-box.tsx:109` (`done`) | The assistant writes its draft some seconds after the customer's message. Where the open chat was read in between, the page does not know of the draft: it is not shown (not in 34 seconds). The person answers in their own words, the reply is stored, the chat is read again, and the draft fills the emptied box: one more press sends the customer a second answer. The comment that says a chat with nothing new has no other draft is untrue. Seen with a draft filed 1.5 seconds after the message stood in the open chat: reply sent, box "Thank you for writing to us. How deep is the bore…", its inbox item still open. Smallest fix: read the draft with each read of the chat, and after an own reply set aside whatever draft the next read brings that is older than the reply |
 
+| N3 | Low, confirmed, this round's words | `components/leads/lead-questions.tsx:267` | A caller who sets a call back on their own lead reads "It comes up in the calls of Neha Saini at this time", which is herself. Smallest fix: "It comes up in your calls" where the owner is the reader |
+| N4 | Low, confirmed | `use-call-logging.ts:125` (`number`), `calling-screen.tsx` | A customer called by hand (the number shown) and left by `N` is named nowhere, unlike a call on the line, and back on the lead an outcome says "You have not called … from here", which is untrue. Until the phone line is set up every call is of this kind. The lead's rule says "since it opened", so nothing is stored wrong. Smallest fix: keep the moment a number was shown per lead, as `undone` keeps it |
+| N5 | Low, confirmed | `calling-screen.tsx:307`, `converting-screen.tsx` (the two columns at `lg`) | On a computer with the browser's letters larger, the list keeps its place beside the lead and the lead has what is left. At 1280 px Converting runs 20 px off the side at one and a half times (More is cut) and 446 at twice; Calling 141 at twice, a name broken inside its words. A zoom of 200 % is sound. Smallest fix: let the page's own width in letters, not in pixels, decide on two columns |
+
 ### The first review's findings, taken again as they were found
 
 | # | Now | How it was taken again |
@@ -682,3 +686,18 @@ Under way. On the code of `8c9e2b153`: the production build, the slot's own data
 | 10 | **Closed** here | Letters twice their size at 400 and 360 px: the badge wraps, neither team's page moves sideways, no outcome's name breaks. Calling still moves sideways by 33 to 47 px, by the bell's "99+" alone: the shell's, and more than the 3 to 9 px the report gives |
 | 11 | **Closed** | The team lead's Calling: those on time first, then the four away |
 | 13 | **Closed** | The computer's clock 120 minutes slow, 120 fast and 3 slow: the call is stored 2 seconds before the server's now each time |
+| 14 | **Closed**, see the planted faults | |
+
+**The two from outside.** No `tel:` is left in the leads list: a number opens the lead at its calls. A call on the line that was left is named, on Calling and after the page was left, until it has its result. Both closed.
+
+### The second review's findings, taken again
+
+| No. | Now | How it was taken again |
+|---|---|---|
+| D1 | **Closed** | A call back set by a team lead, the General Manager and the caller on a caller's lead: the words name her, and the task is hers each time |
+| D2 | **Closed** | A customer with an agreement to calls on record, "Customer asked for no more calls": Close as lost is asked at once; the outcomes are off; More has neither a call back nor Follow up later and has Close as lost, on Calling and on the lead's page |
+| D3 | Left by the lead for the join | Not counted |
+| D5 | **Closed** | With 13: a clock 3 minutes slow |
+| D6 | **Closed** | 22:30 is refused in the dialog with the hours, the box keeps the keyboard; 15:00 is taken |
+| D7 | Left: `fix/fu-read-then-done` | Not counted |
+
