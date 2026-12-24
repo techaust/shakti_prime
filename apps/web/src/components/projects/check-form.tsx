@@ -15,6 +15,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
+import { useSayError } from '../../i18n/use-error-words';
 import { submitQc } from '../../actions/project-qc';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { numberAnswer, withoutProblem } from '../../screens/project-qc';
@@ -52,7 +53,7 @@ export function CheckForm({
   const t = useTranslations('projects.qc');
   const limits = useLimits();
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const project = useTranslations('projects');
   const router = useRouter();
   const { run, pending, failure } = useCommand(submitQc);
@@ -89,7 +90,7 @@ export function CheckForm({
             checkingLong: t('photoChecking'),
             ready: t('photoReady'),
             failed: files('uploader.failed'),
-            error: (key) => errors(key),
+            error: sayError,
           },
           (id) => {
             recorded = id;

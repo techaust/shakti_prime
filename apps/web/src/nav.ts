@@ -545,6 +545,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     requires: [{ key: 'admin.users.write', scope: 'all' }],
   },
   {
+    id: 'admin-teams',
+    href: '/admin/teams',
+    label: 'adminTeams',
+    icon: SettingsIcon,
+    requires: [{ key: 'admin.users.write', scope: 'all' }],
+  },
+  {
     id: 'admin-roles',
     href: '/admin/roles',
     label: 'adminRoles',

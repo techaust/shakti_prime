@@ -1,8 +1,6 @@
 'use client';
 
 import { Button, cn, Toaster, usePaletteShortcut } from '@shakti/ui';
-import { HelpIcon, InboxIcon, SearchIcon, TalkIcon } from '@shakti/ui/icons';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
@@ -22,6 +20,7 @@ import type { CompanyOption } from './menu-triggers';
 import type { ShellNavEntry } from './nav-entry';
 import { PhoneBar } from './phone-bar';
 import { SettingsBeside } from './settings-beside';
+import { ShellIcon, ShellIconSprite } from './shell-icon';
 import { ShellMenuProvider } from './shell-menu';
 import { preload, useShellPart } from './shell-part';
 import { SideMenu } from './side-menu';
@@ -85,7 +84,7 @@ function InboxLink({ count, current }: { count: number | null; current: boolean 
         aria-label={label}
         title={label}
       >
-        <InboxIcon aria-hidden />
+        <ShellIcon name="inbox" />
         {count === null || count === 0 ? null : (
           <CountBadge>{count >= 100 ? t('inboxMore') : String(count)}</CountBadge>
         )}
@@ -109,7 +108,7 @@ function TalkLink({
     return (
       <Button asChild variant="ghost" className={cn(sheetRow, barLink)}>
         <Link href={href} aria-current={current ? 'page' : undefined} onClick={onNavigate}>
-          <TalkIcon aria-hidden />
+          <ShellIcon name="talk" />
           {t('talk')}
         </Link>
       </Button>
@@ -123,7 +122,7 @@ function TalkLink({
         aria-label={t('talk')}
         title={t('talk')}
       >
-        <TalkIcon aria-hidden />
+        <ShellIcon name="talk" />
       </Link>
     </Button>
   );
@@ -233,161 +232,163 @@ export function AppShell({
   };
 
   return (
-    <div data-shell className="bg-ground flex min-h-dvh">
-      <a
-        href="#main-content"
-        className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
-      >
-        {t('skipToContent')}
-      </a>
+    <ShellIconSprite value={iconSprite}>
+      <div data-shell className="bg-ground flex min-h-dvh">
+        <a
+          href="#main-content"
+          className="bg-surface text-text border-border-strong shadow-1 sr-only z-50 rounded-md border focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:px-3 focus:py-2"
+        >
+          {t('skipToContent')}
+        </a>
 
-      <SideNames
-        on={collapsed}
-        className={cn(
-          'sticky top-0 z-40 hidden h-dvh shrink-0 flex-col md:flex',
-          'transition-[width] duration-(--motion-panel) ease-out',
-          collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
-        )}
-      >
-        <Brand collapsed={collapsed} iconSprite={iconSprite} />
-        <SideMenu
+        <SideNames
+          on={collapsed}
+          className={cn(
+            'sticky top-0 z-40 hidden h-dvh shrink-0 flex-col md:flex',
+            'transition-[width] duration-(--motion-panel) ease-out',
+            collapsed ? 'w-sidebar-collapsed' : 'w-sidebar',
+          )}
+        >
+          <Brand collapsed={collapsed} iconSprite={iconSprite} />
+          <SideMenu
+            menu={menu}
+            iconSprite={iconSprite}
+            collapsed={collapsed}
+            onExpand={() => {
+              fold(false);
+            }}
+          />
+          <div className="flex flex-col gap-0.5 px-2.5 pb-3">
+            <Button
+              variant="ghost"
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? t('expand') : undefined}
+              data-name={collapsed ? t('expand') : undefined}
+              onClick={() => {
+                fold(!collapsed);
+              }}
+              className={cn(sheetRow, 'h-8.5', collapsed && 'justify-center px-0')}
+            >
+              <ShellIcon name={collapsed ? 'unfold' : 'fold'} />
+              {collapsed ? null : t('collapse')}
+            </Button>
+            <DeferredProfileMenu
+              person={person}
+              companies={inView}
+              current={own}
+              collapsed={collapsed}
+            />
+          </div>
+        </SideNames>
+
+        <div className="max-md:pb-phone-bar flex min-w-0 flex-1 flex-col">
+          <header className="bg-ground h-topbar @container sticky top-0 z-30 flex shrink-0 items-center gap-2 pr-4 pl-1 max-md:gap-0.5 max-md:px-2">
+            <DeferredCompanySwitcher companies={companies} active={activeCompany} />
+
+            <Button
+              variant="secondary"
+              aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+              onClick={togglePalette}
+              onPointerEnter={preloadPalette}
+              onFocus={preloadPalette}
+              className="text-text-muted border-border max-md:size-control-phone @container h-8.5 max-w-110 min-w-0 flex-1 justify-start overflow-hidden px-2.5 font-normal max-md:ml-auto max-md:flex-initial max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
+            >
+              <ShellIcon name="search" />
+              {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone
+                and where the box has no room for a word of them. */}
+              <span className="flex-1 truncate text-left opacity-0 @min-[8rem]:opacity-100 max-md:sr-only">
+                {t('search')}
+              </span>
+              {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
+              <kbd
+                aria-hidden
+                className="border-border text-text-muted text-caption hidden rounded-sm border px-1.5 font-sans @3xs:block max-md:hidden"
+              >
+                {isMac ? t('shortcutMac') : t('shortcutOther')}
+              </kbd>
+            </Button>
+
+            <div className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto max-md:[&_a]:min-w-0 max-md:[&_a]:shrink max-md:[&_button]:min-w-0 max-md:[&_button]:shrink [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
+              {talk === undefined ? null : <TalkLink href={talk} current={at(talk)} />}
+              {inboxCount === undefined ? null : (
+                <InboxLink count={inboxCount} current={at('/inbox')} />
+              )}
+              <NotificationBell initial={noticeCount} pushKey={pushKey} />
+              {/* HP1: the help of this screen, its feedback form and the role's guide. */}
+              <HelpButton />
+            </div>
+          </header>
+
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="bg-surface border-border flex-1 border-t px-4 pt-4 pb-6 focus:outline-none md:rounded-tl-lg md:border-l md:px-7 md:pt-5.5 md:pb-14"
+          >
+            <ShellMenuProvider value={shellMenu}>
+              <SettingsBeside settings={settings}>{children}</SettingsBeside>
+            </ShellMenuProvider>
+          </main>
+        </div>
+
+        <PhoneBar
           menu={menu}
           iconSprite={iconSprite}
-          collapsed={collapsed}
-          onExpand={() => {
-            fold(false);
-          }}
+          menuOpen={sheet.open}
+          menuButton={setMenuButton}
+          onMenu={sheet.show}
         />
-        <div className="flex flex-col gap-0.5 px-2.5 pb-3">
-          <Button
-            variant="ghost"
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? t('expand') : undefined}
-            data-name={collapsed ? t('expand') : undefined}
-            onClick={() => {
-              fold(!collapsed);
-            }}
-            className={cn(sheetRow, 'h-8.5', collapsed && 'justify-center px-0')}
-          >
-            {collapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
-            {collapsed ? null : t('collapse')}
-          </Button>
-          <DeferredProfileMenu
-            person={person}
-            companies={inView}
-            current={own}
-            collapsed={collapsed}
-          />
-        </div>
-      </SideNames>
+        {sheet.draw({
+          open: sheet.open,
+          onOpenChange: sheet.setOpen,
+          title: t('phoneBar.menu'),
+          closeLabel: t('closeMenu'),
+          returnFocusTo: () => [menuButton],
+          children: (
+            <>
+              <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
+              <div className="border-border mx-2.5 mt-1 flex flex-col gap-0.5 border-t pt-2">
+                {talk === undefined ? null : (
+                  <TalkLink href={talk} current={at(talk)} onNavigate={closeSheet} />
+                )}
+                <Button
+                  variant="ghost"
+                  className={sheetRow}
+                  onClick={() => {
+                    closeSheet();
+                    openHelp(menuButton);
+                  }}
+                >
+                  <ShellIcon name="help" />
+                  {t('helpForScreen')}
+                </Button>
+                <DeferredProfileMenu
+                  person={person}
+                  companies={inView}
+                  current={own}
+                  onNavigate={closeSheet}
+                />
+              </div>
+            </>
+          ),
+        })}
 
-      <div className="max-md:pb-phone-bar flex min-w-0 flex-1 flex-col">
-        <header className="bg-ground h-topbar @container sticky top-0 z-30 flex shrink-0 items-center gap-2 pr-4 pl-1 max-md:gap-0.5 max-md:px-2">
-          <DeferredCompanySwitcher companies={companies} active={activeCompany} />
-
-          <Button
-            variant="secondary"
-            aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
-            onClick={togglePalette}
-            onPointerEnter={preloadPalette}
-            onFocus={preloadPalette}
-            className="text-text-muted border-border max-md:size-control-phone @container h-8.5 max-w-110 min-w-0 flex-1 justify-start overflow-hidden px-2.5 font-normal max-md:ml-auto max-md:flex-initial max-md:justify-center max-md:border-0 max-md:bg-transparent md:[&>span]:w-full"
-          >
-            <SearchIcon aria-hidden />
-            {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone
-                and where the box has no room for a word of them. */}
-            <span className="flex-1 truncate text-left opacity-0 @min-[8rem]:opacity-100 max-md:sr-only">
-              {t('search')}
-            </span>
-            {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
-            <kbd
-              aria-hidden
-              className="border-border text-text-muted text-caption hidden rounded-sm border px-1.5 font-sans @3xs:block max-md:hidden"
-            >
-              {isMac ? t('shortcutMac') : t('shortcutOther')}
-            </kbd>
-          </Button>
-
-          <div className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto max-md:[&_a]:min-w-0 max-md:[&_a]:shrink max-md:[&_button]:min-w-0 max-md:[&_button]:shrink [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
-            {talk === undefined ? null : <TalkLink href={talk} current={at(talk)} />}
-            {inboxCount === undefined ? null : (
-              <InboxLink count={inboxCount} current={at('/inbox')} />
-            )}
-            <NotificationBell initial={noticeCount} pushKey={pushKey} />
-            {/* HP1: the help of this screen, its feedback form and the role's guide. */}
-            <HelpButton />
-          </div>
-        </header>
-
-        <main
-          id="main-content"
-          tabIndex={-1}
-          className="bg-surface border-border flex-1 border-t px-4 pt-4 pb-6 focus:outline-none md:rounded-tl-lg md:border-l md:px-7 md:pt-5.5 md:pb-14"
-        >
-          <ShellMenuProvider value={shellMenu}>
-            <SettingsBeside settings={settings}>{children}</SettingsBeside>
-          </ShellMenuProvider>
-        </main>
+        {palette.draw({
+          open: palette.open,
+          onOpenChange: palette.setOpen,
+          nav,
+          iconSprite,
+          actionIds,
+          reach,
+        })}
+        {/* The screen-pop of a person who places calls (T4), loaded once the page has come to life. */}
+        {screenPop === undefined ? null : (
+          <DeferredScreenPop settings={screenPop} companies={companies} />
+        )}
+        <Toaster
+          label={t('notifications')}
+          theme={resolvedTheme === 'dark' ? 'dark' : resolvedTheme === 'light' ? 'light' : 'system'}
+        />
       </div>
-
-      <PhoneBar
-        menu={menu}
-        iconSprite={iconSprite}
-        menuOpen={sheet.open}
-        menuButton={setMenuButton}
-        onMenu={sheet.show}
-      />
-      {sheet.draw({
-        open: sheet.open,
-        onOpenChange: sheet.setOpen,
-        title: t('phoneBar.menu'),
-        closeLabel: t('closeMenu'),
-        returnFocusTo: () => [menuButton],
-        children: (
-          <>
-            <SideMenu menu={menu} iconSprite={iconSprite} onNavigate={closeSheet} />
-            <div className="border-border mx-2.5 mt-1 flex flex-col gap-0.5 border-t pt-2">
-              {talk === undefined ? null : (
-                <TalkLink href={talk} current={at(talk)} onNavigate={closeSheet} />
-              )}
-              <Button
-                variant="ghost"
-                className={sheetRow}
-                onClick={() => {
-                  closeSheet();
-                  openHelp(menuButton);
-                }}
-              >
-                <HelpIcon aria-hidden />
-                {t('helpForScreen')}
-              </Button>
-              <DeferredProfileMenu
-                person={person}
-                companies={inView}
-                current={own}
-                onNavigate={closeSheet}
-              />
-            </div>
-          </>
-        ),
-      })}
-
-      {palette.draw({
-        open: palette.open,
-        onOpenChange: palette.setOpen,
-        nav,
-        iconSprite,
-        actionIds,
-        reach,
-      })}
-      {/* The screen-pop of a person who places calls (T4), loaded once the page has come to life. */}
-      {screenPop === undefined ? null : (
-        <DeferredScreenPop settings={screenPop} companies={companies} />
-      )}
-      <Toaster
-        label={t('notifications')}
-        theme={resolvedTheme === 'dark' ? 'dark' : resolvedTheme === 'light' ? 'light' : 'system'}
-      />
-    </div>
+    </ShellIconSprite>
   );
 }

@@ -32,6 +32,8 @@ describe('visibleNav', () => {
   it('needs the scope the screen needs: an entity grant is not enough for group-wide admin', () => {
     expect(ids([{ key: 'admin.users.write', scope: 'entity' }])).not.toContain('admin-users');
     expect(ids([{ key: 'admin.users.write', scope: 'all' }])).toContain('admin-users');
+    expect(ids([{ key: 'admin.users.write', scope: 'entity' }])).not.toContain('admin-teams');
+    expect(ids([{ key: 'admin.users.write', scope: 'all' }])).toContain('admin-teams');
     expect(ids([{ key: 'admin.roles.write', scope: 'entity' }])).not.toContain('admin-roles');
     expect(ids([{ key: 'admin.roles.write', scope: 'all' }])).toContain('admin-roles');
     expect(ids([{ key: 'pricing.read', scope: 'own' }])).not.toContain('price-master');
@@ -90,6 +92,7 @@ describe('activeNavId', () => {
     expect(activeNavId('/leads/01J9', NAV_ITEMS)).toBe('leads');
     expect(activeNavId('/leads/new', NAV_ITEMS)).toBe('leads-new');
     expect(activeNavId('/admin/users', NAV_ITEMS)).toBe('admin-users');
+    expect(activeNavId('/admin/teams', NAV_ITEMS)).toBe('admin-teams');
     expect(activeNavId('/admin/roles/accounts', NAV_ITEMS)).toBe('admin-roles');
     expect(activeNavId('/settings/profile', NAV_ITEMS)).toBeUndefined();
   });

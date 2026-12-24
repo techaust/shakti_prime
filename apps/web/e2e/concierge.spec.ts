@@ -15,14 +15,20 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { JOURNEY_SERVER_ENV } from './setup/server-env';
 import { SNAPSHOT_COMPANY, SNAPSHOT_LEADS, WHATSAPP } from './support/users';
+import { deliveryFrom, postDelivery, signatureOf } from './support/whatsapp-delivery';
 
 // The WhatsApp Concierge (docs/03-roadmap-appendix/phase2.md §7.2, PRD AI-05 and AI-06). The seed
 // gives the tele-caller, per project, three customers in company 1 whose chats the assistant
 // answers, each with the assistant's reply waiting under Needs approval; the tele-caller sends one
-// as written (S), edits one (E) and discards one (D), and nothing reaches the customer before. The
+// as written (S), edits one (E) and discards one (D), whose customer writes again meanwhile, and
+// nothing reaches the customer before. The
 // Executive reads the shadow report, where the snapshot company's one draft, recorded in Shadow,
 // stands beside what the team sent.
+
+const WROTE_AGAIN =
+  /^The customer has written again since, .+\. Read the chat before you send this\.$/;
 
 /** Opens the chat of this project's customer for `decision`, and its draft. */
 async function openDraft(page: Page, decision: ConciergeDecision) {
@@ -79,7 +85,11 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     await expect(chat.getByText(CONCIERGE_JOURNEY.draft)).toHaveCount(0);
   });
 
-  test('discards a draft with D, and nothing is sent', async ({ page }) => {
+  test('discards a draft with D, once the customer wrote again, and nothing is sent', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(150_000);
     // The same draft on the Agent Inbox: beside the message it answers, and edited in a box that
     // shows all of it.
     await page.goto('/inbox');
@@ -103,6 +113,48 @@ test.describe('the assistant’s drafts, as the tele-caller', () => {
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toHaveCount(0);
+
+    // The customer writes again while the Edit dialog is open: it says so there, on the card and in
+    // the question, the words typed stay, and nothing is refused.
+    const customer = CONCIERGE_CUSTOMERS[projectName()].discard;
+    const profile = await page.context().newPage();
+    await profile.goto(
+      (await card.getByRole('link', { name: 'Open customer' }).getAttribute('href')) ?? '',
+    );
+    const phone = (await profile.locator('a[href^="tel:"]').first().getAttribute('href')) ?? '';
+    await profile.close();
+    await expect(page.getByText(WROTE_AGAIN)).toHaveCount(0);
+    await edit.click();
+    await words.fill(CONCIERGE_JOURNEY.edited);
+    // The region stands, empty, for a screen reader to watch before its words come.
+    await expect(dialog.getByRole('status')).toHaveText('');
+    const delivery = deliveryFrom({ name: customer, phone }, CONCIERGE_JOURNEY.again);
+    const signature = signatureOf(delivery, JOURNEY_SERVER_ENV.WHATSAPP_APP_SECRET);
+    expect((await postDelivery(request, delivery, signature)).status()).toBe(200);
+    // The page asks every 15 seconds.
+    await expect(dialog.getByRole('status').getByText(WROTE_AGAIN)).toBeVisible({
+      timeout: 40_000,
+    });
+    await expect(words).toHaveValue(CONCIERGE_JOURNEY.edited);
+    await expect(dialog.getByRole('link', { name: /^Open the chat/ })).toHaveAttribute(
+      'target',
+      '_blank',
+    );
+    await expect(dialog.getByText(CONCIERGE_JOURNEY.again)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(card.getByText(WROTE_AGAIN)).toBeVisible();
+    await card.focus();
+    await page.keyboard.press('a');
+    const question = page.getByRole('dialog', { name: 'Approve this suggestion?' });
+    await expect(question.getByText(WROTE_AGAIN)).toBeVisible();
+    await expect(question.getByRole('button', { name: 'Approve' })).toBeEnabled();
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Cancel' }).click();
+    await card.getByRole('link', { name: 'Open the chat' }).click();
+    await expect(
+      page.getByRole('region', { name: 'WhatsApp' }).getByText(CONCIERGE_JOURNEY.again),
+    ).toBeVisible();
 
     const { chat, draft } = await openDraft(page, 'discard');
     await draft.getByRole('button', { name: 'Discard' }).focus();

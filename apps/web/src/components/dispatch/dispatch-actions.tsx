@@ -32,6 +32,7 @@ import {
 import { dueFromLocal } from '../../screens/customers';
 import { pickHref, type DispatchActions } from '../../screens/dispatch';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
@@ -497,7 +498,7 @@ function DeliverDialog({
 }: DialogProps & { limit: UploadLimitView }) {
   const t = useTranslations('dispatch.actions');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const deliver = useCommand(deliverDispatch);
   const [photo, setPhoto] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
@@ -526,7 +527,7 @@ function DeliverDialog({
           checkingLong: t('photoCheckingLong'),
           ready: t('photoReady'),
           failed: files('uploader.failed'),
-          error: (key) => errors(key),
+          error: sayError,
         },
         (fileId) => {
           recorded.current = fileId;

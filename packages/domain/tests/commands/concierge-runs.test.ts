@@ -52,6 +52,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue, type KeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import { loadConciergeDraft, loadConciergeReport } from '../../src/queries/agents/concierge';
+import { listInbox } from '../../src/queries/agents/inbox';
 
 // The WhatsApp Concierge's runs end to end on Postgres (A3, docs/03-roadmap-appendix/phase2.md
 // §7.2): one run per customer message, bound to the message's chat and read as the agent, asked of
@@ -122,6 +123,7 @@ function say(
   c: Pick<WhatsAppCustomerFixture, 'waId'>,
   body: string,
   handledBy: 'assistant' | 'people' = 'assistant',
+  sentAt = new Date(),
 ): Promise<InboundWhatsAppRecorded> {
   return run<InboundWhatsAppRecorded>(workers([ENTITY]), recordInboundWhatsApp, {
     phoneNumberId: channel.phoneNumberId,
@@ -130,18 +132,29 @@ function say(
     kind: 'text',
     body,
     buttonPayload: null,
-    sentAt: new Date().toISOString(),
+    sentAt: sentAt.toISOString(),
     handledBy,
   });
 }
 
-/** A run's dependencies on chat `c`: the fake model answering `answers` in turn, the store. */
+/**
+ * A run's dependencies on chat `c`: the fake model answering `answers` in turn, the store.
+ * `whileWriting` happens after the model was asked and before it answers.
+ */
 function deps(
   c: Pick<Chat, 'threadId'>,
   answers: string[],
   keyValue: KeyValue = memoryKeyValue(),
+  whileWriting: () => Promise<unknown> = () => Promise.resolve(),
 ): ConciergeDeps & { transport: FakeModelTransport; handedOff: WhatsAppHandoffReason[] } {
-  const transport = fakeModelTransport(answers.map((a) => fakeReply(a)));
+  const fake = fakeModelTransport(answers.map((a) => fakeReply(a)));
+  const transport: FakeModelTransport = {
+    ...fake,
+    async complete(request, signal) {
+      await whileWriting();
+      return fake.complete(request, signal);
+    },
+  };
   const handedOff: WhatsAppHandoffReason[] = [];
   return {
     transport,
@@ -626,4 +639,103 @@ describe('under Needs approval', () => {
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
+});
+
+describe('a customer who writes while the assistant writes its reply', () => {
+  const TEXT = 'Thank you. How deep is your bore, in feet?';
+
+  /** What the owner's inbox says each reply drafted on the chat answers, by its item. */
+  async function answersOf(c: Chat) {
+    const page = await asPrincipal(c.caller, (ctx) => listInbox(ctx, { limit: 100 }));
+    return new Map(page.items.map((i) => [i.id, i.answers]));
+  }
+
+  beforeAll(() => setting({ actionType: REPLY, autonomy: 'needs_approval' }));
+  afterAll(() =>
+    asMigrator(
+      (m) => m`delete from agent_configs where agent = 'agent:concierge'
+                and action_type = ${REPLY} and entity_id = ${ENTITY}`,
+    ),
+  );
+
+  it('marks the reply with a message that comes before it is filed', async () => {
+    const c = await chat();
+    const msg = await say(c, 'I want a 5 HP pump');
+    const drafted = await runOn(
+      c,
+      msg,
+      deps(c, [reply(TEXT)], undefined, () => say(c, 'Sorry, not 5 HP, a 3 HP one')),
+    );
+    expect(drafted.runs.reply?.outcome).toBe('proposed');
+    const answers = (await answersOf(c)).get(drafted.runs.reply?.inboxItemId ?? '');
+    expect(answers?.body).toBe('I want a 5 HP pump');
+    expect(answers?.wroteAgainAt).not.toBeNull();
+  });
+
+  it('marks the reply with a message delivered late, which keeps the moment it was sent', async () => {
+    const c = await chat();
+    const msg = await say(c, 'I want a 5 HP pump');
+    const drafted = await runOn(c, msg, deps(c, [reply(TEXT)]));
+    const item = drafted.runs.reply?.inboxItemId ?? '';
+    expect((await answersOf(c)).get(item)?.wroteAgainAt).toBeNull();
+    // Sent an hour before the message the reply answers, and delivered after the reply was filed.
+    const sentAt = new Date(Date.now() - 3_600_000);
+    await say(c, 'It is for my brother', 'assistant', sentAt);
+    expect((await answersOf(c)).get(item)).toMatchObject({
+      body: 'I want a 5 HP pump',
+      wroteAgainAt: sentAt.toISOString(),
+    });
+  });
+
+  it('leaves the reply alone for a late message the assistant had read', async () => {
+    const c = await chat();
+    const msg = await say(c, 'I want a 5 HP pump');
+    await say(c, 'Hello, is anybody there', 'assistant', new Date(Date.now() - 3_600_000));
+    const d = deps(c, [reply(TEXT)]);
+    const drafted = await runOn(c, msg, d);
+    expect(d.transport.requests[0]?.user).toContain('is anybody there');
+    expect((await answersOf(c)).get(drafted.runs.reply?.inboxItemId ?? '')).toMatchObject({
+      body: 'I want a 5 HP pump',
+      wroteAgainAt: null,
+    });
+  });
+
+  it.each([['first'], ['last']])(
+    'marks the older of two runs at once when it is filed %s, and never the newer',
+    async (filed) => {
+      const c = await chat();
+      const older = await say(c, 'I want a 5 HP pump');
+      let newer: ReturnType<typeof runOn> | undefined;
+      let olderIsFiled = (): void => undefined;
+      const olderFiled = new Promise<void>((resolve) => {
+        olderIsFiled = resolve;
+      });
+      const first = await runOn(
+        c,
+        older,
+        deps(c, [reply(TEXT)], undefined, async () => {
+          const msg = await say(c, 'Sorry, a 3 HP one');
+          newer = runOn(
+            c,
+            msg,
+            deps(c, [reply(TEXT)], undefined, () =>
+              filed === 'first' ? olderFiled : Promise.resolve(),
+            ),
+          );
+          if (filed === 'last') await newer;
+        }),
+      );
+      olderIsFiled();
+      const second = await newer;
+      const answers = await answersOf(c);
+      expect(answers.get(first.runs.reply?.inboxItemId ?? '')).toMatchObject({
+        body: 'I want a 5 HP pump',
+        wroteAgainAt: expect.any(String) as string,
+      });
+      expect(answers.get(second?.runs.reply?.inboxItemId ?? '')).toMatchObject({
+        body: 'Sorry, a 3 HP one',
+        wroteAgainAt: null,
+      });
+    },
+  );
 });
