@@ -23,7 +23,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useId, useState, type SyntheticEvent } from 'react';
-import { setIngestSource } from '../../actions/lead-sources';
+import { setIngestSource, type SavedLeadSource } from '../../actions/lead-sources';
 import {
   CONSENT_CHANNELS,
   CONSENT_PURPOSES,
@@ -61,7 +61,8 @@ export function SourceDialog({
   pipelines: readonly PipelineDto[];
   closeLabel: string;
   returnFocusTo: ReturnFocusTo;
-  onSaved: () => void;
+  /** With what became of the leads that had waited for it. */
+  onSaved: (saved: SavedLeadSource) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('leadSources');
@@ -113,8 +114,8 @@ export function SourceDialog({
         ...(provider === 'meta_leadgen' && token !== '' ? { pageToken: token } : {}),
       },
       (saved) => {
-        toast.success(t('saved', { name: saved.name }));
-        onSaved();
+        toast.success(t('saved', { name: saved.source.name }));
+        onSaved(saved);
       },
     );
   }

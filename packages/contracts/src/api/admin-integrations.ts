@@ -67,6 +67,7 @@ export const FAILED_WEBHOOKS_AGAIN = 50;
 export const WebhookFailures = z
   .object({
     cause: WebhookFailureCauseSchema,
+    /** The leads in them for a lead form's own causes, the messages for `other`. */
     count: Count,
     oldestAt: Instant,
     /** The newest that this request may put back (`FailedWebhook.canProcessAgain`'s rule). */

@@ -17,6 +17,7 @@ import {
   type IngestSourcesDto,
   type LeadQualificationDto,
   type UnownedIngestLeadsDto,
+  type WaitingLeadsDto,
 } from '@shakti/contracts';
 import {
   archiveIngestSource as archiveIngestSourceCommand,
@@ -27,11 +28,14 @@ import {
   listUnownedIngestLeads,
   newIngestKey,
   readLeadQualification,
+  readWaitingLeads,
   revokeIngestKey as revokeIngestKeyCommand,
   setIngestSource as setIngestSourceCommand,
   setLeadQualification as setLeadQualificationCommand,
 } from '@shakti/domain';
 import { fieldCipher } from '../crypto/kms-cipher';
+import { logger } from '../log';
+import { readWaiting } from '../webhooks/read-waiting';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -52,19 +56,31 @@ export async function listIngestSources(
   });
 }
 
-/** Connects or changes a form, Page or site; a Page token is sealed before it is stored. */
+/** A form as saved, and what became of the leads that had waited for it, when any had. */
+export interface SavedLeadSource {
+  source: IngestSourceDto;
+  waiting: WaitingLeadsDto | null;
+}
+
+/**
+ * Connects or changes a form, Page or site; a Page token is sealed before it is stored. The messages
+ * the command put back for the form are read before the answer (`readWaiting()`), and what became of
+ * them is counted from the database. The form is saved whatever becomes of that: a reading or a count
+ * that fails leaves the messages to the sweep, and the answer says they are all still on their way.
+ */
 export async function setIngestSource(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<IngestSourceDto>> {
+): Promise<ActionResult<SavedLeadSource>> {
   return toResult('setIngestSource', async () => {
     const principal = await signedIn();
     const input = parseInput(SetIngestSourceInput, rawInput);
     const meta = await requestMeta();
     const cipher = fieldCipher();
-    return executeCommand(
+    const scope = { entityIds: [input.entityId], requestId: meta.requestId };
+    const { readAgain, ...source } = await executeCommand(
       principal,
-      { entityIds: [input.entityId], requestId: meta.requestId },
+      scope,
       setIngestSourceCommand,
       input,
       {
@@ -72,6 +88,29 @@ export async function setIngestSource(
         ...(cipher === undefined ? {} : { fieldCipher: cipher }),
       },
     );
+    if (readAgain.length === 0) return { source, waiting: null };
+    try {
+      await readWaiting(readAgain, meta.requestId);
+      const waiting = await executeQuery(
+        principal,
+        scope,
+        (ctx) =>
+          readWaitingLeads(ctx, {
+            entityId: source.entityId,
+            sourceId: source.id,
+            inboxIds: readAgain,
+          }),
+        // The writer's own pool: a replica may not hold yet what was read a moment ago.
+        { name: 'readWaitingLeads', pool: 'app_user' },
+      );
+      return { source, waiting };
+    } catch (error) {
+      logger.log('error', 'lead_sources.waiting_not_read', { requestId: meta.requestId, error });
+      return {
+        source,
+        waiting: { cameIn: 0, tests: 0, setAside: 0, causes: [], waiting: readAgain.length },
+      };
+    }
   });
 }
 

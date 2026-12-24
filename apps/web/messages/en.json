@@ -9274,7 +9274,7 @@
     "company": "Company",
     "noCompany": "You do not work for any company yet.",
     "sourcesHeading": "Forms and websites",
-    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. What a form not connected here sends is kept aside, in Settings under “Is everything working?”, until it is connected.",
+    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. What a form not connected here sends is kept aside, and comes in as soon as the form is connected.",
     "connect": "Connect a form",
     "noSources": "No forms or websites are connected to this company yet.",
     "provider": {
@@ -9377,10 +9377,20 @@
     "forSite": "For {name}",
     "siteGone": "a website no longer connected",
     "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, and come in as soon as the form is connected again. Leads already here stay.",
     "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "turnOffTitle": "Turn off {label}?",
-    "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one."
+    "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one.",
+    "waited": {
+      "cameIn": "{count, plural, =0 {No lead that waited for {name} has come in yet.} one {# lead that waited for {name} came in.} other {# leads that waited for {name} came in.}}",
+      "setAside": "{count, plural, one {# still waits.} other {# still wait.}}",
+      "cause": {
+        "form_not_matched": "Match the questions for the name and the mobile number, and save the form again.",
+        "page_access": "Facebook did not give them. Paste a new Page access key, and save the form again.",
+        "other": "Settings, under “Is everything working?”, says what to do about them."
+      },
+      "waiting": "{count, plural, one {# more is on its way and comes in by itself.} other {# more are on their way and come in by themselves.}}"
+    }
   },
   "qualification": {
     "heading": "Lead details",
@@ -15850,20 +15860,22 @@
       "notYet": "It has not arrived yet. See the details in a few minutes.",
       "nothingRead": "The connections could not be checked",
       "answer": {
-        "yes": "Yes. All connections are working.",
-        "no": "No. {count, number} of {total, number} {total, plural, one {connection} other {connections}} {count, plural, one {needs} other {need}} a person.",
-        "unread": "{count, plural, one {One connection could not be checked.} other {# connections could not be checked.}}",
+        "yes": "Yes. All {total, number} connections that are set up work.",
+        "yesQuiet": "Yes. {works, number} of {total, number} connections work. {names} {count, plural, one {is} other {are}} quiet, which can be right.",
+        "no": "No. {names} {count, plural, one {needs} other {need}} a person.",
+        "unknown": "Nothing shows yet whether {names} {count, plural, one {works} other {work}}.",
+        "none": "No other system is connected yet.",
+        "notRead": "The connections could not be checked.",
         "checked": "Checked at <time>{when}</time>."
       },
       "todo": "What to do",
-      "silentSince": "Silent since <time>{when}</time>",
       "otherCompany": "another company",
       "all": "All connections",
       "columns": {
         "connection": "Connection",
-        "day": "Last 24 hours",
-        "last": "Last",
-        "state": "State"
+        "state": "State",
+        "last": "Last or since",
+        "day": "Last 24 hours"
       },
       "names": {
         "whatsapp": "WhatsApp",
@@ -15876,10 +15888,10 @@
         "upkeep": "Nightly upkeep"
       },
       "state": {
-        "working": "Working",
+        "works": "Working",
         "quiet": "Quiet",
         "needs_person": "Needs a person",
-        "unread": "Not checked",
+        "cannot_tell": "Not known",
         "not_set_up": "Not set up"
       },
       "day": {
@@ -15888,13 +15900,11 @@
         "refused": "{count, number} turned away",
         "nothing": "Nothing came in",
         "notCounted": "Not counted",
-        "unread": "Not known"
+        "unread": "Not known",
+        "spent": "{amount} spent today"
       },
-      "notRecorded": "Not recorded",
+      "notRecorded": "Not known",
       "problem": {
-        "source_unfinished": "A lead form is not connected yet",
-        "deliveries_failed": "{count, plural, one {# message that came in was not handled} other {# messages that came in were not handled}}",
-        "deliveries_stuck": "{count, plural, one {# message has waited too long} other {# messages have waited too long}}",
         "number_quality_low": "WhatsApp rates the number of {company} Low",
         "budget_nearly_full": "Today’s new WhatsApp chats are nearly used up",
         "messages_failed": "{count, plural, one {# message did not reach a customer} other {# messages did not reach customers}}",
@@ -15904,12 +15914,19 @@
         "update_failed": "{computer} could not install the new version",
         "computer_backlog": "{count, plural, one {# record waits on {computer}} other {# records wait on {computer}}}",
         "updates_held": "{count, plural, one {# update was held back} other {# updates were held back}}",
-        "task_not_run": "{count, plural, one {# nightly task did not run} other {# nightly tasks did not run}}"
+        "task_not_run": "{count, plural, one {# nightly task did not run} other {# nightly tasks did not run}}",
+        "not_handled": "{count, plural, one {# message that came in was not handled} other {# messages that came in were not handled}}",
+        "waited_too_long": "{count, plural, one {# message has waited too long} other {# messages have waited too long}}",
+        "turned_away": "{connection}: the last messages were turned away",
+        "form_not_connected": "{count, plural, one {# lead waits for a form nobody connected} other {# leads wait for a form nobody connected}}",
+        "form_not_matched": "{count, plural, one {# lead waits for its form’s questions} other {# leads wait for their form’s questions}}",
+        "page_access": "{count, plural, one {Facebook did not give # lead} other {Facebook did not give # leads}}",
+        "computer_not_linked": "{computer} reads no company yet",
+        "tally_closed_long": "Tally is closed on {computer}",
+        "records_set_aside": "{count, plural, one {# record was set aside on {computer}} other {# records were set aside on {computer}}}",
+        "updates_stuck": "{count, plural, one {# update has waited over an hour} other {# updates have waited over an hour}}"
       },
       "detail": {
-        "source_unfinished": "{connection}. New leads wait there until someone chooses the company and matches the questions.",
-        "deliveries_failed": "{connection}, in the last 24 hours. Handle them again once the cause is gone. Each is handled only once.",
-        "deliveries_stuck": "{connection}. They came in, and nothing handled them yet.",
         "number_quality_low": "Customers block or report its messages. Send fewer until it goes up, or WhatsApp may stop the number.",
         "budget_nearly_full": "When they run out, no new chat can be started until tomorrow. Answers to customers still go out.",
         "messages_failed": "{connection}, in the last 24 hours. Open the chats to see which, and write again.",
@@ -15919,20 +15936,68 @@
         "update_failed": "It goes on with the version it has. The Tally page says why.",
         "computer_backlog": "They come in by themselves when its connection is good. Ask the office to check it.",
         "updates_held": "Something one screen passes on to another did not arrive. Send it again once the cause is gone.",
-        "task_not_run": "Tasks that keep the records in order. Tell the developer which one."
+        "task_not_run": "Tasks that keep the records in order. Tell the developer which one.",
+        "not_handled": "{connection}. Handle them again once the cause is gone. Each is handled only once.",
+        "waited_too_long": "{connection}. They came in, and nothing handled them yet.",
+        "turned_away": "What it sends does not carry the secret kept here, so nothing it sends comes in. Tell the developer to compare the two.",
+        "form_not_connected": "{connection}. Choose the company of the form. The leads come in as soon as it is saved.",
+        "form_not_matched": "{connection}. Match the questions for the name and the mobile number. The leads come in as soon as the form is saved.",
+        "page_access": "The Page access key is missing, or Facebook turned it down. Paste a new one in the form. The leads come in as soon as it is saved.",
+        "computer_not_linked": "It answers, but nothing comes in from it. Choose the companies it reads.",
+        "tally_closed_long": "The computer answers, but records of {companies} are not coming in. Ask the office to open Tally on it.",
+        "records_set_aside": "They could not be sent as they are and do not come in by themselves. Tell the developer.",
+        "updates_stuck": "What one screen passes on to another does not arrive. Tell the developer."
       },
       "open": {
         "connect": "Connect it",
         "details": "See the details",
         "messages": "Open Messages",
-        "computer": "See the computer"
+        "computer": "See the computer",
+        "match": "Match the questions",
+        "page": "Open the form",
+        "link": "Choose companies"
       },
       "processAgainLabel": "Process again: {connection}",
       "chooseAll": "Choose All companies at the top to handle them again. If you do not work in every company, ask an Executive who does.",
       "detailsTitle": "Connections in detail",
       "detailsIntro": "For whoever repairs a connection: what waits, what failed and what ran.",
       "leadsFailed": "The leads without an owner could not be read",
-      "filesFailed": "The waiting files could not be read"
+      "filesFailed": "The waiting files could not be read",
+      "since": {
+        "since": "Since <time>{when}</time>",
+        "silent": "Silent since <time>{when}</time>",
+        "closed": "Closed since <time>{when}</time>",
+        "first": "The first came in <time>{when}</time>",
+        "ran": "Last ran <time>{when}</time>"
+      },
+      "reason": {
+        "needs_person": "See what to do above.",
+        "no_settings": "The server holds no settings for it yet.",
+        "no_number": "No company has a WhatsApp number yet.",
+        "no_form": "No form is connected yet.",
+        "no_computer": "No office computer is added yet.",
+        "store_unread": "A part of the check did not answer. Check again in a minute.",
+        "never_heard": "{connection, select, calls {Nothing has ever come in for calls made, or for calls received.} other {Nothing has ever come in.}}",
+        "not_handled_yet": "Something came in, and nothing has gone through yet.",
+        "silent_too_long": "Nothing has come in for longer than is usual.",
+        "talks_unheard": "People talked to it today, and nothing came in about it.",
+        "computer_late": "An office computer is late with its sign.",
+        "tally_not_known": "An office computer has not said yet whether Tally is open.",
+        "no_round": "Nothing shows that updates are being sent.",
+        "round_sent_nothing": "The last round could not send anything.",
+        "no_result": "No task has finished yet.",
+        "message_handled": "The last message went through.",
+        "computer_answers": "Every office computer answers, with Tally open.",
+        "round_done": "The last round of updates was sent.",
+        "tasks_done": "Every task that was due has run.",
+        "quiet_lately": "Nothing has come in for a day.",
+        "stopped_by_person": "Stopped by a person.",
+        "tally_closed": "The office computer answers, and Tally is closed on it.",
+        "not_due_yet": "The first tasks are not due yet.",
+        "not_read": "The check did not answer.",
+        "no_proof": "Nothing shows whether it works."
+      },
+      "leftOut": "Email and uploaded files are not part of this answer."
     }
   },
   "assistants": {

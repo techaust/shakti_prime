@@ -25,6 +25,7 @@ import {
   createIngestKey,
   listIngestSources,
   revokeIngestKey,
+  type SavedLeadSource,
 } from '../../actions/lead-sources';
 import { mapIsComplete } from '../../screens/lead-sources';
 import { momentValues } from '../date-time';
@@ -78,6 +79,7 @@ function CompanySources({
   );
   const { scope: entityId, data } = list;
   const [editing, setEditing] = useState<IngestSourceDto | 'new' | undefined>();
+  const [saved, setSaved] = useState<SavedLeadSource | undefined>();
   const focus = useFocusTargets<string>();
 
   const reload = () => {
@@ -93,6 +95,7 @@ function CompanySources({
         <Select
           value={String(entityId)}
           onChange={(e) => {
+            setSaved(undefined);
             list.choose(Number(e.currentTarget.value));
           }}
         >
@@ -129,6 +132,12 @@ function CompanySources({
               </Button>
             </div>
             <p className="text-text-muted text-sm">{t('sourcesIntro')}</p>
+            {/* Kept in the page, so what it says is read out as it comes. */}
+            <div role="status">
+              {saved?.waiting == null ? null : (
+                <WaitingLeads name={saved.source.name} waiting={saved.waiting} />
+              )}
+            </div>
             <SourceList
               sources={data.sources}
               pipelineName={pipelineName}
@@ -154,7 +163,8 @@ function CompanySources({
           pipelines={offered}
           closeLabel={t('close')}
           returnFocusTo={() => [focus.get(editing === 'new' ? 'new' : editing.id)]}
-          onSaved={() => {
+          onSaved={(done) => {
+            setSaved(done);
             setEditing(undefined);
             reload();
           }}
@@ -163,6 +173,28 @@ function CompanySources({
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** What became of the leads that had waited for the form just saved: how many came in comes first. */
+function WaitingLeads({
+  name,
+  waiting: { cameIn, setAside, causes, waiting },
+}: {
+  name: string;
+  waiting: NonNullable<SavedLeadSource['waiting']>;
+}) {
+  const t = useTranslations('leadSources.waited');
+  return (
+    <div className="border-border bg-surface flex flex-col gap-1 rounded-md border px-4 py-3">
+      <p className="font-semibold">{t('cameIn', { count: cameIn, name })}</p>
+      {setAside === 0 ? null : (
+        <p>
+          {t('setAside', { count: setAside })} {causes.map((cause) => t(`cause.${cause}`)).join(' ')}
+        </p>
+      )}
+      {waiting === 0 ? null : <p>{t('waiting', { count: waiting })}</p>}
     </div>
   );
 }
