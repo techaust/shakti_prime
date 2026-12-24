@@ -73,6 +73,11 @@ beforeEach(() => {
 });
 afterEach(unmount);
 
+/** The first question is fetched as it is asked, which takes a slow machine more than a moment. */
+async function opened(): Promise<void> {
+  for (let i = 0; i < 100 && asked() === null; i += 1) await settled();
+}
+
 /** Opens the question, agrees, has it refused, and reads what it says then. */
 async function refused(
   question: ReactNode,
@@ -82,7 +87,7 @@ async function refused(
 ): Promise<string> {
   await mount(<ListPlace label="Here">{question}</ListPlace>);
   await click(button(open));
-  await settled();
+  await opened();
   await click(button(agree, asked() ?? document));
   await held.answer(0, { ok: false, error, ...(changed === undefined ? {} : { changed }) });
   await settled();
@@ -104,7 +109,7 @@ describe('paying a month', () => {
   it('is sent the claims, the number and the sum shown, and says the sum paid', async () => {
     await mount(pay);
     await click(button('Pay ₹4,380.00'));
-    await settled();
+    await opened();
     await click(button(en.finance.expenses.pay.confirmButton, asked() ?? document));
     expect(held.action.mock.calls[0]?.[0]).toEqual({ entityId: 1, month: '2026-11', shown });
     await held.answer(0, { ok: true, data: { total: '4380.00' } });
