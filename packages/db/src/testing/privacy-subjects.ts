@@ -286,9 +286,10 @@ async function customer(
   await tx`insert into customer_sites (id, account_id, type, address, village, pin, lat, lng, created_by)
     values (${ids.site}, ${ids.account}, 'rooftop', ${marker}, ${marker}, '302001', 26.91, 75.78, ${o})`;
   add(rows, 'customer_sites', ids.site);
+  // On a customer with two people nothing says which of them asked, so what hangs on it is both's.
   await tx`insert into opportunities (id, entity_id, account_id, site_id, contact_id, pipeline_id,
                                       stage_id, campaign_json, created_by)
-    values (${ids.lead}, 1, ${ids.account}, ${ids.site}, ${ids.contact}, ${pipeline}, ${stageId(1, 1)},
+    values (${ids.lead}, 1, ${ids.account}, ${ids.site}, ${options.secondPerson ? null : ids.contact}, ${pipeline}, ${stageId(1, 1)},
             ${tx.json({ adName: marker })}, ${o})`;
   add(rows, 'opportunities', ids.lead);
   await tx`insert into lead_qualifications (opportunity_id, entity_id, monthly_bill_rupees,
