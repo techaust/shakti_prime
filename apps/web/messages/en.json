@@ -12965,7 +12965,6 @@
         "noteHelper": "Optional. The person sees it.",
         "approved": "Leave approved. The days are taken off the balance.",
         "rejected": "Leave turned down.",
-        "approveSubmit": "Approve",
         "rejectSubmit": "Turn down"
       },
       "takeBackLabel": "Take back the leave from {from}"
@@ -13175,7 +13174,6 @@
         "chooseLabel": "Choose the month",
         "noDays": "There are no days to show for this month.",
         "waiting": "Correction waiting",
-        "askLabel": "Ask to correct {day}",
         "requestsCaption": "Your corrections, newest day first",
         "noRequests": "You have not asked to correct a day yet.",
         "takeBack": "Take back",
@@ -13202,7 +13200,6 @@
         "you": "{name} (you)",
         "atSite": "A site visit",
         "metres": "{count, plural, one {# metre} other {# metres}}",
-        "openPhoto": "See photo",
         "reject": "Reject",
         "accepted": "{count, plural, one {Check-in accepted.} other {# check-ins accepted.}}",
         "requestsCaption": "Corrections waiting for a decision, oldest day first",
@@ -16606,6 +16603,10 @@
         "name": "Team members",
         "about": "Who can sign in, and in which company"
       },
+      "teams": {
+        "name": "Teams",
+        "about": "Who leads which callers"
+      },
       "roles": {
         "name": "Roles",
         "about": "What each role can see and do"
@@ -16645,10 +16646,6 @@
       "assistants": {
         "name": "Assistants",
         "about": "What each assistant may do, and its cost"
-      },
-      "teams": {
-        "name": "Teams",
-        "about": "Who leads which callers"
       }
     }
   },

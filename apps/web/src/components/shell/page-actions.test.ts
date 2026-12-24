@@ -50,7 +50,6 @@ const SCREENS_IN_ONE_LUMP = [
   'customers/account-screen.tsx',
   'inventory/warranty-claim-screen.tsx',
   'orders/order-screen.tsx',
-  'orders/order-without-prices-screen.tsx',
   'privacy/privacy-case-screen.tsx',
   'privacy/privacy-incidents-screen.tsx',
   'quotes/quote-screen.tsx',

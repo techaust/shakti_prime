@@ -146,14 +146,13 @@ async function add(name: string, answer: unknown): Promise<void> {
 }
 /** The question draws once its own code is there. */
 async function opened(name: string): Promise<void> {
-  await act(() =>
-    vi.waitFor(() => {
-      const question = document.querySelector('[role="alertdialog"]');
-      expect([...(question?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toContain(
-        name,
-      );
-    }),
-  );
+  await vi.waitFor(async () => {
+    await act(() => Promise.resolve());
+    const question = document.querySelector('[role="alertdialog"]');
+    expect([...(question?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toContain(
+      name,
+    );
+  });
 }
 const alerts = () => [...document.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
 const words = en.imports.check.sentBack;

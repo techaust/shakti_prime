@@ -96,6 +96,13 @@ async function sendForReview(page: Page): Promise<void> {
   await expect(page.getByText('This count is sent for review')).toBeVisible();
 }
 
+/** An item of a bin as the counting screen before vs-stock listed it. */
+const itemIn = (page: Page, bin: string, name: string) =>
+  page
+    .getByRole('list', { name: `Items in bin ${bin}` })
+    .getByRole('listitem')
+    .filter({ hasText: name });
+
 const MORE = 'More about this count';
 const reviewOf = (countingUrl: string) =>
   countingUrl.replace(/(\/inventory\/counts\/[^/?]+)/, '$1/review');

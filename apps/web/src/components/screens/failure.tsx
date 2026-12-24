@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FormError } from '../form';
@@ -44,11 +45,11 @@ export function SaveFailure({ failure }: { failure: CommandFailure | undefined }
  */
 export function FailureWords({ failure: answer }: { failure: CommandFailure }) {
   const failure = savedOrLost(answer);
-  const t = useTranslations('errors');
+  const words = useErrorWords(failure.error);
   const app = useTranslations('app');
   return (
     <span key={failure.attempt}>
-      {t(t.has(failure.error as ErrorKey) ? (failure.error as ErrorKey) : 'internal')}
+      {words(failure.error, { reference: failure.reference })}
       {failure.reference === undefined ? null : (
         <span className="block">{app('reference', { reference: failure.reference })}</span>
       )}
