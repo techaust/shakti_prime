@@ -69,6 +69,7 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Everything is picked', level: 1 })).toBeVisible();
   await (await hydrated(page.getByRole('button', { name: 'Mark it ready' }))).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.getByRole('button', { name: 'Mark ready' }).click();
   await expect(dialog).toBeHidden();
@@ -118,6 +119,7 @@ async function sendOff(page: Page): Promise<void> {
 async function recordArrival(page: Page): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: 'Record the arrival' }))).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.locator('input[type="file"]').setInputFiles({
     name: 'Material at the site.png',
@@ -271,6 +273,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await page.goto(sheet);
       await (await hydrated(page.getByRole('button', { name: 'Record the bill' }))).click();
       const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await dialog.getByLabel('E-way bill number').fill(DISPATCH_JOURNEY.ewayBillNo[projectName()]);
       await dialog.getByLabel('Valid until').fill(localIn(24));
@@ -300,7 +303,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await page.goto(sheet);
       await sendOff(page);
       await recordArrival(page);
-      await expect(page.getByText(DISPATCH_JOURNEY.serial[projectName()])).toBeVisible();
+      await expect(page.getByText(DISPATCH_JOURNEY.serial[projectName()]).first()).toBeVisible();
       await expectNoAxeViolations(page);
       // The notice that it was delivered fades on its own; the picture waits for it.
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
