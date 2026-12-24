@@ -35,6 +35,7 @@ import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { quoteReadinessFactsOf, quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 import type { QuoteGap, QuoteReadiness } from '../../src/sales/ready-to-quote';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { asShown } from '../as-shown';
 
 // Which leads a quote can be made for, read under each role's policies and held against
 // `sales.quote.create` itself. The leads are company 2's, with tiers, lists, items and people of
@@ -67,9 +68,10 @@ let storeManager: Principal;
 let gm: Principal;
 let exec: Principal;
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

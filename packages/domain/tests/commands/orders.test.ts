@@ -52,6 +52,7 @@ import {
   searchOrderItems,
 } from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
+import { asShown } from '../as-shown';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -203,9 +204,10 @@ afterAll(async () => {
   await closeDb();
 });
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

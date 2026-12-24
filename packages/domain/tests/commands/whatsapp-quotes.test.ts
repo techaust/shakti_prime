@@ -62,6 +62,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
+import { asShown } from '../as-shown';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, PRD SAL-05,
 // WA-01, WA-03): a quote sent by WhatsApp and the reasons it is refused, the milestone map, a
@@ -105,9 +106,10 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   kind: 'system',
 });
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

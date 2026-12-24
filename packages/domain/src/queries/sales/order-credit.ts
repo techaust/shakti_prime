@@ -11,6 +11,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { checkPermission, checkPerson, isPerson } from '../../command/run-command';
 import { fromPaise, toPaise } from '../../money/paise';
 import { creditCheck, creditStanding, type CreditFacts } from '../../sales/credit-check';
+import { creditFactsOf } from '../../sales/credit-facts';
 import { parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -76,9 +77,39 @@ export async function dealerCreditWith(
 }
 
 /**
+ * The same of an order held for credit, for whoever decides its release: `sales.credit.release` over
+ * the order, from the figures the confirmation reads. The question, and the command that holds the
+ * press to it, both take them here.
+ */
+export async function heldOrderCredit(
+  ctx: Pick<RequestContext, 'tx'> & { now: Date },
+  order: { id: string; entityId: number; accountId: string; grandTotal: string },
+): Promise<DealerOrderCreditDto> {
+  return orderCredit(await creditFactsOf(ctx.tx, order, 'dealer'), ctx.now);
+}
+
+/** Whether the caller decides credit releases, in person. */
+const decidesRelease = (principal: Ctx['principal']) =>
+  isPerson(principal) && hasGrant(principal.permissions, 'sales.credit.release', 'all');
+
+/**
+ * Whether the caller may read what a held order was held at: whoever reads the dealer's credit box,
+ * by the box's own rule, and whoever decides a release.
+ */
+export async function readsHoldFigures(
+  ctx: Ctx & { now: Date },
+  order: { entityId: number; accountId: string; grandTotal: string },
+): Promise<boolean> {
+  return (
+    decidesRelease(ctx.principal) || (await dealerCreditWith(ctx, order, order.grandTotal)) !== null
+  );
+}
+
+/**
  * A dealer's credit for the order form before a line is typed, and for the page of an order still a
  * draft, whose value is then counted; the form's own total comes with its credit from
- * `previewSalesOrder()`. Null for a dealer the caller may not order for, and for an order that is no
+ * `previewSalesOrder()`. For whoever decides a release, the figures of a held order are the ones the
+ * release is held to (`heldOrderCredit()`). Null for a dealer the caller may not order for, and for an order that is no
  * longer a draft, whose figures the confirmation has settled. People only.
  */
 export async function readDealerOrderCredit(
@@ -100,7 +131,7 @@ export async function readDealerOrderCredit(
   if (input.orderId !== undefined) {
     const so = schema.salesOrders;
     const [order] = await ctx.tx
-      .select({ state: so.state, grandTotal: so.grandTotal })
+      .select({ state: so.state, grandTotal: so.grandTotal, heldAt: so.creditHeldAt })
       .from(so)
       .where(
         and(
@@ -116,6 +147,10 @@ export async function readDealerOrderCredit(
       });
     }
     if (order.state !== 'draft') return null;
+    if (order.heldAt !== null && decidesRelease(ctx.principal)) {
+      const { orderId: id, entityId, accountId } = input;
+      return heldOrderCredit({ ...ctx, now }, { ...order, id, entityId, accountId });
+    }
     value = order.grandTotal;
   }
   return dealerCreditWith({ ...ctx, now }, input, value);

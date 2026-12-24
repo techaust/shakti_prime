@@ -61,6 +61,7 @@ import {
   type ReservationFixture,
 } from '../stock/reservation-fixture';
 import { serialOf, stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShown } from '../as-shown';
 
 afterAll(closeDb);
 
@@ -93,13 +94,14 @@ const workers = (): Principal => ({
 });
 let otherDispatch: string;
 
-function run<T = DispatchChangedDto>(
+async function run<T = DispatchChangedDto>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

@@ -1,5 +1,5 @@
 import {
-  CreateQuoteInput,
+  QuoteDraftInput,
   DomainError,
   isStaleSizing,
   PRICED_SEARCH_LIMIT,
@@ -175,7 +175,7 @@ export async function previewQuote(
   rawInput: unknown,
   now: Date = new Date(),
 ): Promise<QuotePreviewDto> {
-  const input = parseQueryInput(CreateQuoteInput, rawInput, 'sales.quote.preview');
+  const input = parseQueryInput(QuoteDraftInput, rawInput, 'sales.quote.preview');
   checkPermission(ctx.principal, 'sales.quote.create', 'own');
   const built = await buildQuote({ ...ctx, now }, input);
   if (built.priced.lines.length === 0) throw new DomainError('internal', 'a quote with no lines');

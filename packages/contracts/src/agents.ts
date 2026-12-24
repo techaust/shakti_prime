@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from './ids';
+import { ShownTotal } from './commands/sales/quotes';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
 import { DocumentRequirementKeySchema } from './documents/index';
@@ -168,6 +169,12 @@ const Count = z.number().int().min(0).max(100_000_000);
 export const InboxItemRefInput = z.object({ entityId: EntityIdSchema, itemId: IdSchema }).strict();
 export type InboxItemRefInput = z.infer<typeof InboxItemRefInput>;
 
+/** `agents.inbox.approve`: with the total of a suggested quote, from a card that shows one. */
+export const ApproveInboxItemInput = InboxItemRefInput.extend({
+  seen: ShownTotal.optional(),
+}).strict();
+export type ApproveInboxItemInput = z.infer<typeof ApproveInboxItemInput>;
+
 /** An editable field of an action type, by name, with the value a person typed. */
 export const InboxFieldNameSchema = z
   .string()
@@ -188,6 +195,8 @@ export const EditInboxItemInput = z
     changes: z
       .record(InboxFieldNameSchema, z.string().max(4_000))
       .refine((c) => Object.keys(c).length <= 10),
+    /** The total of a suggested quote as the form showed it, which no quote is approved without. */
+    seen: ShownTotal.optional(),
   })
   .strict();
 export type EditInboxItemInput = z.infer<typeof EditInboxItemInput>;

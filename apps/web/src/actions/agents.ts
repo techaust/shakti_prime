@@ -3,6 +3,7 @@
 // The Agent Inbox and Admin › Agents (docs/03-roadmap-appendix/phase1.md §7.1).
 
 import {
+  ApproveInboxItemInput,
   EditInboxItemInput,
   InboxItemRefInput,
   ListInboxInput,
@@ -155,7 +156,13 @@ export async function approveSuggestion(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<InboxDecisionDto>> {
-  return decide('approveSuggestion', InboxItemRefInput, approveCommand, rawInput, idempotencyKey);
+  return decide(
+    'approveSuggestion',
+    ApproveInboxItemInput,
+    approveCommand,
+    rawInput,
+    idempotencyKey,
+  );
 }
 
 /** Edit and approve: the suggestion runs with the fields the person changed. */

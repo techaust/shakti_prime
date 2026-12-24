@@ -139,6 +139,7 @@
     "code_attempts_exhausted": "Too many wrong codes. Sign in again and try with a fresh code.",
     "code_session_expired": "This sign-in took too long. Please sign in again.",
     "request_refused": "We couldn't do that just now. Refresh the page and try again.",
+    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
     "concurrent_change": "Someone else changed this at the same moment. Refresh the page and try again.",
     "idempotency_mismatch": "This form was already sent with different details. Refresh the page and try again.",
     "database_rejected": "Some details don't fit together. Please check them and try again.",
@@ -2469,6 +2470,20 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "changed": {
+      "heading": "This changed while it was open on your screen",
+      "lastAtBy": "Last changed {when} by {who}.",
+      "lastAt": "Last changed {when}.",
+      "lastBy": "Last changed by {who}.",
+      "self": "you",
+      "assistant": "an assistant",
+      "system": "Shakti Prime",
+      "next": "Nothing was saved. Read what is new, then press the button again if it is still right.",
+      "nextOpenAgain": "Nothing was saved. Open this page again to read what is new, then decide.",
+      "openAgain": "Open this page again",
+      "was": "What you read",
+      "now": "Now"
+    },
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "device": "{browser} on {system}",
     "browser": {

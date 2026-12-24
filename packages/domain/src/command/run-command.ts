@@ -16,7 +16,7 @@ import { databaseIdempotencyStore, type IdempotencyStore } from '../idempotency/
 import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
-import type { AuditChange, CommandContext } from './context';
+import type { AuditChange, CommandContext, NestedRunOptions } from './context';
 import type { AnyOfRequirement, Command, Requirement } from './define-command';
 
 export interface RunOptions {
@@ -144,6 +144,15 @@ export function undeclaredAuditFields(
  * an unnamed field in plain words, which is better than refusing the change.
  */
 const STRICT_AUDIT_FIELDS = process.env.NODE_ENV !== 'production';
+
+/**
+ * Outside production a command that was sent what its page showed (`seen`) and answers without
+ * holding the press to it (`assertAsRead()`) fails, so that forgetting it is not silent.
+ */
+const STRICT_AS_READ = process.env.NODE_ENV !== 'production';
+
+const wasSentItsPage = (input: unknown): boolean =>
+  typeof input === 'object' && input !== null && 'seen' in input && input.seen != null;
 
 /** An agent service principal, by its kind or its role key (the test of 0057 in the database). */
 export function isAgent(principal: Pick<Principal, 'kind' | 'roleKey'>): boolean {
@@ -410,18 +419,18 @@ export function runCommand<I extends z.ZodType, O extends z.ZodType>(
   options: RunOptions,
   rawInput: unknown,
 ): Promise<z.output<O>> {
-  return runWithin(command, options, rawInput, false);
+  return runWithin(command, options, rawInput, {});
 }
 
 /**
- * `runCommand`, and the one place `inImportBatch` is set: only `ctx.run` passes true, for a row an
- * import batch commits (`NestedRunOptions`). No option of `runCommand` or `executeCommand` sets it.
+ * `runCommand`, and the one place `inImportBatch` and `approvedAsProposed` are set: only `ctx.run`
+ * passes them (`NestedRunOptions`). No option of `runCommand` or `executeCommand` sets them.
  */
 async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   options: RunOptions,
   rawInput: unknown,
-  inImportBatch: boolean,
+  nestedAs: Pick<NestedRunOptions, 'inImportBatch' | 'approvedAsProposed'>,
 ): Promise<z.output<O>> {
   const { context } = options;
   const data = checkedInput(command, context.principal, rawInput);
@@ -469,12 +478,14 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   const innerAudit: AuditRecord[] = [];
   const innerEvents: OutboxRecord[] = [];
   const activeEntityId = context.entityIds.length === 1 ? context.entityIds[0] : undefined;
+  const page = { held: false };
   const ctx: CommandContext = {
     principal: context.principal,
     entityIds: context.entityIds,
     activeEntityId,
     tx: context.tx,
-    inImportBatch,
+    inImportBatch: nestedAs.inImportBatch === true,
+    approvedAsProposed: nestedAs.approvedAsProposed === true,
     hosted: options.hosted !== false,
     ...(options.fieldCipher === undefined ? {} : { fieldCipher: options.fieldCipher }),
     // Checked against the catalogue here, so a bad event fails the command that emits it.
@@ -506,6 +517,9 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     },
     activity: (record) =>
       writeActivities(context.tx, [activityRow(context.principal, activeEntityId, record)]),
+    heldToPage: () => {
+      page.held = true;
+    },
     now,
     requestId: context.requestId,
     run: async (inner, innerInput, nested = {}) => {
@@ -526,7 +540,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
               : { idempotencyKey: nested.idempotencyKey }),
           },
           innerInput,
-          nested.inImportBatch === true,
+          nested,
         );
       } catch (e) {
         // The outer command records its own stage and input, never the inner one's.
@@ -554,6 +568,13 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     result = await command.handler(ctx, data);
   } catch (e) {
     throw tag(translateDatabaseError(e, command.name, command.constraintReasons), 'handler', data);
+  }
+  if (STRICT_AS_READ && !page.held && wasSentItsPage(data)) {
+    throw tag(
+      new DomainError('internal', `${command.name} took what its page showed and never checked it`),
+      'handler',
+      data,
+    );
   }
   const output = command.output.safeParse(result);
   if (!output.success) {

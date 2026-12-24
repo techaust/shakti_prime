@@ -31,13 +31,15 @@ export const CreditHoldReasonSchema = z.enum([
 export type CreditHoldReason = z.infer<typeof CreditHoldReasonSchema>;
 
 /**
- * A credit hold as the order keeps it: the rule and the facts its sentence names, the limit and
- * the exposure (outstanding, the confirmed unpaid orders and this order), or the unpaid invoice
- * with its age in days and the dealer's credit days.
+ * A credit hold as the order keeps it, of the day it was held: the rule and the facts its sentence
+ * names, the limit and the exposure (outstanding, the confirmed unpaid orders and this order), or
+ * the unpaid invoice with its age in days and the dealer's credit days. The rule and its facts are
+ * for whoever reads the dealer's credit box or decides a release (`readsHoldFigures()`); for
+ * everybody else who reads the order they are null, and the hold says only that it waits.
  */
 export const CreditHoldDto = z
   .object({
-    reason: CreditHoldReasonSchema,
+    reason: CreditHoldReasonSchema.nullable(),
     heldAt: z.iso.datetime(),
     limit: MoneySchema.nullable(),
     exposure: MoneySchema.nullable(),

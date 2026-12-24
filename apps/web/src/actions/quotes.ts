@@ -7,6 +7,7 @@ import {
   ListQuoteViewInput,
   QuoteBuilderInput,
   QuoteFormInput,
+  QuoteDraftInput,
   QuoteRefInput,
   RequoteInput,
   SearchQuoteItemsInput,
@@ -117,7 +118,7 @@ export async function searchQuoteItems(rawInput: unknown): Promise<ActionResult<
 export async function previewQuote(rawInput: unknown): Promise<ActionResult<QuotePreviewDto>> {
   return toResult('previewQuote', async () => {
     const principal = await signedIn();
-    const input = parseInput(CreateQuoteInput, rawInput);
+    const input = parseInput(QuoteDraftInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,

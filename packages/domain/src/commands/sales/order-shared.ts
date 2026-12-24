@@ -1,6 +1,6 @@
 import { AccountTypeSchema, DomainError, type AccountType } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 
 export type SalesOrderRow = typeof schema.salesOrders.$inferSelect;
@@ -32,6 +32,21 @@ export async function lockSalesOrder(
     });
   }
   return { row, accountType: AccountTypeSchema.parse(row.accountType) };
+}
+
+/**
+ * Two presses that rest on what one dealer owes in one company, a confirmation or a release of any
+ * of their orders, queue here, so that the second reads what the first did: the lock is held to the
+ * end of the transaction. Taken after the order's own lock.
+ */
+export async function lockDealerCredit(
+  ctx: CommandContext,
+  row: Pick<SalesOrderRow, 'entityId' | 'accountId'>,
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(
+          pg_catalog.hashtextextended('dealer-credit:' || ${row.entityId}::text || ':' || ${row.accountId}::text, 0))`,
+  );
 }
 
 /** The one write of a move: the update policy holds the caller to their scope over the order. */

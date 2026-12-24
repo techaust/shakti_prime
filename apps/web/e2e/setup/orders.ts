@@ -27,6 +27,7 @@ import {
 } from '../support/users';
 import { ensureConfirmedOrder, ensureDealer as ensureDealerOf } from './finance';
 import { freshLead, QUOTE_JOURNEY_IDS, sizeRooftop } from './quotes';
+import { shownOrder } from './shown-total';
 
 /** A dealer of one company on the journeys' tier, made once and found again by its name. */
 async function ensureDealer(
@@ -137,14 +138,19 @@ export async function ensureOrderJourneys(
   );
   let snapshotOrder: { id: string; so_no: string } | undefined = order;
   if (snapshotOrder === undefined) {
-    const made = await executeCommand(executive, snapshotScope, createSalesOrder, {
-      entityId: SNAPSHOT_COMPANY.entityId,
-      accountId: snapshot.accountId,
-      lines: [
-        { itemId: QUOTE_JOURNEY_IDS.module, qty: '3' },
-        { itemId: QUOTE_JOURNEY_IDS.cable, qty: '20' },
-      ],
-    });
+    const made = await executeCommand(
+      executive,
+      snapshotScope,
+      createSalesOrder,
+      await shownOrder(executive, {
+        entityId: SNAPSHOT_COMPANY.entityId,
+        accountId: snapshot.accountId,
+        lines: [
+          { itemId: QUOTE_JOURNEY_IDS.module, qty: '3' },
+          { itemId: QUOTE_JOURNEY_IDS.cable, qty: '20' },
+        ],
+      }),
+    );
     snapshotOrder = { id: made.id, so_no: made.soNo };
   }
   return {

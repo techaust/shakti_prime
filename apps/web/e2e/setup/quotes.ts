@@ -35,6 +35,7 @@ import {
   SNAPSHOT_QUOTE_LEAD,
   type QuoteJourneySeed,
 } from '../support/users';
+import { shownQuote } from './shown-total';
 
 const id = (n: number) => `0199e2e0-0000-7000-8000-00000000f${n.toString(16).padStart(3, '0')}`;
 /** The journeys' tier, its items and its price lists, which the order fixtures price from too. */
@@ -210,14 +211,19 @@ async function ensureStartLeads(owner: Principal): Promise<QuoteJourneySeed['sta
     const ranOut = await freshLead(owner, { name: names.ranOut, ...rooftop });
     for (const { leadId } of [ready, ranOut]) await sizeRooftop(owner, entityId, leadId);
     await qualify([ready.leadId, unsized.leadId]);
-    const quote = await executeCommand(owner, { entityIds: [entityId] }, createQuote, {
-      entityId,
-      opportunityId: ranOut.leadId,
-      lines: [
-        { itemId: QUOTE_JOURNEY_IDS.module, qty: '4' },
-        { itemId: QUOTE_JOURNEY_IDS.cable, qty: '30' },
-      ],
-    });
+    const quote = await executeCommand(
+      owner,
+      { entityIds: [entityId] },
+      createQuote,
+      await shownQuote(owner, {
+        entityId,
+        opportunityId: ranOut.leadId,
+        lines: [
+          { itemId: QUOTE_JOURNEY_IDS.module, qty: '4' },
+          { itemId: QUOTE_JOURNEY_IDS.cable, qty: '30' },
+        ],
+      }),
+    );
     lapsed.push(quote.id);
     start[project] = { unsizedLeadId: unsized.leadId, ranOutQuoteId: quote.id };
   }
@@ -284,14 +290,14 @@ export async function ensureQuoteJourneys(executiveId: string): Promise<QuoteJou
       executive,
       { entityIds: [SNAPSHOT_COMPANY.entityId] },
       createQuote,
-      {
+      await shownQuote(executive, {
         entityId: SNAPSHOT_COMPANY.entityId,
         opportunityId: snapshot.leadId,
         lines: [
           { itemId: QUOTE_JOURNEY_IDS.module, qty: '5' },
           { itemId: QUOTE_JOURNEY_IDS.cable, qty: '20' },
         ],
-      },
+      }),
     );
     snapshotQuote = { id: made.id, quote_no: made.quoteNo };
   }

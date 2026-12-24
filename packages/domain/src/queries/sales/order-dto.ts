@@ -24,6 +24,7 @@ import {
   type SalesOrderRecord,
 } from '../../state-machines/machines/sales-order';
 import { toLineDto } from './line-dto';
+import { readsHoldFigures } from './order-credit';
 import type { QuoteReadContext } from './quote-facts';
 
 /** One order's row as the reads select it. */
@@ -83,21 +84,41 @@ const HoldFacts = z
 
 /**
  * A stored hold as the order page shows it, or null when the order is not held: only a draft is
- * (an order cancelled before the cancel cleared its hold is not, DOM-5).
+ * (an order cancelled before the cancel cleared its hold is not, DOM-5). Why it is held, and at what
+ * figures, only for whoever may read them (`readsHoldFigures()`); to everybody else the hold says
+ * that the order waits and since when.
  */
-export function creditHoldOf(row: {
-  state: string;
-  creditHeldAt: Date | null;
-  creditHoldReason: string | null;
-  creditHoldJson: unknown;
-}): CreditHoldDto | null {
+async function creditHoldOf(
+  ctx: Parameters<typeof readsHoldFigures>[0],
+  row: {
+    entityId: number;
+    accountId: string;
+    grandTotal: string;
+    state: string;
+    creditHeldAt: Date | null;
+    creditHoldReason: string | null;
+    creditHoldJson: unknown;
+  },
+): Promise<CreditHoldDto | null> {
   if (row.state !== 'draft' || row.creditHeldAt === null || row.creditHoldReason === null) {
     return null;
+  }
+  const heldAt = row.creditHeldAt.toISOString();
+  if (!(await readsHoldFigures(ctx, row))) {
+    return {
+      reason: null,
+      heldAt,
+      limit: null,
+      exposure: null,
+      invoiceNo: null,
+      invoiceAgeDays: null,
+      creditDays: null,
+    };
   }
   const facts = HoldFacts.parse(row.creditHoldJson ?? {});
   return {
     reason: CreditHoldReasonSchema.parse(row.creditHoldReason),
-    heldAt: row.creditHeldAt.toISOString(),
+    heldAt,
     limit: facts.limit ?? null,
     exposure: facts.exposure ?? null,
     invoiceNo: facts.invoiceNo ?? null,
@@ -225,7 +246,7 @@ export async function readSalesOrder(
     hasActiveDispatch = dispatched?.active === true;
   }
   const record = { ...salesOrderRecordOf(row, accountType), hasActiveDispatch };
-  const creditHold = creditHoldOf(row);
+  const creditHold = await creditHoldOf(ctx, row);
   const mayConfirm =
     hasGrant(ctx.principal.permissions, 'sales.order.confirm', 'own') &&
     allows(ctx.principal, record, 'confirm', ctx.now);

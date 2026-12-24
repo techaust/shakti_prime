@@ -301,7 +301,12 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'tax.rate.set': { hsn: '8413', ratePct: '18.00', effectiveFrom: '2031-04-01' },
   // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
   // releases a hold; no agent does either.
-  'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
+  'sales.credit.release': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused release',
+    seen: { owesWithOrder: '1000.00', limit: null, creditDays: null, oldestInvoiceNo: null },
+  },
   'sales.dealer_terms.set': {
     entityId: 1,
     accountId: newId(),
@@ -742,9 +747,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     accountId: newId(),
     lines: [{ itemId: newId(), qty: '1' }],
+    seen: { grandTotal: '1000.00' },
   },
   'sales.order.confirm': { entityId: 1, orderId: newId() },
-  'sales.order.cancel': { entityId: 1, orderId: newId(), reason: 'Refused cancel' },
+  'sales.order.cancel': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused cancel',
+    seen: { state: 'draft' },
+  },
   ...Object.fromEntries(
     [
       'knowledge.playbook.draft',

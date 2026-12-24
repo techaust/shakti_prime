@@ -46,6 +46,7 @@ import {
 } from '../../src/queries/sales/quote-builder';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
 import { quoteValidUntil } from '../../src/state-machines/machines/quote';
+import { asShown } from '../as-shown';
 
 // Quotes are made in company 2: the catalogue fixture resets company 1's quote series for the
 // year (catalogue-fixture.ts), and a quote number is never used twice. Every price, rate and split
@@ -169,9 +170,14 @@ afterAll(async () => {
   await closeDb();
 });
 
-function run<T = QuoteDto>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T = QuoteDto>(
+  principal: Principal,
+  command: AnyCommand,
+  input: unknown,
+): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

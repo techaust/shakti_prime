@@ -1,10 +1,10 @@
 import {
-  CreateSalesOrderInput,
   DomainError,
   PRICED_SEARCH_LIMIT,
   PricedSearchDto,
   SalesOrderBuilderDto,
   SalesOrderBuilderInput,
+  SalesOrderDraftInput,
   SalesOrderPreviewDto,
   SearchOrderItemsInput,
   type PlaceOfSupply,
@@ -30,8 +30,8 @@ import {
   type QuoteReadContext,
 } from './quote-facts';
 
-/** A dealer's order as `CreateSalesOrderInput` parses it. */
-export type DealerOrderInput = z.output<typeof CreateSalesOrderInput>;
+/** A dealer's order as `SalesOrderDraftInput` parses it. */
+export type DealerOrderInput = z.output<typeof SalesOrderDraftInput>;
 
 /** The dealer an order is made for, with its company, as the caller reads them. */
 export interface OrderDealer {
@@ -299,7 +299,7 @@ export async function previewSalesOrder(
   rawInput: unknown,
   now: Date = new Date(),
 ): Promise<SalesOrderPreviewDto> {
-  const input = parseQueryInput(CreateSalesOrderInput, rawInput, 'sales.order.preview');
+  const input = parseQueryInput(SalesOrderDraftInput, rawInput, 'sales.order.preview');
   checkPermission(ctx.principal, 'sales.order.create', 'own');
   const built = await buildDealerOrder({ ...ctx, now }, input);
   return SalesOrderPreviewDto.parse({

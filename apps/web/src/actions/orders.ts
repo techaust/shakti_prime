@@ -2,6 +2,7 @@
 
 import {
   AcceptQuoteInput,
+  CancelSalesOrderInput,
   CreateSalesOrderInput,
   DealerCreditHistoryInput,
   DealerOrderCreditInput,
@@ -9,8 +10,9 @@ import {
   ListOrderDealersInput,
   ListOrderViewInput,
   RecordDealerOutstandingInput,
+  ReleaseCreditInput,
   SalesOrderBuilderInput,
-  SalesOrderReasonInput,
+  SalesOrderDraftInput,
   SalesOrderRefInput,
   SearchOrderItemsInput,
   SetDealerTermsInput,
@@ -97,6 +99,7 @@ export async function acceptQuote(
   return companyCommand(
     'acceptQuote',
     AcceptQuoteInput,
+    CancelSalesOrderInput,
     acceptQuoteCommand,
     rawInput,
     idempotencyKey,
@@ -174,7 +177,7 @@ export async function dealerOrderCredit(
 export async function previewOrder(rawInput: unknown): Promise<ActionResult<SalesOrderPreviewDto>> {
   return toResult('previewOrder', async () => {
     const principal = await signedIn();
-    const input = parseInput(CreateSalesOrderInput, rawInput);
+    const input = parseInput(SalesOrderDraftInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
@@ -365,28 +368,28 @@ export async function confirmOrder(
   );
 }
 
-/** The Executive releases an order's credit hold, with the reason. */
+/** The Executive releases an order's credit hold, with the reason, at the figures the question said. */
 export async function releaseOrderCredit(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<SalesOrderDto>> {
   return companyCommand(
     'releaseOrderCredit',
-    SalesOrderReasonInput,
+    ReleaseCreditInput,
     releaseCreditCommand,
     rawInput,
     idempotencyKey,
   );
 }
 
-/** Cancels an order, with the reason. */
+/** Cancels an order that stands where the person read it, with the reason. */
 export async function cancelOrder(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<SalesOrderDto>> {
   return companyCommand(
     'cancelOrder',
-    SalesOrderReasonInput,
+    CancelSalesOrderInput,
     cancelSalesOrderCommand,
     rawInput,
     idempotencyKey,
@@ -449,6 +452,7 @@ export async function recordDealerOutstanding(
   return companyCommand(
     'recordDealerOutstanding',
     RecordDealerOutstandingInput,
+    ReleaseCreditInput,
     recordDealerOutstandingCommand,
     rawInput,
     idempotencyKey,
