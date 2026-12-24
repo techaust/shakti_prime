@@ -33,7 +33,7 @@ As in Linear, each theme is generated from three inputs in the LCH colour space.
 |---|---|---|---|
 | Base | `#FFFFFF` | `#08090A` | The page background. The neutral ladder (surfaces, borders, text) steps away from it in lightness, carrying a trace of the accent's hue. |
 | Accent | `#5E6AD2` | `#5E6AD2` | Fills, focus and selection. Hover, text and soft tints are derived from it. |
-| Contrast | 30 | 30 | The spread of the ladder, from 0 to 100. Higher values darken text and borders in light and lighten them in dark. The high-contrast variant for field phones uses 70, with 7:1 for text and 4.5:1 for outlines and icons; each person turns it on with "Higher contrast" on their profile. |
+| Contrast | 30 | 30 | The spread of the ladder, from 0 to 100. Higher values darken text and borders in light and lighten them in dark. The high-contrast variant for field phones uses 70, with 7:1 for text and 4.5:1 for outlines and icons; each person turns it on or off with "Higher contrast" on their profile. Until they have, a device set to more contrast (`prefers-contrast: more`) gets it; the choice in the app wins. |
 
 `packages/tokens` runs the generator at build time. The `/design` page shows every generated value with its contrast ratio, and CI fails when a pair misses the ratios in §2.5.
 
@@ -205,7 +205,7 @@ For a dialog opened from a menu item, focus returns to the menu's button (a card
 
 ## 8. Token delivery
 `packages/tokens` holds the three theme inputs (§2.1), the fixed status and chart hues, and the LCH generator. Its build writes:
-- `tokens.css`: `:root` light values, dark values under `:root:not([data-theme="light"])` inside `@media (prefers-color-scheme: dark)`, and again under `:root[data-theme="dark"]`; `.theme-light` and `.theme-dark` classes carry each theme on one element, so the `/design` page shows both side by side; the high-contrast variant (§2.1) repeats the pattern under `:root[data-contrast="high"]`, with its system-dark and explicit-dark blocks, and in the `.theme-light-high` and `.theme-dark-high` classes.
+- `tokens.css`: `:root` light values, dark values under `:root:not([data-theme="light"])` inside `@media (prefers-color-scheme: dark)`, and again under `:root[data-theme="dark"]`; `.theme-light` and `.theme-dark` classes carry each theme on one element, so the `/design` page shows both side by side; the high-contrast variant (§2.1) repeats the pattern under `:root[data-contrast="high"]`, with its system-dark and explicit-dark blocks, and in the `.theme-light-high` and `.theme-dark-high` classes; and once more under `:root:not([data-contrast])` inside `@media (prefers-contrast: more)`, for a person who has not chosen (`data-contrast` is `high` or `standard` once they have).
 - `tailwind.css`: Tailwind v4 `@theme` mapping (`--color-bg: var(--bg)` …) and shadcn/ui variable aliases (`--background`, `--foreground`, `--primary`, `--primary-foreground`, `--muted`, `--border`, `--ring`, `--destructive`).
 - a typed object of the generated values, exported from the package for the Android app (NativeWind) and for chart colours.
 

@@ -8,11 +8,13 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 
 afterAll(closeDb);
 
-async function rowOf(id: string): Promise<{ contrast: string; theme: string; name: string }> {
+async function rowOf(
+  id: string,
+): Promise<{ contrast: string | null; theme: string; name: string }> {
   const [row] = await asMigrator(
     (m) =>
       m<
-        { contrast: string; theme: string; name: string }[]
+        { contrast: string | null; theme: string; name: string }[]
       >`select contrast, theme, name from users where id = ${id}`,
   );
   if (!row) throw new Error('user row exists');
@@ -56,7 +58,8 @@ describe('profile.contrast.set', () => {
       theme: 'system',
       name: 'contrast owner',
     });
-    expect((await rowOf(other.id)).contrast).toBe('standard');
+    // Nobody chose for the other person: their screens follow each device's own setting.
+    expect((await rowOf(other.id)).contrast).toBeNull();
 
     const rows = await asMigrator(
       (m) => m<
@@ -79,7 +82,7 @@ describe('profile.contrast.set', () => {
         entity_id: null,
         aggregate_type: 'user',
         aggregate_id: user.id,
-        before_json: { contrast: 'standard' },
+        before_json: { contrast: null },
         after_json: { contrast: 'high' },
       },
     ]);

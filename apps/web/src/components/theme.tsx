@@ -104,15 +104,15 @@ export function ThemeSwitch({ saved }: { saved: Theme }) {
 }
 
 /**
- * Before sign-out: the next person at a shared desk starts from the device's own setting, with
- * the standard contrast.
+ * Before sign-out: the next person at a shared desk starts from the device's own setting, its
+ * contrast too.
  */
 export function useForgetThemeOnThisDevice(): () => void {
   const { setTheme } = useTheme();
   return () => {
     setTheme('system');
     rememberOnThisDevice(undefined);
-    applyContrast(false);
+    applyContrast(undefined);
   };
 }
 

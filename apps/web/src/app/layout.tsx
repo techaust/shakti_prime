@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 import { ClientMessages } from '../i18n/client-messages';
 import { requestNonce } from '../nonce';
 import { browserSentrySettings } from '../observability/sentry-options';
-import { CONTRAST_COOKIE, HIGH_CONTRAST, isHighContrast, THEME_COOKIE } from '../theme';
+import { chosenContrast, CONTRAST_COOKIE, THEME_COOKIE } from '../theme';
 import './globals.css';
 import { Providers } from './providers';
 
@@ -38,15 +38,14 @@ export const viewport: Viewport = {
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // The profile's theme, mirrored in a cookie so the first paint on a device already uses it, and
-  // this device's higher-contrast choice.
+  // the contrast they chose; without a choice the page follows the device's own setting.
   const jar = await cookies();
   const saved = ThemeSchema.safeParse(jar.get(THEME_COOKIE)?.value);
-  const high = isHighContrast(jar.get(CONTRAST_COOKIE)?.value);
   return (
     <html
       lang="en"
       className={inter.variable}
-      data-contrast={high ? HIGH_CONTRAST : undefined}
+      data-contrast={chosenContrast(jar.get(CONTRAST_COOKIE)?.value)}
       suppressHydrationWarning
     >
       <body>

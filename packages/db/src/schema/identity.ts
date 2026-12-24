@@ -38,8 +38,11 @@ export const users = pgTable(
     image: text('image'),
     phone: text('phone'),
     theme: text('theme').notNull().default('system'),
-    /** Higher contrast for phones in daylight (docs/08-design-system.md §2.1), kept per person like the theme. */
-    contrast: text('contrast').notNull().default('standard'),
+    /**
+     * The contrast the person chose (docs/08-design-system.md §2.1), kept per person like the theme;
+     * null until they choose, while their screens follow each device's own setting.
+     */
+    contrast: text('contrast'),
     status: text('status').notNull().default('invited'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),

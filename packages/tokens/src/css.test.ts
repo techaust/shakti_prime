@@ -23,8 +23,9 @@ describe('generated CSS', () => {
     );
     expect(css).toContain(':root[data-theme="dark"] {');
     expect(css).toContain('color-scheme: light;');
-    // the system query, the explicit override and the scoped block, standard and high contrast
-    expect(css.match(/color-scheme: dark;/g)).toHaveLength(6);
+    // the system query, the explicit override and the scoped block, standard and high contrast,
+    // and the first two for a device set to more contrast
+    expect(css.match(/color-scheme: dark;/g)).toHaveLength(8);
   });
 
   it('declares the high-contrast variant of both themes under data-contrast="high"', () => {
@@ -41,6 +42,18 @@ describe('generated CSS', () => {
     expect(css.indexOf(':root[data-contrast="high"] {')).toBeGreaterThan(
       css.indexOf(':root[data-theme="dark"] {'),
     );
+  });
+
+  it('gives a device set to more contrast that variant, until the person has chosen one', () => {
+    const css = renderTokensCss();
+    const device = css.slice(css.indexOf('@media (prefers-contrast: more) {'));
+    expect(device).toContain('  :root:not([data-contrast]) {');
+    expect(device).toContain('  :root:not([data-contrast])[data-theme="dark"] {');
+    expect(device).toContain(
+      '@media (prefers-contrast: more) and (prefers-color-scheme: dark) {\n  :root:not([data-contrast]):not([data-theme="light"]) {',
+    );
+    // Only there: without the device's setting, no choice is the standard contrast.
+    expect(css.slice(0, css.indexOf(device))).not.toContain(':not([data-contrast])');
   });
 
   it('keeps the standard themes unchanged by the high-contrast variant', () => {

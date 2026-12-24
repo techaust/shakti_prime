@@ -27,8 +27,11 @@ export interface EntityGrants {
 export interface UserAccess {
   status: string;
   theme: string;
-  /** Standard or high (docs/08-design-system.md §2.1), kept per person like the theme. */
-  contrast: string;
+  /**
+   * Standard or high (docs/08-design-system.md §2.1), kept per person like the theme; null until the
+   * person has chosen, and their screens then follow the device.
+   */
+  contrast: string | null;
   name: string;
   email: string;
   twoFactorEnabled: boolean;
@@ -38,7 +41,7 @@ export interface UserAccess {
 const UserAccessSchema = z.object({
   status: z.string(),
   theme: z.string(),
-  contrast: z.string(),
+  contrast: z.string().nullable(),
   name: z.string(),
   email: z.string(),
   twoFactorEnabled: z.boolean(),

@@ -1,4 +1,4 @@
-import type { Theme } from '@shakti/contracts';
+import type { ContrastPreference, Theme } from '@shakti/contracts';
 
 /** Mirror of the profile's theme for server rendering (docs/08-design-system.md §7). */
 export const THEME_COOKIE = 'theme';
@@ -15,17 +15,22 @@ const ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
  */
 export const CONTRAST_COOKIE = 'contrast';
 
-/** The value `<html data-contrast>` takes, which selects the high-contrast token blocks. */
+/** The stronger contrast, as the profile, the cookie and `<html data-contrast>` name it. */
 export const HIGH_CONTRAST = 'high';
 
-export function isHighContrast(value: string | undefined): boolean {
-  return value === HIGH_CONTRAST;
+/**
+ * The contrast the person chose in the app, which is the value `<html data-contrast>` takes. Without
+ * one there is no attribute, and the page follows the device: a device set to more contrast gets the
+ * high-contrast tokens (`prefers-contrast` in `tokens.css`). The app's choice wins over the device's.
+ */
+export function chosenContrast(value: string | null | undefined): ContrastPreference | undefined {
+  return value === HIGH_CONTRAST || value === 'standard' ? value : undefined;
 }
 
-/** The cookie line for the choice; the standard contrast clears the cookie. */
-export function contrastCookie(high: boolean, secure: boolean): string {
-  const value = high ? HIGH_CONTRAST : '';
-  const maxAge = high ? ONE_YEAR_SECONDS : 0;
+/** The cookie line for the choice; `undefined`, no choice, clears it. */
+export function contrastCookie(choice: ContrastPreference | undefined, secure: boolean): string {
+  const value = choice ?? '';
+  const maxAge = choice === undefined ? 0 : ONE_YEAR_SECONDS;
   return `${CONTRAST_COOKIE}=${value}; Path=/; Max-Age=${String(maxAge)}; SameSite=Lax${secure ? '; Secure' : ''}`;
 }
 

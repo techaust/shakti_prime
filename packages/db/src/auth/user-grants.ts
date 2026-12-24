@@ -5,7 +5,7 @@ import { rawDb } from '../client';
 export interface UserGrantRow {
   status: string;
   theme: string;
-  contrast: string;
+  contrast: string | null;
   name: string;
   email: string;
   twoFactorEnabled: boolean;

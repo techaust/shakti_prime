@@ -59,10 +59,14 @@ function staticBlock(indent: string): string {
 /** The attribute the app sets on `<html>` for the high-contrast variant (docs/08-design-system.md §2.1). */
 export const HIGH_CONTRAST_SELECTOR = '[data-contrast="high"]';
 
+/** The person has chosen no contrast in the app, higher or not, so the page follows the device. */
+export const NO_CONTRAST_CHOICE = ':not([data-contrast])';
+
 /**
  * `tokens.css`: light on :root, dark under the system media query and under an explicit override;
  * then the high-contrast variant of each under `data-contrast="high"`, whose selectors are one
- * attribute more specific, so they win over the standard block of the same theme.
+ * attribute more specific, so they win over the standard block of the same theme; and that variant
+ * again for a device set to more contrast, until the person has chosen.
  */
 export function renderTokensCss(): string {
   return [
@@ -106,6 +110,22 @@ export function renderTokensCss(): string {
     '',
     `:root${HIGH_CONTRAST_SELECTOR}[data-theme="dark"] {`,
     themeBlock('dark', '  ', 'high'),
+    '}',
+    '',
+    '/* A device set to more contrast, until the person has chosen one in the app. */',
+    '@media (prefers-contrast: more) {',
+    `  :root${NO_CONTRAST_CHOICE} {`,
+    themeBlock('light', '    ', 'high'),
+    '  }',
+    `  :root${NO_CONTRAST_CHOICE}[data-theme="dark"] {`,
+    themeBlock('dark', '    ', 'high'),
+    '  }',
+    '}',
+    '',
+    '@media (prefers-contrast: more) and (prefers-color-scheme: dark) {',
+    `  :root${NO_CONTRAST_CHOICE}:not([data-theme="light"]) {`,
+    themeBlock('dark', '    ', 'high'),
+    '  }',
     '}',
     '',
     '.theme-light-high {',

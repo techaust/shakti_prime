@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrastCookie, CONTRAST_COOKIE, isHighContrast, themeCookie } from './theme';
+import { chosenContrast, contrastCookie, CONTRAST_COOKIE, themeCookie } from './theme';
 
 describe('themeCookie', () => {
   it('keeps the choice for a year, site-wide', () => {
@@ -18,19 +18,22 @@ describe('themeCookie', () => {
 });
 
 describe('contrastCookie', () => {
-  it('keeps the higher contrast for a year on this device and clears itself when turned off', () => {
-    expect(contrastCookie(true, true)).toBe(
+  it('keeps the choice for a year on this device, off too, and clears itself without one', () => {
+    expect(contrastCookie('high', true)).toBe(
       `${CONTRAST_COOKIE}=high; Path=/; Max-Age=31536000; SameSite=Lax; Secure`,
     );
-    expect(contrastCookie(false, false)).toBe(
+    // Turned off is a choice as well: it wins over a device set to more contrast.
+    expect(contrastCookie('standard', false)).toBe(
+      `${CONTRAST_COOKIE}=standard; Path=/; Max-Age=31536000; SameSite=Lax`,
+    );
+    expect(contrastCookie(undefined, false)).toBe(
       `${CONTRAST_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`,
     );
   });
 
-  it('reads only its own value as the higher contrast', () => {
-    expect(isHighContrast('high')).toBe(true);
-    expect(isHighContrast(undefined)).toBe(false);
-    expect(isHighContrast('')).toBe(false);
-    expect(isHighContrast('dark')).toBe(false);
+  it('reads only its own two values as a choice', () => {
+    expect(chosenContrast('high')).toBe('high');
+    expect(chosenContrast('standard')).toBe('standard');
+    for (const none of [undefined, null, '', 'dark']) expect(chosenContrast(none)).toBeUndefined();
   });
 });

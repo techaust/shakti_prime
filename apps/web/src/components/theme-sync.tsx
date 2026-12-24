@@ -34,15 +34,17 @@ export function ThemeSync({ saved }: { saved: Theme }) {
 }
 
 /**
- * Applies the higher contrast on this page and mirrors it in the cookie the first paint reads. A
- * browser that blocks cookies keeps it for this page only.
+ * Applies the person's choice of contrast on this page, higher or not, and mirrors it in the cookie
+ * the first paint reads; `undefined`, no choice, follows the device again. A browser that blocks
+ * cookies keeps it for this page only.
  */
-export function applyContrast(high: boolean): void {
+export function applyContrast(high: boolean | undefined): void {
   const root = document.documentElement;
-  if (high) root.dataset.contrast = HIGH_CONTRAST;
-  else delete root.dataset.contrast;
+  const choice = high === undefined ? undefined : high ? HIGH_CONTRAST : 'standard';
+  if (choice === undefined) delete root.dataset.contrast;
+  else root.dataset.contrast = choice;
   try {
-    document.cookie = contrastCookie(high, window.location.protocol === 'https:');
+    document.cookie = contrastCookie(choice, window.location.protocol === 'https:');
   } catch {
     // the choice lasts until the page is reloaded
   }
@@ -53,7 +55,7 @@ export function applyContrast(high: boolean): void {
  * renders it when this device's cookie differs from the profile, so a choice made on another
  * device reaches this one and the first paint is right from the next page on.
  */
-export function ContrastSync({ saved }: { saved: boolean }) {
+export function ContrastSync({ saved }: { saved: boolean | undefined }) {
   useEffect(() => {
     applyContrast(saved);
   }, [saved]);

@@ -19,7 +19,7 @@ import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
 import { searchReach, visibleActions } from '../../screens/menu-access';
 import { expiredSignInPath } from '../../session-gate';
-import { CONTRAST_COOKIE, isHighContrast } from '../../theme';
+import { chosenContrast, CONTRAST_COOKIE } from '../../theme';
 
 /**
  * The BOS route group: nobody reaches a screen without a usable session. The proxy has already
@@ -39,8 +39,8 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   const jar = await cookies();
   const collapsed = isSidebarCollapsed(jar.get(SIDEBAR_COOKIE)?.value);
   // The profile's contrast, and whether this device's first-paint cookie still says otherwise.
-  const high = session.access.contrast === 'high';
-  const contrastStale = isHighContrast(jar.get(CONTRAST_COOKIE)?.value) !== high;
+  const contrast = chosenContrast(session.access.contrast);
+  const contrastStale = chosenContrast(jar.get(CONTRAST_COOKIE)?.value) !== contrast;
   // The Agent Inbox's count in the top bar, for whoever acts on an inbox; read again whenever the
   // page is refreshed, as the inbox does after each decision. A failed read shows no count.
   // The bell's unread count, for everyone signed in; a failed read shows no count.
@@ -53,7 +53,9 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
     <ClientMessages scope="bos">
       <ThemeSync saved={theme} />
       <NoSignalGuard />
-      {contrastStale ? <ContrastSync saved={high} /> : null}
+      {contrastStale ? (
+        <ContrastSync saved={contrast === undefined ? undefined : contrast === 'high'} />
+      ) : null}
       <CompaniesInViewProvider companies={principal.entityIds}>
         <AppShell
           // A signed-in person always holds a staff role; agents never sign in here.
