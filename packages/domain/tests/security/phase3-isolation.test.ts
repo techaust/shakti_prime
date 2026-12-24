@@ -352,6 +352,24 @@ beforeAll(async () => {
   ).returnId;
   await act(manager, sendReturn, { entityId: E, returnId: ids.supplierReturn });
 
+  // A return still to receive, of an item another order waits for.
+  const waited = await freshItem(w);
+  await gain(w, s.binA, waited, '1', GAIN_COST);
+  const sold = await confirmedOrder(w, [{ itemId: waited, qty: '1', total: '1000.00' }]);
+  const soldDispatch = await draftDispatch(w, sold.orderId);
+  await completeDispatch(w, soldDispatch);
+  await confirmedOrder(w, [{ itemId: waited, qty: '1', total: '1000.00' }]);
+  const [soldLine] = await dispatchLinesOf(soldDispatch);
+  ids.openReturn = (
+    await act<{ returnId: string }>(manager, createReturn, {
+      entityId: E,
+      kind: 'customer',
+      dispatchId: soldDispatch,
+      reason: 'The customer has one already',
+      lines: [{ sourceLineId: soldLine?.id, qty: '1' }],
+    })
+  ).returnId;
+
   // A transfer to the other hub, valued at the moving average.
   ids.transfer = (
     await act<{ dispatchId: string }>(manager, createDispatch, {
@@ -837,7 +855,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       ),
     ),
   readReturnWaiters: (ctx) =>
-    returnWork.readReturnWaiters(ctx, { entityId: E, returnId: ids.customerReturn }),
+    returnWork.readReturnWaiters(ctx, { entityId: E, returnId: ids.openReturn }),
   listLeftovers: (ctx) => leftovers.listLeftovers(ctx, { limit: 100 }),
   listClaimWork: async (ctx) =>
     Promise.all(
