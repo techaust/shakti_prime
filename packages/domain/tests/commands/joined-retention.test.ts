@@ -306,6 +306,85 @@ describe('a customer and the ones joined into it go together', () => {
     ]);
   });
 
+  it('nor does a card of two leads, one of them put away since; one on the screens holds', async () => {
+    const [one, other] = [await customer(), await customer()];
+    const [low, high] = [one.lead, other.lead].sort();
+    await asMigrator(
+      (m) => m`insert into duplicate_candidates (id, entity_id, kind, opportunity_id,
+                                                 other_opportunity_id, reason, confidence, created_by)
+               values (${newId()}, 1, 'lead', ${low ?? ''}, ${high ?? ''}, 'phone', 90, ${exec.id})`,
+    );
+    await age(one.account, other.account);
+    expect(await clean(one.lead)).toEqual([]);
+    expect(await clean(other.lead)).toEqual([]);
+    await asMigrator(
+      (m) => m`update opportunities set archived_at = now() where id = ${other.lead}`,
+    );
+    await age(other.account);
+    // The card is on no screen now: neither the live lead nor the one put away is held by it.
+    expect(await clean(one.lead)).toEqual([one.lead]);
+    expect(await clean(other.lead)).toEqual([other.lead]);
+  });
+
+  it('when the join was undone and made again, and one alone after an undo', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    const first = await join(kept.account, joined.account);
+    await undo(first.id);
+    await age(kept.account);
+    const theirs = await everyRow(joined);
+    // Apart again, each is judged alone.
+    expect(await windowOf(kept.lead)).toBe('stale');
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    expect(await everyRow(joined)).not.toEqual(theirs);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+    const [alone, back] = [await customer(), await customer()];
+    await undo((await join(alone.account, back.account)).id);
+    await age(alone.account);
+    const before = await everyRow(back);
+    expect(await clean(alone.lead)).toEqual([alone.lead]);
+    expect(await everyRow(back)).toEqual(before);
+    expect(await accounts(back.account)).toMatchObject([{ name: back.name, anonymised: false }]);
+  });
+
+  it('or not at all: a failure on the joined one takes everything back and is counted once', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    const files = [await paper(kept.account, `Bill ${kept.name}.jpg`, true)];
+    const before = [await everyRow(kept, joined), await fileRows(...files)];
+    await asMigrator((m) =>
+      m.unsafe(`
+        create function public.retention_test_refuse_joined() returns trigger language plpgsql as $$
+        begin
+          if new.id = '${joined.account}'::uuid then raise exception 'refused for %', old.name; end if;
+          return new;
+        end $$;
+        create trigger retention_test_refuse_joined before update on accounts
+          for each row execute function public.retention_test_refuse_joined()`),
+    );
+    try {
+      const [row] = (await asPrincipal(workers, ({ tx }) =>
+        tx.execute(sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, ${list([kept.lead])}::uuid[],
+                                                        '{}'::uuid[]) as result`),
+      )) as unknown as { result: CleanUp }[];
+      expect(row?.result).toEqual({
+        leads: [],
+        kept: 0,
+        failed: 1,
+        error: 'failed with code P0001',
+      });
+    } finally {
+      await asMigrator((m) =>
+        m.unsafe(`drop trigger retention_test_refuse_joined on accounts;
+                  drop function public.retention_test_refuse_joined()`),
+      );
+    }
+    expect([await everyRow(kept, joined), await fileRows(...files)]).toEqual(before);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+  });
+
   it('but never through a lead found on a customer joined away, which no command leaves there', async () => {
     const [kept, joined] = [await customer(), await customer()];
     await join(kept.account, joined.account);
@@ -443,7 +522,8 @@ describe('what is already erased does not hold the rest', () => {
     expect((await accounts(asks.account))[0]).toMatchObject({ name: '', anonymised: true });
     // The erasure is a change like any other: nobody goes before the period is over again.
     expect(await clean(stays.lead)).toEqual([]);
-    await age(stays.account, asks.account);
+    // The blanked customer's own row is newer than all else, and holds nothing.
+    await age(stays.account);
     const theirs = async () => [
       await rowsOf('accounts', 'id', asks.account),
       await rowsOf('opportunities', 'id', asks.lead),
@@ -738,6 +818,39 @@ describe('what goes with them, as in an erasure', () => {
     expect(await placesOf([...allOf(kept, joined), ...numbers])).toEqual([]);
   });
 
+  it('the same papers and files an erasure of the person takes, no more and no less', async () => {
+    const left = async (c: Customer, files: string[]) => [
+      await fileRows(...files),
+      (await rowsOf('documents', 'account_id', c.account)).length,
+      (await rowsOf('identity_documents', 'account_id', c.account)).length,
+      await placesOf(allOf(c)),
+    ];
+    const papersOf = async (c: Customer): Promise<string[]> => {
+      const removed = await paper(c.account, `Old ${c.name}.jpg`, false);
+      await asMigrator((m) => m`update files set deleted_at = now() where id = ${removed}`);
+      const filed = await paper(c.account, `Bill ${c.name}.jpg`, true);
+      return [
+        removed,
+        filed,
+        await paper(c.account, `Loose ${c.name}.jpg`, false),
+        (await chatOf(c)).photo,
+      ];
+    };
+    const [asks, idle] = [await customer(), await customer()];
+    const [askedFiles, idleFiles] = [await papersOf(asks), await papersOf(idle)];
+    await erase({ kind: 'lead', id: asks.lead });
+    await age(idle.account);
+    expect(await clean(idle.lead)).toEqual([idle.lead]);
+    const after = await left(idle, idleFiles);
+    expect(after).toEqual(await left(asks, askedFiles));
+    expect(after).toEqual([
+      [{ ...GONE_FILE, pending: false }, GONE_FILE, GONE_FILE, GONE_FILE],
+      0,
+      0,
+      [],
+    ]);
+  });
+
   it('the files the person sent on WhatsApp, as the one named default says', async () => {
     const [kept, joined] = [await customer(), await customer()];
     const chats = [await chatOf(kept), await chatOf(joined)];
@@ -973,28 +1086,24 @@ describe('who may reach it', () => {
     );
   };
   const none = `'{}'::uuid[]`;
-  const papers = `select app.erase_privacy_projects(1::smallint, ${Array(9).fill(none).join(', ')})`;
 
-  it('the papers’ part of an erasure opens for the clean-up and an erasure alone, and to no role', async () => {
-    expect(await asOwner(['privacy.write:entity'], papers)).toBe('allowed');
-    expect(await asOwner(['crm.retention.run:entity'], papers)).toBe('allowed');
-    expect(await asOwner([], papers)).toMatch(/is required/);
-    expect(await asOwner(['crm.lead.write:all', 'files.process:all'], papers)).toMatch(
-      /is required/,
-    );
+  it('no request role runs any part of it but the two definers of the job', async () => {
     const roles = await asMigrator(
       (m) => m<{ fn: string; role: string }[]>`
         select p.proname as fn, r.rolname as role
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace
           cross join pg_roles r
          where n.nspname = 'app'
-           and p.proname in ('erase_privacy_projects', 'retention_customers', 'retention_takes_chat_files',
-                             'lead_kept_reason', 'lead_idle', 'customer_idle', 'lead_is_stale')
+           and p.proname in ('retention_customers', 'retention_papers', 'retention_takes_chat_files',
+                             'lead_kept_reason', 'lead_idle', 'customer_idle', 'lead_is_stale',
+                             'retention_kept_lapse_merge')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
                              'outbox_publisher', 'webhook_receiver', 'anon', 'authenticated')
            and has_function_privilege(r.oid, p.oid, 'EXECUTE')`,
     );
-    expect(roles).toEqual([]);
+    expect(roles.filter((r) => r.fn !== 'retention_kept_lapse_merge')).toEqual([]);
+    // A trigger's function answers nobody who calls it; the general grants test holds its rule.
+    expect(roles.filter((r) => r.role === 'readonly_reporter')).toEqual([]);
   });
 
   it('and the clean-up’s permission erases no one on request', async () => {
@@ -1004,6 +1113,12 @@ describe('who may reach it', () => {
       await asOwner(
         ['crm.retention.run:entity'],
         `select app.erase_privacy_subject(1::smallint, '${requestId}'::uuid)`,
+      ),
+    ).toBe('privacy.write is required');
+    expect(
+      await asOwner(
+        ['crm.retention.run:entity'],
+        `select app.erase_privacy_projects(1::smallint, ${Array(9).fill(none).join(', ')})`,
       ),
     ).toBe('privacy.write is required');
   });

@@ -6,8 +6,7 @@
 --
 -- Restated from their latest text: app.lead_kept_reason(), app.lead_idle(), app.lead_is_stale() and
 -- app.retention_kept_lapse_merge() (the clean-up's first migration), app.customer_idle() (the
--- WhatsApp fix), app.anonymise_stale_leads() (the Co-pilot's notes) and app.erase_privacy_projects()
--- (the erasure of a person's own records), whose guard alone changes.
+-- WhatsApp fix) and app.anonymise_stale_leads() (the Co-pilot's notes).
 
 -- 1. The customers judged together: this one and every one joined into it, through as many joins as
 --    there are, in id order. Of a customer that is itself joined into another it answers only that
@@ -42,8 +41,8 @@ revoke execute on function app.retention_takes_chat_files() from public, app_use
 
 -- 3. Why a lead is kept, whatever the time, or null when nothing keeps it, asked of its customer
 --    and every customer joined into it. The lead's own facts first: won; Qualified reached
---    (`qualified_at`). Then what any of them has: a quote, an order (a project, a payment and a loan
---    each have one) or a commission; a product with a serial number or a warranty claim (`product`),
+--    (`qualified_at`). Then what any of them has: a quote; an order (a project, a payment, a loan and
+--    a commission each have one); a product with a serial number or a warranty claim (`product`),
 --    whose name the warranty needs, as an erasure keeps it; a dealer's credit or a referral partner's
 --    record; another lead that won or reached Qualified (`other_lead`); a company that knows any of
 --    them with no lead of any of them there, such as a customers file or a dealer (`customer`); the
@@ -62,9 +61,7 @@ begin
                or exists (select 1 from public.quotes x where x.account_id = any (v_ids)) then 'quote'
              when exists (select 1 from public.sales_orders x where x.opportunity_id = o.id)
                or exists (select 1 from public.sales_orders x where x.account_id = any (v_ids)) then 'order'
-             when exists (select 1 from public.opportunities l
-                            join public.commission_accruals x on x.opportunity_id = l.id
-                           where l.account_id = any (v_ids))
+             when exists (select 1 from public.commission_accruals x where x.opportunity_id = o.id)
                then 'commission'
              when exists (select 1 from public.serials x where x.account_id = any (v_ids))
                or exists (select 1 from public.warranty_claims x where x.account_id = any (v_ids))
@@ -269,160 +266,47 @@ update public.opportunities
  where retention_kept_reason = 'merge';
 --> statement-breakpoint
 
--- 9. The erasure's part for papers, uploads and the last digits of identity papers, as it stood but
---    for its guard: the clean-up calls it too, so its permission opens it. No request role may run
---    it, so nobody gains anything.
-create or replace function app.erase_privacy_projects(
-  p_entity smallint, p_full uuid[], p_kept_accounts uuid[], p_leads uuid[], p_threads uuid[],
-  p_orders uuid[], p_documents uuid[], p_uploads uuid[], p_projects uuid[], p_waiting uuid[]
-) returns jsonb
-  language plpgsql volatile security definer set search_path = '' as $$
+-- 9. The papers of customers who go: those filed for them, with the last digits of the identity
+--    numbers on them, every upload never filed, the papers sent by chat and never filed, and the
+--    visit times offered and not chosen. What app.erase_privacy_projects() takes of a customer erased
+--    whole with nothing kept, which only a person's request may open; a paper of a project stays with
+--    it here as there, though a customer with a project has an order and is never reached. It answers
+--    the files they were and the ids whose audit rows are blanked, and marks no file itself.
+create or replace function app.retention_papers(p_accounts uuid[], p_threads uuid[],
+                                                out files uuid[], out audit text[])
+  language plpgsql volatile set search_path = '' as $$
 declare
-  v_erased_whole uuid[];
-  v_projects uuid[];
   v_documents uuid[];
-  v_files uuid[];
-  v_audit text[];
-  v_counts jsonb := '{}'::jsonb;
-  v_kept jsonb;
-  v_n integer;
 begin
-  if app.user_id() is null
-     or not (app.has_perm('privacy.write:entity') or app.has_perm('crm.retention.run:entity')) then
-    raise exception 'privacy.write is required' using errcode = '42501';
-  end if;
-  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
-    raise exception 'the company is outside the request' using errcode = '42501';
-  end if;
-  v_erased_whole := array(select a from pg_catalog.unnest(p_full) a
-                           where not (a = any (p_kept_accounts)));
-  v_projects := array(select pj.id from public.projects pj where pj.account_id = any (p_full))
-    || p_projects;
-  -- A paper goes with the customer it was filed for, whichever merge brought it since; one filed for
-  -- a project stays with the project.
   v_documents := array(select d.id from public.documents d
-                        where d.account_id = any (p_full) and d.project_id is null
-                          and app.customer_of_record(d.account_id, 'documents', d.id)
-                              = any (v_erased_whole))
-    || p_documents;
-
-  -- The ids whose audit rows hold the person's papers, answers, places or name.
-  v_audit := array(
-    select x.id::text from public.surveys x where x.project_id = any (v_projects)
-    union all select x.id::text from public.survey_photos x where x.project_id = any (v_projects)
-    union all select x.id::text from public.project_signatures x where x.project_id = any (v_projects)
-    union all select x.id::text from public.documents x
-               where x.account_id = any (p_full) or x.id = any (p_documents) or x.project_id = any (p_projects)
-    union all select x.id::text from public.document_requests x
-               where x.account_id = any (p_full) or x.project_id = any (p_projects)
+                        where d.account_id = any (p_accounts) and d.project_id is null);
+  audit := array(
+    select d::text from pg_catalog.unnest(v_documents) d
+    union all select x.id::text from public.document_requests x where x.account_id = any (p_accounts)
     union all select x.id::text from public.document_intakes x
-               where x.account_id = any (p_full) or x.thread_id = any (p_threads)
-    union all select x.id::text from public.visit_offers x where x.thread_id = any (p_threads)
-    union all select x.id::text from public.subsidy_applications x where x.project_id = any (v_projects)
-    union all select x.id::text from public.subsidy_gates x where x.project_id = any (v_projects)
-    union all select x.id::text from public.discom_packs x where x.project_id = any (v_projects));
-
-  -- The files erased: the papers of a customer erased whole; every upload for a customer that was
-  -- never filed, the kept ones' too, since no record the law keeps holds it; and the copies of the
-  -- papers sent that were never filed (their WhatsApp source is erased with the chat's media).
-  v_files := array(
-    select d.file_id from public.documents d where d.id = any (v_documents)
-    union select f.id from public.files f
-     where f.purpose = 'customer_document' and f.account_id = any (p_full)
-       and f.deleted_at is null
+               where x.account_id = any (p_accounts) or x.thread_id = any (p_threads)
+    union all select x.id::text from public.visit_offers x where x.thread_id = any (p_threads));
+  files := array(
+    select f.id from public.files f
+     where f.purpose = 'customer_document' and f.account_id = any (p_accounts) and f.deleted_at is null
        and not exists (select 1 from public.documents d
                         where d.file_id = f.id and not (d.id = any (v_documents)))
        and not exists (select 1 from public.identity_documents i
                         where i.masked_file_id = f.id and not (i.document_id = any (v_documents)))
-       -- A paper sent on WhatsApp goes with its intake, below, unless its customer goes.
-       and (app.customer_of_record(f.account_id, 'files', f.id) = any (v_erased_whole)
-            or not exists (select 1 from public.document_intakes i
-                            where f.id in (i.masked_file_id, i.source_file_id)))
-    union select u from pg_catalog.unnest(p_uploads) u
-    union select i.masked_file_id from public.identity_documents i
-     where i.document_id = any (v_documents)
-    union select i.masked_file_id from public.document_intakes i
-     where i.thread_id = any (p_threads) and i.state <> 'ready' and i.masked_file_id is not null
-    union select i.source_file_id from public.document_intakes i
-     where i.thread_id = any (p_threads) and i.state <> 'ready');
-
+    union select d.file_id from public.documents d where d.id = any (v_documents)
+    union select i.masked_file_id from public.identity_documents i where i.document_id = any (v_documents)
+    union select u.id from public.document_intakes i
+           cross join lateral (values (i.masked_file_id), (i.source_file_id)) u(id)
+           where i.thread_id = any (p_threads) and i.state <> 'ready' and u.id is not null);
   delete from public.document_intakes i
-   where i.thread_id = any (p_threads) and i.state <> 'ready';
-  get diagnostics v_n = row_count;
-  v_counts := v_counts || pg_catalog.jsonb_build_object('intakes', v_n);
-
-  delete from public.document_intakes i where i.document_id = any (v_documents);
+   where (i.thread_id = any (p_threads) and i.state <> 'ready') or i.document_id = any (v_documents);
   delete from public.identity_documents i where i.document_id = any (v_documents);
   delete from public.documents d where d.id = any (v_documents);
-  get diagnostics v_n = row_count;
-  v_counts := v_counts || pg_catalog.jsonb_build_object('documents', v_n);
-
   delete from public.visit_offers v where v.thread_id = any (p_threads) and v.chosen_at is null;
-  get diagnostics v_n = row_count;
-  v_counts := v_counts || pg_catalog.jsonb_build_object('visit_offers', v_n);
-
-  v_kept := array_to_json(array_remove(array[
-    -- A record of a project under a subsidy scheme is kept for the scheme; any other is kept with
-    -- the project, for the tax records.
-    (select pg_catalog.jsonb_build_object('record', 'surveys', 'count', pg_catalog.count(*), 'reason', 'government_records')
-       from public.surveys x join public.projects pj on pj.id = x.project_id
-      where x.project_id = any (v_projects) and pj.scheme <> 'none' having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'surveys', 'count', pg_catalog.count(*), 'reason', 'tax_records')
-       from public.surveys x join public.projects pj on pj.id = x.project_id
-      where x.project_id = any (v_projects) and pj.scheme = 'none' having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'site_photos', 'count', pg_catalog.count(*), 'reason', 'government_records')
-       from public.survey_photos x join public.projects pj on pj.id = x.project_id
-      where x.project_id = any (v_projects) and pj.scheme <> 'none' having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'site_photos', 'count', pg_catalog.count(*), 'reason', 'tax_records')
-       from public.survey_photos x join public.projects pj on pj.id = x.project_id
-      where x.project_id = any (v_projects) and pj.scheme = 'none' having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'signatures', 'count', pg_catalog.count(*), 'reason', 'handover_proof')
-       from public.project_signatures x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
-    -- J11: the project's handover and its maintenance contract terms, kept as proof of the handover.
-    (select pg_catalog.jsonb_build_object('record', 'handover', 'count', pg_catalog.sum(n), 'reason', 'handover_proof')
-       from (select pg_catalog.count(*) as n from public.project_handovers x where x.project_id = any (v_projects)
-             union all
-             select pg_catalog.count(*) from public.cmc_register x where x.project_id = any (v_projects)) c
-     having pg_catalog.sum(n) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'documents', 'count', pg_catalog.count(*), 'reason', 'government_records')
-       from (select x.project_id from public.documents x
-              where (x.account_id = any (p_full) or x.project_id = any (p_projects))
-                and not (x.id = any (p_waiting))
-             union all
-             select x.project_id from public.document_requests x
-              where x.account_id = any (p_full) or x.project_id = any (p_projects)) x
-       left join public.projects pj on pj.id = x.project_id
-      where coalesce(pj.scheme, 'none') <> 'none' having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'documents', 'count', pg_catalog.count(*), 'reason', 'tax_records')
-       from (select x.project_id from public.documents x
-              where (x.account_id = any (p_full) or x.project_id = any (p_projects))
-                and not (x.id = any (p_waiting))
-             union all
-             select x.project_id from public.document_requests x
-              where x.account_id = any (p_full) or x.project_id = any (p_projects)) x
-       left join public.projects pj on pj.id = x.project_id
-      where coalesce(pj.scheme, 'none') = 'none' having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'visits', 'count', pg_catalog.count(*), 'reason', 'tax_records')
-       from public.schedule_slots x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'subsidy', 'count', pg_catalog.count(*), 'reason', 'government_records')
-       from public.subsidy_applications x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'inspections', 'count', pg_catalog.count(*), 'reason', 'warranty')
-       from public.qc_inspections x where x.project_id = any (v_projects) having pg_catalog.count(*) > 0),
-    (select pg_catalog.jsonb_build_object('record', 'job_costs', 'count', pg_catalog.sum(n), 'reason', 'job_costs')
-       from (select pg_catalog.count(*) as n from public.project_cost_lines x where x.project_id = any (v_projects)
-             union all
-             select pg_catalog.count(*) from public.job_cost_entries x where x.project_id = any (v_projects)
-             union all
-             select pg_catalog.count(*) from public.job_budgets x where x.sales_order_id = any (p_orders)) c
-     having pg_catalog.sum(n) > 0)
-  ], null))::jsonb;
-
-  return pg_catalog.jsonb_build_object(
-    'erased', v_counts, 'kept', v_kept,
-    'files', coalesce(pg_catalog.to_jsonb(array(select f from pg_catalog.unnest(v_files) f where f is not null)), '[]'::jsonb),
-    'audit', pg_catalog.to_jsonb(v_audit));
 end
 $$;
+--> statement-breakpoint
+revoke execute on function app.retention_papers(uuid[], uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
 
 -- 10. Anonymises the customers of the named leads of one company of the request, one customer at a
@@ -475,7 +359,6 @@ declare
   v_leads uuid[];
   v_contacts uuid[];
   v_threads uuid[];
-  v_papers jsonb;
   v_paper_ids text[];
   v_files uuid[];
   v_subjects uuid[];
@@ -568,14 +451,9 @@ begin
       continue when exists (select 1 from pg_catalog.unnest(v_leads) l(id)
                              where not app.lead_is_stale(l.id, v_cutoff));
 
-      -- The papers filed for them, the uploads never filed and the identity records go by the
-      -- erasure's own part, with nothing kept: it answers the files they were and the ids whose
-      -- audit rows are blanked.
-      v_papers := app.erase_privacy_projects(p_entity, v_ids, '{}'::uuid[], v_all_leads, v_threads,
-                                             '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '{}'::uuid[],
-                                             '{}'::uuid[]);
-      v_paper_ids := array(select pg_catalog.jsonb_array_elements_text(v_papers -> 'audit'));
-      v_files := array(select f::uuid from pg_catalog.jsonb_array_elements_text(v_papers -> 'files') f);
+      -- Their papers (step 9), and the files the person sent on WhatsApp by the named default.
+      select p.files, p.audit into v_files, v_paper_ids
+        from app.retention_papers(v_ids, v_threads) p;
       if app.retention_takes_chat_files() then
         v_files := v_files || array(select m.file_id from public.whatsapp_messages m
                                      where m.thread_id = any (v_threads) and m.direction = 'inbound'

@@ -233,7 +233,7 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
   retention_kept_lapse_merge: {
     writes: ['opportunities'],
     reason:
-      'Undoing a merge ends the reason the leads of both customers were kept, in every company.',
+      'A merge and its undoing change who is judged together, so the leads of both customers are looked at again, in every company.',
   },
   retention_kept_lapse_type: {
     writes: ['opportunities'],
