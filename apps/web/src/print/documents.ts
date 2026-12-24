@@ -4,10 +4,13 @@
 // template that prints it, and, once the document has a record of its own (a quote, with S1), the
 // command that attaches the PDF to it. A type with no entry here is refused by the worker.
 import {
+  CHALLAN_PDF_AS_READY,
+  CHALLAN_PDF_CANCELLED,
   DomainError,
   guideOfVersion,
   PO_PDF_AS_APPROVED,
   type ChallanForPrint,
+  type ChallanPdfVersion,
   type Guide,
   type HandoverKitForPrint,
   PO_PDF_CANCELLED,
@@ -96,6 +99,9 @@ export interface LoadContext {
   today: string;
 }
 
+/** What a read of the job's own record needs. */
+export type ReadContext = Pick<LoadContext, 'principal' | 'entityId' | 'requestId'>;
+
 /** What an attach step is given: the worker principal of the job's company and the runtime. */
 export interface AttachContext {
   principal: Principal;
@@ -117,9 +123,10 @@ export interface DocumentType<D> {
   render: (data: D) => Promise<PrintDocument> | PrintDocument;
   /**
    * Whether the job asks for a file this app would now fill with something else (a guide's edition
-   * of another release): the worker then finishes it without printing.
+   * of another release, a challan whose dispatch was cancelled before it printed): the worker then
+   * finishes it without printing.
    */
-  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
+  outdated?: (target: DocumentTarget, ctx: ReadContext) => Promise<boolean>;
   /**
    * Attaches the recorded file to the document's own record, for a document that has one (a
    * quote's PDF on the quote); run after the file is recorded, again on a delivery that runs
@@ -296,7 +303,7 @@ const roleGuide: DocumentType<GuidePrint> = {
   render: (data) => renderGuide(data),
   // A job asked for before a release, or by one since taken back, names another edition's file,
   // which must never hold these words: nothing is printed, and asking again gets the current guide.
-  outdated: async (target, entityId) => {
+  outdated: async (target, { entityId }) => {
     const guide = guideOfVersion(target.version);
     return guide !== undefined && !(await currentGuideFile(entityId, guide, target.documentId));
   },
@@ -513,11 +520,19 @@ export function proformaPrintOf(
       total: proforma.grandTotal,
       totalInWords: rupeesInWords(proforma.grandTotal, t),
     },
-    payments: proforma.milestones.filter(isListedPayment).map((m) => ({
-      label: m.label,
-      due: t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 }),
-      amount: m.amount,
-    })),
+    payments: proforma.milestones.filter(isListedPayment).map((m) => {
+      const rule = t(`proforma.dueRule.${m.dueRule}`, { days: m.dueDays ?? 0 });
+      return {
+        label: m.label,
+        due:
+          m.waitsForLoan === null
+            ? rule
+            : t('proforma.afterLoan', { rule, loan: m.waitsForLoan }),
+        amount: m.amount,
+      };
+    }),
+    // Nobody is asked for anything against a cancelled proforma, waived or not.
+    restNotAsked: !cancelled && proforma.milestones.some((m) => !isListedPayment(m)),
     preparedBy: proforma.preparedBy ?? '',
   };
 }
@@ -568,7 +583,7 @@ export interface RegisteredDocument {
     target: DocumentTarget,
     ctx: LoadContext,
   ) => Promise<{ document: PrintDocument; fileName: string }>;
-  outdated?: (target: DocumentTarget, entityId: number) => Promise<boolean>;
+  outdated?: (target: DocumentTarget, ctx: ReadContext) => Promise<boolean>;
   attach?: (target: DocumentTarget, fileId: string, ctx: AttachContext) => Promise<void>;
 }
 
@@ -646,6 +661,25 @@ interface ChallanPrint {
   printedOn: string;
 }
 
+/** A job's version of a challan's PDF; any other number is a type no loader prints. */
+function challanVersion(target: DocumentTarget): ChallanPdfVersion {
+  if (target.version === CHALLAN_PDF_AS_READY || target.version === CHALLAN_PDF_CANCELLED) {
+    return target.version;
+  }
+  throw new DomainError('not_found', `a delivery challan has no version ${target.version}`, {
+    reason: 'document_type_unknown',
+  });
+}
+
+function readChallan(target: DocumentTarget, ctx: ReadContext): Promise<ChallanForPrint> {
+  return executeQuery(
+    ctx.principal,
+    { entityIds: [ctx.entityId], requestId: ctx.requestId },
+    (q) => loadChallanForPrint(q, target.documentId),
+    { name: 'print.challan.load' },
+  );
+}
+
 const challanDocument: DocumentType<ChallanPrint> = {
   purpose: 'challan_pdf',
   // One file per request to print: a delivery that runs again finds the file it recorded.
@@ -653,24 +687,35 @@ const challanDocument: DocumentType<ChallanPrint> = {
   fileName: (print) =>
     printCopy()('challan.fileName', { number: print.data.challanNo.replaceAll('/', '-') }),
   load: async (target, ctx) => {
-    const data = await executeQuery(
-      ctx.principal,
-      { entityIds: [ctx.entityId], requestId: ctx.requestId },
-      (q) => loadChallanForPrint(q, target.documentId),
-      { name: 'print.challan.load' },
-    );
+    const version = challanVersion(target);
+    const data = await readChallan(target, ctx);
     if (data.entityId !== ctx.entityId) {
       throw new DomainError('internal', 'the print loader read another company');
+    }
+    if (version === CHALLAN_PDF_CANCELLED && data.state !== 'cancelled') {
+      throw new DomainError('not_found', 'only a cancelled dispatch prints its challan again', {
+        reason: 'dispatch_missing',
+      });
     }
     return { data, company: await loadCompanyLetterhead(ctx), printedOn: ctx.today };
   },
   render: (print) => renderChallan(print.data, print.company, print.printedOn),
+  // Its dispatch was cancelled before the challan printed: only the marked one is printed, by the
+  // job of the cancel, so nobody is told of an earlier paper that nobody had.
+  outdated: async (target, ctx) =>
+    challanVersion(target) === CHALLAN_PDF_AS_READY &&
+    (await readChallan(target, ctx)).state === 'cancelled',
   attach: async (target, fileId, ctx) => {
     await executeCommand(
       ctx.principal,
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachChallanPdf,
-      { entityId: ctx.entityId, challanId: target.documentId, fileId },
+      {
+        entityId: ctx.entityId,
+        challanId: target.documentId,
+        fileId,
+        version: challanVersion(target),
+      },
       { hosted: ctx.hosted },
     );
   },

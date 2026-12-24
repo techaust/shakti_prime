@@ -6,6 +6,7 @@ const payment = (over: Partial<AskedPayment> = {}): AskedPayment => ({
   paidAmount: '0.00',
   dueOn: null,
   state: 'pending',
+  waitsForLoan: null,
   ...over,
 });
 const DUE = { state: 'due', dueOn: '2026-12-05' } as const;
@@ -64,6 +65,31 @@ describe('proformaAsk: what a proforma asks its reader to pay', () => {
       of: 1,
     });
     expect(ask([payment({ state: 'waived' })])).toEqual({ kind: 'settled' });
+  });
+
+  it('names no amount for a payment the customer’s loan holds back, only what it waits for', () => {
+    const held = payment({ waitsForLoan: 'disbursed' });
+    expect(ask([held, payment({ amount: '60000.00' })])).toEqual({
+      kind: 'loan',
+      until: 'disbursed',
+      position: 1,
+      of: 2,
+    });
+    // It fell due before the loan was asked for: held all the same, as the reminders hold it.
+    expect(ask([payment({ ...DUE, waitsForLoan: 'sanctioned' })])).toEqual({
+      kind: 'loan',
+      until: 'sanctioned',
+      position: 1,
+      of: 1,
+    });
+    // What is due without the loan is asked for, and the held payment is not in the sum.
+    expect(ask([held, payment({ ...DUE, amount: '60000.00' })])).toEqual({
+      kind: 'now',
+      amount: '60000.00',
+      received: '0.00',
+      positions: [2],
+      of: 2,
+    });
   });
 
   it('asks for nothing once every payment is settled', () => {

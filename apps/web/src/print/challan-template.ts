@@ -17,6 +17,7 @@ import {
   answer,
   answerBand,
   cancelledBox,
+  cancelledWords,
   footWords,
   linesTable,
   pairs,
@@ -86,6 +87,7 @@ export function renderChallan(
     list.length === 0
       ? ''
       : html`<div class="detail">${t('challan.serials')} ${unbroken(list)}</div>`;
+  const cancelled = data.state === 'cancelled';
   const facts: Pair[] = [
     [t('paper.number'), data.challanNo],
     [t('paper.date'), formatDate(data.createdAt)],
@@ -172,7 +174,7 @@ export function renderChallan(
     'boxed',
   )}`;
   const body = html`${paperHead({ company, title, facts }, t)}
-  ${data.state === 'cancelled' ? cancelledBox(null, t('challan.cancelledNote'), t) : ''}
+  ${cancelled ? cancelledBox(data.cancelledAt, t('challan.cancelledNote'), t) : ''}
   ${answerBand([
     hubAnswer(collected ? t('challan.collectedFrom') : t('challan.from'), data.fromHub, t),
     ...to,
@@ -199,5 +201,6 @@ export function renderChallan(
     css,
     body,
     foot: footWords({ company, paper: title, number: data.challanNo, printedOn }, t),
+    ...(cancelled ? { cancelled: cancelledWords(data.cancelledAt, t) } : {}),
   });
 }

@@ -1,5 +1,7 @@
 import {
   CancelDispatchInput,
+  CHALLAN_PDF_AS_READY,
+  CHALLAN_PDF_CANCELLED,
   CreateDispatchInput,
   DeliverDispatchInput,
   DepartDispatchInput,
@@ -11,6 +13,7 @@ import {
   PickDispatchInput,
   ReadyDispatchInput,
   RecordEwayBillInput,
+  type ChallanPdfVersion,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
@@ -78,6 +81,22 @@ async function changed(
     challanNo: after.challanNo,
     orderState,
   };
+}
+
+/** Asks the render worker for the dispatch's challan on the company's letterhead, as `version`. */
+function requestChallanPrint(
+  ctx: CommandContext,
+  d: DispatchFacts,
+  challanId: string,
+  version: ChallanPdfVersion,
+): void {
+  ctx.emit({
+    type: 'print.document.requested',
+    entityId: d.entityId,
+    aggregateType: 'dispatch',
+    aggregateId: d.id,
+    payload: { documentType: 'delivery_challan', documentId: challanId, version },
+  });
 }
 
 /**
@@ -253,14 +272,7 @@ export const readyDispatch = defineCommand({
         packageCount: input.packages.length,
       },
     });
-    // The render worker prints the challan on the company's letterhead and attaches its PDF.
-    ctx.emit({
-      type: 'print.document.requested',
-      entityId: d.entityId,
-      aggregateType: 'dispatch',
-      aggregateId: d.id,
-      payload: { documentType: 'delivery_challan', documentId: row.challanId, version: 1 },
-    });
+    requestChallanPrint(ctx, d, row.challanId, CHALLAN_PDF_AS_READY);
     return changed(ctx, d);
   },
 });
@@ -457,7 +469,8 @@ export const deliverDispatch = defineCommand({
 
 /**
  * `inventory.dispatch.cancel`: a dispatch not yet gone is cancelled with a reason; its picks go
- * back to their bins and their reservations hold the stock again. `inventory.dispatch.write`.
+ * back to their bins and their reservations hold the stock again. A challan it had is printed once
+ * more, marked cancelled, since the driver may hold the first. `inventory.dispatch.write`.
  */
 export const cancelDispatch = defineCommand({
   name: 'inventory.dispatch.cancel',
@@ -492,6 +505,7 @@ export const cancelDispatch = defineCommand({
       aggregateId: d.id,
       payload: { dispatchId: d.id, salesOrderId: d.salesOrderId },
     });
+    if (d.challanId !== null) requestChallanPrint(ctx, d, d.challanId, CHALLAN_PDF_CANCELLED);
     await emitDispatchMoves(ctx, d.entityId, row?.ids ?? []);
     return changed(ctx, d);
   },

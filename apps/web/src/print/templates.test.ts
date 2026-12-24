@@ -22,6 +22,7 @@ import { escapeHtml, html, trusted } from './html';
 import { renderLabelsHtml } from './label-template';
 import { renderLetterheadProof } from './letterhead-proof-template';
 import { QUIET_ZONE, qrMatrix, qrSvg } from './qr';
+import { wordsOf } from './fixtures/figures';
 import { renderProforma, type ProformaPrint } from './proforma-template';
 import { renderQuote } from './quote-template';
 import { renderStockCountSheet, type StockCountPrint } from './stock-count-template';
@@ -177,6 +178,7 @@ describe('proforma template (FN1)', () => {
     const proforma = spikeProforma();
     const asks: ProformaPrint['ask'][] = [
       { kind: 'next', amount: '100.00', position: 1, of: 2 },
+      { kind: 'loan', until: 'disbursed', position: 1, of: 2 },
       { kind: 'total', amount: proforma.totals.total },
       { kind: 'settled' },
       { kind: 'cancelled' },
@@ -190,7 +192,7 @@ describe('proforma template (FN1)', () => {
         ask.kind === 'total',
       );
       expect(page.includes(escapeHtml(en.print.proforma.noteNothingDue)), ask.kind).toBe(
-        ask.kind === 'next' || ask.kind === 'settled',
+        ['next', 'loan', 'settled'].includes(ask.kind),
       );
     }
     // Nothing to pay is said in words, with the payment that comes next and when.
@@ -202,15 +204,42 @@ describe('proforma template (FN1)', () => {
     expect(next).toContain('₹100<');
   });
 
+  it('says that a payment waits for the loan, and names no amount to pay now', async () => {
+    const proforma = spikeProforma();
+    const box = async (ask: ProformaPrint['ask']) =>
+      wordsOf(
+        /<div class="what">([\s\S]*?)<\/div>/.exec(
+          (await renderProforma({ ...proforma, ask })).html,
+        )?.[1] ?? '',
+      );
+    expect(await box({ kind: 'loan', until: 'disbursed', position: 1, of: 2 })).toBe(
+      'Nothing to pay now As on 29-09-2026 Payment 1 of 2 waits until your loan is paid out.',
+    );
+    expect(await box({ kind: 'loan', until: 'sanctioned', position: 1, of: 1 })).toBe(
+      'Nothing to pay now As on 29-09-2026 The payment waits until your loan is sanctioned.',
+    );
+  });
+
+  it('says once, under the payments, that a waived rest of the total is not asked for', async () => {
+    const proforma = spikeProforma();
+    const said = async (restNotAsked: boolean) =>
+      shown((await renderProforma({ ...proforma, restNotAsked })).html).split(
+        en.print.proforma.notAsked,
+      ).length - 1;
+    expect(await said(true)).toBe(1);
+    expect(await said(false)).toBe(0);
+  });
+
   it('says a cancelled proforma is cancelled, and when, and shows nowhere to pay', async () => {
     const proforma = spikeProforma();
     proforma.customer.name = '<img src=x onerror=alert(1)>';
-    const { html: page } = await renderProforma({
+    const { html: page, options } = await renderProforma({
       ...proforma,
       ask: { kind: 'cancelled' },
       cancelledOn: '2026-10-02',
     });
     expect(page).toContain('Cancelled on 02-10-2026');
+    expect(options.footerTemplate).toContain('Cancelled on 02-10-2026');
     for (const gone of [
       en.print.company.bankHeading,
       proforma.company.bank?.accountNumber ?? '',

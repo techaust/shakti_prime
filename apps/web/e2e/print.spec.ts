@@ -31,6 +31,14 @@ async function show(tab: Page, html: string, size: { width: number; height: numb
   await tab.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** How many lines the element of exactly these words takes. */
+const linesOf = (tab: Page, words: string) =>
+  tab.getByText(words, { exact: true }).evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
+
 test.describe('the print templates (ADR 0009), light only', () => {
   test.beforeEach(() => {
     // Printed documents are always light, whatever the screen: one project holds the baselines.
@@ -44,12 +52,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await expect(tab.getByRole('heading', { name: 'Agro Solar Hub', level: 1 })).toBeVisible();
     await expect(tab.getByText('Bank account for payment')).toBeVisible();
     // Beside several terms and the code to scan, the label keeps to one line.
-    const lines = await tab.getByText('Terms', { exact: true }).evaluate((label) => {
-      const words = document.createRange();
-      words.selectNodeContents(label);
-      return words.getClientRects().length;
-    });
-    expect(lines).toBe(1);
+    expect(await linesOf(tab, 'Terms')).toBe(1);
     await snap(tab, 'print-quote');
   });
 
@@ -111,6 +114,26 @@ test.describe('the print templates (ADR 0009), light only', () => {
       await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
       await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
       await expect(tab.getByText('Signature').first()).toBeVisible();
+      await snap(tab, `print-${paper}`);
+    });
+  }
+
+  // The same papers once they no longer hold: the box says so where the answers stood.
+  for (const [paper, heading] of [
+    ['purchase-order-cancelled', 'Purchase order'],
+    ['challan-cancelled', 'Delivery challan'],
+    ['proforma-cancelled', 'Proforma invoice'],
+  ] as const) {
+    test(`the ${heading.toLowerCase()}, cancelled`, async ({ page: tab }) => {
+      await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
+      await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(tab.getByText(/^Cancelled on \d{2}-\d{2}-\d{4}$/)).toBeVisible();
+      if (paper === 'purchase-order-cancelled') {
+        // Three stand side by side here, and none is squeezed: each of these keeps to one line.
+        for (const words of ['Place of supply', 'Rajasthan (08)', 'GSTIN: 08ABCDE1234F1Z5']) {
+          expect.soft({ words, lines: await linesOf(tab, words) }).toEqual({ words, lines: 1 });
+        }
+      }
       await snap(tab, `print-${paper}`);
     });
   }

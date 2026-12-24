@@ -11,6 +11,7 @@ import { formatAmount, formatDate } from './format';
 import { html, trusted, type Html } from './html';
 import {
   cancelledBox,
+  cancelledWords,
   companySigns,
   footWords,
   forWhom,
@@ -68,6 +69,8 @@ export interface ProformaPrint {
   taxRates: TaxRatePrint[];
   totals: QuoteTotalsPrint;
   payments: ProformaPaymentPrint[];
+  /** A payment was waived, so the payments listed come to less than the total. */
+  restNotAsked: boolean;
   preparedBy: string;
 }
 
@@ -86,6 +89,7 @@ const css = `
 .pay .code svg{width:104px;height:104px;display:block;margin:0 auto;}
 .pay .code p{margin-top:4px;font-size:12px;line-height:16px;overflow-wrap:anywhere;}
 .schedule{margin-top:10px;}
+.rest{margin-top:4px;}
 .last{margin-top:10px;}
 `;
 
@@ -127,7 +131,11 @@ function whatToPay(proforma: ProformaPrint, t: PrintCopy): Html {
               <strong>${largeRupees(ask.amount).text}</strong>
             </p>
             ${next === undefined ? '' : html`<p>${next.due}</p>`}`
-        : html`<p>${t('proforma.pay.settled')}</p>`
+        : ask.kind === 'loan'
+          ? html`<p>
+              ${t('proforma.pay.loan', { position: ask.position, of: ask.of, loan: ask.until })}
+            </p>`
+          : html`<p>${t('proforma.pay.settled')}</p>`
     }`;
 }
 
@@ -207,7 +215,8 @@ function paymentsTable(proforma: ProformaPrint, t: PrintCopy): Html | '' {
           </tr>`,
       )}
     </tbody>
-  </table>`;
+  </table>
+  ${proforma.restNotAsked ? html`<p class="rest">${t('proforma.notAsked')}</p>` : ''}`;
 }
 
 export async function renderProforma(
@@ -222,6 +231,7 @@ export async function renderProforma(
     now: t('proforma.note'),
     total: t('proforma.note'),
     next: t('proforma.noteNothingDue'),
+    loan: t('proforma.noteNothingDue'),
     settled: t('proforma.noteNothingDue'),
     cancelled: '',
   }[proforma.ask.kind];
@@ -256,6 +266,9 @@ export async function renderProforma(
       css,
       body,
       foot: footWords({ company, paper: title, number: proforma.number }, t),
+      ...(proforma.ask.kind === 'cancelled'
+        ? { cancelled: cancelledWords(proforma.cancelledOn, t) }
+        : {}),
     },
     options,
   );

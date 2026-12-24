@@ -112,12 +112,22 @@ export function footWords(foot: PaperFoot, t: PrintCopy): string {
   ].join(' · ');
 }
 
+/** That a paper is cancelled, with the day in India where the record holds it: its box and its foot say it. */
+export const cancelledWords = (on: string | null, t: PrintCopy): string =>
+  on === null ? t('paper.cancelled') : t('paper.cancelledOn', { date: formatDate(on) });
+
 /**
  * The foot of every page as Chromium draws it: its own small document, which the page's styles do
- * not reach, so it carries the Latin font subset and the text colour token as a literal. Chromium
- * fills the two page numbers in; the sentence stays whole in the catalogue.
+ * not reach, so it carries the Latin font subset and the colour tokens as literals. Chromium
+ * fills the two page numbers in; the sentence stays whole in the catalogue. `cancelled` stands over
+ * the foot of a paper that no longer holds: its box is on the first page only, and a sheet of it
+ * found alone must not look valid.
  */
-export function footTemplate(left: string, options: TemplateOptions = {}): string {
+export function footTemplate(
+  left: string,
+  options: TemplateOptions = {},
+  cancelled?: string,
+): string {
   const t = printCopy();
   const page = html`${t('paper.page', { page: '\u0001', total: '\u0002' })}`.value
     .replace('\u0001', '<span class="pageNumber"></span>')
@@ -132,12 +142,21 @@ export function footTemplate(left: string, options: TemplateOptions = {}): strin
       > `,
   );
   return html`<div
-    style="width:100%;margin:0 15mm;display:flex;justify-content:space-between;gap:24px;font-family:Inter,system-ui,sans-serif;font-size:9pt;line-height:12pt;color:${lightColor('text-muted')};"
+    style="width:100%;margin:0 15mm;display:flex;justify-content:space-between;align-items:flex-end;gap:24px;font-family:Inter,system-ui,sans-serif;font-size:9pt;line-height:12pt;color:${lightColor('text-muted')};"
   >
     <style>
       ${trusted(fonts)}
     </style>
-    <span>${said}</span><span style="white-space:nowrap;">${trusted(page)}</span>
+    <span
+      >${
+        cancelled === undefined
+          ? ''
+          : html`<strong
+              style="display:block;font-size:12pt;line-height:16pt;font-weight:590;color:${lightColor('danger')};"
+              >${cancelled}</strong
+            >`
+      }${said}</span
+    ><span style="white-space:nowrap;">${trusted(page)}</span>
   </div>`.value;
 }
 
@@ -168,9 +187,12 @@ export function paperPage(page: {
     </html>`.value;
 }
 
-/** An A4 paper of a company, with its foot on every page. */
+/**
+ * An A4 paper of a company, with its foot on every page; `cancelled` is what every page of one that
+ * no longer holds says (`cancelledWords`).
+ */
 export function paperDocument(
-  paper: { title: string; css?: string; body: Html; foot: string },
+  paper: { title: string; css?: string; body: Html; foot: string; cancelled?: string },
   options: TemplateOptions = {},
 ): PrintDocument {
   return {
@@ -179,7 +201,7 @@ export function paperDocument(
       format: 'A4',
       margin: MARGIN,
       headerTemplate: '<span></span>',
-      footerTemplate: options.fonts === 'viewer' ? '<span></span>' : footTemplate(paper.foot),
+      footerTemplate: options.fonts === 'viewer' ? '<span></span>' : footTemplate(paper.foot, options, paper.cancelled),
     },
   };
 }
@@ -402,9 +424,7 @@ export function totalInWords(words: string, t: PrintCopy): Html {
 /** What stands in place of the answers on a paper that no longer holds, in words and in red. */
 export function cancelledBox(on: string | null, what: string, t: PrintCopy): Html {
   return html`<section class="void">
-    <strong
-      >${on === null ? t('paper.cancelled') : t('paper.cancelledOn', { date: formatDate(on) })}</strong
-    >
+    <strong>${cancelledWords(on, t)}</strong>
     <p>${what}</p>
   </section>`;
 }

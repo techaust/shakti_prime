@@ -9,6 +9,7 @@ import {
   test,
 } from './support/fixtures';
 import { solidPng } from './support/png';
+import { pdfPages } from './support/quote-pdf';
 import { DISPATCH_IDS, DISPATCH_JOURNEY } from './support/users';
 
 // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1). The
@@ -228,6 +229,49 @@ test.describe('a dispatch above the e-way bill threshold', () => {
   });
 });
 
+/**
+ * Cancels the dispatch on the screen after its challan was printed: the sheet then opens the challan
+ * marked cancelled, and says that an earlier one was printed.
+ */
+async function cancelAndOpenChallan(page: Page): Promise<void> {
+  const open = page.getByRole('button', { name: 'Open challan' });
+  // No queue on this machine: the worker prints in the app itself, a moment after the answer.
+  await expect(async () => {
+    await page.reload();
+    await expect(open).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 45_000 });
+  await expect(page.getByText(/also printed before the dispatch was cancelled/)).toHaveCount(0);
+  await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Why').fill('The customer asked for another day');
+  await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+  await expect(async () => {
+    await page.reload();
+    await expect(open).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 45_000 });
+  await expect(
+    page.getByText(
+      'This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.',
+    ),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+  // The new tab is sent to the file's signed address; the address itself is fetched here.
+  const signed = page
+    .context()
+    .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+  const opened = page.waitForEvent('popup');
+  await (await hydrated(open)).click();
+  const tab = await opened;
+  const pdf = await page.request.get((await signed).url());
+  expect(pdf.status()).toBe(200);
+  const text = (await pdfPages(await pdf.body())).map((p) => p.text).join(' ');
+  expect(text).toMatch(/Cancelled on \d{2}-\d{2}-\d{4}/);
+  expect(text).not.toContain('The customer asked for another day');
+  await tab.close();
+}
+
 test.describe('a split order across two godowns', () => {
   test.use(signedInAs('inventoryManager'));
 
@@ -239,6 +283,14 @@ test.describe('a split order across two godowns', () => {
       const row = tab.getByRole('listitem').filter({ hasText: `${hub}:` });
       await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
       await pickAndReady(page, null);
+      if (index === 0) {
+        // The first is cancelled once its challan is printed; its stock stays held for the order,
+        // which takes a new dispatch from the same godown.
+        await cancelAndOpenChallan(page);
+        await page.goto(order);
+        await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
+        await pickAndReady(page, null);
+      }
       // Below the threshold: it leaves with no e-way bill.
       await sendOff(page);
       await recordArrival(page);

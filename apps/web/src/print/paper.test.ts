@@ -13,6 +13,7 @@ import {
   datesUnbroken,
   answerBand,
   cancelledBox,
+  cancelledWords,
   companySigns,
   cssText,
   footTemplate,
@@ -28,6 +29,7 @@ import {
   totalsTable,
   unbroken,
 } from './paper';
+import { lightColor } from './styles';
 
 const t = printCopy();
 const company = spikeCompany();
@@ -73,6 +75,22 @@ describe('the head and the foot of a paper', () => {
       /Page <span class="pageNumber"><\/span> of <span class="totalPages"><\/span>/,
     );
     expect(template).toContain('&lt;b&gt;Hub&lt;/b&gt;');
+  });
+
+  it('say on every page that a paper is cancelled, over the foot and in red', () => {
+    const foot = (cancelled?: string) =>
+      paperDocument({
+        title: 'A paper',
+        body: html`<p>x</p>`,
+        foot: 'Hub · 1',
+        ...(cancelled === undefined ? {} : { cancelled }),
+      }).options.footerTemplate ?? '';
+    const said = cancelledWords('2026-12-07', t);
+    expect(said).toBe('Cancelled on 07-12-2026');
+    expect(wordsOf(foot(said))).toMatch(/^Cancelled on 07-12-2026 Hub · 1 Page/);
+    expect(foot(said)).toContain(`color:${lightColor('danger')};`);
+    expect(foot()).not.toContain('Cancelled');
+    expect(foot()).not.toContain(lightColor('danger'));
   });
 
   it('writes any words as a CSS string that they cannot end', () => {

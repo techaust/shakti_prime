@@ -121,6 +121,20 @@ test.describe('the papers as PDFs', () => {
     expect(turned).toBeGreaterThan(20);
   });
 
+  test('every page of a cancelled paper says so, and the day', async () => {
+    for (const { on, paper } of writtenPapers().cancelled) {
+      const title = /<title>([^<]*)/.exec(paper.html)?.[1] ?? '';
+      const pages = await wordsOfPages(paper);
+      expect.soft(pages.length, title).toBeGreaterThan(1);
+      for (const [i, page] of pages.entries()) {
+        // Page 1 says it twice: in the box, where the answers stood, and at the foot.
+        expect
+          .soft({ title, page: i + 1, said: page.split(`Cancelled on ${on}`).length - 1 })
+          .toEqual({ title, page: i + 1, said: i === 0 ? 2 : 1 });
+      }
+    }
+  });
+
   test('the code to pay asks for what is due, and the proof page’s for nothing', async ({
     page,
   }) => {

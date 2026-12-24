@@ -1,8 +1,7 @@
 // The papers the print tests make, each kind in every state a reader can meet: an ordinary one, one
 // of many pages, the longest names the records allow, a company and a customer with nothing
 // recorded, and a cancelled one. The records are what the print definers answer, and the amounts are
-// worked out by the tax engine itself, so a figure on a paper here is one the product would print;
-// only a challan's values are fixed strings, which do not add up to its total.
+// worked out by the tax engine itself, so a figure on a paper here is one the product would print.
 // Used by the figures' test and by the seed for the journeys (`e2e/setup/print-pages.ts`); never on
 // a document. The names, places and numbers are made up, and the rates are the golden set's.
 import type {
@@ -291,7 +290,12 @@ type Milestone = ProformaForPrint['milestones'][number];
 /** An order's payments, `state` and what was paid of each as the case needs it. */
 const payments = (
   total: string,
-  states: readonly { state: Milestone['state']; dueOn: string | null; paid?: string }[],
+  states: readonly {
+    state: Milestone['state'];
+    dueOn: string | null;
+    paid?: string;
+    waitsForLoan?: Milestone['waitsForLoan'];
+  }[],
 ): Milestone[] => {
   const whole = Number(total.split('.')[0]);
   const first = Math.floor(whole * 0.4);
@@ -310,6 +314,7 @@ const payments = (
     state: s.state,
     dueOn: s.dueOn,
     paidAmount: s.paid ?? '0.00',
+    waitsForLoan: s.waitsForLoan ?? null,
   }));
 };
 
@@ -340,8 +345,14 @@ function proforma(
 const DUE = { state: 'due', dueOn: TODAY } as const;
 const WAITS = { state: 'pending', dueOn: null } as const;
 
-/** A challan's lines: `count` items, the first a kit with its parts. */
+const added = (amounts: readonly string[]): string => {
+  const paise = amounts.reduce((sum, x) => sum + BigInt(x.replace('.', '')), 0n).toString();
+  return `${paise.slice(0, -2)}.${paise.slice(-2)}`;
+};
+
+/** A challan's lines: `count` items, the first a kit with its parts, each at its value with GST. */
 function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrint {
+  const values = taxed(SEVEN, 'intra').lines.map((l) => added([l.taxableValue, l.cgst, l.sgst]));
   const lines: ChallanForPrint['lines'] = Array.from({ length: count }, (_, i) => {
     const line = SEVEN[i % SEVEN.length];
     if (line === undefined) throw new Error('no line');
@@ -352,7 +363,7 @@ function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrin
       unit: line.unit,
       kit: i === 0,
       qty: line.qty,
-      value: '130200.00',
+      value: values[i % SEVEN.length] ?? null,
       serials:
         i === 1
           ? Array.from({ length: 9 }, (_x, n) => `WR540-26-${String(88412 + n)}`)
@@ -396,9 +407,10 @@ function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrin
     dispatchNo: 341,
     kind: 'delivery',
     state: 'ready',
+    cancelledAt: null,
     vehicleNo: 'RJ14GB4471',
     driverName: 'Ramkesh Meena',
-    consignmentValue: '305172.68',
+    consignmentValue: added((over.lines ?? lines).map((l) => l.value ?? '0.00')),
     fromHub: {
       code: 'JPR',
       name: 'Jaipur godown',
@@ -433,6 +445,8 @@ const TRANSFER: Partial<ChallanForPrint> = {
     pin: '324005',
   },
 };
+/** Cancelled after midnight in India, and still the day before in UTC. */
+const CANCELLED = { state: 'cancelled', cancelledAt: '2026-12-23T19:30:00.000Z' } as const;
 const withoutValues = (data: ChallanForPrint): ChallanForPrint => ({
   ...data,
   lines: data.lines.map((l) => ({ ...l, value: null })),
@@ -520,6 +534,8 @@ function purchaseOrder(
       addressLines: ['Shop 21, Station Road', 'Udaipur 313001'],
     },
     hub: { addressLines: ['Plot 9, Sitapura Industrial Area, Jaipur', '302022'] },
+    // After midnight in India, and still the day before in UTC.
+    cancelledAt: order.state === 'cancelled' ? '2026-12-06T19:30:00.000Z' : null,
   };
 }
 
@@ -600,6 +616,29 @@ export async function papersByLength(
     );
   }
   return all;
+}
+
+/** Each paper that can be cancelled, long enough for several pages: every one of them says so. */
+export async function longCancelledPapers(
+  images: PaperImages,
+): Promise<{ on: string; paper: PrintDocument }[]> {
+  const company = companyOf('full', images);
+  const invoice = proforma(many(40), [DUE, WAITS], {
+    state: 'cancelled',
+    cancelledAt: '2026-12-07T05:00:00.000Z',
+  });
+  const order = purchaseOrder(
+    { state: 'cancelled' },
+    many(60).filter((line) => line.gst !== 'solar'),
+  );
+  return [
+    {
+      on: '07-12-2026',
+      paper: await renderProforma(proformaPrintOf(invoice, company, UPI, TODAY)),
+    },
+    { on: '07-12-2026', paper: renderPurchaseOrder(order, company, TODAY) },
+    { on: '24-12-2026', paper: renderChallan(challan(CANCELLED, 40), company, '2026-12-24') },
+  ];
 }
 
 /** Every paper, by a name that says its kind and its case. */
@@ -739,7 +778,7 @@ export function papers(images: PaperImages): Record<string, () => Promise<PrintD
     'challan-collect': delivery(challan({ kind: 'collect', site: null, packages: 0 })),
     'challan-transfer': delivery(withoutValues(challan(TRANSFER))),
     'challan-many': delivery(challan({}, 40)),
-    'challan-cancelled': delivery(challan({ state: 'cancelled' })),
+    'challan-cancelled': delivery(challan(CANCELLED)),
     'challan-longest': delivery(
       challan({
         customerName: long(120, 'Ramesh Kumar Meena and Sons, '),

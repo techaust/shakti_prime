@@ -25,6 +25,7 @@ import {
   type DocumentTarget,
   type LabelsTarget,
   type LoadContext,
+  type ReadContext,
   type RegisteredDocument,
 } from '../../print/documents';
 import { istDay } from '../../screens/ist';
@@ -86,7 +87,7 @@ interface RenderPlan {
   /** What the job's log line names besides its file. */
   logged: Record<string, string | number>;
   /** Whether the file asked for is one this app no longer prints (`DocumentType.outdated`). */
-  outdated?: () => Promise<boolean>;
+  outdated?: (ctx: ReadContext) => Promise<boolean>;
   print: (
     ctx: LoadContext,
     renderer: () => Promise<PrintRenderer>,
@@ -113,7 +114,7 @@ function documentPlan(job: PdfRenderJob, target: DocumentTarget): RenderPlan {
       const pdf = await (await renderer()).renderPdf(document.html, document.options);
       return { pdf, fileName };
     },
-    ...(outdated === undefined ? {} : { outdated: () => outdated(target, job.entityId) }),
+    ...(outdated === undefined ? {} : { outdated: (ctx: ReadContext) => outdated(target, ctx) }),
     ...(attach === undefined
       ? {}
       : { attach: (fileId: string, ctx: AttachContext) => attach(target, fileId, ctx) }),
@@ -183,7 +184,7 @@ function purchaseOrderMailPlan(
  * `files.document.record`, then attached to its record where the type has one (a quote's PDF,
  * `sales.quote.pdf.attach`). A job whose file is recorded already answers that file, so a repeated
  * delivery renders nothing, and so does a job whose file this app no longer prints (a guide's
- * edition of another release), which is done with nothing stored. A type or label kind no loader prints is refused for good
+ * edition of another release, the challan of a dispatch cancelled meanwhile), which is done with nothing stored. A type or label kind no loader prints is refused for good
  * (`not_found`); every other failure is retried by the queue and ends as the event's dead letter.
  */
 export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise<RenderOutcome> {
@@ -224,7 +225,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
     await plan.attach?.(fileId, attachTo);
     return done.outcome;
   }
-  if ((await plan.outdated?.()) === true) {
+  if ((await plan.outdated?.(attachTo)) === true) {
     log.log('info', 'print.outdated', { requestId: deps.requestId, eventId: job.eventId, fileId });
     return { fileId, pages: 0, bytes: 0 };
   }

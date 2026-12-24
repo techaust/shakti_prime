@@ -17,7 +17,7 @@ import {
   spikeProforma,
   spikeQuote,
 } from '../../src/print/fixtures/spike-documents';
-import { papers, papersByLength } from '../../src/print/fixtures/papers';
+import { longCancelledPapers, papers, papersByLength } from '../../src/print/fixtures/papers';
 import { interFontFaces } from '../../src/print/styles';
 import { renderHandoverKit } from '../../src/print/handover-kit-template';
 import { parseHelp } from '../../src/help/markdown';
@@ -61,7 +61,8 @@ const picture = (width: number, height: number, colour: [number, number, number]
 });
 
 /**
- * Every paper of `papers.ts`, every guide, and the papers of lines at every length, each with the
+ * Every paper of `papers.ts`, every guide, the papers of lines at every length and the long cancelled
+ * papers, each with the
  * options it is printed with, in one file (`e2e/support/papers.ts` reads it). The fonts, the same in
  * all of them, are written once.
  */
@@ -89,9 +90,13 @@ async function writePapers(): Promise<void> {
     last,
     paper: slim(paper),
   }));
+  const cancelled = (await longCancelledPapers(images)).map(({ on, paper }) => ({
+    on,
+    paper: slim(paper),
+  }));
   writeFileSync(
     join(PRINT_PAGES_DIR, 'papers.json'),
-    JSON.stringify({ fonts, footFont, named, byLength }),
+    JSON.stringify({ fonts, footFont, named, byLength, cancelled }),
   );
 }
 

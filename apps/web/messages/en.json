@@ -4784,6 +4784,8 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
       "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
       "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
@@ -4803,6 +4805,7 @@
         "received": "Already received: {amount}",
         "nothing": "Nothing to pay now",
         "next": "{of, plural, =1 {The payment:} other {Next, payment {position} of {of}:}}",
+        "loan": "{of, plural, =1 {The payment waits until your loan is} other {Payment {position} of {of} waits until your loan is}} {loan, select, sanctioned {sanctioned} other {paid out}}.",
         "settled": "Every payment of this order is settled."
       },
       "scan": "Scan to pay by UPI",
@@ -13223,6 +13226,8 @@
       "openPhoto": "Open arrival photo",
       "cancel": "Cancel dispatch",
       "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",

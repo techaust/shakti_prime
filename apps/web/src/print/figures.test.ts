@@ -1,7 +1,8 @@
 // The figures on a paper never change with its looks. `fixtures/figures-before.json` holds what each
 // paper of `fixtures/papers.ts` printed before the papers took one style (its lines, its totals, the
 // total in words, and every amount, rate, quantity and date of the page), read from the same records
-// by the same reader. A change that means to change a figure changes that file with its reason.
+// by the same reader. The challans' were read again, from the old template, when their records took
+// values that add up. A change that means to change a figure changes that file with its reason.
 import { describe, expect, it } from 'vitest';
 import type { PrintImage } from './company';
 import before from './fixtures/figures-before.json';
@@ -65,6 +66,25 @@ describe('every paper prints the figures it printed before it took the one style
     expect(now.words).toEqual(was.words);
     expect(now.lines).toEqual(was.lines);
     expect(more(was.all, now.all)).toBe(GONE[name] ?? '');
+  });
+});
+
+describe('a challan’s value', () => {
+  const paise = (amount: string) => BigInt(amount.replace(/[^\d-]/g, ''));
+  const valued = Object.keys(PAPERS).filter(
+    (name) => name.startsWith('challan-') && !['challan-transfer', 'challan-bare'].includes(name),
+  );
+
+  it.each(valued)('%s: its lines add up to its total', async (name) => {
+    const page = (await PAPERS[name]?.())?.html ?? '';
+    const lines = /<table class="lines">([\s\S]*?)<tr class="ending"/.exec(page)?.[1] ?? '';
+    const values = [...lines.matchAll(/<td class="num">\s*([\d,]+\.\d{2})\s*<\/td>/g)].map((v) =>
+      paise(v[1] ?? ''),
+    );
+    expect(values.length).toBeGreaterThan(3);
+    expect([values.reduce((sum, value) => sum + value, 0n)]).toEqual(
+      figuresOf(page).totals.map(paise),
+    );
   });
 });
 

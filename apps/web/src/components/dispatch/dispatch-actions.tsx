@@ -55,7 +55,11 @@ export interface DispatchFacts {
   dispatchNo: number;
   vehicleNo: string | null;
   challanNo: string | null;
+  /** The challan to open: the one marked cancelled once the dispatch is cancelled. */
   challanFileId: string | null;
+  /** Whether the dispatch is cancelled, and whether its challan had been printed before that. */
+  cancelled: boolean;
+  printedBefore: boolean;
   arrivalFileId: string | null;
   /** Every picked line, for the one package Ready packs them in. */
   picked: { lineId: string; qty: string }[];
@@ -73,7 +77,8 @@ function optional(data: FormData, name: string): Record<string, string> {
  * What a person may do with the dispatch in its state (`dispatchActions()`): pick on the picking
  * screen, mark it ready (its challan numbered, packed in one package), record its e-way bill, send
  * it off, record its arrival with the photo of the material at the site, or cancel it with a
- * reason; print its packages' labels, and again with why; and open its challan once printed and its
+ * reason; print its packages' labels, and again with why; and open its challan once printed (a
+ * cancelled dispatch's marked one, said to follow an earlier one where there was one) and its
  * arrival photo. Each command checks again; the
  * sheet reloads with what the dispatch now is.
  */
@@ -212,8 +217,13 @@ export function DispatchActionsBar({
       </div>
       {dispatch.challanNo !== null && dispatch.challanFileId === null ? (
         <p className="text-text-muted text-sm" role="status">
-          {t('challanPrinting', { number: dispatch.challanNo })}
+          {t(dispatch.cancelled ? 'cancelledChallanPrinting' : 'challanPrinting', {
+            number: dispatch.challanNo,
+          })}
         </p>
+      ) : null}
+      {dispatch.printedBefore && dispatch.challanFileId !== null ? (
+        <p className="text-text-muted text-sm">{t('challanPrintedBefore')}</p>
       ) : null}
       {file.failure === undefined ? null : <FailureMessage failure={file.failure} />}
       {open === 'ready' ? <ReadyDialog dispatch={dispatch} onClose={close} onDone={done} /> : null}

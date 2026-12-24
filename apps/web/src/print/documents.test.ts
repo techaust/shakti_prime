@@ -264,6 +264,7 @@ describe('a proforma as the template prints it (FN1)', () => {
         dueRule: 'on_confirmation' as const,
         dueDays: null,
         state: 'due' as const,
+        waitsForLoan: null,
       },
       {
         label: 'Waived',
@@ -273,6 +274,7 @@ describe('a proforma as the template prints it (FN1)', () => {
         dueRule: 'on_installation' as const,
         dueDays: null,
         state: 'waived' as const,
+        waitsForLoan: null,
       },
       {
         label: 'Balance',
@@ -282,6 +284,7 @@ describe('a proforma as the template prints it (FN1)', () => {
         dueRule: 'days_after_invoice' as const,
         dueDays: 30,
         state: 'pending' as const,
+        waitsForLoan: null,
       },
     ],
   };
@@ -314,6 +317,29 @@ describe('a proforma as the template prints it (FN1)', () => {
     expect(printed.payments).toEqual([
       { label: 'Advance', due: 'On confirmation', amount: '590.00' },
       { label: 'Balance', due: '30 days after the invoice', amount: '490.00' },
+    ]);
+  });
+
+  it('says that the rest is not asked for when a payment was waived, never on a cancelled one', () => {
+    const rest = (over: Partial<ProformaForPrint>) =>
+      proformaPrintOf({ ...read, ...over }, spikeCompany(), null, '2026-09-30').restNotAsked;
+    expect(rest({})).toBe(true);
+    expect(rest({ milestones: read.milestones.filter((m) => m.state !== 'waived') })).toBe(false);
+    expect(rest({ state: 'cancelled', cancelledAt: '2026-10-01T20:00:00.000Z' })).toBe(false);
+  });
+
+  it('says that a payment the loan holds back waits for it, and asks for nothing', () => {
+    const printed = proformaPrintOf(
+      { ...read, milestones: read.milestones.map((m) => ({ ...m, waitsForLoan: 'disbursed' })) },
+      spikeCompany(),
+      'company@upi',
+      '2026-09-30',
+    );
+    expect(printed.ask).toEqual({ kind: 'loan', until: 'disbursed', position: 1, of: 2 });
+    expect(printed.payLink).toBeNull();
+    expect(printed.payments.map((p) => p.due)).toEqual([
+      'On confirmation, once the loan is paid out',
+      '30 days after the invoice, once the loan is paid out',
     ]);
   });
 

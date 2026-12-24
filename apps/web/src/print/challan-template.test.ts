@@ -30,6 +30,7 @@ const delivery: ChallanForPrint = {
   dispatchNo: 12,
   kind: 'delivery',
   state: 'ready',
+  cancelledAt: null,
   vehicleNo: 'RJ14AB1234',
   driverName: 'Test driver',
   consignmentValue: '67200.00',
@@ -169,12 +170,20 @@ describe('the delivery challan', () => {
     );
   });
 
-  it('says a cancelled challan is cancelled', () => {
-    const page = words(
-      renderChallan({ ...delivery, state: 'cancelled' }, company, '2026-11-29').html,
+  it('says a cancelled challan is cancelled, and the day in India, in its box and its foot', () => {
+    const { html, options } = renderChallan(
+      // 01:00 in India on the 30th.
+      { ...delivery, state: 'cancelled', cancelledAt: '2026-11-29T19:30:00.000Z' },
+      company,
+      '2026-11-30',
     );
-    expect(page).toContain('Cancelled Please do not send or hand over goods against this challan.');
-    expect(words(renderChallan(delivery, company, '2026-11-29').html)).not.toContain('Cancelled');
+    expect(words(html)).toContain(
+      'Cancelled on 30-11-2026 Please do not send or hand over goods against this challan.',
+    );
+    expect(words(options.footerTemplate ?? '')).toContain('Cancelled on 30-11-2026');
+    const standing = renderChallan(delivery, company, '2026-11-29');
+    expect(words(standing.html)).not.toContain('Cancelled');
+    expect(words(standing.options.footerTemplate ?? '')).not.toContain('Cancelled');
   });
 
   it('prints a transfer between hubs with the two hubs and no value', () => {

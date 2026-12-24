@@ -21,6 +21,7 @@ import {
   answer,
   answerBand,
   cancelledBox,
+  cancelledWords,
   companySigns,
   footWords,
   linesTable,
@@ -32,6 +33,8 @@ import {
 } from './paper';
 
 const css = `
+.whom.three{display:grid;grid-template-columns:minmax(200px,1fr) minmax(0,1fr) minmax(130px,auto);}
+.whom.three>div{max-width:none;}
 .note{white-space:pre-line;overflow-wrap:anywhere;}
 .sum .aside{margin-top:0;}
 .sum .note+.aside,.sum .aside+.note{margin-top:10px;}
@@ -148,8 +151,8 @@ export function renderPurchaseOrder(
       },
       t,
     )}
-    ${cancelled ? cancelledBox(null, t('purchaseOrder.cancelledNote'), t) : answers}
-    <section class="whom">
+    ${cancelled ? cancelledBox(data.cancelledAt, t('purchaseOrder.cancelledNote'), t) : answers}
+    <section class="${cancelled ? 'whom three' : 'whom'}">
       <div>
         <p class="label">${t('purchaseOrder.to')}</p>
         <p><strong>${vendor.name}</strong></p>
@@ -206,5 +209,6 @@ export function renderPurchaseOrder(
     css,
     body,
     foot: footWords({ company, paper: title, number: order.poNo, printedOn }, t),
+    ...(cancelled ? { cancelled: cancelledWords(data.cancelledAt, t) } : {}),
   });
 }

@@ -278,6 +278,7 @@ export function spikeProforma(): ProformaPrint {
       { label: 'Advance', due: 'On confirmation', amount: money(advance * 100) },
       { label: 'Balance', due: 'Before dispatch', amount: money(balance * 100) },
     ],
+    restNotAsked: false,
     preparedBy: 'Priya Sharma',
   };
 }

@@ -1,4 +1,4 @@
-import type { Money, PaymentMilestoneState } from '@shakti/contracts';
+import type { MilestoneLoanGate, Money, PaymentMilestoneState } from '@shakti/contracts';
 import { moneyFromPaise, toPaise } from '../money/paise';
 
 /** One payment of the order, as far as asking for it goes. */
@@ -9,6 +9,8 @@ export interface AskedPayment {
   /** The day it fell due; null while it waits. */
   dueOn: string | null;
   state: PaymentMilestoneState;
+  /** What the customer's loan must reach first; null when no loan holds the payment back. */
+  waitsForLoan: Exclude<MilestoneLoanGate, 'none'> | null;
 }
 
 /**
@@ -20,6 +22,13 @@ export type ProformaAsk =
   | { kind: 'now'; amount: Money; received: Money; positions: number[]; of: number }
   /** Nothing is due yet: the next payment, for its reader to know. */
   | { kind: 'next'; amount: Money; position: number; of: number }
+  /** Nothing is due, and the next payment waits for the customer's loan: its amount is not named. */
+  | {
+      kind: 'loan';
+      until: NonNullable<AskedPayment['waitsForLoan']>;
+      position: number;
+      of: number;
+    }
   /** The order has no payment plan: its total. */
   | { kind: 'total'; amount: Money }
   /** Every payment is settled, or the order's total is zero. */
@@ -34,7 +43,8 @@ export const isListedPayment = (payment: { state: PaymentMilestoneState }): bool
 /**
  * What to pay now on a proforma (docs/03-roadmap-appendix/phase5.md §6.1): the unpaid part of the
  * payments that fell due. A payment that has no due day yet is not due, even when some of it was
- * paid early, which is the rule of the payment reminders too.
+ * paid early, and neither is one the customer's loan holds back, which are the rules of the payment
+ * reminders too.
  */
 export function proformaAsk(proforma: {
   cancelled: boolean;
@@ -51,7 +61,11 @@ export function proformaAsk(proforma: {
   const open = listed
     .map((payment, index) => ({
       position: index + 1,
-      due: payment.dueOn !== null && (payment.state === 'due' || payment.state === 'part_paid'),
+      due:
+        payment.dueOn !== null &&
+        payment.waitsForLoan === null &&
+        (payment.state === 'due' || payment.state === 'part_paid'),
+      waitsForLoan: payment.waitsForLoan,
       settled: payment.state === 'paid' || payment.state === 'cancelled',
       left: toPaise(payment.amount) - toPaise(payment.paidAmount),
       received: toPaise(payment.paidAmount),
@@ -68,12 +82,9 @@ export function proformaAsk(proforma: {
     };
   }
   const next = open[0];
-  return next === undefined
-    ? { kind: 'settled' }
-    : {
-        kind: 'next',
-        amount: moneyFromPaise(next.left),
-        position: next.position,
-        of: listed.length,
-      };
+  if (next === undefined) return { kind: 'settled' };
+  const place = { position: next.position, of: listed.length };
+  return next.waitsForLoan === null
+    ? { kind: 'next', amount: moneyFromPaise(next.left), ...place }
+    : { kind: 'loan', until: next.waitsForLoan, ...place };
 }
