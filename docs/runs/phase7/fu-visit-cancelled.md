@@ -319,10 +319,19 @@ Read in the code; the look on the screen and the journeys are still to come.
 
 `apps/web/tests/no-order-amounts.test.ts`, new on `main`, lists what every milestone sends: it has the cancellation's days now.
 
-#### Checks so far
-`pnpm typecheck`: 11 of 12, `web` failing on that list alone, then `web` passed after the mend. `pnpm build` and `js-budget`: passed, 137 pages. `pnpm test:security`: **all passed**: db 3,898 tests, domain 3,322, web 881 and 3 skipped (the three skipped before).
+#### Checks so far, on the merged code
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | passed |
+| unit tests | contracts 382, db 240, domain 4,432, web 2,803 and 1 skipped, ui 253, tokens 209, voice 51, voice-agent 71, tally-connector 148 and 1 skipped, copy-lint 20; none failed |
+| `pnpm test:security` | **all passed**: db 3,898, domain 3,322, web 881 and 3 skipped (skipped before too) |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| `pnpm db:generate`, `db:docs`, `machines:docs` | nothing left to write |
+| `pnpm build`, `pnpm --filter web js-budget` | passed; 137 pages within budget |
+| `check-doc-links.py` | one bad path, `main`'s: `fu-label-files.md` names `docs/status-23-12` |
+| `pnpm lint` | running |
 
-Waiting in the queue for the machine (01:15 UTC): the look at every question, then typecheck, unit tests, format, copy lint, the generated files and the whole lint.
+Still to come: the look at every question, then the journeys on a fresh database.
 
 
 ## Review
