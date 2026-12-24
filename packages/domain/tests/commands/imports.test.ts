@@ -915,7 +915,7 @@ describe('what the page of an import showed (AGENTS.md §5)', () => {
     });
     const add = (seen: Shown) =>
       executeCommand(gm, {}, commitImportJob, { entityId: 1, jobId: job.id, seen });
-    const read = (await executeQuery(gm, {}, page(job.id))) as Shown;
+    const read = await executeQuery(gm, {}, page(job.id));
     expect(read.readyRows).toBe(2);
 
     const { told } = await expectHeldToPage({
@@ -943,7 +943,7 @@ describe('what the page of an import showed (AGENTS.md §5)', () => {
   it('an undo that meets a record out of reach is refused as changed, and undoes nothing', async () => {
     const job = await previewedJob(gm, [`Chand,${phone()},Bassi`]);
     await run(gm, commitImportJob, { entityId: 1, jobId: job.id });
-    await run(gm, commitImportBatch, { entityId: 1, jobId: job.id, batchNo: 1 });
+    await run(gm, commitImportBatch, { entityId: 1, jobId: job.id });
     expect(await jobStateOf(job.id)).toBe('committed');
     await asMigrator((m) =>
       m.begin(async (tx) => {

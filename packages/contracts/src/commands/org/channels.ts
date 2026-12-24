@@ -35,7 +35,7 @@ export const DltHeaderSchema = z.string().trim().min(1).max(40);
  */
 export const EntityChannelAsRead = z.object({
   numberE164: E164Schema.nullable(),
-  providerRef: z.string().nullable(),
+  providerRef: ChannelProviderRefSchema.nullable(),
   dltHeader: z.string().nullable(),
   verified: z.boolean(),
 });

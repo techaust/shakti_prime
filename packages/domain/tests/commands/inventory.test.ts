@@ -87,16 +87,17 @@ beforeAll(async () => {
   f = await stockFixture(exec.id);
 });
 
-describe('inventory.hub.* and inventory.bin.*', () => {
-  const godown = () => ({
-    code: code('G'),
-    name: 'Jaipur godown',
-    kind: 'godown',
-    address: 'Plot 4, Sitapura',
-    stateCode: '08',
-    pinCode: '302022',
-  });
+/** A new godown, as the form sends it. */
+const godown = () => ({
+  code: code('G'),
+  name: 'Jaipur godown',
+  kind: 'godown',
+  address: 'Plot 4, Sitapura',
+  stateCode: '08',
+  pinCode: '302022',
+});
 
+describe('inventory.hub.* and inventory.bin.*', () => {
   it('are refused to every role without inventory.stock.adjust for every company', async () => {
     for (const roleKey of ['inventory_manager', 'general_manager', 'accounts'] as const) {
       const who = await createTestPrincipal(roleKey, [1]);
@@ -699,7 +700,7 @@ describe('what the form of a hub or a bin showed (AGENTS.md §5)', () => {
           stateCode: '08',
           pinCode: seen.pinCode,
           seen,
-        } as never),
+        }),
       record: () => asMigrator((m) => m`select * from warehouses where id = ${hub.id}`),
     });
     expect(told).toMatchObject({

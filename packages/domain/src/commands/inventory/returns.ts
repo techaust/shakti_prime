@@ -158,7 +158,6 @@ export const updateReturn = defineCommand({
   auditFields: ['returnReason', 'quantity'],
   // The reason is people's own words: the one the form opened with stays out of the trail.
   auditInput: (input) => ({ ...input, seen: undefined }),
-  unmaskedFields: ['seen.lines.serialNos'],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
     if (r.kind !== input.kind) {
@@ -262,7 +261,6 @@ export const receiveReturn = defineCommand({
   input: ReceiveReturnInput,
   output: ReturnChangedDto,
   auditFields: ['returnState', 'orderState', 'stockReason', 'quantity', 'serialNo'],
-  unmaskedFields: ['seen.lines.serialNos'],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
     await assertReturnAsRead(ctx, r, ReturnLinesAsRead, input.seen);
@@ -457,8 +455,8 @@ export const sendReturn = defineCommand({
     'quantity',
     'serialNo',
   ],
-  // An e-way bill number is twelve digits by law, and a serial may be.
-  unmaskedFields: ['ewbNo', 'seen.lines.serialNos'],
+  // An e-way bill number is twelve digits by law.
+  unmaskedFields: ['ewbNo'],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
     await assertReturnAsRead(ctx, r, ReturnLinesAsRead, input.seen);
