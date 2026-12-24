@@ -409,7 +409,7 @@ Dark; the two new pictures against their Linux baselines; an erasure with real f
 ### The check after the fixes (seat 20, lane 949)
 24-12-2026, Opus 5.6 at high, on `090a9e74d`, on this branch's own database (54331), by scripts through the real commands. SQL lines are of `0475_fu_erase_own_rls.sql`.
 
-**May it go to the prep? No. Two High block it, each mended by about one line; both mends were tried on the database and put back.** All else of both reviews that can be seen without a browser is mended. After the two mends, with a test for each, it may go; no third full review is needed, only those two looked at.
+**May it go to the prep? No. Two High block it (N1, N2), and N4 goes with them, since it fails the suite now and then. Each is mended by about one line, and each mend was tried.** All else of both reviews that can be seen without a browser is mended. After the three mends, with a test for each, it may go; no third full review is needed, only those three looked at.
 
 #### New, High
 | # | Where | What happens, to whom, how seen | Smallest fix |
@@ -420,6 +420,7 @@ Dark; the two new pictures against their Linux baselines; an erasure with real f
 #### New, Medium
 | # | Where | What happens | Smallest fix |
 |---|---|---|---|
+| N4 | `packages/domain/src/commands/privacy/requests.ts`, `erasePrivacyRequest`; `seen.version` | **About one case in a thousand can never be erased, and is told something untrue.** The version is a digest of 32 letters and digits. The command runner masks whatever looks like an Aadhaar number in a command's input, and some digests hold twelve such digits in a row: one that ends in them arrives with eight of them as X, no longer equals the database's, and the press is refused with "Something on this case changed while the question was open". Nothing had; reading the case again gives the same version and the same refusal, until something on the customer happens to change. Seen three ways: by chance in one of my suite runs ("keeps the name for good when the law comes to keep the order", 1 failed of 154), by chance in a loop of the same case, and by the masking alone (290 of 300,000 digests). The suite presses often enough to fail by it now and then, in CI too. *This slice's* | `unmaskedFields: ['seen.version']` on the command, and its line where SECURITY §5 lists such fields. Tried on the masking: the version arrives whole and a number elsewhere in the input is still masked. The lead: `fix/fu-read-then-done` has a `seen` as well; the same look there |
 | N3 | no code; `admin-privacy.md` says "Then open the case again" | **Nobody learns that the order has closed.** The second look is started by a person alone: whoever holds `privacy.write` (the Executive) and presses *Erase what is left*. No notice, no job and no mark on the list says that a case can now be finished; only the due day's *overdue* shows, and that says the same for an order still open. Until somebody remembers, the name, GSTIN, site, papers and what was written since stay, and the customer's page goes on saying "once their open order is closed". Order that never closes: the case stays open and overdue, for ever | A notice to the one who handles the case when the last or any waited order closes; or, smaller, a line in the list of cases: "Its order is closed: erase what is left". A slice of its own is enough |
 
 #### New, Low
@@ -432,14 +433,14 @@ Dark; the two new pictures against their Linux baselines; an erasure with real f
 | | Now |
 |---|---|
 | H1 | **Mended**, but for N2's audit rows. Written while an order was waited for: notes, a file, a paper, a site, an enquiry, a passed-on note, a call, a chat. Alone on the customer all of it went, unasked and counted; shared, each was asked about once, *erase* took it and *keep* told it. A note, task or answer on the erased enquiry, a new enquiry on a customer erased whole and a new name for the erased person are refused |
-| H2 | **Mended**: nine forms of a shared number, on own, others' and no enquiry: asked each time; kept, nothing was lost |
+| H2 | **Mended**: nine forms: on a number two people have, on the asker's, another's and no enquiry, the chat and the call are asked about each time, and kept, nothing was lost; on a number theirs alone they go |
 | H3 | **Mended**: joined as alone, "documents: tax records" is told |
 | M1 | **Mended**: a changed site and chat lost their choice; the erasure was refused |
 | M2, M3 | **Mended**: a GSTIN alone, a part of the name, and a first name each way raise the question |
 | L1 | **Mended**: "Ali" blanked no row of "Vaishali" or "quality" |
 | L2, L3, L4, L6 | **Mended**: the sentence, `leftOut`, the counts and the claim, two tests (all read; the counts and `leftOut` run too) |
 | L5 | **Mended**: a second case counts nothing, and while the first waits it waits with it and cannot be answered |
-| L7 | **Mended**: `seen` |
+| L7 | **Mended**: `seen`, but for N4 |
 
 **Review 2 (seat 15), by data:** H1 mended (as H2 above). H2 mended: a changed choice, a new person, a new order, a new note and no `seen` at all were each refused with nothing erased. H3 mended: the name waited for the other person's order, went when it was cancelled (the customer then bears the one who stays, no GSTIN), and stayed, told for tax, when it was dispatched. M1, M3, M4 and M7 mended in what the page is given; M8's cases are in the suite; an erased case can be neither refused nor answered early. M2, M5, M6 and the Lows on focus and layout: read only.
 
@@ -461,7 +462,19 @@ The case, its waits, what was erased and kept, and the letter were drawn from th
 - **`main` has moved since:** #489 brought its own 0474 to 0476, so this slice's two must be renumbered to come after them, and its snapshots and journal made again. It redefines none of these functions. Conflicts: the journal, two snapshots, `05-database.md`, the dictionary and the ERD.
 
 #### Rules broken on purpose
-Four so far, each noticed, each put back; four more wait for the lock.
+On the base: 154 in `shared-erasure`, `joined-erasure` and `privacy`, 12 in `privacy-items` and `privacy-shared`, all pass. One rule at a time in the database, then put back; at the end all 742 functions equal those of before.
+
+| Broken | Noticed |
+|---|---|
+| What was written since may be the erased person's too (`privacy_whose_then`) | yes, 1 |
+| A name chosen to go waits for the order | yes, 3 |
+| A choice counts only while the record says the same | yes, 1 |
+| Nothing is done while every order is open | yes, 3 |
+| A part of a name is a whole word (`privacy_name_pattern`) | yes, 1 |
+| What was decided is not asked twice | yes, 9 |
+| **The version holds the order each record waits for, and its words** (`privacy_erasure_items`, last lines) | **no**: a case where only the other person's order comes while the question is open is missing (the rule works, tried) |
+
+An eighth, the customer page's `erased_at is not null`, changed nothing that can be seen: without `reach` the answer is no anyway. Its run is the one that failed by N4.
 
 #### Not checked
 What only a browser shows: focus, layout, the page read again after a refusal, the dialogs' order, the help page as drawn. Visits offered, surveys, loans, payments and import rows in the comparison of every row (the suite has them; I made none). `main`'s function was read, not run. The speed was not measured again. Whole suites, lint and typecheck: the builder's, not run again; only the slice's own five files were.
