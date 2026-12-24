@@ -228,6 +228,12 @@ After it the phone's bar, the top bar, the search with nothing found, the notice
 
 Seat 11's look at what the panels let out and what they weigh is being written; its findings join this round. An order's page has 0.1 kB left: this round gives weight back and takes none. `report: vs-shell-panels fixes`; seats 16 and 11 look at their own points again.
 
+### 24-12-2026, the lead: data and weight, into the same round
+
+Nothing let out, for eleven roles and every kind of record, and the weight measured to the tenth. **D1 to D4 and W1 to W3 join this round.** D1 first: "Yes, I am on it" says that the alert was right, so it is recorded as an answer and never as an undoing; only "it was not late" takes the assistant's freedom back. W5 only if it is as small as it looks. **W4 is a slice of its own,** after the areas are on `main`, since it goes through every part of the kit. The limits in `js-budget.json` come down by what is given back, plus the usual 5 %.
+
+The search as this round changes it, staff with their numbers and addresses first, is what seat 11 reads again.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
