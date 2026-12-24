@@ -1,4 +1,4 @@
-# Leftovers
+# Leftover stock
 
 What a job did not use, kept apart at no value.
 
