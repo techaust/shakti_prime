@@ -1,5 +1,6 @@
 // Structure tests for the print templates. They run without Chromium; the rendered PDFs,
 // page counts and QR scans are checked by `pnpm spike:print`.
+import { labelColors } from '@shakti/tokens';
 import QRCode from 'qrcode';
 import { SUBSIDY_GATE_KEYS, type SubsidyGateKey } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
@@ -182,7 +183,8 @@ describe('labels', () => {
     expect(page).toContain('@page{size:50mm 25mm;margin:0;}');
     for (const label of labels) {
       expect(page).toContain(label.serialNo);
-      expect(page).toContain(await qrSvg(label.qrPayload, QUIET_ZONE));
+      const ink = { dark: labelColors.ink, light: labelColors.paper };
+      expect(page).toContain(await qrSvg(label.qrPayload, QUIET_ZONE, ink));
     }
     expect(page).toContain(en.print.label.serial);
   });

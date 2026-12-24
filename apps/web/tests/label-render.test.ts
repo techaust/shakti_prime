@@ -38,6 +38,7 @@ import {
   uploadKey,
   type FileStore,
 } from '@shakti/domain';
+import { labelColors } from '@shakti/tokens';
 import { createHash, createHmac } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -443,7 +444,10 @@ describe('Print labels, from the command to the sheet a person opens', () => {
     // The code carries the serial's id alone.
     const { QUIET_ZONE, qrSvg } = await import('../src/print/qr');
     expect(state.sheets[0]?.html).toContain(
-      await qrSvg(labelPayload('serial', f.serialA), QUIET_ZONE),
+      await qrSvg(labelPayload('serial', f.serialA), QUIET_ZONE, {
+        dark: labelColors.ink,
+        light: labelColors.paper,
+      }),
     );
 
     const read = (who: Principal) =>

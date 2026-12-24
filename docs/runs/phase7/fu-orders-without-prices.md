@@ -323,6 +323,30 @@ Five tests fail without the two: three of `main`'s as they stood, and two new on
 
 **For the prep:** the Inventory Manager's pictures change (the menu loses Price lists; the dispatch sheet its values column; the customer's page two sections). None was made here.
 
+### Pictures, 23-12-2026, seat 7, lane 775 (cloud VM, Opus 5.6 at high)
+
+**Code pictured:** `a7b950f7c`, built after removing a `.next` older than it. `84a143c20`, taken in by a fast-forward, adds pictures and one line of the data dictionary, no code. Only `orders-without-prices`, `dispatch-gates` and `dispatch` were run, in the Linux image, each run on a fresh database.
+
+| Project | Update (`changed`), at `a7b950f7c` | Verify with the lead's pictures of `84a143c20` and the new one | Verify as committed (`b1a7d7dc3`) |
+|---|---|---|---|
+| desktop-light | 37 passed | 1 failed, 1 flaky, 2 not run, 33 passed | 37 passed |
+| desktop-dark | 37 passed | 1 failed, 1 flaky, 2 not run, 33 passed | 37 passed |
+| phone | 37 passed | 1 failed, 1 flaky, 2 not run, 33 passed | 37 passed |
+
+37 is the project's 18 journeys and 19 sign-ins. The one failure in each project is `dispatch-gates-panels`, still the old picture (10,716 and 10,784 pixels; on the phone 1,793 against 1,737 pixels high). The flaky one is the loan's journey: it passed first, then the retry of the file could not make its dispatch a second time.
+
+| Picture, in the 3 projects | Whose stands | What changed and why |
+|---|---|---|
+| `order-without-prices` | this lane's, new | the order opened by the Inventory Manager: state, customer, site, what it waits for, items, holds, Dispatch; no amount |
+| `dispatch-gates-panels` | this lane's | the order's number is a link; the lines lose "Value with GST"; on desktop the menu's mask is one entry shorter (Price lists) |
+| `dispatch-gates-loan` | the lead's; this lane's came out the same, pixel for pixel | the same three, and "Open the order's loan" is gone |
+| `dispatch-sheet` | the lead's; this lane's came out the same, pixel for pixel | the same three |
+| `dispatch-list`, `dispatch-picking`, `serial-dcr` | the old ones | nothing changed |
+
+Each new or changed picture was opened beside its old one. The three dispatch sheets still show the delivery's total, "Value with GST", as the lead's answer to finding 3 keeps it.
+
+**Seen, not changed:** in `order-without-prices` on desktop, the buttons of a hold (Extend, Move, Release) take two lines and touch the row's edges. The panel is `main`'s and the slice did not touch its layout. The picture lays a table with a masked date out in equal columns (`e2e/support/snap.css`), which makes the buttons wrap; by their widths they fit on one line in the browser at this size, which I did not look at. A cell of the shared grid has no space above and below, so on a narrower screen they could touch there too.
+
 ## Review
 
 ### Review 1 (seat 15, lane 709)
@@ -420,3 +444,62 @@ Reviewed at `939014e38`: `git diff 90e2b00dc..HEAD`. `90e2b00dc` is both the mer
 **For the prep:** `main` is at migration `0440` now, so the two move after it; a trial merge with `454de48a4` conflicts in the journal and the two snapshots only, and no migration new on `main` names `sales_orders_read` or `app.order_search_ids()`.
 
 **Not checked:** the merged tree with `main`; dark theme; a person with several companies in the browser (read in the tests only); kit lines on the page (the seed has no kit); the phone app's sync; a live model; plans on a large table.
+
+### Check of the fixes (seat 6, lane 773), 23-12-2026, Opus 5.6 at high
+
+**Verdict: it may merge once its checks on GitHub are green.** Nothing found has to change first. Every finding of both reviews is mended but the second review's 7, the follow-up named above. Two low points are left, both in this file.
+
+Read at `f00a18b04`: `git diff 24e87d782..HEAD`. `24e87d782` is the head of `fix/fu-visits-end` there, which holds `main` at #474 (`e3b147768`), so the diff holds nothing of either. The commits since, up to `10b324cad`, change pictures, the data dictionary and run files only.
+
+| # | Severity | Where | What | Fix |
+|---|---|---|---|---|
+| 1 | low, confirmed | this file, "Fixes", under **Checks** | `@@CHECKS@@` stands where the lane's results belong, so no result of the fixed code is written down; the same part names the migrations `0446` and `0447`, now `0453` and `0454` | the results of the pull request's own run, and the two numbers |
+| 2 | low, by reading | SECURITY §3.2, "Whoever reads no order's amounts" | A price list put in the Knowledge Vault for all staff is found by this role in the vault's search and in Ask, whose tool names price lists among what it finds (`ai/ask/tools.ts:108`). The seed has none | a line in SECURITY's "still told" list: whoever uploads a price list chooses who may find it |
+
+**Every other role reads exactly what it read.** Compared on the same rows, with this branch's three policies and `app.order_search_ids()`, then with `main`'s text of them. I put that text into this slot's database and took it out again; the policies and functions were compared equal afterwards.
+- **Tables and functions:** every seeded role (people, agents, system) and 31 made-up sets of lead and customer scopes, with and without `sales.credit.write`; companies 1, 2, all and none; both pools; every readable column of every table, the order search and, for the seeded roles, each function of `app` that takes one id. 121,123 reads each side.
+  - Of the seeded roles only the Inventory Manager differs: `sales_orders`, `sales_order_lines`, `dealer_terms`, `dealer_outstanding` and the order search now give nothing.
+  - Of the made-up ones, only a reader of every customer who reads no lead differs. Without `inventory.stock.read` they also lose the dispatches they read through such an order; no seeded role is one.
+- **The domain's answers:** this branch's code on its policies, against `24e87d782`'s code on its own, for every seeded role but the Tally connector: customer pages, loans, dispatch sheets and gates, chats, drafts, orders, holds, backorders, notices, the box, the catalogue and the inbox. 13,824 answers each side. Only the Inventory Manager differs, beside the customer page's two new fields.
+
+**The Inventory Manager, in the browser** (production build, 1280 px and 400 px, the 15 orders of the second review and 510 more, every answer searched before the browser had it):
+
+| What | Seen |
+|---|---|
+| Chats | "an amount" in the order's, the quote's and the reminder's template, the status answer and an assistant's own reply; the payment link without its amount. A colleague's typed figure stays, as decided |
+| The chat's search | there is none. The box finds nothing for "65880" or "65,880.05", and the order for its number |
+| The draft beside the chat | an undecided reply naming ₹80,551.65 reached neither the chat nor the inbox; the General Manager got it in both |
+| Loans, dealer's credit | state, lender and order's number; no row of either credit table on either pool |
+| Orders | all 17 opened at both widths; no figure in any answer |
+| Dispatch | a dealer's order to Send off on the phone: the total on the sheet, no line's value, and the challan's PDF with its line and total |
+| The price list | not in the menu; `/price-master`, `/orders/new`, `/quotes/new`, `/dealer-credit`, `/settings/tax` and a quote's PDF give the not-found screen; `price_lists` and `price_list_items` no row on either pool, and rows again with the grant added |
+| Their work | home, catalogue and kits, vendors, purchase orders, receipts, stock, counts, returns, leftovers, warranty and reports open, with no script error and nothing wider than the phone |
+| Files | the Backorders download with 525 orders waiting is the same size as the General Manager's |
+
+`customer_loans` and a dispatch line's value still answer this role by a database select alone, as SECURITY says of the first; no page, action or file but the challan carries them.
+
+**The findings.** I planted each fault again and took it out, except where a row says otherwise
+
+| Finding | Mended | The test that failed with the fault |
+|---|---|---|
+| Second 1, first 1: more than 500 orders | yes | `no-order-amounts.test.ts`, the download (`22023`) |
+| Second 2, first 3: chats | yes | web `no-order-amounts.test.ts`; 8 of 15 in `hidden-amounts.test.ts` |
+| Second 3, first 3: a line's value | yes | `dealer-orders-without-prices.test.ts`, "holds, picks, readies and sends it" |
+| Second 4: SECURITY | yes, read against the code | none |
+| Second 5: the customer's page | yes | `account-screen.test.tsx` |
+| Second 6: a cancelled order | yes | `orders/pages.test.tsx` |
+| Second 7: "1 held · 0 dispatched" after Send off | no, the follow-up | none |
+| Second 8: the text beside the buttons on a phone | yes, looked at at 400 px | none; the picture `order-without-prices` holds it |
+| First 2: a customer read by a lead | yes | `no-order-amounts.test.ts`, with the definer's old text |
+| First 3 and 4: loans; dealer's credit | yes | the same file, two tests; the credit one with `main`'s policies |
+| First 3: the price list | yes | `seeds.test.ts` and `list-actions.test.ts`, read only |
+| First 5: several companies | yes | `orders/pages.test.tsx`, read only |
+| The box and the other company's page | yes | `search-records.test.ts`, `record-place.test.ts`, web `orders-without-prices.test.ts` |
+
+**The buttons of a hold,** which the pictures' lane left open: in the browser at 1280 px Extend, Move and Release stand on one line inside the row, so the two lines are the picture's equal columns.
+
+**The merge:** on `main` and on `fix/fu-visits-end`, `0117` alone defines the three policies and `0135` alone the function. `0453` and `0454` start from that text and add the lead condition alone.
+
+**Suites here,** through the lock: 17 test files, the slice's and those it changed, 619 tests, passed. Journeys on this used database, light desktop, pictures not compared: the 7 of `orders-without-prices` and the 67 of ten other stock, dispatch and report files passed. The run took in more files than I named. `loans` failed on lenders my own suites had left, and `margins`, where my 510 newer orders are the likely cause; I stopped the run there, which ended two of `screen-pop`. Those three are GitHub's to show.
+
+**Not checked:** the full security suite and GitHub's checks, still running at `10b324cad`; dark theme by eye; Ask with a live model (the stand-in gave no figure); a person of several companies in the browser; Realtime's messages; the phone app's sync; a template whose amount is written without a rupee sign, Rs or a word, which the worker does not write.

@@ -26,15 +26,23 @@ import {
   executeCommand,
   executeQuery,
   listCallQueue as listCallQueueQuery,
-  listTeamQueues as listTeamQueuesQuery,
+  listTeamQueuesAcross,
   loadCallLead as loadCallLeadQuery,
   logCall as logCallCommand,
-  searchLeads,
+  searchLeadsAcross,
 } from '@shakti/domain';
 import { dndRegistry } from '../integrations/dnd/registry';
 import { systemWorkersPrincipal } from '../workers/events/system-principal';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInIn, testNow } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInIn,
+  testNow,
+} from './support';
 
 /** The leads the workspace's search shows: a short list the eye takes in. */
 const SEARCH_HITS = 8;
@@ -133,12 +141,10 @@ export async function searchCallLeads(
     const principal = await signedIn();
     const { q } = parseInput(SearchCallLeadsInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => searchLeads(context, { q, limit: SEARCH_HITS }),
-      { name: 'searchCallLeads' },
-    );
+    return searchLeadsAcross(principal, companyRead(principal, requestId, 'searchCallLeads'), {
+      q,
+      limit: SEARCH_HITS,
+    });
   });
 }
 
@@ -149,11 +155,10 @@ export async function listTeamQueues(rawInput: unknown): Promise<ActionResult<Te
     const principal =
       input.entityId === undefined ? await signedIn() : await signedInIn(input.entityId);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    return listTeamQueuesAcross(
       principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listTeamQueuesQuery(context, input),
-      { name: 'listTeamQueues' },
+      companyRead(principal, requestId, 'listTeamQueues'),
+      input,
     );
   });
 }

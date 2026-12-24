@@ -761,15 +761,29 @@ describe('sign-in lock policy (AUDIT M6, L21)', () => {
     }
     const notices = mailer.sent
       .slice(before)
-      .filter((m) => m.to === user.email && m.subject.includes('tried to sign in'));
+      .filter((m) => m.to === user.email && m.subject.includes('typed a wrong password'));
     expect(notices).toHaveLength(1);
-    expect(notices[0]?.text).toContain(`the last on ${formatDateTime(clock)} (India time)`);
+    expect(notices[0]?.text).toContain(
+      `The last time was on ${formatDateTime(clock)} (India time)`,
+    );
 
     await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).rejects.toSatisfy(
       (e) => code(e) === 'account_locked',
     );
+    // What the notice tells a person who cannot sign in: a link for a new password still comes.
+    const anew = `${GOOD_PASSWORD} anew`;
+    await auth.api.requestPasswordReset({
+      body: { email: user.email, redirectTo: '/set-password' },
+    });
+    const token = /reset-password\/([^?\s]+)/.exec(mailer.sent.at(-1)?.text ?? '')?.[1] ?? '';
+    await auth.api.resetPassword({ body: { newPassword: anew, token }, headers: clientHeaders() });
+    await expect(signIn(user.email, anew, { ip: '10.0.8.12' })).resolves.toBeDefined();
+    // The place the wrong ones came from is asked to wait all the same, as the notice says too.
+    await expect(signIn(user.email, anew, { ip: '10.0.8.10' })).rejects.toSatisfy(
+      (e) => code(e) === 'account_locked',
+    );
     await clearSignInLock({ keyValue, now: () => clock }, user.email);
-    await expect(signIn(user.email, GOOD_PASSWORD, { ip: '10.0.8.10' })).resolves.toBeDefined();
+    await expect(signIn(user.email, anew, { ip: '10.0.8.10' })).resolves.toBeDefined();
   });
 });
 
@@ -1346,7 +1360,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
     const change = mailsTo(user.email).at(-1);
     expect(change?.subject).toBe('Your Shakti Prime password was changed');
     expect(change?.text).toContain(`changed on ${when()}`);
-    expect(change?.text).toContain("If you didn't change it, tell your manager today");
+    expect(change?.text).toContain('If it was not you\nTell your manager today');
 
     // A wrong current password changes nothing, so nothing is mailed.
     const before = mailsTo(user.email).length;
@@ -1369,7 +1383,7 @@ describe('a mail when sign-in details change (SR1-M2)', () => {
       headers: clientHeaders({ ip: '10.0.8.1' }),
     });
     const reset = mailsTo(user.email).at(-1);
-    expect(reset?.subject).toBe('A new Shakti Prime password was chosen');
+    expect(reset?.subject).toBe('A new Shakti Prime password was chosen from a link');
     expect(reset?.text).toContain(`on ${when()}`);
     // No mail carries a password, a link or a code.
     for (const mail of [change, reset]) {
@@ -1667,7 +1681,7 @@ describe('the account-wide cap of 50 wrong passwords an hour (SR1-M3, ASVS 2.2.1
       // The owner's mail at every tenth failure is unchanged; the 50th is one of them.
       const notices = mailer.sent
         .slice(sent)
-        .filter((m) => m.to === user.email && m.subject.includes('tried to sign in'));
+        .filter((m) => m.to === user.email && m.subject.includes('typed a wrong password'));
       expect(notices).toHaveLength(5);
 
       // From a new address, the right password and a wrong one are refused alike, before any check.

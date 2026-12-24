@@ -16,6 +16,7 @@ import {
   limitsInWords,
   type UploadLimits,
 } from '../../screens/import-wizard';
+import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
@@ -40,7 +41,8 @@ export function UploadForm({
 }) {
   const t = useTranslations('imports.upload');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  // These two stand on the page itself, which brings their sentences.
+  const sayError = useSayError();
   const router = useRouter();
   const start = useCommand(startImport);
   const [entityId, setEntityId] = useState<number | undefined>(
@@ -121,11 +123,11 @@ export function UploadForm({
               halfway: files('uploader.halfway'),
               cancelled: files('uploader.cancelled'),
               failed: files('uploader.failed'),
-              wrongType: errors('import_file_type'),
+              wrongType: sayError('import_file_type'),
               tooLarge: files('uploader.tooLarge', {
                 size: files(`size.${size.unit}`, { value: size.value }),
               }),
-              empty: errors('import_file_empty'),
+              empty: sayError('import_file_empty'),
             }}
             upload={(file: File, controls: UploadControls) =>
               sendFile(
@@ -137,7 +139,7 @@ export function UploadForm({
                   checkingLong: t('checkingLong'),
                   ready: t('ready'),
                   failed: files('uploader.failed'),
-                  error: (key) => errors(key),
+                  error: sayError,
                 },
                 (id) => {
                   fileId.current = id;

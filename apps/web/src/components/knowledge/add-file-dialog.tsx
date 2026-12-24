@@ -19,6 +19,7 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { addKnowledgeFile } from '../../actions/knowledge';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
@@ -72,7 +73,7 @@ export function AddFileDialog({
 }) {
   const t = useTranslations('knowledge');
   const files = useTranslations('files');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const common = useTranslations('common');
   const add = useCommand(addKnowledgeFile);
   const firstCompany = companies[0]?.id ?? 0;
@@ -229,7 +230,7 @@ export function AddFileDialog({
                   checkingLong: files('uploader.checkingLong'),
                   ready: t('uploaded'),
                   failed: files('uploader.failed'),
-                  error: (key) => errors(key),
+                  error: sayError,
                 },
                 (fileId) => {
                   setRecorded({ fileId, entityId: storedIn });

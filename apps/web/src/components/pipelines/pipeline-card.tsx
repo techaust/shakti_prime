@@ -85,8 +85,11 @@ function PipelineForm({
       lockHours: formText(data, 'lockHours'),
       firstContactSlaMinutes: formText(data, 'firstContactSlaMinutes'),
     });
-    // Nothing changed: nothing to record in the Activity log.
-    if (changes === undefined) return;
+    // Nothing changed: nothing to record in the Activity log, which the person is told.
+    if (changes === undefined) {
+      toast(t('nothingToSave'));
+      return;
+    }
     run({ pipelineId: pipeline.id, ...changes }, (saved) => {
       onSaved(saved);
       toast.success(t('pipelineSaved', { name: saved.name }));

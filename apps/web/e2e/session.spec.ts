@@ -16,7 +16,8 @@ test('a sign-in that ended while a screen was open goes to sign-in and back to t
   await page.getByRole('button', { name: 'Save lead' }).click();
 
   await page.waitForURL('**/sign-in?reason=session_ended&returnTo=%2Fleads%2Fnew');
-  await expect(page.getByText('You were signed out.', { exact: false })).toBeVisible();
+  await expect(page.getByText('You were signed out', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sign in again to carry on where you left off.')).toBeVisible();
   await page.getByLabel('Email').fill(emailFor('teleCaller'));
   await page.getByLabel('Password', { exact: true }).fill(E2E_PASSWORD);
   await waitForBotCheck(page);
@@ -37,5 +38,6 @@ test('a session cookie that names no live session goes to sign-in and back to th
   await page.context().addCookies([{ ...session, value: 'ended-session' }]);
   await page.goto('/leads/new');
   await page.waitForURL('**/sign-in?reason=session_ended&returnTo=%2Fleads%2Fnew');
-  await expect(page.getByText('You were signed out.', { exact: false })).toBeVisible();
+  await expect(page.getByText('You were signed out', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sign in again to carry on where you left off.')).toBeVisible();
 });
