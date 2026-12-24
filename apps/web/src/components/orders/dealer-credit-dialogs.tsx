@@ -28,7 +28,7 @@ import {
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { settle } from '../screens/settle';
-import { useCommand } from '../screens/use-command';
+import { useCommand, type CommandFailure } from '../screens/use-command';
 
 export type DealerCreditDialogKind = 'terms' | 'outstanding' | 'history';
 
@@ -289,9 +289,8 @@ function History({
   const t = useTranslations('dealerCredit.historyDialog');
   const credit = useTranslations('dealerCredit');
   const common = useTranslations('common');
-  const errors = useTranslations('errors');
   const [history, setHistory] = useState<DealerCreditHistoryDto | undefined>();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<CommandFailure | undefined>();
 
   useEffect(() => {
     let current = true;
@@ -299,7 +298,7 @@ function History({
       (result) => {
         if (!current) return;
         if (result.ok) setHistory(result.data);
-        else setFailed(true);
+        else setFailure({ error: result.error, reference: result.reference, attempt: 1 });
       },
     );
     return () => {
@@ -313,10 +312,8 @@ function History({
         <DialogTitle>{t('title', { name: dealer.name })}</DialogTitle>
         <DialogDescription>{t('intro')}</DialogDescription>
       </DialogHeader>
-      {failed ? (
-        <p role="alert" className="text-danger">
-          {errors('internal')}
-        </p>
+      {failure !== undefined ? (
+        <FailureMessage failure={failure} />
       ) : history === undefined ? (
         <p role="status" className="text-text-muted">
           {t('loading')}

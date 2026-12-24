@@ -24,7 +24,11 @@ import { cancelCallTasks, createCallTask } from '../crm/call-tasks';
 import { loseOpportunity } from '../crm/lose-opportunity';
 import { moveOpportunityStage } from '../crm/move-opportunity-stage';
 import { nurtureOpportunity } from '../crm/nurture-opportunity';
-import { lockOpportunity, requireEntity, type OpportunityRow } from '../crm/opportunity-shared';
+import {
+  lockOpportunityForOwner,
+  requireEntity,
+  type OpportunityRow,
+} from '../crm/opportunity-shared';
 import { reopenOpportunity } from '../crm/reopen-opportunity';
 import { completeTask } from '../crm/tasks';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
@@ -265,7 +269,7 @@ export const logCall = defineCommand({
   auditFields: ['callOutcome', 'nextAction', 'attemptNo', 'durationSeconds'],
   async handler(ctx, input): Promise<LogCallResult> {
     requireEntity(ctx, input.entityId);
-    const lead = await lockOpportunity(ctx, input);
+    const lead = await lockOpportunityForOwner(ctx, input);
     const state = OpportunityStateSchema.parse(lead.state);
     if (state !== 'open' && state !== 'nurture') {
       refuse('conflict', 'call_lead_closed', `lead ${lead.id} is ${state}`);

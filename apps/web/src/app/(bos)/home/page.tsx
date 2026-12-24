@@ -48,6 +48,7 @@ import {
 } from '../../../screens/home';
 import { weekdayName } from '../../../screens/home-day';
 import { homeListHref, waitingKind } from '../../../screens/home-waiting';
+import { isInTeam } from '../../../screens/in-team';
 import { homeCompanies } from '../../../screens/inventory-home';
 import { istDay } from '../../../screens/ist';
 import { homeReach, visibleNav } from '../../../screens/menu-access';
@@ -202,12 +203,22 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
   const side: Record<DaySection, ReactNode> = {
     caller: (
       <HomePart part="targets" rows={2}>
-        <OwnTargets period="day" entityIds={entitiesOf('caller')} companies={companies} />
+        <OwnTargets
+          period="day"
+          entityIds={entitiesOf('caller')}
+          inTeam={isInTeam(access.principal, entitiesOf('caller'))}
+          companies={companies}
+        />
       </HomePart>
     ),
     converter: (
       <HomePart part="targets" rows={2}>
-        <OwnTargets period="month" entityIds={entitiesOf('converter')} companies={companies} />
+        <OwnTargets
+          period="month"
+          entityIds={entitiesOf('converter')}
+          inTeam={isInTeam(access.principal, entitiesOf('converter'))}
+          companies={companies}
+        />
       </HomePart>
     ),
     lead: (

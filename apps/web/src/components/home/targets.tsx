@@ -50,10 +50,13 @@ function daysLeft(endsOn: string, now: Date): number {
 export async function OwnTargets({
   period,
   entityIds,
+  inTeam,
   companies,
 }: {
   period: Extract<TargetPeriod, 'day' | 'month'>;
   entityIds: readonly number[];
+  /** Without a team nobody can set the person a target, which the empty one then says. */
+  inTeam: boolean;
   companies: Record<number, string>;
 }) {
   const [progress, now] = await Promise.all([myProgress(), readNow()]);
@@ -70,7 +73,7 @@ export async function OwnTargets({
   return (
     <Section title={t(period)}>
       {first === undefined ? (
-        <p className="text-text-muted">{t('none')}</p>
+        <p className="text-text-muted">{t(inTeam ? 'none' : 'noTeam')}</p>
       ) : (
         own.map((p) => (
           <div key={p.entityId} className="flex flex-col gap-3">

@@ -2,10 +2,16 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { AUTH_FORM_ERRORS, PUBLIC_ERROR_KEYS } from '../auth/public-errors';
+import {
+  AUTH_FORM_ERRORS,
+  ONLY_FROM,
+  PUBLIC_ERROR_KEYS,
+  publicErrorKeys,
+} from '../auth/public-errors';
 import { REASONS } from '../auth/errors';
 import { addWords } from './add-messages';
 import { CLIENT_SCOPES, PAGE_WORDS, type ClientScope } from './client-namespaces';
+import { SHORT_ERROR_KEYS } from './short-errors';
 
 // The test reads the source of every page and what it imports, slow beside other checks.
 vi.setConfig({ testTimeout: 60_000 });
@@ -21,12 +27,17 @@ function resolveImport(from: string, spec: string): string | undefined {
   );
 }
 
+/** The top-level group a client file translates, the group of `auth` it does, and any part of a group. */
+const NAMESPACE = /useTranslations\(\s*[`'"]([a-zA-Z]+)/g;
+const AUTH_GROUP = /useTranslations\(\s*[`'"]auth\.([a-zA-Z]+)/g;
+const PART = /useTranslations\(\s*[`'"]([a-zA-Z]+\.[a-zA-Z]+)/g;
+
 /**
  * The namespaces the client components reachable from `entries` translate: every file a
  * `'use client'` file imports runs in the browser too, so its `useTranslations` counts; a server
- * component's does not. With `parts`, `leads.board` counts as itself and not as `leads`.
+ * component's does not.
  */
-function clientNamespaces(entries: readonly string[], parts = false): Set<string> {
+function clientNamespaces(entries: readonly string[], pattern = NAMESPACE): Set<string> {
   const used = new Set<string>();
   const seen = new Map<string, boolean>();
   const visit = (file: string, client: boolean) => {
@@ -36,9 +47,8 @@ function clientNamespaces(entries: readonly string[], parts = false): Set<string
     const text = readFileSync(file, 'utf8');
     const inBrowser = client || /^\s*['"]use client['"]/.test(text);
     if (inBrowser) {
-      for (const m of text.matchAll(/useTranslations\(\s*[`'"](([a-zA-Z]+)(?:\.[a-zA-Z]+)?)/g)) {
-        const place = parts ? m[1] : m[2];
-        if (place !== undefined) used.add(place);
+      for (const m of text.matchAll(pattern)) {
+        if (m[1] !== undefined) used.add(m[1]);
       }
     }
     const specs = [
@@ -107,7 +117,6 @@ describe('messages sent to the browser, by part of the app (AUDIT L12, WEB-1)', 
     const provides = (file: string, scope: string) =>
       readFileSync(file, 'utf8').includes(`<ClientMessages scope="${scope}"`);
     expect(provides(join(app, 'layout.tsx'), 'root')).toBe(true);
-    expect(provides(join(app, '(public)', 'layout.tsx'), 'public')).toBe(true);
     expect(provides(join(bos, 'layout.tsx'), 'bos')).toBe(true);
     for (const name of segments) {
       expect({ name, ok: provides(join(bos, name, 'layout.tsx'), `/${name}`) }).toEqual({
@@ -122,11 +131,11 @@ describe('the words one page alone shows', () => {
   it.each(Object.entries(PAGE_WORDS))('%s adds its own', (page, { scope, group, part }) => {
     const file = join(bos, `.${page}`, 'page.tsx');
     expect(readFileSync(file, 'utf8')).toContain(`<PageMessages page="${page}">`);
-    expect([...clientNamespaces([file], true)]).toContain(`${group}.${part}`);
+    expect([...clientNamespaces([file], PART)]).toContain(`${group}.${part}`);
     // No other page of the scope shows them, since its layout leaves them out.
     const others = routeFiles(join(bos, `.${scope}`)).filter((other) => other !== file);
     for (const other of others) {
-      expect([...clientNamespaces([other], true)], other).not.toContain(`${group}.${part}`);
+      expect([...clientNamespaces([other], PART)], other).not.toContain(`${group}.${part}`);
     }
   });
 
@@ -137,6 +146,29 @@ describe('the words one page alone shows', () => {
         { leads: { new: { a: 'A' } } },
       ),
     ).toEqual({ leads: { add: 'Add lead', new: { a: 'A' } }, nav: { home: 'Home' } });
+  });
+});
+
+describe('the words of the public pages', () => {
+  const folder = join(app, '(public)');
+  const names = readdirSync(folder).filter((name) => statSync(join(folder, name)).isDirectory());
+
+  it('are those of each page, and only its own', () => {
+    const lists = names.map((name) => {
+      const page = join(folder, name, 'page.tsx');
+      const given = [...readFileSync(page, 'utf8').matchAll(/<FormWords groups=\{\[([^\]]*)\]\}/g)]
+        .flatMap((m) => [...(m[1] ?? '').matchAll(/'(\w+)'/g)])
+        .map((m) => m[1]);
+      return {
+        name,
+        given: [...new Set(given)].sort(),
+        used: [...clientNamespaces([page], AUTH_GROUP)].sort(),
+      };
+    });
+    expect(lists.map(({ name, given }) => ({ name, given }))).toEqual(
+      lists.map(({ name, used }) => ({ name, given: used })),
+    );
+    expect(lists.filter(({ used }) => used.length > 0)).toHaveLength(4);
   });
 });
 
@@ -155,5 +187,48 @@ describe('the error sentences of the public pages', () => {
     expect(AUTH_FORM_ERRORS.every((key) => literals.includes(key))).toBe(true);
     expect(PUBLIC_ERROR_KEYS).not.toContain('quote_expired');
     expect(PUBLIC_ERROR_KEYS.length).toBeLessThan(60);
+  });
+
+  it('leave out of each page only what another form alone can answer', () => {
+    for (const [group, keys] of Object.entries(ONLY_FROM)) {
+      expect(keys.filter((key) => !PUBLIC_ERROR_KEYS.includes(key))).toEqual([]);
+      expect(publicErrorKeys([group])).toEqual(expect.arrayContaining([...keys]));
+      expect(publicErrorKeys(['signIn']).filter((key) => keys.includes(key))).toEqual([]);
+    }
+    expect(publicErrorKeys(Object.keys(ONLY_FROM))).toEqual(PUBLIC_ERROR_KEYS);
+    expect(publicErrorKeys(['signIn'])).toEqual(
+      expect.arrayContaining(['sign_in_failed', 'account_locked', 'bot_check_failed', 'no_access']),
+    );
+  });
+});
+
+describe('the error sentences of the staff pages', () => {
+  it('are the short set: the rest is in one file the browser keeps (error-words-file.ts)', () => {
+    // Whoever adds one adds it to every page: only what must be said without the file belongs here.
+    expect(SHORT_ERROR_KEYS).toEqual([
+      'connection_lost',
+      'unauthorized',
+      'rate_limited',
+      'internal',
+      'not_saved',
+      'invite_mail_failed',
+      'tally_key_not_shown',
+    ]);
+    // Of the staff scopes only the shell's names the group, which `ClientMessages` cuts.
+    const naming = Object.entries(CLIENT_SCOPES).filter(([, ns]) => ns.some((n) => n === 'errors'));
+    expect(naming.map(([scope]) => scope)).toEqual(['public', 'bos']);
+  });
+
+  it('are read in one place, which knows the file may not be here', () => {
+    const files = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const path = join(dir, name);
+        if (statSync(path).isDirectory()) return files(path);
+        return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+      });
+    const reading = files(src).filter((file) =>
+      /useTranslations\(\s*(?:\)|[`'"]errors\b)/.test(readFileSync(file, 'utf8')),
+    );
+    expect(reading).toEqual([join(src, 'i18n', 'use-error-words.ts')]);
   });
 });

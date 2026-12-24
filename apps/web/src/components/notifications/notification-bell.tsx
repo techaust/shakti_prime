@@ -1,12 +1,12 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { NotificationsIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/bell';
 import { CountBadge } from '../shell/count-badge';
+import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
 
 /** The centre is not part of a page's first load: it is fetched when the bell is first pressed. */
@@ -73,7 +73,7 @@ export function NotificationBell({
         onFocus={preloadPanel}
         onClick={show}
       >
-        <NotificationsIcon aria-hidden />
+        <ShellIcon name="notifications" />
         {count === null || count === 0 ? null : (
           <CountBadge testId="bell-count">
             {count >= 100 ? t('bellMore') : String(count)}

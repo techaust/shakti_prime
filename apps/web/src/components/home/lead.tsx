@@ -58,6 +58,7 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
   const t = await getTranslations('home.callers');
   const p = await getTranslations('home.progress');
   const names = await getTranslations('targets.metric');
+  const common = await getTranslations('common');
   return (
     <Section title={t('title')}>
       <PeriodChoice
@@ -69,7 +70,7 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
           href: callersHref(value, metric),
         }))}
       />
-      {teams.data.length === 0 ? <p className="text-text-muted">{t('noTeam')}</p> : null}
+      {teams.data.length === 0 ? <p className="text-text-muted">{common('notInTeam')}</p> : null}
       {teams.data.map((team) => {
         const queueOf = (callerId: string) =>
           queues.data.find((q) => q.callerId === callerId && q.entityId === team.entityId);
