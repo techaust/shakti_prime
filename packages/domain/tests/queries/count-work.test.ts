@@ -289,7 +289,7 @@ describe('the count stays blind', () => {
           const value: unknown = Reflect.get(target, key, receiver);
           if (key !== 'execute') return value;
           return (...args: Parameters<typeof target.execute>) => {
-            statements.push(String(key));
+            statements.push(key);
             return target.execute(...args);
           };
         },
