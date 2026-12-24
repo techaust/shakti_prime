@@ -58,7 +58,7 @@ vi.mock('../src/files/store', () => ({ fileStore: () => store }));
 const { sendFeedback, requestGuide } = await import('../src/actions/help');
 const { markAllNoticesRead, markNoticesRead } = await import('../src/actions/notifications');
 const { setUserRoles } = await import('../src/actions/admin');
-const { createTag } = await import('../src/actions/crm');
+const { archiveTag, createTag } = await import('../src/actions/crm');
 const { askRoute } = await import('../src/ask/route');
 const { askRouteDeps } = await import('../src/ask/route-deps');
 const { sessionRouteDeps } = await import('../src/voice/route-deps');
@@ -375,7 +375,25 @@ describe('the companies a page says it was drawn for', () => {
     });
     browser.cookie = undefined;
     expect(await createTag({ entityId: 2, name }, sent([1]))).toMatchObject({ ok: false });
-    expect(await createTag({ entityId: 2, name }, sent([1, 2]))).toMatchObject({ ok: true });
+    const made = await createTag({ entityId: 2, name }, sent([1, 2]));
+    expect(made).toMatchObject({ ok: true });
+    // A form that names only its record is of the record's company, and held to the same.
+    const tagId = made.ok ? made.data.id : '';
+    const archived = () =>
+      asMigrator(
+        async (m) =>
+          (await m`select 1 from tags where id = ${tagId} and archived_at is not null`).length,
+      );
+    for (const cookie of [2, undefined]) {
+      browser.cookie = cookie;
+      expect(await archiveTag({ tagId }, sent([1]))).toMatchObject({
+        ok: false,
+        error: 'company_changed',
+      });
+      expect(await archived()).toBe(0);
+    }
+    expect(await archiveTag({ tagId }, sent([2]))).toMatchObject({ ok: true });
+    expect(await archived()).toBe(1);
   });
 
   it('leave a repeat of a save its own answer', async () => {

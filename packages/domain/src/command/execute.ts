@@ -7,7 +7,7 @@ import {
 } from '@shakti/db';
 import type { z } from 'zod';
 import { redactForAudit, withoutPersonalDetails } from '../audit/redact';
-import { databaseAuditSink, type AuditRecord } from '../audit/sink';
+import { databaseAuditSink, type AuditRecord, type AuditSink } from '../audit/sink';
 import { readFront, writeFront } from '../idempotency/front';
 import { inputHash } from '../idempotency/hash';
 import { databaseOutboxSink, type OutboxRecord, type OutboxSink } from '../outbox/sink';
@@ -129,11 +129,33 @@ export function companyChanged(
     refused instanceof DomainError &&
     (refused.code === 'forbidden' || refused.code === 'not_found') &&
     openedFor.some((id) => !principal.entityIds.includes(id));
-  if (!elsewhere && !gone) return undefined;
-  return new DomainError('forbidden', 'the form was opened for other companies', {
+  return elsewhere || gone ? openedElsewhere() : undefined;
+}
+
+const openedElsewhere = () =>
+  new DomainError('forbidden', 'the form was opened for other companies', {
     reason: 'company_changed',
   });
-}
+
+/**
+ * The audit trail of a write from a form, which also holds the write to the companies the form was
+ * opened for. A write that names only its record is of the record's company, and a page drawn again
+ * for another company puts another record under what the person typed: when every record it changed
+ * is of companies the form was not opened for, it is refused before anything is stored. A record of
+ * no company (`entityId: null`: a person, a supplier) says nothing here.
+ */
+const auditOfForm = (openedFor: readonly number[]): AuditSink => ({
+  async write(tx, records) {
+    const companies = records
+      .filter((record) => record.aggregateId !== null)
+      .map((record) => record.entityId)
+      .filter((id) => id !== null);
+    if (companies.length > 0 && !companies.some((id) => openedFor.includes(id))) {
+      throw openedElsewhere();
+    }
+    await databaseAuditSink.write(tx, records);
+  },
+});
 
 /** The company an input names, before it is parsed. */
 const namedCompany = (input: unknown): unknown =>
@@ -182,12 +204,13 @@ async function runInContext<I extends z.ZodType, O extends z.ZodType>(
       stored.push(...records);
     },
   };
+  const audit = openedFor === undefined ? databaseAuditSink : auditOfForm(openedFor);
   let result: z.output<O>;
   try {
     const elsewhere = companyChanged(principal, openedFor, { named: namedCompany(input) });
     if (elsewhere !== undefined) throw elsewhere;
     result = await withRequestContext(principal, scoped, (context) =>
-      runCommand(command, { ...runOptions, audit: databaseAuditSink, outbox, context }, input),
+      runCommand(command, { ...runOptions, audit, outbox, context }, input),
     );
   } catch (error) {
     await recordRefusal(principal, scoped, command, input, error, runOptions, logger);

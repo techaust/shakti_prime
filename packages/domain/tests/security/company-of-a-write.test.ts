@@ -101,7 +101,7 @@ const NOT_OF_A_COMPANY: Record<string, string> = {
   'notifications.push.unsubscribe': "the person's own",
   'notifications.notice.read': "the person's own, by id: a notice out of view is not marked",
   'realtime.token.issue': 'opens the live updates of the companies in view; writes no record',
-  'files.file.recheck': 'the whole store, for the files that wait for a check',
+  'files.file.recheck': 'starts the check of the files in view again; changes none of them',
   'platform.probe.run': 'a check of the queue; writes no record of a company',
   'webhooks.event.replay': 'a delivery kept for the whole group',
   'procurement.vendor.create': 'the supplier list is one for the group',
@@ -414,10 +414,23 @@ describe('a form opened for company 1, sent while company 2 is in view', () => {
   });
 });
 
+/** What a form drawn again for company 2 may still do there, and why nothing typed for company 1 is saved. */
+const NOT_HELD: Record<string, string> = {
+  ...Object.fromEntries(
+    [...OF_A_PERSON].map((name) => [name, "a person's account is of no company"]),
+  ),
+  'field.device.revoke': "a person's phone is of no company",
+  'admin.user.invite': 'the person chooses each company in the form itself',
+  'integrations.dlq.replay': 'sends one event again as it was; carries nothing typed',
+  'procurement.po.pdf.request': 'prints the order again as it is; carries nothing typed',
+  'crm.stage.reorder': 'the one stage here stays in its place; a stage that moves is audited',
+};
+
 /** The commands whose form names a record and no company: the record's own row says which it is of. */
 const BY_RECORD = SENT.filter(
   ([name, command]) =>
     !Object.hasOwn(VIEW_COMMANDS, name) &&
+    !Object.hasOwn(NOT_HELD, name) &&
     !Object.hasOwn(inputOf(name, command) as object, 'entityId'),
 );
 
@@ -454,7 +467,7 @@ describe('a command that takes its company from the request', () => {
   });
 
   it('is a command of the registry', () => {
-    const listed = [...Object.keys(NOT_OF_A_COMPANY), ...Object.keys(VIEW_COMMANDS), ...NO_PAGE];
-    expect(listed.filter((name) => !Object.hasOwn(registry, name))).toEqual([]);
+    const listed = [NOT_OF_A_COMPANY, VIEW_COMMANDS, NOT_HELD].flatMap((list) => Object.keys(list));
+    expect([...listed, ...NO_PAGE].filter((name) => !Object.hasOwn(registry, name))).toEqual([]);
   });
 });
