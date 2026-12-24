@@ -13,7 +13,7 @@ import type { RoleChoices } from '../../screens/user-roles';
 import { TeamQueues } from '../calling/team-queues';
 import { TargetsScreen } from '../targets/targets-screen';
 import { RolesField } from '../users/roles-field';
-import { moveLeadsCompanies } from '../users/user-dialogs';
+import { moveLeadsCompanies } from '../users/move-leads';
 import { LeadsLeft } from './team-people-sheet';
 import { TeamsScreen } from './teams-screen';
 

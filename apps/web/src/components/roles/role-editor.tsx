@@ -3,12 +3,11 @@
 import type { RoleGrantsDto, RolePermissionDto } from '@shakti/contracts';
 import { Button, Input, Select, StatusBadge, toast } from '@shakti/ui';
 import { SearchIcon } from '@shakti/ui/icons';
-import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ModuleNameKey, PermissionNameKey } from '../../i18n/types';
 import { formatDate } from '../../screens/format';
 import {
@@ -44,7 +43,16 @@ const viewOfHash = (hash: string): RoleView => VIEWS.find((view) => hash === `#$
  * Save, which asks with the list of changes and how many people are signed out. Leaving with
  * changes not saved asks first. From one company of several the page is to read, and says why.
  */
-export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; holdsRole: boolean }) {
+export function RoleEditor({
+  initial,
+  holdsRole,
+  notice,
+}: {
+  initial: RoleGrantsDto;
+  holdsRole: boolean;
+  /** Why nothing can be changed from here, drawn by the server's page. */
+  notice?: ReactNode;
+}) {
   const t = useTranslations('adminRoles');
   const names = useTranslations('roles');
   const permissionName = usePermissionName();
@@ -106,11 +114,7 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
   };
   const body = (
     <>
-      {initial.groupScope ? null : (
-        <div role="note">
-          <NoticeBand tone="plain" title={t('groupScopeNotice')} />
-        </div>
-      )}
+      {notice}
       <p className="text-text-muted">{t('roleIntro')}</p>
       <span className="relative flex w-full max-w-80">
         <SearchIcon

@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { countUsers, listUsers, readUser } from '../../../../actions/admin';
 import { listTeamOptions } from '../../../../actions/teams';
 import { ReadFailed } from '../../../../components/companies/read-failed';
-import { InviteForm } from '../../../../components/users/invite-form';
+import { InviteForm } from '../../../../components/users/person-forms';
 import { PeopleFrame, PeopleScreen } from '../../../../components/users/people-screen';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';

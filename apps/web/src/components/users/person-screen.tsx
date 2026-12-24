@@ -28,11 +28,14 @@ import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
 import { PERSON_STATUS_TONE } from './people-table';
 import { PersonPhones } from './person-phones';
-import { PersonQuestion, type PersonAct } from './person-question';
+import type { PersonAct } from './person-question';
 import { PersonSessions } from './person-sessions';
-import { moveLeadsCompanies, useMoveLeadsNotice } from './user-dialogs';
+import { moveLeadsCompanies, useMoveLeadsNotice } from './move-leads';
 
-/** Fetched when it is first opened. */
+/** Fetched when each is first opened. */
+const PersonQuestion = dynamic(() => import('./person-question').then((m) => m.PersonQuestion), {
+  loading: () => null,
+});
 const MoveLeadsForm = dynamic(() => import('./user-dialogs').then((m) => m.MoveLeadsForm), {
   loading: () => null,
 });

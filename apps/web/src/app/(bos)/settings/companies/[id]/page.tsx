@@ -5,7 +5,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { listCompanyBranding } from '../../../../../actions/files';
 import { listEntities, loadCompanyNumbers } from '../../../../../actions/org';
-import { CompanyDetailsForm } from '../../../../../components/companies/company-details-form';
+import { CompanyDetailsForm } from '../../../../../components/companies/company-forms';
 import { CompanyScreen } from '../../../../../components/companies/company-screen';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
 import { Page } from '../../../../../components/shell/page';

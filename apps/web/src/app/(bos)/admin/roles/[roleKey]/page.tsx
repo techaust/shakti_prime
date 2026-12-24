@@ -1,4 +1,5 @@
 import { STAFF_ROLE_KEYS, type StaffRoleKey } from '@shakti/contracts';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -52,6 +53,16 @@ export default async function RolePage({ params }: { params: Promise<{ roleKey: 
     <RoleEditor
       initial={page.data}
       holdsRole={access.entities.some((e) => e.roleKey === roleKey)}
+      notice={
+        page.data.groupScope ? undefined : (
+          <div role="note">
+            <NoticeBand
+              tone="plain"
+              title={(await getTranslations('adminRoles'))('groupScopeNotice')}
+            />
+          </div>
+        )
+      }
     />
   );
 }

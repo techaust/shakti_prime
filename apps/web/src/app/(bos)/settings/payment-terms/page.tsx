@@ -4,7 +4,7 @@ import { listPaymentTerms } from '../../../../actions/finance';
 import { CompanyTabs } from '../../../../components/companies/company-tabs';
 import { ReadFailed } from '../../../../components/companies/read-failed';
 import { PaymentTermsScreen } from '../../../../components/finance/payment-terms-screen';
-import { TermsEditor } from '../../../../components/finance/terms-editor';
+import { TermsEditor } from '../../../../components/finance/terms-form';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';

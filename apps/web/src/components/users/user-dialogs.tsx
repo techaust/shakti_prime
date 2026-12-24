@@ -1,6 +1,6 @@
 'use client';
 
-import type { CallerProfilePersonDto, ReassignAllDto, UserDto } from '@shakti/contracts';
+import type { CallerProfilePersonDto, ReassignAllDto } from '@shakti/contracts';
 import {
   Button,
   DialogDescription,
@@ -15,6 +15,9 @@ import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react'
 import { listCallerProfiles, reassignAllLeads } from '../../actions/handover';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
+
+// Kept here too for the Lead converters page, which takes them from here with the form.
+export { moveLeadsCompanies, useMoveLeadsNotice } from './move-leads';
 
 type Companies = readonly { id: number; name: string }[];
 
@@ -151,24 +154,6 @@ export function MoveLeadsForm({
       </Footer>
     </form>
   );
-}
-
-/** What to tell a manager once the leads have moved: how many, and what is left behind. */
-export function useMoveLeadsNotice(): (result: ReassignAllDto, name: string) => string {
-  const t = useTranslations('users.moveLeadsDialog');
-  return (result, name) => {
-    const done = t('done', { count: result.moved, remaining: result.remaining, name });
-    return result.teamOnly ? `${done} ${t('doneTeamOnly', { name })}` : done;
-  };
-}
-
-/**
- * The companies to move a person's leads in: the ones they work in first, then the others being
- * viewed, where they can still own leads from before they lost their role there.
- */
-export function moveLeadsCompanies(user: UserDto, companies: Companies): Companies {
-  const worksIn = (c: { id: number }) => user.entityRoles.some((r) => r.entityId === c.id);
-  return [...companies.filter(worksIn), ...companies.filter((c) => !worksIn(c))];
 }
 
 /** The choice that shares the leads between the present converters instead of naming a person. */

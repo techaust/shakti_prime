@@ -8,7 +8,7 @@ import type { ActionResult } from '../../../../../actions/result';
 import { listTeamOptions } from '../../../../../actions/teams';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
 import { PersonScreen } from '../../../../../components/users/person-screen';
-import { RolesForm } from '../../../../../components/users/roles-form';
+import { RolesForm } from '../../../../../components/users/person-forms';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
