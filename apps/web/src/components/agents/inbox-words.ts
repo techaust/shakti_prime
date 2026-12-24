@@ -2,7 +2,7 @@
 
 import type { InboxItemDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import type { SEGMENTS, TASK_KINDS, TEMPLATE_OCCASION_VALUES } from '../../screens/contract-values';
+import type { TASK_KINDS, TEMPLATE_OCCASION_VALUES } from '../../screens/contract-values';
 import type { DOCUMENT_REQUIREMENT_KEYS, DOCUMENT_STEPS } from '../../screens/document-values';
 import { groupOf, kindOf } from '../../screens/inbox';
 
