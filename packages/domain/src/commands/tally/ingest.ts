@@ -665,9 +665,9 @@ export const confirmTallySnapshot = defineCommand({
       (v) => v.state !== 'tombstoned' && v.state !== 'reversed' && new Date(v.received_at) <= asOf,
     ).length;
     const { recordsMarked, paymentsUndone, mark } = input.shown;
-    const changed = async () => {
-      const now = await readHeldEffect(ctx, input.snapshotId);
-      return new DomainError('conflict', 'the snapshot would mark other records than was shown', {
+    // What it would mark now; once it was marked here, which the refusal takes back, what was marked.
+    const changed = (now: { recordsMarked: number; paymentsUndone: number } | undefined) =>
+      new DomainError('conflict', 'the snapshot would mark other records than was shown', {
         reason: 'tally_snapshot_changed',
         ...(now === undefined
           ? {}
@@ -681,14 +681,13 @@ export const confirmTallySnapshot = defineCommand({
               } satisfies MoneyChangeDto,
             }),
       });
-    };
     const effect = await readHeldEffect(ctx, input.snapshotId);
     if (
       effect?.recordsMarked !== recordsMarked ||
       effect.paymentsUndone !== paymentsUndone ||
       effect.mark !== mark
     ) {
-      throw await changed();
+      throw changed(effect);
     }
     // Two people at once: the second waits for the snapshot, and is told the first confirmed it.
     const tombstoned = await raced(
@@ -710,7 +709,11 @@ export const confirmTallySnapshot = defineCommand({
       marked.paymentsUndone !== paymentsUndone ||
       marked.mark !== mark
     ) {
-      throw await changed();
+      throw changed(
+        tombstoned > 0
+          ? { recordsMarked: tombstoned, paymentsUndone: marked.paymentsUndone }
+          : await readHeldEffect(ctx, input.snapshotId),
+      );
     }
     if (tombstoned === 0) {
       // Nothing left to remove: the snapshot is confirmed all the same.
