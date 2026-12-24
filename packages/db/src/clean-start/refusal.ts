@@ -1,0 +1,198 @@
+/**
+ * Every reason the clean start stops for, in words for the person at the terminal: what is so, and
+ * what to do. It fails closed: whatever cannot be read is one of these, never a yes.
+ */
+const REFUSALS = {
+  // Who starts it.
+  'no-person': {
+    is: 'This tool runs only for a person who types at a terminal, not through a pipe, a file or another program',
+    todo: 'Open a terminal window and start it there yourself',
+  },
+  automated: {
+    is: 'This is not a terminal of your own: an automatic run or an assistant works here',
+    todo: 'Open a new terminal window on your own computer and start it there yourself',
+  },
+  // The environment.
+  'environment-named': {
+    is: 'BOS_ENVIRONMENT is set in this window, so the settings of a site were copied into it',
+    todo: 'Close this window, open a new one and give only what this tool asks for',
+  },
+  'app-settings': {
+    is: 'This window holds settings of the app that this tool never needs, so a whole settings file was copied into it',
+    todo: 'Close this window, open a new one and give only what this tool asks for',
+  },
+  'address-missing': {
+    is: 'No database address is set in DATABASE_URL_MIGRATOR',
+    todo: "Set the owner's address of the database for this window only",
+  },
+  'address-unreadable': {
+    is: "A database address is not one this tool knows: the owner's session address of the project, whole, with one host and no settings of its own",
+    todo: 'Copy the address again from the place that made it',
+  },
+  'address-mixed': {
+    is: 'Some of the addresses are on this computer and some are not',
+    todo: 'Give a database, a site and copies that belong together: all hosted, or all on this computer',
+  },
+  'project-not-typed': {
+    is: 'No project was typed',
+    todo: "Start again with the project's reference in front of you",
+  },
+  'project-differs': {
+    is: 'What was typed is not the project of every database address set in this window',
+    todo: 'Look up the reference in the Supabase console, then check the addresses',
+  },
+  // The database.
+  'database-unreadable': {
+    is: 'The database could not be reached or read',
+    todo: 'Check the address, the certificate and the connection, then start again',
+  },
+  'not-the-owner': {
+    is: "The address does not sign in as the database's owner",
+    todo: "Use the owner's address, the one the migrations use",
+  },
+  'not-the-app': {
+    is: "The database lacks the app's tables, or this login may not read them",
+    todo: 'Check that this is the right database: there is nothing here that this tool knows how to empty',
+  },
+  'someone-else': {
+    is: 'Another person is running the clean start on this database now',
+    todo: 'Speak to them first. Start again only once theirs has ended',
+  },
+  'release-running': {
+    is: 'A release is changing this database now',
+    todo: 'Wait until the release has ended, then start again',
+  },
+  'connection-changed': {
+    is: 'The connection to the database was lost and made again, so somebody else may have worked in it in between',
+    todo: 'Start again',
+  },
+  'database-busy': {
+    is: 'Something still works in the database and would not let go of a table',
+    todo: 'Check that the site is shut and no other window is open on the database, wait a minute and start again',
+  },
+  // The marks.
+  live: {
+    is: 'This database carries the mark of go-live: the group works in it',
+    todo: 'Do not go on. Nothing may empty this database',
+  },
+  'no-mark': {
+    is: 'This database does not say that it holds made-up data only',
+    todo: 'Do not go on. If it was emptied already, there is nothing to do; otherwise ask the lead developer',
+  },
+  'other-mark': {
+    is: 'The mark on this database is not the one this tool knows, letter for letter',
+    todo: 'Do not go on. Ask the lead developer who wrote it, and when',
+  },
+  // The site.
+  'site-serves': {
+    is: 'The site still serves',
+    todo: 'Shut the site first, wait until it says that it is shut, and start again',
+  },
+  'site-unreadable': {
+    is: "The site's answer could not be read, or was not made just now, so it counts as serving",
+    todo: 'Open the site in a browser and see that it says it is shut, then start again',
+  },
+  // The copy.
+  'copy-not-named': {
+    is: 'No copy was named: that is not the line a copy prints when it is kept',
+    todo: 'Make a copy by hand now that the site is shut, and paste its last line whole, from "Kept" on',
+  },
+  'copy-too-old': {
+    is: 'The copy was started more than an hour ago',
+    todo: 'Make a new copy by hand and start again with its line',
+  },
+  'copy-missing': {
+    is: 'The copy that was named is not there',
+    todo: 'Make a new copy by hand and start again with its line',
+  },
+  'copy-does-not-open': {
+    is: 'The copy does not open, or is not the file its build wrote down',
+    todo: 'Do not go on without a copy that opens. Check that you are signed in to AWS as the administrator, or make a new copy',
+  },
+  'copy-other-project': {
+    is: 'The copy was made of another database',
+    todo: 'Make a copy of this database and start again with its line',
+  },
+  'copy-incomplete': {
+    is: 'The copy lacks a table that is in the database',
+    todo: 'Make a new copy by hand and start again with its line',
+  },
+  'written-since-copy': {
+    is: 'Something was written in the database after the copy was started, and is in no copy',
+    todo: 'Check that the site is shut, make a new copy and start again with its line',
+  },
+  'tools-missing': {
+    is: 'The PostgreSQL 17 tools, which open the copy, are not here',
+    todo: 'Install them, or name their folder in PG_TOOLS, and start again',
+  },
+  // The question.
+  'not-agreed': {
+    is: 'The words typed are not the ones asked for',
+    todo: 'Start again when you are sure',
+  },
+  'still-changing': {
+    is: 'The numbers changed three times while you were asked: somebody still writes in this database',
+    todo: 'Find out who or what writes, stop it, make a new copy and start again',
+  },
+  // During the run and at its end.
+  'records-came-back': {
+    is: 'A clean start was stopped in the middle here, and the database holds records again: a copy was put back',
+    todo: 'Do not go on. Ask the lead developer: this tool will not remove records that no new copy holds',
+  },
+  'records-left': {
+    is: 'The database still held records after it was emptied',
+    todo: 'Ask the lead developer: a part of the database is not known to this tool',
+  },
+  'logins-open': {
+    is: "The app's logins could not be barred, or their sessions did not end",
+    todo: 'Start again in a minute; if it happens twice, ask the lead developer',
+  },
+  'not-first-day': {
+    is: 'The database is not as on its first day',
+    todo: 'Start again, which empties it once more; if it happens twice, ask the lead developer',
+  },
+  'work-failed': {
+    is: 'A step of the clean start failed',
+    todo: 'Start again; if it happens twice, ask the lead developer',
+  },
+} as const satisfies Record<string, { is: string; todo: string }>;
+
+export type RefusalCode = keyof typeof REFUSALS;
+
+/** What stands in the database when the run stops; it ends every refusal's message. */
+export type Standing = 'untouched' | 'earlier-run' | 'unknown' | 'emptied';
+const STANDING: Record<Standing, string> = {
+  untouched: 'Nothing was changed.',
+  'earlier-run':
+    'An earlier clean start is still to be ended, and this run changed nothing: the site must stay shut until a run ends it.',
+  unknown:
+    'Whether the database was emptied is not known. Keep the site shut and start again: the tool reads it from the database.',
+  emptied:
+    "The database is emptied, and the site must stay shut: the app's logins are barred until a run ends this. Start again to end it.",
+};
+
+export class CleanStartRefused extends Error {
+  override name = 'CleanStartRefused';
+  constructor(
+    readonly code: RefusalCode,
+    readonly detail?: string,
+    readonly standing: Standing = 'untouched',
+    options?: ErrorOptions,
+  ) {
+    const { is, todo } = REFUSALS[code];
+    super(
+      `${is}${detail === undefined ? '' : ` (${detail})`}. ${todo}.\n${STANDING[standing]}`,
+      options,
+    );
+  }
+
+  /** The same refusal, saying what stands in the database. */
+  at(standing: Standing): CleanStartRefused {
+    return new CleanStartRefused(this.code, this.detail, standing, { cause: this.cause });
+  }
+}
+
+/** Stops the clean start. `detail` is shown: never an address, a password or the project's name. */
+export function refuse(code: RefusalCode, detail?: string, cause?: unknown): never {
+  throw new CleanStartRefused(code, detail, 'untouched', { cause });
+}

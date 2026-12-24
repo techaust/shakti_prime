@@ -4,6 +4,7 @@
 // and refused whatever else holds; no file of the repository names either project. Pure, with no
 // import that reads the environment or opens a connection, so the refusal is decided before
 // anything connects.
+import { PROJECT_REF, supabaseProjectRef, THIS_MACHINE } from '@shakti/db/project-address';
 
 /** Every database address the loader's connections read. */
 export const DATABASE_URL_NAMES = [
@@ -14,30 +15,11 @@ export const DATABASE_URL_NAMES = [
   'DATABASE_URL_MIGRATOR',
 ] as const;
 
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-
-/** A Supabase project ref: twenty lower-case letters. */
-const PROJECT_REF = /^[a-z]{20}$/;
-
 export type DemoTarget = { kind: 'local' } | { kind: 'staging'; projectRef: string };
 
 /** A target the loader will not write to; the message says why, for the person at the terminal. */
 export class DemoTargetRefused extends Error {
   override name = 'DemoTargetRefused';
-}
-
-/**
- * The Supabase project an address names: the host `db.<ref>.supabase.co`, or the pooler's user
- * `<role>.<ref>`. Undefined for any other address.
- */
-export function supabaseProjectRef(url: URL): string | undefined {
-  const direct = /^db\.([a-z]+)\.supabase\.co$/.exec(url.hostname);
-  if (direct?.[1] !== undefined) return direct[1];
-  if (url.hostname.endsWith('.pooler.supabase.com')) {
-    const ref = decodeURIComponent(url.username).split('.')[1];
-    if (ref !== undefined && PROJECT_REF.test(ref)) return ref;
-  }
-  return undefined;
 }
 
 /**
@@ -100,15 +82,15 @@ export function demoTarget(
     site = undefined;
   }
 
-  if (urls.every((u) => LOCAL_HOSTS.has(u.url.hostname))) {
-    if (site === undefined || !LOCAL_HOSTS.has(site.hostname)) {
+  if (urls.every((u) => THIS_MACHINE.has(u.url.hostname))) {
+    if (site === undefined || !THIS_MACHINE.has(site.hostname)) {
       throw new DemoTargetRefused(
         'BETTER_AUTH_URL is not on this machine, while the database is: the links would point elsewhere.',
       );
     }
     return { kind: 'local' };
   }
-  if (urls.some((u) => LOCAL_HOSTS.has(u.url.hostname))) {
+  if (urls.some((u) => THIS_MACHINE.has(u.url.hostname))) {
     throw new DemoTargetRefused('Some database addresses are on this machine and some are not.');
   }
 
@@ -135,7 +117,7 @@ export function demoTarget(
       throw new DemoTargetRefused(`${name} is not an address of the project ${stagingRef}.`);
     }
   }
-  if (site?.protocol !== 'https:' || LOCAL_HOSTS.has(site.hostname)) {
+  if (site?.protocol !== 'https:' || THIS_MACHINE.has(site.hostname)) {
     throw new DemoTargetRefused(
       'BETTER_AUTH_URL must be the staging site (https, not this machine), or the links would not open.',
     );

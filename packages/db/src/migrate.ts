@@ -8,6 +8,7 @@ import postgres from 'postgres';
 import { connectionOptions } from './connection';
 import { optionalEnv, requireEnv } from './env';
 import { journalProblems, migrationHash, readJournal } from './journal';
+import { LOGIN_ROLES } from './login-roles';
 
 const migrationsFolder = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'migrations');
 
@@ -24,13 +25,6 @@ async function assertOwnerBypassesRls(sql: postgres.Sql): Promise<void> {
   }
 }
 
-const LOGIN_ROLES = [
-  'app_user',
-  'auth_service',
-  'outbox_publisher',
-  'app_reader',
-  'webhook_receiver',
-] as const;
 type LoginRole = (typeof LOGIN_ROLES)[number];
 
 /**
