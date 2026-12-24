@@ -128,6 +128,22 @@ export const JobCostPageDto = z
   .strict();
 export type JobCostPageDto = z.infer<typeof JobCostPageDto>;
 
+/**
+ * The jobs that used more material than their budget, the furthest over first: the list's filters,
+ * with a cursor of its own. A job without a full budget (none, or items that had no cost when it
+ * was taken) is never over it.
+ */
+export const ListJobsOverBudgetInput = ListJobCostsInput;
+export type ListJobsOverBudgetInput = z.input<typeof ListJobsOverBudgetInput>;
+
+export const JobsOverBudgetPageDto = JobCostPageDto.extend({
+  /** How many jobs of the period and filters are over: the rows of every page together. */
+  jobsOver: z.number().int().min(0),
+  /** How many jobs the period and filters hold in all. */
+  jobs: z.number().int().min(0),
+}).strict();
+export type JobsOverBudgetPageDto = z.infer<typeof JobsOverBudgetPageDto>;
+
 /** `/finance/job-costs/[orderId]`: one job's sheet. */
 export const GetJobCostInput = z
   .object({

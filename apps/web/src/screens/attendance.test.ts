@@ -2,16 +2,18 @@ import type { AttendanceDayStatus } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   ATTENDANCE_MONTHS,
-  attendanceCursor,
   canAskToCorrect,
   dateParam,
   hoursAndMinutes,
   instantOf,
   istTime,
-  myAttendanceHref,
+  typedTime,
   offeredMonths,
   officesHref,
+  decisionHref,
+  decisionKind,
   teamAttendanceHref,
+  teamViewOf,
 } from './attendance';
 
 // HR2 (docs/03-roadmap-appendix/phase5.md §7.4): the pure helpers My attendance, Team attendance
@@ -73,45 +75,60 @@ describe('instantOf', () => {
   });
 });
 
-describe('the addresses and the values they carry', () => {
-  it('names My attendance with its record and its corrections’ page', () => {
-    expect(myAttendanceHref('2026-11')).toBe('/hr/attendance?month=2026-11');
-    expect(myAttendanceHref('2026-11', RECORD)).toBe(
-      `/hr/attendance?month=2026-11&record=${RECORD}`,
-    );
-    expect(myAttendanceHref('2026-11', undefined, 'abc_1-2')).toBe(
-      '/hr/attendance?month=2026-11&requestCursor=abc_1-2',
-    );
-    expect(myAttendanceHref('2026-11', undefined, null)).toBe('/hr/attendance?month=2026-11');
+describe('a time as it is typed', () => {
+  it.each([
+    ['0', '0'],
+    ['09', '09'],
+    ['093', '09:3'],
+    ['0930', '09:30'],
+    ['930', '09:30'],
+    ['9:30', '09:30'],
+    ['1:05', '01:05'],
+    ['9.30', '09:30'],
+    ['18:15', '18:15'],
+    ['18:', '18'],
+    ['18153', '18:15'],
+    ['half past', ''],
+  ])('%s becomes %s', (typed, shown) => {
+    expect(typedTime(typed)).toBe(shown);
   });
+});
 
-  it('names Team attendance with each list at its own page, and HR › Offices', () => {
-    expect(teamAttendanceHref({ company: 1, date: TODAY, month: '2026-12' })).toBe(
-      '/hr/attendance/team?company=1&date=2026-12-02&month=2026-12',
+describe('the addresses and the values they carry', () => {
+  it('names a view of Attendance with its day or month, and HR › Offices', () => {
+    expect(teamAttendanceHref({})).toBe('/hr/attendance/team');
+    expect(teamAttendanceHref({ view: 'day', company: '2', date: TODAY })).toBe(
+      '/hr/attendance/team?view=day&company=2&date=2026-12-02',
     );
-    expect(
-      teamAttendanceHref({
-        company: 2,
-        date: TODAY,
-        month: '2026-12',
-        dayCursor: null,
-        reviewCursor: 'r1',
-        requestCursor: 'q1',
-      }),
-    ).toBe(
-      '/hr/attendance/team?company=2&date=2026-12-02&month=2026-12&reviewCursor=r1&requestCursor=q1',
+    expect(teamAttendanceHref({ view: 'month', month: '2026-11', show: '2' })).toBe(
+      '/hr/attendance/team?view=month&month=2026-11&show=2',
     );
     expect(officesHref(3)).toBe('/hr/offices?company=3');
   });
 
-  it('reads only a real day and a cursor of the list’s own characters', () => {
+  it('opens the view an address names, and an older one on its day or its month', () => {
+    expect(teamViewOf({ view: 'month', date: TODAY })).toBe('month');
+    expect(teamViewOf({ date: TODAY, month: '2026-12' })).toBe('day');
+    expect(teamViewOf({ month: '2026-12' })).toBe('month');
+    expect(teamViewOf({})).toBeUndefined();
+    expect(teamViewOf({ view: 'week' })).toBeUndefined();
+  });
+
+  it('names what is decided on in words, both ways', () => {
+    for (const kind of ['check_in', 'correction'] as const) {
+      const href = decisionHref({ kind, id: RECORD }, '2');
+      const word = /team\/([a-z-]+)\//.exec(href)?.[1] ?? '';
+      expect(decisionKind(word)).toBe(kind);
+      expect(href).toBe(`/hr/attendance/team/${word}/${RECORD}?company=2`);
+    }
+    expect(decisionKind('check_in')).toBeUndefined();
+    expect(decisionKind('leave')).toBeUndefined();
+  });
+
+  it('reads only a real day', () => {
     expect(dateParam('2026-11-30')).toBe('2026-11-30');
     for (const bad of ['2026-13-01', '2026-11-32', '30-11-2026', undefined, ['2026-11-30']]) {
       expect(dateParam(bad)).toBeUndefined();
-    }
-    expect(attendanceCursor('abc_1-2')).toBe('abc_1-2');
-    for (const bad of ['a b', '', 'a/b', undefined, ['abc']]) {
-      expect(attendanceCursor(bad)).toBeNull();
     }
   });
 

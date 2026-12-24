@@ -1,15 +1,19 @@
 import {
   ATTENDANCE_PAGE_SIZE,
+  ATTENDANCE_PRESENCES,
+  AttendanceDayCountsDto,
   DomainError,
   hasGrant,
   ListAttendanceSitesInput,
   ListCheckInsToReviewInput,
   ListRegularisationsInput,
+  ReadAttendanceDayCountsInput,
   ReadMyAttendanceMonthInput,
   ReadTeamAttendanceDayInput,
   ReadTeamAttendanceMonthInput,
   type AttendanceDayDto,
   type AttendanceEventType,
+  type AttendancePresence,
   type AttendanceSiteKind,
   type AttendanceSiteListDto,
   type AttendanceTotalsDto,
@@ -23,12 +27,26 @@ import {
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, lt, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { attendanceTotals, type AttendanceDay } from '../../hr/attendance-day';
+import { checkPermission } from '../../command/run-command';
+import {
+  attendancePresence,
+  attendanceTotals,
+  workingDaysIn,
+  type AttendanceDay,
+} from '../../hr/attendance-day';
 import {
   loadAttendanceDays,
   type AttendanceCheckIn,
   type AttendancePerson,
 } from '../../hr/attendance-load';
+import {
+  assertCompany,
+  ownRecords,
+  peopleOf,
+  rosterPage,
+  siteNames,
+  wholeRoster,
+} from '../../hr/attendance-people';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
@@ -47,114 +65,17 @@ const NameCursor = z.object({ name: z.string(), id: z.string() }).strict();
 const TimeCursor = z.object({ at: z.string(), id: z.string() }).strict();
 const DayCursor = z.object({ date: z.string(), id: z.string() }).strict();
 
+/** The month before a `YYYY-MM` month. */
+export function previousMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
+}
+
 /** The first and last day of a `YYYY-MM` month. */
 export function monthSpan(month: string): { from: string; to: string } {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
   return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
-}
-
-function assertCompany(ctx: QueryContext, entityId: number): void {
-  if (!ctx.entityIds.includes(entityId)) {
-    throw new DomainError('forbidden', 'company outside the request scope', {
-      reason: 'config_company_scope',
-    });
-  }
-}
-
-/** The caller's own staff records in the request's companies. */
-async function ownRecords(ctx: QueryContext): Promise<AttendancePerson[]> {
-  const e = schema.employees;
-  const rows = await ctx.tx
-    .select({
-      id: e.id,
-      entityId: e.entityId,
-      userId: e.userId,
-      managerId: e.managerId,
-      shiftId: e.shiftId,
-      joinedOn: e.joinedOn,
-      leftOn: e.leftOn,
-      active: e.active,
-    })
-    .from(e)
-    .where(and(eq(e.userId, ctx.principal.id), inArray(e.entityId, [...ctx.entityIds])))
-    .orderBy(asc(e.entityId));
-  return rows;
-}
-
-interface RosterRow {
-  id: string;
-  name: string;
-  shiftId: string | null;
-  joinedOn: string;
-  leftOn: string | null;
-}
-
-/** A page of the roster after a name cursor, one more than the page to know whether more wait. */
-async function rosterPage(
-  tx: RequestTx,
-  entityId: number,
-  cursor: string | null,
-  staffFrom: string | null,
-  limit: number,
-): Promise<RosterRow[]> {
-  const after = cursor === null ? null : decodeCursor(NameCursor, cursor);
-  const rows = (await tx.execute(sql`
-    select id, name, shift_id, joined_on::text as joined_on, left_on::text as left_on
-      from app.attendance_roster(${entityId}::smallint, ${after?.name ?? null}::text,
-                                 ${after?.id ?? null}::uuid, ${limit}::int,
-                                 ${staffFrom}::date)`)) as unknown as {
-    id: string;
-    name: string;
-    shift_id: string | null;
-    joined_on: string;
-    left_on: string | null;
-  }[];
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    shiftId: r.shift_id,
-    joinedOn: r.joined_on,
-    leftOn: r.left_on,
-  }));
-}
-
-/** Facts and names of the people of a list, those the caller's grant covers. */
-async function peopleOf(
-  tx: RequestTx,
-  ids: readonly string[],
-): Promise<Map<string, AttendancePerson & { name: string }>> {
-  if (ids.length === 0) return new Map();
-  const rows = (await tx.execute(sql`
-    select id, entity_id, name, user_id, manager_id, shift_id, joined_on::text as joined_on,
-           left_on::text as left_on, active
-      from app.attendance_people(string_to_array(${[...new Set(ids)].join(',')}, ',')::uuid[])`)) as unknown as {
-    id: string;
-    entity_id: number;
-    name: string;
-    user_id: string | null;
-    manager_id: string | null;
-    shift_id: string | null;
-    joined_on: string;
-    left_on: string | null;
-    active: boolean;
-  }[];
-  return new Map(
-    rows.map((r) => [
-      r.id,
-      {
-        id: r.id,
-        entityId: r.entity_id,
-        name: r.name,
-        userId: r.user_id,
-        managerId: r.manager_id,
-        shiftId: r.shift_id,
-        joinedOn: r.joined_on,
-        leftOn: r.left_on,
-        active: r.active,
-      },
-    ]),
-  );
 }
 
 /**
@@ -184,18 +105,6 @@ function decides(
     hasGrant(ctx.principal.permissions, 'hr.attendance.manage', 'all') ||
     own.some((o) => o.active && o.id === person.managerId)
   );
-}
-
-/** The names of a company's offices and hubs, by id. */
-async function siteNames(
-  tx: RequestTx,
-  ids: readonly (string | null)[],
-): Promise<Map<string, string>> {
-  const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
-  if (wanted.length === 0) return new Map();
-  const s = schema.attendanceSites;
-  const rows = await tx.select({ id: s.id, name: s.name }).from(s).where(inArray(s.id, wanted));
-  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 function toDayDto(
@@ -256,7 +165,7 @@ export async function readMyAttendanceMonth(
         reason: 'employee_missing',
       });
     }
-    return { ...base, employeeId: null, days: [], totals: null };
+    return { ...base, employeeId: null, days: [], totals: null, workingDays: null };
   }
   const { from, to } = monthSpan(input.month);
   const { days, checkIns } = await loadAttendanceDays(ctx.tx, [person], from, to, now);
@@ -277,11 +186,13 @@ export async function readMyAttendanceMonth(
     ctx.tx,
     [...checkIns.values()].map((c) => c.attendanceSiteId),
   );
+  const totals = attendanceTotals(own);
   return {
     ...base,
     employeeId: person.id,
     days: own.map((d) => toDayDto(d, checkIns, names, waitingOn.get(d.date) ?? null)),
-    totals: attendanceTotals(own),
+    totals,
+    workingDays: workingDaysIn(totals),
   };
 }
 
@@ -296,13 +207,13 @@ export async function readTeamAttendanceDay(
   const page = await rosterPage(
     ctx.tx,
     input.entityId,
-    input.cursor,
+    input.cursor === null ? null : decodeCursor(NameCursor, input.cursor),
     input.date,
     ATTENDANCE_PAGE_SIZE + 1,
   );
   const people = page.slice(0, ATTENDANCE_PAGE_SIZE);
   const own = new Set((await ownRecords(ctx)).map((o) => o.id));
-  const { days } = await loadAttendanceDays(
+  const { days, checkIns } = await loadAttendanceDays(
     ctx.tx,
     people.map((p) => ({ ...p, entityId: input.entityId })),
     input.date,
@@ -310,10 +221,21 @@ export async function readTeamAttendanceDay(
     now,
   );
   const last = people.at(-1);
+  const cameIn = (d: AttendanceDay): AttendanceCheckIn | undefined =>
+    d.checkInIds
+      .map((id) => checkIns.get(id))
+      .find((c) => c !== undefined && c.occurredAt.getTime() === d.firstInAt?.getTime());
+  const names = await siteNames(
+    ctx.tx,
+    [...days.values()].flatMap(([d]) =>
+      d === undefined ? [] : [cameIn(d)?.attendanceSiteId ?? null],
+    ),
+  );
   return {
     date: input.date,
     rows: people.flatMap((p) => {
       const d = days.get(p.id)?.[0];
+      const first = d === undefined ? undefined : cameIn(d);
       return d === undefined
         ? []
         : [
@@ -321,9 +243,15 @@ export async function readTeamAttendanceDay(
               employeeId: p.id,
               name: p.name,
               isSelf: own.has(p.id),
+              presence: p.joinedOn > input.date ? null : attendancePresence(d),
               status: d.status,
               marks: d.marks,
               firstInAt: d.firstInAt?.toISOString() ?? null,
+              placeName:
+                first?.attendanceSiteId == null
+                  ? null
+                  : (names.get(first.attendanceSiteId) ?? null),
+              atSite: first !== undefined && first.projectId !== null,
               lastOutAt: d.lastOutAt?.toISOString() ?? null,
               minutesWorked: d.minutesWorked,
             },
@@ -334,6 +262,32 @@ export async function readTeamAttendanceDay(
         ? encodeCursor({ name: last.name, id: last.id })
         : null,
   };
+}
+
+/**
+ * A company's day over everyone the caller reads: how many came in, came late, are away or have
+ * nothing recorded, out of how many. Each person is where `readTeamAttendanceDay`'s row says they
+ * are, by the same functions, so the counts are the rows', page after page.
+ */
+export async function readAttendanceDayCounts(
+  ctx: QueryContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<AttendanceDayCountsDto> {
+  const input = parseQueryInput(ReadAttendanceDayCountsInput, rawInput, 'hr.attendance.day_counts');
+  assertCompany(ctx, input.entityId);
+  checkPermission(ctx.principal, 'hr.attendance.read', 'team');
+  const people = (await wholeRoster(ctx.tx, input.entityId, input.date))
+    .filter((p) => p.joinedOn <= input.date)
+    .map((p) => ({ ...p, entityId: input.entityId }));
+  const { days } = await loadAttendanceDays(ctx.tx, people, input.date, input.date, now);
+  const byPresence = Object.fromEntries(ATTENDANCE_PRESENCES.map((p) => [p, 0])) as Record<
+    AttendancePresence,
+    number
+  >;
+  for (const [day] of days.values())
+    if (day !== undefined) byPresence[attendancePresence(day)] += 1;
+  return AttendanceDayCountsDto.parse({ date: input.date, people: people.length, byPresence });
 }
 
 /**
@@ -363,7 +317,7 @@ export async function readTeamAttendanceMonth(
   const page = await rosterPage(
     ctx.tx,
     input.entityId,
-    input.cursor,
+    input.cursor === null ? null : decodeCursor(NameCursor, input.cursor),
     from,
     ATTENDANCE_PAGE_SIZE + 1,
   );

@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
 
 // What each question names before one press changes much. The dialogs are drawn in the browser
-// only, so their journeys open them (reconciliation, hr, attendance and expenses).
-const recon = createTranslator({ locale: 'en', messages: en, namespace: 'reconciliation' });
+// only, so their journeys open them (reconciliation, tally, hr, attendance and expenses).
+const tally = createTranslator({ locale: 'en', messages: en, namespace: 'tallyWork' });
 const holidays = createTranslator({ locale: 'en', messages: en, namespace: 'hr.holidays' });
 const offices = createTranslator({
   locale: 'en',
@@ -18,29 +18,29 @@ const offices = createTranslator({
 const record = { record: 'Receipt RCT/9111', amount: '₹13,945.00' };
 
 describe('the questions before a step', () => {
-  it('Link names the record, the order and what follows', () => {
+  it('Match names the record, the order and what follows', () => {
     const intro = { ...record, party: 'Sambhar', order: 'SS/SO/9121', customer: 'Sambhar Solar' };
-    expect(recon('linkDialog.intro', { ...intro, hasParty: 'yes' })).toBe(
-      'Receipt RCT/9111 of ₹13,945.00 from Sambhar will be linked to order SS/SO/9121 of Sambhar Solar.',
+    expect(tally('match.detail', { ...intro, hasParty: 'yes' })).toBe(
+      'Receipt RCT/9111 of ₹13,945.00 from Sambhar is then matched to order SS/SO/9121 of Sambhar Solar.',
     );
-    expect(recon('linkDialog.intro', { ...intro, hasParty: 'no' })).toBe(
-      'Receipt RCT/9111 of ₹13,945.00 will be linked to order SS/SO/9121 of Sambhar Solar.',
+    expect(tally('match.detail', { ...intro, hasParty: 'no' })).toBe(
+      'Receipt RCT/9111 of ₹13,945.00 is then matched to order SS/SO/9121 of Sambhar Solar.',
     );
-    expect(recon('linkDialog.effect', { type: 'receipt' })).toContain('pays what is owed');
-    expect(recon('linkDialog.effect', { type: 'credit_note' })).toContain('lowers what is owed');
-    expect(recon('linkDialog.effect', { type: 'sales' })).toContain('marked invoiced');
+    expect(tally('match.effect', { type: 'receipt' })).toContain('pays what is owed');
+    expect(tally('match.effect', { type: 'credit_note' })).toContain('lowers what is owed');
+    expect(tally('match.effect', { type: 'sales' })).toContain('marked invoiced');
   });
 
-  it('Unlink names the payment, the order and what is taken back', () => {
+  it('Undo names the payment, the order and what is taken back', () => {
     const intro = { ...record, party: 'Sambhar', hasParty: 'yes', order: 'SS/SO/9121' };
-    expect(recon('unlinkDialog.intro', { ...intro, hasOrder: 'yes' })).toBe(
-      'Receipt RCT/9111 of ₹13,945.00 from Sambhar is linked to order SS/SO/9121.',
+    expect(tally('undo.detail', { ...intro, hasOrder: 'yes' })).toBe(
+      'Receipt RCT/9111 of ₹13,945.00 from Sambhar is matched to order SS/SO/9121.',
     );
-    expect(recon('unlinkDialog.intro', { ...intro, hasOrder: 'no' })).toBe(
-      "Receipt RCT/9111 of ₹13,945.00 from Sambhar is linked to an order you can't see.",
+    expect(tally('undo.detail', { ...intro, hasOrder: 'no' })).toBe(
+      "Receipt RCT/9111 of ₹13,945.00 from Sambhar is matched to an order you can't see.",
     );
-    expect(recon('unlinkDialog.effect', { type: 'receipt', applied: '₹13,945.00' })).toBe(
-      'Unlinking takes the ₹13,945.00 it paid back off the order, so that is owed again. The record then waits to be linked again.',
+    expect(tally('undo.effect', { type: 'receipt', applied: '₹13,945.00' })).toBe(
+      'Undoing it takes the ₹13,945.00 it paid back off the order, so that is owed again. The record then waits to be matched again.',
     );
   });
 
@@ -73,8 +73,6 @@ describe('how a question reaches the screen', () => {
     readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', path), 'utf8');
 
   it.each([
-    ['finance/reconciliation-screen.tsx', 3],
-    ['tally/tally-checks-screen.tsx', 1],
     ['hr/holidays-screen.tsx', 1],
     ['hr/offices-screen.tsx', 1],
   ])('%s keeps its page in view while one is fetched', (path, questions) => {
@@ -84,9 +82,24 @@ describe('how a question reaches the screen', () => {
     for (const call of fetched) expect(call.split(');\n')[0]).toContain('loading: () => null');
   });
 
+  it.each([
+    'finance/tally-record-questions.tsx',
+    'finance/claim-questions.tsx',
+    'finance/month-payments.tsx',
+    'my-work/take-back.tsx',
+    'hr/attendance-questions.tsx',
+    'hr/leave-questions.tsx',
+    'tally/mark-removed.tsx',
+  ])('%s asks with the question of the kit, which fetches itself in its place', (path) => {
+    const text = source(path);
+    expect(text).toContain("from '@shakti/ui/question'");
+    expect(text).toContain('useAsking(');
+    expect(text).not.toContain('next/dynamic');
+  });
+
   it('the question before leaving a claim comes as the form opens, so it asks with no signal', () => {
     const editor = source('expenses/claim-editor.tsx');
-    expect(editor).toContain('const guard = useLeaveGuard(unsaved);');
+    expect(editor).toContain('const guard = useLeaveGuard(changes > 0);');
     expect(editor).toContain('{guard.question}');
     expect(editor).not.toContain('next/dynamic');
     // Fetched by the guard in an effect of its own, which waits for nothing to be unsaved or asked.

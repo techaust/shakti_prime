@@ -55,6 +55,15 @@ export const ATTENDANCE_DAY_MARKS = [
 export const AttendanceDayMarkSchema = z.enum(ATTENDANCE_DAY_MARKS);
 export type AttendanceDayMark = z.infer<typeof AttendanceDayMarkSchema>;
 
+/**
+ * Where a person is on a day, for the team's day and the staff list (`attendancePresence()`): came
+ * in on time or late; a check-in still waiting for a decision; on leave; a day off or a holiday;
+ * nothing recorded, which today is "not yet". Someone who came in on a day off is in.
+ */
+export const ATTENDANCE_PRESENCES = ['in', 'late', 'waiting', 'away', 'day_off', 'not_in'] as const;
+export const AttendancePresenceSchema = z.enum(ATTENDANCE_PRESENCES);
+export type AttendancePresence = z.infer<typeof AttendancePresenceSchema>;
+
 /** The shortest and longest reason or note on a request or a review. */
 export const ATTENDANCE_NOTE_MIN = 3;
 export const ATTENDANCE_NOTE_MAX = 300;
@@ -218,6 +227,8 @@ export const MyAttendanceMonthDto = z
     employeeId: IdSchema.nullable(),
     days: z.array(AttendanceDayDto),
     totals: AttendanceTotalsDto.nullable(),
+    /** The month's working days so far: `totals` without its holidays and days off. */
+    workingDays: z.number().int().min(0).nullable(),
     /** Today in India, the last day that may be corrected. */
     today: CalendarDateSchema,
   })
@@ -235,9 +246,14 @@ export const TeamAttendanceDayRowDto = z
     employeeId: IdSchema,
     name: z.string(),
     isSelf: z.boolean(),
+    /** Null for someone who joins later: `readAttendanceDayCounts` leaves them out too. */
+    presence: AttendancePresenceSchema.nullable(),
     status: AttendanceDayStatusSchema,
     marks: z.array(AttendanceDayMarkSchema),
     firstInAt: z.iso.datetime().nullable(),
+    /** Where they came in: the office or hub's name, or a visit's site; neither when not known. */
+    placeName: z.string().nullable(),
+    atSite: z.boolean(),
     lastOutAt: z.iso.datetime().nullable(),
     minutesWorked: z.number().int().min(0).nullable(),
   })

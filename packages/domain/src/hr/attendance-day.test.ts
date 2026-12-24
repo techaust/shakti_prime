@@ -1,9 +1,12 @@
 import type { AttendanceEventType } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  workingDaysIn,
   attendanceDayWindow,
+  attendancePresence,
   attendanceTotals,
   classifyAttendanceDay,
+  type AttendanceDay,
   type AttendanceDayInput,
   type AttendanceShift,
   type DayCheckIn,
@@ -288,6 +291,27 @@ describe('classifyAttendanceDay', () => {
   });
 });
 
+describe('attendancePresence', () => {
+  const at = new Date('2026-11-23T04:00:00Z');
+  it.each([
+    ['present', [], at, 'in'],
+    ['late', ['late'], at, 'late'],
+    ['half_day', ['late'], at, 'late'],
+    // In on a Sunday or a holiday is in, not a day off.
+    ['weekly_off', ['worked_on_day_off'], at, 'in'],
+    ['weekly_off', [], null, 'day_off'],
+    ['holiday', [], null, 'day_off'],
+    ['on_leave', [], null, 'away'],
+    ['waiting_review', ['outside_geofence'], null, 'waiting'],
+    ['absent', [], null, 'not_in'],
+  ] as [AttendanceDay['status'], AttendanceDay['marks'], Date | null, string][])(
+    '%s with %j is told as it is',
+    (status, marks, firstInAt, presence) => {
+      expect(attendancePresence({ status, marks, firstInAt })).toBe(presence);
+    },
+  );
+});
+
 /** A small seeded generator, so a failing case is the same on every run. */
 function generator(seed: number): () => number {
   let s = seed >>> 0;
@@ -416,5 +440,22 @@ describe('classifyAttendanceDay, properties', () => {
     ).toBe(31);
     expect(t.daysPresent).toBe(t.present + t.halfDays / 2);
     expect(t.late).toBeLessThanOrEqual(t.present);
+  });
+});
+
+describe('workingDaysIn', () => {
+  it('counts every day there was work, present or not, and no day off or day to come', () => {
+    const statuses = [
+      'present',
+      'late',
+      'half_day',
+      'absent',
+      'on_leave',
+      'waiting_review',
+      'holiday',
+      'weekly_off',
+      'not_due',
+    ] as const;
+    expect(workingDaysIn(attendanceTotals(statuses.map((status) => ({ status }))))).toBe(6);
   });
 });

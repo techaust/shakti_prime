@@ -1,9 +1,11 @@
 import {
+  CountExpenseClaimsInput,
   DomainError,
   EXPENSE_APPROVAL_PAGE_LIMIT,
   EXPENSE_REIMBURSEMENT_LIST_LIMIT,
   EXPENSE_REIMBURSEMENT_PREVIEW_LIMIT,
   ExpenseCategorySchema,
+  ExpenseClaimCountsDto,
   hasGrant,
   IdSchema,
   ListExpenseClaimsInput,
@@ -20,11 +22,12 @@ import {
   type PreviewExpenseReimbursementInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, desc, eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
+import { parseQueryInput } from '../parse-input';
 import { monthEndOf } from './stock-valuation';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -228,34 +231,29 @@ function decodeCursor(cursor: string | null): { at: string; id: string } | undef
 /** Fixed-width keys and lower-case uuids sort as their text does, as Postgres sorts them. */
 const compareKeys = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The states a claim waits in, each decided by someone else: the manager, then Accounts. */
+const OPEN_CLAIM_STATES = ['submitted', 'manager_approved'] as const;
+type OpenClaimState = (typeof OPEN_CLAIM_STATES)[number];
+
+/** Which claims of a company are the caller's to read and to decide, as conditions over a claim. */
+interface ClaimScope {
+  own: string[];
+  /** The claims the caller reads; row security decides it, this only names a team's people. */
+  readable: SQL;
+  /** The claims of one state that wait for the caller, and those that wait for someone else. */
+  waiting: Record<OpenClaimState, SQL>;
+  others: Record<OpenClaimState, SQL>;
+}
+
 /**
- * Finance › Expense claims (FN5): a company's claims past their draft, a page at a time, under the
- * caller's own row security. `waiting` holds the submitted claims when the caller decides the
- * manager step and the manager-approved ones another person approved when they hold
- * `finance.expense.verify`, never their own, oldest first; a state's view is newest first. The
- * index `(entity_id, state, submitted_at, id)` serves each state, and the waiting list reads its
- * two states apart and merges them.
+ * What waits for the caller: the submitted claims when they decide the manager step, and the
+ * manager-approved ones another person approved when they hold `finance.expense.verify`; never
+ * their own. Everything else not yet decided that they read waits for someone else.
  */
-export async function listExpenseClaims(
-  ctx: QueryContext,
-  rawInput: z.input<typeof ListExpenseClaimsInput>,
-): Promise<ExpenseApprovalPageDto> {
-  const input = ListExpenseClaimsInput.parse(rawInput);
-  requireCompany(ctx, input.entityId);
-  const after = decodeCursor(input.cursor);
-  const limit = EXPENSE_APPROVAL_PAGE_LIMIT;
-  const own = await ownEmployeeIds(ctx, input.entityId);
+async function claimScope(ctx: QueryContext, entityId: number): Promise<ClaimScope> {
   const c = schema.expenseClaims;
-  const columns = {
-    id: c.id,
-    entityId: c.entityId,
-    employeeId: c.employeeId,
-    state: c.state,
-    submittedAt: c.submittedAt,
-    submittedKey: microsecondText(c.submittedAt),
-    total: c.total,
-  };
-  const notMine = own.length === 0 ? [] : [notInArray(c.employeeId, own)];
+  const own = await ownEmployeeIds(ctx, entityId);
+  const mine = own.length === 0 ? sql`false` : inArray(c.employeeId, own);
   // A team approver alone reads the people they manage (and their own claims): the list names
   // those people first, so the claims' employee index serves it rather than a check per claim.
   const teamOnly =
@@ -271,42 +269,76 @@ export async function listExpenseClaims(
     : [];
   // An empty list names nobody: `false`, so a team approver who manages no one sees only their own.
   const managed = managedIds.length === 0 ? sql`false` : inArray(c.employeeId, managedIds);
-  const people = (withOwn: boolean): SQL[] =>
-    !teamOnly
-      ? []
-      : withOwn && own.length > 0
-        ? [sql`(${managed} or ${inArray(c.employeeId, own)})`]
-        : [managed];
+  const readable = teamOnly ? sql`(${managed} or ${mine})` : sql`true`;
+  const can = deciderGrants(ctx);
+  const decides = teamOnly ? sql`(${managed} and not ${mine})` : sql`not ${mine}`;
+  const waiting = {
+    submitted: can.manager ? decides : sql`false`,
+    manager_approved: can.verify
+      ? sql`(${decides} and ${c.managerApprovedBy} is distinct from ${ctx.principal.id}::uuid)`
+      : sql`false`,
+  };
+  return {
+    own,
+    readable,
+    waiting,
+    others: {
+      submitted: sql`(${readable} and not ${waiting.submitted})`,
+      manager_approved: sql`(${readable} and not ${waiting.manager_approved})`,
+    },
+  };
+}
+
+/**
+ * Finance › Expense claims (FN5): a company's claims past their draft, a page at a time, under the
+ * caller's own row security. `waiting` holds the claims that wait for the caller and `others` those
+ * that wait for someone else (`claimScope()`), oldest first; a state's view is newest first. The
+ * index `(entity_id, state, submitted_at, id)` serves each state, and the two lists of claims not
+ * yet decided read their two states apart and merge them.
+ */
+export async function listExpenseClaims(
+  ctx: QueryContext,
+  rawInput: z.input<typeof ListExpenseClaimsInput>,
+): Promise<ExpenseApprovalPageDto> {
+  const input = ListExpenseClaimsInput.parse(rawInput);
+  requireCompany(ctx, input.entityId);
+  const after = decodeCursor(input.cursor);
+  const limit = EXPENSE_APPROVAL_PAGE_LIMIT;
+  const scope = await claimScope(ctx, input.entityId);
+  const c = schema.expenseClaims;
+  const columns = {
+    id: c.id,
+    entityId: c.entityId,
+    employeeId: c.employeeId,
+    state: c.state,
+    submittedAt: c.submittedAt,
+    submittedKey: microsecondText(c.submittedAt),
+    total: c.total,
+  };
   let rows: ClaimListRow[];
-  if (input.view === 'waiting') {
-    const can = deciderGrants(ctx);
-    const page = (state: string, extra: SQL[]) =>
-      ctx.tx
-        .select(columns)
-        .from(c)
-        .where(
-          and(
-            eq(c.entityId, input.entityId),
-            eq(c.state, state),
-            ...notMine,
-            ...people(false),
-            ...extra,
-            ...(after === undefined
-              ? []
-              : [sql`(${c.submittedAt}, ${c.id}) > (${cursorTime(after.at)}, ${after.id}::uuid)`]),
-          ),
-        )
-        .orderBy(asc(c.submittedAt), asc(c.id))
-        .limit(limit + 1);
-    const [submitted, managed] = await Promise.all([
-      can.manager ? page('submitted', []) : Promise.resolve([]),
-      can.verify
-        ? page('manager_approved', [
-            sql`${c.managerApprovedBy} is distinct from ${ctx.principal.id}::uuid`,
-          ])
-        : Promise.resolve([]),
-    ]);
-    rows = [...submitted, ...managed]
+  if (input.view === 'waiting' || input.view === 'others') {
+    const chosen = scope[input.view];
+    const pages = await Promise.all(
+      OPEN_CLAIM_STATES.map((state) =>
+        ctx.tx
+          .select(columns)
+          .from(c)
+          .where(
+            and(
+              eq(c.entityId, input.entityId),
+              eq(c.state, state),
+              chosen[state],
+              after === undefined
+                ? undefined
+                : sql`(${c.submittedAt}, ${c.id}) > (${cursorTime(after.at)}, ${after.id}::uuid)`,
+            ),
+          )
+          .orderBy(asc(c.submittedAt), asc(c.id))
+          .limit(limit + 1),
+      ),
+    );
+    rows = pages
+      .flat()
       .sort((a, b) => compareKeys(a.submittedKey, b.submittedKey) || compareKeys(a.id, b.id))
       .slice(0, limit + 1);
   } else {
@@ -317,10 +349,10 @@ export async function listExpenseClaims(
         and(
           eq(c.entityId, input.entityId),
           eq(c.state, input.view),
-          ...people(true),
-          ...(after === undefined
-            ? []
-            : [sql`(${c.submittedAt}, ${c.id}) < (${cursorTime(after.at)}, ${after.id}::uuid)`]),
+          scope.readable,
+          after === undefined
+            ? undefined
+            : sql`(${c.submittedAt}, ${c.id}) < (${cursorTime(after.at)}, ${after.id}::uuid)`,
         ),
       )
       .orderBy(desc(c.submittedAt), desc(c.id))
@@ -331,31 +363,76 @@ export async function listExpenseClaims(
   const ids = shown.map((r) => r.id);
   const names = await readClaimants(ctx.tx, ids);
   const l = schema.expenseLines;
-  const over =
+  const spends =
     ids.length === 0
       ? []
       : await ctx.tx
-          .select({ claimId: l.claimId, n: count() })
+          .select({
+            claimId: l.claimId,
+            categories: sql<string[]>`array_agg(distinct ${l.category})`,
+            over: sql<number>`(count(*) filter (where ${l.overLimit}))::int`,
+            within: sql<boolean>`bool_and(${l.policyLimit} is not null and not ${l.overLimit})`,
+          })
           .from(l)
-          .where(
-            and(inArray(l.claimId, ids), eq(l.entityId, input.entityId), eq(l.overLimit, true)),
-          )
+          .where(and(inArray(l.claimId, ids), eq(l.entityId, input.entityId)))
           .groupBy(l.claimId);
-  const overBy = new Map(over.map((o) => [o.claimId, o.n]));
+  const spendsOf = new Map(spends.map((s) => [s.claimId, s]));
   const last = shown[shown.length - 1];
   return {
-    items: shown.map((row) => ({
-      id: row.id,
-      entityId: row.entityId,
-      person: names.get(row.id)?.name ?? '',
-      state: row.state as ExpenseClaimState,
-      submittedAt: (row.submittedAt ?? new Date(0)).toISOString(),
-      total: row.total,
-      overLimitLines: overBy.get(row.id) ?? 0,
-      mine: own.includes(row.employeeId),
-    })),
+    items: shown.map((row) => {
+      const spent = spendsOf.get(row.id);
+      return {
+        id: row.id,
+        entityId: row.entityId,
+        person: names.get(row.id)?.name ?? '',
+        state: row.state as ExpenseClaimState,
+        submittedAt: (row.submittedAt ?? new Date(0)).toISOString(),
+        total: row.total,
+        categories: ExpenseCategorySchema.options.filter((k) => spent?.categories.includes(k)),
+        overLimitLines: spent?.over ?? 0,
+        withinLimits: spent?.within ?? false,
+        mine: scope.own.includes(row.employeeId),
+      };
+    }),
     nextCursor: more && last !== undefined ? encodeCursor(last) : null,
   };
+}
+
+/**
+ * The three tabs of Finance › Expense claims: how many claims `listExpenseClaims` lists in each for
+ * the caller and what they come to, by the same conditions, in one statement.
+ */
+export async function countExpenseClaims(
+  ctx: QueryContext,
+  rawInput: z.input<typeof CountExpenseClaimsInput>,
+): Promise<ExpenseClaimCountsDto> {
+  const input = parseQueryInput(CountExpenseClaimsInput, rawInput, 'finance.expense.claims.count');
+  requireCompany(ctx, input.entityId);
+  const { readable, waiting, others } = await claimScope(ctx, input.entityId);
+  const c = schema.expenseClaims;
+  const open = (by: Record<OpenClaimState, SQL>) =>
+    sql.join(
+      OPEN_CLAIM_STATES.map((state) => sql`(${c.state} = ${state} and ${by[state]})`),
+      sql` or `,
+    );
+  const sum = (where: SQL) => sql<{ claims: number; total: string }>`jsonb_build_object(
+      'claims', count(*) filter (where ${where}),
+      'total', coalesce(sum(${c.total}) filter (where ${where}), 0)::numeric(14, 2)::text)`;
+  const [row] = await ctx.tx
+    .select({
+      waiting: sum(open(waiting)),
+      others: sum(open(others)),
+      toPay: sum(sql`${c.state} = 'approved'`),
+    })
+    .from(c)
+    .where(
+      and(
+        eq(c.entityId, input.entityId),
+        inArray(c.state, [...OPEN_CLAIM_STATES, 'approved']),
+        readable,
+      ),
+    );
+  return ExpenseClaimCountsDto.parse({ entityId: input.entityId, ...row });
 }
 
 async function principalNames(ctx: QueryContext, ids: readonly (string | null)[]) {

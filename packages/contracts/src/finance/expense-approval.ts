@@ -136,19 +136,31 @@ export const EXPENSE_APPROVAL_VIEWS = [
 export const ExpenseApprovalViewSchema = z.enum(EXPENSE_APPROVAL_VIEWS);
 export type ExpenseApprovalView = z.infer<typeof ExpenseApprovalViewSchema>;
 
+/**
+ * What `listExpenseClaims` lists: a view, or `others`, the claims that wait for someone other than
+ * the caller (submitted or approved by the manager, and not in the caller's `waiting`), the
+ * caller's own included, oldest first. The two together are every claim not yet decided that the
+ * caller reads, each once.
+ */
+export const ExpenseClaimListSchema = z.enum([...EXPENSE_APPROVAL_VIEWS, 'others']);
+export type ExpenseClaimList = z.infer<typeof ExpenseClaimListSchema>;
+
 export const EXPENSE_APPROVAL_PAGE_LIMIT = 50;
 
 export const ListExpenseClaimsInput = z
   .object({
     entityId: EntityIdSchema,
-    view: ExpenseApprovalViewSchema,
+    view: ExpenseClaimListSchema,
     /** The last row of the page before, as `nextCursor` gave it. */
     cursor: z.string().max(80).nullable().default(null),
   })
   .strict();
 export type ListExpenseClaimsInput = z.input<typeof ListExpenseClaimsInput>;
 
-/** One claim in the approvers' list: whose, when sent, its total and how many lines are over. */
+/**
+ * One claim in the approvers' list: whose, what for, when sent, its total, how many lines are over
+ * their limit and whether every line has a limit and is within it.
+ */
 export const ExpenseApprovalRowDto = z
   .object({
     id: IdSchema,
@@ -157,7 +169,11 @@ export const ExpenseApprovalRowDto = z
     state: ExpenseClaimStateSchema,
     submittedAt: z.iso.datetime(),
     total: MoneySchema,
+    /** The kinds of spend on the claim, each once, in the catalogue's order. */
+    categories: z.array(ExpenseCategorySchema),
     overLimitLines: z.number().int().nonnegative(),
+    /** Every spend has a limit and none is over it; false while a spend has none. */
+    withinLimits: z.boolean(),
     /** The caller's own claim: never theirs to decide. */
     mine: z.boolean(),
   })
@@ -171,6 +187,26 @@ export const ExpenseApprovalPageDto = z
   })
   .strict();
 export type ExpenseApprovalPageDto = z.infer<typeof ExpenseApprovalPageDto>;
+
+/** The three tabs of Expense claims: how many claims each lists for the caller, and their total. */
+export const CountExpenseClaimsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type CountExpenseClaimsInput = z.input<typeof CountExpenseClaimsInput>;
+
+export const ExpenseClaimSumDto = z
+  .object({ claims: z.number().int().nonnegative(), total: MoneySchema })
+  .strict();
+export type ExpenseClaimSumDto = z.infer<typeof ExpenseClaimSumDto>;
+
+export const ExpenseClaimCountsDto = z
+  .object({
+    entityId: EntityIdSchema,
+    waiting: ExpenseClaimSumDto,
+    others: ExpenseClaimSumDto,
+    /** Approved by Accounts and not yet paid (the view `approved`). */
+    toPay: ExpenseClaimSumDto,
+  })
+  .strict();
+export type ExpenseClaimCountsDto = z.infer<typeof ExpenseClaimCountsDto>;
 
 /** `/finance/expenses/[id]`: one claim as its approvers see it. */
 export const ReadExpenseClaimInput = z.object({ id: IdSchema, entityId: EntityIdSchema }).strict();

@@ -908,9 +908,10 @@ async function employee(
     values (${leaveType}, 1, ${`privacy leave ${s.tag} ${label}`}, 12, false, true, ${o})`;
   const ask = newId();
   await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days,
-                                       state, requested_by, note)
-    values (${ask}, 1, ${employeeId}, ${leaveType}, '2098-02-02', '2098-02-02', 1, 'requested', ${userId},
-            ${marker})`;
+                                       state, requested_by, note, decided_by, decided_at, withdrawn_by,
+                                       withdrawn_at, withdraw_reason, approved_to_date)
+    values (${ask}, 1, ${employeeId}, ${leaveType}, '2098-02-02', '2098-02-02', 1, 'cancelled', ${userId},
+            ${marker}, ${o}, now(), ${o}, now(), 'privacy leave cancelled', '2098-02-03')`;
   add(rows, 'leave_requests', ask);
   const grant = newId();
   await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days, reason, created_by)

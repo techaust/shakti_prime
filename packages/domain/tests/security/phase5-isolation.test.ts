@@ -50,14 +50,19 @@ import * as expenseApprovalQ from '../../src/queries/finance/expense-approval';
 import * as financeDtoQ from '../../src/queries/finance/finance-dto';
 import * as jobCostsQ from '../../src/queries/finance/job-costs';
 import * as orderPaymentsQ from '../../src/queries/finance/order-payments';
+import * as paymentsDueQ from '../../src/queries/finance/payments-due';
 import * as proformaPrintQ from '../../src/queries/finance/proforma-print';
 import * as reconciliationQ from '../../src/queries/finance/reconciliation';
 import * as remindersQ from '../../src/queries/finance/reminders';
 import * as stockValuationQ from '../../src/queries/finance/stock-valuation';
+import * as tallyWorkQ from '../../src/queries/finance/tally-work';
 import * as attendanceQ from '../../src/queries/hr/attendance';
+import * as attendanceToDecideQ from '../../src/queries/hr/attendance-to-decide';
 import * as hrQ from '../../src/queries/hr/hr';
 import * as incentivesQ from '../../src/queries/hr/incentives';
+import * as leaveReadsQ from '../../src/queries/hr/leave-reads';
 import * as salarySheetsQ from '../../src/queries/hr/salary-sheets';
+import * as staffQ from '../../src/queries/hr/staff';
 import * as tallyQ from '../../src/queries/tally/connector';
 import * as tallyReleasesQ from '../../src/queries/tally/releases';
 
@@ -126,6 +131,9 @@ interface Query {
 
 const NOW = new Date('2098-03-01T06:00:00.000Z');
 
+/** A waiting purchase voucher in company 1, so the review queue has a supplier's rate to hide. */
+const waitingPurchase = newId();
+
 /** Every Phase 5 read of company 1, on the matrix's records. */
 const QUERIES: Readonly<Record<string, Query>> = {
   // TC2
@@ -170,6 +178,23 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'ReconCandidateDto',
     run: (ctx) => reconciliationQ.searchReconTargets(ctx, { entityId: 1, number: 'MX' }),
   },
+  searchReconOrders: {
+    dto: 'ReconOrderSearchDto',
+    run: (ctx) => reconciliationQ.searchReconOrders(ctx, { entityId: 1, q: 'matrix' }),
+  },
+  readReconVoucher: {
+    dto: 'ReconVoucherDto',
+    run: (ctx) =>
+      reconciliationQ.readReconVoucher(ctx, { entityId: 1, voucherId: waitingPurchase }),
+  },
+  readTallyWorkCounts: {
+    dto: 'TallyWorkCountsDto',
+    run: (ctx) => tallyWorkQ.readTallyWorkCounts(ctx, { entityId: 1 }, NOW),
+  },
+  readTallyLastRead: {
+    dto: 'TallyLastReadDto',
+    run: (ctx) => tallyWorkQ.readTallyLastRead(ctx, { entityId: 1 }),
+  },
   // FN1
   readOrderPayments: {
     dto: 'OrderPaymentsDto',
@@ -194,6 +219,18 @@ const QUERIES: Readonly<Record<string, Query>> = {
   },
   // FN3
   readAgeing: { dto: 'AgeingDto', run: (ctx) => ageingQ.readAgeing(ctx, { entityId: 1 }, NOW) },
+  listPaymentsDue: {
+    dto: 'PaymentsDuePageDto',
+    run: (ctx) => paymentsDueQ.listPaymentsDue(ctx, { entityId: 1, view: 'all' }, NOW),
+  },
+  readCustomerDues: {
+    dto: 'CustomerDuesDto',
+    run: (ctx) => paymentsDueQ.readCustomerDues(ctx, { entityId: 1, accountId: R.account }, NOW),
+  },
+  readCustomerReach: {
+    dto: 'CustomerReachDto',
+    run: (ctx) => paymentsDueQ.readCustomerReach(ctx, { entityId: 1, accountIds: [R.account] }),
+  },
   listOrderReminders: {
     dto: 'PaymentReminderDto',
     run: (ctx) => remindersQ.listOrderReminders(ctx, { entityId: 1, orderId: R.order }),
@@ -211,7 +248,15 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'StockValuationHistoryDto',
     run: (ctx) => stockValuationQ.readStockValuationHistory(ctx, { entityId: 1, month: '2090-01' }),
   },
+  readMonthStockValue: {
+    dto: 'MonthStockValueDto',
+    run: (ctx) => stockValuationQ.readMonthStockValue(ctx, { entityId: 1, month: '2098-02' }, NOW),
+  },
   // FN5
+  countExpenseClaims: {
+    dto: 'ExpenseClaimCountsDto',
+    run: (ctx) => expenseApprovalQ.countExpenseClaims(ctx, { entityId: 1 }),
+  },
   listExpenseClaims: {
     dto: 'ExpenseApprovalPageDto',
     run: (ctx) => expenseApprovalQ.listExpenseClaims(ctx, { entityId: 1, view: 'submitted' }),
@@ -239,6 +284,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'JobCostPageDto',
     run: (ctx) => jobCostsQ.listJobCosts(ctx, { entityId: 1 }, NOW),
   },
+  listJobsOverBudget: {
+    dto: 'JobsOverBudgetPageDto',
+    run: (ctx) => jobCostsQ.listJobsOverBudget(ctx, { entityId: 1 }, NOW),
+  },
   getJobCost: {
     dto: 'JobCostSheetDto',
     run: (ctx) => jobCostsQ.getJobCost(ctx, { entityId: 1, orderId: R.dealerOrder }),
@@ -255,9 +304,50 @@ const QUERIES: Readonly<Record<string, Query>> = {
   },
   getHrChoices: { dto: 'HrChoicesDto', run: (ctx) => hrQ.getHrChoices(ctx, { entityId: 1 }) },
   getLeaveScreen: { dto: 'LeaveScreenDto', run: (ctx) => hrQ.getLeaveScreen(ctx) },
+  getLeaveWithdrawal: {
+    dto: 'LeaveWithdrawalDto',
+    run: (ctx) => hrQ.getLeaveWithdrawal(ctx, { id: R.approvedLeave, lastDayKept: null }),
+  },
   listShifts: { dto: 'ShiftListDto', run: (ctx) => hrQ.listShifts(ctx, {}) },
   listLeaveTypes: { dto: 'LeaveTypeListDto', run: (ctx) => hrQ.listLeaveTypes(ctx, {}) },
   listHolidays: { dto: 'HolidayListDto', run: (ctx) => hrQ.listHolidays(ctx, { year: 2098 }) },
+  readLeavePreview: {
+    dto: 'LeavePreviewDto',
+    run: (ctx) =>
+      leaveReadsQ.readLeavePreview(ctx, {
+        employeeId: R.ownEmployee,
+        leaveTypeId: R.leaveType,
+        fromDate: '2098-02-03',
+        toDate: '2098-02-04',
+      }),
+  },
+  readLeaveRequest: {
+    dto: 'LeaveDecisionDto',
+    run: (ctx) => hrQ.readLeaveRequest(ctx, { id: R.approvedLeave }),
+  },
+  readDaysOff: {
+    dto: 'DaysOffDto',
+    run: (ctx) =>
+      leaveReadsQ.readDaysOff(ctx, {
+        employeeId: R.ownEmployee,
+        fromDate: '2098-02-01',
+        toDate: '2098-02-28',
+      }),
+  },
+  readLeaveAway: {
+    dto: 'LeaveAwayDto',
+    run: (ctx) =>
+      leaveReadsQ.readLeaveAway(ctx, {
+        entityId: 1,
+        fromDate: '2098-02-01',
+        toDate: '2098-02-28',
+      }),
+  },
+  listStaff: { dto: 'StaffPageDto', run: (ctx) => staffQ.listStaff(ctx, { view: 'here' }, NOW) },
+  readPersonFigures: {
+    dto: 'PersonFiguresDto',
+    run: (ctx) => staffQ.readPersonFigures(ctx, { employeeId: R.managedEmployee }, NOW),
+  },
   // HR2
   readMyAttendanceMonth: {
     dto: 'MyAttendanceMonthDto',
@@ -274,6 +364,25 @@ const QUERIES: Readonly<Record<string, Query>> = {
   listCheckInsToReview: {
     dto: 'CheckInsToReviewDto',
     run: (ctx) => attendanceQ.listCheckInsToReview(ctx, { entityId: 1 }),
+  },
+  readAttendanceDayCounts: {
+    dto: 'AttendanceDayCountsDto',
+    run: (ctx) =>
+      attendanceQ.readAttendanceDayCounts(ctx, { entityId: 1, date: '2098-02-02' }, NOW),
+  },
+  listAttendanceToDecide: {
+    dto: 'AttendanceToDecidePageDto',
+    run: (ctx) => attendanceToDecideQ.listAttendanceToDecide(ctx, { entityId: 1 }),
+  },
+  // The owner's own: refused to every principal here, each of whom acts as the owner.
+  readAttendanceDecision: {
+    dto: 'AttendanceDecisionDto',
+    run: (ctx) =>
+      attendanceToDecideQ.readAttendanceDecision(
+        ctx,
+        { entityId: 1, kind: 'correction', id: R.ownCorrection },
+        NOW,
+      ),
   },
   listRegularisations: {
     dto: 'RegularisationListDto',
@@ -305,6 +414,19 @@ const QUERIES: Readonly<Record<string, Query>> = {
   listIncentiveRules: {
     dto: 'IncentiveRuleListDto',
     run: (ctx) => incentivesQ.listIncentiveRules(ctx, { entityId: 1 }),
+  },
+  readIncentiveMonthSummary: {
+    dto: 'IncentiveMonthSummaryDto',
+    run: (ctx) => incentivesQ.readIncentiveMonthSummary(ctx, { entityId: 1, month: '2090-01' }),
+  },
+  listIncentivePayees: {
+    dto: 'IncentivePayeePageDto',
+    run: (ctx) =>
+      incentivesQ.listIncentivePayees(ctx, { entityId: 1, month: '2090-01', kind: 'person' }),
+  },
+  readOwnIncentiveLines: {
+    dto: 'OwnIncentiveLinesDto',
+    run: (ctx) => incentivesQ.readOwnIncentiveLines(ctx),
   },
   incentiveMonthsDue: { dto: null, run: (ctx) => incentivesQ.incentiveMonthsDue(ctx, 1, 12) },
   // HR4
@@ -339,6 +461,7 @@ const NOT_QUERIES = [
   // A filter of facts already read, a month's span, a cursor's SQL and a DTO's mapping.
   'shouldAlertHeldRows',
   'monthSpan',
+  'previousMonth',
   'monthEndOf',
   'reminderStepsLiteral',
   'reconQueueQuery',
@@ -346,12 +469,15 @@ const NOT_QUERIES = [
   'monthAccrualsSql',
   'milestoneDto',
   'toReimbursementDto',
+  // The review queue's guard, which Tally work's counts ask too.
+  'requireQueue',
   'salarySheetGuard',
   // Parts of the reads above, given a transaction the read has opened and checked.
   'readClaimants',
   'readReimbursement',
   'readProforma',
   'attendanceMonthTotals',
+  'newestIncentives',
   'salarySheetMonth',
 ];
 
@@ -361,14 +487,19 @@ const QUERY_MODULES = {
   financeDtoQ,
   jobCostsQ,
   orderPaymentsQ,
+  paymentsDueQ,
   proformaPrintQ,
   reconciliationQ,
   remindersQ,
   stockValuationQ,
+  tallyWorkQ,
   attendanceQ,
+  attendanceToDecideQ,
   hrQ,
   incentivesQ,
+  leaveReadsQ,
   salarySheetsQ,
+  staffQ,
   tallyQ,
   tallyReleasesQ,
 };
@@ -383,6 +514,7 @@ const COMPANY1_IDS = [
   R.managedEmployee,
   R.unmanagedEmployee,
   R.claim,
+  R.ownCorrection,
   R.sale,
   R.snapshot,
   R.link,
@@ -470,9 +602,6 @@ async function read(who: Principal, pool: SweepPool, name: string): Promise<Read
     (e: unknown) => ({ refused: refusalOf(e) }),
   );
 }
-
-/** A waiting purchase voucher in company 1, so the review queue has a supplier's rate to hide. */
-const waitingPurchase = newId();
 
 beforeAll(async () => {
   const fx = await entityMatrixFixture();
@@ -592,9 +721,13 @@ describe('the Phase 5 queries, as every principal on both pools (point 4)', () =
     expect(await figures('executive', 'listReconQueue', 'rate')).not.toEqual([]);
     expect(await figures('hr_admin', 'readIncentiveStatement', 'pay')).not.toEqual([]);
     expect(await figures('hr_admin', 'listIncentiveRules', 'pay')).not.toEqual([]);
+    expect(await figures('hr_admin', 'readIncentiveMonthSummary', 'pay')).not.toEqual([]);
+    expect(await figures('hr_admin', 'listIncentivePayees', 'pay')).not.toEqual([]);
+    expect(await figures('hr_admin', 'readPersonFigures', 'pay')).not.toEqual([]);
     // The same people through a voice session read none of it.
     expect(await figures('voice:accounts', 'listStockValuationChecks', 'cost')).toEqual([]);
     expect(await figures('voice:hr_admin', 'readIncentiveStatement', 'pay')).toEqual([]);
+    expect(await figures('voice:hr_admin', 'readPersonFigures', 'pay')).toEqual([]);
   });
 
   it('shows the review queue’s purchase only to a reader of supplier rates, marked restricted', async () => {

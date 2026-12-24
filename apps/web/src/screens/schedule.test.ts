@@ -20,6 +20,7 @@ import {
   targetClashes,
   targetPlan,
   visitOf,
+  clashAtSave,
   visitStep,
   type VisitTarget,
   sameMove,
@@ -257,6 +258,14 @@ describe('the keyboard’s move: the visit form’s plan, check and save', () =>
     expect(visitStep(targetClashes(dropped), 'customer asked')).toBe('saveWithReason');
     expect(visitStep([], '')).toBe('check');
     expect(visitStep(undefined, 'any')).toBe('check');
+  });
+
+  it('asks a reason when the save alone names a clash, such as leave not on the board yet', () => {
+    expect(clashAtSave({ error: 'schedule_conflict' })).toBe(true);
+    expect(clashAtSave({ error: 'internal' })).toBe(false);
+    expect(clashAtSave(undefined)).toBe(false);
+    expect(visitStep([], '', true)).toBe('askReason');
+    expect(visitStep(undefined, 'back for the day', true)).toBe('saveWithReason');
   });
 
   it('proposes a new visit for the step, and says what a plan lacks', () => {
