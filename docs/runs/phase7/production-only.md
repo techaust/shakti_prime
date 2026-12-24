@@ -426,4 +426,51 @@ A change to a workflow is in commits of its own, for the owner's `checks-ok`. No
 
 **What the tool does not do.** It never shuts or opens the site, never sets a mark, and touches nothing but the database. The schedules, the files bucket, the Redis store, the secrets and the vendors' values are the owner's steps around it, and come with the next stage.
 
+#### Each refusal taken out once (being filled)
+
+One line of the code lets the refusal named pass, everything else as it is, and the tests run: how many fail, and what stopped the run instead ("went on": nothing did).
+
+| Refusal | Tests that fail without it | What happens instead |
+|---|---|---|
+| `no-person` | 1 | address-unreadable |
+| `automated` | 27 | undefined, went on |
+| `environment-named` | 4 | app-settings |
+| `app-settings` | 5 | undefined, went on |
+| `address-missing` | 1 | database-unreadable |
+| `address-unreadable` | 2 | other, went on |
+| `address-pooled` | 2 | address-mixed, address-unreadable |
+| `address-mixed` | 2 | address-unreadable, undefined |
+| `project-not-typed` | 2 | project-differs |
+| `project-differs` | 5 | database-unreadable, not-agreed, undefined, went on |
+| `database-unreadable` | 0 | no test notices: one is being added |
+| `not-the-owner` | 0 | no test notices: one is being added |
+| `session-not-one` | 1 | other |
+| `rights-missing` | 3 | database-unreadable |
+| `stranger` | 7 | copy-incomplete, went on, work-failed |
+| `not-the-app` | 1 | database-unreadable |
+| `someone-else` | 1 | connection-changed |
+| `release-running` | 1 | went on |
+| `connection-changed` | 1 | went on |
+| `database-busy` | 1 | database-unreadable |
+| `live` | 3 | other-mark, went on |
+| `no-mark` | 3 | other-mark |
+| `other-mark` | 2 | database-unreadable |
+| `site-serves` | 5 | site-unreadable |
+| `site-unreadable` | 1 | site-serves |
+| `copy-not-named` | 1 | work-failed |
+| `copy-too-old` | 2 | went on |
+| `copy-missing` | 1 | work-failed |
+| `copy-does-not-open` | 3 | went on, work-failed |
+| `copy-other-project` | 1 | went on |
+| `copy-incomplete` | 1 | went on |
+| `written-since-copy` | 2 | went on |
+| `tools-missing` | 1 | went on |
+| `not-agreed` | 1 | went on |
+| `still-changing` | 1 | other-mark |
+| `records-came-back` | 1 | went on |
+| `records-left` | 1 | not-first-day |
+| `logins-open` | 0 | no test notices: one is being added |
+| `not-first-day` | 1 | went on |
+| `work-failed` | 0 | no test notices: one is being added |
+
 ## Review
