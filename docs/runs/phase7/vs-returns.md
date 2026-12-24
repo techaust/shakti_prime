@@ -5,9 +5,9 @@
 | Branch | `feat/vs-returns` on GitHub, from `main` after `feat/vs-stock` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746) |
-| State | brief drafted; starts after the early check of vs-stock |
-| Next step | the early check |
+| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high |
+| State | early check reported on 24-12-2026: the nine reads, no screen |
+| Next step | the lead's reading of the early check, then the screens |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -60,5 +60,59 @@ Paths under `apps/web/src` unless they start with `packages` or `apps`.
 1. After how many days without an answer from a vendor does a warranty claim need a person? The drawing shows ten; nothing is set.
 
 ## Report
+
+### 24-12-2026, seat 10 (lane 822), in the cloud: early check
+The reads S12 to S15, with their contracts, server actions, tests and plans. **No screen, no command, no migration and no words in `en.json`: none was needed.** The branch stands on `main` at 4ca005c5c (#475) and on `feat/vs-stock` at 54faade6e, merged in at the start. What vs-stock pushed since is screens only, so I did not take it in again.
+
+**For the lead first: where the brief does not hold**
+1. **A vendor who sends a new product in place of the failed one leaves the claim open for ever.** `SettleWarrantyClaimInput` takes a credit note and nothing else, and no goods receipt closes a claim: nothing writes `supplier_serial_id`. The brief's words, that such a product comes in as a goods receipt and the form says so, are true of the stock, but the claim stays under *With the vendor* and its days go on. It needs a decision: a second settlement, or a receipt that names its claim. I built neither.
+2. **Starting a claim on a chosen product takes two commands.** `RaiseWarrantyClaimInput` takes a product, leaves the claim at *raised* and does not look at the warranty; `inventory.warranty.identify_serial` does. The screen must send the second after the first, and say what to do when only the first went through. Otherwise a claim on a product out of warranty can be started by the first alone. A command that does both is the cleaner way, if you want it.
+3. **"An order waits in that hub" cannot be answered.** What an order waits for has no hub (`reservation_needs`). The tip is told for the company.
+4. **The policy of leftovers does not keep a count blind.** `listSurplus()` and `listSurplusSuggestions()`, which are there today, tell a Store Manager how much lies in a leftovers bin while he counts it. The new list hides those lots and names the hubs it hides. The two old reads and the policy of `surplus_pool` are as they were: the policy is yours to decide.
+
+Points 1 and 2 are for the claim's screen, so they are needed before that lane starts. For the rest the brief holds: `DisposeReturnInput` takes a part of a quantity, one line at a time, for each of the three decisions, and its refusals name the item, so a wrong number can be answered beside its box.
+
+**The reads** (`packages/domain/src/queries/inventory`; contracts in `packages/contracts/src/inventory/{return,claim}-work.ts`; actions in `apps/web/src/actions/return-work.ts`)
+
+| # | Read | What it answers | Who | p95 at volume, the worst measured |
+|---|---|---|---|---|
+| S12 | `listReturnWork` | *To do*, the oldest first, and *Finished*, the last ended first: from whom, why, since when, the first item, how many lines are still to decide, what it waits for | `inventory.stock.read` | 17 ms; Finished 24 ms |
+| S12 | `readReturnTabs` | the three numbers, up to 99 and one more | the same | 7 ms |
+| S13, S9 | `listReturnSources` | the last deliveries or receipts, or those a text finds; whether anything is left to return, and whether the order still takes a return | `inventory.stock.read`, and `inventory.stock.adjust` for deliveries or `procurement.grn.write` for receipts | 48 ms; a search 179 ms; receipts 8 ms, a search 52 ms |
+| S14 | `readReturnWaiters` | which items still to decide other orders wait for, how many orders and how much | `inventory.stock.read` | 10 ms |
+| S14 | `listLeftovers` | where each lot came from, what is left, up to three dispatches being picked that could use it, and the one that took it | the same | 67 ms; 95 ms for a Store Manager while hubs are counted |
+| S15 | `listClaimWork` | *With us* and *With the vendor*, the oldest first, and *Finished*: what each waits for, since when and the days | the same | 13 ms; Finished 17 ms |
+| S15 | `readClaimTabs` | the three numbers | the same | 4 ms |
+| S15 | `listCustomerProducts` | a customer's products with the last day of each warranty, and why one cannot be chosen | `inventory.stock.read` and `inventory.warranty.write` | 5 ms; a dealer of 3,000 products 19 ms |
+| S15 | `readClaimLog` | what is recorded of a claim with its times, and the delivery the product came with | `inventory.stock.read` | 23 ms |
+
+All are for people: an agent and a voice session are refused. S12 and S15 stand at the brief's 20 ms but for the Finished lists' and the log's worst; S14's leftovers are over its 50 ms. All are far under 300 ms. **No index was asked for by a plan, so there is no migration.** The method, the data, every figure and the index each read goes by are in [stock](../../04-architecture-appendix/stock.md#the-returns-leftovers-and-warranty-claims-screens-reads-vs-returns).
+
+**What each role is told**
+- **No answer has a field for a rate, a value or a cost.** The costs of a claim stay in `readWarrantyClaimCosts()` for `finance.cost.read`, and the value of a return to a vendor in the return's sheet for `procurement.rate.read`; both are as they were. The Phase 3 sweep takes all nine reads, over every role.
+- **A customer's name on a claim** follows who may read the customer, so a Store Manager sees none there. On a return and on a leftover he sees the customer of the dispatch, as he does on the dispatch itself.
+- **A leftover logged from an order** shows a Store Manager neither the order's number nor its customer.
+- **Nothing is held by a tip or a link.** The test compares what waits before and after the read. The dispatches named are those `app.surplus_reuse()` lets take the lot, for no more than it lets them; the test then takes just that.
+
+**Tests added:** `tests/queries/return-work.test.ts` (25) and `claim-work.test.ts` (17); `apps/web/tests/return-work-actions.test.ts` (5); each read in the reader parity and in the Phase 3 sweep, whose fixture has one more return, still to receive, of an item another order waits for. There was no behaviour to change, so no failing test was committed first: the tests came with the reads.
+
+**Checks**
+
+CHECKS
+
+**How it was measured:** as in vs-stock, in a database of its own (`vs_vol`) on this slot's Postgres, dropped after. The one migration that needs `pg_cron` ran there without it, from a copy of the folder outside the repository.
+
+**Assumptions**
+- **The return's own order gives no tip.** Receiving a return puts its goods back on the order they came from, which then waits for them itself. A return to a vendor gives none either.
+- **What cannot be returned is listed, and says why** (`nothingLeft`, `orderTakesReturn`), so nobody fills a form that is then refused: a delivery that came back whole, an invoiced or closed order, a closed purchase order. Leftovers can be logged from such a delivery all the same.
+- **The days** of a claim go by the dates in India, since it was raised (*With us*) or sent (*With the vendor*). There is no limit in the read, as `visual-borders` §2 row 16 says.
+- **A customer's products** are at most 200, those a claim can be started on first; the answer says when there are more. The last day of a warranty still counts, as in the command.
+- **A claim's log** leaves out who took a step and when the failed product was found: neither is recorded with the claim.
+- **A search of deliveries** takes the 200 closest dispatches and then leaves transfers out.
+- **The claims and the leftovers have no search**, since the brief asks for none.
+
+**Files changed that were there before:** `queries/inventory/returns.ts`, where the rule of what is left of a line, the customer of a dispatch and the check of who reads stock were taken out so that one rule serves the sheet and the lists. None of vs-stock's files. `actions/return-work.ts` repeats two small functions of vs-stock's `actions/stock-work.ts` that narrow a request to one company; they can become one in `actions/support.ts` once both slices are on `main`.
+
+**For the owner:** the brief's question stands, after how many days without an answer from a vendor a claim needs a person; and point 1, how a claim ends when the vendor sends a new product.
 
 ## Review

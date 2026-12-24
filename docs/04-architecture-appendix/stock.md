@@ -116,3 +116,56 @@ The five lines with a difference include the found serial's two lines (−1 in i
   - `dispatches (entity_id, delivered_at, id)` where delivered: the newest deliveries are read backwards and stop, where every delivery of a company was sorted (p95 101 ms before, and growing with each day).
 - **What is below its level (`belowReorder`) looks the storage bins up** where it joined them again for every level (p95 641 ms before, 317 ms after). It is the rule the reports and the overview use, and its answers are unchanged.
 - **A part that thousands of numbers hold** ("26-27") takes the 500 newest of them, the number itself before all, since weighing 136,000 numbers took 779 ms. It is the read nearest the target after the one above: 280 ms over the 100 runs, and 302 ms in a shorter measure of 20.
+
+## The returns, leftovers and warranty claims screens' reads (vs-returns)
+
+**Measured on 24-12-2026 in a cloud VM** (4 processors, 16 GB), with the heavy-command lock held, the way the section above was: 100 runs of each read after 5 to warm up, without `EXPLAIN`, each in its request's transaction under the viewer's policies; the plans were read apart. The data was in a second database on the slice's own Postgres and was dropped with it. The scripts are not in the repository. The code is that of 7296d5e5a.
+
+**The data, over four companies and ten hubs:** 20,000 items, 10,000 customers, 70,000 orders and 68,000 dispatches (62,700 delivered ones to customers, 3,300 arrived transfers, 400 to pick, 1,200 ready, 400 on the road); 500 vendors, 12,000 purchase orders and 24,000 receipts, 480 of them reversed; 8,400 returns, 400 of them to do; 10,000 lots of leftovers, 2,000 of them free, all of items a dispatch being picked may need; 60,000 numbered products with customers, 3,000 of them with one dealer; 8,000 claims, 300 with us and 200 with a vendor; 2,000 lines of orders waiting for stock and 12,000 holds; 2,018,600 movements; 8 live counts, two in each company, and 4,000 posted ones.
+
+| Read | As | p50 ms (`app_user`, `app_reader`) | p95 ms (`app_user`, `app_reader`) | 300 ms at p95 |
+|---|---|---|---|---|
+| Returns, To do, first page, four companies | an Inventory Manager | 12.5, 12.6 | 14.3, 14.7 | met |
+| The same | the Executive | 13.8, 13.7 | 17.2, 16.9 | met |
+| The same | a Store Manager | 13.3, 12.9 | 15.8, 15.7 | met |
+| The same, one company | an Inventory Manager | 11.5, 12.1 | 13.9, 14.8 | met |
+| Returns, To do, next page | an Inventory Manager | 12.9, 12.2 | 15.3, 15.3 | met |
+| Returns, Finished, first page | an Inventory Manager | 17.0, 17.0 | 20.9, 24.0 | met |
+| The same, a page 4,000 returns further | an Inventory Manager | 18.0, 17.3 | 22.1, 20.1 | met |
+| Returns, Finished, one hub | an Inventory Manager | 12.6, 12.5 | 14.7, 16.2 | met |
+| The three tab numbers of Returns and leftovers | an Inventory Manager | 2.7, 2.6 | 3.9, 3.9 | met |
+| The same, while hubs are counted | a Store Manager | 5.1, 5.5 | 6.9, 6.3 | met |
+| The last 20 deliveries to start a return from | an Inventory Manager | 39.6, 39.6 | 45.9, 48.0 | met |
+| The same | the Executive | 38.4, 37.8 | 43.8, 41.1 | met |
+| The same, 2,000 deliveries further | an Inventory Manager | 38.7, 39.7 | 42.6, 43.8 | met |
+| Deliveries found by a customer's name | an Inventory Manager | 73.9, 77.4 | 80.8, 85.0 | met |
+| Deliveries found by a word 2,000 customers have | an Inventory Manager | 127.1, 125.9 | 138.1, 138.8 | met |
+| Deliveries found by an order's number | an Inventory Manager | 56.3, 58.3 | 62.5, 64.5 | met |
+| Deliveries found by a part 70,000 order numbers hold | an Inventory Manager | 157.6, 163.5 | 171.0, 178.9 | met |
+| The last 20 receipts to start a return from | an Inventory Manager | 5.2, 5.7 | 6.5, 7.5 | met |
+| Receipts found by a word of 125 vendors' names | an Inventory Manager | 42.6, 42.7 | 51.6, 47.3 | met |
+| Receipts found by a part of their number | an Inventory Manager | 37.6, 37.9 | 42.2, 42.7 | met |
+| Receipts searched, nothing found | an Inventory Manager | 45.9, 45.8 | 49.9, 52.2 | met |
+| Who waits for a return's items | an Inventory Manager | 7.7, 8.1 | 9.4, 10.4 | met |
+| Leftovers, first page with the dispatches that could use them, four companies | an Inventory Manager | 52.0, 55.6 | 57.5, 62.8 | met |
+| The same | the Executive | 49.8, 58.2 | 54.7, 66.9 | met |
+| The same, while hubs are counted | a Store Manager | 79.0, 80.4 | 94.9, 89.6 | met |
+| Leftovers, one hub | an Inventory Manager | 51.1, 54.2 | 58.4, 59.4 | met |
+| Leftovers that were used | an Inventory Manager | 37.1, 41.7 | 40.7, 47.0 | met |
+| Claims, With us, first page | an Inventory Manager | 7.5, 7.6 | 8.5, 9.2 | met |
+| The same | a Store Manager | 9.2, 9.7 | 12.9, 12.2 | met |
+| Claims, With the vendor, first page | an Inventory Manager | 7.5, 8.0 | 9.7, 11.2 | met |
+| Claims, Finished, first page | an Inventory Manager | 11.0, 11.6 | 13.6, 12.9 | met |
+| The same, a page 4,000 claims further | an Inventory Manager | 13.0, 12.7 | 17.1, 13.6 | met |
+| The three tab numbers of Warranty claims | an Inventory Manager | 2.3, 2.4 | 3.5, 3.6 | met |
+| A customer's products to start a claim on | an Inventory Manager | 4.0, 4.2 | 4.6, 5.3 | met |
+| The same, a dealer with 3,000 of them (200 shown) | an Inventory Manager | 14.8, 14.9 | 18.8, 17.7 | met |
+| A claim's log | an Inventory Manager | 15.6, 16.7 | 18.5, 22.5 | met |
+
+- **No index was added: no plan asked for one.**
+  - What is to do is found by `stock_returns_entity_kind_state_idx`, or by reading the 8,400 returns through, which the planner finds as cheap (1 ms). Claims with us and with a vendor go by `warranty_claims_list_idx`, free leftovers by `surplus_pool_entity_state_idx`.
+  - The last deliveries go backwards through `dispatches_delivered_idx` and stop; the last receipts the same way through `goods_receipts_entity_received_idx`.
+  - A customer's products go by `serials_account_idx`, a claim's movements by `stock_movements_ref_idx`, who waits by `reservation_needs_item_idx`.
+- **The two Finished lists sort what they find** (8,000 returns, 7,500 claims, about 6 ms of the time). That grows with the years: at ten times as many it is about 60 ms, still far under the target. An index by the time they ended would take it away when it is needed.
+- **A search of receipts reads a company's receipts from the newest until the page is full,** and all 6,000 of them when nothing is found (52 ms). At ten times as many, a search that finds nothing would come near the target.
+- **A search of deliveries is the search of dispatches of the section above,** asked for its 200 closest, since it finds transfers too and those are left out after.
