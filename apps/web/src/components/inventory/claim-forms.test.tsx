@@ -38,6 +38,11 @@ const words = en.warranty;
 const FAILED = { ok: false, error: 'internal', reference: 'R-1' };
 const ok = <T,>(data: T) => ({ ok: true, data });
 const page = () => document.body.textContent;
+/** The products to choose from, as they stand. */
+const places = () =>
+  [...document.querySelectorAll<HTMLInputElement>('input[name="product"]')].map(
+    (each) => document.getElementById(each.getAttribute('aria-labelledby') ?? '')?.textContent,
+  );
 
 const product = (n: number, over: Partial<CustomerProductDto> = {}): CustomerProductDto => ({
   serialId: `s${String(n)}`,
@@ -179,6 +184,8 @@ describe('Start a warranty claim', () => {
     reads.listCustomerProducts.mockResolvedValueOnce(ok(has(20, true)));
     await start();
     expect(page()).toContain('These are the first 20');
+    // Below so many nobody would find it.
+    expect(places()[0]).toBe('I do not know yet');
     reads.listCustomerProducts.mockResolvedValueOnce(ok({ ...has(0), products: [product(77)] }));
     await type(field('claim-product-search'), 'PMP-77');
     await rest();
@@ -196,6 +203,7 @@ describe('Start a warranty claim', () => {
     reads.listCustomerProducts.mockResolvedValueOnce(ok(has(3)));
     await start();
     expect(document.getElementById('claim-product-search')).toBeNull();
+    expect(places().at(-1)).toBe('I do not know yet');
   });
 });
 

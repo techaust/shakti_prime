@@ -88,9 +88,8 @@ export function ProductChoice({
     return <ChoicesState choices={all} waiting={t('waiting')} missing={missing?.read} />;
   }
   const searched = first.more || first.products.length > FEW;
-  const choices = [
-    ...options,
-    ...(unknown === undefined
+  const notKnown =
+    unknown === undefined
       ? []
       : [
           {
@@ -98,8 +97,9 @@ export function ProductChoice({
             label: unknown.label,
             detail: first.products.length === 0 ? unknown.none : unknown.detail,
           },
-        ]),
-  ];
+        ];
+  // Below a long list nobody would find it.
+  const choices = searched ? [...notKnown, ...options] : [...options, ...notKnown];
   return (
     <div className="flex flex-col gap-3">
       {searched ? (
@@ -125,18 +125,25 @@ export function ProductChoice({
       ) : null}
       {words === '' ? null : <ChoicesState choices={found} waiting={t('waiting')} />}
       {choices.length === 0 ? null : (
-        <RadioField
-          legend={legend}
-          name="product"
-          value={value}
-          onValueChange={(next) => {
-            const product = [...kept, ...products].find((each) => each.serialId === next);
-            if (product !== undefined) setChosen(product);
-            onChange(next, product);
-          }}
-          options={choices}
-          error={missing?.chosen}
-        />
+        // A long list slides inside itself, so what comes after it, the button too, stays near.
+        <div
+          className={
+            searched ? '[&_fieldset>div]:max-h-80 [&_fieldset>div]:overflow-y-auto' : undefined
+          }
+        >
+          <RadioField
+            legend={legend}
+            name="product"
+            value={value}
+            onValueChange={(next) => {
+              const product = [...kept, ...products].find((each) => each.serialId === next);
+              if (product !== undefined) setChosen(product);
+              onChange(next, product);
+            }}
+            options={choices}
+            error={missing?.chosen}
+          />
+        </div>
       )}
       {searched ? (
         <p role="status" className="text-text-muted">
