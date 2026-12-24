@@ -460,6 +460,10 @@ Then your scores again, with what keeps each from 10.
 
 `fix/fu-camera-microphone` gives the site's own pages the camera and the microphone (Talk to Shakti needs it) and merges before this slice. At the join this branch's line in `next.config.ts` and in `asvs-l2.md` gives way to it; the sentence in SECURITY names the microphone too.
 
+### 24-12-2026, the lead: two numbers for one thing
+
+*Running low* counts items, those an order waits for included; *Below the reorder level* on `/inventory` counts rules, an item once a hub. The figure takes the list's number and leads to it (found by `feat/vs-home-work`, finding 1).
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
