@@ -1,15 +1,15 @@
 seat: 7
 max_agents: 2
-updated: 24-12-2026 19:37 UTC
+updated: 24-12-2026 22:49 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1024
-role: build
-branch: fix/fu-person-leaves
-run_file: docs/runs/phase7/fu-person-leaves.md
+lane: 1067
+role: review
+branch: feat/vs-settings
+run_file: docs/runs/phase7/vs-settings.md
 wait_for: none
-done_when: report: fu-person-leaves done
-note: URGENT, start now: its early check and the review of data and rights are there and answered; what is left is the mends DR1 to DR16 as the lead ruled them and the screens. Read the reports to their end, take main in, build on. Another seat began this at 19:00 and pushed nothing: if origin/fix/fu-person-leaves has work after bdae7e7e6, go on from it.
+done_when: review: vs-settings check
+note: Moved here from seat 4, whose account waits for its limit; what it had written stands in the run file, go on from there. Start now; the reviews you follow stand in the run file with their scenarios, take each one again as it was found. The findings by the ways you found them, H1 through the engine on the day itself, then what the fixes brought with them, and your scores. An excellent review.
 
 lane: 824
 role: build
