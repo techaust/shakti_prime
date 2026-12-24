@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import type { Api } from './api';
 import { createSession, PIN_TRIES, type Session, type SessionOptions } from './session';
-import { tokenStore } from './token-store';
+import { createTokenStore } from './token-store';
 
 // A sign-out the office has not heard of: made with no signal, with the answer lost, or as the app
 // was closed. The ended sign-in's refresh token waits in the secure store alone until the office
@@ -22,8 +22,13 @@ const TOKEN = tokenPair(1).refreshToken;
 const LIFETIME = TOKEN_LIFETIMES.mobileRefresh * 1000;
 const START = Date.parse('2026-11-27T10:00:00.000Z');
 
-const session = (api: ReturnType<typeof fakeApi>, options?: SessionOptions) =>
-  createSession(api as unknown as Api, undefined, options);
+/** The token store of the app's latest start: a closed app's writes are none of the next one's. */
+let tokenStore = createTokenStore();
+
+function session(api: ReturnType<typeof fakeApi>, options?: SessionOptions): Session {
+  tokenStore = createTokenStore();
+  return createSession(api as unknown as Api, tokenStore, options);
+}
 
 /** The office's side of a sign-out: whether the phone's row is live, and what a token gets. */
 function officeRow(token = TOKEN) {
