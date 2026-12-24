@@ -10,7 +10,7 @@
   --text-muted: #626163;
   --text-subtle: #706F72;
   --border: #E4E4E6;
-  --border-strong: #908F92;
+  --border-strong: #89888B;
   --accent: #5E6AD2;
   --accent-hover: #4C5BC1;
   --accent-text: #5563CA;
@@ -66,10 +66,10 @@
   --space-8: 2rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
   --weight-normal: 400;
   --weight-medium: 510;
   --weight-semibold: 590;
@@ -88,6 +88,9 @@
   --font-h2-size: 1.25rem;
   --font-h2-line: 1.75rem;
   --font-h2-weight: 590;
+  --font-question-size: 1.125rem;
+  --font-question-line: 1.625rem;
+  --font-question-weight: 590;
   --font-h3-size: 1rem;
   --font-h3-line: 1.5rem;
   --font-h3-weight: 590;
@@ -116,11 +119,24 @@
   --control-phone: 2.75rem;
   --focus-ring-width: 2px;
   --focus-ring-offset: 2px;
-  --sidebar-width: 15rem;
+  --sidebar-width: 14.5rem;
   --sidebar-collapsed: 3.5rem;
-  --topbar-height: 3rem;
+  --topbar-height: 3.25rem;
+  --phone-bar-height: min(3.75rem, 18.75vw);
   --content-form: 45rem;
   --content-detail: 75rem;
+}
+
+/* Phone layouts (docs/08-design-system.md §3): a smaller page title, larger body text. */
+@media (max-width: 767.98px) {
+  :root {
+    --font-h1-size: 1.375rem;
+    --font-h1-line: 1.75rem;
+    --font-body-size: 0.9375rem;
+    --font-body-line: 1.375rem;
+    --font-numeric-size: 0.9375rem;
+    --font-numeric-line: 1.375rem;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -214,7 +230,7 @@
   --text-muted: #626163;
   --text-subtle: #706F72;
   --border: #E4E4E6;
-  --border-strong: #908F92;
+  --border-strong: #89888B;
   --accent: #5E6AD2;
   --accent-hover: #4C5BC1;
   --accent-text: #5563CA;
@@ -333,7 +349,7 @@
   --text-muted: #474648;
   --text-subtle: #504F51;
   --border: #D2D2D4;
-  --border-strong: #747376;
+  --border-strong: #6D6D6F;
   --accent: #3B4FB3;
   --accent-hover: #2541A3;
   --accent-text: #2F46A8;
@@ -373,7 +389,7 @@
     --text-muted: #B7B7BB;
     --text-subtle: #AAAAAE;
     --border: #37373B;
-    --border-strong: #818185;
+    --border-strong: #88878B;
     --accent: #8A90FD;
     --accent-hover: #A0A1FF;
     --accent-text: #AFAEFF;
@@ -413,7 +429,7 @@
   --text-muted: #B7B7BB;
   --text-subtle: #AAAAAE;
   --border: #37373B;
-  --border-strong: #818185;
+  --border-strong: #88878B;
   --accent: #8A90FD;
   --accent-hover: #A0A1FF;
   --accent-text: #AFAEFF;
@@ -454,7 +470,7 @@
     --text-muted: #474648;
     --text-subtle: #504F51;
     --border: #D2D2D4;
-    --border-strong: #747376;
+    --border-strong: #6D6D6F;
     --accent: #3B4FB3;
     --accent-hover: #2541A3;
     --accent-text: #2F46A8;
@@ -492,7 +508,7 @@
     --text-muted: #B7B7BB;
     --text-subtle: #AAAAAE;
     --border: #37373B;
-    --border-strong: #818185;
+    --border-strong: #88878B;
     --accent: #8A90FD;
     --accent-hover: #A0A1FF;
     --accent-text: #AFAEFF;
@@ -533,7 +549,7 @@
     --text-muted: #B7B7BB;
     --text-subtle: #AAAAAE;
     --border: #37373B;
-    --border-strong: #818185;
+    --border-strong: #88878B;
     --accent: #8A90FD;
     --accent-hover: #A0A1FF;
     --accent-text: #AFAEFF;
@@ -573,7 +589,7 @@
   --text-muted: #474648;
   --text-subtle: #504F51;
   --border: #D2D2D4;
-  --border-strong: #747376;
+  --border-strong: #6D6D6F;
   --accent: #3B4FB3;
   --accent-hover: #2541A3;
   --accent-text: #2F46A8;
@@ -632,7 +648,7 @@
   --text-muted: #B7B7BB;
   --text-subtle: #AAAAAE;
   --border: #37373B;
-  --border-strong: #818185;
+  --border-strong: #88878B;
   --accent: #8A90FD;
   --accent-hover: #A0A1FF;
   --accent-text: #AFAEFF;

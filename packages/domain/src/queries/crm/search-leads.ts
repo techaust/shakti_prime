@@ -3,12 +3,15 @@ import {
   OpportunityStateSchema,
   SearchInput,
   type LeadSearchHitDto as LeadSearchHit,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { useNameSimilarity } from '../name-match';
 import { parseQueryInput } from '../parse-input';
+import { mergeHits } from '../search/records';
 import { matchesBySimilarity, phoneDigits, reversedDigits } from '../search-text';
 import { scopeFilter } from './list-leads';
 
@@ -46,6 +49,26 @@ export async function searchLeads(ctx: SearchContext, rawInput: unknown): Promis
   return rows.map((r) =>
     LeadSearchHitDto.parse({ ...r, state: OpportunityStateSchema.parse(r.state) }),
   );
+}
+
+/**
+ * `searchLeads()` for a whole request (the calling workspace's box): a team reader of several
+ * companies is answered company by company (`readAcrossCompanies()`), so they find what they find in
+ * each, the best first. Everyone else's search stays one read.
+ */
+export async function searchLeadsAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<LeadSearchHit[]> {
+  const input = parseQueryInput(SearchInput, rawInput, 'crm.lead.search');
+  const parts = await readAcrossCompanies(principal, ['crm.lead.read'], undefined, read, (ctx) =>
+    searchLeads(ctx, input),
+  );
+  const [only] = parts;
+  return parts.length === 1 && only !== undefined
+    ? only
+    : mergeHits(input, parts, (hit) => hit.customerName);
 }
 
 /**

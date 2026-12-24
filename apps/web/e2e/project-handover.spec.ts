@@ -3,6 +3,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  openPhoneMenu,
   projectName,
   signedInAs,
   snap,
@@ -38,6 +39,16 @@ function todayInIndia(): string {
 /** A table on wider screens, a card per row on a phone: whichever is shown. */
 function tableOrCards(page: Page, name: string): Locator {
   return page.getByRole('table', { name }).or(page.getByRole('list', { name }));
+}
+
+/** Opens Papers and approvals from the menu, and gives back the tabs of its screens. */
+async function papersAndApprovals(page: Page): Promise<Locator> {
+  // On a phone the menu is drawn only once it is opened.
+  if (projectName() === 'phone') await openPhoneMenu(page);
+  const menu = page.getByRole('navigation', { name: 'Main menu' });
+  await (await hydrated(menu.getByRole('link', { name: 'Papers and approvals' }).first())).click();
+  await expect(page.getByRole('heading', { name: 'Documents to check', level: 1 })).toBeVisible();
+  return page.getByRole('navigation', { name: 'Pages of Papers and approvals' });
 }
 
 test.describe('as the Project Manager, a project whose pumps were delivered', () => {
@@ -111,6 +122,17 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
     ).toBeVisible();
     await expect(open).toBeVisible();
     await expectNoAxeViolations(page);
+  });
+});
+
+test.describe('as the Project Manager, the way to the CMC register', () => {
+  test.use(signedInAs('projectManager'));
+
+  test('is a tab of Papers and approvals', async ({ page }) => {
+    await page.goto('/home');
+    const tabs = await papersAndApprovals(page);
+    await (await hydrated(tabs.getByRole('link', { name: 'CMC register' }))).click();
+    await expect(page.getByRole('heading', { name: 'CMC register', level: 1 })).toBeVisible();
   });
 });
 
@@ -241,11 +263,9 @@ test.describe('as the Field Engineer, on another project', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'project-handover-before');
 
-    // On a phone the menu is drawn only once it is opened.
-    if (projectName() === 'phone') {
-      await (await hydrated(page.getByRole('button', { name: 'Open menu' }))).click();
-    }
+    // The register is a tab of Papers and approvals, for whoever may open it.
+    const tabs = await papersAndApprovals(page);
+    await expect(tabs).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'CMC register' })).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Projects', exact: true }).first()).toBeAttached();
   });
 });

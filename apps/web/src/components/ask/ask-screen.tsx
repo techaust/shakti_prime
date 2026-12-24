@@ -100,6 +100,12 @@ export function AskScreen({
   // Counts what the person has opened or asked here, so an answer that comes late knows whether the
   // conversation it belongs to is still the one shown.
   const view = useRef(0);
+  // The conversation on the screen now, and those deleted here, for the answers that come late.
+  const shownId = useRef(open?.conversation.id);
+  useEffect(() => {
+    shownId.current = open?.conversation.id;
+  }, [open]);
+  const deleted = useRef(new Set<string>());
 
   /** Puts a conversation, or a new one, on the screen and in the address. */
   function show(next: Open | undefined) {
@@ -154,6 +160,7 @@ export function AskScreen({
     read.load(
       () => readAskConversation({ conversationId: conversation.id }),
       (detail) => {
+        if (deleted.current.has(conversation.id)) return;
         show(opened(detail));
         box.current?.focus();
       },
@@ -172,6 +179,7 @@ export function AskScreen({
   /** An answer, shown while `askedIn` is still the view; its conversation tops the list anyway. */
   function answered(event: AskAnswer, askedIn: number) {
     const { conversation, message } = event.turn;
+    if (deleted.current.has(conversation.id)) return;
     setConversations((all) => [conversation, ...all.filter((c) => c.id !== conversation.id)]);
     if (view.current !== askedIn) return;
     setOpen((current) => ({
@@ -216,11 +224,20 @@ export function AskScreen({
     }
   }
 
+  /**
+   * Deletes the open conversation. Its place goes to a new one only when it is still the one shown
+   * once the answer comes: one opened or begun meanwhile stays, with its address and what is typed.
+   */
   function deleteOpen() {
     if (open === undefined) return;
-    const id = open.conversation.id;
+    const { id, title } = open.conversation;
     remove.run({ conversationId: id }, () => {
+      deleted.current.add(id);
       setConversations((all) => all.filter((c) => c.id !== id));
+      if (shownId.current !== id) {
+        setNotice(t('delete.doneNamed', { title }));
+        return;
+      }
       show(undefined);
       setConfirming(false);
       setNotice(t('delete.done'));

@@ -1,6 +1,12 @@
 'use client';
 
-import type { CallerProfilePersonDto, ReassignAllDto, UserDto } from '@shakti/contracts';
+import type {
+  CallerProfilePersonDto,
+  OpenLeadsDto,
+  ReassignAllDto,
+  TeamOptionsDto,
+  UserDto,
+} from '@shakti/contracts';
 import {
   Button,
   DialogDescription,
@@ -22,10 +28,11 @@ import {
   suspendUser,
 } from '../../actions/admin';
 import { listCallerProfiles, reassignAllLeads } from '../../actions/handover';
+import { countOpenLeads, listTeamOptions } from '../../actions/teams';
 import { entityRolesFrom, roleChoicesOf, type RoleChoices } from '../../screens/user-roles';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { RolesField } from './roles-field';
 
 type Companies = readonly { id: number; name: string }[];
@@ -57,21 +64,50 @@ function Footer({
 
 const INVITE_FIELDS = ['displayName', 'email', 'entityRoles'] as const;
 
-/** Invite: name, work email and a role per company; the action emails the set-password link. */
+/** The row of `entityRoles` a failure is about (`entityRoles.1`), when it names one. */
+function failedRow(failure: CommandFailure | undefined): number | undefined {
+  const row = /^entityRoles\.(\d+)/.exec(failure?.field ?? '')?.[1];
+  return row === undefined ? undefined : Number(row);
+}
+
+/**
+ * The teams to choose from, read again as the form opens and whenever its window comes back to the
+ * front: they may have been made in another tab meanwhile. The page's own until the answer comes.
+ */
+function useFreshTeams(fromPage: TeamOptionsDto): TeamOptionsDto {
+  const [options, setOptions] = useState(fromPage);
+  const { load } = useQuery<TeamOptionsDto>();
+  useEffect(() => {
+    const read = () => {
+      load(() => listTeamOptions(), setOptions);
+    };
+    read();
+    window.addEventListener('focus', read);
+    return () => {
+      window.removeEventListener('focus', read);
+    };
+  }, [load]);
+  return options;
+}
+
+/** Invite: name, work email, a role and a team per company; the action emails the set-password link. */
 export function InviteForm({
   companies,
   roleKeys,
+  teamOptions,
   onDone,
   onCancel,
 }: {
   companies: Companies;
   roleKeys: readonly string[];
+  teamOptions: TeamOptionsDto;
   onDone: (user: UserDto) => void;
   onCancel: () => void;
 }) {
   const t = useTranslations('users.inviteDialog');
   const { run, pending, failure } = useCommand(inviteUser);
   const { fieldError, formFailure } = useFieldFailure(failure, INVITE_FIELDS);
+  const teams = useFreshTeams(teamOptions);
   const [choices, setChoices] = useState<RoleChoices>(() => roleChoicesOf([], companies));
   const [needsRole, setNeedsRole] = useState(false);
 
@@ -111,9 +147,11 @@ export function InviteForm({
         idPrefix="invite-role"
         companies={companies}
         roleKeys={roleKeys}
+        teamOptions={teams}
         choices={choices}
         onChange={setChoices}
         error={needsRole ? t('needsRole') : fieldError('entityRoles')}
+        errorRow={needsRole ? undefined : failedRow(failure)}
       />
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
@@ -123,17 +161,23 @@ export function InviteForm({
   );
 }
 
-/** Change roles: replaces every role of the person, which signs them out everywhere. */
+/**
+ * Change roles: replaces every role and team of the person, which signs them out everywhere. Their
+ * work follows them into a new team, so the form counts their open leads as it opens and says how
+ * many go along before anything is saved; it does not wait for the count.
+ */
 export function RolesForm({
   user,
   companies,
   roleKeys,
+  teamOptions,
   onDone,
   onCancel,
 }: {
   user: UserDto;
   companies: Companies;
   roleKeys: readonly string[];
+  teamOptions: TeamOptionsDto;
   onDone: (user: UserDto) => void;
   onCancel: () => void;
 }) {
@@ -141,10 +185,16 @@ export function RolesForm({
   const invite = useTranslations('users.inviteDialog');
   const { run, pending, failure } = useCommand(setUserRoles);
   const { fieldError, formFailure } = useFieldFailure(failure, ['entityRoles']);
+  const teams = useFreshTeams(teamOptions);
   const [choices, setChoices] = useState<RoleChoices>(() =>
     roleChoicesOf(user.entityRoles, companies),
   );
   const [needsRole, setNeedsRole] = useState(false);
+  const { load } = useQuery<OpenLeadsDto[]>();
+  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
+  useEffect(() => {
+    load(() => countOpenLeads({ userId: user.id }), setOpenLeads);
+  }, [load, user.id]);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -165,9 +215,13 @@ export function RolesForm({
         idPrefix="change-role"
         companies={companies}
         roleKeys={roleKeys}
+        teamOptions={teams}
+        current={user.entityRoles}
+        openLeads={openLeads}
         choices={choices}
         onChange={setChoices}
         error={needsRole ? invite('needsRole') : fieldError('entityRoles')}
+        errorRow={needsRole ? undefined : failedRow(failure)}
       />
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
@@ -337,7 +391,7 @@ export function MoveLeadsForm({
 }: {
   /** The leaving person. */
   user: { id: string; displayName: string };
-  /** The companies to choose between: the ones the person works in. */
+  /** The companies to choose between, the likeliest first. */
   offered: Companies;
   onDone: (result: ReassignAllDto) => void;
   onCancel: () => void;
@@ -445,10 +499,13 @@ export function useMoveLeadsNotice(): (result: ReassignAllDto, name: string) => 
   };
 }
 
-/** The companies a leaving person works in; all of them when they work in none. */
+/**
+ * The companies to move a person's leads in: the ones they work in first, then the others being
+ * viewed, where they can still own leads from before they lost their role there.
+ */
 export function moveLeadsCompanies(user: UserDto, companies: Companies): Companies {
-  const own = companies.filter((c) => user.entityRoles.some((r) => r.entityId === c.id));
-  return own.length === 0 ? companies : own;
+  const worksIn = (c: { id: number }) => user.entityRoles.some((r) => r.entityId === c.id);
+  return [...companies.filter(worksIn), ...companies.filter((c) => !worksIn(c))];
 }
 
 /** The choice that shares the leads between the present converters instead of naming a person. */

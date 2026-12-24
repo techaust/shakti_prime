@@ -148,7 +148,7 @@
 | 5.1.2 | Mass assignment | met | every write names its columns; Zod drops what the contract does not list |
 | 5.1.3 | Allow-list validation | met | a contract per command and route (`packages/contracts`) |
 | 5.1.4 | Structured data strongly typed | met | Zod schemas with formats (UUIDv7, money, dates) |
-| 5.1.5 | Redirects to allowed places only | met | `safeReturnPath()` (`apps/web/src/session-gate.ts`); Better Auth's origin check on the set-password link |
+| 5.1.5 | Redirects to allowed places only | met | `safeReturnPath()` and `safeReturnAddress()` (`apps/web/src/session-gate.ts`), which judge the address as a browser folds it; Better Auth's origin check on the set-password link |
 | 5.2.1 | Untrusted HTML sanitised | met | the BOS accepts no HTML; no `dangerouslySetInnerHTML` in `apps/web/src` or `packages/ui/src` |
 | 5.2.2 | Unstructured data sanitised | met | free text is stored as text and rendered escaped |
 | 5.2.3 | Mail input sanitised | met | Amazon SES's API with fixed recipients and catalogue text (`apps/web/src/mail`) |
@@ -214,7 +214,7 @@
 | 8.1.4 | Abnormal request numbers detected | not met | SR1-L4: caps on sign-in, the field app, ingest, the connector and Realtime only; no per-person view of request volume |
 | 8.2.1 | Anti-caching headers | met | as 8.1.1 |
 | 8.2.2 | No sensitive data in browser storage | met | none in `localStorage`; one inbound caller's number waits in `sessionStorage` until the new-lead form reads and removes it (`apps/web/src/calls/new-lead-phone.ts:16`) |
-| 8.2.3 | Client storage cleared at sign-out | met | the website keeps none; the field app deletes the earlier person's records before another person's first sync (`docs/07-security.md` §2, Mobile) |
+| 8.2.3 | Client storage cleared at sign-out | met | the website keeps none; the field app deletes the records pulled from the office at every sign-out, and keeps only the person's own work the office has not seen, a form not saved for 30 days at most (`docs/07-security.md` §2, Mobile) |
 | 8.3.1 | Sensitive data in bodies or headers, not addresses | not met | SR1-L2: the Exotel inbound secret is a path segment (`webhooks/exotel/incoming/[secret]`), and the set-password link carries its token in the address |
 | 8.3.2 | People can export or remove their data | not met | SR1-M5: DP1 (in flight) builds the rights requests |
 | 8.3.3 | Clear language about collection and consent | not met | SR1-M5: consent is recorded (`crm.consent.*`); the privacy notice with the grievance contact is DP1's |

@@ -18,6 +18,7 @@ import {
   listKits,
   listPriceLists,
   listPrices,
+  listTeamOptions,
   listUsers,
   loadAccount360,
   memoryKeyValue,
@@ -213,6 +214,32 @@ describe('the demo data loader', () => {
       expect(user.status).toBe('invited');
       expect(user.displayName).toMatch(/\(demo\)$/);
     }
+  });
+
+  it('puts the team lead and the callers in one team, and nobody else, also when loaded before', async () => {
+    const team = async () => {
+      const options = await read((ctx) => listTeamOptions(ctx));
+      return options.teams.filter((t) => t.name === set.team.name);
+    };
+    const teams = await team();
+    expect(teams).toHaveLength(1);
+    const inIt = async () =>
+      (await demoUsers())
+        .filter((u) => u.entityRoles.some((r) => r.teamId === teams[0]?.id))
+        .map((u) => u.entityRoles[0]?.roleKey)
+        .sort();
+    const sales = ['sales_team_lead', 'tele_caller_cc', 'tele_caller_lc'];
+    expect(await inIt()).toEqual(sales);
+
+    // As a set loaded before there was a team left them.
+    const lead = demoEmail('sales_team_lead', deps.emailDomain);
+    await asMigrator(
+      (m) => m`update user_entity_roles set team_id = null
+                where user_id = (select id from users where email = ${lead})`,
+    );
+    expect((await loadDemoData(deps)).writes).toBe(1);
+    expect(await inIt()).toEqual(sales);
+    expect(await team()).toHaveLength(1);
   });
 
   it('marks every change it made as the script', async () => {

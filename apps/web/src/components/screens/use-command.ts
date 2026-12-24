@@ -10,8 +10,12 @@ import { settle } from './settle';
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */
 export interface CommandFailure {
   error: string;
+  /** The sentence itself, when the server's page brought it (`firstFailure()`). */
+  sentence?: string | undefined;
   reference?: string | undefined;
   field?: string | undefined;
+  /** How many people, leads or tasks stand in the way, when the refusal counted them. */
+  count?: number | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -45,7 +49,7 @@ export function signInAfter(error: string, pathname: string): string | undefined
 }
 
 /** Leaves for sign-in when the answer says the person's sign-in has ended. */
-function leaveIfSignedOut(error: string): void {
+export function leaveIfSignedOut(error: string): void {
   const to = signInAfter(error, window.location.pathname);
   if (to !== undefined) window.location.assign(to);
 }
@@ -99,8 +103,8 @@ export function sentWith(key: string, openedFor: readonly number[]): SentWith | 
  * leads) names the form it shows in `form`: another form gets a new key and none of the last
  * one's failure. A screen that acts on one of several things (the Co-pilot's suggestions) names the
  * thing in a run's `subject`, which gives each a key of its own. `onFailed` is told of a failure as
- * it lands, whichever form shows by then. A call whose answer never arrives is shown as the
- * `internal` sentence, not the error boundary.
+ * it lands, whichever form shows by then. A call whose answer never arrives is shown as a
+ * sentence too (`settle()`), not the error boundary.
  */
 export function useCommand<T, I = unknown>(
   action: (input: I, idempotencyKey?: unknown) => Promise<ActionResult<T>>,
@@ -147,6 +151,7 @@ export function useCommand<T, I = unknown>(
           error: result.error,
           reference: result.reference,
           field: result.field,
+          count: result.count,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });
@@ -184,6 +189,7 @@ export function useQuery<T>(form?: string) {
             error: result.error,
             reference: result.reference,
             field: result.field,
+            count: result.count,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

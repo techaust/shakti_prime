@@ -16,7 +16,8 @@ class Place {
   constructor(private readonly href?: string) {}
   closest() {
     if (this.href === undefined) return null;
-    return { href: this.href, target: '', hasAttribute: () => false };
+    const { origin, pathname, search, hash } = new URL(this.href);
+    return { origin, pathname, search, hash, target: '', hasAttribute: () => false };
   }
 }
 
@@ -25,7 +26,7 @@ async function press(href: string | undefined, online: boolean, prevented = fals
   vi.stubGlobal('Element', Place);
   Object.assign(window, {
     navigator: { onLine: online },
-    location: { href: 'https://bos.test/leads' },
+    location: { origin: 'https://bos.test', pathname: '/leads', search: '' },
   });
   const click = Object.assign(new Event('click', { cancelable: true }), { button: 0 });
   Object.defineProperty(click, 'target', { value: new Place(href) });

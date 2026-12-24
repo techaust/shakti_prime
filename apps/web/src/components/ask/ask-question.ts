@@ -1,5 +1,6 @@
 import type { AskLookup, AskStreamEvent } from '@shakti/contracts';
 import { openedForHeader } from '../../opened-for';
+import { connectionDropped } from '../screens/settle';
 
 /** The longest question the route takes (`ASK_QUESTION_MAX`). */
 export const QUESTION_MAX = 2000;
@@ -62,7 +63,7 @@ export async function askQuestion(
     }
     // A stream cut off (a time limit, a lost connection) says so instead of nothing.
     if (!ended) on.onFailure('ask_interrupted');
-  } catch {
-    on.onFailure('internal');
+  } catch (e) {
+    on.onFailure(connectionDropped(e) ? 'connection_lost' : 'internal');
   }
 }

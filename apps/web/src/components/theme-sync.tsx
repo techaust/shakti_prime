@@ -50,6 +50,11 @@ export function applyContrast(high: boolean | undefined): void {
   }
 }
 
+/** Whether this page shows the higher contrast now; a choice since the page loaded included. */
+export function showsHighContrast(): boolean {
+  return document.documentElement.dataset.contrast === HIGH_CONTRAST;
+}
+
 /**
  * Follows the contrast saved on the profile, as `ThemeSync` follows the theme: the (bos) layout
  * renders it when this device's cookie differs from the profile, so a choice made on another

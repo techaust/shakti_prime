@@ -12,13 +12,13 @@ import { isBosPath } from './session-gate';
 const ids = (grants: readonly PermissionGrant[]) => visibleNav(grants).map((i) => i.id);
 
 describe('visibleNav', () => {
-  it('shows only Home and the design preview to someone with no grants', () => {
-    expect(ids([])).toEqual(['home', 'design']);
+  it('shows only Home to someone with no grants', () => {
+    expect(ids([])).toEqual(['home']);
   });
 
   it('shows Leads and their Quotes to an own-scope reader, and New lead only with both write grants', () => {
     const reader: PermissionGrant[] = [{ key: 'crm.lead.read', scope: 'own' }];
-    expect(ids(reader)).toEqual(['home', 'leads', 'quotes', 'design']);
+    expect(ids(reader)).toEqual(['home', 'leads', 'quotes']);
     expect(ids([...reader, { key: 'crm.lead.write', scope: 'own' }])).not.toContain('leads-new');
     expect(
       ids([
@@ -32,6 +32,8 @@ describe('visibleNav', () => {
   it('needs the scope the screen needs: an entity grant is not enough for group-wide admin', () => {
     expect(ids([{ key: 'admin.users.write', scope: 'entity' }])).not.toContain('admin-users');
     expect(ids([{ key: 'admin.users.write', scope: 'all' }])).toContain('admin-users');
+    expect(ids([{ key: 'admin.users.write', scope: 'entity' }])).not.toContain('admin-teams');
+    expect(ids([{ key: 'admin.users.write', scope: 'all' }])).toContain('admin-teams');
     expect(ids([{ key: 'admin.roles.write', scope: 'entity' }])).not.toContain('admin-roles');
     expect(ids([{ key: 'admin.roles.write', scope: 'all' }])).toContain('admin-roles');
     expect(ids([{ key: 'pricing.read', scope: 'own' }])).not.toContain('price-master');
@@ -70,6 +72,11 @@ describe('NAV_ITEMS', () => {
     for (const item of NAV_ITEMS) expect(isBosPath(item.href)).toBe(true);
   });
 
+  it('leaves the design preview out: it opens under its address, for a signed-in person', () => {
+    expect(NAV_ITEMS.map((i) => i.href)).not.toContain('/design');
+    expect(isBosPath('/design')).toBe(true);
+  });
+
   it('has a menu name for every item and a home shortcut line for every item but Home', () => {
     const hints: Record<string, string> = en.home.hint;
     for (const item of NAV_ITEMS) {
@@ -85,6 +92,7 @@ describe('activeNavId', () => {
     expect(activeNavId('/leads/01J9', NAV_ITEMS)).toBe('leads');
     expect(activeNavId('/leads/new', NAV_ITEMS)).toBe('leads-new');
     expect(activeNavId('/admin/users', NAV_ITEMS)).toBe('admin-users');
+    expect(activeNavId('/admin/teams', NAV_ITEMS)).toBe('admin-teams');
     expect(activeNavId('/admin/roles/accounts', NAV_ITEMS)).toBe('admin-roles');
     expect(activeNavId('/settings/profile', NAV_ITEMS)).toBeUndefined();
   });

@@ -3,7 +3,7 @@
 import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
-import { leavingHref } from './leave-guard';
+import { leavesFor } from './leaving';
 
 /**
  * Keeps the page when a link of the app is pressed with no signal, and says so: the browser would
@@ -20,13 +20,7 @@ export function NoSignalGuard() {
       if (window.navigator.onLine || event.defaultPrevented) return;
       if (!(event.target instanceof Element)) return;
       const link = event.target.closest<HTMLAnchorElement>('a[href]');
-      if (link === null) return;
-      const to = leavingHref(
-        event,
-        { href: link.href, target: link.target, download: link.hasAttribute('download') },
-        new URL(window.location.href),
-      );
-      if (to === undefined) return;
+      if (link === null || leavesFor(event, link, window.location) === undefined) return;
       event.preventDefault();
       toast.error(t('noSignal'), { id: 'no-signal', description: t('noSignalDetail') });
     };

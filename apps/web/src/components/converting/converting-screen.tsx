@@ -9,7 +9,7 @@ import type {
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadConvertingBoard } from '../../actions/converting';
-import { isTypingTarget, outcomeForKey } from '../../screens/calling';
+import { isTypingTarget, outcomeForKey, type ViewedCompanies } from '../../screens/calling';
 import {
   boardInput,
   convertingShortcut,
@@ -53,6 +53,7 @@ export function ConvertingScreen({
   ownerId,
   entityId,
   canWrite,
+  companies,
 }: {
   initialBoard: ConvertingBoardDto;
   /** A person of the caller's team whose leads a team lead is viewing; absent for the caller's own. */
@@ -61,6 +62,7 @@ export function ConvertingScreen({
   entityId?: number;
   /** The caller holds `crm.lead.write`, so the sizing form is offered. */
   canWrite: boolean;
+  companies: ViewedCompanies;
 }) {
   const t = useTranslations('converting');
   const [board, setBoard] = useState(initialBoard);
@@ -195,6 +197,7 @@ export function ConvertingScreen({
         >
           <Search
             inputRef={searchRef}
+            companies={companies}
             onOpen={(hit: LeadSearchHitDto) => {
               openLead({ entityId: hit.entityId, opportunityId: hit.id });
             }}
@@ -231,6 +234,7 @@ export function ConvertingScreen({
             panel={panel}
             onPanel={setPanel}
             canWrite={canWrite}
+            companies={companies}
             calling={calling}
             headingRef={headingRef}
             panelRef={panelRef}

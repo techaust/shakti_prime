@@ -40,9 +40,9 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     why: "the bot check's own frame is 65 px tall; holding the space keeps the form still",
   },
   {
-    name: 'components/shell/menu-triggers.tsx',
-    value: 'max-w-[min(16rem,45vw)]',
-    why: 'a long company name is cut short before it crowds the top bar on a phone',
+    name: 'components/shell/phone-bar.tsx',
+    value: 'text-[length:min(var(--font-caption-size),3.75vw)]',
+    why: 'the one word of a place in the bar stops growing where a fifth of the phone is full',
   },
 ];
 
@@ -52,11 +52,9 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
  */
 const TYPE_ROLES_TO_COME: readonly string[] = [
   'app/(bos)',
-  'app/(public)',
   'components/activity',
   'components/agents',
   'components/ask',
-  'components/auth',
   'components/calling',
   'components/calls',
   'components/catalogue',
@@ -95,7 +93,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/roles',
   'components/schedule',
   'components/screens',
-  'components/shell',
   'components/sizing',
   'components/tally',
   'components/targets',
