@@ -227,6 +227,19 @@ async function assertRights(tx: postgres.TransactionSql, logins: readonly string
   if (lacking.length > 0) refuse('rights-missing', `it may not ${lacking.join('; ')}`);
 }
 
+/** Asks for the number of open sessions until there is none; refuses when some stay open. */
+export async function untilNone(
+  open: () => Promise<number>,
+  times = 20,
+  pauseMs = 500,
+): Promise<void> {
+  for (let i = 0; i < times; i += 1) {
+    if ((await open()) === 0) return;
+    await new Promise((done) => setTimeout(done, pauseMs));
+  }
+  refuse('logins-open');
+}
+
 /**
  * The one session a run works in. It holds the lock that keeps a second person out for as long as
  * it lives, and each transaction proves that it is still the same session.
@@ -336,8 +349,8 @@ export class CleanStartDatabase {
 
   /** Ends every session of the app's logins here, and refuses when one is still there after 10 s. */
   async signOut(logins: readonly string[]): Promise<void> {
-    for (let i = 0; i < 20; i += 1) {
-      const open = await this.transaction(async (tx) => {
+    await untilNone(() =>
+      this.transaction(async (tx) => {
         await tx`select pg_terminate_backend(pid) from pg_stat_activity
                   where usename = any (${[...logins]}) and datname = current_database()`;
         await tx`select pg_stat_clear_snapshot()`;
@@ -345,11 +358,8 @@ export class CleanStartDatabase {
           select count(*)::int as n from pg_stat_activity
            where usename = any (${[...logins]}) and datname = current_database()`;
         return row?.n ?? 1;
-      });
-      if (open === 0) return;
-      await new Promise((done) => setTimeout(done, 500));
-    }
-    refuse('logins-open');
+      }),
+    );
   }
 
   async close(): Promise<void> {

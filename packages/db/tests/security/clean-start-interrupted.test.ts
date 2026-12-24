@@ -168,6 +168,31 @@ describe('the end of the run', () => {
     await session.end();
   });
 
+  it.each(['migrate', 'seed'] as const)(
+    'stays shut when a step fails (%s), says so without its words, and a second run ends it',
+    async (step) => {
+      const work = bench.tools.work[step];
+      bench.tools.work[step] = () => Promise.reject(new Error('made-up words with a secret'));
+      const error = await refused();
+      expect(error.code).toBe('work-failed');
+      expect(error.message).not.toContain('secret');
+      expect(error.message).toContain('The database is emptied, and the site must stay shut');
+      expect((await bench.state()).signIn).toEqual([false, false]);
+      bench.tools.work[step] = work;
+      await cleanStart(bench.tools);
+      expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
+    },
+  );
+
+  it('changes nothing when the emptying itself fails', async () => {
+    bench.tools.work.empty = async (tx) => {
+      await tx`drop table payments`;
+      throw new Error('made-up');
+    };
+    expect((await refused()).message).toContain('Nothing was changed.');
+    expect(await bench.state()).toEqual({ mark: PRE_LAUNCH_MARK, rows: 2, signIn: [true, true] });
+  });
+
   it('stops, all put back, when what empties leaves a record behind', async () => {
     bench.tools.work.empty = () => Promise.resolve();
     const error = await refused();

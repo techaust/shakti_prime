@@ -28,11 +28,11 @@ import { assertPerson, type Terminal } from './starter';
  */
 export interface CleanStartWork {
   /** Drops everything the app made, in the transaction given and nowhere else. */
-  empty(tx: postgres.TransactionSql): Promise<void>;
-  migrate(): Promise<void>;
-  seed(): Promise<void>;
+  empty: (tx: postgres.TransactionSql) => Promise<void>;
+  migrate: () => Promise<void>;
+  seed: () => Promise<void>;
   /** What is not as on a database's first day, in plain words. */
-  problems(tx: postgres.TransactionSql): Promise<string[]>;
+  problems: (tx: postgres.TransactionSql) => Promise<string[]>;
 }
 
 export interface CleanStartTools {

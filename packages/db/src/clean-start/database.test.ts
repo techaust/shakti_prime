@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertOneSession } from './database';
+import { assertOneSession, untilNone } from './database';
 import { madeByMigrations } from './known';
 
 describe('assertOneSession', () => {
@@ -13,6 +13,17 @@ describe('assertOneSession', () => {
         assertOneSession(sessions);
       }).toThrow('another session for each step');
     }
+  });
+});
+
+describe('untilNone', () => {
+  it('goes on once no session is open, and refuses when one stays open', async () => {
+    const left = [2, 1, 0];
+    await untilNone(() => Promise.resolve(left.shift() ?? 0), 5, 0);
+    expect(left).toEqual([]);
+    await expect(untilNone(() => Promise.resolve(1), 3, 0)).rejects.toMatchObject({
+      code: 'logins-open',
+    });
   });
 });
 

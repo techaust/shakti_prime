@@ -185,6 +185,29 @@ describe("the project's reference", () => {
   });
 });
 
+describe('the way in', () => {
+  it('refuses a database it cannot reach or sign in to, and shows no password', async () => {
+    const wrong = new URL(bench.spec.url);
+    wrong.password = 'a-wrong-made-up-password';
+    const silent = new URL(bench.spec.url);
+    silent.port = '1';
+    for (const address of [wrong, silent]) {
+      setEnv({ DATABASE_URL_MIGRATOR: address.href });
+      answering('project', () => `127.0.0.1:${address.port}${address.pathname}`);
+      const error = await refusedUntouched('database-unreadable');
+      expect(error.message).not.toContain(address.password);
+    }
+  });
+
+  it("refuses any login but the database's owner, which would not see every row", async () => {
+    const other = new URL(bench.spec.url);
+    other.username = bench.spec.loginRoles[0] ?? '';
+    other.password = 'bench-login-password';
+    setEnv({ DATABASE_URL_MIGRATOR: other.href });
+    await refusedUntouched('not-the-owner');
+  });
+});
+
 describe('two people at once', () => {
   it('refuses the second while the first is still at the question', async () => {
     let second: CleanStartRefused | undefined;
