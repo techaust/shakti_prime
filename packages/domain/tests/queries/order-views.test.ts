@@ -159,7 +159,7 @@ beforeAll(async () => {
     teamId: other,
     state: 'draft',
     held: true,
-    customer: 'Order views Viewgopalaram',
+    customer: 'Zubirgopalaram',
   });
   await order({
     name: 'second',
@@ -167,7 +167,7 @@ beforeAll(async () => {
     entityId: 2,
     teamId: teams.two,
     state: 'draft',
-    customer: 'Order views Viewgopal Stores',
+    customer: 'Zubirgopal Stores',
   });
 });
 
@@ -343,13 +343,13 @@ describe('the views of the orders list', () => {
 
   it('are searched by the customer’s name or the number, and kept to one maker', async () => {
     const exec = await createTestPrincipal('executive');
-    const named = await view(exec, 'attention', { q: 'viewgopal' });
+    const named = await view(exec, 'attention', { q: 'zubirgopal' });
     expect(named.names).toEqual(['colleague', 'second']);
     expect(named.counts).toEqual({ attention: 2, on_the_way: 0, delivered: 0, all: 2 });
     expect(named.page.searchCapped).toBe(false);
     expect((await view(exec, 'all', { q: 'views/so/invoiced' })).names).toEqual(['invoiced']);
     expect((await view(exec, 'all', { q: 'inv_iced' })).names).toEqual([]);
-    expect((await view(maker, 'all', { q: 'viewgopal' })).names).toEqual([]);
+    expect((await view(maker, 'all', { q: 'zubirgopal' })).names).toEqual([]);
     expect((await view(maker, 'all', { q: 'views/so/colleague' })).names).toEqual([]);
     expect((await view(exec, 'attention', { madeBy: maker.id })).names).toEqual(ATTENTION);
     expect((await view(lead, 'attention', { entityId: 2 })).names).toEqual(['second']);
@@ -404,7 +404,7 @@ describe('the views of whoever sends the goods and reads no order in full', () =
         for (const options of [
           { limit: 3 },
           { entityId: 2 },
-          { q: 'viewgopal' },
+          { q: 'zubirgopal' },
           { q: 'views/so/invoiced' },
           { q: 'inv_iced' },
           { heldForCredit: true },
@@ -415,7 +415,11 @@ describe('the views of whoever sends the goods and reads no order in full', () =
           const label = `${name} ${JSON.stringify(options)}`;
           expect(mine.counts, label).toEqual(full.counts);
           expect(mine.rows, label).toEqual(
-            full.rows.map(({ grandTotal: _total, madeByName: _maker, ...row }) => row),
+            full.rows.map((row) =>
+              Object.fromEntries(
+                Object.entries(row).filter(([key]) => key !== 'grandTotal' && key !== 'madeByName'),
+              ),
+            ),
           );
           expect(mine.counts?.[name], label).toBe(mine.rows.length);
         }
