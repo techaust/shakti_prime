@@ -5,12 +5,13 @@ import {
   executeQuery,
   pendingErasedFiles,
   purgeErasedFiles,
+  storedKeysOf,
   type FileStore,
   type Logger,
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
-import { fileKeys } from '../whatsapp-media-retention';
+import { noteRefusals, REFUSALS_PER_COMPANY } from '../files/refusals';
 
 /** How many of one company's files a sweep takes. */
 const PER_COMPANY = 100;
@@ -19,6 +20,8 @@ export interface ErasedFilesDeps {
   store: FileStore;
   requestId: string;
   logger?: Logger;
+  /** True once no further deletion may start; the hourly files sweep carries on. */
+  spent?: () => boolean;
 }
 
 export interface ErasedFilesOutcome {
@@ -62,16 +65,20 @@ async function removeCompanyFiles(
     { name: 'privacy.files.erased.due' },
   );
   const gone: string[] = [];
+  const refused: string[] = [];
   for (const file of due) {
+    // The hourly files sweep takes the rest; a store that keeps refusing must not hold the run.
+    if (deps.spent?.() === true || refused.length >= REFUSALS_PER_COMPANY) break;
     if (file.bucket !== deps.store.bucket) {
       outcome.otherStore += 1;
       continue;
     }
     try {
-      for (const key of await fileKeys(deps.store, file)) await deps.store.delete(key);
+      for (const key of await storedKeysOf(deps.store, file)) await deps.store.delete(key);
       gone.push(file.fileId);
     } catch (error) {
       outcome.refused += 1;
+      refused.push(file.fileId);
       log.log('warn', 'privacy.erased_file_delete_failed', {
         requestId: deps.requestId,
         entityId,
@@ -80,6 +87,7 @@ async function removeCompanyFiles(
       });
     }
   }
+  await noteRefusals(entityId, refused, { requestId: deps.requestId, logger: log });
   if (gone.length === 0) return;
   const purged = await executeCommand(principal, scope, purgeErasedFiles, { fileIds: gone });
   outcome.deleted += purged.purged;
@@ -112,7 +120,11 @@ export async function deleteErasedFiles(
  * company's own request. Without a store nothing is marked.
  */
 export async function sweepErasedFiles(
-  deps: Omit<ErasedFilesDeps, 'store'> & { store: FileStore | undefined },
+  deps: Omit<ErasedFilesDeps, 'store' | 'spent'> & {
+    store: FileStore | undefined;
+    /** Start no deletion after this long; the next hour's run carries on. */
+    budgetMs?: number;
+  },
 ): Promise<ErasedFilesOutcome & { companies: number }> {
   const log = deps.logger ?? appLogger;
   const companies = await executeQuery(
@@ -123,9 +135,11 @@ export async function sweepErasedFiles(
   );
   const outcome: ErasedFilesOutcome = { deleted: 0, refused: 0, otherStore: 0 };
   const store = deps.store;
+  const until = Date.now() + (deps.budgetMs ?? Number.POSITIVE_INFINITY);
   if (store !== undefined) {
     for (const entityId of companies) {
-      await removeCompanyFiles(entityId, undefined, { ...deps, store }, outcome);
+      const run = { ...deps, store, spent: () => Date.now() >= until };
+      await removeCompanyFiles(entityId, undefined, run, outcome);
     }
   }
   log.log('info', 'privacy.erased_files_sweep_run', {

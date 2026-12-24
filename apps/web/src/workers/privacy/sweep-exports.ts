@@ -9,6 +9,7 @@ import {
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { noteRefusals, REFUSALS_PER_COMPANY } from '../files/refusals';
 
 /** How many of one company's exports a run takes. */
 const PER_COMPANY = 100;
@@ -18,6 +19,8 @@ export interface PrivacyExportSweepDeps {
   store: FileStore | undefined;
   requestId: string;
   logger?: Logger;
+  /** Start no deletion after this long; the next hour's run carries on. */
+  budgetMs?: number;
 }
 
 /**
@@ -41,6 +44,7 @@ export async function sweepPrivacyExports(
   let refused = 0;
   const store = deps.store;
   if (store === undefined) return { companies: companies.length, expired, refused };
+  const until = Date.now() + (deps.budgetMs ?? Number.POSITIVE_INFINITY);
   for (const entityId of companies) {
     const scope = { entityIds: [entityId], requestId: deps.requestId };
     const due = await executeQuery(
@@ -50,15 +54,19 @@ export async function sweepPrivacyExports(
       { name: 'privacy.export.sweep.due' },
     );
     const gone: string[] = [];
+    const kept: string[] = [];
     for (const file of due) {
+      if (Date.now() >= until || kept.length >= REFUSALS_PER_COMPANY) break;
       try {
         await store.delete(file.key);
         gone.push(file.fileId);
       } catch (error) {
         refused += 1;
+        kept.push(file.fileId);
         log.log('warn', 'privacy.export_delete_failed', { requestId: deps.requestId, error });
       }
     }
+    await noteRefusals(entityId, kept, { requestId: deps.requestId, logger: log });
     if (gone.length === 0) continue;
     const swept = await executeCommand(
       systemWorkersPrincipal(entityId),

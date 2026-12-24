@@ -624,7 +624,6 @@ begin
       join public.entities e on e.id = f.entity_id
      where f.delete_refused_since < pg_catalog.now() - interval '2 days'
        and f.bucket = p_bucket
-       and (f.bytes_pending or f.deleted_at is null)
      group by 1, 2
      order by 1, 2;
 end

@@ -6,7 +6,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, lt, or, sql } from 'drizzle-orm';
 import { AWAITING_CHECKS } from '../../commands/files/recheck-files';
 import { scanResultOf, toFileDto, type FileRow } from '../../commands/files/shared';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
@@ -215,9 +215,10 @@ export async function quoteErasureMark(
 }
 
 /**
- * At most `limit` files of the company in `bucket` whose bytes the store refused to delete before and
- * that no sweep of their own covers, longest waiting first: a file the checks or the sweep of
- * abandoned uploads refused, and one whose upload was left behind by its checked copy. Read as the
+ * At most `limit` files of the company in `bucket` marked with bytes that are due and that no sweep
+ * of their own covers, longest waiting first: a file the checks or the sweep of abandoned uploads
+ * refused, one whose upload was left behind by its checked copy, and one deleted since, whose mark
+ * goes with a last look at its keys. Read as the
  * worker, which `files.process` lets see its company's files.
  */
 export async function refusedLeftOvers(
@@ -235,8 +236,10 @@ export async function refusedLeftOvers(
         eq(f.entityId, entityId),
         eq(f.bucket, bucket),
         isNotNull(f.deleteRefusedSince),
-        isNull(f.deletedAt),
+        // An erasure's files are its own sweep's (`app.pending_erased_files()`).
+        eq(f.bytesPending, false),
         or(
+          isNotNull(f.deletedAt),
           eq(f.status, 'pending'),
           and(
             eq(f.status, 'rejected'),

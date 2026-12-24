@@ -57,8 +57,8 @@ vi.mock('@shakti/domain', async (importOriginal) => {
 });
 
 const { presignUpload } = await import('../src/files/uploads');
-const { RETIRED_AFTER_MS, RETIRED_REFUSALS_PER_COMPANY, sweepRetiredFiles } =
-  await import('../src/workers/files/sweep-retired');
+const { RETIRED_AFTER_MS, sweepRetiredFiles } = await import('../src/workers/files/sweep-retired');
+const { REFUSALS_PER_COMPANY } = await import('../src/workers/files/refusals');
 const { sweepAbandonedUploads } = await import('../src/workers/files/sweep-uploads');
 const { POST } = await import('../src/app/api/v1/workers/files/sweep/route');
 
@@ -400,7 +400,7 @@ describe('the sweep of retired files', () => {
         logger: silent,
         now: () => new Date(start + hours * HOUR_MS),
       });
-      expect(run.failures).toBe(RETIRED_REFUSALS_PER_COMPANY);
+      expect(run.failures).toBe(REFUSALS_PER_COMPANY);
     }
     expect(store.objects.has(newest.key)).toBe(false);
     expect(await deletedAt(newest.id)).toBeInstanceOf(Date);
@@ -516,8 +516,8 @@ describe('the sweep of package labels', () => {
       logger: silent,
       now: later,
     });
-    expect(run).toMatchObject({ deleted: 0, failures: RETIRED_REFUSALS_PER_COMPANY });
-    expect(run.packageLabels).toMatchObject({ deleted: 4, failures: RETIRED_REFUSALS_PER_COMPANY });
+    expect(run).toMatchObject({ deleted: 0, failures: REFUSALS_PER_COMPANY });
+    expect(run.packageLabels).toMatchObject({ deleted: 4, failures: REFUSALS_PER_COMPANY });
     expect(kept()).toEqual(['2', '2', '2', '2']);
   });
 

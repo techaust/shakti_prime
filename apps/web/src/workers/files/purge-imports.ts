@@ -20,6 +20,7 @@ import {
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { noteRefusals } from './refusals';
 
 /** Store refusals in a row after which a company's files wait for the next hour. */
 const STORE_REFUSALS_IN_A_ROW = 3;
@@ -184,6 +185,7 @@ export async function purgeImports(deps: ImportPurgeDeps): Promise<ImportPurgeRe
             { name: 'imports.purge.files' },
           );
           const deleted: string[] = [];
+          const refused: string[] = [];
           for (const file of page) {
             try {
               await store.delete(file.key);
@@ -191,10 +193,12 @@ export async function purgeImports(deps: ImportPurgeDeps): Promise<ImportPurgeRe
               refusedInARow = 0;
             } catch (error) {
               await failed(principal, entityId, 'import-files-purge', error, { fileId: file.id });
+              refused.push(file.id);
               refusedInARow += 1;
               if (refusedInARow >= STORE_REFUSALS_IN_A_ROW) break;
             }
           }
+          await noteRefusals(entityId, refused, { requestId: deps.requestId, logger: log });
           if (deleted.length > 0) {
             const recorded = await executeCommand(
               principal,

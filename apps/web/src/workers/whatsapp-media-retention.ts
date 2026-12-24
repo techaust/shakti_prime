@@ -14,6 +14,7 @@ import {
   expireWhatsAppMedia,
   MEDIA_KEYS_MAX,
   recordWhatsAppMediaOrphans,
+  storedKeysOf,
   whatsAppMediaKeysKept,
   whatsAppMediaOrphansLast,
   type FileStore,
@@ -22,6 +23,7 @@ import {
 import { fileStore } from '../files/store';
 import { logger as appLogger } from '../log';
 import { systemWorkersPrincipal } from './events/system-principal';
+import { noteRefusals } from './files/refusals';
 import { runLeadAnonymise, type LeadAnonymiseOptions } from './lead-anonymise';
 
 /** Messages one batch looks at: one query, at most 200 deletions and one removal record. */
@@ -92,30 +94,6 @@ function keyTime(key: string): Date | undefined {
       key,
     )?.[1];
   return id === undefined ? undefined : idTime(id);
-}
-
-/**
- * Every key a due file may hold: its bytes, the upload's own key, and a PDF's masked pages (also
- * the privacy erasure's worker's, DP1).
- */
-export async function fileKeys(
-  store: FileStore,
-  due: Pick<DueWhatsAppMediaDto, 'key' | 'originalKey' | 'contentType'>,
-): Promise<string[]> {
-  const keys = [due.key];
-  if (due.originalKey !== null && due.originalKey !== due.key) keys.push(due.originalKey);
-  if (due.contentType === 'application/pdf') {
-    const stem = (due.originalKey ?? due.key)
-      .replace(/\.[A-Za-z0-9]+$/, '')
-      .replace(/-checked$/, '');
-    for (let after: string | undefined; ;) {
-      const page = await store.list(`${stem}-checked/`, after === undefined ? {} : { after });
-      keys.push(...page.keys.map((k) => k.key));
-      if (page.next === undefined) break;
-      after = page.next;
-    }
-  }
-  return keys;
 }
 
 /**
@@ -336,7 +314,7 @@ export async function runWhatsAppMediaRetention(
           result.removed += removable.length;
         } else {
           const deleted: string[] = [];
-          let failed = 0;
+          const refused: string[] = [];
           let stopped = false;
           for (const file of removable) {
             // A file kept in another store is that store's to remove.
@@ -350,11 +328,11 @@ export async function runWhatsAppMediaRetention(
             }
             tried += 1;
             try {
-              for (const key of await fileKeys(store, file)) await store.delete(key);
+              for (const key of await storedKeysOf(store, file)) await store.delete(key);
               deleted.push(file.messageId);
               succeeded += 1;
             } catch (error) {
-              failed += 1;
+              refused.push(file.fileId);
               log.log('error', 'messaging.media_retention_delete_failed', {
                 requestId: deps.requestId,
                 entityId,
@@ -363,6 +341,8 @@ export async function runWhatsAppMediaRetention(
               });
             }
           }
+          await noteRefusals(entityId, refused, { requestId: deps.requestId, logger: log });
+          const failed = refused.length;
           const recorded = await executeCommand(principal, scope(entityId), expireWhatsAppMedia, {
             entityId,
             messageIds: deleted,

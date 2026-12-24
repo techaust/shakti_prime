@@ -5,7 +5,6 @@ import {
   type RetiredFileDueDto,
 } from '@shakti/contracts';
 import {
-  companyStanding,
   executeCommand,
   executeQuery,
   expirePackageLabels,
@@ -18,6 +17,7 @@ import {
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { everyCompany, noteRefusals, REFUSALS_PER_COMPANY } from './refusals';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -30,12 +30,6 @@ export const RETIRED_AFTER_MS = HOUR_MS;
 
 /** How long after it was stored a package label's file is deleted. */
 export const PACKAGE_LABELS_AFTER_MS = WORKSHOP_DEFAULTS.retention.packageLabelDays * 24 * HOUR_MS;
-
-/**
- * How many files of one kind the store may refuse in one company before the run leaves that kind of
- * the company for the next hour, so what it keeps refusing never uses up the others' time.
- */
-export const RETIRED_REFUSALS_PER_COMPANY = 3;
 
 /**
  * The part of the run's time kept for the package labels: the replaced files stop starting
@@ -148,26 +142,11 @@ function packageLabels(before: Date): SweepSource {
   };
 }
 
-/** Every company's id, archived ones too, each asked for in a request of its own. */
-async function companyIds(requestId: string): Promise<number[]> {
-  const ids: number[] = [];
-  for (let entityId = 1; ; entityId += 1) {
-    const standing = await executeQuery(
-      systemWorkersPrincipal(entityId),
-      { entityIds: [entityId], requestId },
-      (ctx) => companyStanding(ctx, entityId),
-      { name: 'files.retired.company' },
-    );
-    if (standing === 'missing') return ids;
-    ids.push(entityId);
-  }
-}
-
 /**
  * One kind of file, for each company in turn in a request for that company alone: the store deletes
  * the bytes first, and only then is the file recorded deleted, so what the store refuses, or a run
  * that stops half way, is due again the next hour. A company is left after a few refusals of this
- * kind of file (`RETIRED_REFUSALS_PER_COMPANY`). One whose list or record fails is logged and
+ * kind of file (`REFUSALS_PER_COMPANY`). One whose list or record fails is logged and
  * counted, and costs no other company its turn: its files are due again the next hour, and a key
  * already deleted is no error to the store.
  */
@@ -201,16 +180,16 @@ async function sweepSource(
     };
     counts.companies += 1;
     const gone: string[] = [];
-    let refused = 0;
+    const refused: string[] = [];
     const due = await attempt(entityId, 'list', () => source.due(turn, store.bucket));
     if (due === undefined) continue;
     for (const file of due) {
-      if (spent() || refused >= RETIRED_REFUSALS_PER_COMPANY) break;
+      if (spent() || refused.length >= REFUSALS_PER_COMPANY) break;
       try {
         await store.delete(file.key);
         gone.push(file.fileId);
       } catch (error) {
-        refused += 1;
+        refused.push(file.fileId);
         counts.failures += 1;
         log.log('error', `${source.name}_delete_failed`, {
           requestId,
@@ -220,6 +199,7 @@ async function sweepSource(
         });
       }
     }
+    await noteRefusals(entityId, refused, { requestId, logger: log });
     const recorded =
       gone.length === 0 ||
       (await attempt(entityId, 'record', async () => {
@@ -262,7 +242,7 @@ export async function sweepRetiredFiles(deps: RetiredSweepDeps): Promise<Retired
   const labelsMs = (deps.budgetMs ?? 0) * PACKAGE_LABELS_SHARE;
   const from = (at: number) => () => now().getTime() >= at;
 
-  const ids = await companyIds(deps.requestId);
+  const ids = await everyCompany(deps.requestId);
   const first = Math.floor(started / HOUR_MS) % Math.max(ids.length, 1);
   const run = {
     store,

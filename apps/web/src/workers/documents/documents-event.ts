@@ -19,6 +19,7 @@ import { requireFileStore } from '../../files/uploads';
 import { aiProvider } from '../../integrations/ai';
 import { logger } from '../../log';
 import type { EventHandlerContext } from '../events/registry';
+import { noteRefusals } from '../files/refusals';
 import { renderMaskedPages } from '../files/pdf-pages';
 
 /*
@@ -109,5 +110,11 @@ export async function handleDocumentIntakeRejected(
   if (file === undefined || file.deletedAt === null) return;
   const store = requireFileStore();
   if (store.bucket !== file.bucket) return;
-  await store.delete(file.key);
+  try {
+    await store.delete(file.key);
+  } catch (error) {
+    // Tried again with this event, and every hour by the files sweep once no delivery is left.
+    await noteRefusals(event.entityId, [file.id], { requestId: ctx.requestId, logger });
+    throw error;
+  }
 }

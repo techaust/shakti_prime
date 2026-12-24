@@ -10,6 +10,7 @@ import {
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { noteRefusals, REFUSALS_PER_COMPANY } from './refusals';
 
 /** Selfies a company's call reads at a time; the next hour's run takes the rest. */
 const PAGE = 200;
@@ -39,7 +40,8 @@ export interface SelfieSweepResult {
  * for that company alone: every check-in selfie stored more than
  * `WORKSHOP_DEFAULTS.attendance.selfieDays` ago has its bytes deleted from the store, then is
  * recorded deleted (`files.selfie.expire`), keeping the file's row and its check-in. A selfie the
- * store refuses is never recorded deleted while its bytes remain, and waits for the next hour.
+ * store refuses is never recorded deleted while its bytes remain, and waits for the next hour; after
+ * a few refusals so do the company's others.
  * Without a store the selfies wait.
  */
 export async function expireSelfies(deps: SelfieSweepDeps): Promise<SelfieSweepResult> {
@@ -69,9 +71,14 @@ export async function expireSelfies(deps: SelfieSweepDeps): Promise<SelfieSweepR
       (ctx) => dueAttendanceSelfies(ctx, store.bucket, before, PAGE),
       { name: 'files.selfies.due', pool: 'app_user' },
     );
+    const refused: string[] = [];
     for (const selfie of due) {
+      if (spent() || refused.length >= REFUSALS_PER_COMPANY) break;
       try {
-        await store.delete(selfie.key);
+        await store.delete(selfie.key).catch((error: unknown) => {
+          refused.push(selfie.fileId);
+          throw error;
+        });
         const expired = await executeCommand(principal, call(entityId), expireAttendanceSelfie, {
           entityId,
           fileId: selfie.fileId,
@@ -88,6 +95,7 @@ export async function expireSelfies(deps: SelfieSweepDeps): Promise<SelfieSweepR
         });
       }
     }
+    await noteRefusals(entityId, refused, { requestId: deps.requestId, logger: log });
   }
   log.log('info', 'files.selfies_run', { requestId: deps.requestId, ...result });
   return result;

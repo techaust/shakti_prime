@@ -14,6 +14,7 @@ import {
 } from '@shakti/domain';
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
+import { noteRefusals, REFUSALS_PER_COMPANY } from '../files/refusals';
 
 /**
  * How long a dial may wait for the provider's id or first report before the sweep closes it as
@@ -105,14 +106,21 @@ export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult
     command: typeof deleteCallRecording | typeof deleteVoiceNote,
   ): Promise<number> => {
     let removed = 0;
+    const refused: string[] = [];
     for (const recording of due) {
+      if (spent() || refused.length >= REFUSALS_PER_COMPANY) break;
       // A recording kept in another store is that store's to remove.
       if (recording.bucket !== deps.store?.bucket) continue;
       try {
         // The upload the checks replaced too, should its own deletion have failed: a voice note's
         // original still holds the names and places taken out of the copy.
         const original = recording.key.replace(/-checked(\.[a-z0-9]+)$/, '$1');
-        for (const key of new Set([recording.key, original])) await deps.store.delete(key);
+        try {
+          for (const key of new Set([recording.key, original])) await deps.store.delete(key);
+        } catch (error) {
+          refused.push(recording.fileId);
+          throw error;
+        }
         const dropped = await executeCommand(
           systemWorkersPrincipal(entityId),
           call(entityId),
@@ -127,6 +135,7 @@ export async function sweepCalls(deps: CallsSweepDeps): Promise<CallsSweepResult
         failed('calls.sweep_recording_failed', { entityId, fileId: recording.fileId, error });
       }
     }
+    await noteRefusals(entityId, refused, { requestId: deps.requestId, logger: log });
     return removed;
   };
 
