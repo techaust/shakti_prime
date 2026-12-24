@@ -663,6 +663,12 @@ To make again: `tax-rates`, `tax-rates-one-company`, `team-members`, `print-quot
 
 **Skill loaded:** `add-command`.
 
+### 25-12-2026, the lead: the last points before the merge
+
+Seat 7's check: nothing critical, high or medium of this slice's own is open. Now, in one go: **N1, N2, N3, N4 and N5** as the check proposes (N4 for the customer's and the supplier's form, with a test that an older mistyped GSTIN does not stop a change of the name, and that a changed one is still checked); of **N6** the date in one piece and a button in the band "9 people need a team" that leads to them; **N7** the same question as for a start far away. The rest of H2 and M1 stay with their own slices.
+
+Then lint, types, the unit tests, the suites and the journeys of the area, and `report: vs-settings ready`. No further review: the lead reads the difference and GitHub runs every check.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
