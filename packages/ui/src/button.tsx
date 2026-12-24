@@ -5,7 +5,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { LoaderCircle } from 'lucide-react';
 import { useRef, type ComponentProps } from 'react';
 import { cn } from './cn';
-import { EarlyForm } from './early-form';
+import { FormReady } from './form-ready';
 
 /**
  * Buttons (docs/08-design-system.md §6): primary is the accent fill, secondary a surface with a border, ghost
@@ -88,7 +88,7 @@ export function Button({
       <span ref={label} className={cn('inline-flex items-center gap-2', pending && 'opacity-0')}>
         {children}
       </span>
-      {props.type === 'submit' ? <EarlyForm inside={label} /> : null}
+      {props.type === 'submit' ? <FormReady inside={label} /> : null}
       {pending ? (
         <span aria-hidden className="absolute inset-0 flex items-center justify-center">
           <LoaderCircle className="animate-spin motion-reduce:animate-none" />

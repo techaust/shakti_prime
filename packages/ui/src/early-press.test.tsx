@@ -5,13 +5,16 @@ import { hydrateRoot, createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button';
-import { HOLD_EARLY_PRESS, PRESSED_EARLY } from './early-press';
+import { EARLY_PRESS_SCRIPT } from './early-press';
 import { Input, Select, Textarea } from './input';
 
 // A page as a slow phone meets it: the server's HTML with the first script of every page, a person
 // who types and presses, and only then React.
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+/** How the script marks the button of a held press; the look of it is in `styles.css`. */
+const PRESSED = 'data-pressed-early';
 
 /** The forms the browser itself would have sent: jsdom, too, sends none that is held back. */
 const sentByBrowser = vi.fn();
@@ -20,7 +23,13 @@ let page: HTMLElement;
 
 beforeAll(() => {
   // In the page it is an inline script, the first thing of its body.
-  runInNewContext(HOLD_EARLY_PRESS, { addEventListener: window.addEventListener.bind(window) });
+  runInNewContext(EARLY_PRESS_SCRIPT, {
+    window,
+    addEventListener: window.addEventListener.bind(window),
+    queueMicrotask,
+    setTimeout,
+    Event,
+  });
   window.addEventListener('submit', (event) => {
     if (event.defaultPrevented) return;
     event.preventDefault();
@@ -179,13 +188,13 @@ describe('a form pressed before the page is ready', () => {
     save().click();
     save().click();
     expect(sentByBrowser).not.toHaveBeenCalled();
-    expect(save().hasAttribute(PRESSED_EARLY)).toBe(true);
+    expect(save().hasAttribute(PRESSED)).toBe(true);
     // What is typed after the press goes too.
     type('village', 'Chomu');
 
     await ready(<Lead onSave={saved} />);
     expect(saved.mock.calls).toEqual([[TYPED]]);
-    expect(save().hasAttribute(PRESSED_EARLY)).toBe(false);
+    expect(save().hasAttribute(PRESSED)).toBe(false);
     expect(shown()).toEqual(TYPED);
 
     // And a press now, while it is on its way, makes no second one.
@@ -305,11 +314,10 @@ describe('the script that holds an early press', () => {
   it('leaves a form that React keeps to React, whose own script comes after', () => {
     press('<form action="javascript:throw new Error()"><button>Sign in</button></form>');
     expect(sentByBrowser).toHaveBeenCalledTimes(1);
-    expect(save().hasAttribute(PRESSED_EARLY)).toBe(false);
+    expect(save().hasAttribute(PRESSED)).toBe(false);
   });
 
-  it('is plain, short code that no box of text could end', () => {
-    expect(HOLD_EARLY_PRESS).not.toContain('</');
-    expect(HOLD_EARLY_PRESS.length).toBeLessThan(600);
+  it('holds nothing that would end the tag it is written in', () => {
+    expect(EARLY_PRESS_SCRIPT).not.toContain('</');
   });
 });

@@ -1,7 +1,7 @@
 'use client';
 
 import { StatusBadge } from '@shakti/ui';
-import { EarlyForm } from '@shakti/ui/early-form';
+import { FormReady } from '@shakti/ui/form-ready';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { PageLayout, type PageProps } from './page';
@@ -68,7 +68,7 @@ export function FormPage({
         form={{ count, noCount, headerRef: room.header, barRef: room.bar }}
       />
       {/* What was typed before the page was ready counts as changes. */}
-      <EarlyForm inside={room.header} />
+      <FormReady inside={room.header} />
     </>
   );
 }

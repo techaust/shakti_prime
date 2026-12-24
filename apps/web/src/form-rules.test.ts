@@ -185,9 +185,9 @@ describe('a form pressed before the page is ready', () => {
   it('is held by the first thing in every page', () => {
     const layout = screens.find(({ name }) => name === 'app/layout.tsx')?.file.text ?? '';
     const body = layout.slice(layout.indexOf('<body>'));
-    expect(body.indexOf('__html: HOLD_EARLY_PRESS')).toBeGreaterThan(0);
-    expect(body.indexOf('__html: HOLD_EARLY_PRESS')).toBeLessThan(body.indexOf('{children}'));
-    expect(body.slice(0, body.indexOf('HOLD_EARLY_PRESS')).match(/<[A-Za-z]+/g)).toEqual([
+    expect(body.indexOf('__html: EARLY_PRESS_SCRIPT')).toBeGreaterThan(0);
+    expect(body.indexOf('__html: EARLY_PRESS_SCRIPT')).toBeLessThan(body.indexOf('{children}'));
+    expect(body.slice(0, body.indexOf('EARLY_PRESS_SCRIPT')).match(/<[A-Za-z]+/g)).toEqual([
       '<body',
       '<script',
     ]);

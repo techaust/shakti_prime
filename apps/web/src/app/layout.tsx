@@ -1,6 +1,6 @@
 import { ThemeSchema } from '@shakti/contracts';
 import { colors } from '@shakti/tokens';
-import { HOLD_EARLY_PRESS } from '@shakti/ui/early-press';
+import { EARLY_PRESS_SCRIPT } from '@shakti/ui/early-press';
 import type { Metadata, Viewport } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Inter } from 'next/font/google';
@@ -55,7 +55,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {/* Before any form: no press ever sends one by its address. The browser hides the nonce. */}
         <script
           nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: HOLD_EARLY_PRESS }}
+          dangerouslySetInnerHTML={{ __html: EARLY_PRESS_SCRIPT }}
           suppressHydrationWarning
         />
         <Providers
