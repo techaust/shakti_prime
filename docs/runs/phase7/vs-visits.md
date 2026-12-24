@@ -457,7 +457,7 @@ It holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. The merge is `e818
 Lighthouse was not run.
 
 #### The security suite, one whole green run
-On `b90eef78e`, on the empty database on 54331, first and alone, each workspace whatever the one before it gave (`turbo run test:security --concurrency=1 --continue=always`), 34 minutes: **db 3,970 passed, domain 3,749 passed, web 973 passed and 3 skipped; none failed.** This replaces the run in two parts above. Only this file has changed since.
+On `b90eef78e`, on the empty database on 54331, first and alone, each workspace whatever the one before it gave (`turbo run test:security --concurrency=1 --continue=always`), 34 minutes: **db 3,970 passed, domain 3,749 passed, web 973 passed and 3 skipped; none failed.** This replaces the run in two parts above. What changed after it is named in the last section.
 
 #### The changed queue read at volume
 Once, on that used database: `project-board-explain.ts --keep` and `approvals-explain.ts` (10,000 made-up projects over four companies, the third run of each, under the policies). The new rule of who files, what is ready to send and what a customer owes costs nothing that can be measured.
@@ -528,6 +528,65 @@ The seven specs, in the Linux image, on the code of `e8b6692d8`, no picture writ
 
 - **Desktop light: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` with `main`'s picture among them. The 2 skipped are the phone's own checks at 320 pixels. The database was new, and its seed ran twice: the first try waited 27 minutes for the lock and was cut off by its own time limit while it seeded. That seed was left to finish, no journey had run, and the second try seeded again and ran them all. The seed is made to be run again, so the run counts (the coordinator's word).
 - **Desktop dark: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` among them, on a new database seeded once. The skipped are the same two.
+- **Phone: 47 passed, none failed or skipped**, on a new database seeded once. `project-cancel-visits-dialog`, `visit-cancel-customer-told` and `visit-cancel-customer-not-told` match the pictures committed before the class came in, so the mend is proven.
+
+### 24-12-2026, seat 7 (lane 824): done
+Built in seat 7's cloud VM, worktree slot 54331. This section is the summary; the sections above hold the detail and stay true for the tree each names.
+
+**It stands on** `feat/vs-projects` at `8fdf9e859`, which holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. Not here: what seat 15 pushed after that, and `main` from #489 on (#490 the kit's rows, #491 `fix/fu-read-then-done`). They are for the fix round or the prep. This slice has no migration of its own.
+
+**What was built**
+- Visit schedule: the day's board, the week, time away and crews, one visit with its acts, booking and moving (`app/(bos)/projects/schedule`, `components/schedule`, `screens/schedule*.ts`, `actions/schedule.ts`, `visits.ts`). A drop asks before it moves; by keyboard and on a phone the same is done without dragging.
+- Papers and approvals: the queue in two lists, and the page that checks a paper (`app/(bos)/projects/approvals`, `components/approvals`, `screens/approvals*.ts`, `actions/approvals.ts`, `document-collection.ts`).
+- The reads and commands under them, from the early check, the help pages and the menu's two entries.
+
+**Checks on the final code**
+| Check | Result |
+|---|---|
+| The seven specs, no picture written, each project on a new database | light 45 passed, 2 skipped; dark 45 passed, 2 skipped; phone **47 passed**, the three dialogs of the mend among them |
+| typecheck, lint, format, copy lint, whole repository | passed |
+| unit tests | web 3,600 passed, 1 skipped; contracts 382; the other workspaces as in "Checks without a database", their code unchanged |
+| `check-doc-links.py` | one bad path, not ours (`fu-label-files.md`) |
+| Build; page weights | passed; 151 pages within budget, no limit raised |
+| The security suite, whole | db 3,970, domain 3,749, web 973 and 3 skipped, none failed, **on `b90eef78e`, not on the last commit.** Since then: words and layout of web components, `en.json`, a comment in `contracts`, a journey and pictures. No command, query, policy or migration |
+| Reads at volume | above, "The changed queue read at volume" and "Plans at volume" |
+| Lighthouse | **not run** |
+
+Light's database was seeded twice, since its first try was cut off while it seeded; the seed is made to be run again and no journey had run, so the run counts.
+
+**Scores against the 10/10 checklist**
+| Screen | Light | Dark | Phone | What keeps it from 10 |
+|---|---|---|---|---|
+| The day, the week | 9 | 9 | 9 | with many engineers, those with a visit may stand out of sight; a long name is cut |
+| One visit | 9 | 9 | 9 | the clash says "another booking" where the drawing names who cannot come |
+| Book, move | 9 | 9 | 9 | the hour's box is the browser's own and may say AM and PM |
+| Time away and its form | 9 | 9 | 9 | a day is typed, not picked; on a phone *Remove* stands under its row |
+| Crews | 9 | 9 | 9 | the next visit is one long link |
+| Papers and approvals | **8** | **8** | **8** | `ListFilters` cuts "Papers, approvals and checks"; on a phone *Check* stands under its row |
+| Check a paper | 9 | 9 | 9 | no *Turn* of the picture |
+
+**Papers and approvals does not pass point 10**, and it cannot be mended in this slice. The scores are the builder's own; the design skill was not in this session.
+
+**For the lead**
+1. `listProjectPeople()` is stricter than asked: whoever books visits gets names and which of them are Field Engineers, with every other role unsaid.
+2. `fix/fu-read-then-done` (#491) is not in this slice. Its screens do not yet send what they showed (`seen`): the fix round's.
+3. `/projects` weighs 192.0 of 192 kB and an order's page 211.8 of 212. The next thing added to either needs room made first.
+
+**For the others**
+| Whose | What |
+|---|---|
+| seat 15, `components/projects/customer-told.tsx` | `text-sm`, there since #488, is taken out here: on a phone the sentence about the customer was smaller than the words beside it. `feat/vs-projects` still has it |
+| seat 15 or the prep, pictures | the kit's and the projects' changes also change light pictures of `design`, `discom-packs`, `expense-approval`, `field-jobs`, `inventory-home`, `job-costs`, `project-handover`, `projects`, `qc-costs`, `salary-sheet` and `targets`; they are not made again here |
+| the kit, `Facts` | on a phone a value with a link stands 5 px below its label |
+| the kit, `PhoneRow` | a row with something at its right has its button under it at full width; the drawing has it at the right |
+| the shell, `ListFilters` | too narrow for its words, and for the search's |
+| `e2e/support/snap.ts` | it measures the page before its masks make it longer, so the phone's `approvals` ends in a strip of the foot bar |
+| `orchestrator-late-notice` | varies from run to run in light: the update run on the code of `627e75dd2` wrote it anew, its letters moved by a fraction of a pixel, while the run before that and the verify run on `e8b6692d8` matched `main`'s. It stays `main`'s; the cause was not found |
+| `packages/domain/tests/commands/schedule.test.ts` | a limit of the test, not of the product: on a much used database 9 of its 80 fail, since the board shows 200 people and earlier runs leave more |
+
+**Skills loaded:** `add-command`, `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`.
+
+**Unfinished:** nothing of the brief but what is named above. The next step is the review.
 
 ### 24-12-2026, the lead: what a person read is what happens
 
