@@ -379,7 +379,7 @@ Built: points 1 to 7. Skills loaded: none; the brief names none for this part.
 **Decisions the brief did not settle**
 - A draft's Payments view is hidden unless a loan exists, as the brief says. A loan could then not be recorded before the order is confirmed, so "Record a loan" stands under More on a draft, for whoever may record one.
 - On a phone a list is short rows (name, amount at the right, two lines under them), as the drawing has it, and not the kit's labelled cards. The kit has no such part: ours is `components/sales-lists/short-rows.tsx`.
-- An order's payments name their share under the payment and the day under the rule, a proforma its maker under the day, a held item its hub and bin under the name: with the order's own column beside them the tables did not fit at 1,280 px, and a button lay over the total. A row has one button; Cancel proforma is under More.
+- An order's payments name their share under the payment and the day under the rule, a proforma its day and maker under the number, a held item its hub and bin under the name: with the order's own column beside them the tables did not fit at 1,280 px, and a button lay over the total. A row has one button; Cancel proforma is under More.
 - The band's button to a view goes while that view is open.
 - `rows-table.tsx` keeps its props; Settings, Payment terms draws it too, so its table changes look with it (`vs-settings`).
 

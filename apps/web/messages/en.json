@@ -12496,7 +12496,7 @@
       "pdfWaiting": "The PDF is being prepared.",
       "cancelProforma": "Cancel proforma",
       "moreProforma": "More for proforma {number}",
-      "issuedBy": "By {name}",
+      "issuedBy": "by {name}",
       "waive": "Waive",
       "waiveNamed": "Waive {payment}",
       "fixed": "Fixed amount",
@@ -12515,7 +12515,6 @@
         "due": "When it is due",
         "status": "Status",
         "number": "Proforma number",
-        "issuedOn": "Issued on",
         "total": "Total",
         "actions": "Actions"
       }
