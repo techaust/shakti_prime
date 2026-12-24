@@ -58,7 +58,11 @@ export const markNoticesRead = defineCommand({
   },
 });
 
-/** `notifications.notice.read_all`: every unread notice of the caller in the request's companies. */
+/**
+ * `notifications.notice.read_all`: every unread notice of the caller in the request's companies, up
+ * to the newest one the panel showed (`seenNewestId`), in the panel's own order. One that came since
+ * was never read, so it stays unread, and nothing is refused for it.
+ */
 export const markAllNoticesRead = defineCommand({
   name: 'notifications.notice.read_all',
   permission: 'profile.write',
@@ -67,8 +71,14 @@ export const markAllNoticesRead = defineCommand({
   input: MarkAllNoticesReadInput,
   output: NoticesReadDto,
   auditFields: ['read'],
-  async handler(ctx) {
+  async handler(ctx, { seenNewestId }) {
     const n = schema.notifications;
+    const shown =
+      seenNewestId === undefined
+        ? undefined
+        : sql`(${n.createdAt}, ${n.id}) <= (select x.created_at, x.id from notifications x
+                                            where x.id = ${seenNewestId}::uuid
+                                              and x.user_id = ${ctx.principal.id}::uuid)`;
     const rows = await ctx.tx
       .update(n)
       .set({ readAt: ctx.now })
@@ -77,6 +87,7 @@ export const markAllNoticesRead = defineCommand({
           eq(n.userId, ctx.principal.id),
           inArray(n.entityId, [...ctx.entityIds]),
           isNull(n.readAt),
+          shown,
         ),
       )
       .returning({ id: n.id });

@@ -796,6 +796,40 @@ describe('a person’s own notices', () => {
     }
   });
 
+  it('leaves unread what came after the panel was opened (AGENTS.md §5)', async () => {
+    const tell = async () => {
+      const lead = await newLead(callerA);
+      await run(teamLead, assignOpportunity, {
+        entityId: 1,
+        opportunityId: lead.id,
+        ownerId: callerB.id,
+      });
+      await notify({
+        event: 'crm.opportunity.assigned',
+        entityId: 1,
+        eventId: newId(),
+        opportunityId: lead.id,
+        ownerId: callerB.id,
+        assignedById: teamLead.id,
+      });
+      return lead.id;
+    };
+    await run(callerB, markAllNoticesRead, {});
+    const [older, newer] = [await tell(), await tell()];
+    const panel = await asPrincipal(callerB, (context) => listNotices(context, { limit: 5 }));
+    expect(panel.items.slice(0, 2).map((n) => n.subjectId)).toEqual([newer, older]);
+    const since = await tell();
+    const press = (seenNewestId: string, who = callerB) =>
+      run<{ read: number }>(who, markAllNoticesRead, { seenNewestId });
+    const newest = panel.items[0]?.id ?? '';
+    // Another person's notice, or one that is not there, marks nothing.
+    expect(await press(newest, callerA)).toEqual({ read: 0 });
+    expect(await press(newId())).toEqual({ read: 0 });
+    expect(await press(newest)).toEqual({ read: 2 });
+    const after = await asPrincipal(callerB, (context) => listNotices(context, { limit: 5 }));
+    expect(after.items.filter((n) => n.readAt === null).map((n) => n.subjectId)).toEqual([since]);
+  });
+
   it('keeps the people-only commands from agents, and the person’s commands from a company outside', async () => {
     const agent = principalFor('agent:copilot', [1], { id: callerA.id });
     for (const [command, input] of [

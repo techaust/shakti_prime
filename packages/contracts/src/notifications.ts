@@ -270,8 +270,11 @@ export type NoticeCountDto = z.infer<typeof NoticeCountDto>;
 export const MarkNoticesReadInput = z.object({ ids: z.array(IdSchema).min(1).max(50) }).strict();
 export type MarkNoticesReadInput = z.infer<typeof MarkNoticesReadInput>;
 
-/** `notifications.notice.read_all`: every unread notice of the caller in the request's companies. */
-export const MarkAllNoticesReadInput = z.object({}).strict();
+/**
+ * `notifications.notice.read_all`: every unread notice of the caller in the request's companies, up
+ * to the newest one the panel showed; one that came since stays unread.
+ */
+export const MarkAllNoticesReadInput = z.object({ seenNewestId: IdSchema.optional() }).strict();
 export type MarkAllNoticesReadInput = z.infer<typeof MarkAllNoticesReadInput>;
 
 export const NoticesReadDto = z.object({ read: Count }).strict();

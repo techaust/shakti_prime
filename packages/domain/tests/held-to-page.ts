@@ -25,6 +25,8 @@ export async function expectHeldToPage<F, A>(check: {
   /** Built once `first` stands, as the second person's own page would have it. */
   second: Change | (() => Promise<Change>);
   press: (seen: F) => Promise<A>;
+  /** What a change takes away that the last press needs again (a rule's check). */
+  ready?: () => Promise<unknown>;
   /** What the press may not touch when it is refused, read past row security. */
   record: () => Promise<unknown>;
 }): Promise<{ seen: F; told: AsReadChange; answer: A }> {
@@ -40,5 +42,6 @@ export async function expectHeldToPage<F, A>(check: {
     waited: true,
     refused: 'changed_since_read',
   });
+  await check.ready?.();
   return { seen, told, answer: await press(await executeQuery(reader, {}, page)) };
 }

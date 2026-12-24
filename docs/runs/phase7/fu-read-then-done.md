@@ -660,5 +660,6 @@ Opus 5.6 at high. Each row is done with its test on two connections (`tests/held
 | `tally.connector.rotate`, `privacy.contact.set` | done | the two keys by their last four characters; the contact or none |
 | `hr.incentive.confirm_month` | done | to how many, and how much |
 | `hr.salary_sheet.issue` | done | one mark of every row, which the check now answers (`figures`) |
-| `knowledge.playbook.approve`, `.edit`, `.retire`, `knowledge.transcript.correct` | to do | |
-| `notifications.notice.read_all` | to do | |
+| `knowledge.playbook.approve`, `.edit`, `.retire` | done | the rule's words, and for `.retire` whether it is in force |
+| `knowledge.transcript.correct` | done | the time of the last correction, which can only be named |
+| `notifications.notice.read_all` | done | `seenNewestId`: nothing is refused, one that came since stays unread |

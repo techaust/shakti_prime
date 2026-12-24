@@ -7,9 +7,11 @@ import {
   KnowledgeSensitivitySchema,
   KnowledgeTranscriptRecordDto,
   RecordKnowledgeTranscriptInput,
+  TranscriptAsRead,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { maskWholeText } from '../../knowledge/passages';
 import type { KnowledgeFileMachineState } from '../../state-machines/machines/knowledge-file';
@@ -91,7 +93,8 @@ export const recordKnowledgeTranscript = defineCommand({
  * so its passages are cut and embedded from the correction and replace the old ones. Refused for a
  * file that is not a recording, while the file is being read, for an archived file, while its
  * upload has not passed its checks, and when masking makes it longer than a transcript may be
- * (`knowledge_transcript_too_long`). It answers the file with the transcript as kept, masked, so the screen
+ * (`knowledge_transcript_too_long`), and when a colleague corrected it since the page was read
+ * (`seen`), whose words an older page would put away. It answers the file with the transcript as kept, masked, so the screen
  * shows at once what was stored.
  */
 export const correctKnowledgeTranscript = defineCommand({
@@ -118,6 +121,16 @@ export const correctKnowledgeTranscript = defineCommand({
       .limit(1);
     if (seen !== undefined) await holdVaultUpload(ctx.tx, seen.fileId);
     const row = await lockKnowledgeFile(ctx, input.knowledgeFileId);
+    if (input.seen !== undefined) {
+      const correctedAt = row.transcriptCorrectedAt?.toISOString() ?? null;
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { transcriptCorrectedAt: correctedAt },
+        dto: TranscriptAsRead,
+        // Whoever sent the file to be read again is on its row too: when, and not who.
+        by: { at: correctedAt },
+      });
+    }
     if (row.sourceType !== 'audio') {
       throw new DomainError('validation_failed', 'only a recording has a transcript', {
         reason: 'knowledge_transcript_not_audio',
