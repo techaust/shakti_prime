@@ -30,6 +30,9 @@ const CONFIRMED_AT = '2026-11-04T06:00:00.000Z';
 const READY_AT = '2026-11-05T06:00:00.000Z';
 const MADE_AT = '2026-11-02T06:00:00.000Z';
 
+/** Views read to their end, a few rows a page: on a database used before they are long. */
+const READ_TO_THE_END_MS = 120_000;
+
 interface Made {
   name: string;
   who: Principal;
@@ -156,7 +159,7 @@ beforeAll(async () => {
     teamId: other,
     state: 'draft',
     held: true,
-    customer: 'Order views Gopalaram',
+    customer: 'Order views Viewgopalaram',
   });
   await order({
     name: 'second',
@@ -164,7 +167,7 @@ beforeAll(async () => {
     entityId: 2,
     teamId: teams.two,
     state: 'draft',
-    customer: 'Order views Gopal Stores',
+    customer: 'Order views Viewgopal Stores',
   });
 });
 
@@ -260,24 +263,32 @@ describe('the views of the orders list', () => {
     expect((await view(maker, 'all', { state: 'cancelled' })).names).toEqual(['cancelled']);
   });
 
-  it('count as many as they list, for each reader over what they read', async () => {
-    const exec = await createTestPrincipal('executive');
-    const readers: [Principal, string[], number][] = [
-      [maker, ATTENTION, 2],
-      [lead, [...ATTENTION, 'second'].sort(), 3],
-      [exec, [...ATTENTION, 'colleague', 'second'].sort(), 7],
-      [await createTestPrincipal('general_manager', [1]), [...ATTENTION, 'colleague'].sort(), 100],
-      [await createTestPrincipal('accounts', [2]), ['second'], 100],
-      [await createTestPrincipal('project_manager', [2]), ['second'], 100],
-    ];
-    for (const [who, attention, limit] of readers) {
-      expect((await view(who, 'attention', { limit })).names).toEqual(attention);
-      const { counts } = await view(who, 'all');
-      for (const name of ORDER_VIEWS) {
-        expect(counts?.[name], name).toBe((await view(who, name)).rows.length);
+  it(
+    'count as many as they list, for each reader over what they read',
+    async () => {
+      const exec = await createTestPrincipal('executive');
+      const readers: [Principal, string[], number][] = [
+        [maker, ATTENTION, 2],
+        [lead, [...ATTENTION, 'second'].sort(), 3],
+        [exec, [...ATTENTION, 'colleague', 'second'].sort(), 7],
+        [
+          await createTestPrincipal('general_manager', [1]),
+          [...ATTENTION, 'colleague'].sort(),
+          100,
+        ],
+        [await createTestPrincipal('accounts', [2]), ['second'], 100],
+        [await createTestPrincipal('project_manager', [2]), ['second'], 100],
+      ];
+      for (const [who, attention, limit] of readers) {
+        expect((await view(who, 'attention', { limit })).names).toEqual(attention);
+        const { counts } = await view(who, 'all');
+        for (const name of ORDER_VIEWS) {
+          expect(counts?.[name], name).toBe((await view(who, name)).rows.length);
+        }
       }
-    }
-  });
+    },
+    READ_TO_THE_END_MS,
+  );
 
   it('count for Held for credit what Home counts', async () => {
     const exec = await createTestPrincipal('executive');
@@ -332,13 +343,13 @@ describe('the views of the orders list', () => {
 
   it('are searched by the customer’s name or the number, and kept to one maker', async () => {
     const exec = await createTestPrincipal('executive');
-    const named = await view(exec, 'attention', { q: 'gopal' });
+    const named = await view(exec, 'attention', { q: 'viewgopal' });
     expect(named.names).toEqual(['colleague', 'second']);
     expect(named.counts).toEqual({ attention: 2, on_the_way: 0, delivered: 0, all: 2 });
     expect(named.page.searchCapped).toBe(false);
     expect((await view(exec, 'all', { q: 'views/so/invoiced' })).names).toEqual(['invoiced']);
     expect((await view(exec, 'all', { q: 'inv_iced' })).names).toEqual([]);
-    expect((await view(maker, 'all', { q: 'gopal' })).names).toEqual([]);
+    expect((await view(maker, 'all', { q: 'viewgopal' })).names).toEqual([]);
     expect((await view(maker, 'all', { q: 'views/so/colleague' })).names).toEqual([]);
     expect((await view(exec, 'attention', { madeBy: maker.id })).names).toEqual(ATTENTION);
     expect((await view(lead, 'attention', { entityId: 2 })).names).toEqual(['second']);
@@ -385,35 +396,39 @@ describe('the views of whoever sends the goods and reads no order in full', () =
     return { page: first, rows, counts: first.counts };
   }
 
-  it('hold the orders an Executive’s hold, with the same wait and day, and count the same', async () => {
-    const exec = await createTestPrincipal('executive', [1, 2]);
-    for (const name of ORDER_VIEWS) {
-      for (const options of [
-        { limit: 3 },
-        { entityId: 2 },
-        { q: 'gopal' },
-        { q: 'views/so/invoiced' },
-        { q: 'inv_iced' },
-        { heldForCredit: true },
-        { state: 'cancelled' },
-      ]) {
-        const full = await view(exec, name, options);
-        const mine = await without(manager, name, options);
-        const label = `${name} ${JSON.stringify(options)}`;
-        expect(mine.counts, label).toEqual(full.counts);
-        expect(mine.rows, label).toEqual(
-          full.rows.map(({ grandTotal: _total, madeByName: _maker, ...row }) => row),
-        );
-        expect(mine.counts?.[name], label).toBe(mine.rows.length);
+  it(
+    'hold the orders an Executive’s hold, with the same wait and day, and count the same',
+    async () => {
+      const exec = await createTestPrincipal('executive', [1, 2]);
+      for (const name of ORDER_VIEWS) {
+        for (const options of [
+          { limit: 3 },
+          { entityId: 2 },
+          { q: 'viewgopal' },
+          { q: 'views/so/invoiced' },
+          { q: 'inv_iced' },
+          { heldForCredit: true },
+          { state: 'cancelled' },
+        ]) {
+          const full = await view(exec, name, options);
+          const mine = await without(manager, name, options);
+          const label = `${name} ${JSON.stringify(options)}`;
+          expect(mine.counts, label).toEqual(full.counts);
+          expect(mine.rows, label).toEqual(
+            full.rows.map(({ grandTotal: _total, madeByName: _maker, ...row }) => row),
+          );
+          expect(mine.counts?.[name], label).toBe(mine.rows.length);
+        }
       }
-    }
-    // The rows compared are there: this file's own, in what they wait for.
-    const { rows } = await without(manager, 'attention');
-    const waits = new Map(rows.map((r) => [r.id, r.wait]));
-    expect(waits.get(ids.pays ?? '')).toBe('payment');
-    expect(waits.get(ids.loan ?? '')).toBe('loan');
-    expect(waits.get(ids.second ?? '')).toBe('confirmation');
-  });
+      // The rows compared are there: this file's own, in what they wait for.
+      const { rows } = await without(manager, 'attention');
+      const waits = new Map(rows.map((r) => [r.id, r.wait]));
+      expect(waits.get(ids.pays ?? '')).toBe('payment');
+      expect(waits.get(ids.loan ?? '')).toBe('loan');
+      expect(waits.get(ids.second ?? '')).toBe('confirmation');
+    },
+    READ_TO_THE_END_MS,
+  );
 
   it('hold no total, no maker, and nothing of a payment, a loan or why credit held it', async () => {
     const { page } = await without(manager, 'attention');
