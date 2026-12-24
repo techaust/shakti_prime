@@ -680,7 +680,12 @@ export async function checkJobRows(ctx: CommandContext, loaded: LoadedJob): Prom
       : kind === 'accounts'
         ? await previewAccounts(ctx, rows, parseMappingFor('accounts', mapping), entityId)
         : kind === 'vendors'
-          ? await previewVendors(ctx.tx, rows, parseMappingFor('vendors', mapping), job.createdAt)
+          ? await previewVendors(
+              ctx.tx,
+              rows,
+              parseMappingFor('vendors', mapping),
+              loaded.job.createdAt,
+            )
           : kind === 'pin_codes'
             ? previewPinCodes(rows, parseMappingFor('pin_codes', mapping))
             : kind === 'items'

@@ -100,7 +100,7 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(rate).toHaveValue('');
     await expect(page.getByText(/^The vendor quotes ₹71\.00, valid until /)).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: /^Take the vendor’s quote for / }).click();
+    await page.getByRole('button', { name: /^Take the quote for / }).click();
     await expect(rate).toHaveValue('71');
     await expect(rate).toBeFocused();
     await expect(page.getByText(/^Taken from the vendor’s quote, valid until /)).toBeVisible();

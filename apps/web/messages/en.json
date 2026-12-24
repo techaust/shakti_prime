@@ -661,7 +661,7 @@
     "milestone_amounts_exceed_total": "The fixed amounts in the payment terms add up to more than this order's total. Ask an Executive to change the payment terms for this kind of order.",
     "payment_milestone_open": "This order can't leave yet: a payment due before dispatch is not in. Wait for it to be paid, or ask an Executive to waive it.",
     "purchase_order_missing": "This purchase order could not be found. It may belong to another company.",
-    "purchase_order_vendor_inactive": "This vendor is archived, so nothing more can be ordered from it. Cancel the draft, and write a new order to another vendor.",
+    "purchase_order_vendor_inactive": "This vendor is archived, so nothing more can be ordered from it. Order from another vendor instead.",
     "purchase_order_hub_unusable": "Goods cannot be delivered to this hub. Choose a godown or factory that is in use.",
     "purchase_order_item_unusable": "One of the items cannot be bought into stock. Check that it is active and kept in stock.",
     "po_quote_missing": "A quote you took is no longer in force. Take the new one or type the rate, then save again.",
@@ -10131,7 +10131,7 @@
       "chooseCompany": "Choose a company",
       "quoteTaken": "Taken from the vendor’s quote, valid until <date>{until}</date>.",
       "takeQuote": "Take the quote",
-      "takeQuoteFor": "Take the vendor’s quote for {item}",
+      "takeQuoteFor": "Take the quote for {item}",
       "quoteGone": "The quote you took is no longer in force. Take the new one, or type the rate."
     },
     "receive": {

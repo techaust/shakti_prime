@@ -9,9 +9,11 @@ import en from '../../../messages/en.json';
 import { ReceiveScreen } from './receive-screen';
 
 const server = vi.hoisted(() => ({ post: vi.fn(), read: vi.fn(), push: vi.fn() }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: server.push, refresh: vi.fn() }),
-}));
+// One router for good, as Next gives it: what depends on it must not begin again at each drawing.
+vi.mock('next/navigation', () => {
+  const router = { push: server.push, refresh: vi.fn() };
+  return { useRouter: () => router };
+});
 vi.mock('../../actions/purchase-orders', () => ({
   postGoodsReceipt: server.post,
   getReceiveGoods: server.read,
@@ -98,10 +100,10 @@ async function press(name: string): Promise<void> {
   });
 }
 /** What the open question says; it draws once its own code is there. */
-async function question(): Promise<string> {
+async function question(role = 'alertdialog'): Promise<string> {
   return vi.waitFor(async () => {
     await act(() => Promise.resolve());
-    const open = document.querySelector('[role="alertdialog"]');
+    const open = document.querySelector(`[role="${role}"]`);
     expect(open).not.toBeNull();
     return open?.textContent ?? '';
   });
@@ -117,6 +119,14 @@ const saved = { ok: true, data: { grnNo: 'SS/GRN/9' } };
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // jsdom measures nothing.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -127,6 +137,7 @@ afterEach(() => {
   });
   host.remove();
   for (const mock of Object.values(server)) mock.mockReset();
+  vi.unstubAllGlobals();
 });
 
 describe('ReceiveScreen', () => {
@@ -159,24 +170,33 @@ describe('ReceiveScreen', () => {
     });
   });
 
-  it('asks before a count is left, and leaves an untouched page at once', async () => {
+  it('asks before a count is left, and only once something was counted', async () => {
     show(goods('40.000'));
     const leave = async () => {
       const back = host.querySelector<HTMLAnchorElement>('a[href="/procurement/orders/order"]');
-      const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+      expect(back).not.toBeNull();
+      // Whether the page took the click for itself, before the link's own part hears it.
+      let kept = false;
+      back?.addEventListener(
+        'click',
+        (event) => {
+          kept = event.defaultPrevented;
+          event.preventDefault();
+          event.stopPropagation();
+        },
+        { once: true },
+      );
       await act(async () => {
-        back?.dispatchEvent(click);
+        back?.click();
         await Promise.resolve();
       });
-      return click.defaultPrevented;
+      return kept;
     };
-    // jsdom does not follow a link; whether the page kept the person is what is asked.
-    document.addEventListener('click', stop);
-    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(await leave()).toBe(false);
     set(box('receive-qty-cable'), '25');
     expect(await leave()).toBe(true);
-    expect(await question()).toContain(en.unsaved.title);
-    document.removeEventListener('click', stop);
+    expect(await question('dialog')).toContain(en.unsaved.title);
+    expect(server.push).not.toHaveBeenCalled();
   });
 
   it('says of goods in a bin for checking that they are held, not in stock', async () => {
@@ -266,7 +286,3 @@ describe('ReceiveScreen', () => {
     );
   });
 });
-
-function stop(event: Event): void {
-  event.preventDefault();
-}

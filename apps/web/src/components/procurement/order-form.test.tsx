@@ -114,7 +114,7 @@ describe('OrderForm', () => {
       'The vendor quotes ₹68.00, valid until 31-01-2027.',
     );
     expect(/<input[^>]*id="line-rate-cable"[^>]*>/.exec(quoted)?.[0]).toContain('value=""');
-    expect(quoted).toContain(`${words.takeQuote}</button>`);
+    expect(quoted).toContain('aria-label="Take the quote for Cable 6 sq mm"');
     const none = await render({ sheet, itemId: 'cable', canRate: false });
     expect(none).toContain('Cable 6 sq mm');
     expect(none).not.toMatch(/rate|quote|amount/i);

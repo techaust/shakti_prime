@@ -165,6 +165,7 @@ describe('the orders open with a vendor', () => {
     poNo: 'SS/PO/7',
     vendorId: id(1),
     vendorName: 'Marudhar Pumps',
+    vendorArchived: false,
     hubId: id(5),
     hubName: 'Main godown',
     state: 'draft',

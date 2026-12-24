@@ -63,6 +63,14 @@ const sent = () =>
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  // jsdom measures nothing.
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -93,6 +101,7 @@ afterEach(() => {
   });
   host.remove();
   for (const mock of Object.values(server)) mock.mockReset();
+  vi.unstubAllGlobals();
 });
 
 describe('the rate of a line', () => {
