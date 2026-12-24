@@ -73,15 +73,17 @@ const sent = (openedFor: number[]) => ({ key: newId(), openedFor });
 
 let person: TestUser;
 let single: TestUser;
-const teams: Record<number, string> = {};
+let teamOf: (entityId: number) => string;
 
 beforeAll(async () => {
-  for (const e of [1, 2]) teams[e] = await createTestTeam(e, `two tabs ${e}`);
+  const first = await createTestTeam(1, 'two tabs 1');
+  const second = await createTestTeam(2, 'two tabs 2');
+  teamOf = (entityId) => (entityId === 1 ? first : second);
   person = await createTestUser(
-    [1, 2].map((entityId) => ({ entityId, roleKey: 'executive', teamId: teams[entityId]! })),
+    [1, 2].map((entityId) => ({ entityId, roleKey: 'executive', teamId: teamOf(entityId) })),
     { twoFactorEnabled: true },
   );
-  single = await createTestUser([{ entityId: 1, roleKey: 'executive', teamId: teams[1]! }], {
+  single = await createTestUser([{ entityId: 1, roleKey: 'executive', teamId: teamOf(1) }], {
     twoFactorEnabled: true,
   });
 });
@@ -133,7 +135,7 @@ describe('a form opened for the first company', () => {
           (
             await m<{ n: number }[]>`select count(*)::int as n from files
             where purpose = 'role_guide' and entity_id = 2`
-          )[0]!.n,
+          )[0]?.n,
       );
     const before = await guides();
     browser.cookie = 2;
@@ -178,16 +180,16 @@ describe('a form opened for the first company', () => {
 
   it('takes no role away that the person was given in another company meanwhile', async () => {
     const colleague = await createTestUser([
-      { entityId: 1, roleKey: 'tele_caller_cc', teamId: teams[1]! },
+      { entityId: 1, roleKey: 'tele_caller_cc', teamId: teamOf(1) },
     ]);
     // The form was opened while viewing company 1; the role in company 2 was given since.
     await asMigrator(
       (m) => m`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
-        values (${newId()}, ${colleague.id}, 2, ${roleId('tele_caller_cc')}, ${teams[2]!})`,
+        values (${newId()}, ${colleague.id}, 2, ${roleId('tele_caller_cc')}, ${teamOf(2)})`,
     );
     const input = {
       userId: colleague.id,
-      entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: teams[1]! }],
+      entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: teamOf(1) }],
     };
     browser.cookie = undefined;
     const answer = await setUserRoles(input, sent([1]));
@@ -221,7 +223,7 @@ describe('a form opened for the first company', () => {
 
   it('is refused after the role in its company was taken away', async () => {
     const mover = await createTestUser(
-      [1, 2].map((entityId) => ({ entityId, roleKey: 'executive', teamId: teams[entityId]! })),
+      [1, 2].map((entityId) => ({ entityId, roleKey: 'executive', teamId: teamOf(entityId) })),
       { twoFactorEnabled: true },
     );
     browser.person = mover.id;

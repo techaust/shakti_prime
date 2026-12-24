@@ -5,9 +5,9 @@
 | Branch | `fix/fu-two-tabs` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | brief written |
-| Next step | the early check |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, Opus 5.6 at high, 24-12-2026 |
+| State | early check: the table of point 1 and its mend, points 4 and 5 |
+| Next step | the lead reads the early check; the frame's part waits for `feat/vs-shell` |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -43,5 +43,63 @@ From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of th
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 12 (cloud): the early check
+
+#### Writes that did land in the wrong company
+Each was seen on real Postgres through the real action or route (`apps/web/tests/two-tabs.test.ts`, seven cases failed before the mend), with a person of companies 1 and 2 whose roles are rows of the database. All are mended on this branch.
+
+| Weight | Write | What happened |
+|---|---|---|
+| **High** | A person's roles, `admin.user.role.set` (`apps/web/src/actions/admin.ts:104`, `set-user-roles.ts:58`) | The form was opened for company 1 and showed the one role there. The person was then given a role in company 2, and the cookie said all companies. The save took the role in company 2 away without a word: the command replaces the roles in every company in view. |
+| **High** | Ask the Business, `POST /api/v1/ask` | A question asked on a page of company 1 was answered from company 2's records and kept under company 2. |
+| Medium | Talk to Shakti, `POST /api/v1/voice/session` | The same way in: the session took the companies of the cookie (`sessions.ts:79`). The trial was written with the mend, so this one was read in the code before it, not seen to land. |
+| Medium | Feedback, `sendFeedback` (`help.ts`, `principal.entityIds[0]`) | Kept under company 2, whose Executives are told. After the role in company 1 was taken away, the same. |
+| Low | Mark all notices read | Marked company 2's notices read, which the list never showed. |
+| Low | The role guide, `requestGuide` | The file was filed under company 2. |
+
+No write of money, stock, an order or a consent landed in the wrong company.
+
+#### The table
+The registry holds **454** commands; all were looked at. `packages/domain/tests/security/company-of-a-write.test.ts` sends each from a form of company 1 (with company 1's own records where the fixture has them) while company 2 is in view. "Before" is what the first run of it gave, without the mend.
+
+| Group | Commands | Where the company comes from | Opened for 1, sent with 2 in view, before | After the role in 1 was taken away | Now |
+|---|---|---|---|---|---|
+| Money, stock, orders, consent, customers and the rest that name their company | 257 | the form's `entityId`; the action narrows the request to it or the handler checks it (`requireEntity`, `assertEntityInScope`) | all refused, nothing written: 250 tried with a whole input, 7 more once they had one | refused, the same way | refused, `company_changed`. The sentence before was "You don't have access to this. Ask your manager" |
+| Of one record: pipelines and stages 5, tag, referral code, price and price lists 3, stock counts 5, purchase orders 6, goods received 2, reorder rule, supplier quote withdrawn, employees 2, leave 5, attendance corrections 4 and review, phone and sign-in 2, team members 4, vault file, conversation deleted, dead letter, voice proposal confirmed or discarded 2 | 48 | the record's own row, read under row security | all "not found", nothing written | the same | refused, `company_changed` |
+| Of the whole group: catalogue 7, hubs and bins 6, GST 2, Tally connectors and release 5, group price list, referral commission, role permissions, voice stop, feature switch | 25 | the group; needs every company in view | all refused | refused | refused, `company_changed` |
+| Companies chosen in the form: an invitation | 1 | the roles in the form | refused | refused | refused |
+| **The companies in view**: roles, all notices, a question, a talk | 4 | the request | **landed** (above) | **landed** | run in the form's own companies, or refused |
+| **The view's first company, chosen by the action**: feedback, guide (counted in the 257: the commands name a company) | (2) | `principal.entityIds[0]` | **landed** | **landed** | the form's own company, or refused |
+| The supplier list, one for the group: change, archive, contact, item's supplier | 4 | none; the event is filed under the company in view | the test's supplier did not exist: "not found" | | safe: no record of a company |
+| Of no company: theme, contrast, own sign-ins 2, saved views 2, notice settings, push 2, notices read by id, live updates, a new supplier, file recheck, queue check, webhook replay | 15 | none | saved, or refused for its own reason; by id a notice out of view is not marked (0 read) | the same | unchanged, and listed with why |
+| Sent by no page: the platform's own 98, a talk's own token 2 | 100 | the platform, or the talk's session | no tab sends them | | unchanged |
+
+- **Reads whose answer feeds a write.** Prices, tax, numbers, the pipeline and its stage are read inside the command for the company the form names. To try what a list of the other company can put into a form, the first run also sent every company form for company 2 with company 1's records, both in view: 38 were accepted. 35 of them name no record of a company. The other three (a vault file indexed again or archived, a directive retired) act on the record's own company and file their audit row there.
+- **A customers import** may name any company in view, row by row; a row that names none goes to the job's own company (`preview-job.ts:694`).
+- **How I know none is left out.** The test walks the registry. A second part reads the source with the scanner of `command-writes.ts`, which now also finds every place that takes a company from the request: 29 places, each listed with why it is safe. A new command, or a new such place, fails until it is listed.
+- **In numbers:** looked at 454; safe before 448 (333 of them now say why they refuse); landed 6, mended 6; open 0.
+
+#### The mend
+**A form says which companies it was opened for, and the one entry point compares.** `useCommand()` sends `{ key, openedFor }` where it sent the key; `commandOptions()` reads it; `executeCommand()` answers `company_changed` ("This was opened for a company you are not viewing now. Choose that company at the top of the screen, then try again."). The six writes that took the view run in exactly `openedFor`, and are refused when it is not said. The companies sent are only compared: the request context still refuses any that the person does not have in view (tried: a person of one company naming another).
+- `openedFor` is taken when the form opens and stays the form's own. So a page drawn again for company 2 around what was typed for company 1 cannot save it into company 2.
+- A form opened for company 1 still saves there when all companies are in view.
+- A repeat of a save under its key gives its first answer. The sentence does not say "nothing was saved", since a repeat of a save whose answer was lost may follow a change of company.
+- **Weighed against it:** refusing every write once the cookie differs (refuses right writes, such as company 1 with all in view); a company field on the six alone (smaller, but the other 333 keep the misleading sentence, a redrawn page stays open, and a new write starts unprotected); binding the company to the address (right in the long run, but every link changes).
+
+#### Points 4 and 5
+- **4:** `signInPath()` leads a salary sheet's download back to `/hr/salary-sheets/{month}` (`session-gate.ts`, `DOWNLOAD_OF`). A purchase order's PDF is named by its path alone and still opens. Merges with `feat/vs-public` without a conflict.
+- **5:** seen in Chromium: the review sheet printed from the dark theme with background graphics on has an edge of `rgb(18, 18, 18)`, and white after the mend. `LightOnPaper` is on `feat/vs-public` only, so the root is made light by one line in `print-sheet.tsx`; no copy of the component. **Once vs-public is on `main`,** that line gives way to `<LightOnPaper />` in the sheet.
+
+CHECKS
+
+#### Assumptions
+- Actions keep the parameter name `idempotencyKey`, though it may now hold the key with the companies: a new name would touch 40 files for nothing a reader gains.
+- A bare key still works, for the calls outside the BOS's own screens.
+
+#### For the lead
+- Not of this slice, found on the way: two Executives, both viewing all companies, editing one person's roles at the same time: the later save still wins over the earlier one. The role editor has a fingerprint for that; this form has none.
+- A signed-in cookie that has ended gives a download address an empty 401 page, not the sign-in page (`file/route.ts`, `pdf/route.ts`).
+- Skills loaded: none; the slice adds no command, table or screen.
 
 ## Review

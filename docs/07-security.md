@@ -101,6 +101,12 @@ Each arrow into the BOS crosses a check: a session with its second factor, a pro
 ### 3.1 Model
 Roles are permission templates that Executives can edit; the set of roles is fixed (no custom roles), and an edited role is marked customised so a deploy never undoes the edit, while it still receives permissions the catalogue gains later. A permission is `module.resource.action` with a scope: `own`, `team`, `entity` or `all`. Users hold a role per entity; agents are service principals with fixed permission sets.
 
+**The company a form was opened for:** the company in view is a cookie every tab of a browser shares, so a form can be sent after another tab changed it.
+- Every form of the BOS sends, beside its key, the companies in view when it was opened (`SentWith`, `useOpenedFor()`); the Ask and voice calls send them in the header `x-shakti-opened-for`. They are only compared, and never give a right: the grants, the request context and row security decide as before.
+- A write whose form or record names its company runs there, or is refused: `executeCommand()` answers `company_changed` for a company the form was not opened for, and in place of a "no access" or "not found" that the change of company caused (`companyChanged()`).
+- A write that acts on the companies in view (feedback, a role guide, marking every notice read, a person's roles, a question, a talk) runs in exactly the companies its form was opened for (`openedCompanies()`, `asOpenedFor()`), and is refused when one is no longer in view or the call does not say them.
+- `packages/domain/tests/security/company-of-a-write.test.ts` sends every command of the registry from such a form, and lists every place in the source that takes a company from the request, with why it is safe; a new one fails until it is listed.
+
 **The role editor** (Admin › Roles, `admin.role.permissions.set`, `admin.roles.write:all` with `admin.users.write:all`):
 - It replaces a staff role's grants as a set, in a request acting for every active company, since a role's grants reach every company (ADR 0016); a request narrowed to some companies sees a notice and cannot save. It never edits an agent role or a system role (`role_not_editable`).
 - **Who may hold a permission** is fixed, whoever writes (BLUEPRINT §7.1 to §7.3; `roleMayHold()` in `@shakti/contracts` and `app.role_may_hold()`, which a security test compares for every role and permission):

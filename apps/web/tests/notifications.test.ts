@@ -611,7 +611,7 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
     ok(
       await markAllNoticesRead(undefined, {
         key: newId(),
-        openedFor: [...request.principal!.entityIds],
+        openedFor: [...request.principal.entityIds],
       }),
     );
     expect(ok(await noticeCount())).toEqual({ unread: 0 });

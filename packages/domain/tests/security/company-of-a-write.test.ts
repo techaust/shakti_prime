@@ -9,6 +9,8 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestMobileDevice,
+  createTestUser,
   entityMatrixFixture,
   principalFor,
   removeEntityMatrixFixture,
@@ -102,7 +104,11 @@ const NOT_OF_A_COMPANY: Record<string, string> = {
   'files.file.recheck': 'the whole store, for the files that wait for a check',
   'platform.probe.run': 'a check of the queue; writes no record of a company',
   'webhooks.event.replay': 'a delivery kept for the whole group',
-  'procurement.vendor.create': 'the vendor list is one for the group',
+  'procurement.vendor.create': 'the supplier list is one for the group',
+  'procurement.vendor.update': 'the supplier list is one for the group',
+  'procurement.vendor.archive': 'the supplier list is one for the group',
+  'procurement.vendor.contact.set': 'the supplier list is one for the group',
+  'procurement.item_vendor.set': 'the supplier list is one for the group',
 };
 
 /**
@@ -163,12 +169,12 @@ const FROM_THE_REQUEST: Record<string, string> = {
   'commands/privacy/export.ts: ctx.entityIds[0]': "the platform's own, never a page's",
 };
 
-type Json = {
+interface Json {
   [key: string]: unknown;
   properties?: Record<string, Json>;
   required?: string[];
   items?: Json;
-};
+}
 
 /** The smallest input a contract asks for, from its own schema. */
 function sample(schema: Json, name = ''): unknown {
@@ -237,6 +243,9 @@ const RECORDS: [field: RegExp, table: string][] = [
   [/^documentId$/, 'documents'],
   [/^fileIds?$/, 'files'],
   [/^callId$/, 'calls'],
+  [/^(commandId|groupId)$/, 'voice_commands'],
+  [/^eventIds$/, 'attendance_events'],
+  [/^leaveTypeId$/, 'leave_types'],
 ];
 /** And where the field is only `id`. */
 const RECORDS_BY_COMMAND: [command: RegExp, table: string][] = [
@@ -249,10 +258,24 @@ const RECORDS_BY_COMMAND: [command: RegExp, table: string][] = [
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 let fixture: EntityMatrixFixture;
+/** What the fixture has no row of: a colleague of company 1 with a sign-in and a phone, and an event. */
+const ofCompany1 = { userId: '', sessionId: newId(), deviceId: '', eventId: newId() };
 beforeAll(async () => {
   fixture = await entityMatrixFixture();
+  ofCompany1.userId = (await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }])).id;
+  ofCompany1.deviceId = await createTestMobileDevice(ofCompany1.userId);
+  await asMigrator(async (m) => {
+    await m`insert into sessions (id, user_id, token, expires_at)
+      values (${ofCompany1.sessionId}, ${ofCompany1.userId}, ${`two-tabs-${ofCompany1.sessionId}`},
+              now() + interval '1 hour')`;
+    await m`insert into outbox_events (id, entity_id, type, aggregate_type, aggregate_id,
+                                       payload_json, attempts, last_error, dead_lettered_at)
+      values (${ofCompany1.eventId}, 1, 'admin.user.reactivated', 'user', ${ofCompany1.userId},
+              '{"v": 1}'::jsonb, 10, 'http_404', now())`;
+  });
 });
 afterAll(async () => {
+  await asMigrator((m) => m`delete from outbox_events where id = ${ofCompany1.eventId}`);
   await removeEntityMatrixFixture();
   await closeDb();
 });
@@ -272,6 +295,8 @@ function opened(value: unknown, command: string, field = ''): unknown {
   if (typeof value !== 'string' || !UUID.test(value) || command === 'projects.crew.save') {
     return value;
   }
+  if (field === 'userId' || field === 'sessionId' || field === 'eventId') return ofCompany1[field];
+  if (command === 'field.device.revoke') return ofCompany1.deviceId;
   const table =
     (field === 'id' ? RECORDS_BY_COMMAND.find(([c]) => c.test(command)) : undefined)?.[1] ??
     RECORDS.find(([f]) => f.test(field))?.[1];
@@ -359,6 +384,10 @@ describe('a form opened for company 1, sent while company 2 is in view', () => {
       throw new Error('undone');
     }).catch((error: unknown) => (error instanceof Error ? answerOf(error) : ''));
     expect(own).not.toBe('forbidden:');
+    // And a form that names only its record named a real one, so that row security was asked.
+    if (!Object.hasOwn(input as object, 'entityId')) {
+      expect(own, 'give it a record of company 1').not.toMatch(/^not_found/);
+    }
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Principal } from '@shakti/contracts';
-import { act, createElement } from 'react';
+import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
@@ -48,10 +48,9 @@ describe('what a form sends beside its input', () => {
     const draw = (companies: number[], form = 'first') =>
       act(async () => {
         root.render(
-          createElement(CompaniesInViewProvider, {
-            companies,
-            children: createElement(Form, { key: form }),
-          }),
+          <CompaniesInViewProvider companies={companies}>
+            <Form key={form} />
+          </CompaniesInViewProvider>,
         );
         await Promise.resolve();
       });
