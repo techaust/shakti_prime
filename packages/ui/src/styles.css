@@ -62,6 +62,10 @@
   &[data-figure] {
     @apply self-end;
   }
+  /* As the name does, so that both stand on one line. */
+  li:has(dl :is(a, button)):has(.phone-name :is(a, button)) &[data-figure] {
+    @apply mb-3;
+  }
   & > dd {
     @apply max-w-full break-words;
     font-size: min(var(--font-body-size), 10cqi);
