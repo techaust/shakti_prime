@@ -116,7 +116,7 @@ Not asked for the early check, but on the branch since it began, so checked with
 | `pnpm db:generate`, `pnpm db:docs` | nothing to change |
 | `pnpm build`, `js-budget` | passed; all 137 pages within budget |
 | `pnpm copy-lint`, `pnpm format:check` | clean |
-| `check-doc-links.py` | 1 bad link, on `main` before this slice: `docs/runs/phase7/fu-label-files.md` names `docs/status-23-12` |
+| `check-doc-links.py` | 1 bad link, on `main` before this slice: `docs/runs/phase7/fu-label-files.md` names a branch as if it were a path |
 | `pnpm test:security` in full, each suite on a fresh database | the seat session runs the three; results follow |
 | Journeys and pictures | not run: they come with the frame's part |
 
