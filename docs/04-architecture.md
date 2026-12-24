@@ -246,7 +246,7 @@ sequenceDiagram
   The nightly workers take one company at a time; what each does when its time runs out is in API §3.6.
 
 ## 7. Integration patterns
-Built: the AI provider wrapper (Claude and Voyage, §11) and Amazon SES mail (`apps/web/src/mail`). The others are not: the vendor harnesses in `apps/web/src/integrations` (with the pure rules in `packages/domain/src/telecom` and `packages/domain/src/tally`) wait for the vendor sandboxes ([STATUS](10-status.md)).
+Built: the AI provider wrapper (Claude and Voyage, §11) and Amazon SES mail (`apps/web/src/mail`; a message goes out from the one verified address under the name of who writes, Shakti Prime or an order's company, as plain text and, when it has one, as a letter that loads nothing, `letter.ts`). The others are not: the vendor harnesses in `apps/web/src/integrations` (with the pure rules in `packages/domain/src/telecom` and `packages/domain/src/tally`) wait for the vendor sandboxes ([STATUS](10-status.md)).
 
 | Integration | Phase | Pattern |
 |---|---|---|
