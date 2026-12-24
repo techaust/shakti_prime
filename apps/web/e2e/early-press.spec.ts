@@ -1,10 +1,34 @@
-import type { Page, Request } from '@playwright/test';
-import { dataGrid, expect, hydrated, rowOf, signedInAs, signedOut, test } from './support/fixtures';
-import { holdScripts } from './support/held-scripts';
+import type { Locator, Page, Request } from '@playwright/test';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
+  signedInAs,
+  signedOut,
+  test,
+} from './support/fixtures';
+import { holdScripts, holdScriptsInParts } from './support/held-scripts';
+import { signInThroughScreens } from './support/sign-in';
+import { E2E_PASSWORD, emailFor } from './support/users';
 
 // A slow or a lost line (docs/08-design-system.md §6). A form pressed before the page's scripts have
 // arrived is held, and goes once, with what its boxes hold, when they are here; nothing that was
-// typed ever stands in an address. And a question that cannot be fetched leaves the page as it is.
+// typed ever stands in an address. A held press never does what the person no longer wants, nor
+// saves what they did not type. And a question that cannot be fetched leaves the page as it is.
+
+const WAITS = 'The page is still loading. What you pressed is done as soon as it is ready.';
+const STOPPED = 'Nothing was sent. Press the button again when you are ready.';
+const CHANGED =
+  'The form changed while the page was loading, so nothing was sent. Look it over, then press the button again.';
+const FREED =
+  'The page did not load fully, so nothing was sent. Check your signal, then press the button again. If that does not help, refresh the page.';
+
+/** The sentence about a held press, and the button that calls it off. */
+const said = (page: Page) => page.locator('[data-early-note] output');
+const doNotSend = (page: Page) => page.getByRole('button', { name: 'Do not send' });
 
 /** A made-up person of this run. */
 function someone() {
@@ -123,15 +147,14 @@ test.describe('a page whose scripts never come', () => {
       await save.click();
       await expect(save).toHaveAttribute('data-pressed-early', '');
       await page.clock.runFor(1_000);
-      await expect(page.getByRole('status')).toHaveText(
-        'The page is still loading. What you pressed is done as soon as it is ready.',
-      );
+      await expect(said(page)).toContainText(WAITS);
       await page.clock.runFor(19_000);
-      await expect(page.getByRole('status')).toHaveText(
-        'The page did not load fully, so nothing was sent. Check your signal, then press the button again. If that does not help, refresh the page.',
-      );
+      await expect(said(page)).toHaveText(FREED);
       await expect(save).not.toHaveAttribute('data-pressed-early');
     }
+    // It goes at the next typing.
+    await page.getByLabel('Village or town').fill('Chomu');
+    await expect(said(page)).toHaveText('');
     await expect(page.getByLabel('Customer name')).toHaveValue(name);
     await expect(page).toHaveURL(/\/leads\/new$/);
     for (const address of await addresses()) {
@@ -241,7 +264,9 @@ test.describe('a question with no signal', () => {
     const add = await hydrated(page.getByRole('button', { name: 'Add a file' }));
     // The message's own code comes once the page is idle.
     await page.waitForLoadState('networkidle');
-    const said = page.getByText('The question did not open. Check your signal and try again.');
+    const said = page.getByText(
+      'The question did not open. Check your signal and try again. If that does not help, refresh the page.',
+    );
 
     await context.setOffline(true);
     await add.click();
@@ -259,5 +284,504 @@ test.describe('a question with no signal', () => {
     await expect(
       page.getByRole('dialog').getByRole('heading', { name: 'Add a file to the Knowledge Vault' }),
     ).toBeVisible();
+  });
+});
+
+/** Fills New lead as far as a held press needs; the page's code may still be on its way. */
+async function fillNewLead(page: Page, who: { name: string; phone: string }): Promise<Locator> {
+  await page.getByLabel('Company', { exact: true }).selectOption({ label: 'Shakti Supreme' });
+  await page.getByLabel('Customer name').fill(who.name);
+  await page.getByLabel('Mobile number').fill(who.phone);
+  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
+  return page.getByRole('button', { name: 'Save lead' });
+}
+
+/** How many customers have this name; a page of its own, so that it touches nothing under test. */
+async function customersNamed(page: Page, name: string): Promise<number> {
+  const fresh = await page.context().newPage();
+  await fresh.goto('/customers');
+  const box = await hydrated(fresh.getByRole('searchbox', { name: 'Find a customer' }));
+  await box.fill(name);
+  await box.press('Enter');
+  await expect(fresh.getByRole('button', { name: 'Show all' })).toBeVisible();
+  await expect(fresh.getByRole('main')).not.toHaveAttribute('aria-busy', 'true');
+  const rows = rowOf(dataGrid(fresh, 'Customers'), name);
+  // A list still being read holds other people; the search is over when only this name is left.
+  await expect
+    .poll(async () => {
+      const all = await dataGrid(fresh, 'Customers').getByRole('link').count();
+      return all <= 2;
+    })
+    .toBe(true);
+  const found = await rows.count();
+  await fresh.close();
+  return found;
+}
+
+test.describe('a box changed while the page takes over', () => {
+  test.use(signedInAs('storeManager'));
+
+  test('counts as it then stands: a village emptied, a choice set back', async ({ page }) => {
+    test.slow();
+    const { name, phone } = someone();
+    const sent = sentWith(page, name);
+    const parts = await holdScriptsInParts(page, 'walk-in-company');
+    await page.goto('/leads/walk-in', { waitUntil: 'commit' });
+    const save = page.getByRole('button', { name: 'Save walk-in' });
+    const village = page.getByLabel('Village or town');
+    const interest = page.getByLabel('Interested in');
+    await page.getByLabel('Customer name').fill(name);
+    await page.getByLabel('Mobile number').fill(phone);
+    await village.fill('Chomu');
+    await interest.selectOption({ label: 'Farmer Pumps' });
+    await save.click();
+    await expect(save).toHaveAttribute('data-pressed-early', '');
+
+    // React has the page and not yet the form: it keeps what is typed there from the page.
+    parts.shell();
+    await hydrated(page.getByRole('button', { name: /^Your account: |^Menu$/ }).first());
+    expect(await isReady(save)).toBe(false);
+    await village.fill('');
+    await interest.selectOption({ label: 'Choose one' });
+    parts.form();
+    await hydrated(save);
+    await expect(save).not.toHaveAttribute('data-pressed-early');
+    // The form asks for the choice that was taken back, and saves nothing by itself.
+    await expect(interest).toHaveValue('');
+    await expect(village).toHaveValue('');
+    await expect(interest).toHaveAttribute('aria-invalid', 'true');
+    expect(sent).toHaveLength(0);
+
+    await interest.selectOption({ label: 'Farmer Pumps' });
+    await save.click();
+    await expect(page.getByText(`Walk-in saved for ${name}.`)).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.postData()).not.toContain('Chomu');
+  });
+
+  test('by the page itself stops the press, which asks for another look', async ({ page }) => {
+    const { name, phone } = someone();
+    const sent = sentWith(page, name);
+    const letThrough = await holdScripts(page);
+    await page.goto('/leads/walk-in', { waitUntil: 'commit' });
+    const save = page.getByRole('button', { name: 'Save walk-in' });
+    const number = page.getByLabel('Mobile number');
+    await page.getByLabel('Customer name').fill(name);
+    await number.fill(phone);
+    await page.getByLabel('Interested in').selectOption({ label: 'Farmer Pumps' });
+    await save.click();
+    // Nobody typed this: a page that puts a number of its own in the box says no word of it.
+    await number.evaluate((box: HTMLInputElement) => {
+      box.value = '9800000000';
+    });
+    letThrough();
+    await hydrated(save);
+    await expect(said(page)).toHaveText(CHANGED);
+    await expect(doNotSend(page)).toHaveCount(0);
+    expect(sent).toHaveLength(0);
+    await number.fill(phone);
+    await expect(said(page)).toHaveText('');
+    await save.click();
+    await expect(page.getByText(`Walk-in saved for ${name}.`)).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.postData()).toContain(phone);
+  });
+});
+
+/** Whether React has taken over an element. */
+const isReady = (locator: Locator) =>
+  locator.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps$')));
+
+test.describe('a press that waits when the person goes elsewhere', () => {
+  test.use(signedInAs('executive'));
+
+  const WAYS: readonly { how: string; next: string; go: (page: Page) => Promise<void> }[] = [
+    {
+      how: 'by Cancel',
+      next: '/leads',
+      go: (page) => page.getByRole('link', { name: 'Cancel' }).click({ noWaitAfter: true }),
+    },
+    {
+      how: 'by the menu',
+      next: '/orders',
+      go: (page) =>
+        page
+          .locator('nav a[href="/orders"], nav a[href="/home"]')
+          .filter({ visible: true })
+          .last()
+          .click({ noWaitAfter: true }),
+    },
+    {
+      how: 'to another address',
+      next: '/targets',
+      go: async (page) => {
+        await page.evaluate(() => {
+          setTimeout(() => {
+            window.location.href = '/targets';
+          });
+        });
+      },
+    },
+    {
+      how: 'by Back',
+      next: '/customers',
+      go: async (page) => {
+        await page.evaluate(() => {
+          setTimeout(() => {
+            window.history.back();
+          });
+        });
+      },
+    },
+  ];
+
+  for (const { how, next, go } of WAYS)
+    test(`is never made: ${how}`, async ({ page }) => {
+      test.slow();
+      const who = someone();
+      const sent = sentWith(page, who.name);
+      if (how === 'by Back') await page.goto(next);
+      const letThrough = await holdScripts(page);
+      await page.goto('/leads/new', { waitUntil: 'commit' });
+      const save = await fillNewLead(page, who);
+      // All of it is there, so that nothing but the leaving stops it.
+      await page.evaluate(() => {
+        const line = document.querySelector<HTMLSelectElement>('[name="pipelineKey"]');
+        line?.append(new Option('Farmer Pumps', 'farmer_pumps'));
+      });
+      await save.click();
+      await expect(save).toHaveAttribute('data-pressed-early', '');
+
+      // The next page takes its time on the same slow line, and this one gets ready meanwhile.
+      let arrive: () => void = () => undefined;
+      const arrived = new Promise<void>((resolve) => {
+        arrive = resolve;
+      });
+      const asked = page.waitForRequest((request) => request.resourceType() === 'document');
+      await page.route(
+        (url) => /^\/(leads|orders|home|targets|customers)$/.test(url.pathname),
+        async (route) => {
+          await arrived;
+          await route.continue();
+        },
+      );
+      await go(page);
+      await asked;
+      await expect(save).not.toHaveAttribute('data-pressed-early');
+      letThrough();
+      await hydrated(save);
+      await page.waitForTimeout(500);
+      arrive();
+      await expect(page).not.toHaveURL(/\/leads\/new$/);
+      expect(sent).toHaveLength(0);
+      expect(await customersNamed(page, who.name)).toBe(0);
+    });
+
+  for (const how of ['Escape', 'Do not send'] as const)
+    test(`is never made after ${how}, and the page says so`, async ({ page }) => {
+      test.slow();
+      const who = someone();
+      const sent = sentWith(page, who.name);
+      const letThrough = await holdScripts(page);
+      await page.goto('/leads/new', { waitUntil: 'commit' });
+      const save = await fillNewLead(page, who);
+      await save.click();
+      await expect(said(page)).toContainText(WAITS);
+      if (how === 'Escape') await page.keyboard.press('Escape');
+      else await doNotSend(page).click();
+      await expect(said(page)).toHaveText(STOPPED);
+      await expect(save).not.toHaveAttribute('data-pressed-early');
+      await expect(save).toBeFocused();
+      await expect(doNotSend(page)).toHaveCount(0);
+      letThrough();
+      await hydrated(save);
+      await page.waitForTimeout(500);
+      expect(sent).toHaveLength(0);
+      await expect(page.getByLabel('Customer name')).toHaveValue(who.name);
+      // The next press is a normal one.
+      await save.click();
+      await expect.poll(() => sent.length).toBe(1);
+      await expect(said(page)).toHaveText('');
+    });
+
+  test('leaves Escape to a menu when nothing waits', async ({ page }) => {
+    await page.goto('/leads/new');
+    const search = await hydrated(page.getByRole('button', { name: /^Search/ }).first());
+    await search.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('[data-early-note]')).toHaveCount(0);
+  });
+});
+
+/** A page of our own around the script the staff pages carry, for forms that no page has. */
+async function scriptPage(page: Page, body: string): Promise<void> {
+  const html = await (await page.request.get('/leads/new')).text();
+  const script = /<script[^>]*>(\(function[^<]*data-pressed-early[^<]*)<\/script>/.exec(html)?.[1];
+  expect(script, "the staff page's first script").toBeDefined();
+  await page.route('**/early-press-forms**', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><title>Forms</title><body><script>${script ?? ''}</script>${body}`,
+    }),
+  );
+  await page.goto('/early-press-forms');
+}
+
+test.describe('the script by itself', () => {
+  test.use(signedInAs('executive'));
+
+  test('frees a press in its time, though another form is sent meanwhile, and never makes it after', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await scriptPage(
+      page,
+      `<form id="waits"><input name="name"><button>Save</button></form>
+       <form id="here"><input name="q"><button>Find</button></form>
+       <script>
+         for (const id of ['waits', 'here'])
+           document.getElementById(id).addEventListener('submit', (event) => {
+             if (id === 'waits' && !window.arrived) return;
+             event.preventDefault();
+             document.body.append(id + ' was sent. ');
+           });
+       </script>`,
+    );
+    const save = page.getByRole('button', { name: 'Save' });
+    await page.locator('[name="name"]').fill('Kamla');
+    await save.click();
+    await page.clock.runFor(2_000);
+    await page.getByRole('button', { name: 'Find' }).click();
+    await expect(page.getByText('here was sent.')).toBeVisible();
+    await expect(save).toHaveAttribute('data-pressed-early', '');
+    await expect(said(page)).toContainText(WAITS);
+    await page.clock.runFor(18_000);
+    await expect(save).not.toHaveAttribute('data-pressed-early');
+    await expect(said(page)).toHaveText(FREED);
+    await save.evaluate((button) => {
+      (window as { arrived?: boolean }).arrived = true;
+      window.formReady?.(button);
+    });
+    await page.clock.runFor(1_000);
+    await expect(page.getByText('waits was sent.')).toHaveCount(0);
+  });
+
+  test("holds a form whose boxes are named like a form's own words", async ({ page }) => {
+    const NAMES = [
+      ...['elements', 'getAttribute', 'setAttribute', 'removeAttribute', 'closest', 'method'],
+      ...['action', 'requestSubmit', 'submit', 'getBoundingClientRect', 'style', 'isConnected'],
+    ];
+    await scriptPage(
+      page,
+      `<form><input name="name">${NAMES.map((name) => `<input name="${name}">`).join('')}
+         <button>Save</button></form>`,
+    );
+    const addresses = addressesOf(page);
+    await page.locator('[name="name"]').fill('Kamla');
+    const save = page.getByRole('button', { name: 'Save' });
+    await save.click();
+    await expect(save).toHaveAttribute('data-pressed-early', '');
+    await expect(said(page)).toContainText(WAITS);
+    // And it is made, once, when the form's code is here.
+    await save.evaluate((button) => {
+      button.closest('form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.body.append('It was sent.');
+      });
+      window.formReady?.(button);
+    });
+    await expect(page.getByText('It was sent.')).toHaveCount(1);
+    for (const address of await addresses()) expect(address).not.toContain('Kamla');
+  });
+});
+
+test.describe('the sentence of a press that waits', () => {
+  test.use(signedInAs('executive'));
+
+  /** What of the page's boxes and buttons lies under the sentence. */
+  const coveredBy = (page: Page) =>
+    page.evaluate(() => {
+      const note = document.querySelector('[data-early-note]');
+      if (note === null) return ['no sentence'];
+      const at = note.getBoundingClientRect();
+      return [...document.querySelectorAll<HTMLElement>('main :is(input,select,textarea,button,a)')]
+        .filter((el) => {
+          const box = el.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            el.getAttribute('type') !== 'hidden' &&
+            box.left < at.right &&
+            box.right > at.left &&
+            box.top < at.bottom &&
+            box.bottom > at.top
+          );
+        })
+        .map((el) => el.outerHTML.slice(0, 120));
+    });
+
+  const PAGES = [
+    { address: '/leads/new', box: 'Customer name', button: 'Save lead' },
+    { address: '/leads/walk-in', box: 'Customer name', button: 'Save walk-in' },
+    { address: '/customers', box: 'Find a customer', button: undefined },
+    { address: '/settings/profile', box: 'Your phone number', button: 'Save' },
+  ] as const;
+  for (const { address, box, button } of PAGES)
+    test(`stands clear of every box and is read as it stands: ${address}`, async ({ page }) => {
+      test.slow();
+      await holdScripts(page);
+      for (const [width, text] of [
+        [undefined, '100%'],
+        [400, '100%'],
+        [320, '100%'],
+        [400, '200%'],
+      ] as const) {
+        if (width !== undefined) await page.setViewportSize({ width, height: 860 });
+        await page.goto(address, { waitUntil: 'commit' });
+        const first = page.getByLabel(box).first();
+        await first.waitFor();
+        await page.addStyleTag({ content: `html { font-size: ${text} }` });
+        await first.fill('98000 00191');
+        if (button === undefined) await first.press('Enter');
+        else await page.locator('form').filter({ has: first }).getByRole('button', { name: button }).click();
+        await expect(said(page)).toContainText(WAITS);
+        const where = `${address} at ${String(width)}, ${text}`;
+        expect(await coveredBy(page), where).toEqual([]);
+        await expect(page.locator('[data-early-note]'), where).toBeInViewport({ ratio: 1 });
+        // Escape is named to whoever has a keyboard; a finger has the button.
+        const keys = page.getByText('Press Escape to stop.');
+        if (projectName() === 'phone') await expect(keys).toBeHidden();
+        else await expect(keys).toBeVisible();
+        const stop = await doNotSend(page).boundingBox();
+        if (projectName() === 'phone') expect(stop?.height).toBeGreaterThanOrEqual(44);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+          where,
+        ).toBeLessThanOrEqual(0);
+        if (text === '100%') await expectNoAxeViolations(page);
+        await page.keyboard.press('Escape');
+        await expect(said(page)).toHaveText(STOPPED);
+        expect(await coveredBy(page), where).toEqual([]);
+      }
+    });
+});
+
+// One person per project, whose password this changes: the seed sets it again, a retry does not.
+test.describe('the profile on a slow line', () => {
+  test.use(signedOut);
+  test.describe.configure({ mode: 'serial', retries: 0 });
+
+  /** Checking a password is capped per address, so each journey has one of its own. */
+  const signIn = async (page: Page) => {
+    const octet = () => String(1 + Math.floor(Math.random() * 250));
+    await page.setExtraHTTPHeaders({ 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` });
+    await signInThroughScreens(page, emailFor(`team-leaver-${projectName()}`));
+  };
+
+  test('saves the phone number typed as the page takes over, not the one before', async ({
+    page,
+  }) => {
+    test.slow();
+    await signIn(page);
+    const parts = await holdScriptsInParts(page, 'dial-phone-');
+    await page.goto('/settings/profile', { waitUntil: 'commit' });
+    const section = page.locator('#dial-phone');
+    const number = section.getByLabel('Your phone number');
+    const save = section.getByRole('button', { name: 'Save' });
+    await number.fill('98000 00192');
+    parts.shell();
+    await hydrated(page.getByRole('button', { name: /^Your account: |^Menu$/ }).first());
+    expect(await isReady(save)).toBe(false);
+    await number.fill('98000 00193');
+    await save.click();
+    await expect(save).toHaveAttribute('data-pressed-early', '');
+    parts.form();
+    await expect(page.getByText('Your phone for calls is saved.')).toBeVisible();
+    await expect(number).toHaveValue('+91 98000 00193');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.reload();
+    await expect(number).toHaveValue('+91 98000 00193');
+  });
+
+  test('changes the password once, however often it is pressed, and keeps the person signed in', async ({
+    page,
+  }) => {
+    test.slow();
+    await signIn(page);
+    const letThrough = await holdScripts(page);
+    await page.goto('/settings/profile', { waitUntil: 'commit' });
+    const posts: Request[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.isNavigationRequest()) posts.push(request);
+    });
+    const change = page.locator('#change-password');
+    const next = 'kharif sowing 2027 canal';
+    await change.getByLabel('Current password', { exact: true }).fill(E2E_PASSWORD);
+    await change.getByLabel('New password', { exact: true }).fill(next);
+    await change.getByLabel('Type the new password again', { exact: true }).fill(next);
+    const at = await change.getByRole('button', { name: 'Change password' }).boundingBox();
+    if (at === null) throw new Error('no button');
+    // By the mouse, which waits for nothing: the second press comes while the first is on its way.
+    await page.mouse.click(at.x + 20, at.y + 10);
+    await expect.poll(() => posts.length).toBe(1);
+    await page.mouse.click(at.x + 20, at.y + 10);
+
+    await expect(
+      page.getByText('Your password is changed. Other devices are signed out.'),
+    ).toBeVisible({ timeout: 30_000 });
+    expect(posts).toHaveLength(1);
+    expect(new URL(posts[0]?.url() ?? '').search).toBe('');
+    letThrough();
+    await page.goto('/home');
+    await expect(page).toHaveURL(/\/home$/);
+  });
+});
+
+test.describe('a question that closes', () => {
+  test.use(signedInAs('executive'));
+
+  for (const { address, button } of [
+    { address: '/knowledge', button: 'Add a file' },
+    { address: '/knowledge/playbook', button: 'New rule' },
+    { address: '/settings/lenders', button: 'Add lender' },
+  ])
+    test(`gives the focus back to its button: ${address}`, async ({ page }) => {
+      await page.goto(address);
+      const open = await hydrated(page.getByRole('button', { name: button }));
+      // Fetched the first time, here the second time.
+      for (const way of ['Escape', 'Cancel']) {
+        await open.focus();
+        await page.keyboard.press('Enter');
+        const dialog = page.getByRole('dialog');
+        await expect(dialog).toBeVisible();
+        if (way === 'Escape') await page.keyboard.press('Escape');
+        else await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(open).toBeFocused();
+      }
+    });
+
+  test('comes alone: another one asked with the keyboard meanwhile is left out', async ({
+    page,
+  }) => {
+    await page.goto('/knowledge/playbook');
+    const first = await hydrated(page.getByRole('button', { name: 'Draft from a file' }));
+    await page.waitForLoadState('networkidle');
+    const letThrough = await holdScripts(page);
+    await first.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('The question is opening')).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'New rule' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('The question is opening')).toHaveCount(1);
+    letThrough();
+    await expect(page.getByRole('dialog')).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await expect(page.getByRole('dialog')).toHaveCount(1);
   });
 });

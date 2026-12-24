@@ -919,6 +919,8 @@ for (const project of PROJECTS) {
       inTeam ? { 1: callingTeam } : {},
     );
     if (inTeam) {
+      // They sign in for the profile pressed early (early-press.spec.ts), and nowhere else.
+      await setPassword(email);
       await asMigrator((m) => m`update users set status = 'active' where id = ${leaverId}`);
     }
     const principal = principalFor('tele_caller_cc', [1], {

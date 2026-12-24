@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { runInNewContext } from 'node:vm';
-import { act, createRef, useEffect, useState, type ReactNode } from 'react';
+import { act, createRef, useEffect, useRef, useState, type ReactNode } from 'react';
 import { hydrateRoot, createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +17,14 @@ import { Input, Select, Textarea } from './input';
 /** How the script marks the button of a held press; the look of it is in `styles.css`. */
 const PRESSED = 'data-pressed-early';
 
-const WORDS = { waits: 'Still loading', freed: 'Nothing was sent </script>' };
+const WORDS = {
+  waits: 'Still loading',
+  escape: 'Escape stops it',
+  stop: 'Do not send',
+  stopped: 'Called off',
+  changed: 'The form changed',
+  freed: 'Nothing was sent </script>',
+};
 const SCRIPT = earlyPressScript(WORDS);
 
 /** The forms the browser itself would have sent: jsdom, too, sends none that is held back. */
@@ -26,12 +33,23 @@ let root: Root | undefined;
 let page: HTMLElement;
 
 beforeAll(() => {
+  // jsdom lays nothing out and scrolls nowhere.
+  Element.prototype.scrollIntoView = () => undefined;
   // In the page it is an inline script, the first thing of its body.
   runInNewContext(SCRIPT, {
     window,
     document,
-    clearTimeout: (id: number) => {
-      clearTimeout(id);
+    location,
+    Element,
+    HTMLFormElement,
+    scrollX: 0,
+    scrollY: 0,
+    // Read at each use, for the tests that put the clock on.
+    get Date() {
+      return Date;
+    },
+    clearInterval: (id: number) => {
+      clearInterval(id);
     },
     addEventListener: window.addEventListener.bind(window),
     queueMicrotask,
@@ -53,6 +71,10 @@ afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
   page.remove();
+  for (const at of document.querySelectorAll('[data-beside]')) at.remove();
+  // A step back ends what waits, and a letter takes the sentence away.
+  window.dispatchEvent(new PopStateEvent('popstate'));
+  document.body.dispatchEvent(new Event('input', { bubbles: true }));
   sentByBrowser.mockClear();
 });
 
@@ -81,6 +103,33 @@ const save = () => {
   if (button === null) throw new Error('no button');
   return button;
 };
+
+/** The sentence the page shows, without the word about Escape that stands beside it. */
+const said = () => document.querySelector('[data-early-note] output span')?.textContent ?? '';
+const stopButton = () => document.querySelector<HTMLButtonElement>('[data-early-note] button');
+
+/** Runs with a clock the test puts on. */
+async function withClock(work: () => void | Promise<void>) {
+  vi.useFakeTimers();
+  try {
+    await work();
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+const key = (name: string) =>
+  document.body.dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+  );
+
+/** Something else on the page, beside what React draws. */
+function beside(html: string) {
+  const at = document.body.appendChild(document.createElement('div'));
+  at.setAttribute('data-beside', '');
+  at.innerHTML = html;
+  return at;
+}
 
 /** Types as a person does: the box changes, and then the page is told. */
 function type(name: string, value: string) {
@@ -286,7 +335,6 @@ describe('a form pressed before the page is ready', () => {
 
   it('says that it waits, and is free again with a word when the page does not come', async () => {
     const saved = vi.fn();
-    const said = () => document.querySelector('output')?.textContent;
     vi.useFakeTimers();
     try {
       draw(<Lead onSave={saved} />);
@@ -296,10 +344,12 @@ describe('a form pressed before the page is ready', () => {
         expect(said(), press).toBe('');
         vi.advanceTimersByTime(1_000);
         expect(said(), press).toBe(WORDS.waits);
+        expect(stopButton()?.hidden, press).toBe(false);
         vi.advanceTimersByTime(18_000);
         expect(save().hasAttribute(PRESSED), press).toBe(true);
         vi.advanceTimersByTime(1_000);
         expect(said(), press).toBe(WORDS.freed);
+        expect(stopButton()?.hidden, press).toBe(true);
         expect(save().hasAttribute(PRESSED), press).toBe(false);
         expect(sentByBrowser).not.toHaveBeenCalled();
         expect(shown()).toEqual(TYPED);
@@ -310,7 +360,6 @@ describe('a form pressed before the page is ready', () => {
     // It comes after all: the press that was given up is not made for the person.
     await ready(<Lead onSave={saved} />);
     expect(saved).not.toHaveBeenCalled();
-    expect(said()).toBe('');
     expect(shown()).toEqual(TYPED);
     await act(async () => {
       save().click();
@@ -345,6 +394,206 @@ describe('a form pressed before the page is ready', () => {
     await ready(screen);
     expect(saved.mock.calls).toEqual([['Rate contract']]);
     expect(sentByBrowser).not.toHaveBeenCalled();
+  });
+
+  it('counts the last of a set of choices, the first one again too', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    document.getElementById('home')?.click();
+    save().click();
+    await ready(<Lead onSave={saved} />);
+    expect(saved.mock.calls).toEqual([[{ ...TYPED, kind: 'home' }]]);
+    expect(shown()).toEqual({ ...TYPED, kind: 'home' });
+  });
+
+  it('is not pressed when a box then holds something else, and says so', async () => {
+    const saved = vi.fn();
+    /** A form that puts its own word in a box as it becomes ready. */
+    function Own({ title }: { title: string }) {
+      const at = useRef<HTMLInputElement>(null);
+      useEffect(() => {
+        if (at.current !== null && title !== '') at.current.value = title;
+      }, [title]);
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved(new FormData(event.currentTarget).get('title'));
+          }}
+        >
+          <Input ref={at} name="title" />
+          <Button type="submit">Save</Button>
+        </form>
+      );
+    }
+    draw(<Own title="" />);
+    type('title', 'Rate contract');
+    save().click();
+    await ready(<Own title="An older one" />);
+    expect(saved).not.toHaveBeenCalled();
+    expect(said()).toBe(WORDS.changed);
+    expect(save().hasAttribute(PRESSED)).toBe(false);
+    // Looked at, and pressed again.
+    type('title', 'Rate contract');
+    expect(said()).toBe('');
+    save().click();
+    expect(saved.mock.calls).toEqual([['Rate contract']]);
+  });
+
+  it.each<[string, () => void]>([
+    ['Escape', () => key('Escape')],
+    ['Enter in the search box of the page', () => key('Enter')],
+    [
+      'a link',
+      () => {
+        beside('<a href="#top"><b>Orders</b></a>').querySelector('b')?.click();
+      },
+    ],
+    [
+      'any other button',
+      () => {
+        beside('<button type="button">Menu</button>').querySelector('button')?.click();
+      },
+    ],
+    [
+      'a line of a menu',
+      () => {
+        beside('<div role="menuitem">Sign out</div>').querySelector('div')?.click();
+      },
+    ],
+    ['a step back', () => window.dispatchEvent(new PopStateEvent('popstate'))],
+    ['another address', () => window.dispatchEvent(new Event('beforeunload'))],
+    ['a page that goes', () => window.dispatchEvent(new Event('pagehide'))],
+  ])('is over after %s, however late the page comes', async (_what, leave) => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    save().click();
+    leave();
+    expect(save().hasAttribute(PRESSED)).toBe(false);
+    expect(said()).toBe(WORDS.stopped);
+    await ready(<Lead onSave={saved} />);
+    expect(saved).not.toHaveBeenCalled();
+    expect(shown()).toEqual(TYPED);
+  });
+
+  it('is over after "Do not send", and the focus is on the button again', async () => {
+    const saved = vi.fn();
+    await withClock(() => {
+      draw(<Lead onSave={saved} />);
+      typeAll();
+      save().click();
+      vi.advanceTimersByTime(1_000);
+      stopButton()?.focus();
+      stopButton()?.click();
+      expect(said()).toBe(WORDS.stopped);
+      expect(document.activeElement).toBe(save());
+    });
+    await ready(<Lead onSave={saved} />);
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('leaves Escape, a link and the rest as they are when nothing waits', () => {
+    page.innerHTML = '<a href="#top">Orders</a>';
+    const heard = vi.fn();
+    window.addEventListener('keydown', heard);
+    key('Escape');
+    window.removeEventListener('keydown', heard);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect((heard.mock.calls[0]?.[0] as Event).defaultPrevented).toBe(false);
+    page.querySelector('a')?.click();
+    expect(said()).toBe('');
+  });
+
+  it('is given up when more than the time went by on the wall, as in a phone that slept', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    typeAll();
+    const pressed = Date.now();
+    save().click();
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(pressed + 3_600_000);
+    try {
+      await ready(<Lead onSave={saved} />);
+    } finally {
+      clock.mockRestore();
+    }
+    expect(saved).not.toHaveBeenCalled();
+    expect(said()).toBe(WORDS.freed);
+  });
+
+  it('is freed in its time though another form is sent meanwhile, and is not sent after', async () => {
+    const saved = vi.fn();
+    await withClock(() => {
+      draw(<Lead onSave={saved} />);
+      typeAll();
+      save().click();
+      vi.advanceTimersByTime(1_000);
+      expect(said()).toBe(WORDS.waits);
+      // A form whose own code is here takes its press.
+      const other = beside('<form><button>Find</button></form>');
+      other.querySelector('form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+      });
+      other.querySelector('button')?.click();
+      expect(said()).toBe(WORDS.waits);
+      vi.advanceTimersByTime(19_000);
+      expect(save().hasAttribute(PRESSED)).toBe(false);
+      expect(said()).toBe(WORDS.freed);
+    });
+    await ready(<Lead onSave={saved} />);
+    expect(saved).not.toHaveBeenCalled();
+  });
+
+  it('keeps its sentence while it waits, when another held press has gone', async () => {
+    const saved = vi.fn();
+    await withClock(() => {
+      draw(<Lead onSave={saved} />);
+      const other = beside('<form><input name="q"><button>Find</button></form>');
+      save().click();
+      other.querySelector('button')?.click();
+      vi.advanceTimersByTime(1_000);
+      // The other one's code is here.
+      other.querySelector('form')?.addEventListener('submit', (event) => {
+        event.preventDefault();
+      });
+      window.formReady?.(other.querySelector('button'));
+      vi.advanceTimersByTime(250);
+      expect(other.querySelector('button')?.hasAttribute(PRESSED)).toBe(false);
+      expect(save().hasAttribute(PRESSED)).toBe(true);
+      expect(said()).toBe(WORDS.waits);
+    });
+    await ready(<Lead onSave={saved} />);
+    expect(saved).toHaveBeenCalledTimes(1);
+    expect(said()).toBe('');
+  });
+
+  it('says each sentence once, whatever is typed, and the next typing takes the last one away', async () => {
+    await withClock(() => {
+      const heard: (string | null)[] = [];
+      draw(<Lead onSave={vi.fn()} />);
+      save().click();
+      const out = document.querySelector('[data-early-note] output');
+      const watch = new MutationObserver(() => undefined);
+      if (out !== null) watch.observe(out, { childList: true, subtree: true, characterData: true });
+      const changes = () => watch.takeRecords().length;
+      vi.advanceTimersByTime(1_000);
+      expect(changes()).toBeGreaterThan(0);
+      for (const word of ['C', 'Ch', 'Cho']) {
+        type('village', word);
+        vi.advanceTimersByTime(1_000);
+        heard.push(said());
+      }
+      expect(heard).toEqual([WORDS.waits, WORDS.waits, WORDS.waits]);
+      expect(changes()).toBe(0);
+      vi.advanceTimersByTime(16_000);
+      expect(said()).toBe(WORDS.freed);
+      expect(changes()).toBeGreaterThan(0);
+      vi.advanceTimersByTime(5_000);
+      expect(changes()).toBe(0);
+      type('village', 'Chom');
+      expect(said()).toBe('');
+    });
   });
 
   it('is said nothing of when it was drawn in the browser', async () => {
@@ -384,6 +633,19 @@ describe('the script that holds an early press', () => {
     press('<form method="get"><button>Show</button></form>');
     press('<form method="POST" action=""><button>Save</button></form>');
     expect(sentByBrowser).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends an action's own post once, so that its answer is not lost to a second one", async () => {
+    await withClock(() => {
+      press('<form method="POST" action=""><input name="next"><button>Save</button></form>');
+      save().click();
+      box('next').form?.requestSubmit();
+      expect(sentByBrowser).toHaveBeenCalledTimes(1);
+      // No answer in a minute: it may be sent again.
+      vi.advanceTimersByTime(61_000);
+      save().click();
+      expect(sentByBrowser).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('holds a bare post, whose page would come back empty', () => {

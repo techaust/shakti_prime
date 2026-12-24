@@ -12,7 +12,7 @@ vi.mock('@shakti/ui', async (original) => ({
   toast: { error: said },
 }));
 
-const NOT_OPENED = 'The question did not open. Check your signal and try again.';
+const NOT_OPENED = 'The question did not open. Check your signal and try again. If that does not help, refresh the page.';
 
 function Lender({ name, onClose }: { name: string; onClose: () => void }) {
   return (
@@ -106,6 +106,51 @@ describe('a dialog fetched at the press', () => {
     // It came after all, and nobody waits for it.
     expect(dialog()).toBeNull();
     expect(said).not.toHaveBeenCalled();
+  });
+
+  it('gives the focus back to the button that opened it, however it was closed', async () => {
+    const Screen = screenWith(() => Promise.resolve(Lender));
+    await mount(<Screen />);
+    // The first time it is fetched, the second time it is here.
+    for (const time of ['first', 'second']) {
+      button('Edit').focus();
+      await click(button('Edit'));
+      await settled();
+      button('Close').focus();
+      await click(button('Close'));
+      await settled();
+      expect(document.activeElement, time).toBe(button('Edit'));
+    }
+  });
+
+  it('comes alone: a second one asked with the keyboard meanwhile is left out', async () => {
+    const arrive: (() => void)[] = [];
+    const load = () =>
+      new Promise<typeof Lender>((resolve) => {
+        arrive.push(() => {
+          resolve(Lender);
+        });
+      });
+    const First = screenWith(load);
+    const Second = screenWith(load);
+    await mount(
+      <>
+        <First />
+        <Second />
+      </>,
+    );
+    const edits = [...document.querySelectorAll('button')];
+    for (const edit of edits) await click(edit);
+    expect(document.querySelectorAll('[role="status"]')).toHaveLength(1);
+    for (const here of arrive) here();
+    await settled();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    // And it can be asked for once the first one is closed.
+    await click(button('Close'));
+    await click(edits[1] ?? button('Edit'));
+    for (const here of arrive) here();
+    await settled();
+    expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
   });
 
   it('is not fetched while it stands on the page closed', async () => {
