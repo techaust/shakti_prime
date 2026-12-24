@@ -236,6 +236,8 @@ export function HolidayForm({
         <div>
           <Button
             variant="secondary"
+            // At twice the text its words take two lines rather than run past a phone's side.
+            className="min-h-control max-md:min-h-control-phone h-auto max-w-full py-1 whitespace-normal max-md:h-auto"
             pending={pending && more}
             onClick={() => {
               submit(true);
