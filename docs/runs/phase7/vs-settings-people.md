@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-people` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026 |
-| State | the five pages and the page of a new rule are built and every check is done, 24-12-2026 |
-| Next step | a review by another seat; then, once `vs-shell` and `vs-people` are on `main`, the prep with the Linux pictures |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026; the review by seat 20 (lane 910) and the fixes by seat 1 (lane 921), in the cloud, Opus 5.6 at high, 24-12-2026 |
+| State | built, reviewed and the review's findings mended, 24-12-2026 |
+| Next step | once `vs-shell` and `vs-people` are on `main`, the prep with the Linux pictures |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives five settings pages of HR their new form: Shifts, Kinds of leave, Holidays, Offices and Incentive rules. No other brief has them: `vs-settings` leaves them to `vs-money`, and `vs-money` leaves them to `vs-settings` (border 2 of `git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`).
@@ -379,6 +379,54 @@ The slot's database, 54331, was fresh at the start of the lane. The journeys ran
 ### 24-12-2026, the lead: the review's findings
 
 A strong review, and thank you for reading beyond a note that did not match. **All fourteen are mended here,** 1 to 3 first; 9 too, by the fingerprint the role editor has (`expectedUpdatedAt`), on the four commands this slice's forms call. For 3: *Stop* is not offered while a stop is coming; the row says from which month it stops, and *Do not stop* takes it back if the command allows that, else it is named. 7 is mended in the guard for all forms (`use-leave-guard.tsx`). Part 2 goes to `fix/fu-person-leaves` (A, C, D, E) and `fix/fu-two-tabs` (B). Then `report: vs-settings-people fixes` with the scores as they stand after it, and the list of pictures.
+
+### Fix round, 24-12-2026, seat 1 (lane 921), in the cloud, Opus 5.6 at high
+
+All fourteen findings of part 1 are mended but for one part of 9, a holiday (below). Part 2 is not touched. No migration, permission, policy, event or command is new. No skill was loaded: the brief names none.
+
+| # | What stands now | Held by |
+|---|---|---|
+| 1 | *Use again* reads the row before it writes. The question reads it as it opens; a press on its button before the row is here waits for it, and sends the row as it is then. A row that could not be read is said, on the page or in the question, and nothing is sent | `setting-actions.test.tsx`, 6 cases; journey *a shift another person changed meanwhile keeps their change*, two browsers |
+| 2 | A day saved in another year than the list's is marked at once, and "This day is already …" comes for it | `setting-actions.test.tsx`; journey *next year entered from this year's list loses no day* |
+| 3 | No *Stop* while a stop is coming. The row says "Stops from {month}" as before, and *Do not stop* takes it back: `hr.incentive.rule.publish` allows it, so the rule is published again from the stop's month | `setting-actions.test.tsx`, 3 cases; `incentives.test.ts` on Postgres; the rule's journey |
+| 4 | The two rules are held. Each broken on purpose fails | `setting-actions.test.tsx` |
+| 5 | Lunch alone says nothing of past days. The brief's point 8 is wrong there | `setting-actions.test.tsx` |
+| 6 | The address of a row that may not be changed opens the list, on all three pages | `settings-screens.test.tsx`, 3 cases; journey of the shared shift |
+| 7 | The guard fetches its question with the page's code, not with the form. If it still could not come, the press says so and the next one asks again. For every form that has the guard | `use-leave-guard.test.ts`; journey *with no signal …* |
+| 8 | At twice the text nothing of the list or the form runs past the side, at 400 and 320 px: the date goes under its weekday, the month over its two buttons, and *Save and add another* takes two lines | the journey of finding 2 |
+| 9 | A shift, a kind of leave and an office are saved with the time their row was read at (`expectedUpdatedAt`), a rule with the newest version its page read (`expectedVersion`, since a version is never changed and has no such time). Over another's change a save is refused in a sentence, with what was typed kept. A save of an existing row that names no time is refused too | `hr.test.ts`, `attendance-expenses.test.ts`, `incentives.test.ts` on Postgres, two at the same moment among them; the two journeys with two browsers |
+| 10 | "A kind of leave with this name already exists"; "There is no rule left to stop here …" | `settings-screens.test.tsx` for the first |
+| 11 | "Give at most two digits after the point." and the same for rupees and paise | `incentive-rules.test.ts`; the rule's journey |
+| 12 | The notice looks in the year of the day, whatever month is shown and however far it is typed; a year that cannot be read is said | `setting-actions.test.tsx`, 2 cases; the journey of finding 2 |
+| 13 | A form opened from its list goes back to it, so the history holds the list once. Cancel, the way back and the browser's Back all give the row the focus | `setting-actions.test.tsx`, 3 cases; journey *a form left by any way …* |
+| 14 | A refused rule has the rules read again, so the words before *Publish* say what it does now | `setting-actions.test.tsx`; the rule's journey |
+
+**Seen to fail first.** The four tests on Postgres, new or widened, fail with the two guards of finding 9 taken out. For 1, 2, 3, 4, 5, 6 and 12 the mend was taken out again and its test failed, eight times in all. The journey for 8 failed on the month's row before the mend.
+
+**Not done, and for the lead**
+- **Two holidays on one day by two people at once** (the last clause of finding 9): the last name still stays. The ruling names four commands, and `hr.holiday.set` is a fifth.
+- **Stopping a rule** (`hr.incentive.rule.archive`) carries no version, for the same reason: a stop confirmed over a rule another has just published stops that one.
+- **The holidays of a year before 2000** cannot be read (`ListHolidaysInput`), so a day typed there says that the page cannot tell. The command still takes it.
+- **`month-calendar.tsx` is vs-people's.** Two class lists of `MonthSteps` changed; they act only in a box that is a container and too narrow, which its own pages have not.
+- *Do not stop* does not bring back a rule that was to begin after the stop. That one stays *Replaced before it began*.
+- After *Do not stop* the row shows the same rule twice, in force and coming from the stop's month, since a version is never changed.
+
+**Decisions the ruling did not settle**
+- The question's button can be pressed while its row is on its way, and waits then. It is not held shut from the start, because the kit's question then cannot be closed either.
+- *Do not stop* does not ask, like *Use again*.
+- A form refused for another's change keeps the time it was opened with, so a second press is refused too; the way on is the list, as its sentence says. A rule's page reads the rules again by itself, so there the second press goes through, with the new words above it.
+
+**Scores after the fixes**
+| Page | Review | Now | What keeps it from 10 |
+|---|---|---|---|
+| Shifts | 8.5 | 9 | Lunch and late minutes make each row three lines at 1280 |
+| Kinds of leave | 8.5 | 9 | "Salary sheet" breaks in two at 1280 beside a long name |
+| Holidays | 8 | 8.5 | "Clear them" beside a single year; at twice the text on a phone the calendar's days touch each other |
+| Offices | 8.5 | 9 | The numbers come from another app |
+| Incentive rules | 8 | 9 | A long page with many roles; a stop taken back leaves the same rule twice |
+| New rule | 9 | 9 | Each level repeats its two labels |
+
+**Pictures that change:** none that is on `main`. At the usual text size no page should look different but for the words of a refusal and *Do not stop* in the menu, which no picture holds. The list for the prep is the one above: seven new, fifteen files removed.
 
 ## Review
 
