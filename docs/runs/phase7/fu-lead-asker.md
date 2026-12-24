@@ -425,5 +425,10 @@ Seat 11's 2 and 3 are not counted again here.
 - The brothers: a copy asked for by person holds nothing of the other. After Naresh's erasure his lead names nobody, Mahesh's lead keeps his name and number, and Mahesh's chat and note stay.
 - "Record consent" asks who agreed, by name.
 
+- **A join undone** (a double press): each lead goes back with its person, and the list names each with his own number.
+- **A lead given to a colleague:** the colleague's list and Calling give the same person and number.
+- **No signal:** pressing D says "The answer did not arrive. Check your connection and try again."; no number is shown.
+- Calling, the leads list and a customer's page at 1280, 400 and 320 px and with text at 200 %, light or dark: axe clean, nothing wider than the page.
+
 #### Still to run
-A join undone, two tabs and no signal, narrow widths with axe, a visit (all waiting for the machine's lock), a lead given to a colleague, planted names, the journeys and suites.
+Planted names, the security files, the journeys.
