@@ -9191,7 +9191,7 @@
       "daysCount": "{count, plural, one {# day} other {# days}}",
       "figure": "Figure from",
       "fromTally": "Tally, {date}",
-      "fromHand": "{name}, {date}",
+      "fromHand": "{name}, <day>{date}</day>",
       "fromHandNoName": "Entered by hand, {date}",
       "invoice": "Oldest unpaid invoice",
       "invoiceNo": "Invoice",

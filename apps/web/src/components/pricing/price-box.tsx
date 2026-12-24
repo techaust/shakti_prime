@@ -1,7 +1,7 @@
 'use client';
 
 import type { PriceSheetRowDto } from '@shakti/contracts';
-import { Input } from '@shakti/ui';
+import { cn, Input } from '@shakti/ui';
 import { DoneIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { useId, type KeyboardEvent } from 'react';
@@ -80,7 +80,11 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
             its own line under the box, kept free so that nothing moves as it comes and goes. */}
         <span
           aria-hidden
-          className="text-body-dense min-h-5 whitespace-nowrap md:min-h-0 md:w-20 md:text-right"
+          className={cn(
+            'text-body-dense min-h-5 whitespace-nowrap md:min-h-0 md:w-20 md:text-right',
+            // Then the words about it take the line.
+            problem !== undefined && 'max-md:hidden',
+          )}
         >
           {box?.state === 'saved' ? (
             <span className="text-success inline-flex items-center gap-1">
