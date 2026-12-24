@@ -10,6 +10,7 @@ import {
   tableOrCards,
   test,
 } from './support/fixtures';
+import { companyBox } from './support/assistants';
 import { pickMore } from './support/more';
 
 // G6 the traces an Executive reads (docs/runs/phase6/g6-phase6-exit.md point 10). The seed records
@@ -32,10 +33,8 @@ test.describe('the agents’ runs, as an Executive', () => {
     await expect(
       page.getByRole('heading', { name: 'What the assistants did', level: 1 }),
     ).toBeVisible();
-    // The list opens at the company chosen at the top, and each choice applies at once.
-    await expect(page.getByLabel('Company', { exact: true })).toHaveValue(
-      String(AGENT_TRACES.company.entityId),
-    );
+    // The list is of the company chosen at the top, and each choice applies at once.
+    await expect(companyBox(page)).toHaveCount(0);
     await page.getByLabel('Assistant', { exact: true }).selectOption({ label: 'Draft quotes' });
     await expect(page).toHaveURL(/agent=/);
     await page

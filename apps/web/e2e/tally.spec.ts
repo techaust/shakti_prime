@@ -13,7 +13,7 @@ import {
 import { screenReads } from './support/reads';
 import { runLetters } from './support/run-letters';
 import { pickMore } from './support/more';
-import { snap } from './support/snap';
+import { savedMessagesGone, snap } from './support/snap';
 import { TALLY_CHECK_JOURNEY as J } from './support/tally-checks';
 import {
   computerCard,
@@ -61,7 +61,12 @@ test.describe('the office computers that read Tally, as an Executive', () => {
 
     const card = computerCard(page, name);
     await expect(card.getByText('Not heard yet')).toBeVisible();
-    await expect(page.getByText(`${name} has not answered yet`)).toBeVisible();
+    // The band names one or two computers; more of them share one that counts them.
+    await expect(
+      page
+        .getByText(new RegExp(`^(${name} has|\\d+ office computers have) not answered yet$`))
+        .first(),
+    ).toBeVisible();
     await linkCompany(page, { computer: name, company: 'RCREF', tally: tallyCompany });
     const row = rowOf(tableOrCards(page, ROW_TABLE), tallyCompany);
     await expect(row).toContainText('RCREF');
@@ -76,7 +81,7 @@ test.describe('the office computers that read Tally, as an Executive', () => {
     ).toBeVisible();
     expect(await page.getByLabel('Key', { exact: true }).inputValue()).not.toBe(key);
     // What stops says so and asks first; saying no changes nothing.
-    const question = page.getByRole('dialog');
+    const question = page.getByRole('alertdialog');
     const retire = page.getByRole('button', { name: 'Turn old key off' });
     await retire.click();
     await expect(question.getByRole('heading', { name: 'Turn the old key off?' })).toBeVisible();
@@ -128,6 +133,7 @@ test.describe('the office computers that read Tally, as an Executive', () => {
     const card = computerCard(page, name);
     await expect(card.getByText('Not heard yet')).toBeVisible();
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'tally-computer-card', {
       element: card,
       mask: [card.getByRole('heading', { name }), card.getByText(/Key ends with/)],
@@ -152,7 +158,7 @@ test.describe('the office computers that read Tally, as an Executive', () => {
     await expect(linked).toBeVisible();
 
     // The way out, Escape and the corner button wait for the answer: nothing says it was called off.
-    const question = page.getByRole('dialog');
+    const question = page.getByRole('alertdialog');
     await pickMore(page, `More for ${books}, read into RCREF`, 'Stop reading it');
     const answer = reads.hold();
     await question.getByRole('button', { name: 'Stop reading it' }).click();
@@ -183,7 +189,7 @@ test.describe('the office computers that read Tally, as an Executive', () => {
     const colleague = await context.newPage();
     await colleague.goto(TALLY);
     const theirs = computerCard(colleague, name);
-    const theirQuestion = colleague.getByRole('dialog');
+    const theirQuestion = colleague.getByRole('alertdialog');
     await pickMore(colleague, `More for ${name}`, 'Turn old key off');
     await theirQuestion.getByRole('button', { name: 'Turn old key off' }).click();
     await expect(theirs.getByText(/^New key ends with/)).toHaveCount(0);

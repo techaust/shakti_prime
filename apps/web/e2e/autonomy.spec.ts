@@ -7,7 +7,7 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
-import { ASSISTANTS, openAssistant, workLine } from './support/assistants';
+import { ASSISTANTS, companyBox, openAssistant, workLine } from './support/assistants';
 import { AUTONOMY } from './support/users';
 
 // AU1 (docs/03-roadmap-appendix/phase6.md §5): an assistant's page shows each kind of work's figures
@@ -57,7 +57,9 @@ test.describe('as an Executive', () => {
     await expect(box).toHaveValue(before);
 
     await letIt.click();
-    const dialog = page.getByRole('dialog', { name: `Let ${AUTONOMY.agent} do this on its own?` });
+    const dialog = page.getByRole('alertdialog', {
+      name: `Let ${AUTONOMY.agent} do this on its own?`,
+    });
     await expect(dialog).toContainText(`at ${AUTONOMY.company.name}, it does this without asking`);
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Keep it asking' }).click();
@@ -107,9 +109,7 @@ test.describe('at the General Manager’s company', () => {
 
     test('sees the same figures, and may let it', async ({ page }) => {
       await page.goto(`/admin/agents/call-notes?company=${String(AUTONOMY.gmCompany.entityId)}`);
-      await expect(page.getByLabel('Company', { exact: true })).toHaveValue(
-        String(AUTONOMY.gmCompany.entityId),
-      );
+      await expect(companyBox(page)).toHaveValue(String(AUTONOMY.gmCompany.entityId));
       const facts = workLine(page, AUTONOMY.action);
       await expect(facts.getByText(earned)).toBeVisible();
       await expect(facts.getByRole('button', { name: letIt })).toBeVisible();

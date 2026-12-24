@@ -46,6 +46,6 @@ export async function linkCompany(
 /** Stops a computer, so that no later journey finds it silent. */
 export async function stopComputer(page: Page, name: string): Promise<void> {
   await pickMore(page, `More for ${name}`, 'Stop this computer');
-  await page.getByRole('dialog').getByRole('button', { name: 'Stop this computer' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Stop this computer' }).click();
   await expect(page.getByText(`${name} is stopped.`)).toBeVisible();
 }

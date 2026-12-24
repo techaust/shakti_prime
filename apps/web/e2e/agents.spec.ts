@@ -227,7 +227,7 @@ test.describe('as an Executive', () => {
     await expect(voice.getByText(/^Spent today: ₹[\d,.]+ in \d+ talks?\./)).toBeVisible();
     await (await hydrated(voice.getByRole('button', { name: 'Stop new talks' }))).click();
     await page
-      .getByRole('dialog', { name: 'Stop new talks?' })
+      .getByRole('alertdialog', { name: 'Stop new talks?' })
       .getByRole('button', { name: 'Stop new talks' })
       .click();
     await expect(voice.getByText('New talks are stopped for everyone.')).toBeVisible();

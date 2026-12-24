@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { ASSISTANTS, openAssistant, workLine } from './support/assistants';
+import { ASSISTANTS, companyBox, openAssistant, openView, workLine } from './support/assistants';
 import {
   expect,
   expectNoAxeViolations,
@@ -48,7 +48,7 @@ test.describe('stopping the assistants, as an Executive', () => {
   test('one is stopped from its own page and started again', async ({ page }) => {
     await openAssistant(page, company.name, 'Call notes');
     await pickMore(page, 'More for Call notes', 'Stop this assistant');
-    const question = page.getByRole('dialog', { name: 'Stop Call notes?' });
+    const question = page.getByRole('alertdialog', { name: 'Stop Call notes?' });
     await expect(question).toContainText(`It stops at ${company.name} from its next step.`);
     await question.getByRole('button', { name: 'Stop this assistant' }).click();
     await expect(page.getByText(`Call notes is stopped at ${company.name}`)).toBeVisible();
@@ -58,7 +58,7 @@ test.describe('stopping the assistants, as an Executive', () => {
     } finally {
       await openAssistant(page, company.name, 'Call notes');
       await (await hydrated(page.getByRole('button', { name: 'Start it again' }))).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Start it again' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Start it again' }).click();
       await expect(page.getByText('Call notes works again.')).toBeVisible();
     }
   });
@@ -67,7 +67,7 @@ test.describe('stopping the assistants, as an Executive', () => {
     await page.goto(ASSISTANTS);
     await showCompany(page, company.name);
     const stop = await hydrated(page.getByRole('button', { name: STOP }));
-    const question = page.getByRole('dialog', {
+    const question = page.getByRole('alertdialog', {
       name: `Stop all assistants at ${company.name}?`,
     });
     // Enter opens the question, whose way out holds the keyboard: a second Enter stops nothing.
@@ -99,7 +99,7 @@ test.describe('stopping the assistants, as an Executive', () => {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(ASSISTANTS);
       await (await hydrated(page.getByRole('button', { name: 'Start them again' }))).click();
-      await page.getByRole('dialog').getByRole('button', { name: 'Start them again' }).click();
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Start them again' }).click();
       await expect(page.getByText(`The assistants work again at ${company.name}.`)).toBeVisible();
     }
     await expect(band).toHaveCount(0);
@@ -164,6 +164,24 @@ test.describe('what an assistant may do, as an Executive', () => {
       await hydrated(limit);
       if ((await limit.inputValue()) !== kept.limit) await saveAs(kept.choices, kept.limit);
     }
+  });
+
+  test('viewing several companies, each view turns to another in its own box', async ({ page }) => {
+    await page.goto('/admin/agents/whatsapp-replies');
+    const box = await hydrated(companyBox(page));
+    // What holds for every company comes first, and each company has its own.
+    await expect(box).toHaveValue('');
+    await box.selectOption({ label: company.name });
+    await expect(page).toHaveURL(new RegExp(`[?&]company=${String(company.entityId)}`));
+    await expect(page.getByText(`For ${company.name} only.`, { exact: false })).toBeVisible();
+    // The company goes along from view to view, and another is chosen there too.
+    await openView(page, 'Its record');
+    await expect(box).toHaveValue(String(company.entityId));
+    await box.selectOption({ label: 'RCREF' });
+    await expect(page.getByText(/^RCREF, \d{2}-\d{2}-\d{4} to /)).toBeAttached();
+    await openView(page, 'What it did');
+    await expect(box.locator('option:checked')).toHaveText('RCREF');
+    await expectNoAxeViolations(page);
   });
 
   test('its page reads the same in every layout', async ({ page }) => {

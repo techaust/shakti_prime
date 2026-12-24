@@ -19,6 +19,12 @@ export async function openAssistant(page: Page, company: string, name: string): 
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 
+/**
+ * The page's own box of companies, for a person who views several at once. Once one is chosen at
+ * the top there is nothing to choose, and the way to another is the top again.
+ */
+export const companyBox = (page: Page): Locator => page.getByLabel('Company', { exact: true });
+
 /** Turns to one of the views of an assistant's page. */
 export async function openView(
   page: Page,
@@ -40,7 +46,10 @@ export async function openRecord(
 ): Promise<void> {
   await openAssistant(page, company, name);
   await openView(page, 'Its record');
-  await expect(page.getByLabel('Company', { exact: true })).toContainText(company);
+  // The company is the one chosen at the top, so the page has no box of its own for it; what is
+  // printed names it.
+  await expect(companyBox(page)).toHaveCount(0);
+  await expect(page.getByText(new RegExp(`^${company}, \\d{2}-\\d{2}-\\d{4} to `))).toBeAttached();
   if (period === undefined) return;
   await page.getByLabel('From', { exact: true }).fill(period.from);
   await page.getByLabel('To', { exact: true }).fill(period.to);
