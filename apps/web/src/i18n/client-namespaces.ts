@@ -187,6 +187,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'files',
     'finance',
+    // The count of what is not saved, in the header of a form.
+    'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
     'listWait',
@@ -195,6 +197,8 @@ export const CLIENT_SCOPES = {
     'profile',
     'projectSteps',
     'projects',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'taxSettings',
     'unsaved',
     'whatsappTemplates',

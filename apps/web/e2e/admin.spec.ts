@@ -9,6 +9,7 @@ import {
   test,
   showCompany,
 } from './support/fixtures';
+import { openCompany } from './support/settings';
 import { SNAPSHOT_COMPANY, SNAPSHOT_LEADS } from './support/users';
 
 test.describe('as an Executive', () => {
@@ -88,16 +89,16 @@ test.describe('as an Executive', () => {
   });
 
   test('a company’s phone, email and website, recorded and taken off again', async ({ page }) => {
-    await page.goto('/settings/companies');
-    const row = rowOf(dataGrid(page, 'Companies'), 'RCREF');
-    const edit = await hydrated(row.getByRole('button', { name: 'Edit RCREF' }));
-    const dialog = page.getByRole('dialog', { name: 'Edit RCREF' });
-    const contact = dialog.getByRole('group', { name: 'How to reach the company' });
+    await openCompany(page, 'RCREF');
+    const paper = page.getByRole('region', { name: 'On every paper' });
+    const title = page.getByRole('heading', { name: 'RCREF', level: 1, exact: true });
+    const edit = page.getByRole('link', { name: 'Edit details' });
+    const contact = page.getByRole('group', { name: 'How to reach the company' });
     const save = async (phone: string, email: string, website: string) => {
-      await contact.getByLabel('Phone').fill(phone);
+      await (await hydrated(contact.getByLabel('Phone'))).fill(phone);
       await contact.getByLabel('Email').fill(email);
       await contact.getByLabel('Website').fill(website);
-      await dialog.getByRole('button', { name: 'Save' }).click();
+      await page.getByRole('button', { name: 'Save changes' }).click();
     };
 
     await edit.click();
@@ -107,17 +108,17 @@ test.describe('as an Executive', () => {
     await expect(contact.getByText('Please check')).toBeVisible();
     await expect(contact.getByLabel('Phone')).toBeFocused();
     await save('0141-2345678', 'office@shaktiprime.com', 'https://shaktiprime.com/');
-    await expect(dialog).toBeHidden();
 
     // As it is kept, and as the papers print it.
-    await edit.click();
-    await expect(contact.getByLabel('Phone')).toHaveValue('+91 1412345678');
-    await expect(contact.getByLabel('Website')).toHaveValue('shaktiprime.com');
+    await expect(title).toBeVisible();
+    await expect(paper.getByText('+91 1412345678')).toBeVisible();
+    await expect(paper.getByText('shaktiprime.com', { exact: true })).toBeVisible();
     // Nothing invented stays behind for another journey's papers.
-    await save('', '', '');
-    await expect(dialog).toBeHidden();
     await edit.click();
-    await expect(contact.getByLabel('Phone')).toHaveValue('');
+    await expect(contact.getByLabel('Website')).toHaveValue('shaktiprime.com');
+    await save('', '', '');
+    await expect(title).toBeVisible();
+    await expect(paper.getByText('+91 1412345678')).toHaveCount(0);
   });
 
   test('the design preview', async ({ page }) => {

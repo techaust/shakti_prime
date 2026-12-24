@@ -2487,20 +2487,16 @@
   },
   "companies": {
     "title": "Companies",
-    "intro": "The companies in the group and the details printed on their quotes and payment links.",
+    "intro": "The companies of the group, and what their papers print.",
     "caption": "Companies",
     "empty": "You don't work in any company yet. Ask an Executive to give you a role.",
     "columns": {
       "name": "Company",
       "brand": "Brand name",
       "state": "GST state code",
-      "gstin": "GSTIN",
-      "address": "Registered address",
-      "upi": "UPI ID",
-      "actions": "Actions",
-      "bank": "Bank account"
+      "status": "For its papers"
     },
-    "edit": "Edit",
+    "edit": "Edit details",
     "editTitle": "Edit {name}",
     "editIntro": "These details appear on quotes and payment links from now on.",
     "brandName": "Brand name",
@@ -2526,7 +2522,6 @@
     "websiteHelper": "The site's address, such as shaktiprime.com",
     "pin": "PIN code",
     "pinHelper": "Six digits",
-    "submit": "Save changes",
     "done": "{name} is updated.",
     "branding": "Logo and letterhead",
     "brandingTitle": "Logo and letterhead of {name}",
@@ -2537,9 +2532,8 @@
     "current": "Current file: {name}",
     "none": "None uploaded yet.",
     "open": "Open",
-    "ready": "Saved. Documents from this company print it from now on.",
+    "ready": "Ready",
     "bank": "Bank account",
-    "bankRecorded": "Recorded",
     "bankTitle": "Bank account of {name}",
     "bankIntro": "Quotes and other documents from this company print this account for payment. The Activity log keeps only the last four digits.",
     "bankLoading": "Opening the bank account…",
@@ -2568,8 +2562,6 @@
         "ivr": "Incoming calls number",
         "missed_call": "Missed-call number"
       },
-      "open": "Numbers",
-      "openLabel": "Numbers of {name}",
       "title": "Numbers of {name}",
       "intro": "The numbers this company calls and messages customers from. Sales calls go out on the 140-series number and service calls on the 160-series number.",
       "loading": "Loading the numbers.",
@@ -2612,8 +2604,36 @@
         "turnOffLabel": "Turn off calling from the screen",
         "turnedOn": "Calling from the screen is on.",
         "turnedOff": "Calling from the screen is off. Callers now dial by hand."
+      },
+      "notConnected": "Not connected",
+      "rowLabel": "What to do with the number",
+      "columns": {
+        "number": "Number",
+        "kind": "Used for"
       }
-    }
+    },
+    "missing": "{count, plural, one {# thing missing} other {# things missing}}",
+    "more": "More actions for {name}",
+    "numbers": "Phone numbers",
+    "band": {
+      "title": "Quotes print without {details}",
+      "names": {
+        "address": "an address",
+        "gstin": "a GSTIN",
+        "bank": "a bank account"
+      },
+      "detail": "{bank, select, yes {Customers can’t see which account to pay into until it is recorded.} other {Every paper of this company leaves it out until then.}}",
+      "add": "{count, plural, one {Add it} other {Add them}}"
+    },
+    "onEveryPaper": "On every paper",
+    "payments": "Payments",
+    "registeredName": "Registered name",
+    "missingValue": "Missing",
+    "notAdded": "Not added",
+    "addedOn": "Added {date}",
+    "bankSet": "Recorded",
+    "backTo": "Companies",
+    "saveDetails": "Save changes"
   },
   "priceMaster": {
     "title": "Price lists",
@@ -15455,5 +15475,11 @@
     "nextPicture": "Next",
     "seeLarger": "See it larger",
     "position": "Picture {number} of {total}"
+  },
+  "settingsParts": {
+    "failedTitle": "This did not load",
+    "tryAgain": "Try again",
+    "companies": "Companies",
+    "loading": "Loading the page"
   }
 }
