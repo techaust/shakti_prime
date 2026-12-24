@@ -22,7 +22,7 @@ import {
   SALES_ORDER_STATES,
   SEARCH_MIN_CHARS,
 } from '../../../screens/contract-values';
-import { orderFilter, orderFilterInput } from '../../../screens/order-filter';
+import { filterOf, orderFilterInput } from '../../../screens/order-filter';
 import { orderViewOf } from '../../../screens/order-list';
 import { firstFailure } from '../../../screens/result';
 import { idOf, one, searchedFor, viewHref, type AddressParams } from '../../../screens/sales-lists';
@@ -42,7 +42,7 @@ function inputOf(params: AddressParams, view: OrderView, others: boolean): ListO
   return {
     view,
     limit: PAGE_SIZE,
-    ...orderFilterInput(orderFilter(one(params, 'show'))),
+    ...orderFilterInput(filterOf(view, one(params, 'show'))),
     ...(q === undefined ? {} : { q }),
     ...(madeBy === undefined ? {} : { madeBy }),
   };
@@ -104,7 +104,7 @@ export default async function OrdersPage({
           views={ORDER_VIEWS.map((view) => ({
             id: view,
             name: t(`list.views.${view}`),
-            href: viewHref('/orders', view, params),
+            href: viewHref('/orders', view, params, filterOf(view, one(params, 'show'))),
             count: counts?.[view],
             urgentText:
               view === 'attention' && waiting > 0

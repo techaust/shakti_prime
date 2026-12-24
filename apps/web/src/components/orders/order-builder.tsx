@@ -2,6 +2,7 @@
 
 import type {
   DealerOrderCreditDto,
+  SalesOrderDto,
   SalesOrderBuilderDto,
   SalesOrderPreviewDto,
 } from '@shakti/contracts';
@@ -15,7 +16,7 @@ import { orderHref } from '../../screens/orders';
 import { DealerCredit, WillBeHeld } from '../sales-builder/dealer-credit';
 import { ListMissing } from '../sales-builder/list-missing';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
-import { useCommand } from '../screens/use-command';
+import { usePress } from '../screens/use-press';
 import { Page } from '../shell/page';
 
 /**
@@ -38,9 +39,17 @@ export function OrderBuilder({
 }) {
   const t = useTranslations('orders.builder');
   const router = useRouter();
-  const make = useCommand(createOrder);
   const [done, setDone] = useState(false);
   const { entityId, accountId } = builder;
+  const open = (order: SalesOrderDto) => {
+    setDone(true);
+    toast.success(t('made', { number: order.soNo }));
+    router.push(orderHref(order.entityId, order.id));
+  };
+  const make = usePress(createOrder, {
+    place: `order:${String(entityId)}:${accountId}`,
+    onEarlier: open,
+  });
   if (builder.tierName === null || builder.priceListId === null) {
     return (
       <Page {...page} width="detail">
@@ -71,12 +80,12 @@ export function OrderBuilder({
       make={{
         label: t('create'),
         pending: make.pending,
-        run: (lines) => {
-          make.run({ entityId, accountId, lines: lines.map(itemLine) }, (order) => {
-            setDone(true);
-            toast.success(t('made', { number: order.soNo }));
-            router.push(orderHref(order.entityId, order.id));
-          });
+        run: (lines, seen) => {
+          make.run({ entityId, accountId, lines: lines.map(itemLine), seen }, open);
+        },
+        unsure: make.unsure,
+        lookAgain: () => {
+          make.lookAgain(open);
         },
       }}
       failure={make.failure}

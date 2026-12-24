@@ -5,9 +5,11 @@ import type {
   QuoteDto,
   QuoteLineInput,
   QuoteSuggestionDto,
+  ShownTotal,
   SubsidyScheme,
 } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { RadioField } from '@shakti/ui/radio-field';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -25,7 +27,7 @@ import { lineOf, type DraftLine } from '../sales-builder/draft-lines';
 import { ListMissing } from '../sales-builder/list-missing';
 import { SalesBuilder, type BuilderPage } from '../sales-builder/sales-builder';
 import { Day } from '../sales-lists/day';
-import { useCommand } from '../screens/use-command';
+import { usePress } from '../screens/use-press';
 import { Page } from '../shell/page';
 import { SizingSummary } from './sizing-summary';
 
@@ -89,11 +91,28 @@ export function QuoteBuilder({
   const router = useRouter();
   const [scheme, setScheme] = useState<SubsidyScheme>(suggestion?.scheme ?? 'none');
   const [startsWith] = useState(() => suggestedLines(suggestion, builder.choices, t('notSold')));
-  const approve = useCommand(editSuggestion);
-  const make = useCommand(createQuote);
   const [done, setDone] = useState(false);
   const approving = suggestion?.autonomy === 'needs_approval';
-  const { entityId, opportunityId } = builder;
+  const { entityId, opportunityId, unsentQuote } = builder;
+  const open = (quote: QuoteDto) => {
+    setDone(true);
+    toast.success(t('made', { number: quote.quoteNo }));
+    if (onCreated === undefined) router.push(quoteHref(quote.entityId, quote.id));
+    else onCreated(quote);
+  };
+  const approved = () => {
+    setDone(true);
+    toast.success(t('suggestionApproved'));
+    router.push('/inbox');
+  };
+  const make = usePress(createQuote, {
+    place: `quote:${String(entityId)}:${opportunityId}`,
+    onEarlier: open,
+  });
+  const approve = usePress(editSuggestion, {
+    place: approving ? `suggestion:${suggestion.itemId}` : undefined,
+    onEarlier: approved,
+  });
 
   // The approval would be refused (`quote_sizing_changed`), so it is not offered.
   const stopped =
@@ -117,20 +136,11 @@ export function QuoteBuilder({
     );
   }
 
-  const makeQuote = (lines: QuoteLineInput[]) => {
-    make.run({ entityId, opportunityId, scheme, lines }, (quote) => {
-      setDone(true);
-      toast.success(t('made', { number: quote.quoteNo }));
-      if (onCreated === undefined) router.push(quoteHref(quote.entityId, quote.id));
-      else onCreated(quote);
-    });
-  };
-  const approveSuggestion = (itemId: string, lines: QuoteLineInput[]) => {
-    approve.run({ entityId, itemId, changes: { lines: JSON.stringify(lines), scheme } }, () => {
-      setDone(true);
-      toast.success(t('suggestionApproved'));
-      router.push('/inbox');
-    });
+  const approveSuggestion = (itemId: string, lines: QuoteLineInput[], seen: ShownTotal) => {
+    approve.run(
+      { entityId, itemId, changes: { lines: JSON.stringify(lines), scheme }, seen },
+      approved,
+    );
   };
 
   return (
@@ -147,14 +157,31 @@ export function QuoteBuilder({
       make={{
         label: t(approving ? 'approveLines' : 'createQuote'),
         pending: approving ? approve.pending : make.pending,
-        run: (lines) => {
-          if (approving) approveSuggestion(suggestion.itemId, lines);
-          else makeQuote(lines);
+        run: (lines, seen) => {
+          if (approving) approveSuggestion(suggestion.itemId, lines, seen);
+          else make.run({ entityId, opportunityId, scheme, lines, seen }, open);
+        },
+        unsure: approving ? approve.unsure : make.unsure,
+        lookAgain: () => {
+          if (approving) approve.lookAgain(approved);
+          else make.lookAgain(open);
         },
       }}
       failure={approving ? approve.failure : make.failure}
       before={
         <>
+          {unsentQuote === null || done ? null : (
+            <NoticeBand
+              tone="plain"
+              title={t('unsentTitle', { number: unsentQuote.quoteNo })}
+              detail={t('unsentDetail')}
+              action={
+                <Button asChild variant="secondary">
+                  <Link href={quoteHref(entityId, unsentQuote.id)}>{t('openUnsent')}</Link>
+                </Button>
+              }
+            />
+          )}
           {suggestion === undefined ? null : (
             <WaitBand
               tone="you"

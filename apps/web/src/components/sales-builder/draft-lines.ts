@@ -22,16 +22,42 @@ export interface DraftLine {
 /** A quantity a line takes: at most three decimals. */
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 
+/** The same with commas where thousands and lakhs have them: 1,000 and 1,25,000. Not 2,5. */
+const WITH_COMMAS = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,3})?$/;
+
+/** What was typed as the server takes it, or undefined when it is no quantity. */
+function quantityOf(typed: string): string | undefined {
+  const text = typed.trim();
+  const plain = WITH_COMMAS.test(text) ? text.replaceAll(',', '') : text;
+  return QUANTITY.test(plain) ? plain : undefined;
+}
+
+/** The quantity as a number, for the minus and the plus; null while there is none. */
+export function numberOf(typed: string): number | null {
+  const quantity = quantityOf(typed);
+  return quantity === undefined ? null : Number(quantity);
+}
+
 /** What is counted one by one. */
 const COUNTED: readonly QuoteChoiceDto['unit'][] = ['nos', 'set'];
 
-export type LineProblem = 'missing' | 'tooMany';
+/** `format`: it is no number; `whole`: a part of a thing that is counted in whole ones. */
+export type LineProblem = 'missing' | 'format' | 'whole' | 'tooMany';
 
-/** Why the server would not take the line's quantity, or undefined when it would. */
-export function problemOf(line: Pick<DraftLine, 'qty'>): LineProblem | undefined {
-  const qty = line.qty.trim();
-  if (!QUANTITY.test(qty) || Number(qty) <= 0) return 'missing';
-  return Number(qty) > QUOTE_MAX_QTY ? 'tooMany' : undefined;
+/**
+ * Why the line's quantity cannot be used as it was typed, or undefined when it can. Nothing is
+ * rounded or guessed: what stands in the box is what the document is made of, or the line says so.
+ */
+export function problemOf({
+  qty,
+  counted,
+}: Pick<DraftLine, 'qty' | 'counted'>): LineProblem | undefined {
+  if (qty.trim() === '') return 'missing';
+  const number = numberOf(qty);
+  if (number === null) return 'format';
+  if (number <= 0) return 'missing';
+  if (counted && !Number.isInteger(number)) return 'whole';
+  return number > QUOTE_MAX_QTY ? 'tooMany' : undefined;
 }
 
 export const sameChoice = (a: LineChoice, b: LineChoice): boolean =>
@@ -39,12 +65,15 @@ export const sameChoice = (a: LineChoice, b: LineChoice): boolean =>
 
 const nextKey = (lines: readonly DraftLine[]) => Math.max(0, ...lines.map((l) => l.key)) + 1;
 
-/** A line of the item or kit, a whole number as it is written by hand: "2.000" is "2". */
+/**
+ * A line of the item or kit, a whole number as it is written by hand: "2.000" is "2". A kit is
+ * offered only where it is sold as one job, and its tax rule is of that, so it starts as one.
+ */
 export function lineOf(
   key: number,
   choice: LineChoice,
   qty: string,
-  worksContract = false,
+  worksContract = choice.kind === 'kit',
 ): DraftLine {
   const typed = QUANTITY.test(qty) ? String(Number(qty)) : qty;
   const counted = COUNTED.includes(choice.unit) && !typed.includes('.');
@@ -64,7 +93,7 @@ export function added(
     const key = nextKey(lines);
     return { lines: [...lines, lineOf(key, choice, '1')], key };
   }
-  const more = problemOf(there) === 'missing' ? 1 : Number((Number(there.qty) + 1).toFixed(3));
+  const more = Number(((numberOf(there.qty) ?? 0) + 1).toFixed(3));
   return {
     lines: lines.map((line) => (line === there ? { ...line, qty: String(more) } : line)),
     key: there.key,
@@ -81,7 +110,7 @@ export function afterRemoving(lines: readonly DraftLine[], key: number): number 
 /** A line as the commands take it. */
 export const inputOf = ({ choice, qty, worksContract }: DraftLine): QuoteLineInput => ({
   ...(choice.kind === 'kit' ? { kitId: choice.id } : { itemId: choice.id }),
-  qty: qty.trim(),
+  qty: quantityOf(qty) ?? qty.trim(),
   worksContract,
 });
 

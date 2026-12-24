@@ -6,10 +6,11 @@ import { CloseIcon } from '@shakti/ui/icons';
 import { NumberStepper } from '@shakti/ui/number-stepper';
 import { Switch } from '@shakti/ui/switch';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import { QUOTE_MAX_QTY } from '../../screens/contract-values';
 import { formatCount, formatRupees } from '../../screens/format';
 import { AvailabilityValue } from '../inventory/availability';
-import { problemOf, type DraftLine } from './draft-lines';
+import { numberOf, problemOf, type DraftLine } from './draft-lines';
 
 /** The columns of the lines where they have room; on a phone each line is a card. */
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_10.5rem_6rem_7rem_2.25rem] md:gap-x-2 md:items-center';
@@ -67,13 +68,29 @@ export function LineEditor({
   const { choice } = line;
   const problem = problemOf(line);
   const name = choice.name;
-  // Too many is wrong as it stands; an empty box only once the person is done.
+  const [left, setLeft] = useState(false);
+  const type = (qty: string) => {
+    setLeft(false);
+    onChange({ qty });
+  };
+  // Too many is wrong as it stands; half a number once the box is left; an empty box once the
+  // person is done.
   const error =
     problem === 'tooMany'
       ? t('tooMany', { max: formatCount(QUOTE_MAX_QTY) })
-      : problem === 'missing' && checked
-        ? t('chooseHowMany')
-        : undefined;
+      : problem === 'missing'
+        ? checked
+          ? t('chooseHowMany')
+          : undefined
+        : problem !== undefined && (left || checked)
+          ? t(problem === 'whole' ? 'wholeOnly' : line.counted ? 'numberWhole' : 'numberParts')
+          : undefined;
+  // One price stands in a line: the one its amount is of, as soon as the server has answered.
+  const rate = answer?.unitPrice ?? choice.price;
+  const priceMoved =
+    answer !== undefined &&
+    choice.price !== null &&
+    Number(answer.unitPrice) !== Number(choice.price);
   return (
     <li
       className={`border-border grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 border-b py-3 ${COLUMNS}`}
@@ -88,8 +105,21 @@ export function LineEditor({
             <AvailabilityValue line={stock} />
           </div>
         )}
+        {priceMoved && choice.price !== null ? (
+          <p role="status" className="text-warning text-body-dense pt-1 break-words">
+            {t('priceMoved', {
+              was: formatRupees(choice.price),
+              now: formatRupees(answer.unitPrice),
+            })}
+          </p>
+        ) : null}
       </div>
-      <div className="max-md:order-3">
+      <div
+        className="min-w-0 max-md:order-3"
+        onBlur={() => {
+          setLeft(true);
+        }}
+      >
         <Field
           id={quantityId(form, line.key)}
           label={<span className="sr-only">{t('quantityOf', { name })}</span>}
@@ -97,13 +127,14 @@ export function LineEditor({
         >
           {line.counted ? (
             <NumberStepper
-              value={line.qty === '' ? null : Number(line.qty)}
+              value={numberOf(line.qty)}
+              typed={{ text: line.qty, onText: type }}
               min={1}
               max={QUOTE_MAX_QTY}
               lessLabel={t('less', { name })}
               moreLabel={t('more', { name })}
               onValueChange={(value) => {
-                onChange({ qty: value === null ? '' : String(value) });
+                type(value === null ? '' : String(value));
               }}
             />
           ) : (
@@ -114,7 +145,7 @@ export function LineEditor({
                 maxLength={13}
                 value={line.qty}
                 onChange={(event) => {
-                  onChange({ qty: event.target.value });
+                  type(event.target.value);
                 }}
                 className="w-24 text-right tabular-nums"
               />
@@ -125,11 +156,11 @@ export function LineEditor({
       </div>
       <p className="hidden text-right tabular-nums md:block">
         <span className="sr-only">{t('rateIs')} </span>
-        {choice.price === null ? (
+        {rate === null ? (
           t('noPrice')
         ) : (
           <>
-            {formatRupees(choice.price)}
+            {formatRupees(rate)}
             <span className="text-text-muted text-caption block">{t(`each.${choice.unit}`)}</span>
           </>
         )}

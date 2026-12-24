@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { AccountTypeSchema } from '../crm/enums';
+import { E164Schema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema, StateCodeSchema, SupplyKindSchema } from '../tax/engine';
+import { LastChangeDto } from './last-change';
 import { QuoteChoiceDto, QuoteLineDto, QuoteTotalsDto } from './quote';
 import { SearchTextSchema } from './search-text';
 
@@ -81,6 +83,7 @@ export const SalesOrderDto = z
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
     stateChangedAt: z.iso.datetime(),
+    lastChange: LastChangeDto,
     confirmedAt: z.iso.datetime().nullable(),
     confirmedByName: z.string().nullable(),
     creditHold: CreditHoldDto.nullable(),
@@ -102,6 +105,28 @@ export const ConfirmSalesOrderDto = z
   .object({ outcome: z.enum(['confirmed', 'held']), order: SalesOrderDto })
   .strict();
 export type ConfirmSalesOrderDto = z.infer<typeof ConfirmSalesOrderDto>;
+
+/** The customer's main contact on an order's page, for a reader of the customer; null for others. */
+export const OrderContactDto = z
+  .object({
+    name: z.string(),
+    e164: E164Schema.nullable(),
+    /** False for a number on the do-not-disturb list, or a customer who asked for no calls. */
+    mayCall: z.boolean(),
+  })
+  .strict()
+  .nullable();
+export type OrderContactDto = z.infer<typeof OrderContactDto>;
+
+/** What stands behind each of an order's other views; null for one the reader does not have. */
+export const OrderViewSizesDto = z
+  .object({
+    dispatch: z.number().int().min(0).nullable(),
+    payments: z.number().int().min(0).nullable(),
+    papers: z.number().int().min(0),
+  })
+  .strict();
+export type OrderViewSizesDto = z.infer<typeof OrderViewSizesDto>;
 
 /** One row of `/orders` and of Account 360's orders: never a line, a cost or a phone. */
 export const SalesOrderRowDto = z

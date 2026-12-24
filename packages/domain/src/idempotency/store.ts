@@ -1,5 +1,5 @@
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 /** What a claim found: a key used for the first time, or the call that used it before. */
 export type IdempotencyClaim =
@@ -22,6 +22,33 @@ export interface IdempotencyStore {
   complete(tx: RequestTx, principalId: string, key: string, response: unknown): Promise<void>;
 }
 
+/** The name of a key's advisory lock, held while its call runs. */
+const running = (principalId: string, key: string) =>
+  sql`pg_catalog.hashtextextended('idempotency:' || ${principalId}::text || ':' || ${key}::text, 0)`;
+
+/**
+ * What became of the call that used a person's key. A call still running holds the key's lock and
+ * its row is not visible yet, so it is told from a key nobody used; the row is read after the lock,
+ * when a call that has just ended is committed or gone.
+ */
+export async function findIdempotentCall(
+  tx: RequestTx,
+  principalId: string,
+  key: string,
+): Promise<{ command: string; response: unknown } | 'running' | undefined> {
+  const [free] = (await tx.execute(
+    sql`select pg_try_advisory_xact_lock(${running(principalId, key)}) as ended`,
+  )) as unknown as { ended: boolean }[];
+  if (free?.ended !== true) return 'running';
+  const k = schema.idempotencyKeys;
+  const [call] = await tx
+    .select({ command: k.command, response: k.responseJson })
+    .from(k)
+    .where(and(eq(k.principalId, principalId), eq(k.key, key)))
+    .limit(1);
+  return call;
+}
+
 /** The production store: `idempotency_keys` through the caller's own connection and policies. */
 export const databaseIdempotencyStore: IdempotencyStore = {
   async claim(tx, request) {
@@ -31,7 +58,8 @@ export const databaseIdempotencyStore: IdempotencyStore = {
       .insert(k)
       .values({
         principalId: request.principalId,
-        key: request.key,
+        // Shared, so a repeat still waits on the row and not here.
+        key: sql`(select ${request.key}::text from pg_advisory_xact_lock_shared(${running(request.principalId, request.key)}))`,
         command: request.command,
         inputHash: request.inputHash,
       })

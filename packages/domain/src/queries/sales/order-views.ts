@@ -145,6 +145,36 @@ export function orderViewQuery(ctx: Ctx, input: Filter, matches: SalesMatches | 
     .limit(input.limit + 1);
 }
 
+/** Which views the list offers a filter on: a hold on what needs attention and on all, a state on all. */
+const HAS_FILTER: Record<OrderView, (input: Filter) => boolean> = {
+  attention: (input) => input.heldForCredit === true && input.state === undefined,
+  on_the_way: () => false,
+  delivered: () => false,
+  all: () => true,
+};
+
+/**
+ * The counts beside the views, each of the list its tab opens: under the filter where that view
+ * offers it, and of the whole view where it does not. `count` reads the four under one filter.
+ */
+async function countsOfTabs(
+  input: Filter,
+  count: (input: Filter) => Promise<OrderViewCountsDto | undefined>,
+): Promise<OrderViewCountsDto | null> {
+  const filtered = await count(input);
+  if (filtered === undefined) return null;
+  if (input.state === undefined && input.heldForCredit !== true) return filtered;
+  const whole = await count({ ...input, state: undefined, heldForCredit: undefined });
+  if (whole === undefined) return null;
+  const of = (view: OrderView) => (HAS_FILTER[view](input) ? filtered : whole)[view];
+  return {
+    attention: of('attention'),
+    on_the_way: of('on_the_way'),
+    delivered: of('delivered'),
+    all: of('all'),
+  };
+}
+
 /** The counts of the four views under the same filters, in one pass over the caller's orders. */
 export function orderViewCountsQuery(
   ctx: Pick<Ctx, 'entityIds'>,
@@ -227,18 +257,21 @@ async function readView(ctx: Ctx, input: Filter) {
           sql`app.order_search_ids(${input.q}, null, ${SALES_SEARCH_CAP})`,
         );
   const rows = await orderViewQuery(ctx, input, matches);
-  const [counts] =
+  const counts =
     input.cursor === undefined
-      ? ((await ctx.tx.execute(
-          orderViewCountsQuery(ctx, input, matches),
-        )) as unknown as OrderViewCountsDto[])
-      : [];
+      ? await countsOfTabs(input, async (under) => {
+          const [row] = (await ctx.tx.execute(
+            orderViewCountsQuery(ctx, under, matches),
+          )) as unknown as OrderViewCountsDto[];
+          return row;
+        })
+      : null;
   return {
     rows: rows
       .slice(0, input.limit)
       .map((row) => ({ row, place: { value: row.sortValue, id: row.id } })),
     more: rows.length > input.limit,
-    counts: counts ?? null,
+    counts,
     capped: matchesCapped(matches),
   };
 }
@@ -340,10 +373,15 @@ export async function listOrderViewWithoutPrices(
   const rows = (await ctx.tx.execute(
     orderViewWithoutPricesQuery(input, accounts),
   )) as unknown as RowWithoutPrices[];
-  const [counts] =
+  const counts =
     input.cursor === undefined
-      ? await ctx.tx.execute(orderViewCountsWithoutPricesQuery(input, accounts))
-      : [];
+      ? await countsOfTabs(input, async (under) => {
+          const [row] = (await ctx.tx.execute(
+            orderViewCountsWithoutPricesQuery(under, accounts),
+          )) as unknown as OrderViewCountsDto[];
+          return row;
+        })
+      : null;
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return OrderViewPageWithoutPricesDto.parse({
@@ -362,6 +400,6 @@ export async function listOrderViewWithoutPrices(
         ? encodeCursor({ at: last.sortValue, id: last.id })
         : null,
     searchCapped: accounts !== null && accounts.length >= SALES_SEARCH_CAP,
-    counts: counts ?? null,
+    counts,
   });
 }

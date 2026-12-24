@@ -246,10 +246,9 @@ export async function searchOrderItems(
   checkPermission(ctx.principal, 'sales.order.create', 'own');
   const { priceListId } = await dealerPricing(ctx, input, now);
   return PricedSearchDto.parse({
-    choices:
-      priceListId === null
-        ? []
-        : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, false),
+    ...(priceListId === null
+      ? { choices: [], more: false }
+      : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, false)),
     kitsOffered: false,
   });
 }

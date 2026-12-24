@@ -13,7 +13,9 @@ import { useOpenFile } from '../files/use-open-file';
 import { Day } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
-import { useCommand, type CommandFailure } from '../screens/use-command';
+import { useRecord, useRecordCommand } from '../screens/record-watch';
+import type { CommandFailure } from '../screens/use-command';
+import { useFollowing } from '../screens/use-following';
 import { PageMore } from '../shell/page-more';
 import type { PaymentDialogTarget } from './payment-dialogs';
 import { RowsTable } from './rows-table';
@@ -32,11 +34,13 @@ const PaymentDialog = dynamic(() => import('./payment-dialogs').then((m) => m.Pa
 export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   const t = useTranslations('finance');
   const router = useRouter();
-  const [view, setView] = useState(initial);
+  const [view, setView] = useFollowing(initial);
+  // Read again after a refusal, or not known after a lost answer: nothing is offered meanwhile.
+  const held = useRecord().standing !== 'known';
   const [dialog, setDialog] = useState<PaymentDialogTarget | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
-  const issue = useCommand(issueProforma);
-  const plan = useCommand(planMilestones);
+  const issue = useRecordCommand(issueProforma);
+  const plan = useRecordCommand(planMilestones);
   const pdf = useOpenFile();
   const ref = { entityId: view.entityId, orderId: view.orderId };
 
@@ -70,6 +74,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
               size="sm"
               variant="secondary"
               pending={plan.pending}
+              disabled={held}
               onClick={() => {
                 plan.run(ref, () => void reload(t('tab.planned')));
               }}
@@ -82,6 +87,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
               size="sm"
               variant="secondary"
               pending={issue.pending}
+              disabled={held}
               onClick={() => {
                 issue.run(ref, () => void reload(t('tab.issued')));
               }}
@@ -113,7 +119,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
       ) : (
         <Milestones
           milestones={view.milestones}
-          canWaive={view.canWaive}
+          canWaive={view.canWaive && !held}
           onWaive={(milestone) => {
             setDialog({ kind: 'waive', milestone });
           }}
@@ -153,7 +159,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
             actions: (
               <ProformaActions
                 proforma={proforma}
-                canCancel={view.canCancelProforma}
+                canCancel={view.canCancelProforma && !held}
                 opening={pdf.opening}
                 onOpen={(fileId) => {
                   pdf.open(fileId);
@@ -167,7 +173,7 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
         />
       )}
 
-      {dialog === undefined ? null : (
+      {dialog === undefined || !offered(dialog, view) ? null : (
         <PaymentDialog
           target={dialog}
           onClose={() => {
@@ -178,6 +184,16 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
       )}
     </section>
   );
+}
+
+/** Whether the payment or the proforma is still one to act on, once the page has been read again. */
+function offered(target: PaymentDialogTarget, view: OrderPaymentsDto): boolean {
+  if (target.kind === 'waive') {
+    const now = view.milestones.find((m) => m.id === target.milestone.id);
+    return view.canWaive && now !== undefined && milestoneOpen(now.state);
+  }
+  const now = view.proformas.find((p) => p.id === target.proforma.id);
+  return view.canCancelProforma && now?.state === 'issued';
 }
 
 type FinanceT = ReturnType<typeof useTranslations<'finance'>>;

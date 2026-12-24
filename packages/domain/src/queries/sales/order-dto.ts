@@ -168,6 +168,19 @@ export function salesOrderRecordOf(
 /** A reason stands in, so the check asks only whether a person may make the move now. */
 const GIVEN = 'given when asked';
 
+/**
+ * When a person last moved the order: its state, its hold or its release, each of which names its
+ * person in `updated_by`. The row's own last write may be the plan of its payments.
+ */
+function lastMoveAt(row: {
+  stateChangedAt: Date;
+  creditHeldAt: Date | null;
+  creditReleasedAt: Date | null;
+}): Date {
+  const moves = [row.stateChangedAt, row.creditHeldAt, row.creditReleasedAt];
+  return new Date(Math.max(...moves.map((at) => at?.getTime() ?? 0)));
+}
+
 /** Whether the machine lets this principal fire `event` on the order now. */
 function allows(principal: Principal, record: SalesOrderRecord, event: SalesOrderEvent, now: Date) {
   try {
@@ -203,6 +216,7 @@ export async function readSalesOrder(
   const maker = alias(schema.principals, 'maker');
   const confirmer = alias(schema.principals, 'confirmer');
   const releaser = alias(schema.principals, 'releaser');
+  const changer = alias(schema.principals, 'changer');
   const [row] = await ctx.tx
     .select({
       ...getTableColumns(so),
@@ -212,6 +226,7 @@ export async function readSalesOrder(
       createdByName: maker.displayName,
       confirmedByName: confirmer.displayName,
       releasedByName: releaser.displayName,
+      changedByName: changer.displayName,
     })
     .from(so)
     .innerJoin(a, eq(a.id, so.accountId))
@@ -220,6 +235,7 @@ export async function readSalesOrder(
     .leftJoin(maker, eq(maker.id, so.createdBy))
     .leftJoin(confirmer, eq(confirmer.id, so.confirmedBy))
     .leftJoin(releaser, eq(releaser.id, so.creditReleaseBy))
+    .leftJoin(changer, and(eq(changer.id, so.updatedBy), eq(changer.kind, 'user')))
     .where(and(eq(so.id, orderId), eq(so.entityId, entityId)))
     .limit(1);
   if (!row) {
@@ -281,6 +297,7 @@ export async function readSalesOrder(
     createdAt: row.createdAt.toISOString(),
     createdByName: row.createdByName,
     stateChangedAt: row.stateChangedAt.toISOString(),
+    lastChange: { at: lastMoveAt(row).toISOString(), byName: row.changedByName },
     confirmedAt: row.confirmedAt?.toISOString() ?? null,
     confirmedByName: row.confirmedByName,
     creditHold,

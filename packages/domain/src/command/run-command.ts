@@ -218,6 +218,23 @@ function guardPermission<I extends z.ZodType, O extends z.ZodType>(
 }
 
 /**
+ * Whether someone may run a command at all, without an input: for a permission named by the input,
+ * any one it can name.
+ */
+export function checkMayRun(
+  principal: Principal,
+  command: Pick<AnyCommand, 'name' | 'permission' | 'minScope'>,
+): void {
+  if (typeof command.permission === 'string') {
+    checkPermission(principal, command.permission, command.minScope ?? 'own');
+    return;
+  }
+  if (!command.permission.keys.some((key) => hasGrant(principal.permissions, key, 'own'))) {
+    throw new DomainError('forbidden', `${principal.roleKey} may not run ${command.name}`);
+  }
+}
+
+/**
  * One requirement: its permission at its scope, and, when it is for people only, a person as
  * `checkPerson` asks (no agent, voice session or system principal), with the same reason.
  */

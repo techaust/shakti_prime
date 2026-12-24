@@ -26,7 +26,9 @@ import {
   type OrderDealersDto,
   type OrderHistoryDto,
   type OrderPaidDto,
+  type OrderContactDto,
   type OrderPapersDto,
+  type OrderViewSizesDto,
   type OrderViewPageDto,
   type OrderViewPageWithoutPricesDto,
   type OrderWaitDto,
@@ -58,7 +60,9 @@ import {
   readOrderHistory,
   readOrderHistoryWithoutPrices,
   readOrderPaid,
+  readOrderContact,
   readOrderPapers,
+  readOrderViewSizes,
   readOrderWait,
   recordDealerOutstanding as recordDealerOutstandingCommand,
   releaseCredit as releaseCreditCommand,
@@ -290,6 +294,36 @@ export async function orderPapers(rawInput: unknown): Promise<ActionResult<Order
       { entityIds: [input.entityId], requestId },
       (context) => readOrderPapers(context, input),
       { name: 'orderPapers' },
+    );
+  });
+}
+
+/** The customer's main contact, for calling about the order; null for who does not read them. */
+export async function orderContact(rawInput: unknown): Promise<ActionResult<OrderContactDto>> {
+  return toResult('orderContact', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderContact(context, input),
+      { name: 'orderContact' },
+    );
+  });
+}
+
+/** The counts beside the views of one order. */
+export async function orderViewSizes(rawInput: unknown): Promise<ActionResult<OrderViewSizesDto>> {
+  return toResult('orderViewSizes', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderViewSizes(context, input),
+      { name: 'orderViewSizes' },
     );
   });
 }

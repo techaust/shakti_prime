@@ -1,26 +1,35 @@
-import type { DealerOrderCreditDto, OrderPaidDto, SalesOrderDto } from '@shakti/contracts';
-import type { CardField } from '@shakti/ui';
+import type {
+  DealerOrderCreditDto,
+  OrderContactDto,
+  OrderPaidDto,
+  SalesOrderDto,
+} from '@shakti/contracts';
+import { Button, type CardField } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
+import { CallIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { customerHref } from '../../screens/customers';
-import { formatRupees } from '../../screens/format';
+import { formatPhone, formatRupees } from '../../screens/format';
 import { DealerCredit } from '../sales-builder/dealer-credit';
 
 /**
  * Beside every view of an order: its total; what is paid of it and still to pay, for whoever reads
- * payments; and while a dealer's order is a draft, how it stands against their credit. Every sum is
- * the server's.
+ * payments; while a dealer's order is a draft, how it stands against their credit; and whom to call
+ * about it, by the rule of the customer's own page. Every sum is the server's.
  */
 export function OrderAside({
   order,
   paid,
   credit,
+  contact,
 }: {
   order: SalesOrderDto;
   paid: OrderPaidDto | undefined;
   credit: DealerOrderCreditDto | null;
+  /** Their main contact, for whoever reads the customer. */
+  contact: OrderContactDto;
 }) {
   const t = useTranslations('orders.page');
   const amount = (id: string, label: string, value: string): CardField => ({
@@ -59,6 +68,34 @@ export function OrderAside({
         >
           {order.customerName}
         </Link>
+        {contact === null ? null : (
+          <>
+            <Facts
+              items={[
+                {
+                  id: 'contact',
+                  label: t('contact'),
+                  value: (
+                    <>
+                      <span className="block break-words">{contact.name}</span>
+                      {contact.e164 === null ? null : (
+                        <span className="block tabular-nums">{formatPhone(contact.e164)}</span>
+                      )}
+                    </>
+                  ),
+                },
+              ]}
+            />
+            {contact.mayCall && contact.e164 !== null ? (
+              <Button asChild variant="secondary" size="sm" className="self-start">
+                <a href={`tel:${contact.e164}`} aria-label={t('callNamed', { name: contact.name })}>
+                  <CallIcon aria-hidden />
+                  {t('call')}
+                </a>
+              </Button>
+            ) : null}
+          </>
+        )}
       </Section>
     </>
   );

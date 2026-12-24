@@ -97,3 +97,6 @@ export const SUBSIDY_SCHEMES = [
 
 /** The largest quantity one quote line takes (`QUOTE_MAX_QTY`). */
 export const QUOTE_MAX_QTY = 100_000;
+
+/** The most items and kits a form's search shows (`PRICED_SEARCH_LIMIT`). */
+export const PRICED_SEARCH_LIMIT = 8;

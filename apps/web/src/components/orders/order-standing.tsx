@@ -1,6 +1,6 @@
 'use client';
 
-import type { OrderViewWait, SalesOrderDto } from '@shakti/contracts';
+import type { SalesOrderDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -9,33 +9,39 @@ import Link from 'next/link';
 import { formatCount, formatRupees } from '../../screens/format';
 import {
   LOAN_PLACE,
-  orderBand,
   orderViewHref,
+  type OrderBand,
   type OrderPageView,
 } from '../../screens/order-record';
+import { dayValues } from '../sales-lists/day';
 
-/** Why the credit check held the order, with the figures its hold keeps. */
-export function useHoldFacts(order: Pick<SalesOrderDto, 'creditHold' | 'customerName'>): string {
+/**
+ * Why the credit check held the order, with the figures of the day it did, which it names: today's
+ * stand in the credit box. Nothing for someone the server tells no reason (`readsHoldFigures()`).
+ */
+function HoldFacts({ order }: { order: Pick<SalesOrderDto, 'creditHold' | 'customerName'> }) {
   const t = useTranslations('orders.hold');
   const hold = order.creditHold;
-  if (hold === null) return '';
-  const name = order.customerName;
+  if (hold === null) return null;
+  const about = { name: order.customerName, ...dayValues(hold.heldAt) };
   switch (hold.reason) {
+    case null:
+      return null;
     case 'credit_limit_exceeded':
-      return t('overLimit', {
-        name,
+      return t.rich('overLimit', {
+        ...about,
         exposure: formatRupees(hold.exposure ?? '0.00'),
         limit: formatRupees(hold.limit ?? '0.00'),
       });
     case 'credit_overdue':
-      return t('overdue', {
-        name,
+      return t.rich('overdue', {
+        ...about,
         invoice: hold.invoiceNo ?? '',
         days: formatCount(hold.invoiceAgeDays ?? 0),
         creditDays: formatCount(hold.creditDays ?? 0),
       });
     case 'credit_limit_missing':
-      return t('noLimit', { name });
+      return t.rich('noLimit', about);
   }
 }
 
@@ -46,25 +52,35 @@ export function useHoldFacts(order: Pick<SalesOrderDto, 'creditHold' | 'customer
  */
 export function OrderStanding({
   order,
-  wait,
+  band,
   recordsPayments,
   sendsGoods,
   openView,
+  busy,
   onRelease,
+  onReadAgain,
 }: {
   order: SalesOrderDto;
-  wait: OrderViewWait | null;
+  /** What the page says first (`orderBand()`). */
+  band: OrderBand;
   /** The person records payments, so an awaited one is theirs to move on. */
   recordsPayments: boolean;
   /** The person sends the goods. */
   sendsGoods: boolean;
   /** The view that is open, which needs no button to it. */
   openView: OrderPageView;
-  onRelease: () => void;
+  /** The page is read again, so it offers no step yet. */
+  busy: boolean;
+  /** Asks to release the hold; without it today's credit is not known, so nobody can decide yet. */
+  onRelease: (() => void) | undefined;
+  onReadAgain: () => void;
 }) {
   const t = useTranslations('orders.band');
-  const facts = useHoldFacts(order);
-  const band = orderBand(order, wait);
+  const again = (
+    <Button variant="secondary" pending={busy} onClick={onReadAgain}>
+      {t('readAgain')}
+    </Button>
+  );
   const open = (view: 'dispatch' | 'payments', label: string, place = '') => (
     <Button asChild variant="secondary">
       <Link href={`${orderViewHref(order.entityId, order.id, view)}${place}` as '/orders'}>
@@ -79,15 +95,31 @@ export function OrderStanding({
         <WaitBand
           tone={band === 'holdLifted' || order.canRelease ? 'you' : 'others'}
           title={t(band === 'held' ? 'held.title' : 'holdLifted.title')}
-          detail={band === 'held' ? facts : t('holdLifted.detail')}
+          detail={
+            band === 'holdLifted' ? (
+              t('holdLifted.detail')
+            ) : (
+              <>
+                <HoldFacts order={order} />
+                {order.canRelease && onRelease === undefined ? ` ${t('held.creditNotRead')}` : null}
+              </>
+            )
+          }
           {...(order.canRelease
             ? {
-                action: (
-                  // The way on for a held order; plain once the order can be confirmed by itself.
-                  <Button variant={band === 'held' ? 'primary' : 'secondary'} onClick={onRelease}>
-                    {t('release')}
-                  </Button>
-                ),
+                action:
+                  onRelease === undefined ? (
+                    again
+                  ) : (
+                    // The way on for a held order; plain once it can be confirmed by itself.
+                    <Button
+                      variant={band === 'held' ? 'primary' : 'secondary'}
+                      pending={busy}
+                      onClick={onRelease}
+                    >
+                      {t('release')}
+                    </Button>
+                  ),
               }
             : band === 'held'
               ? { who: t('held.who') }
@@ -116,6 +148,21 @@ export function OrderStanding({
           title={t('notConfirmed.title')}
           detail={t('notConfirmed.detail')}
           who={t('notConfirmed.who')}
+        />
+      );
+    case 'looking':
+      return (
+        <div role="status">
+          <WaitBand tone="others" title={t('looking.title')} detail={t('looking.detail')} />
+        </div>
+      );
+    case 'notRead':
+      return (
+        <WaitBand
+          tone="failed"
+          title={t('notRead.title')}
+          detail={t('notRead.detail')}
+          action={again}
         />
       );
     case 'payment':

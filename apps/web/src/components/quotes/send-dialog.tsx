@@ -18,7 +18,7 @@ import { formatRupees } from '../../screens/format';
 import { dayValues } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
-import { useCommand } from '../screens/use-command';
+import { useRecordCommand } from '../screens/record-watch';
 
 /** Why WhatsApp cannot take the quote now, each with its sentence in `quotes.send.reasons`. */
 const REASONS = [
@@ -59,7 +59,7 @@ export function SendDialog({
   const common = useTranslations('common');
   const [channel, setChannel] = useState<'recorded' | 'whatsapp'>('recorded');
   const [whatsapp, setWhatsapp] = useState<WhatsAppState>('checking');
-  const { run, pending, failure } = useCommand(sendQuote);
+  const { run, pending, failure } = useRecordCommand(sendQuote, { onUnsure: onCancel });
 
   useEffect(() => {
     let current = true;

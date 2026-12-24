@@ -1043,6 +1043,8 @@
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
     "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
+    "answer_unknown": "The answer did not arrive, so we don't know yet if this was saved. Check your connection, then look again.",
+    "answer_not_saved": "The answer did not arrive. We looked, and nothing was saved. Try again.",
     "not_saved": "This did not go through, so nothing was saved. Please try again."
   },
   "auth": {
@@ -2483,6 +2485,15 @@
       "openAgain": "Open this page again",
       "was": "What you read",
       "now": "Now"
+    },
+    "record": {
+      "unsure": "We don't know yet if that was saved",
+      "unsureNext": "The answer did not arrive. Check your connection, then look again before you do anything else here.",
+      "lookAgain": "Look again",
+      "notSaved": "That was not saved",
+      "notSavedNext": "The answer did not arrive. We looked, and nothing was saved. Try again if it is still right.",
+      "changedBy": "Last changed {when} by {name}.",
+      "changedAt": "Last changed {when}."
     },
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
     "device": "{browser} on {system}",
@@ -7616,6 +7627,9 @@
       "suggestionApprove": "The Sizing and Quote agent suggested these lines. Change what you need, then approve them: the quote is made and is not sent.",
       "suggestionSizedAgain": "The lead was sized again after this was suggested, so it cannot be approved. Make the quote from the new sizing instead.",
       "suggestionLiveQuote": "This lead already has a quote.",
+      "unsentTitle": "Quote {number} for this lead is not sent yet",
+      "unsentDetail": "Send that one, or make another here if the customer needs a different one.",
+      "openUnsent": "Open that quote",
       "suggestionSizedAgainNext": "Reject the suggestion in the Agent Inbox, then start a new quote from the new sizing.",
       "backToInbox": "Back to the Agent Inbox",
       "startNewQuote": "Start a new quote",
@@ -7652,6 +7666,14 @@
       "withdrawReasonMissing": "Say why it is withdrawn.",
       "submitWithdraw": "Withdraw the quote",
       "withdrawn": "Quote withdrawn.",
+      "nowIs": {
+        "draft": "This quote is not sent yet",
+        "sent": "This quote is now sent",
+        "accepted": "This quote is now accepted",
+        "expired": "This quote has now run out",
+        "superseded": "A newer quote now replaces this one",
+        "withdrawn": "This quote is now withdrawn"
+      },
       "failedTitle": "We could not show this quote",
       "failedDetail": "It is safe. Check your internet connection, then try again.",
       "acceptedHow": {
@@ -7842,6 +7864,10 @@
       "stepFor": "{step}: {name}",
       "namePlace": "{name}, {place}",
       "with": "with {name}",
+      "sizedHp": "{size} HP pump, sized on <time>{day}</time>.",
+      "sizedKwp": "{size} kWp rooftop system, sized on <time>{day}</time>.",
+      "sizedOn": "Sized on <time>{day}</time>.",
+      "list": "Prices from {list}.",
       "gaps": {
         "size_missing": {
           "what": "Not sized yet.",
@@ -8942,9 +8968,9 @@
       "cancelled": "Cancelled"
     },
     "hold": {
-      "overLimit": "With this order {name} would owe {exposure}. Their credit limit is {limit}.",
-      "overdue": "{name} has not paid invoice {invoice}, which is {days} days old. Their credit days are {creditDays}.",
-      "noLimit": "No credit limit is set for {name}. Accounts can set one."
+      "overLimit": "When it was held on <time>{day}</time>, {name} would have owed {exposure} with this order. Their credit limit was {limit}.",
+      "overdue": "When it was held on <time>{day}</time>, {name} had not paid invoice {invoice}, then {days} days old. Their credit days were {creditDays}.",
+      "noLimit": "When it was held on <time>{day}</time>, no credit limit was set for {name}. Accounts can set one."
     },
     "page": {
       "tier": "Price list",
@@ -8977,10 +9003,32 @@
       "atAGlance": "The order at a glance",
       "withGst": "Total with GST",
       "paid": "Paid",
-      "toPay": "Still to pay"
+      "toPay": "Still to pay",
+      "contact": "Contact",
+      "call": "Call",
+      "callNamed": "Call {name}",
+      "nowIs": {
+        "held": "This order is now held for credit",
+        "draft": "This order is not confirmed yet",
+        "confirmed": "This order is now confirmed",
+        "partially_dispatched": "This order is now partly delivered",
+        "dispatched": "This order is now delivered",
+        "invoiced": "This order is now invoiced",
+        "closed": "This order is now closed",
+        "cancelled": "This order is now cancelled"
+      }
     },
     "release": {
       "title": "Release order {number}?",
+      "owes": "Today {name} would owe {amount} with this order. Their credit limit is {limit}.",
+      "owesNoLimit": "Today {name} would owe {amount} with this order. No credit limit is set for them.",
+      "oldest": "Their oldest unpaid invoice is {invoice}, and they have {days, plural, one {# credit day} other {# credit days}}.",
+      "facts": {
+        "owesWithOrder": "Owed with this order",
+        "limit": "Credit limit",
+        "creditDays": "Credit days",
+        "oldestInvoiceNo": "Oldest unpaid invoice"
+      },
       "intro": "The order can then be confirmed once. Your name and the reason are kept.",
       "reason": "Why it is released",
       "reasonMissing": "Say why it is released.",
@@ -8990,6 +9038,8 @@
     "cancel": {
       "title": "Cancel order {number}?",
       "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "introDraft": "It is not confirmed yet, so no stock is set aside for it. A cancelled order can't be confirmed again.",
+      "state": "Where the order stands",
       "reason": "Why it is cancelled",
       "reasonMissing": "Say why it is cancelled.",
       "submit": "Cancel the order",
@@ -9044,6 +9094,7 @@
       "release": "Release the hold",
       "held": {
         "title": "This order waits for a credit decision",
+        "creditNotRead": "Their credit of today could not be read, so nothing can be decided yet.",
         "who": "An Executive decides"
       },
       "holdLifted": {
@@ -9060,6 +9111,15 @@
         "title": "This order is not confirmed yet",
         "detail": "Its stock is set aside once it is.",
         "who": "The salesperson confirms it"
+      },
+      "readAgain": "Try again",
+      "looking": {
+        "title": "Confirmed. Looking at what it waits for",
+        "detail": "What it waits for, if anything, shows here in a moment."
+      },
+      "notRead": {
+        "title": "We could not read what this order waits for",
+        "detail": "The order is safe. Do not send its goods until this shows what it waits for."
       },
       "payment": {
         "title": "A payment due before dispatch is awaited",
@@ -12559,7 +12619,7 @@
     },
     "waive": {
       "title": "Waive this payment",
-      "intro": "The customer will not be asked for this payment, and a dispatch no longer waits for it. Say why.",
+      "intro": "The customer will not be asked for {payment}, {amount}, and a dispatch no longer waits for it. Say why.",
       "reason": "Why it is waived",
       "submit": "Waive payment",
       "done": "Payment waived"
@@ -15789,6 +15849,10 @@
     },
     "addFirst": "Add an item first.",
     "chooseHowMany": "Choose how many.",
+    "wholeOnly": "Whole pieces only. Write a number such as 2 or 3.",
+    "numberWhole": "Write a whole number, such as 2 or 1000.",
+    "numberParts": "Write a number such as 1000 or 10.5, with at most 3 decimals.",
+    "priceMoved": "The price changed from {was} to {now} since you added it.",
     "tooMany": "One line takes at most {max}. Lower the quantity.",
     "kitCode": "Kit {code}",
     "asOneJob": "Supply and installation as one job",
@@ -15825,7 +15889,8 @@
       "nothing": "Nothing on this price list has that name or code. Try part of the code.",
       "failed": "The items could not be looked up. Check your internet connection.",
       "again": "Try again",
-      "found": "{count, plural, one {# found} other {# found}}"
+      "found": "{count, plural, one {# found} other {# found}}",
+      "foundMore": "The first {count} are shown. Type more of the name for the others."
     },
     "total": {
       "quote": "The total of the quote",
@@ -15842,6 +15907,14 @@
       "quote": "The quote was not made",
       "order": "The order was not made"
     },
+    "unsure": {
+      "quote": "We don't know yet if the quote was made",
+      "order": "We don't know yet if the order was made"
+    },
+    "unsureNext": "The answer did not arrive. Check your connection, then look again. If it was made, it opens.",
+    "lookAgain": "Look again",
+    "readTotal": "Read the total first",
+    "readTotalNext": "There is no total of these lines yet. When it stands beside them, press again.",
     "credit": {
       "owes": "Owes today",
       "withOrder": "With this order",

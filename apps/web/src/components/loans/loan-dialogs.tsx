@@ -28,7 +28,7 @@ import { moneyFromTyped } from '../../screens/format';
 import { lenderNameOk, LOAN_REFERENCE } from '../../screens/loans';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useRecordCommand } from '../screens/record-watch';
 
 export type LoanDialogKind = 'create' | 'sanction' | 'disburse' | 'reject' | 'waive';
 
@@ -102,7 +102,7 @@ function Footer({
 
 function CreateForm({ view, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(createLoan);
+  const { run, pending, failure } = useRecordCommand(createLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'lenderId',
     'lenderName',
@@ -220,7 +220,7 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
 
 function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(sanctionLoan);
+  const { run, pending, failure } = useRecordCommand(sanctionLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, ['sanctionedAmount', 'reference']);
   const [problem, setProblem] = useState<'amount' | 'reference' | undefined>();
   if (loan === undefined) return null;
@@ -294,7 +294,7 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function DisburseForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(disburseLoan);
+  const { run, pending, failure } = useRecordCommand(disburseLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reference']);
   const [problem, setProblem] = useState<'reference' | undefined>();
   if (loan === undefined) return null;
@@ -341,7 +341,7 @@ function DisburseForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(rejectLoan);
+  const { run, pending, failure } = useRecordCommand(rejectLoan, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
   if (loan === undefined) return null;
 
@@ -371,7 +371,7 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
 
 function WaiveForm({ view, loan, onClose, onSaved }: FormProps) {
   const t = useTranslations('loans');
-  const { run, pending, failure } = useCommand(waiveLoanGates);
+  const { run, pending, failure } = useRecordCommand(waiveLoanGates, { onUnsure: onClose });
   const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
   if (loan === undefined) return null;
 

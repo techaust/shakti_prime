@@ -2,9 +2,11 @@ import {
   hasGrant,
   type DealerOrderCreditDto,
   type ExtendAuthority,
+  type OrderContactDto,
   type OrderDispatchesDto,
   type OrderLineWithoutPricesDto,
   type OrderPaidDto,
+  type OrderViewSizesDto,
   type Principal,
   type SalesOrderDto,
 } from '@shakti/contracts';
@@ -25,10 +27,12 @@ import {
   dealerOrderCredit,
   getOrder,
   getOrderWithoutPrices,
+  orderContact,
   orderHistory,
   orderHistoryWithoutPrices,
   orderPaid,
   orderPapers,
+  orderViewSizes,
   orderWait,
 } from '../../../../../actions/orders';
 import { orderProject } from '../../../../../actions/projects';
@@ -132,6 +136,7 @@ export default async function OrderPage({
   const reach = reachOf(principal);
   // Whoever sees orders without their prices is told what one waits for with its own form.
   const priceless = seesOrdersWithoutPrices(principal);
+  const sizesRead = orderViewSizes(ref);
   const [order, withoutPrices, known] = await Promise.all([
     getOrder(ref),
     priceless ? getOrderWithoutPrices(ref) : undefined,
@@ -153,7 +158,12 @@ export default async function OrderPage({
           company={company}
           onDispatchView={open === 'dispatch'}
           tabs={
-            <OrderTabs {...ref} views={views} open={open} counts={{ items: data.lines.length }} />
+            <OrderTabs
+              {...ref}
+              views={views}
+              open={open}
+              counts={countsOf(data, await sizesRead)}
+            />
           }
         >
           {open === 'dispatch' ? (
@@ -196,7 +206,7 @@ export default async function OrderPage({
   const { data } = order;
   const waits = known ?? (await orderWait(ref));
   const draft = data.state === 'draft';
-  const [draftLoans, paid, credit, project] = await Promise.all([
+  const [draftLoans, paid, credit, project, contact, sizes] = await Promise.all([
     // A draft has no payments yet; it may have the customer's loan.
     draft ? getOrderLoans(ref) : undefined,
     reach.readsPayments && !draft ? orderPaid(ref) : undefined,
@@ -204,6 +214,8 @@ export default async function OrderPage({
       ? dealerOrderCredit({ entityId, accountId: data.accountId, orderId })
       : undefined,
     projectOf(principal, ref, data),
+    orderContact(ref),
+    sizesRead,
   ]);
   const hasLoan = draftLoans?.ok === true && draftLoans.data.loans.length > 0;
   // A draft with no loan has no Payments view, but a person may start one: from More, by its address.
@@ -215,20 +227,22 @@ export default async function OrderPage({
   const open = openOrderView(query, views);
   return (
     <OrderScreen
-      // A fresh screen when the order moves on, so what stands beside it reads again with it.
-      key={[orderId, data.state, data.creditHold?.heldAt, data.creditRelease?.releasedAt].join(':')}
+      // One screen for as long as the order is open: it follows each reading, and says what moved.
+      key={orderId}
       initial={data}
       company={company}
-      wait={waits.ok ? waits.data.wait : null}
+      wait={waits.ok ? waits.data.wait : undefined}
+      credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
       recordsPayments={reach.recordsPayments}
       sendsGoods={reach.sendsGoods}
       openView={open}
       startsLoan={startsLoan && open !== 'payments'}
       project={project}
-      tabs={<OrderTabs {...ref} views={views} open={open} counts={{ items: data.lines.length }} />}
+      tabs={<OrderTabs {...ref} views={views} open={open} counts={countsOf(data, sizes)} />}
       aside={
         <OrderAside
           order={data}
+          contact={answered<OrderContactDto>(contact) ?? null}
           paid={answered<OrderPaidDto>(paid)}
           credit={answered<DealerOrderCreditDto | null>(credit) ?? null}
         />
@@ -257,6 +271,20 @@ export default async function OrderPage({
 
 const answered = <T,>(result: ActionResult<T> | undefined): T | undefined =>
   result?.ok === true ? result.data : undefined;
+
+/** What stands behind each view, where it could be counted: the tab's name alone says no less. */
+function countsOf(
+  order: { lines: readonly unknown[] },
+  sizes: ActionResult<OrderViewSizesDto>,
+): Partial<Record<OrderPageView, number>> {
+  const counted = sizes.ok ? sizes.data : undefined;
+  return {
+    items: order.lines.length,
+    ...(counted?.dispatch == null ? {} : { dispatch: counted.dispatch }),
+    ...(counted?.payments == null ? {} : { payments: counted.payments }),
+    ...(counted === undefined ? {} : { papers: counted.papers }),
+  };
+}
 
 /** The views this order has for this reader: a draft has nothing to send and nothing to pay yet. */
 function viewsOf(

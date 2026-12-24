@@ -6,10 +6,12 @@
  * That one says nothing was saved, so the two answers that come after something was saved stand
  * here with their own words (`actions/admin.ts`, `actions/tally.ts`). An answer that got lost is
  * `connection_lost`: nobody knows then whether the change was saved, and the sentence claims
- * neither.
+ * neither; `answer_unknown` and `answer_not_saved` say what a look for it found (`use-press.ts`).
  */
 export const SHORT_ERROR_KEYS = [
   'connection_lost',
+  'answer_unknown',
+  'answer_not_saved',
   'unauthorized',
   'rate_limited',
   'internal',

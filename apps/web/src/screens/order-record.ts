@@ -31,6 +31,9 @@ export type OrderBand =
   | 'holdLifted'
   | 'confirm'
   | 'notConfirmed'
+  /** It is confirmed, and what it waits for is being asked for, or could not be read. */
+  | 'looking'
+  | 'notRead'
   | Exclude<OrderViewWait, 'credit' | 'confirmation'>
   | 'clear'
   | 'done'
@@ -38,8 +41,13 @@ export type OrderBand =
 
 export function orderBand(
   order: Pick<SalesOrderDto, 'state' | 'creditHold' | 'canConfirm'>,
-  /** What it waits for once it is confirmed; the page asks the server for it. */
-  wait: OrderViewWait | null,
+  /**
+   * What it waits for once it is confirmed, which the page asks the server for: null for nothing,
+   * undefined when that could not be read.
+   */
+  wait: OrderViewWait | null | undefined,
+  /** The order moved on since `wait` was read. */
+  ahead = false,
 ): OrderBand {
   if (order.state === 'draft') {
     if (order.creditHold !== null) return order.canConfirm ? 'holdLifted' : 'held';
@@ -47,6 +55,8 @@ export function orderBand(
   }
   if (order.state === 'cancelled') return 'cancelled';
   if (!stillSending(order.state)) return 'done';
+  if (ahead) return 'looking';
+  if (wait === undefined) return 'notRead';
   return wait === null || wait === 'credit' || wait === 'confirmation' ? 'clear' : wait;
 }
 

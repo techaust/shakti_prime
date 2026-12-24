@@ -12,22 +12,22 @@ import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { z } from 'zod';
 import { checkPerson } from '../../command/run-command';
-import type { QuoteGap } from '../../sales/ready-to-quote';
+import { quoteReadiness, type QuoteGap } from '../../sales/ready-to-quote';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { parseQueryInput } from '../parse-input';
 import { customerMatches, uuidList } from './customer-matches';
-import { quoteReadinessOf } from './quote-readiness';
+import { quoteReadinessFactsOf } from './quote-readiness';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type Filter = z.output<typeof ListQuoteLeadsInput>;
 
-/** As many leads as `quoteReadinessOf()` judges at once. */
+/** As many leads as `quoteReadinessFactsOf()` reads at once. */
 const JUDGED = CONVERTING_BOARD_LIMIT;
 
 /**
  * The leads a quote is due for, changed last first, unexecuted so the plan can be read
  * (`tests/spike/open-leads-explain.ts`): open, Qualified or past it, with no quote that stands, of
- * those the person may quote. It bounds what `quoteReadinessOf()` then judges by the whole rule.
+ * those the person may quote. It bounds what `quoteReadiness()` then judges by the whole rule.
  */
 export function quoteLeadsQuery(
   ctx: Ctx,
@@ -104,16 +104,18 @@ interface JudgedLead {
 async function readLeads(ctx: Ctx, input: Filter, now: Date) {
   checkPerson(ctx.principal, 'sales.quote.leads');
   // Asked before anything is read, so a caller without the rule's three rights is refused.
-  await quoteReadinessOf(ctx, { leadIds: [] }, now);
+  await quoteReadinessFactsOf(ctx, { leadIds: [] }, now);
   const accounts = input.q === undefined ? null : await customerMatches(ctx, input.q);
   const found = await quoteLeadsQuery(ctx, input, accounts, now);
   const leads = found.slice(0, JUDGED);
-  const judged = await quoteReadinessOf(ctx, { leadIds: leads.map((l) => l.id) }, now);
+  const facts = await quoteReadinessFactsOf(ctx, { leadIds: leads.map((l) => l.id) }, now);
   const ready: JudgedLead[] = [];
   const missing: JudgedLead[] = [];
   for (const lead of leads) {
-    const readiness = judged.get(lead.id);
-    if (readiness?.state !== 'ready' && readiness?.state !== 'missing') continue;
+    const known = facts.get(lead.id);
+    if (known === undefined) continue;
+    const readiness = quoteReadiness(known, now);
+    if (readiness.state !== 'ready' && readiness.state !== 'missing') continue;
     const gaps: readonly QuoteGap[] = readiness.state === 'missing' ? readiness.gaps : [];
     const row = QuoteLeadRowDto.parse({
       opportunityId: lead.id,
@@ -125,6 +127,8 @@ async function readLeads(ctx: Ctx, input: Filter, now: Date) {
       pipelineName: lead.pipelineName,
       ownerName: lead.ownerName,
       gaps,
+      size: known.sized === null ? null : { ...known.sized, at: known.sized.at.toISOString() },
+      tierName: known.tierName,
     });
     (gaps.length === 0 ? ready : missing).push({ updatedAt: lead.updatedAt, row });
   }

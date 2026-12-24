@@ -90,6 +90,7 @@ export {
   COMMISSION_ACCRUAL_STATES,
   SUBSIDY_SCHEMES,
   QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT,
 } from './contract-values-by-area/sales';
 
 // Lead sources and incoming messages.

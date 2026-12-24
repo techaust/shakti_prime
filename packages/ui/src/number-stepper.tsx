@@ -12,6 +12,10 @@ import { settled, stepped, typedNumber } from './number-value';
  * given a number that is allowed: one outside the range or between two steps goes to the nearest
  * when the box is left, or at Enter before the form is sent. It stands inside a `Field`, which
  * names it.
+ *
+ * Where a number stands for money or goods, nothing is made another number behind the person's back:
+ * the caller holds the text itself (`typed`), says in the `Field` what is wrong with it, and the box
+ * keeps what was typed.
  */
 export function NumberStepper({
   value,
@@ -23,6 +27,7 @@ export function NumberStepper({
   lessLabel,
   moreLabel,
   name,
+  typed: held,
 }: {
   /** Null while the box is empty. */
   value: number | null;
@@ -36,6 +41,8 @@ export function NumberStepper({
   lessLabel: string;
   moreLabel: string;
   name?: string;
+  /** What stands in the box, kept and judged by the caller; `onValueChange` is then the buttons'. */
+  typed?: { text: string; onText: (text: string) => void };
 }) {
   // What is in the box while a person types: "7." is on its way to a number and must stay.
   const [typing, setTyping] = useState<string>();
@@ -46,10 +53,11 @@ export function NumberStepper({
     const next = stepped(value, direction, range);
     setTyping(undefined);
     setSaid(String(next));
-    if (next !== value) onValueChange(next);
+    if (held !== undefined || next !== value) onValueChange(next);
   };
   /** Ends the typing: the box shows the number the caller has, and it is one that is allowed. */
   const settle = () => {
+    if (held !== undefined) return;
     const typed = typing === undefined ? value : typedNumber(typing);
     setTyping(undefined);
     // What is no number is dropped, and the one before it stays.
@@ -78,14 +86,19 @@ export function NumberStepper({
     );
   };
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    // The minus, the box and the plus are one thing, and stay on one line: the box gives way.
+    <div className="flex min-w-0 items-center gap-2">
       {button(-1)}
       <Input
         name={name}
         inputMode={Number.isInteger(step) ? 'numeric' : 'decimal'}
         autoComplete="off"
-        value={typing ?? (value === null ? '' : String(value))}
+        value={held?.text ?? typing ?? (value === null ? '' : String(value))}
         onChange={(event) => {
+          if (held !== undefined) {
+            held.onText(event.target.value);
+            return;
+          }
           setTyping(event.target.value);
           const number = typedNumber(event.target.value);
           if (number === null || (number !== undefined && settled(number, range) === number)) {
@@ -100,7 +113,7 @@ export function NumberStepper({
           event.preventDefault();
           change(event.key === 'ArrowUp' ? 1 : -1);
         }}
-        className="w-20 text-center tabular-nums"
+        className="w-20 min-w-12 shrink text-center tabular-nums"
       />
       {button(1)}
       {unit === undefined ? null : <span className="text-text-muted">{unit}</span>}

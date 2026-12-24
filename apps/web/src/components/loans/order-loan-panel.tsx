@@ -11,8 +11,10 @@ import { ACTIVE_LOAN_STATE_VALUES } from '../../screens/contract-values';
 import { formatDateTime, formatRupees } from '../../screens/format';
 import { LOAN_GATE_TONE, LOAN_STATE_TONE } from '../../screens/loans';
 import { FailureMessage } from '../screens/failure';
-import type { CommandFailure } from '../screens/use-command';
+import { useRecord } from '../screens/record-watch';
 import { settle } from '../screens/settle';
+import type { CommandFailure } from '../screens/use-command';
+import { useFollowing } from '../screens/use-following';
 import type { LoanDialogKind } from './loan-dialogs';
 
 /** The dialogs load on first use, so the order page carries none of their code until then. */
@@ -32,6 +34,27 @@ function activeLoan(loans: readonly CustomerLoanDto[]): CustomerLoanDto | undefi
   return loans.find((l) => (ACTIVE_LOAN_STATE_VALUES as readonly string[]).includes(l.state));
 }
 
+/** Whether a move is still the loan's to make, once the page has been read again. */
+function offered(
+  kind: LoanDialogKind,
+  { canWrite, canWaive }: OrderLoansDto,
+  active: CustomerLoanDto | undefined,
+  heldBy: CustomerLoanDto | undefined,
+): boolean {
+  switch (kind) {
+    case 'create':
+      return canWrite && active === undefined;
+    case 'sanction':
+      return canWrite && active?.state === 'applied';
+    case 'disburse':
+      return canWrite && active?.state === 'sanctioned';
+    case 'reject':
+      return canWrite && (active?.state === 'applied' || active?.state === 'sanctioned');
+    case 'waive':
+      return canWaive && heldBy !== undefined;
+  }
+}
+
 /**
  * The order's Loan tab (docs/03-roadmap-appendix/phase4.md §6.2, PRD CRM-08): whether the dispatch
  * waits for the customer's loan, the active loan with its lender, amounts and dates, and the moves
@@ -43,7 +66,9 @@ function activeLoan(loans: readonly CustomerLoanDto[]): CustomerLoanDto | undefi
 export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
   const t = useTranslations('loans');
   const router = useRouter();
-  const [view, setView] = useState(initial);
+  const [view, setView] = useFollowing(initial);
+  // Read again after a refusal, or not known after a lost answer: nothing is offered meanwhile.
+  const held = useRecord().standing !== 'known';
   const [dialog, setDialog] = useState<LoanDialogKind | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
   const active = activeLoan(view.loans);
@@ -85,7 +110,7 @@ export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
           {t('tab.title')}
         </h2>
         {view.canWrite && active === undefined ? (
-          <Button size="sm" variant="secondary" onClick={open('create')}>
+          <Button size="sm" variant="secondary" disabled={held} onClick={open('create')}>
             {t('tab.recordLoan')}
           </Button>
         ) : null}
@@ -99,7 +124,7 @@ export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-text-muted text-sm">{t('tab.turnedDownHelp')}</p>
           {view.canWaive ? (
-            <Button size="sm" variant="secondary" onClick={open('waive')}>
+            <Button size="sm" variant="secondary" disabled={held} onClick={open('waive')}>
               {t('tab.stopWaiting')}
             </Button>
           ) : null}
@@ -145,17 +170,17 @@ export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
               {t(`state.${active.state}`)}
             </StatusBadge>
             {view.canWrite && active.state === 'applied' ? (
-              <Button size="sm" onClick={open('sanction')}>
+              <Button size="sm" disabled={held} onClick={open('sanction')}>
                 {t('tab.recordSanction')}
               </Button>
             ) : null}
             {view.canWrite && active.state === 'sanctioned' ? (
-              <Button size="sm" onClick={open('disburse')}>
+              <Button size="sm" disabled={held} onClick={open('disburse')}>
                 {t('tab.recordPayout')}
               </Button>
             ) : null}
             {view.canWrite && (active.state === 'applied' || active.state === 'sanctioned') ? (
-              <Button size="sm" variant="secondary" onClick={open('reject')}>
+              <Button size="sm" variant="secondary" disabled={held} onClick={open('reject')}>
                 {t('tab.recordTurnDown')}
               </Button>
             ) : null}
@@ -193,7 +218,7 @@ export function OrderLoanPanel({ initial }: { initial: OrderLoansDto }) {
           </ul>
         </div>
       )}
-      {dialog === undefined ? null : (
+      {dialog === undefined || !offered(dialog, view, active, heldBy) ? null : (
         <LoanDialog
           kind={dialog}
           view={view}

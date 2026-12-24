@@ -13,6 +13,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, getTableColumns } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { transition } from '../../state-machines/define-machine';
 import { quoteMachine, type QuoteEvent } from '../../state-machines/machines/quote';
 import { toLineDto } from './line-dto';
@@ -129,12 +130,14 @@ export async function readQuote(
   const p = schema.principals;
   const o = schema.opportunities;
   const pl = schema.pipelines;
+  const changer = alias(schema.principals, 'changer');
   const [row] = await ctx.tx
     .select({
       ...getTableColumns(q),
       customerName: a.name,
       tierName: t.name,
       createdByName: p.displayName,
+      changedByName: changer.displayName,
       segment: pl.segment,
     })
     .from(q)
@@ -143,6 +146,7 @@ export async function readQuote(
     .innerJoin(pl, eq(pl.id, o.pipelineId))
     .leftJoin(t, eq(t.id, q.tierId))
     .leftJoin(p, eq(p.id, q.createdBy))
+    .leftJoin(changer, and(eq(changer.id, q.updatedBy), eq(changer.kind, 'user')))
     .where(and(eq(q.id, quoteId), eq(q.entityId, entityId)))
     .limit(1);
   if (!row) {
@@ -237,6 +241,11 @@ export async function readQuote(
     createdAt: quote.createdAt.toISOString(),
     createdByName: row.createdByName,
     stateChangedAt: quote.stateChangedAt.toISOString(),
+    // Its document is attached and its days run out by the system, which `updated_by` does not name.
+    lastChange: {
+      at: quote.stateChangedAt.toISOString(),
+      byName: state === 'expired' ? null : row.changedByName,
+    },
     sentAt: quote.sentAt?.toISOString() ?? null,
     canSend: may('send', 'sales.quote.send'),
     canRequote: may('requote', 'sales.quote.create'),

@@ -22,7 +22,7 @@ import { formatRupees } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { useRecordCommand } from '../screens/record-watch';
 
 /**
  * Record acceptance (docs/03-roadmap-appendix/phase1.md §8.3, SAL-05), loaded on first use by the quote page:
@@ -47,7 +47,7 @@ export function AcceptDialog({
   const files = useTranslations('files');
   const sayError = useSayError();
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(acceptQuote);
+  const { run, pending, failure } = useRecordCommand(acceptQuote, { onUnsure: onCancel });
   const [signed, setSigned] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
   const recorded = useRef<string | undefined>(undefined);

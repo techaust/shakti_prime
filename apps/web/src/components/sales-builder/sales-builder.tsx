@@ -6,9 +6,11 @@ import type {
   QuoteChoiceDto,
   QuoteLineDto,
   QuoteTotalsDto,
+  ShownTotal,
   SupplyKind,
 } from '@shakti/contracts';
 import { Button, Field, type CardField } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { Section } from '@shakti/ui/section';
 import { SuggestBox } from '@shakti/ui/suggest-box';
@@ -17,10 +19,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { previewLineAvailability } from '../../actions/reservations';
+import { PRICED_SEARCH_LIMIT } from '../../screens/contract-values';
 import { formatRupees } from '../../screens/format';
 import { useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
-import { settle } from '../screens/settle';
+import { mayBeSaved, settle } from '../screens/settle';
+import { useAsRead } from '../screens/use-as-read';
 import type { CommandFailure } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -65,8 +69,17 @@ export interface SalesBuilderProps<P extends Preview> {
   preview: (lines: ReturnType<typeof inputOf>[]) => Promise<ActionResult<P>>;
   /** What else the total depends on, such as the subsidy scheme. */
   alsoOf?: string;
-  /** The button that makes the document. */
-  make: { label: string; pending: boolean; run: (lines: ReturnType<typeof inputOf>[]) => void };
+  /**
+   * The button that makes the document, of the total the page shows. While nobody knows whether the
+   * last press made it (`unsure`, `usePress()`), the page offers `lookAgain` in its place.
+   */
+  make: {
+    label: string;
+    pending: boolean;
+    run: (lines: ReturnType<typeof inputOf>[], seen: ShownTotal) => void;
+    unsure: boolean;
+    lookAgain: () => void;
+  };
   /** Why the document was not made. */
   failure: CommandFailure | undefined;
   /** The document is made, so nothing is lost by leaving. */
@@ -197,9 +210,18 @@ export function SalesBuilder<P extends Preview>({
   const [checked, setChecked] = useState(false);
   // The line whose quantity, or the search box, takes the keyboard once it is drawn.
   const [goTo, setGoTo] = useState<{ key: number | undefined } | undefined>();
+  // The last search found more than it shows.
+  const [more, setMore] = useState(false);
+  // What the last press was of, and one that came before there was a total to read.
+  const [pressed, setPressed] = useState<{ of: string } & ShownTotal>();
+  const [early, setEarly] = useState(false);
   const total = useRunningTotal(lines, alsoOf, preview);
   const stock = useStock(entityId, total.answer);
-  const guard = useLeaveGuard(!done && linesKey(lines) !== linesKey(startsWith));
+  // What else the form began with: a scheme alone is a change that would be lost too.
+  const [startsAlso] = useState(alsoOf);
+  const guard = useLeaveGuard(
+    !done && (linesKey(lines) !== linesKey(startsWith) || alsoOf !== startsAlso),
+  );
   const searchId = `${form}-search`;
 
   useEffect(() => {
@@ -215,11 +237,32 @@ export function SalesBuilder<P extends Preview>({
   const old = total.working || total.failure !== undefined;
   const filled = complete(lines);
   const unfilled = lines.length - filled.length;
+  const of = `${alsoOf} ${linesKey(lines)}`;
+  // The total of the lines as they stand, which is what a press agrees to.
+  const current =
+    !old && unfilled === 0 && answer !== undefined ? answer.preview.totals.grandTotal : undefined;
+  // After a refusal the notice stands beside the new total for as long as the lines are the same.
+  const refusedOf = failure?.asRead !== undefined && pressed?.of === of ? pressed : undefined;
+  const { seen, changed, otherFailure } = useAsRead<ShownTotal>(
+    { grandTotal: refusedOf?.grandTotal ?? current ?? '' },
+    failure,
+    { grandTotal: { label: t('withGst'), show: formatRupees } },
+  );
+  // The document is being made, or may be made already: its lines stay as they were pressed.
+  const held = make.pending || make.unsure || done;
+
+  // Whatever refused it, the page's own prices and total are read again.
+  const { again } = total;
+  const attempt = failure?.attempt;
+  useEffect(() => {
+    if (attempt !== undefined) again();
+  }, [attempt, again]);
 
   function add(choice: QuoteChoiceDto) {
     const next = added(lines, choice);
     setLines(next.lines);
     setWords('');
+    setMore(false);
     setGoTo({ key: next.key });
   }
 
@@ -230,11 +273,24 @@ export function SalesBuilder<P extends Preview>({
       setGoTo({ key: wrong?.key });
       return;
     }
-    if (!make.pending) make.run(lines.map(inputOf));
+    if (make.pending || total.working) return;
+    setEarly(current === undefined);
+    if (current === undefined) return;
+    setPressed({ of, ...seen });
+    make.run(lines.map(inputOf), seen);
   }
 
-  const button = (
-    <Button pending={make.pending} onClick={makeIt}>
+  const button = make.unsure ? (
+    <Button pending={make.pending} onClick={make.lookAgain}>
+      {t('lookAgain')}
+    </Button>
+  ) : (
+    // While the total is worked out there is nothing yet to agree to.
+    <Button
+      pending={make.pending}
+      aria-disabled={total.working ? true : undefined}
+      onClick={makeIt}
+    >
       {make.label}
     </Button>
   );
@@ -251,7 +307,7 @@ export function SalesBuilder<P extends Preview>({
       {before}
       {warning?.(answer?.preview)}
       <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
-        <div className="flex min-w-0 flex-col gap-7">
+        <div className="flex min-w-0 flex-col gap-7" inert={held} aria-busy={make.pending}>
           <Section title={t('items')}>
             {lines.length === 0 ? null : (
               <div>
@@ -290,13 +346,22 @@ export function SalesBuilder<P extends Preview>({
               label={
                 <span className="sr-only">{t(kitsOffered ? 'searchAny' : 'searchItems')}</span>
               }
-              helper={kitsOffered ? t('searchHelper') : t(`noKits.${kind}`)}
+              helper={
+                more
+                  ? t('search.foundMore', { count: PRICED_SEARCH_LIMIT })
+                  : kitsOffered
+                    ? t('searchHelper')
+                    : t(`noKits.${kind}`)
+              }
               error={checked && lines.length === 0 ? t('addFirst') : undefined}
               className="max-w-form"
             >
               <SuggestBox
                 text={words}
-                onTextChange={setWords}
+                onTextChange={(typed) => {
+                  setWords(typed);
+                  setMore(false);
+                }}
                 placeholder={t(kitsOffered ? 'searchAny' : 'searchItems')}
                 maxLength={80}
                 itemKey={(choice) => `${choice.kind}:${choice.id}`}
@@ -304,6 +369,7 @@ export function SalesBuilder<P extends Preview>({
                   const found = await search(typed);
                   // The box tells a search that did not work from one that found nothing.
                   if (!found.ok) throw new Error(found.error);
+                  setMore(found.data.more);
                   return found.data.choices;
                 }}
                 item={(choice) => (
@@ -324,7 +390,7 @@ export function SalesBuilder<P extends Preview>({
                   nothing: t('search.nothing'),
                   failed: t('search.failed'),
                   again: t('search.again'),
-                  found: (count) => t('search.found', { count }),
+                  found: (count) => t(more ? 'search.foundMore' : 'search.found', { count }),
                 }}
               />
             </Field>
@@ -360,9 +426,12 @@ export function SalesBuilder<P extends Preview>({
                 {answer === undefined ? null : (
                   <p className="text-text-muted text-body-dense">{t('totalBefore')}</p>
                 )}
-                <Button variant="secondary" size="sm" onClick={total.again}>
-                  {t('search.again')}
-                </Button>
+                {/* The same lines would be refused again: only a lost answer is asked for anew. */}
+                {mayBeSaved(total.failure) ? (
+                  <Button variant="secondary" size="sm" onClick={total.again}>
+                    {t('search.again')}
+                  </Button>
+                ) : null}
               </div>
             )}
             {besideTotal?.(answer?.preview, old)}
@@ -377,7 +446,14 @@ export function SalesBuilder<P extends Preview>({
     </>
   );
 
-  const failed = failure === undefined ? null : <MakeFailed kind={kind} failure={failure} />;
+  const failed =
+    changed !== undefined ? (
+      <ChangedFacts {...changed} />
+    ) : otherFailure !== undefined ? (
+      <MakeFailed kind={kind} failure={otherFailure} />
+    ) : early && current === undefined ? (
+      <NoticeBand tone="failed" title={t('readTotal')} detail={t('readTotalNext')} />
+    ) : null;
   if (page === undefined) {
     return (
       <div className="flex min-w-0 flex-col gap-5">
@@ -397,7 +473,10 @@ export function SalesBuilder<P extends Preview>({
           <p
             className={`flex flex-col text-right max-md:text-left ${old ? 'text-text-muted' : ''}`}
           >
-            <span className="text-text-muted text-caption">{t('withGst')}</span>
+            <span className="text-text-muted text-caption">
+              {/* Beside the button, which waits for it. */}
+              {t(total.working ? 'workingOut' : 'withGst')}
+            </span>
             <span className="text-h3 tabular-nums">{amount ?? t('noAmount')}</span>
           </p>
           <Button
@@ -421,11 +500,20 @@ export function SalesBuilder<P extends Preview>({
   );
 }
 
-/** The document was not made: why, over the lines, where the person pressed. */
+/**
+ * The document was not made, and why, or nobody knows yet whether it was: over the lines, where the
+ * person pressed.
+ */
 function MakeFailed({ kind, failure }: { kind: 'quote' | 'order'; failure: CommandFailure }) {
   const t = useTranslations('salesBuilder');
   const refusal = useRefusal(failure);
+  const unsure = failure.error === 'answer_unknown';
   return (
-    <NoticeBand key={failure.attempt} tone="failed" title={t(`notMade.${kind}`)} detail={refusal} />
+    <NoticeBand
+      key={failure.attempt}
+      tone="failed"
+      title={t(`${unsure ? 'unsure' : 'notMade'}.${kind}`)}
+      detail={unsure ? t('unsureNext') : refusal}
+    />
   );
 }

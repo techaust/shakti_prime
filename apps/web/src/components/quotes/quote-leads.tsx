@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { customerHref } from '../../screens/customers';
 import { formatCount } from '../../screens/format';
 import { quoteBuilderHref } from '../../screens/quotes';
+import { dayValues } from '../sales-lists/day';
 
 type Gap = QuoteLeadRowDto['gaps'][number];
 
@@ -70,6 +71,19 @@ export function QuoteLeads({
       ...(showOwner && lead.ownerName !== null ? [t('with', { name: lead.ownerName })] : []),
       ...(companies === undefined ? [] : [companies[lead.entityId] ?? '']),
     ].join(', ');
+  /** What it is sized as and when, and the list its prices come from. */
+  const quoted = ({ size, tierName }: QuoteLeadRowDto) => (
+    <span className="block">
+      {size === null
+        ? null
+        : t.rich(size.hp !== null ? 'sizedHp' : size.kwp !== null ? 'sizedKwp' : 'sizedOn', {
+            ...dayValues(size.at),
+            size: formatCount(size.hp ?? size.kwp ?? 0),
+          })}
+      {size !== null && tierName !== null ? ' ' : null}
+      {tierName === null ? null : t('list', { list: tierName })}
+    </span>
+  );
   return (
     <div className="flex flex-col gap-7">
       <Section title={t('ready')} note={formatCount(leads.ready.length)}>
@@ -82,7 +96,12 @@ export function QuoteLeads({
                 key={lead.opportunityId}
                 icon={<LeadsIcon />}
                 title={title(lead)}
-                detail={about(lead)}
+                detail={
+                  <>
+                    {about(lead)}
+                    {quoted(lead)}
+                  </>
+                }
                 action={
                   <Button asChild variant="secondary" size="sm">
                     <Link
@@ -114,6 +133,7 @@ export function QuoteLeads({
                     <>
                       {lead.gaps.map((gap) => t(`gaps.${gap}.what`)).join(' ')}
                       <span className="block">{about(lead)}</span>
+                      {quoted(lead)}
                     </>
                   }
                   {...(first === undefined

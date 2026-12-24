@@ -688,11 +688,14 @@ export {
   searchQuotes,
 } from './queries/sales/list-quotes';
 export {
+  readOrderContact,
   readOrderHistory,
   readOrderHistoryWithoutPrices,
   readOrderPaid,
   readOrderPapers,
+  readOrderViewSizes,
 } from './queries/sales/order-record';
+export { readPressOutcome } from './queries/press-outcome';
 export { listOrderDealers } from './queries/sales/order-dealers';
 export {
   listOrderView,
