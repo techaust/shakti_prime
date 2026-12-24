@@ -216,7 +216,7 @@ export const scale = {
   /** For native apps and charts; the web app loads Inter through next/font (`--font-inter`). */
   fontFamily: 'Inter, system-ui, sans-serif',
   motion: { fast: 120, panel: 180, dialog: 240 },
-  breakpoint: { sm: 640, md: 768, lg: 1024, xl: 1280 },
+  breakpoint: { sm: 640, md: 768, lg: 1024, xl: 1280, '2xl': 1536 },
   row: { comfortable: 40, compact: 32 },
   control: { desktop: 36, phone: 44 },
   focusRing: { width: 2, offset: 2 },

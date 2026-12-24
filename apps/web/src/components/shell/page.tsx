@@ -38,8 +38,10 @@ export interface PageProps {
 
 /** What `FormPage` adds to the header; no page hands it over itself. */
 export interface FormHeader {
-  /** How many changes are not saved, in words. */
+  /** How many changes are not saved, in words; null with none. */
   count: ReactNode;
+  /** The same, unseen: it keeps the count's place, so that the first letter typed moves no box. */
+  noCount: ReactNode;
   headerRef: Ref<HTMLDivElement>;
   barRef: Ref<HTMLDivElement>;
 }
@@ -89,7 +91,7 @@ export function PageLayout({
       className={cn(
         'mx-auto flex w-full flex-col gap-5',
         // The last line of the page ends above the bar of actions.
-        hasBar && !form && 'max-md:pb-18',
+        hasBar && !form && 'foot-bar:pb-18',
         WIDTHS[width],
         className,
       )}
@@ -100,7 +102,7 @@ export function PageLayout({
           'flex flex-col gap-1',
           // In sight on a long form, over the boxes that pass under it.
           form &&
-            'md:bg-surface md:border-border md:sticky md:top-topbar md:z-20 md:-mx-2 md:border-b md:px-2 md:py-3',
+            'form-head:bg-surface form-head:border-border form-head:sticky form-head:top-topbar form-head:z-20 form-head:-mx-2 form-head:border-b form-head:px-2 form-head:py-3',
         )}
       >
         <HeaderBack back={back} />
@@ -111,7 +113,7 @@ export function PageLayout({
               {badge}
               {form ? (
                 <span role="status" className="max-md:hidden">
-                  {form.count}
+                  {form.count ?? form.noCount}
                 </span>
               ) : null}
             </div>
@@ -127,8 +129,8 @@ export function PageLayout({
               ref={form?.barRef}
               data-action-bar
               className={cn(
-                'max-md:bg-surface max-md:border-border flex shrink-0 items-center gap-2 max-md:fixed max-md:items-stretch max-md:inset-x-0 max-md:bottom-phone-bar max-md:z-20 max-md:border-t max-md:px-4 max-md:py-2.5',
-                form && 'max-md:flex-col',
+                'foot-bar:bg-surface foot-bar:border-border flex min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
+                form && 'foot-bar:flex-col',
               )}
             >
               {form ? (

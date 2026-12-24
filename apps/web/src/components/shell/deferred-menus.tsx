@@ -124,12 +124,15 @@ export interface ShellPerson {
 export function DeferredProfileMenu({
   person,
   companies,
+  current,
   collapsed = false,
   onNavigate,
 }: {
   person: ShellPerson;
   /** The companies in view. */
   companies: readonly CompanyOption[];
+  /** The open page is one of those the menu leads to. */
+  current: boolean;
   collapsed?: boolean;
   /** Closes the phone's sheet this stands in, when a line of the menu leads elsewhere. */
   onNavigate?: () => void;
@@ -140,12 +143,17 @@ export function DeferredProfileMenu({
   const leave = (forgetTheme: () => void) => {
     leavePage((stayed) => {
       startSignOut(async () => {
-        // The next person at a shared desk starts from the device's own theme.
-        forgetTheme();
         try {
           await signOut();
         } catch (error) {
-          unstable_rethrow(error);
+          try {
+            unstable_rethrow(error);
+          } catch (signedOut) {
+            // The answer to a sign-out is the way to the sign-in page, which arrives as an error.
+            // The next person at a shared desk starts from the device's own theme.
+            forgetTheme();
+            throw signedOut;
+          }
           toast.error(errors('internal'));
           stayed();
         }
@@ -160,6 +168,7 @@ export function DeferredProfileMenu({
           ref={button}
           name={person.name}
           role={person.role}
+          current={current}
           collapsed={collapsed}
         />
       }

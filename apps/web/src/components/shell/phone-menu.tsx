@@ -31,6 +31,14 @@ export function PhoneMenu({
         side="left"
         closeLabel={closeLabel}
         returnFocusTo={returnFocusTo}
+        // The dialog's own first place is the first button, which passes over the menu's links.
+        onOpenAutoFocus={(event) => {
+          const sheet = event.currentTarget;
+          const line = sheet instanceof Element ? sheet.querySelector<HTMLElement>('nav a') : null;
+          if (line === null) return;
+          event.preventDefault();
+          line.focus();
+        }}
         // A message over the sheet ("Your account menu didn't open. Try again") is answered from
         // the sheet, which stays as it is.
         onInteractOutside={(event) => {

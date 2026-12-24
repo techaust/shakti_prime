@@ -5,6 +5,7 @@
  */
 export const OPEN_HELP_EVENT = 'shakti:open-help';
 
-export function openHelp(): void {
-  window.dispatchEvent(new Event(OPEN_HELP_EVENT));
+/** `from` is what the focus goes back to: what opened the help may be gone when it closes. */
+export function openHelp(from: HTMLElement | null): void {
+  window.dispatchEvent(new CustomEvent(OPEN_HELP_EVENT, { detail: from }));
 }
