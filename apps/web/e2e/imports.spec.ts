@@ -451,9 +451,9 @@ test.describe('as an Executive', () => {
       timeout: 45_000,
     });
     // One vendor is off the list again, and the one changed since is as that person left it.
-    await expect(page.getByText('in use since', { exact: true })).toBeVisible();
+    await expect(page.getByText('used or changed since', { exact: true })).toBeVisible();
     const rows = page.getByRole('region', { name: 'The rows of the file' });
-    await expect(said(page, 'In use since, so it stays as it is.')).toHaveCount(1);
+    await expect(said(page, 'Used or changed since, so it is kept.')).toHaveCount(1);
     await expect(rows.getByRole('link', { name: /^Taken back 2/ })).toBeVisible();
     await expectNoAxeViolations(page);
   });
