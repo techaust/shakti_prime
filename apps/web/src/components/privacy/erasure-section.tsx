@@ -112,7 +112,7 @@ export function ErasureSection({
                     request.waitingOrders.includes(w.orderId) ? (
                       <Link
                         href={orderHref(request.entityId, w.orderId)}
-                        className="text-accent-text hover:underline"
+                        className="text-accent-text underline"
                       >
                         {w.orderNo}
                       </Link>

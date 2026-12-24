@@ -5,6 +5,7 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   signedInAs,
   signedOut,
   snap,
@@ -423,10 +424,8 @@ test.describe('as the General Manager, privacy cases', () => {
     // An erasure in hand: what it asks about is the Executive's alone to see and to choose.
     const { readPerson, readNote } = PRIVACY_JOURNEY;
     await page.goto(`${REGISTER}&view=all`);
-    await grid
-      .getByRole('link', { name: new RegExp(readPerson) })
-      .first()
-      .click();
+    // The link in the row names the case, not the person.
+    await rowOf(grid, readPerson).first().getByRole('link').first().click();
     await expect(page.getByRole('heading', { name: 'Erasing their records' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Records to choose about' })).toHaveCount(0);
     await expect(page.getByRole('radio')).toHaveCount(0);
@@ -441,7 +440,7 @@ test.describe('as a tele-caller, privacy cases', () => {
 
   test('are not found', async ({ page }) => {
     await page.goto(REGISTER);
-    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "We couldn't find this screen" })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Log a case' })).toHaveCount(0);
   });
 });

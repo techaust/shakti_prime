@@ -167,7 +167,8 @@ function Row({
 /**
  * The records of a customer several people share that nothing shows to be the asker's or another
  * person's (docs/runs/phase7/fu-erase-own.md, point 4): one line each, by kind, with Keep or Erase.
- * A choice is saved as it is made and can change until the erasure, which waits for them all.
+ * A choice is saved as it is made and can change until the erasure, which waits for them all; the
+ * page says that every record has one only once the last is saved, so nobody leaves too soon.
  * Another person may choose on the same case: an answer that counts other than this page, or a
  * record gone since, reads the list again.
  */
@@ -186,7 +187,7 @@ export function ErasureChoices({
 }) {
   const t = useTranslations('privacy');
   const router = useRouter();
-  const { run, failure } = useCommand(choosePrivacyItem);
+  const { run, pending, failure } = useCommand(choosePrivacyItem);
   const [seen, setSeen] = useState(items);
   // What was pressed since the list was read, before the list says so itself.
   const [pressed, setPressed] = useState<Record<string, PrivacyItemChoice>>({});
@@ -305,7 +306,9 @@ export function ErasureChoices({
             );
           })}
           <p role="status" className="text-sm font-medium">
-            {t('choices.left', { left, shown: formatCount(items.length) })}
+            {left === 0 && pending
+              ? t('choices.saving')
+              : t('choices.left', { left, shown: formatCount(items.length) })}
           </p>
           <FailureMessage failure={failure} />
         </div>
@@ -315,7 +318,14 @@ export function ErasureChoices({
           {open.some(mayChoose) ? t('choices.firstChoose') : t('choices.firstOthers')}
         </p>
       ) : null}
-      <Button ref={button} variant="danger" className="self-start" onClick={erase}>
+      <Button
+        ref={button}
+        variant="danger"
+        className="self-start"
+        // The last question names what was chosen, so it waits until each choice is saved.
+        pending={left === 0 && pending}
+        onClick={erase}
+      >
         {t('erasure.eraseRecords')}
       </Button>
     </>
