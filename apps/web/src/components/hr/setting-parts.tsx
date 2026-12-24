@@ -82,7 +82,8 @@ export function RowActions({
 }) {
   const common = useTranslations('common');
   return (
-    <span className="inline-flex items-center gap-2">
+    // On a card at twice the text the two stand under each other; a table keeps them in one line.
+    <span className="inline-flex flex-wrap items-center gap-2 @md:flex-nowrap">
       <Button ref={places.ref(place)} variant="secondary" aria-label={spoken} onClick={onPress}>
         {label}
       </Button>

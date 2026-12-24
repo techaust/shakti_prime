@@ -244,11 +244,11 @@ export function MonthSteps({
   return (
     // In a box (`@container`) with no room for the three beside each other, as at twice the text on a
     // phone, the month stands over its two buttons.
-    <div className="flex items-center gap-2.5 @max-[15.75rem]:flex-wrap @max-[15.75rem]:justify-center">
+    <div className="flex items-center gap-2.5 @max-[15.75rem]:grid @max-[15.75rem]:grid-cols-[auto_auto] @max-[15.75rem]:justify-center @max-[15.75rem]:place-items-center">
       {step(-1, words.before, <BackIcon aria-hidden />)}
       <Heading
         aria-live="polite"
-        className="text-h3 min-w-36 text-center @max-[15.75rem]:order-first @max-[15.75rem]:w-full @max-[15.75rem]:min-w-0"
+        className="text-h3 min-w-36 text-center @max-[15.75rem]:col-span-2 @max-[15.75rem]:row-[1] @max-[15.75rem]:min-w-0"
       >
         {monthName(month)}
       </Heading>

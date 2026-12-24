@@ -41,7 +41,7 @@ function DayOff({ day }: { day: string }) {
   const [weekday, date] = dayWithName(day).split(' ');
   return (
     <span className="@md:whitespace-nowrap">
-      {weekday} <span className="whitespace-nowrap">{date}</span>
+      {weekday} <span className="inline-block">{date}</span>
     </span>
   );
 }

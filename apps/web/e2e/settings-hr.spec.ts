@@ -646,7 +646,10 @@ test('next year entered from this year’s list loses no day', async ({ page }) 
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '200%';
   });
-  await expectNothingPastTheSide(page);
+  for (const width of [320, 400]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNothingPastTheSide(page);
+  }
   await page.evaluate(() => {
     document.documentElement.style.fontSize = '';
   });

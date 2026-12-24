@@ -393,7 +393,7 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 | 5 | Lunch alone says nothing of past days. The brief's point 8 is wrong there | `setting-actions.test.tsx` |
 | 6 | The address of a row that may not be changed opens the list, on all three pages | `settings-screens.test.tsx`, 3 cases; journey of the shared shift |
 | 7 | The guard fetches its question with the page's code, not with the form. If it still could not come, the press says so and the next one asks again. For every form that has the guard | `use-leave-guard.test.ts`; journey *with no signal …* |
-| 8 | At twice the text nothing of the list or the form runs past the side, at 400 and 320 px: the date goes under its weekday, the month over its two buttons, and *Save and add another* takes two lines | the journey of finding 2 |
+| 8 | At twice the text nothing of the list or the form runs past the side, at 400 and 320 px: the date goes under its weekday, the month over its two buttons, *Save and add another* takes two lines, and at 320 px a row's two buttons stand under each other | the journey of finding 2 |
 | 9 | A shift, a kind of leave and an office are saved with the time their row was read at (`expectedUpdatedAt`), a rule with the newest version its page read (`expectedVersion`, since a version is never changed and has no such time). Over another's change a save is refused in a sentence, with what was typed kept. A save of an existing row that names no time is refused too | `hr.test.ts`, `attendance-expenses.test.ts`, `incentives.test.ts` on Postgres, two at the same moment among them; the two journeys with two browsers |
 | 10 | "A kind of leave with this name already exists"; "There is no rule left to stop here …" | `settings-screens.test.tsx` for the first |
 | 11 | "Give at most two digits after the point." and the same for rupees and paise | `incentive-rules.test.ts`; the rule's journey |
@@ -415,6 +415,18 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 - The question's button can be pressed while its row is on its way, and waits then. It is not held shut from the start, because the kit's question then cannot be closed either.
 - *Do not stop* does not ask, like *Use again*.
 - A form refused for another's change keeps the time it was opened with, so a second press is refused too; the way on is the list, as its sentence says. A rule's page reads the rules again by itself, so there the second press goes through, with the new words above it.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 tasks |
+| `pnpm test` | all passed: web 3,508 and domain 4,481. Its first run found a class the kit's table does not know; mended in the class |
+| Six suite files on Postgres, before the screens | 235 passed |
+| `pnpm lint`, whole repository, no warning allowed | clean; the four files changed after it, by themselves, clean |
+| `pnpm build`, `js-budget` | every page within its limit; no limit changed |
+| `pnpm format:check` | clean |
+| `pnpm copy-lint` | 1 issue, vs-people's `recordPlace.title.checkIn`, as before |
+| Links of the documents | 1 broken, `main`'s own, in `fu-label-files.md`, as before |
 
 **Scores after the fixes**
 | Page | Review | Now | What keeps it from 10 |
