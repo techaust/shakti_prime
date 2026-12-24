@@ -5,5 +5,6 @@ for p in sys.argv[1:]:
     for b in re.split(r'\n(?=.{0,14}\s\d+\) \[)',t)[1:]:
         h=b.split('\n')[0].strip(); k=h[h.find('['):][:110]
         if k in seen: continue
-        for m in re.finditer(r'Error: ((?!expect\((?:page|locator)\)\.toHaveScreenshot|A snapshot doesn)[^\n]*(?:\n[^\n]*){0,6})',b):
+        first=b.split('Retry #1')[0]; again=first is not b and len(first)<len(b)
+        for m in re.finditer(r'Error: ((?!expect\((?:page|locator)\)\.toHaveScreenshot|A snapshot doesn)[^\n]*(?:\n[^\n]*){0,6})',first):
             seen.add(k); print('-',h[:170]); print('   ',' | '.join(x.strip() for x in m.group(1).split('\n') if x.strip())[:330]); break

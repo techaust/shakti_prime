@@ -1,6 +1,6 @@
 seat: 6
 max_agents: 2
-updated: 24-12-2026 22:52 UTC
+updated: 24-12-2026 23:20 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1063
@@ -10,14 +10,6 @@ run_file: docs/runs/phase7/vs-home.md
 wait_for: none
 done_when: report: vs-home ready
 note: URGENT, first in line, by the agent of HR's fixes, which waits for GitHub (it stops there and does this first): four points before Home merges, some twenty links in eight files. The lead's word at the end of the run file says exactly how.
-
-lane: 1058
-role: fix
-branch: feat/vs-settings-people
-run_file: docs/runs/phase7/vs-settings-people.md
-wait_for: none
-done_when: report: vs-settings-people last mends
-note: Moved here from seat 18, which has stopped: start now, from what stands on the branch (its report is nearly whole, only the last unit run was missing). feat/vs-people stands on main and the corrected Money: take it in once your points are done. Moved here from seat 1: start now. Your round held in every race; four small things are left, N1 first. The lead's word stands at the end of the reports.
 
 lane: 1033
 role: review
