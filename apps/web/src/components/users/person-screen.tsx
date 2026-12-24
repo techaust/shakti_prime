@@ -241,7 +241,9 @@ export function PersonScreen({
         />
       )}
       {needsEveryCompany(user, selfId) ? (
-        <NoticeBand tone="plain" title={p('elsewhereTitle', { name })} detail={t('groupNote')} />
+        <div role="note">
+          <NoticeBand tone="plain" title={p('elsewhereTitle', { name })} detail={t('groupNote')} />
+        </div>
       ) : null}
 
       <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">

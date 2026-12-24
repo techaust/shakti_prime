@@ -106,7 +106,11 @@ export function RoleEditor({ initial, holdsRole }: { initial: RoleGrantsDto; hol
   };
   const body = (
     <>
-      {initial.groupScope ? null : <NoticeBand tone="plain" title={t('groupScopeNotice')} />}
+      {initial.groupScope ? null : (
+        <div role="note">
+          <NoticeBand tone="plain" title={t('groupScopeNotice')} />
+        </div>
+      )}
       <p className="text-text-muted">{t('roleIntro')}</p>
       <span className="relative flex w-full max-w-80">
         <SearchIcon

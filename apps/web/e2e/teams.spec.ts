@@ -158,14 +158,14 @@ test.describe('a company’s first team, made through the screens alone', () => 
     // A team with people in it is not archived, and the refusal says how many.
     await page.getByRole('button', { name: `More actions for ${run.team}` }).click();
     await page.getByRole('menuitem', { name: 'Archive' }).click();
-    const archive = page.getByRole('dialog', { name: `Archive ${run.team}?` });
+    const archive = page.getByRole('alertdialog', { name: `Archive ${run.team}?` });
     await expect(archive).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     // The question says so before it is pressed, and the refusal says it again.
     await expect(archive.getByText('2 people are still in this team.')).toBeVisible();
     await archive.getByRole('button', { name: 'Archive team' }).click();
     await expect(archive.getByRole('alert')).toContainText('2 people are still in this team.');
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: `More actions for ${run.team}` })).toBeFocused();
 
@@ -278,7 +278,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     await openAdmin(page, '/admin/teams');
     const row = rowOf(teams, second);
     await expect(row).toContainText('1 open lead left behind');
-    const archive = page.getByRole('dialog', { name: `Archive ${second}?` });
+    const archive = page.getByRole('alertdialog', { name: `Archive ${second}?` });
     const openArchive = async () => {
       await page.getByRole('button', { name: `More actions for ${second}` }).click();
       await page.getByRole('menuitem', { name: 'Archive' }).click();
@@ -286,7 +286,7 @@ test.describe('a company’s first team, made through the screens alone', () => 
     };
     await openArchive();
     await expect(archive.getByText('1 open lead is still on this team.')).toBeVisible();
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
     await page.keyboard.press('Escape');
 
     // Moved from the people of the team, though the person works in another company now.

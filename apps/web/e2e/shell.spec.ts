@@ -273,7 +273,7 @@ test.describe('the search box, as an Executive', () => {
     expect(await order.evaluate((item) => item.scrollWidth - item.clientWidth)).toBe(0);
   });
 
-  test('a team member found opens on their own row', async ({ page }) => {
+  test('a team member found opens on their own page', async ({ page }) => {
     await page.goto('/home');
     const palette = await openPalette(page);
     await palette.getByRole('combobox').fill('Neha Saini');
@@ -281,13 +281,19 @@ test.describe('the search box, as an Executive', () => {
       .getByRole('option', { name: /^Neha Saini.*Team member$/ })
       .first()
       .click();
-    await expect(page).toHaveURL(/\/admin\/users\?person=/);
-    const team = dataGrid(page, 'Team members');
-    await expect(team).toContainText('Neha Saini');
-    await expect(team).not.toContainText('Arvind Mehta');
+    await expect(page).toHaveURL(/\/admin\/users\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole('heading', { name: 'Neha Saini', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Show everyone' }).click();
-    await expect(dataGrid(page, 'Team members')).toContainText('Arvind Mehta');
+    // A link kept from before a person had a page leads to the same one.
+    const id = new URL(page.url()).pathname.split('/').at(-1) ?? '';
+    await page.goto(`/admin/users?person=${id}`);
+    await expect(page.getByRole('heading', { name: 'Neha Saini', level: 1 })).toBeVisible();
+    await page.goto('/admin/users?person=01990000-0000-7000-8000-0000000000ff');
+    await expect(
+      page.getByText(/^This person has no role in the company you are viewing/),
+    ).toBeVisible();
+    await page.getByRole('link', { name: /^All \d/ }).click();
+    await expect(dataGrid(page, 'People')).toContainText('Arvind Mehta');
   });
 
   test('says on the screen that a search failed, with the pages that match', async ({ page }) => {
@@ -1040,8 +1046,11 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await choose();
     await question.getByRole('button', { name: 'Leave' }).click();
     await expect(company).toContainText('RCREF');
-    await expect(page.getByLabel('See leads')).toHaveValue(before);
+    // From one company a role is to read, as it was before the changes.
+    await expect(page.getByText(/^A role means the same in every company/)).toBeVisible();
+    await expect(page.getByLabel('See leads')).toHaveCount(0);
     await showCompany(page, 'All companies');
+    await expect(page.getByLabel('See leads')).toHaveValue(before);
   });
 });
 

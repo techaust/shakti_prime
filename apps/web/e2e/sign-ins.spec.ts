@@ -1,4 +1,5 @@
 import {
+  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -82,7 +83,7 @@ test('a person signs out another browser and a phone, after typing their passwor
   await page.goto('/settings/profile');
   const section = page.getByRole('region', { name: 'Where you are signed in' });
   await expect(section.getByText('This browser')).toBeVisible();
-  const browsers = section.getByRole('list').first();
+  const browsers = dataGrid(page, 'Browsers');
   const browserSignOuts = browsers.getByRole('button', { name: /^Sign out / });
   // A retry of this journey may find an earlier try's browser still signed in.
   const before = await browserSignOuts.count();

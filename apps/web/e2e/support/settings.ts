@@ -18,3 +18,19 @@ export async function chooseFromMore(page: Page, item: string | RegExp): Promise
 export function moreButton(page: Page): Promise<Locator> {
   return hydrated(page.getByRole('main').getByRole('button', { name: /^More actions for / }));
 }
+
+/** Opens a lender of the company shown and takes it out of use, so that no loan is offered it. */
+export async function takeOutOfUse(page: Page, lender: string): Promise<void> {
+  await (await hydrated(page.getByRole('button', { name: `Change ${lender}` }))).click();
+  const dialog = page.getByRole('dialog', { name: 'Change the lender' });
+  await dialog.getByLabel('Offer it when a loan is recorded').uncheck();
+  await dialog.getByRole('button', { name: 'Save lender' }).click();
+  await expect(
+    page.getByText('Lender switched off. It is no longer offered for new loans.'),
+  ).toBeVisible();
+}
+
+/** Another company's tab of a setting. */
+export function companyTab(page: Page, company: string): Locator {
+  return page.getByRole('navigation', { name: 'Companies' }).getByRole('link', { name: company });
+}

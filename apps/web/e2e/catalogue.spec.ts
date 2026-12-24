@@ -1,6 +1,7 @@
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   signedInAs,
   showCompany,
   snap,
@@ -51,17 +52,34 @@ test.describe('as an Executive, acting for every company', () => {
 
   test('the GST rates, and the add rate dialog', async ({ page }) => {
     await page.goto('/settings/tax');
-    await expect(page.getByRole('heading', { name: 'Tax rates', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Prices and tax', level: 1 })).toBeVisible();
     await showCompany(page, 'All companies');
     await expectNoAxeViolations(page);
     await snap(page, 'tax-rates');
 
-    await page.getByRole('button', { name: 'Add rate' }).click();
+    const add = await hydrated(page.getByRole('button', { name: 'Add a rate' }));
+    await add.click();
     const dialog = page.getByRole('dialog', { name: 'Add a GST rate' });
     await expect(dialog).toBeVisible();
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
+    await expect(add).toBeFocused();
+
+    // The split for solar has a tab of its own, with its own button.
+    await page.getByRole('link', { name: 'Solar split' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Add a split' }))).click();
+    const split = page.getByRole('dialog', { name: 'Add a composite supply split' });
+    await split.getByLabel('Goods share in per cent').fill('70');
+    await expectNoAxeViolations(page);
+    // What was typed is asked about before it goes.
+    await page.keyboard.press('Escape');
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(split.getByLabel('Goods share in per cent')).toHaveValue('70');
+    await split.getByRole('button', { name: 'Cancel' }).click();
+    await question.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(split).toBeHidden();
   });
 });
 
@@ -70,9 +88,9 @@ test.describe('as Accounts, in one company', () => {
 
   test('reads the GST rates and is told changes need every company', async ({ page }) => {
     await page.goto('/settings/tax');
-    await expect(page.getByRole('heading', { name: 'Tax rates', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Prices and tax', level: 1 })).toBeVisible();
     await expect(page.getByRole('note')).toContainText('apply to every company in the group');
-    await expect(page.getByRole('button', { name: 'Add rate' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a rate' })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'tax-rates-one-company');
   });
@@ -106,7 +124,7 @@ test.describe('as a tele-caller, who reads prices only', () => {
 
   test('cannot open the GST rates', async ({ page }) => {
     await page.goto('/settings/tax');
-    await expect(page.getByRole('heading', { name: 'Tax rates', level: 1 })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Prices and tax', level: 1 })).toHaveCount(0);
   });
 });
 
