@@ -15,7 +15,7 @@ import { emitLeadCreated } from '../../crm/lead-events';
 import { toLeadDto } from '../../queries/crm/lead-dto';
 import { applyLeadAttribution } from './lead-attribution';
 import { firstStage } from './opportunity-shared';
-import { attachEnquiry, customerOwner, openEnquiryLead } from '../../crm/repeat-enquiry';
+import { attachEnquiry, customerOwner, openEnquiryLead, whoAsked } from '../../crm/repeat-enquiry';
 
 /** What `app.attach_account_entity()` found (migration 0026). */
 type AttachStatus = 'attached' | 'already_yours' | 'held_by_other' | 'missing';
@@ -172,6 +172,9 @@ export const createLead = defineCommand({
     let account: { id: string; type: string; name: string };
     let contact: { id: string; name: string };
     let phone: string;
+    // Who asked: the contact made with the lead, or the one of a known customer's people the form
+    // names or the only one they have; null where that would be a guess.
+    let askerId: string | null;
 
     if (input.existingAccountId !== undefined) {
       // The caller may not see this customer yet; the helper checks the caller's right to attach
@@ -188,6 +191,7 @@ export const createLead = defineCommand({
       // A colleague already looks after this customer in this company: the enquiry goes to them
       // or their team lead, rather than a second lead nobody else can see (AUDIT M25).
       if (status === 'held_by_other') throw heldByColleague();
+      const said = input.contactId === undefined ? undefined : { contactId: input.contactId };
       // A repeat enquiry goes to the customer's lead of the segment, open or in nurture (CRM-03).
       // A relationship made just now has no lead in the company yet.
       if (status === 'already_yours' && ctx.inImportBatch !== true) {
@@ -196,12 +200,20 @@ export const createLead = defineCommand({
           segment: pipeline.segment,
           accountId: input.existingAccountId,
         });
-        if (open !== undefined) return attachEnquiry(ctx, input, open, undefined);
+        if (open !== undefined) return attachEnquiry(ctx, input, open, said);
       }
       const row = await customerOwner(ctx, input.existingAccountId);
       account = row.account;
       contact = row.contact;
       phone = row.phone;
+      // The helper holds the customer, so none of its people leaves it before the lead is written.
+      const asker = await whoAsked(ctx, account.id, said);
+      askerId = asker?.id ?? null;
+      // The consent is the asker's, and the answer shows them; when nobody is known, the Owner.
+      if (asker !== undefined) {
+        contact = { id: asker.id, name: asker.name };
+        phone = asker.phone ?? phone;
+      }
     } else {
       const contactInput = input.contact;
       const accountInput = input.account;
@@ -228,7 +240,7 @@ export const createLead = defineCommand({
           phone: contactInput.phone,
           name: contactInput.name,
         });
-        if (open !== undefined) return attachEnquiry(ctx, input, open, contactInput.phone);
+        if (open !== undefined) return attachEnquiry(ctx, input, open, contactInput);
       }
       // Only an Executive makes a customer a dealer, at creation as on Account 360 (DOM-1, the
       // owner's decision of 13-10-2026); the trigger `accounts_type_guard` refuses it too.
@@ -281,6 +293,7 @@ export const createLead = defineCommand({
         createdBy: actor,
       });
       phone = contactInput.phone;
+      askerId = contact.id;
     }
 
     // A consent given now is evidence whether the customer is new or known (DPDP, DLT 160-series).
@@ -317,6 +330,7 @@ export const createLead = defineCommand({
         entityId,
         accountId: account.id,
         siteId,
+        contactId: askerId,
         pipelineId: pipeline.id,
         stageId: stage.id,
         ownerId: actor,
@@ -352,7 +366,7 @@ export const createLead = defineCommand({
       entityId,
       after: {
         accountId: account.id,
-        contactId: contact.id,
+        contactId: askerId,
         existingAccount: input.existingAccountId !== undefined,
         siteId,
         pipelineId: pipeline.id,

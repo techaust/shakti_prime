@@ -295,7 +295,10 @@ describe('the link tables cannot widen scope by a direct write (review 3)', () =
         tx.execute(sql`update account_contacts set contact_id = ${foreignContact}
           where account_id = ${fx.accounts.a[0] ?? ''} and contact_id = ${fx.contacts.a[0] ?? ''}`),
       ),
-    ).rejects.toSatisfy(rlsRefused);
+    ).rejects.toMatchObject({
+      // Before any policy: no request may write which person or which customer a link is of.
+      cause: { code: '42501', message: 'permission denied for table account_contacts' },
+    });
     expect(await visibleIds(fx.principals.a, 'contacts')).not.toContain(foreignContact);
   });
 

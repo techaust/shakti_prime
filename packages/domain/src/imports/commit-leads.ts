@@ -290,6 +290,7 @@ export async function commitLeadBatch(
         entityId: row.input.entityId,
         accountId: row.accountId,
         siteId: row.siteId,
+        contactId: row.contactId,
         pipelineId: row.pipelineId,
         stageId: row.stageId,
         ownerId: actor,

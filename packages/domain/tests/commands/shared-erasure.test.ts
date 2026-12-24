@@ -695,6 +695,8 @@ describe('a lead that names the person who asked', () => {
     expect(await askedLeads(f.two.person)).toEqual(both);
     // Someone erased before is somebody else too.
     const g = await eachWithALead();
+    // A third person, or the customer would be the second's alone and go whole.
+    await addPerson(g.first.account);
     await askedAgain(g.first.account, g.two.lead, g.one.person);
     await erase(contact(g.one.person), 'keep');
     expect(await askedLeads(g.two.person)).toEqual([`lead:${g.two.lead}`]);

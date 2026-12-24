@@ -19,6 +19,11 @@ export const CreateLeadInput = z
     entityId: EntityIdSchema,
     pipelineKey: z.string().trim().min(1).max(40),
     existingAccountId: IdSchema.optional(),
+    /**
+     * Who of a known customer's people asked. Left out, the lead names the only one they have, and
+     * nobody when they have several.
+     */
+    contactId: IdSchema.optional(),
     contact: z
       .object({
         name: Name,
@@ -63,7 +68,11 @@ export const CreateLeadInput = z
     (v) =>
       v.existingAccountId === undefined || (v.contact === undefined && v.account === undefined),
     { error: 'a known customer takes no new contact or account', path: ['existingAccountId'] },
-  );
+  )
+  .refine((v) => v.contactId === undefined || v.existingAccountId !== undefined, {
+    error: 'a person is named only of a known customer',
+    path: ['contactId'],
+  });
 
 export type CreateLeadInput = z.infer<typeof CreateLeadInput>;
 

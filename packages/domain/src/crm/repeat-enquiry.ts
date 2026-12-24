@@ -6,7 +6,7 @@ import {
   type CreateLeadResultDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, desc, eq, exists, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { toLeadDto } from '../queries/crm/lead-dto';
 import { referralCodeUnknown } from '../commands/crm/lead-attribution';
@@ -152,6 +152,89 @@ export async function customerOwner(
   return row;
 }
 
+/** One of a customer's people, with the number they are shown by. */
+export interface Asker {
+  id: string;
+  name: string;
+  phone: string | null;
+}
+
+/** What an enquiry says of who asked: the person named, or a name with a number, or nothing. */
+export type AskerSaid = { contactId: string } | { name: string; phone: string } | undefined;
+
+/** A name with no letter and no digit tells nobody. */
+const tells = (name: string) => /[\p{L}\p{N}]/u.test(name);
+
+/**
+ * Who of a customer's people an enquiry is by (`opportunities.contact_id`), under the caller's own
+ * policies, with the customer held (`holdCustomer`) so none of them leaves it meanwhile. The one
+ * named, else the one with the typed name and number, else the only one the customer has; undefined
+ * where that would be a guess, never the first or the Owner. Records of the customer with one name
+ * and a number in common are one person typed in twice. A person named who is not the customer's is
+ * refused as one who does not exist (`contact_missing`).
+ */
+export async function whoAsked(
+  ctx: CommandContext,
+  accountId: string,
+  said: AskerSaid,
+): Promise<Asker | undefined> {
+  const ac = schema.accountContacts;
+  const c = schema.contacts;
+  const ph = schema.contactPhones;
+  const people = await ctx.tx
+    .select({
+      id: c.id,
+      name: c.name,
+      key: sql<string>`app.match_text(${c.name})`,
+      phones: sql<string[]>`array(select ${ph.e164} from ${ph} where ${ph.contactId} = ${c.id}
+                                   order by ${ph.isPrimary} desc, ${ph.createdAt}, ${ph.id})`,
+      said:
+        said !== undefined && 'name' in said
+          ? sql<boolean>`app.match_text(${c.name}) = app.match_text(${said.name})`
+          : sql<boolean>`false`,
+    })
+    .from(ac)
+    .innerJoin(c, and(eq(c.id, ac.contactId), isNull(c.archivedAt), ne(c.name, '')))
+    .where(eq(ac.accountId, accountId))
+    .orderBy(desc(sql`${ac.role} = 'owner'`), asc(c.id));
+  const shown = (person: (typeof people)[number]): Asker => ({
+    id: person.id,
+    name: person.name,
+    phone: person.phones[0] ?? null,
+  });
+
+  if (said !== undefined && 'contactId' in said) {
+    const named = people.find((person) => person.id === said.contactId);
+    if (named === undefined) {
+      throw new DomainError('not_found', `contact ${said.contactId} is not visible`, {
+        reason: 'contact_missing',
+      });
+    }
+    return shown(named);
+  }
+  if (said !== undefined) {
+    const typed = people.find(
+      (person) => person.said && tells(person.name) && person.phones.includes(said.phone),
+    );
+    return typed && shown(typed);
+  }
+  const [first, ...others] = people;
+  if (first === undefined) return undefined;
+  // The others are the first typed in again, each by a number one of them already has.
+  const numbers = new Set(first.phones);
+  let left = others;
+  for (let before = -1; before !== left.length && left.length > 0;) {
+    before = left.length;
+    left = left.filter((person) => {
+      const same =
+        tells(person.name) && person.key === first.key && person.phones.some((n) => numbers.has(n));
+      if (same) for (const n of person.phones) numbers.add(n);
+      return !same;
+    });
+  }
+  return left.length === 0 ? shown(first) : undefined;
+}
+
 /**
  * The lead as it stands once its customer is held (`holdCustomer`): a merge that committed while
  * the enquiry was looked up has moved it to the kept customer, which is then held in turn.
@@ -177,18 +260,20 @@ async function heldLead(ctx: CommandContext, found: OpportunityRow): Promise<Opp
 
 /**
  * Adds the enquiry to the lead: a lead in nurture is reopened first (`crm.opportunity.reopen`, in
- * this transaction), then a timeline row on the lead, the consent given now (on the contact with
- * the typed number, else the customer's owner), the referral code's partner when the lead has
+ * this transaction), then a timeline row on the lead that names who asked again when that is known
+ * (`whoAsked`; the lead keeps the person it has, or none), the consent given now (on that person,
+ * else on the contact with the typed number, else the customer's owner), the referral code's partner when the lead has
  * none, an audit row and `crm.lead.attached`. Answers the lead as `attached`.
  */
 export async function attachEnquiry(
   ctx: CommandContext,
   input: CreateLeadInput,
   found: OpportunityRow,
-  typedPhone: string | undefined,
+  said: AskerSaid,
 ): Promise<CreateLeadResultDto> {
   const o = schema.opportunities;
   const lead = await heldLead(ctx, found);
+  const asker = await whoAsked(ctx, lead.accountId, said);
   if (lead.state === 'nurture') {
     await ctx.run(reopenOpportunity, { entityId: lead.entityId, opportunityId: lead.id });
   }
@@ -209,8 +294,8 @@ export async function attachEnquiry(
 
   const owner = await customerOwner(ctx, lead.accountId);
   if (input.consent !== undefined) {
-    let contactId = owner.contact.id;
-    if (typedPhone !== undefined) {
+    let contactId = asker?.id ?? owner.contact.id;
+    if (asker === undefined && said !== undefined && 'phone' in said) {
       const [match] = await ctx.tx
         .select({ id: schema.accountContacts.contactId })
         .from(schema.accountContacts)
@@ -221,7 +306,7 @@ export async function attachEnquiry(
         .where(
           and(
             eq(schema.accountContacts.accountId, lead.accountId),
-            eq(schema.contactPhones.e164, typedPhone),
+            eq(schema.contactPhones.e164, said.phone),
           ),
         )
         .limit(1);
@@ -248,6 +333,7 @@ export async function attachEnquiry(
       pipelineKey: input.pipelineKey,
       sourceCode: input.sourceCode ?? null,
       consent: input.consent !== undefined,
+      ...(asker === undefined ? {} : { contactId: asker.id }),
     },
   });
   if (input.consent !== undefined) {
@@ -269,6 +355,7 @@ export async function attachEnquiry(
     before: null,
     after: {
       attached: true,
+      contactId: asker?.id ?? null,
       consent: input.consent ?? null,
       ...(partnerId === null ? {} : { referralPartnerId: partnerId }),
     },

@@ -98,6 +98,8 @@ interface WriteRow {
   site_district: string | null;
   pipeline_key: string;
   source_code: string;
+  /** Who of the customer's people the enquiry is by, when it is known. */
+  person_id: string | null;
 }
 
 /** Who a new lead goes to, and how. */
@@ -124,6 +126,8 @@ export interface IngestWriteArgs {
   routeWork: boolean;
   accountType: AccountType;
   contact: { name: string; phone: string; preferredLanguage: CustomerLanguage };
+  /** What a customer who came with no name is called: a record under one contradicts no name. */
+  unnamedNames: readonly string[];
   site: { type: SiteType; village: string | null; pin: string | null } | null;
   consent: LeadIngestInput['consent'] | null;
   attribution: LeadIngestInput['attribution'] | null;
@@ -260,7 +264,10 @@ async function scoreNewLead(
  * goes to that colleague (the routing of a colleague's customer). Otherwise the owner is chosen by
  * `chooseOwner()`. The lead keeps its channel's source, the provider's ids as attribution, a
  * consent only when the form's mapped consent question was ticked (with the version of its
- * wording), and its qualification facts; it is scored like any new lead. Duplicate cards are left
+ * wording), and its qualification facts; it is scored like any new lead. It names the person who
+ * asked, a new customer's or the one of a known customer's people the number and the name show
+ * (`app.ingest_person()`), and nobody where that would be a guess; the consent is theirs when known,
+ * else the contact's the number was found on. Duplicate cards are left
  * to the nightly search (`crm.duplicate.scan`), as for an import.
  *
  * The caller runs it with an idempotency key made from the provider's id of the event
@@ -376,6 +383,7 @@ export const ingestLead = defineCommand({
         phone,
         preferredLanguage: language,
       },
+      unnamedNames: Object.values(UNNAMED_CUSTOMER_NAMES),
       site,
       consent: input.consent ?? null,
       attribution: input.attribution ?? null,
@@ -385,7 +393,8 @@ export const ingestLead = defineCommand({
     };
     const [row] = (await ctx.tx.execute(
       sql`select outcome, opportunity_id, account_id, contact_id, contact_phone_id, owner_id,
-                 team_id, inbox_item_id, consent_ids, site_district, pipeline_key, source_code
+                 team_id, inbox_item_id, consent_ids, site_district, pipeline_key, source_code,
+                 person_id
             from app.ingest_lead_write(${input.entityId}::smallint, ${JSON.stringify(args)}::jsonb)`,
     )) as unknown as WriteRow[];
     if (row === undefined) throw new DomainError('internal', 'the ingest write answered no row');
@@ -412,6 +421,7 @@ export const ingestLead = defineCommand({
         ingestOutcome: row.outcome,
         sourceId: input.sourceId ?? null,
         accountId: row.account_id,
+        contactId: row.person_id,
         ownerId: row.owner_id,
         assignedTo: owner.assignedTo,
         existingAccount,
