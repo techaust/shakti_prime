@@ -42,7 +42,7 @@ describe('a drafted reply', () => {
     const html = render({
       ...item,
       answers: { ...(item.answers as NonNullable<InboxItemDto['answers']>), body: '<img src=x>' },
-      fields: [{ name: 'body', kind: 'text', value: '</textarea><script>' }],
+      fields: [{ name: 'body', kind: 'text', value: '</textarea><script>', maxLength: 600 }],
     });
     expect(html).toContain(words.item.customerWrote);
     expect(html).toContain('&lt;img src=x&gt;');

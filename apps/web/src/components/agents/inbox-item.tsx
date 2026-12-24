@@ -227,7 +227,9 @@ function Holds({
   return (
     <>
       <FailureMessage failure={formFailure} />
-      {item.visitEnded ? <NoticeBand tone="plain" title={ended('visitEnded')} /> : null}
+      {item.visitEnded && item.answers === null ? (
+        <NoticeBand tone="plain" title={ended('visitEnded')} />
+      ) : null}
       <Answered item={item} />
       <WroteAgain item={item} live newTab />
       {suggestedQuote(item) ? (

@@ -8,6 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { openInbox, openItem, tenSeconds } from './support/inbox';
 import { ORCHESTRATOR_JOURNEY } from './support/users';
 
 // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5, PRD PRJ-04). The seed
@@ -21,25 +22,19 @@ import { ORCHESTRATOR_JOURNEY } from './support/users';
 
 test.describe.configure({ mode: 'serial' });
 
-/** The Agent Inbox's card of one kind of the Orchestrator's suggestions about the project. */
-function cardIn(page: Page, heading: string) {
-  return page
-    .getByRole('list', { name: /Suggestions waiting for a decision/ })
-    .getByRole('listitem')
-    .filter({ hasText: `For project ${ORCHESTRATOR_JOURNEY.project[projectName()]}` })
-    .filter({ has: page.getByRole('heading', { name: heading }) });
-}
+const projectNoNow = () => ORCHESTRATOR_JOURNEY.project[projectName()];
 
-async function cardOf(page: Page, heading: string) {
-  await page.goto('/inbox');
-  const card = cardIn(page, heading);
-  await expect(card).toBeVisible();
-  return card;
+/** Opens the Orchestrator's suggestion of one kind about the project, by the kind's heading. */
+async function itemOf(page: Page, heading: string, label: string) {
+  await openInbox(page);
+  const row = page
+    .getByRole('list', { name: heading })
+    .getByRole('link', { name: new RegExp(`Project ${projectNoNow()}`) });
+  await (await hydrated(row.first())).click();
+  const item = openItem(page, `${label} project ${projectNoNow()}`);
+  await expect(item).toBeVisible();
+  return item;
 }
-
-const VISIT = 'Propose a site visit for a project step';
-const DOCUMENTS = 'Ask the customer for missing documents';
-const LATE = 'Tell a project manager a step is late';
 
 function boardOf(day: string) {
   const company = String(ORCHESTRATOR_JOURNEY.entityId);
@@ -53,14 +48,15 @@ test.describe('as the Project Manager', () => {
     const project = projectName();
     const projectNo = ORCHESTRATOR_JOURNEY.project[project];
     const day = ORCHESTRATOR_JOURNEY.day[project];
-    const card = await cardOf(page, VISIT);
-    await expect(card).toContainText('Installation');
-    await expect(card).toContainText('Ravi Meena');
-    await expect(card.getByRole('link', { name: 'Open project' })).toBeVisible();
+    const item = await itemOf(page, 'Visits to propose', 'Visit for');
+    await expect(item).toContainText('Installation');
+    await expect(item).toContainText('Ravi Meena');
+    await expect(item.getByRole('link', { name: 'Open project' })).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'orchestrator-visit-card', { element: card });
-    await (await hydrated(card.getByRole('button', { name: 'Approve' }))).click();
-    await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
+    await snap(page, 'orchestrator-visit-card', { element: item });
+    await item.getByRole('button', { name: 'Propose visit' }).click();
+    await tenSeconds(page);
+    await expect(page.getByText('The visit is proposed.', { exact: true })).toBeVisible();
 
     await page.goto(boardOf(day));
     const board = page
@@ -83,13 +79,18 @@ test.describe('as the Project Manager', () => {
   });
 
   test('approves a request for the survey’s missing papers', async ({ page }) => {
-    const card = await cardOf(page, DOCUMENTS);
-    await expect(card).toContainText('Papers still needed');
+    const item = await itemOf(page, 'Papers to ask for', 'Papers for');
+    await expect(item).toContainText('Papers still needed');
     await expectNoAxeViolations(page);
-    await snap(page, 'orchestrator-documents-card', { element: card });
-    await (await hydrated(card.getByRole('button', { name: 'Approve' }))).click();
-    await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
-    await expect(cardIn(page, DOCUMENTS)).toHaveCount(0);
+    await snap(page, 'orchestrator-documents-card', { element: item });
+    await item.getByRole('button', { name: 'Send message' }).click();
+    await tenSeconds(page);
+    await expect(page.getByText('The message is sent.', { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByRole('list', { name: 'Papers to ask for' })
+        .getByRole('link', { name: new RegExp(`Project ${projectNoNow()}`) }),
+    ).toHaveCount(0);
   });
 });
 
@@ -97,13 +98,14 @@ test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
 
   test('approves the alert of a late step', async ({ page }) => {
-    const card = await cardOf(page, LATE);
-    await expect(card).toContainText('Late by');
-    await expect(card).toContainText('Deepak Bhardwaj');
+    const item = await itemOf(page, 'Late project steps', 'Late step of');
+    await expect(item).toContainText('Late by');
+    await expect(item).toContainText('Deepak Bhardwaj');
     await expectNoAxeViolations(page);
-    await snap(page, 'orchestrator-late-card', { element: card });
-    await (await hydrated(card.getByRole('button', { name: 'Approve' }))).click();
-    await expect(page.getByText('Approved. The suggestion has been carried out.')).toBeVisible();
+    await snap(page, 'orchestrator-late-card', { element: item });
+    await item.getByRole('button', { name: 'Send reminder' }).click();
+    await tenSeconds(page);
+    await expect(page.getByText('The reminder is sent.', { exact: true })).toBeVisible();
   });
 });
 

@@ -31,7 +31,7 @@ export function suggestion(
       { name: 'kind', kind: 'code', value: 'callback', label: null },
     ],
     fields: [
-      { name: 'dueAt', kind: 'date_time', value: '2026-12-01T04:30:00.000Z' },
+      { name: 'dueAt', kind: 'date_time', value: '2026-12-01T04:30:00.000Z', maxLength: null },
       { name: 'title', kind: 'text', value: `Call ${customer ?? 'them'}`, maxLength: 80 },
     ],
     segment: null,

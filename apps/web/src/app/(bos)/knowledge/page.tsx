@@ -102,7 +102,7 @@ export default async function KnowledgePage({
       <RelatedPages pages={related} />
       <ListFilters
         label={t('filters.label')}
-        search={{ param: 'find', label: t('filters.find'), least: FIND_LEAST }}
+        search={{ param: 'find', label: t('filters.findLabel'), least: FIND_LEAST }}
         filters={[
           {
             param: 'kind',

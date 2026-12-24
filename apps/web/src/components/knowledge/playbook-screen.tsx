@@ -56,7 +56,9 @@ const RECHECK_FOR_MS = 60_000;
 const NOTE_MAX = 300;
 
 /** What is being asked, about the rule it was asked for. */
-type Asked = Exclude<RuleAct, { kind: 'edit' }> & { rule: PlaybookDirectiveDto };
+type Asked<Act = Exclude<RuleAct, { kind: 'edit' }>> = Act extends RuleAct
+  ? Act & { rule: PlaybookDirectiveDto }
+  : never;
 
 /**
  * `/knowledge/playbook` (docs/03-roadmap-appendix/phase2.md §5.4): the rules of one state beside
@@ -304,7 +306,7 @@ export function PlaybookScreen({
           keys={[
             { says: t('keys.next'), keys: ['J'] },
             { says: t('keys.previous'), keys: ['K'] },
-            ...(canApprove ? [{ says: t('keys.approve'), keys: ['A'] }] : []),
+            ...(canApprove ? [{ says: t('keys.toApprove'), keys: ['A'] }] : []),
           ]}
         />
       )}

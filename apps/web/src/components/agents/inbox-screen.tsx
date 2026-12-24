@@ -59,7 +59,7 @@ import {
   type InboxList,
 } from './inbox-list';
 import { useInboxWords } from './inbox-words';
-import { useWroteAgain } from './wrote-again';
+import { useWroteAgain, WroteAgain } from './wrote-again';
 
 /** The question a deciding key asks loads when a key first asks it. */
 const DecisionDialog = dynamic(() =>
@@ -241,6 +241,8 @@ export function InboxScreen({
   /** Holds the answer for ten seconds and opens the next item. */
   function decide(item: InboxItemDto, decision: InboxDecision) {
     if (away.has(item.id) || Date.now() - pressed.current < SAME_PRESS_MS) return;
+    // The visit a reply is about may have ended while the question about it was open.
+    if (decision === 'approve' && !canCarryOut(item)) return;
     const draft = drafts[item.id];
     const empty = decision === 'approve' ? emptyBox(item, draft) : undefined;
     if (empty !== undefined) {
@@ -537,7 +539,7 @@ export function InboxScreen({
                 {t('list.back')}
               </button>
             }
-            nothing={<p className="text-text-muted">{t('list.choose')}</p>}
+            nothing={<p className="text-text-muted">{t('list.nothingChosen')}</p>}
           />
         </div>
       )}
@@ -691,6 +693,7 @@ function Asked({ item, draft }: { item: InboxItemDto; draft: InboxDraft | undefi
       {typed === null || typed === '' ? null : (
         <p className="break-words whitespace-pre-line">{typed}</p>
       )}
+      <WroteAgain item={item} live newTab />
       <ItemFacts item={item} />
     </>
   );
@@ -735,9 +738,9 @@ const KEYS = [
   ['next', 'J', 'K'],
   ['carryOut', 'A'],
   ['leave', 'R', 'D'],
-  ['change', 'E'],
-  ['open', 'O'],
-  ['undo', 'U'],
+  ['toChange', 'E'],
+  ['toOpen', 'O'],
+  ['toUndo', 'U'],
 ] as const;
 
 function KeysHelp() {
