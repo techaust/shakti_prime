@@ -348,9 +348,15 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 | S5 | low, only read | `app/(bos)/procurement/vendors/[id]/page.tsx:209` | More than ten open orders: *See all of them* leads to a tab without the approved ones not sent. Drafts are not among a vendor's open orders at all, though the drawing shows one there (*PO-0421, To approve*) | Lead to a list that holds every open order; count the drafts as the drawing does |
 | S6 | low, confirmed | `help/procurement.md:1` | Help is still titled *Procurement* | The title |
 
+| S7 | low, confirmed | `components/procurement/order-sheet.tsx` and `vendor-page.tsx` (the number to call), `components/imports/match-step.tsx`, `upload-form.tsx` | With the text at double size a page grows wider than the screen: the number to call and *Goes into* at 1280 px, *Get the file to fill in* and *Columns to match* at 400 px. The builder names the last one and not the others | Let a button's words wrap; give the two columns the full width at that size |
+
 **Known, and met again:** two people who count the same delivery of 4 both save, and 8 are in stock (`fu-read-then-done`, the row of `procurement.grn.post`).
 
 **Tried and sound so far.** *Rates:* 14 addresses (the lists, an order, its form, receiving, the PDF, vendors, the comparison) as the Store Manager, General Manager, Project Manager, Field Engineer, a caller, and the Inventory Manager of another company: no rate, amount or total in any page, page data or action answer; the PDF answers 404 to each; Accounts, the Inventory Manager and the Executive have them. The letter to the vendor names no amount; no rate stands in the audit trail, the events, the notices or the kept answers. *Receiving:* the answer lost and pressed again, twice at once: one receipt; no signal: the count stays and is saved later; 7 of 6, below zero, letters and Hindi digits refused under the box; 50.25 metres; 8 good and 2 into *held for checking* as a second receipt; a receipt reversed, with its movement back. A vendor's quote changed after the order: the receipt takes the order's rate. The goods of an archived vendor's sent order come in.
+
+*Imports, as an Executive:* an empty file, headings alone, a picture, a PDF, an old Excel file, another encoding and 50,001 rows are each refused in words that say what to do; nine rows with a missing name, *30 din*, a wrong number, formula text and a name twice: three to correct, two pointed out as possibly the same, six added, as the rows say; the file of rows to correct opens formula text as text; the same file again, under another name too, is refused; an undo takes all six off; thrown away: the rows are empty and the old address says so; 20,000 rows checked in 3.4 seconds.
+
+*Screens:* 19 screens at 1280, 400 and 320 px, light and dark: axe finds nothing, none is wider than the window.
 
 | Check | Result |
 |---|---|
