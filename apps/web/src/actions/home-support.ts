@@ -6,7 +6,7 @@ import {
   type Scope,
 } from '@shakti/contracts';
 import type { HomeSection } from '../screens/home';
-import { requestMeta, sessionSectionEntities, signedInIn } from './support';
+import { requestMeta, sessionSectionEntities, signedInIn, testNow } from './support';
 
 // What the home page's reads share (`home.ts`, `home-day.ts`): not actions, so not callable from a
 // browser.
@@ -68,4 +68,16 @@ export async function whereAllowed<T>(read: () => Promise<T>): Promise<T | undef
     if (e instanceof DomainError && e.code === 'forbidden') return undefined;
     throw e;
   }
+}
+
+/** One read once in each company of a section, the companies left out where it is not theirs. */
+export async function eachWhereAllowed<T>(
+  section: HomeSection | readonly HomeSection[],
+  run: (...args: [...Parameters<Parameters<typeof inEach<T>>[1]>, now: Date]) => Promise<T>,
+): Promise<T[]> {
+  const now = (await testNow()) ?? new Date();
+  return inEach(section, async (principal, scope) => {
+    const answer = await whereAllowed(() => run(principal, scope, now));
+    return answer === undefined ? [] : [answer];
+  });
 }

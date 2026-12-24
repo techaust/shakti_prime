@@ -1,0 +1,195 @@
+import type { HomeMarkDto, HomePersonDto, HomeScheduledVisitDto } from '@shakti/contracts';
+import { addMoney, minutesToday } from './home-day';
+
+// The figures and lines of the homes of the work put together over the companies a person views
+// (docs/runs/phase7/vs-home-work.md). Pure, so the page and its tests share them.
+
+/**
+ * The visit an engineer's page opens on: the one of this hour, else the next still to come today.
+ * One that is done, or whose hour has passed, is neither.
+ */
+export function currentVisit(marks: readonly HomeMarkDto[], now: Date): HomeMarkDto | undefined {
+  const at = now.getTime();
+  return marks
+    .filter((m) => m.tone !== 'done' && !m.allDay)
+    .filter((m) => m.endsAt === null || Date.parse(m.endsAt) > at)
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
+}
+
+/** Whether a visit has begun: the page then says until when, and before it from when. */
+export const isOn = (visit: Pick<HomeMarkDto, 'startsAt'>, now: Date): boolean =>
+  Date.parse(visit.startsAt) <= now.getTime();
+
+/** A company's day of the schedule, as far as these functions read it. */
+export interface DayOfVisits {
+  entityId: number;
+  lanes: readonly {
+    person: HomePersonDto;
+    visits: readonly HomeScheduledVisitDto[];
+    away: readonly { startsAt: string; endsAt: string }[];
+  }[];
+}
+export type VisitOf = HomeScheduledVisitDto & { entityId: number };
+
+/** How many people a day of visits names, and how many marks each: the rest is on the schedule. */
+export const PEOPLE_SHOWN = 6;
+export const MARKS_SHOWN = 3;
+
+export interface EngineerLane {
+  person: HomePersonDto;
+  /** The company of the first of their visits, whose schedule holds the rest. */
+  entityId: number;
+  visits: VisitOf[];
+  away: { startsAt: string; endsAt: string }[];
+  /** Visits the lane has no room for. */
+  more: number;
+}
+
+const byStart = (a: { startsAt: string }, b: { startsAt: string }) =>
+  Date.parse(a.startsAt) - Date.parse(b.startsAt);
+
+/** Every person of the companies' days once, with all their visits of the day. */
+function people(days: readonly DayOfVisits[]): EngineerLane[] {
+  const found = new Map<string, EngineerLane>();
+  for (const { entityId, lanes } of days) {
+    for (const { person, visits, away } of lanes) {
+      const held = found.get(person.id) ?? { person, entityId, visits: [], away: [], more: 0 };
+      found.set(person.id, {
+        ...held,
+        entityId: held.visits.length === 0 ? entityId : held.entityId,
+        visits: [...held.visits, ...visits.map((v) => ({ ...v, entityId }))],
+        away: [...held.away, ...away],
+      });
+    }
+  }
+  return [...found.values()];
+}
+
+/**
+ * A lane for each person on a visit or away, in the room above what needs somebody: first whoever
+ * has a clash, then whoever is on a visit, by the hour of the next one, then who is away. A lane
+ * keeps its clashes and what is still to come, and leaves out what is done first.
+ */
+export function engineerLanes(
+  days: readonly DayOfVisits[],
+  now: Date,
+): { lanes: EngineerLane[]; more: number } {
+  const at = now.getTime();
+  const weight = (v: VisitOf) =>
+    v.clashes ? 0 : v.state !== 'done' && Date.parse(v.endsAt) > at ? 1 : 2;
+  const all = people(days).map((lane): EngineerLane => {
+    const kept = [...lane.visits]
+      .sort((a, b) => weight(a) - weight(b) || byStart(a, b))
+      .slice(0, MARKS_SHOWN)
+      .sort(byStart);
+    return { ...lane, visits: kept, more: lane.visits.length - kept.length };
+  });
+  const rank = (l: EngineerLane) =>
+    l.visits.some((v) => v.clashes) ? 0 : l.visits.length > 0 ? 1 : 2;
+  const next = (l: EngineerLane) =>
+    Math.min(
+      Infinity,
+      ...l.visits.filter((v) => weight(v) < 2).map((v) => Date.parse(v.startsAt)),
+    );
+  all.sort((a, b) => {
+    const order = rank(a) - rank(b);
+    if (order !== 0) return order;
+    const [x, y] = [next(a), next(b)];
+    return x === y ? a.person.name.localeCompare(b.person.name, 'en-IN') : x - y;
+  });
+  return { lanes: all.slice(0, PEOPLE_SHOWN), more: Math.max(0, all.length - PEOPLE_SHOWN) };
+}
+
+/** One clash to look at: who it is about, and their visits that clash, or the one they miss. */
+export interface Clash {
+  id: string;
+  names: string[];
+  visits: VisitOf[];
+  entityId: number;
+}
+
+/**
+ * The clashes of the day that are not over, each set of visits once: a crew's two visits are one
+ * clash of its people, not one for each of them.
+ */
+export function clashesOf(days: readonly DayOfVisits[], now: Date): Clash[] {
+  const found = new Map<string, Clash>();
+  for (const { person, visits } of people(days)) {
+    const own = visits
+      .filter((v) => v.clashes && Date.parse(v.endsAt) > now.getTime())
+      .sort(byStart);
+    const [first] = own;
+    if (first === undefined) continue;
+    const id = own.map((v) => v.id).join('+');
+    const held = found.get(id);
+    found.set(id, {
+      id,
+      names: [...(held?.names ?? []), person.name],
+      visits: own,
+      entityId: first.entityId,
+    });
+  }
+  return [...found.values()].sort((a, b) =>
+    byStart(a.visits[0] ?? { startsAt: '' }, b.visits[0] ?? { startsAt: '' }),
+  );
+}
+
+/** The visits of one day over the companies, the first hour first, with everybody on each. */
+export function visitsOf(days: readonly DayOfVisits[]): (VisitOf & { who: string[] })[] {
+  const found = new Map<string, VisitOf & { who: string[] }>();
+  for (const { person, visits } of people(days)) {
+    for (const v of visits) {
+      const held = found.get(v.id);
+      found.set(v.id, { ...v, who: [...(held?.who ?? []), person.name] });
+    }
+  }
+  return [...found.values()].sort(byStart);
+}
+
+/** A person's day at work so far, in minutes of today. */
+export function atWorkToday(
+  day: { firstInAt: string | null; lastOutAt: string | null } | undefined,
+  now: Date,
+): { from: number; to: number; out: boolean } | undefined {
+  const from = day?.firstInAt == null ? undefined : minutesToday(day.firstInAt, now);
+  if (from === undefined) return undefined;
+  const left = day?.lastOutAt == null ? undefined : minutesToday(day.lastOutAt, now);
+  const out = left !== undefined && left >= from;
+  return { from, to: out ? left : Math.max(from, minutesToday(now.toISOString(), now) ?? from), out };
+}
+
+/** Two sums of the same thing over the companies: how many, and what they come to. */
+export function addSummed(parts: readonly { count: number; total: string }[]): {
+  count: number;
+  total: string;
+} {
+  return {
+    count: parts.reduce((n, p) => n + p.count, 0),
+    total: addMoney(parts.map((p) => p.total)),
+  };
+}
+
+/** The stages of several companies' lanes added up, in the order the first company has them. */
+export function addLanes(
+  companies: readonly { lanes: readonly { key: string | null; title: string | null; count: number }[] }[],
+): { key: string; title: string | null; count: number }[] {
+  const stages = new Map<string, { key: string; title: string | null; count: number }>();
+  for (const { key, title, count } of companies.flatMap((c) => c.lanes)) {
+    if (key === null) continue;
+    const held = stages.get(key);
+    stages.set(key, { key, title: held?.title ?? title, count: (held?.count ?? 0) + count });
+  }
+  return [...stages.values()].filter((s) => s.count > 0);
+}
+
+/** How many days the month of `today` (`YYYY-MM-DD`) still has after it. */
+export function daysToMonthEnd(today: string): number {
+  const [year = 0, month = 1, day = 1] = today.split('-').map(Number);
+  return new Date(Date.UTC(year, month, 0)).getUTCDate() - day;
+}
+
+/** The company a link names when the part is of one company alone, as an address carries it. */
+export function onlyCompany(parts: readonly { entityId: number }[]): string | undefined {
+  const [first, ...others] = parts;
+  return first === undefined || others.length > 0 ? undefined : String(first.entityId);
+}

@@ -168,7 +168,7 @@ export function addPeople(people: readonly HomePeopleDto[]): PeopleFigures {
   return { ...sum, notIn: people.reduce((n, p) => n + p.notIn.count, 0) };
 }
 
-const addMoney = (amounts: readonly string[]) =>
+export const addMoney = (amounts: readonly string[]) =>
   moneyFromPaise(amounts.reduce((sum, a) => sum + toPaise(a), 0n));
 
 export interface OrdersMonth {

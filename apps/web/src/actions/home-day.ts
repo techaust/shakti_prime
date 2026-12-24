@@ -29,7 +29,7 @@ import {
 } from '@shakti/domain';
 import { DAY_SECTIONS, type DaySection } from '../screens/home';
 import { KINDS_OF_SECTION, LINE_ONLY_KINDS, type WaitingPart } from '../screens/home-waiting';
-import { inEach, whereAllowed } from './home-support';
+import { eachWhereAllowed, inEach, whereAllowed } from './home-support';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedInIn, testNow } from './support';
 
@@ -43,18 +43,6 @@ import { parseInput, requestMeta, signedInIn, testNow } from './support';
 const inEachDay = async <T>(
   run: (section: DaySection) => Parameters<typeof inEach<T>>[1],
 ): Promise<T[]> => (await Promise.all(DAY_SECTIONS.map((s) => inEach(s, run(s))))).flat();
-
-/** One read once in each company of a section, the companies left out where it is not theirs. */
-async function eachWhereAllowed<T>(
-  section: DaySection,
-  run: (...args: [...Parameters<Parameters<typeof inEach<T>>[1]>, now: Date]) => Promise<T>,
-): Promise<T[]> {
-  const now = (await testNow()) ?? new Date();
-  return inEach(section, async (principal, scope) => {
-    const answer = await whereAllowed(() => run(principal, scope, now));
-    return answer === undefined ? [] : [answer];
-  });
-}
 
 /** Everything that waits for the person: each kind their role in a company names. */
 export async function homeWaiting(): Promise<ActionResult<WaitingPart[]>> {

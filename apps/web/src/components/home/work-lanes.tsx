@@ -1,0 +1,324 @@
+import type { HomeMarkDto } from '@shakti/contracts';
+import type { DayLane, DayMark } from '@shakti/ui/day-line';
+import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
+import { purchaseHref, PURCHASES_PATH } from '../../screens/buying-links';
+import { formatCount, formatTime } from '../../screens/format';
+import { withQuery } from '../../screens/grown-list';
+import type { DaySection } from '../../screens/home';
+import { addPeople, minutesToday } from '../../screens/home-day';
+import { homeListHref, type HomeReach } from '../../screens/home-waiting';
+import { atWorkToday, engineerLanes, onlyCompany } from '../../screens/home-work';
+import { istDay } from '../../screens/ist';
+import { visitDayHref, visitHref } from '../../screens/visit-links';
+import { visitNamer } from './project-manager';
+import {
+  readGoodsIn,
+  readMoneyDay,
+  readNow,
+  readOwnWork,
+  readScheduleToday,
+  readStaffToday,
+} from './reads';
+import { homeWords } from './words';
+
+// The lanes the homes of the work add to the day line (docs/runs/phase7/vs-home-work.md). A read
+// that fails leaves its lane out: the part it belongs to says so in its own place.
+
+/** The most marks of goods coming in one lane carries. */
+const MARKS = 6;
+
+/** What the day begins with on the line, for a thing known only up to now. */
+const MORNING = 9 * 60;
+
+/** Goods that came in, at their hour, and those expected today, which have none. */
+async function comingIn(reach: HomeReach, now: Date): Promise<DayLane[]> {
+  const goods = await readGoodsIn();
+  if (!goods.ok) return [];
+  const t = await getTranslations('home.day');
+  const marks = goods.data.flatMap((g) => g.today.map((m) => ({ ...m, entityId: g.entityId })));
+  const more =
+    goods.data.reduce((n, g) => n + g.more, 0) + Math.max(0, marks.length - MARKS);
+  if (marks.length === 0) return [];
+  const opens = (entityId: number) => reach.opens(entityId, 'procurement');
+  const mark = (m: HomeMarkDto & { entityId: number }): DayMark => {
+    const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
+    return {
+      id: m.id,
+      text: m.name ?? m.number ?? '',
+      state: m.tone === 'done' ? 'done' : 'next',
+      stateText: t(m.tone === 'done' ? 'tone.cameIn' : 'tone.expected'),
+      timeText: from === undefined ? t('times.allDay') : t('times.at', { from: formatTime(m.startsAt) }),
+      ...(from === undefined ? {} : { from }),
+      ...(opens(m.entityId) ? { href: purchaseHref(m.opens) } : {}),
+    };
+  };
+  return [
+    {
+      id: 'coming_in',
+      name: t('lanes.coming_in'),
+      items: marks.slice(0, MARKS).map(mark),
+      ...(more === 0
+        ? {}
+        : {
+            more: goods.data.every((g) => opens(g.entityId)) ? (
+              <Link
+                href={withQuery(PURCHASES_PATH, { company: onlyCompany(goods.data), view: 'due' })}
+              >
+                {t('more', { count: formatCount(more) })}
+              </Link>
+            ) : (
+              t('more', { count: formatCount(more) })
+            ),
+          }),
+    },
+  ];
+}
+
+/** A lane for each person on a visit or away, and how many others the schedule has. */
+async function engineers(now: Date): Promise<{ lanes: DayLane[]; more: number }> {
+  const days = await readScheduleToday();
+  if (!days.ok) return { lanes: [], more: 0 };
+  const t = await getTranslations('home.day');
+  const clash = await getTranslations('home.clash');
+  const nameOf = await visitNamer(await homeWords(now));
+  const { lanes, more } = engineerLanes(days.data, now);
+  return {
+    more: more + days.data.reduce((n, d) => n + d.moreLanes, 0),
+    lanes: lanes.map((lane): DayLane => {
+      const visits = lane.visits.map((v): DayMark => {
+        const from = minutesToday(v.startsAt, now) ?? 0;
+        const to = minutesToday(v.endsAt, now);
+        return {
+          id: v.id,
+          text: nameOf(v),
+          state: v.clashes ? 'late' : v.state === 'done' ? 'done' : 'next',
+          stateText: v.clashes
+            ? clash('word')
+            : t(
+                v.state === 'done'
+                  ? 'tone.done'
+                  : v.state === 'proposed'
+                    ? 'tone.proposed'
+                    : 'tone.to_come',
+              ),
+          timeText: t('times.span', { from: formatTime(v.startsAt), to: formatTime(v.endsAt) }),
+          from,
+          ...(to === undefined || to <= from ? {} : { to }),
+          href: visitHref(v.entityId, v.id),
+        };
+      });
+      const away = lane.away.map((a, i): DayMark => {
+        const from = minutesToday(a.startsAt, now);
+        const to = minutesToday(a.endsAt, now);
+        // Away since before today, or into tomorrow, is the whole of the line on that side.
+        const whole = from === undefined && to === undefined;
+        return {
+          id: `away-${String(i)}`,
+          text: t('away'),
+          state: 'done',
+          stateText: t('tone.away'),
+          timeText: whole
+            ? t('times.allDay')
+            : from === undefined
+              ? t('times.until', { to: formatTime(a.endsAt) })
+              : to === undefined
+                ? t('times.since', { from: formatTime(a.startsAt) })
+                : t('times.span', { from: formatTime(a.startsAt), to: formatTime(a.endsAt) }),
+          ...(whole ? {} : { from: from ?? 0, ...(to === undefined ? {} : { to }) }),
+        };
+      });
+      const [first] = lane.visits;
+      return {
+        id: lane.person.id,
+        name: lane.person.name,
+        items: [...visits, ...away],
+        ...(lane.more === 0 || first === undefined
+          ? {}
+          : {
+              more: (
+                <Link href={visitDayHref(lane.entityId, first.startsAt)}>
+                  {t('more', { count: formatCount(lane.more) })}
+                </Link>
+              ),
+            }),
+      };
+    }),
+  };
+}
+
+/** The engineer's own hours at work today, from their check-in. */
+async function ownHours(now: Date): Promise<DayLane[]> {
+  const own = await readOwnWork();
+  if (!own.ok) return [];
+  const t = await getTranslations('home.day');
+  const today = istDay(now);
+  const day = own.data
+    .flatMap((o) => o.month?.days ?? [])
+    .find((d) => d.date === today && d.firstInAt !== null);
+  const hours = atWorkToday(day, now);
+  if (day?.firstInAt == null || hours === undefined) return [];
+  return [
+    {
+      id: 'at_work',
+      name: t('lanes.at_work'),
+      items: [
+        {
+          id: 'at_work',
+          text: t('checkedIn', { time: formatTime(day.firstInAt) }),
+          state: 'done',
+          stateText: t(hours.out ? 'tone.wentHome' : 'tone.atWork'),
+          timeText:
+            hours.out && day.lastOutAt !== null
+              ? t('times.span', {
+                  from: formatTime(day.firstInAt),
+                  to: formatTime(day.lastOutAt),
+                })
+              : t('times.since', { from: formatTime(day.firstInAt) }),
+          from: hours.from,
+          ...(hours.to > hours.from ? { to: hours.to } : {}),
+        },
+      ],
+    },
+  ];
+}
+
+/** The reminders sent today, and when Tally was last read. */
+async function moneyToday(now: Date): Promise<DayLane[]> {
+  const days = await readMoneyDay();
+  if (!days.ok || days.data.length === 0) return [];
+  const t = await getTranslations('home.day');
+  const sent = days.data.map((d) => d.work.reminders).filter((r) => r.count > 0);
+  const count = sent.reduce((n, r) => n + r.count, 0);
+  const times = sent.flatMap((r) => [r.from ?? [], r.to ?? []].flat()).sort();
+  const [first] = times;
+  const last = times.at(-1);
+  const lanes: DayLane[] = [];
+  if (first !== undefined && last !== undefined) {
+    const from = minutesToday(first, now);
+    const to = minutesToday(last, now);
+    lanes.push({
+      id: 'reminders',
+      name: t('lanes.reminders'),
+      items: [
+        {
+          id: 'reminders',
+          text: t('remindersSent', { count }),
+          state: 'done',
+          stateText: t('tone.done'),
+          timeText:
+            formatTime(first) === formatTime(last)
+              ? t('times.at', { from: formatTime(first) })
+              : t('times.span', { from: formatTime(first), to: formatTime(last) }),
+          ...(from === undefined ? {} : { from }),
+          ...(from === undefined || to === undefined || to <= from ? {} : { to }),
+        },
+      ],
+    });
+  }
+  // The company whose Tally was read longest ago speaks for all of them; one never read has no
+  // connector yet, and says nothing about today.
+  const [read] = days.data.flatMap((d) => d.lastReadAt ?? []).sort();
+  if (read !== undefined) {
+    const at = minutesToday(read, now);
+    const words = await homeWords(now);
+    lanes.push({
+      id: 'tally',
+      name: t('lanes.tally'),
+      items: [
+        {
+          id: 'tally',
+          text: at === undefined ? t('tallyNotToday') : t('tallyRead', { time: formatTime(read) }),
+          state: at === undefined ? 'next' : 'done',
+          stateText: t(at === undefined ? 'tone.notYet' : 'tone.done'),
+          timeText: t('times.lastRead', { when: words.when(read) }),
+          ...(at === undefined ? {} : { from: Math.min(MORNING, at), to: at }),
+        },
+      ],
+    });
+  }
+  return lanes;
+}
+
+/** The day's people: at work, not in yet, and on leave. */
+async function staff(now: Date): Promise<DayLane[]> {
+  const days = await readStaffToday();
+  if (!days.ok || days.data.length === 0) return [];
+  const t = await getTranslations('home.day');
+  const people = days.data.map((d) => d.people);
+  const sum = addPeople(people);
+  const minute = minutesToday(now.toISOString(), now) ?? 0;
+  const lanes: DayLane[] = [];
+  if (sum.atWork > 0) {
+    lanes.push({
+      id: 'staff_at_work',
+      name: t('lanes.at_work'),
+      items: [
+        {
+          id: 'staff_at_work',
+          text: t('people', { count: sum.atWork }),
+          state: 'done',
+          stateText: t('tone.atWork'),
+          timeText: t('times.soFar'),
+          ...(minute > MORNING ? { from: MORNING, to: minute } : {}),
+        },
+      ],
+    });
+  }
+  if (sum.notIn > 0) {
+    const [first] = people.flatMap((p) => p.notIn.at ?? []).sort();
+    const from = first === undefined ? undefined : minutesToday(first, now);
+    lanes.push({
+      id: 'not_in',
+      name: t('lanes.not_in'),
+      items: [
+        {
+          id: 'not_in',
+          text: t('people', { count: sum.notIn }),
+          state: 'late',
+          stateText: t('tone.late'),
+          timeText:
+            first === undefined || from === undefined
+              ? t('times.allDay')
+              : t('times.since', { from: formatTime(first) }),
+          ...(from === undefined || from >= minute ? {} : { from, to: minute }),
+          href: homeListHref('people_not_in', { figureOf: 'hr' }),
+        },
+      ],
+    });
+  }
+  if (sum.onLeave > 0) {
+    lanes.push({
+      id: 'on_leave',
+      name: t('lanes.on_leave'),
+      items: [
+        {
+          id: 'on_leave',
+          text: t('people', { count: sum.onLeave }),
+          state: 'done',
+          stateText: t('tone.away'),
+          timeText: t('times.allDay'),
+        },
+      ],
+    });
+  }
+  return lanes;
+}
+
+/** The lanes of the person's roles among these, and how many people have no room on the line. */
+export async function workLanes(
+  sections: readonly DaySection[],
+  reach: HomeReach,
+): Promise<{ lanes: DayLane[]; more: number }> {
+  const now = await readNow();
+  const has = (...of: DaySection[]) => of.some((s) => sections.includes(s));
+  const none = Promise.resolve<DayLane[]>([]);
+  const [goods, visits, own, money, day] = await Promise.all([
+    has('store', 'inventory') ? comingIn(reach, now) : none,
+    has('project') ? engineers(now) : { lanes: [], more: 0 },
+    has('field') ? ownHours(now) : none,
+    has('accounts') ? moneyToday(now) : none,
+    has('hr') ? staff(now) : none,
+  ]);
+  return { lanes: [...goods, ...visits.lanes, ...own, ...money, ...day], more: visits.more };
+}
