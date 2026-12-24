@@ -5037,7 +5037,8 @@
       "hub": "Hub",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
-      "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
+      "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
+      "challan": "Challan number"
     },
     "company": {
       "gstin": "GSTIN",
