@@ -69,6 +69,7 @@ const EXECUTIVE = [
   'checklists /settings/checklists',
   'papersToCollect /settings/document-requirements',
   'teamMembers /admin/users',
+  'teams /admin/teams',
   'roles /admin/roles',
   'shiftsLeaveAndHolidays /hr/shifts /hr/leave-types /hr/holidays',
   'offices /hr/offices',
