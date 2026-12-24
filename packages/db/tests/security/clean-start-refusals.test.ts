@@ -343,6 +343,7 @@ describe('what the app did not make', () => {
       'app_by_hand',
     ],
     ['a type', "create type public.by_hand as enum ('a')", 'the type public.by_hand'],
+    ['a type of several parts', 'create type public.by_hand as (a int)', 'the type public.by_hand'],
     ['a view', 'create view public.by_hand as select 1 as one', 'public.by_hand'],
     ['a schema', 'create schema by_hand', 'the schema by_hand'],
   ])('refuses %s that nobody here knows, and leaves it', async (_what, statement, name) => {

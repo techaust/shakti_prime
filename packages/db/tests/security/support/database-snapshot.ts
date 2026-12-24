@@ -47,7 +47,8 @@ const PARTS: Record<string, string> = {
                          and d.objid = p.oid and d.deptype = 'e')`,
   type: `select concat_ws(' | ', t.oid::regtype, t.typtype, t.typowner::regrole, ${ACL('t.typacl', 'T', 't.typowner')},
       (select string_agg(e.enumlabel, ',' order by e.enumsortorder) from pg_enum e where e.enumtypid = t.oid)) as line
-    from pg_type t where t.typnamespace in (select oid from app) and t.typrelid = 0 and t.typelem = 0
+    from pg_type t where t.typnamespace in (select oid from app) and t.typelem = 0 and (t.typrelid = 0
+        or exists (select 1 from pg_class c where c.oid = t.typrelid and c.relkind = 'c'))
       and not exists (select 1 from pg_depend d where d.classid = 'pg_type'::regclass
                          and d.objid = t.oid and d.deptype = 'e')`,
   sequence: `select concat_ws(' | ', schemaname, sequencename, data_type, start_value, min_value,
@@ -79,7 +80,7 @@ const WITH = (schemas: readonly string[]) => `
   standing as (
     select c.oid, app.nspname || '.' || c.relname as name from pg_class c
       join app on app.oid = c.relnamespace
-     where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
+     where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f', 'c')
        and not exists (select 1 from pg_depend d where d.classid = 'pg_class'::regclass
                           and d.objid = c.oid and d.deptype = 'e'))`;
 

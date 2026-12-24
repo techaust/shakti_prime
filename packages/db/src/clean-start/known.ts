@@ -117,7 +117,8 @@ export async function appObjects(tx: postgres.ISql): Promise<AppObject[]> {
       union all
       select 'pg_type'::regclass, t.oid, 'type', format('%I.%I', app.nspname, t.typname), 'type'
         from pg_type t join app on app.oid = t.typnamespace
-       where t.typrelid = 0 and t.typelem = 0
+       where t.typelem = 0 and (t.typrelid = 0
+              or exists (select 1 from pg_class c where c.oid = t.typrelid and c.relkind = 'c'))
     )
     select kind, name, 'drop ' || what || ' if exists ' || name as drop from standing s
      where not exists (select 1 from pg_depend d
@@ -168,7 +169,8 @@ export async function strangersIn(
       union all
       select 'pg_type'::regclass, t.oid, 'the type', app.nspname || '.' || t.typname
         from pg_type t join app on app.oid = t.typnamespace
-       where t.typrelid = 0 and t.typelem = 0
+       where t.typelem = 0 and (t.typrelid = 0
+              or exists (select 1 from pg_class c where c.oid = t.typrelid and c.relkind = 'c'))
     )
     select kind, name from standing s
      where not exists (select 1 from pg_depend d

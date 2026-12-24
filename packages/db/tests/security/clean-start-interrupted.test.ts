@@ -296,14 +296,14 @@ describe('the end of the run', () => {
   it.each(['clear', 'migrate', 'seed'] as const)(
     'stays shut when a step fails (%s), says so without its words, and a second run ends it',
     async (step) => {
-      const work = bench.tools.work[step];
+      const work = { ...bench.tools.work };
       bench.tools.work[step] = () => Promise.reject(new Error('made-up words with a secret'));
       const error = await refused();
       expect(error.code).toBe('work-failed');
       expect(error.message).not.toContain('secret');
       expect(error.message).toContain('The database is emptied, and the site must stay shut');
       expect((await bench.state()).signIn).toEqual([false, false]);
-      bench.tools.work[step] = work;
+      bench.tools.work = work;
       await cleanStart(bench.tools);
       expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
     },

@@ -32,6 +32,8 @@ const WHOLE_NOTE =
 
 /** Postgres gave up a lock that another session holds. */
 const BUSY = new Set(['55P03', '40P01']);
+/** The connection ended, or the server went away. */
+const LOST = /^(CONNECTION_|CONNECT_|ECONN|ETIMEDOUT|EPIPE|57P0|08)/;
 /** Postgres refused a right, or does not know the role named. */
 const NOT_ALLOWED = new Set(['42501', '42704']);
 
@@ -45,6 +47,7 @@ function asRefusal(error: unknown, otherwise: 'database-unreadable' | 'work-fail
   if (error instanceof CleanStartRefused) throw error;
   const code = codeOf(error);
   if (code !== undefined && BUSY.has(code)) refuse('database-busy', undefined, error);
+  if (code !== undefined && LOST.test(code)) refuse('database-unreadable', code, error);
   // The error's code alone: its text can quote a value or an address.
   refuse(otherwise, code, error);
 }

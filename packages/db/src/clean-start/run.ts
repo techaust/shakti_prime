@@ -229,7 +229,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     terminal.say("The database is emptied, and the app's logins are barred.");
     await database.signOut(loginRoles);
     terminal.say("The app's logins are signed out.");
-    await working(() => work.clear((run) => database.transaction(run)));
+    await working(() => work.clear((run) => database.transaction((tx) => working(() => run(tx)))));
     terminal.say('Everything the app had made is removed.');
     // These two work on connections of their own: only while this run still holds its session.
     await database.now();
