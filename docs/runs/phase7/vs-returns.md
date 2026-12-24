@@ -367,7 +367,7 @@ Then `report: vs-returns fixes`, with the scores you would now give. The same re
 
 ### 24-12-2026, seat 10 (lane 903), in the cloud: the fifteen findings, the lead's rulings and the 15 days
 
-**A draft: vs-stock's fixes are still to be taken in, and the final checks run after that.** On `feat/vs-stock` at 58724a682 and `main` as it holds it. The failing tests were committed first, finding 1 before the rest.
+**A draft: the last checks still run.** On `feat/vs-stock` at 126b5b3c6, taken in once by a merge commit, with `main` as it holds it (63a819c69) and nothing beyond. This slice's five migrations stand after vs-stock's last, with journal times after it. The failing tests were committed first, finding 1 before the rest.
 
 #### Finding by finding
 | No. | Mended | Tested |
@@ -396,6 +396,13 @@ Then `report: vs-returns fixes`, with the scores you would now give. The same re
 - **A customer's name finds only rows that name the customer to the same person.** Accounts row security keeps customers from a Store Manager, though a return's row names its customer to them, so the returns' search asks a definer, `app.returned_from_customer(text)`: for whom `app.dispatch_order_facts()` is, only customers of dispatches that returns and leftovers came from, and orders only for who sees them. The policies' own answers are its oracle, for each staff role in each company, on both pools. Claims are searched under the customers' own policy, so a role that reads *Name not shown to you* finds nothing by a name.
 - A lot of leftovers hidden by a count is found by nothing. No amount is searched.
 
+#### The blind count, company by company
+vs-stock found that a person who counts in one company and has another role in the next read, over *All companies*, what is being counted. **Leftover stock had the same leak:** its policy asked the rights of the request, which holds only those of every company. It now asks `app.stock_count_blind()`, once a statement, as the four other tables do, in a migration of its own.
+- **The test failed first** (`leftovers-two-roles.test.ts`, 15 cases on both pools): a Store Manager of one company who is General Manager, Project Manager or in Accounts in the next, or Inventory Manager. The table, the list, the lots offered to a dispatch, the tab's number, and the goods that came back (where they stand, and the search by their serial number), over both companies, with one named, and once the count ends. The goods that came back were mended by vs-stock's own migration already; the leftovers were not.
+- **Looked for elsewhere:** no function, policy or read of this slice asks that condition any more, and none of its migrations redefines a function vs-stock redefined. `app.returned_from_customer()` answers ids alone, and the rows are read under the policies after it.
+- **The guard of reads over several companies** lists the 19 of this slice, each judged by what row security asks of its rows: 13 of whole-company grants alone; *Claims*, one claim, a customer's products, leftovers and the deliveries to start from also read an order or a customer by its own rule; the customers to start a claim for are read company by company. Three entries of reads that are gone were taken out.
+- **One helper for a read that names a company:** `readAsHeld()` in `actions/support.ts`. vs-stock's 16 reads use it in place of their own copy, the same lines; `narrowedRead()`, which nothing called any more, is gone.
+
 #### Decided here
 - A search holds the text as typed, in any case, and does not guess at spelling, so the rows keep the list's order. The numbers beside the tabs stay those of the whole lists.
 - A serial number is looked for from three characters.
@@ -404,31 +411,28 @@ Then `report: vs-returns fixes`, with the scores you would now give. The same re
 - The empty search box holds *Name, serial, number*, which fits it on a phone and on a computer; its name to a screen reader is the whole sentence. The list's filter row has a word for that (`hint`), for whichever list needs it.
 
 #### Found and mended beside the findings
-- **The number boxes, tried one by one** (`number-boxes.test.tsx`, 41 cases): record a return, log a leftover, decide an item, write a leftover off, use a leftover, each with 12.5, 0.125, a number that is none, one too many. **Use leftover stock left a lot out in silence** when its number could not be read ("1,5"), took the others, and sent one past what the lot holds. Now it says so at the box, keeps what was typed and takes nothing. The other four were right.
-- **A search of returns by whoever counts stock took 0.6 seconds** at volume, since every serial number of the companies was asked whether a count hides it. Only the returned ones are asked now.
+- **The number boxes, tried one by one** (`number-boxes.test.tsx`, 42 cases): record a return, log a leftover, decide an item, write a leftover off, use a leftover, each with 12.5, 0.125, a number that is none, one too many. **Use leftover stock left a lot out in silence** when its number could not be read ("1,5"), took the others, and sent one past what the lot holds. Now it says so at the box, keeps what was typed and takes nothing. The other four were right. All five now ask the kit's `numberProblem()`, and a number with four decimals is told so (*Write a number with up to three decimals.*), where it was asked for a number above zero. The picking screen's own box is vs-stock's and does the same.
+- **A search of returns by whoever counts stock took 0.6 seconds** at volume, since every serial number of the companies was asked whether a count hides it. Only the returned ones are asked now. **The used leftovers were worse, 1.4 seconds,** found when everything was measured again: they and the claims look their serials up the same way now.
 
 #### Plans at volume
-The volumes of the early check, 100 runs of each on both pools under the viewer's policies, on 24-12-2026; all 23 rows are in [stock](../../04-architecture-appendix/stock.md#the-returns-leftovers-and-warranty-claims-screens-reads-vs-returns).
+The volumes of the early check, 100 runs of each on both pools under the viewer's policies, on 24-12-2026; all 24 rows are in [stock](../../04-architecture-appendix/stock.md#the-returns-leftovers-and-warranty-claims-screens-reads-vs-returns).
 
-| Search | Who | p95 (`app_user`, `app_reader`) |
+| Read | Who | p95 (`app_user`, `app_reader`) |
 |---|---|---|
-| Finished returns, a word 2,000 customers have | an Inventory Manager | 118 ms, 113 ms |
-| the same, while hubs are counted | a Store Manager | 178 ms, 201 ms (591 ms and 613 ms before) |
-| Finished returns, nothing found | the same two | 77 ms and 81 ms; 151 ms and 151 ms |
-| Leftovers, a customer | an Inventory Manager | 147 ms, 148 ms |
-| Leftovers that were used, nothing found | the same | 159 ms, 169 ms |
-| Finished claims, a word 2,000 customers have | the same | 73 ms, 72 ms |
-| Finished claims, nothing found | a Store Manager | 140 ms, 139 ms |
-| The products of a dealer with 3,000, a serial number | an Inventory Manager | 16 ms, 16 ms |
+| Leftovers, first page | an Inventory Manager | 57 ms, 66 ms |
+| the same, while hubs are counted | a Store Manager; one who counts in one company of four | 107 ms, 146 ms; 86 ms, 95 ms |
+| The three tab numbers, while hubs are counted | the same two | 22 ms, 23 ms; 26 ms, 25 ms |
+| Leftovers for 40 items of a dispatch, counted | the same two | 16 ms, 14 ms; 25 ms, 26 ms |
+| Finished returns, a word 2,000 customers have | an Inventory Manager | 105 ms, 96 ms |
+| the same, while hubs are counted | a Store Manager | 183 ms, 188 ms (591 ms and 613 ms before) |
+| Leftovers, a customer | an Inventory Manager | 158 ms, 170 ms |
+| Leftovers that were used, nothing found | a Store Manager | 179 ms, 195 ms (1,403 ms and 1,384 ms before) |
+| Finished claims, nothing found | a Store Manager | 187 ms, 168 ms |
 
-The rows of the open tab go by `stock_returns_entity_kind_state_idx`, `surplus_pool_entity_state_idx` and `warranty_claims_list_idx`, a returned serial by its key, a customer's products by `serials_account_idx`; no plan asked for an index. The lists with no search, their tab numbers and their first pages stand as before without the two indexes that went.
+The rows of the open tab go by `stock_returns_entity_kind_state_idx`, `surplus_pool_entity_state_idx` and `warranty_claims_list_idx`, a returned serial by its key, a customer's products by `serials_account_idx`; no plan asked for an index. **Once, before that last mend, one connection answered a Store Manager's first page of leftovers in 436 ms** at p95; five later runs stayed at 95 to 146 ms. The cause was not proven: most likely the plan `app.stock_count_hidden()` keeps for each connection, which is vs-stock's function and was left as it is. The lists with no search, their tab numbers and their first pages stand as before without the two indexes that went.
 
-#### Checks so far, before vs-stock's fixes are taken in
-The final run on the merged tree takes their place. The production build ran with vs-stock's two test files that did not typecheck at 58724a682 set aside; their mend is on its branch.
-- **Journeys**, from one newly seeded copy, retries off, axe on every page and question: `returns.spec` and `warranty.spec` whole, 33 of 33 (25 of them the sign-ins) on a computer in light and in dark and on a phone (in dark at the second go: the journey pressed a row before the search had answered, and now waits), with a return of two items and a claim that ends by the product that came. The ten older specs around these pages (`customers`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `job-costs`, `labels`, `orders`, `procurement`, `purchase-orders`): 86 of 86, in light.
-- **On Postgres:** the domain's files of returns, claims, leftovers and their reads, run in parts as they changed: 131 passed and 1 failed (a fixture, mended), then 42 and 56 passed; db 698 (grants, isolation, sweep, warranty and the lists of definers); web 9 (a person of two roles).
-- **Web:** `components/returns`, `inventory` and `shell` 119 of 119; the claim's forms 9 of 9. Lint of what was touched: clean but for vs-stock's `stock-counts.spec.ts`. Copy check clean. 140 pages within their budgets, no budget line changed.
-- **Not run yet:** the security suite whole, dbverify, the unit suites whole, the older specs in dark and on a phone.
+#### Checks
+To be filled in from the last run.
 
 #### My scores now
 | | Returns and leftovers | Record a return, log leftovers | One return | Warranty claims | Start a claim | One claim |
@@ -455,7 +459,11 @@ What keeps each from 10:
 - **10:** the finder still shows deliveries with nothing left to return among the others, and the sentence *Ask {vendor} for an answer* fills two lines of its column.
 
 #### Open
-- **For vs-stock, which has said the same of its area:** nothing here sends what a person last read (`seen`); `fix/fu-read-then-done` was not on this branch's base. What this slice's commands take is bound by what is left at the moment of saving, and a step a claim or a return is past is refused (*Refresh the page to see where it stands*). Two people who each decide 2 of the same 5 metres still do so twice: that is what `seen` would catch.
+- **For vs-stock, which has said the same of its area:** nothing here sends what a person last read (`seen`); the helper of `fix/fu-read-then-done` is reported and reviewed on its branch, but not on `main` or on vs-stock, and taking that branch in was no small step. What this slice's commands take is bound by what is left at the moment of saving, and a step a claim or a return is past is refused (*Refresh the page to see where it stands*). Two people who each decide 2 of the same 5 metres still do so twice: that is what `seen` would catch. Left to it: *update*, *receive*, *send* and *decide* of a return, and *put back* of a held leftover.
+- **For the lead:** `app.stock_count_hidden()` and its plan for each connection, above, should a counter's page be slow one day.
+- **For the lead, a test of `main` that fails by chance:** `apps/web/tests/actions.test.ts`, *search the palette for a stock reader*, was the one red case of 991 in the web suite's first run. It searches by the last six letters of its random tag and expects no customer. The customer search also finds a name that resembles the text (`pg_trgm` word similarity of 0.4 or more), and three shared runs of letters are enough: tried with 200,000 random tags, about 2 in 10,000 resemble one given name of the suites, and 6 of 1,000 resembled one of the 22 seed customers. With some hundreds of customers that other suites make in company 1 that is a few in a hundred runs. **No read opened too much:** an Inventory Manager holds `crm.account.read` for the company, so the customer is theirs to read. Neither this slice nor vs-stock touched the search, its definer, the policy or the test. The mend is one line: search by the whole tag.
+- **For the lead, the order page's weight** (`/orders/[entityId]/[orderId]`, limit 212 kB): 210.9 kB on vs-stock, 212.1 kB here, with **the very same 61 modules** on the page and not one of this slice. The bundler put them in two files instead of one, and two compress worse than one by 1.2 kB. The form that records a DCR certificate number is therefore fetched when it is asked for, as on a serial number's page; that part is vs-stock's (`serial-dcr.tsx`), its button now stands in a file of its own.
+- **A link in another run file is broken** (`fu-label-files.md` names a branch as if it were a document); not this slice's.
 - **The lead's prep:** the Linux pictures of both specs. The new and changed ones: the two lists (their search box), `warranty-replace-dialog` (the hub, then the bin) and the first return, now of two items.
 - *Usage:* Opus 5.6 at high, seat 10 (lane 903).
 

@@ -14569,6 +14569,7 @@
         "numberHelper": "Letters, numbers and the signs / _ . - with no spaces, as printed on the certificate.",
         "reason": "Why you are recording it",
         "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
+        "notOpened": "The question did not open. Check your signal and try again.",
         "submit": "Save number",
         "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
       },
