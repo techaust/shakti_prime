@@ -247,6 +247,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/whatsapp-templates.ts': [
         'loadWhatsAppTemplateSettings listWhatsAppTemplateSettings',
       ],
+      'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
+        'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
+      ],
       'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
         'HolidaysPage.coversGroup requestCoversAllCompanies',
       ],
