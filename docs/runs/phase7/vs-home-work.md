@@ -225,7 +225,7 @@ In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-wai
 | Web suite on the same | 959 of 963 passed, 3 skipped; `sync.test.ts` failed as `vs-home` reported it does on a used database |
 | 20 files of the db suite (roles by company, grants, policies, isolation) | 1,636 passed |
 | Typecheck; `pnpm lint`, whole; `pnpm format:check`; `pnpm copy-lint` | passed |
-| Unit tests contracts 382, db 249, domain 4,648 and web 3,900 passed, 1 skipped |
+| Unit tests | contracts 382, db 249, domain 4,648 and web 3,900 passed, 1 skipped |
 | `pnpm build` | passed, before `main` was taken in |
 | `js-budget` | `/home` 183.6 of 185 kB. **Over, by the areas meeting and not by this slice:** `/customers/[accountId]` 193.2 of 193, `/projects` 193.2 of 192, `/procurement/orders/[id]/edit` 188.0 of 188 |
 | `check-doc-links.py` | one, `fu-label-files.md`, which came with the line |
