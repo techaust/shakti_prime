@@ -187,4 +187,8 @@ Plans: no query changed; a count of leads is only left out when its reader may n
 
 **Changed on this lane's own database only, all of them gone with it:** the Executive role's scope for `crm.lead.read` (set to a team, then back), one team's name and one test person's team; for point 10, three journeys' visits written again under another person, and a role given and taken away.
 
+### 24-12-2026, the lead: what waited can go in now
+
+`fix/fu-customers-across` has been on `main` since #483 (only its last review note is not), so both files stand there: do the list of point 2 and the two counts of point 3 now, on `main` as it is. A review of the rest begins at the same time. Your notes on the shift's rows written before (the approver's words in old audit rows) need nothing: no such row exists outside test databases.
+
 ## Review
