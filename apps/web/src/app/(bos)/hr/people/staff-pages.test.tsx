@@ -215,11 +215,13 @@ const totals = {
   late: 1,
   halfDays: 1,
   absent: 1,
-  onLeave: 1,
+  onLeave: 2,
   holidays: 0,
   weeklyOff: 4,
   waitingReview: 0,
 };
+/** Two days of leave, one of them a Sunday: the working days and the leave in them are the server's. */
+const atWork = { month: '2026-12', totals, workingDays: 18, leaveDays: 1 };
 
 const one = async (read: EmployeeSheetDto, figures: PersonFiguresDto = {}) => {
   actions.getEmployee.mockReturnValue(ok(read));
@@ -234,7 +236,7 @@ describe('one person', () => {
       { ...sheet({ userId: user, phone: '+919800000001' }), phoneShown: true },
       {
         missing: ['shift'],
-        attendance: { month: '2026-12', totals },
+        attendance: atWork,
         incentives: {
           month: '2026-11',
           confirmed: false,
@@ -244,7 +246,7 @@ describe('one person', () => {
     );
     expect(html).toContain('No shift is set for Mohan Lal');
     expect(html).toContain(`href="/hr/people/${PERSON}/edit?for=shift"`);
-    expect(html).toContain('16.5 of 19 days');
+    expect(html).toContain('16.5 of 18 days');
     expect(html).toContain('1 late, 1 half day, 1 on leave, 1 absent');
     expect(html).toContain('Earned in November 2026');
     expect(html).toContain('₹5,020');
@@ -272,7 +274,7 @@ describe('one person', () => {
 
   it('leads a person from their own record to their own pages', async () => {
     as(OWN);
-    const html = await one(sheet({ userId: ME }), { attendance: { month: '2026-12', totals } });
+    const html = await one(sheet({ userId: ME }), { attendance: atWork });
     expect(html).toContain('href="/my-work/attendance?company=1"');
     expect(html).toContain('href="/my-work/leave"');
     expect(html).not.toContain('href="/hr/people"');
