@@ -1128,6 +1128,7 @@ const FIELD_KINDS = [
   ['servicesRatePct', 'percent'],
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
+  ['lastDay', 'date'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],

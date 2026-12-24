@@ -638,6 +638,15 @@ describe('crm.lead.qualification.set', () => {
   });
 });
 
+/** What a form opened on this source holds. */
+const openedOf = ({ name, pipelineId, fieldMap, consent, pageTokenSet }: IngestSourceDto) => ({
+  name,
+  pipelineId,
+  fieldMap,
+  consent,
+  pageTokenSet,
+});
+
 describe('crm.source.set and crm.source.archive', () => {
   const source = (overrides: Record<string, unknown> = {}) => ({
     entityId: ENTITY,
@@ -722,12 +731,21 @@ describe('crm.source.set and crm.source.archive', () => {
     const changed = await run<IngestSourceDto>(
       exec,
       setIngestSource,
-      source({ sourceId: made.id, externalId: made.externalId, name: 'Pumps form, Rabi' }),
+      source({
+        sourceId: made.id,
+        opened: openedOf(made),
+        externalId: made.externalId,
+        name: 'Pumps form, Rabi',
+      }),
     );
     expect(changed).toMatchObject({ name: 'Pumps form, Rabi', pageTokenSet: true });
     expect(
       await refusal(
-        run(exec, setIngestSource, source({ sourceId: made.id, externalId: '123456789' })),
+        run(
+          exec,
+          setIngestSource,
+          source({ sourceId: made.id, opened: openedOf(changed), externalId: '123456789' }),
+        ),
       ),
     ).toMatchObject({ reason: 'lead_source_fixed' });
     const otherExec = await createTestPrincipal('executive', [3]);

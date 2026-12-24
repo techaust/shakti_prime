@@ -45,6 +45,8 @@ describe('how a source stands', () => {
     expect(sourceState(site, [key(LINE)])).toBe('keyOff');
     expect(sourceState(site, [key(ID)])).toBe('connected');
     expect(sourceState(site, [key(null)])).toBe('keyOff');
+    // It sends fixed details, so nothing it has unmatched keeps an enquiry aside.
+    expect(sourceState({ ...site, fieldMap: {} }, [key(ID)])).toBe('connected');
   });
 });
 
@@ -83,7 +85,7 @@ describe('a source changed as a whole', () => {
     expect(sourceChanges(opened, { ...opened, channels: ['sms', 'call'] })).toBe(1);
   });
   it('is sent as the contract takes it, a Page key only when one was typed', () => {
-    const input = sourceInput(4, ID, opened);
+    const input = sourceInput(4, source, opened);
     expect(input).not.toHaveProperty('pageToken');
     expect(SetIngestSourceInput.safeParse(input).success).toBe(true);
     const withConsent = sourceInput(4, undefined, {

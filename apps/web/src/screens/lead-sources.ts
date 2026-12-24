@@ -96,20 +96,21 @@ export function mapIsComplete(map: Readonly<Record<string, IngestFieldTarget>>):
 export type SourceState = 'unmatched' | 'pageMissing' | 'keyOff' | 'connected';
 
 /**
- * Whether a source's leads really arrive: its questions name the person, a Facebook form's Page is
- * connected, and a website has a key of its own that is on. An enquiry with a key for no website
- * names its business line itself and follows nothing that is set for the website.
+ * Whether a source's leads really arrive: a form's questions name the person, and a Facebook form's
+ * Page is connected. A website sends fixed details, so it has nothing to match; it needs a key of
+ * its own that is on. An enquiry with a key for no website names its business line itself and
+ * follows nothing that is set for the website.
  */
 export function sourceState(
   source: Pick<IngestSourceDto, 'id' | 'provider' | 'fieldMap' | 'pageTokenSet'>,
   keys: readonly Pick<IngestKeyDto, 'sourceId' | 'revokedAt'>[],
 ): SourceState {
-  if (!mapIsComplete(source.fieldMap)) return 'unmatched';
-  if (source.provider === 'meta_leadgen' && !source.pageTokenSet) return 'pageMissing';
   if (source.provider === 'website') {
     const on = keys.some((k) => k.revokedAt === null && k.sourceId === source.id);
-    if (!on) return 'keyOff';
+    return on ? 'connected' : 'keyOff';
   }
+  if (!mapIsComplete(source.fieldMap)) return 'unmatched';
+  if (source.provider === 'meta_leadgen' && !source.pageTokenSet) return 'pageMissing';
   return 'connected';
 }
 
@@ -165,11 +166,20 @@ export function sourceChanges(saved: SourceDraft, now: SourceDraft): number {
   );
 }
 
-/** The `crm.source.set` input a form makes. */
-export function sourceInput(entityId: number, sourceId: string | undefined, d: SourceDraft) {
+/** What a source's form was opened on, or last saved as. */
+export const openedSource = ({
+  name,
+  pipelineId,
+  fieldMap,
+  consent,
+  pageTokenSet,
+}: IngestSourceDto) => ({ name, pipelineId, fieldMap, consent, pageTokenSet });
+
+/** The `crm.source.set` input a form makes: a new source, or a change of the one it was read as. */
+export function sourceInput(entityId: number, source: IngestSourceDto | undefined, d: SourceDraft) {
   return {
     entityId,
-    ...(sourceId === undefined ? {} : { sourceId }),
+    ...(source === undefined ? {} : { sourceId: source.id, opened: openedSource(source) }),
     provider: d.provider,
     externalId: d.externalId,
     name: d.name,

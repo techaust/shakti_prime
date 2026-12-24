@@ -203,6 +203,7 @@ test.describe('Settings › Referral partners as an Executive', () => {
     await expect(
       rule.getByLabel('Partner').locator('option', { hasText: REFERRAL_PARTNER.name }),
     ).toHaveCount(1);
+    await expect(rule.getByLabel('Last day')).toHaveAccessibleDescription(/This day still counts/);
     await rule.getByLabel('Amount').fill('500');
     await rule.getByLabel('From').fill('31022031');
     await expect(rule.getByText('Enter a real date as DD-MM-YYYY.')).toBeVisible();

@@ -23,9 +23,12 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
-const FIELDS = ['partnerId', 'basis', 'amount', 'effectiveFrom', 'effectiveTo'] as const;
+const FIELDS = ['partnerId', 'basis', 'amount', 'effectiveFrom', 'lastDay'] as const;
 
-/** A new rule from a date, which ends the one before it on that date. */
+/**
+ * A new rule from a date, to the last day it counts or until another starts. The one still going
+ * counts for the last time on the day before.
+ */
 export function CommissionDialog({
   coded,
   returnFocusTo,
@@ -64,7 +67,7 @@ export function CommissionDialog({
         basis: formText(data, 'basis'),
         amount: formText(data, 'amount'),
         effectiveFrom: from.iso ?? '',
-        ...(to.iso === undefined ? {} : { effectiveTo: to.iso }),
+        ...(to.iso === undefined ? {} : { lastDay: to.iso }),
       },
       onSaved,
     );
@@ -128,7 +131,7 @@ export function CommissionDialog({
               id="commission-to"
               label={t('ruleUntil')}
               helper={t('ruleUntilHelper')}
-              error={toInvalid ? t('dateInvalid') : fieldError('effectiveTo')}
+              error={toInvalid ? t('dateInvalid') : fieldError('lastDay')}
             >
               <DateInput
                 onValueChange={(iso, text) => {

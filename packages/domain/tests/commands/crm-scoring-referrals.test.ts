@@ -635,7 +635,7 @@ describe('crm.referral_partner.set', () => {
       runCommand(
         setReferralPartner,
         { context, audit: recorded, outbox },
-        { accountId, code: code.toLowerCase(), isActive: true },
+        { accountId, opened: null, code: code.toLowerCase(), isActive: true },
       ),
     );
     expect(done).toEqual({ accountId, code, isActive: true });
@@ -653,6 +653,7 @@ describe('crm.referral_partner.set', () => {
       await refusal(
         run(execOne, setReferralPartner, {
           accountId: other.accountId,
+          opened: null,
           code: code.toLowerCase(),
           isActive: true,
         }),
@@ -666,6 +667,7 @@ describe('crm.referral_partner.set', () => {
       await refusal(
         run(execOne, setReferralPartner, {
           accountId: farm.accountId,
+          opened: null,
           code: 'FARM1234',
           isActive: true,
         }),
@@ -678,6 +680,7 @@ describe('crm.referral_partner.set', () => {
         await refusal(
           run(refused, setReferralPartner, {
             accountId: partner.accountId,
+            opened: null,
             code: 'OWN12345',
             isActive: true,
           }),
@@ -688,6 +691,7 @@ describe('crm.referral_partner.set', () => {
       await refusal(
         run(execTwo, setReferralPartner, {
           accountId: partner.accountId,
+          opened: null,
           code: 'TWO12345',
           isActive: true,
         }),
@@ -842,7 +846,7 @@ describe('crm.lead.create with a referral code and score rules', () => {
     const { accountId } = await lead('referral_partner');
     partners.push(accountId);
     const code = `A${testTag(7)}`.toUpperCase();
-    await run(execOne, setReferralPartner, { accountId, code, isActive });
+    await run(execOne, setReferralPartner, { accountId, opened: null, code, isActive });
     return code;
   }
 
@@ -960,6 +964,7 @@ describe('crm.commission_rule.set', () => {
     partners.push(accountId);
     await run(execOne, setReferralPartner, {
       accountId,
+      opened: null,
       code: `C${testTag(7)}`.toUpperCase(),
       isActive: true,
     });
@@ -980,7 +985,7 @@ describe('crm.commission_rule.set', () => {
       basis: 'per_kw',
       amount: '750.00',
       trigger: 'order_confirmed',
-      effectiveTo: null,
+      lastDay: null,
     });
     const [closed] = await asMigrator(
       (m) =>
@@ -996,7 +1001,7 @@ describe('crm.commission_rule.set', () => {
           basis: 'fixed',
           amount: '100.00',
           effectiveFrom: '2091-06-01',
-          effectiveTo: '2091-09-01',
+          lastDay: '2091-08-31',
         }),
       ),
     ).toMatchObject({ code: 'validation_failed', details: { reason: 'commission_rule_overlap' } });
@@ -1022,6 +1027,48 @@ describe('crm.commission_rule.set', () => {
     ).toMatchObject({ code: 'validation_failed' });
   });
 
+  it('is typed and read by its last day, and no day has two rules', async () => {
+    const { accountId } = await lead('referral_partner');
+    partners.push(accountId);
+    await run(execOne, setReferralPartner, {
+      accountId,
+      opened: null,
+      code: `D${testTag(7)}`.toUpperCase(),
+      isActive: true,
+    });
+    const set = (effectiveFrom: string, lastDay?: string) =>
+      run(exec, setCommissionRule, {
+        partnerId: accountId,
+        basis: 'fixed',
+        amount: '100.00',
+        effectiveFrom,
+        ...(lastDay === undefined ? {} : { lastDay }),
+      });
+    expect(await set('2091-04-01', '2091-04-30')).toMatchObject({ lastDay: '2091-04-30' });
+    // Its last day is its own; the next rule may start the day after, and for that day alone.
+    const overlap = { details: { reason: 'commission_rule_overlap' } };
+    expect(await refusal(set('2091-04-30'))).toMatchObject(overlap);
+    expect(await set('2091-05-01', '2091-05-01')).toMatchObject({ lastDay: '2091-05-01' });
+    expect(await refusal(set('2091-06-02', '2091-06-01'))).toMatchObject({
+      code: 'validation_failed',
+    });
+    // One that goes on counts for the last time on the day before the one that follows.
+    await set('2091-05-02');
+    await set('2091-07-01');
+    const rows = await asPrincipal(exec, (ctx) => listCommissionRules(ctx));
+    expect(
+      rows
+        .filter((r) => r.partnerId === accountId)
+        .map((r) => [r.effectiveFrom, r.lastDay])
+        .sort(),
+    ).toEqual([
+      ['2091-04-01', '2091-04-30'],
+      ['2091-05-01', '2091-05-01'],
+      ['2091-05-02', '2091-06-30'],
+      ['2091-07-01', null],
+    ]);
+  });
+
   it('is read by those who set rules or pay commission, and by no one else', async () => {
     const count = (principal: Principal) =>
       asPrincipal(principal, async ({ tx }) => {
@@ -1044,7 +1091,12 @@ describe('the referral partners and commission rules of the settings page', () =
     const coded = await lead('referral_partner');
     partners.push(coded.accountId);
     const code = `L${testTag(7)}`.toUpperCase();
-    await run(execOne, setReferralPartner, { accountId: coded.accountId, code, isActive: false });
+    await run(execOne, setReferralPartner, {
+      accountId: coded.accountId,
+      opened: null,
+      code,
+      isActive: false,
+    });
     const bare = await lead('referral_partner');
     partners.push(bare.accountId);
     const farm = await lead('farm');

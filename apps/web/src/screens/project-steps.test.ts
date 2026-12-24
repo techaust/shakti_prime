@@ -57,6 +57,31 @@ describe('keys', () => {
       ]).map((r) => r.key),
     ).toEqual(['survey', 'survey_2', 'survey_3']);
   });
+  it('are the old ones for a step taken out and typed again, and for a standard one', () => {
+    const known = [
+      { key: 'commission', name: 'Commissioning' },
+      { key: 'custom_a', name: 'Site cleaned' },
+      { key: 'install', name: 'Installation' },
+      { key: 'dispatch', name: 'Material dispatched' },
+    ];
+    const typed = ['commissioning ', 'Site cleaned', 'INSTALLATION', 'Commissioning', 'New one'];
+    expect(
+      withKeys(
+        typed.map((name) => ({ key: undefined as string | undefined, name })),
+        known,
+      ).map((r) => r.key),
+    ).toEqual(['commission', 'custom_a', 'install', 'commissioning', 'new_one']);
+    // A step that was renamed keeps its key, so another of its old name is a new step.
+    expect(
+      withKeys(
+        [
+          { key: 'install', name: 'Fitting' },
+          { key: undefined, name: 'Installation' },
+        ],
+        known,
+      ).map((r) => r.key),
+    ).toEqual(['install', 'installation']);
+  });
   it('join what was typed while the first save was on its way', () => {
     const typed = [
       { rowId: 'a', key: undefined, name: 'Earthing done' },

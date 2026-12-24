@@ -3,16 +3,33 @@ import type {
   ChecklistDto,
   DispositionListDto,
   DocumentRequirementDto,
+  IngestSourceDto,
   Principal,
   ProjectTemplateDto,
   ScoreRuleListDto,
 } from '@shakti/contracts';
-import { DOCUMENT_STEP_KEYS, DomainError } from '@shakti/contracts';
-import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DOCUMENT_STEP_KEYS,
+  DomainError,
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
+import {
+  asMigrator,
+  asPrincipal,
+  closeDb,
+  createTestUser,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
+import { lastChangers } from '../../src/command/changed-meanwhile';
+import type { CommandContext } from '../../src/command/context';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { setIngestSource } from '../../src/commands/crm/ingest-sources';
+import { setReferralPartner } from '../../src/commands/crm/referrals';
 import { setScoreRules } from '../../src/commands/crm/score-rules';
 import { setDispositions } from '../../src/commands/crm/set-dispositions';
 import { setDocumentRequirement } from '../../src/commands/documents/requirements';
@@ -29,6 +46,7 @@ import { heldCommand, meets } from '../held-command';
 
 const E = 4;
 const SCOPE = { entityId: E, segment: 'commercial_epc' as const };
+const ME = 'The Executive';
 const OTHER = 'The other Executive';
 const THIRD = 'The third Executive';
 
@@ -37,14 +55,17 @@ let other: Principal;
 let third: Principal;
 
 beforeAll(async () => {
-  me = await createTestPrincipal('executive');
-  other = await createTestPrincipal('executive');
-  third = await createTestPrincipal('executive');
-  await asMigrator(async (m) => {
-    await m`update principals set display_name = ${OTHER} where id = ${other.id}`;
-    await m`update principals set display_name = ${THIRD} where id = ${third.id}`;
-  });
+  me = await personIn([1, 2, 3, 4], ME);
+  other = await personIn([1, 2, 3, 4], OTHER);
+  third = await personIn([1, 2, 3, 4], THIRD);
 });
+
+/** An Executive with an account and a role in each of these companies, acting in all of them. */
+async function personIn(entityIds: number[], name: string): Promise<Principal> {
+  const roles = entityIds.map((entityId) => ({ entityId, roleKey: 'executive' as const }));
+  const { id } = await createTestUser(roles, { name });
+  return principalFor('executive', entityIds, { id });
+}
 
 const mine = () => [me.id, other.id, third.id];
 
@@ -527,5 +548,270 @@ describe('documents.requirement.set', () => {
       ['property_papers', 2],
       ['bank_proof', 3],
     ]);
+  });
+});
+
+describe('crm.referral_partner.set', () => {
+  const code = () => `Z${testTag(7)}`.toUpperCase();
+  let accountId: string;
+  const save = (who: Principal, opened: object | null, now: object) =>
+    run<{ code: string; isActive: boolean }>(who, setReferralPartner, {
+      accountId,
+      opened,
+      ...now,
+    });
+  const stored = () =>
+    asMigrator(
+      (m) => m<{ code: string; active: boolean }[]>`
+        select code, is_active as active from referral_partners where account_id = ${accountId}`,
+    ).then((rows) => rows.map((r) => ({ ...r })));
+
+  beforeEach(async () => {
+    accountId = newId();
+    await asMigrator(async (m) => {
+      await m`insert into accounts (id, type, name, created_by)
+        values (${accountId}, 'referral_partner', 'Opened suite partner', ${me.id})`;
+      await m`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${accountId}, ${E}, ${me.id}, ${me.id})`;
+    });
+  });
+  afterEach(async () => {
+    await asMigrator(async (m) => {
+      await m`delete from referral_partners where account_id = ${accountId}`;
+      await m`update accounts set archived_at = now() where id = ${accountId}`;
+    });
+  });
+
+  it('never puts back a code another person stopped, and says who and what', async () => {
+    const first = code();
+    const opened = { code: first, isActive: true };
+    await save(me, null, opened);
+    await save(other, opened, { code: first, isActive: false });
+    expect(await refused(save(me, opened, { code: code(), isActive: true }))).toEqual({
+      reason: 'referral_partner_changed',
+      changed: { by: [OTHER], self: false, things: [{ how: 'changed', field: 'codeActive' }] },
+    });
+    expect(await stored()).toEqual([{ code: first, active: false }]);
+  });
+
+  it('two who give a first code at the same moment: the second waits, then is told', async () => {
+    const first = code();
+    const input = { accountId, opened: null, code: first, isActive: true };
+    const met = await meets(await heldCommand(other, setReferralPartner, input), () =>
+      refused(save(me, null, { code: code(), isActive: true })),
+    );
+    expect(met).toMatchObject({
+      waited: true,
+      other: {
+        reason: 'referral_partner_changed',
+        changed: { by: [OTHER], things: [{ how: 'added', field: 'code' }] },
+      },
+    });
+    expect(await stored()).toEqual([{ code: first, active: true }]);
+  });
+});
+
+describe('crm.source.set', () => {
+  const lines = async () =>
+    asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from pipelines where entity_id is null and is_active order by key`,
+    ).then(ids);
+  const openedOf = ({ name, pipelineId, fieldMap, consent, pageTokenSet }: IngestSourceDto) => ({
+    name,
+    pipelineId,
+    fieldMap,
+    consent,
+    pageTokenSet,
+  });
+  const made: string[] = [];
+  const connect = async (pipelineId: string) => {
+    const site = await run<IngestSourceDto>(me, setIngestSource, {
+      entityId: E,
+      provider: 'website',
+      externalId: `opened-${testTag(8)}.example`,
+      name: 'Opened suite site',
+      pipelineId,
+      fieldMap: {},
+      consent: null,
+    });
+    made.push(site.id);
+    return site;
+  };
+  const save = (who: Principal, site: IngestSourceDto, change: object) =>
+    run<IngestSourceDto>(who, setIngestSource, {
+      entityId: E,
+      sourceId: site.id,
+      opened: openedOf(site),
+      provider: site.provider,
+      externalId: site.externalId,
+      name: site.name,
+      pipelineId: site.pipelineId,
+      fieldMap: site.fieldMap,
+      consent: site.consent,
+      ...change,
+    });
+  afterAll(async () => {
+    await asMigrator((m) => m`delete from ingest_sources where id = any(${made}::uuid[])`);
+  });
+
+  it('never puts back the business line another person chose, and says who and what', async () => {
+    const [first = '', second = ''] = await lines();
+    const site = await connect(first);
+    await save(other, site, { pipelineId: second });
+    expect(await refused(save(me, site, { name: 'A better name' }))).toEqual({
+      reason: 'lead_source_changed',
+      changed: { by: [OTHER], self: false, things: [{ how: 'changed', field: 'pipelineId' }] },
+    });
+    const consent = {
+      questionKey: 'agree',
+      textVersion: 'v1',
+      channels: ['call'],
+      purpose: 'service',
+    };
+    const again = await save(
+      me,
+      { ...site, pipelineId: second },
+      { fieldMap: { a: 'phone' }, consent },
+    );
+    expect(again).toMatchObject({ name: 'Opened suite site', pipelineId: second });
+    expect((await refused(save(third, { ...site, pipelineId: second }, {}))).changed).toEqual({
+      by: [ME],
+      self: false,
+      things: [
+        { how: 'changed', field: 'fieldMap' },
+        { how: 'changed', field: 'consent' },
+      ],
+    });
+  });
+
+  it('takes a change only with what it was opened on', async () => {
+    const [first = ''] = await lines();
+    const site = await connect(first);
+    const without = run(me, setIngestSource, {
+      entityId: E,
+      sourceId: site.id,
+      provider: site.provider,
+      externalId: site.externalId,
+      name: 'Without a word',
+      pipelineId: first,
+      fieldMap: {},
+      consent: null,
+    });
+    await expect(without).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('two at the same moment: the second waits, then is told', async () => {
+    const [first = '', second = ''] = await lines();
+    const site = await connect(first);
+    const input = {
+      entityId: E,
+      sourceId: site.id,
+      opened: openedOf(site),
+      provider: site.provider,
+      externalId: site.externalId,
+      name: site.name,
+      pipelineId: second,
+      fieldMap: {},
+      consent: null,
+    };
+    const met = await meets(await heldCommand(other, setIngestSource, input), () =>
+      save(me, site, { name: 'A better name' }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'lead_source_changed' });
+  });
+});
+
+describe('the name of who changed it', () => {
+  const step = { key: 1, label: 'Interested', nextAction: 'callback' };
+  /** What `viewer` is told once `changer` has changed the list they had open. */
+  async function toldTo(viewer: Principal, changer: string | null): Promise<ChangedMeanwhile> {
+    const save = (who: Principal, opened: readonly string[], label: string) =>
+      run<DispositionListDto>(who, setDispositions, {
+        ...SCOPE,
+        opened,
+        dispositions: [{ ...step, code: 'interested', label }],
+      });
+    await clean();
+    const opened = ids((await save(me, [], 'Interested')).dispositions);
+    const { dispositions } = await save(other, opened, 'Keen');
+    // Written by whoever is asked about: a worker or the seed cannot run the command themselves.
+    await asMigrator(async (m) => {
+      await m`update call_dispositions set created_by = ${changer} where id = ${dispositions[0]?.id ?? ''}`;
+      await m`update call_dispositions set updated_by = ${changer} where id = ${opened[0] ?? ''}`;
+    });
+    try {
+      return (await refused(save(viewer, opened, 'Later'))).changed;
+    } finally {
+      await asMigrator(
+        (m) =>
+          m`update call_dispositions set created_by = ${me.id} where id = any(${[...opened, ...ids(dispositions)]}::uuid[])`,
+      );
+    }
+  }
+  const things = [{ how: 'changed', name: 'Interested' }];
+  const nobody = { by: [], self: false, things };
+
+  it('is told of a person of the company, and not of one who has a role in another alone', async () => {
+    const one = await personIn([E], 'Of one company');
+    const here = await personIn([E], 'A colleague here');
+    const both = await personIn([1, E], 'In two companies');
+    const elsewhere = await personIn([1], 'Of another company');
+    expect(await toldTo(one, here.id)).toMatchObject({ by: ['A colleague here'] });
+    expect(await toldTo(one, both.id)).toMatchObject({ by: ['In two companies'] });
+    expect(await toldTo(one, elsewhere.id)).toEqual(nobody);
+    // Who works in both sees both, but only as far as the companies of the request go.
+    expect(await toldTo(both, elsewhere.id)).toMatchObject({ by: ['Of another company'] });
+    const narrowed = principalFor('executive', [E], { id: both.id });
+    expect(await toldTo(narrowed, elsewhere.id)).toEqual(nobody);
+  });
+
+  it('is told of a person turned off since, and not of one whose roles were taken away', async () => {
+    const one = await personIn([E], 'Of one company');
+    const left = await personIn([E], 'Left last week');
+    await asMigrator((m) => m`update users set status = 'offboarded' where id = ${left.id}`);
+    expect(await toldTo(one, left.id)).toMatchObject({ by: ['Left last week'] });
+    await asMigrator((m) => m`delete from user_entity_roles where user_id = ${left.id}`);
+    expect(await toldTo(one, left.id)).toEqual(nobody);
+  });
+
+  it('is no name for the platform, an agent or a row nobody is recorded for', async () => {
+    const [agent] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from principals where kind = 'agent' limit 1`,
+    );
+    expect(await toldTo(me, SYSTEM_WORKERS_PRINCIPAL_ID)).toEqual(nobody);
+    expect(await toldTo(me, agent?.id ?? null)).toEqual(nobody);
+  });
+
+  it('opens the audit trail to nobody: without the right to read it, or its company, no name', async () => {
+    const [free] = DOCUMENT_STEP_KEYS.surya_ghar.slice(-1);
+    const place = { entityId: E, flow: 'surya_ghar', stepKey: free, requirementKey: 'agreement' };
+    const rule = { mandatory: true, acceptedKinds: ['agreement'], active: true };
+    const set = (who: Principal, input: object) =>
+      run<DocumentRequirementDto>(who, setDocumentRequirement, { ...place, ...input });
+    const { id } = await set(me, { mode: 'add', ...rule });
+    await set(other, { mode: 'change', opened: rule, ...rule, mandatory: false });
+    const stale = { mode: 'change', opened: rule, ...rule, active: false };
+    expect((await refused(set(me, stale))).changed.by).toEqual([OTHER]);
+
+    const noAudit: Principal = {
+      ...me,
+      permissions: me.permissions.filter((p) => p.key !== 'audit.read'),
+    };
+    expect((await refused(set(noAudit, stale))).changed).toEqual({
+      by: [],
+      self: false,
+      things: [{ how: 'changed', field: 'mandatory' }],
+    });
+    // The helper reads as its caller: from another company the same record has no trail.
+    const asked = (who: Principal) =>
+      asPrincipal(who, (context) =>
+        lastChangers({ ...context, now: new Date() } as CommandContext, 'document_requirement', [
+          { ids: [id], fields: ['mandatory'] },
+        ]),
+      );
+    expect(await asked(me)).toEqual([other.id]);
+    expect(await asked(noAudit)).toEqual([]);
+    expect(await asked(principalFor('executive', [1], { id: me.id }))).toEqual([]);
   });
 });

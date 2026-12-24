@@ -17,6 +17,7 @@ import {
   type Segment,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
+import { lastDayBefore } from '../../tax/last-day';
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import { toPipelineDto, toStageDto } from '../../commands/crm/pipeline-settings';
@@ -203,9 +204,10 @@ export async function listCommissionRules(ctx: ReadContext): Promise<CommissionR
     .where(isNull(cr.archivedAt))
     .orderBy(sql`${a.name} nulls first`, desc(cr.effectiveFrom), asc(cr.id))
     .limit(500);
-  return rows.map((r) =>
+  return rows.map(({ effectiveTo, ...r }) =>
     CommissionRuleRowDto.parse({
       ...r,
+      lastDay: lastDayBefore(effectiveTo),
       basis: CommissionBasisSchema.parse(r.basis),
       trigger: CommissionTriggerSchema.parse(r.trigger),
       // Null for the default, and for a partner whose customer the request cannot read.

@@ -45,6 +45,10 @@ export default async function ProjectStepsEditPage({
       </Page>
     );
   }
+  const standard = DEFAULT_PROJECT_STEPS.map((key) => ({
+    key,
+    name: projects(`defaultSteps.${key}`),
+  }));
   const current = templates.data.segments.find((s) => s.segment === segment)?.current ?? null;
   return (
     <StepsForm
@@ -54,13 +58,9 @@ export default async function ProjectStepsEditPage({
       segment={segment}
       title={title}
       steps={
-        current?.steps ??
-        DEFAULT_PROJECT_STEPS.map((key) => ({
-          key,
-          title: projects(`defaultSteps.${key}`),
-          requires: [],
-        }))
+        current?.steps ?? standard.map(({ key, name }) => ({ key, title: name, requires: [] }))
       }
+      standard={standard}
       version={current?.version ?? 0}
       back={back}
     />

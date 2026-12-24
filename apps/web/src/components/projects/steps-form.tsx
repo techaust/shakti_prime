@@ -37,6 +37,7 @@ export function StepsForm({
   title,
   steps,
   version,
+  standard,
   back,
 }: {
   entityId: number;
@@ -49,6 +50,8 @@ export function StepsForm({
    * they stand.
    */
   version: number;
+  /** The standard steps by the names they have here, for one that is typed in again. */
+  standard: readonly { key: string; name: string }[];
   back: Route;
 }) {
   const t = useTranslations('projectSteps');
@@ -67,6 +70,16 @@ export function StepsForm({
   const [asking, setAsking] = useState(false);
   const newRows = useRef(0);
 
+  /** The steps to save. One typed in again is the step it was, and asks for the same papers. */
+  const keyed = (rows: StepDraft[]) => {
+    const known = [...steps.map((s) => ({ key: s.key, name: s.title })), ...standard];
+    return withKeys(rows, known).map((row, i) =>
+      rows[i]?.key === undefined
+        ? { ...row, requires: [...(steps.find((s) => s.key === row.key)?.requires ?? [])] }
+        : row,
+    );
+  };
+
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (save.pending) return;
@@ -84,7 +97,7 @@ export function StepsForm({
 
   function publish() {
     if (save.pending) return;
-    const sent = withKeys(form);
+    const sent = keyed(form);
     save.run(
       {
         entityId,
@@ -187,7 +200,7 @@ export function StepsForm({
         title={t('askTitle')}
         detail={[
           t('askBody'),
-          ...(withKeys(form).some((r) => r.key === HANDOVER) ? [] : [t('noHandover')]),
+          ...(keyed(form).some((r) => r.key === HANDOVER) ? [] : [t('noHandover')]),
         ].join(' ')}
         confirmLabel={t('publish')}
         keepLabel={shared('keepEditing')}

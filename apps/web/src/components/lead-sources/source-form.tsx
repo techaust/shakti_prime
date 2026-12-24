@@ -26,6 +26,7 @@ import {
   externalIdLabel,
   fieldMapOf,
   mapIsComplete,
+  openedSource,
   sourceChanges,
   sourceDraft,
   sourceInput,
@@ -101,11 +102,14 @@ export function SourceForm({
     back,
     held: uncopied ? { title: t('keyLeaveTitle'), body: t('keyLeaveBody') } : undefined,
   });
+  // The source as it was read, or last saved: what the save is compared with.
+  const [shown, setShown] = useState(source);
   const save = useCommand(setIngestSource);
   const { fieldError, formFailure } = useFieldFailure(save.failure, BOXES);
   const [asking, setAsking] = useState(false);
   const id = useId();
-  const complete = mapIsComplete(fieldMapOf(form.rows));
+  // A website sends fixed details, which nobody matches.
+  const complete = form.provider === 'website' || mapIsComplete(fieldMapOf(form.rows));
   const set = (patch: Partial<SourceDraft>) => {
     change((f) => ({ ...f, ...patch }));
   };
@@ -117,7 +121,8 @@ export function SourceForm({
       toast(shared('nothingToSave'));
       return;
     }
-    save.run(sourceInput(entityId, source?.id, form), (answer) => {
+    save.run(sourceInput(entityId, shown, form), (answer) => {
+      if (shown !== undefined) setShown(answer);
       const stored = { ...form, externalId: answer.externalId, pageToken: '' };
       saved(form, stored, t('saved', { name: answer.name }), {
         // A website needs a key next, and what was typed since belongs to what now exists.
@@ -176,7 +181,11 @@ export function SourceForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-8">
-        <FormFailure failure={formFailure} />
+        <FormFailure
+          failure={formFailure}
+          setting="source"
+          fieldName={(field) => t(`setting.${field as keyof ReturnType<typeof openedSource>}`)}
+        />
         <div className="flex flex-col gap-4">
           {source === undefined ? (
             <Field id={`${id}-provider`} label={t('kind')}>
@@ -250,7 +259,11 @@ export function SourceForm({
 
         <Section title={t('questions')}>
           <p className="text-text-muted">
-            {(source?.lastQuestions.length ?? 0) === 0 ? t('noQuestionsYet') : t('questionsIntro')}
+            {form.provider === 'website'
+              ? t('siteQuestions')
+              : (source?.lastQuestions.length ?? 0) === 0
+                ? t('noQuestionsYet')
+                : t('questionsIntro')}
           </p>
           {complete ? null : (
             <p role="status" className="text-warning font-medium">

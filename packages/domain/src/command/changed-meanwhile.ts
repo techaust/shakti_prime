@@ -1,6 +1,6 @@
 import { DomainError, type ChangedMeanwhile, type ChangedThing } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gte, inArray, sql } from 'drizzle-orm';
 import { canonicalJson } from '../idempotency/hash';
 import type { CommandContext } from './context';
 
@@ -112,8 +112,9 @@ const valueOf = (record: unknown, field: string): unknown =>
 
 /**
  * The refusal of a save made from a page that is no longer true: who changed the setting, and what.
- * The names are read as the caller, under row security, and only a person has one: a worker or the
- * seed is nobody to ask.
+ * A name is given only of a person with a role in a company of the request (one turned off keeps
+ * theirs), read as the caller under row security; anybody else, a worker and the seed among them,
+ * is no name, and the page says "Someone else".
  */
 export async function changedMeanwhile(
   ctx: CommandContext,
@@ -122,15 +123,29 @@ export async function changedMeanwhile(
   things: readonly ChangedThing[],
 ): Promise<DomainError> {
   const p = schema.principals;
+  const uer = schema.userEntityRoles;
   const self = by.includes(ctx.principal.id);
-  const others = [...new Set(by)].filter((id) => id != null && id !== ctx.principal.id);
+  const others = [...new Set(by)].flatMap((id) =>
+    id == null || id === ctx.principal.id ? [] : [id],
+  );
   const people =
     others.length === 0
       ? []
       : await ctx.tx
           .select({ name: p.displayName })
           .from(p)
-          .where(and(inArray(p.id, others as string[]), eq(p.kind, 'user')))
+          .where(
+            and(
+              inArray(p.id, others),
+              eq(p.kind, 'user'),
+              exists(
+                ctx.tx
+                  .select({ id: uer.id })
+                  .from(uer)
+                  .where(and(eq(uer.userId, p.id), inArray(uer.entityId, [...ctx.entityIds]))),
+              ),
+            ),
+          )
           .orderBy(asc(p.displayName));
   const changed: ChangedMeanwhile = { by: people.map((x) => x.name), self, things: [...things] };
   return new DomainError('conflict', `${reason}: changed since the form was opened`, {

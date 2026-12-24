@@ -6,7 +6,15 @@ import { namesOf } from '../../screens/settings-words';
 
 /** What was changed, each with a sentence of its own under `settingsWork.changed.setting`. */
 export type ChangedSetting =
-  'pipeline' | 'callResults' | 'score' | 'steps' | 'checklist' | 'paper' | 'paperOrder';
+  | 'pipeline'
+  | 'callResults'
+  | 'score'
+  | 'steps'
+  | 'checklist'
+  | 'paper'
+  | 'paperOrder'
+  | 'source'
+  | 'partner';
 
 /** More names than this are counted, so that a list made anew does not fill the page. */
 const NAMES = 6;

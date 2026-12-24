@@ -57,16 +57,15 @@ test.describe('lead sources as an Executive', () => {
     await page.getByLabel('Website address').fill(host);
     await page.getByLabel('Name shown here').fill(name);
     await page.getByLabel('Line of business').selectOption({ label: 'Farmer pumps' });
-    // No lead has come in, so the questions are added by their IDs.
-    await expect(page.getByText(/No lead has come in yet/)).toBeVisible();
+    // A website's details have fixed names; a question is added for the consent alone.
+    await expect(page.getByText(/there is nothing to match/)).toBeVisible();
     for (const key of ['name', 'mobile', 'agree']) {
       await page.getByLabel('Add a question').fill(key);
       await page.getByRole('button', { name: 'Add', exact: true }).click();
     }
-    await expect(page.getByText(/Match a name question and the mobile number/)).toBeVisible();
+    await expect(page.getByText(/Match a name question and the mobile number/)).toHaveCount(0);
     await page.getByLabel('name', { exact: true }).selectOption({ label: 'Full name' });
     await page.getByLabel('mobile', { exact: true }).selectOption({ label: 'Mobile number' });
-    await expect(page.getByText(/Match a name question and the mobile number/)).toHaveCount(0);
     await page.getByLabel('Consent question').selectOption({ label: 'agree' });
     await page.getByLabel('Version of the consent wording').fill('2026-11 website');
     await page.getByLabel('Calls').check();

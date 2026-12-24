@@ -53,13 +53,22 @@ export function stepDrafts(steps: readonly ProjectStep[]): StepDraft[] {
   }));
 }
 
-/** The rows with a key for each: the one it has, else one made from its name. */
+/**
+ * The rows with a key for each: the one it has, else the key `known` has for its name, else one made
+ * from its name. `known` holds what was in the list and the standard ones, the first of a name
+ * counting: a step taken out and typed again is the same step, with its checklist and its papers,
+ * which are kept by the key.
+ */
 export function withKeys<T extends { key: string | undefined; name: string }>(
   rows: readonly T[],
+  known: readonly { key: string; name: string }[] = [],
 ): (T & { key: string })[] {
   const taken = new Set(rows.flatMap((r) => (r.key === undefined ? [] : [r.key])));
+  const plain = (name: string) => name.trim().toLowerCase();
+  const own = (name: string) =>
+    known.find((k) => plain(k.name) === plain(name) && !taken.has(k.key))?.key;
   return rows.map((row) => {
-    const key = row.key ?? stepKeyFrom(row.name, taken);
+    const key = row.key ?? own(row.name) ?? stepKeyFrom(row.name, taken);
     taken.add(key);
     return { ...row, key };
   });

@@ -14,6 +14,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -53,10 +54,8 @@ let caller: Principal;
 
 beforeAll(async () => {
   exec = await createTestPrincipal('executive');
-  second = await createTestPrincipal('executive');
-  await asMigrator(
-    (m) => m`update principals set display_name = ${SECOND} where id = ${second.id}`,
-  );
+  const { id } = await createTestUser([{ entityId: 1, roleKey: 'executive' }], { name: SECOND });
+  second = principalFor('executive', [1, 2, 3, 4], { id });
   execOne = await createTestPrincipal('executive', [1]);
   execTwo = await createTestPrincipal('executive', [2]);
   gm = await createTestPrincipal('general_manager', [1]);

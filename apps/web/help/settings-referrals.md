@@ -12,4 +12,6 @@ Customers who send others to us, their codes, and what they earn.
 
 - A new lead that brings a code is credited to its partner.
 - A partner's own rule comes before the default one. Where no rule is set, no commission is earned.
-- A new rule ends the one before it on the day it starts.
+- The last day of a rule counts, until midnight. Each day has one rule: when a new one starts, the one still going ends on the day before.
+- When a rule with a last day is over, nothing is earned until another rule starts. The rule before it does not come back.
+- If someone else changed a partner's code while you were working, you are told who changed what, and what you typed stays.

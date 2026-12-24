@@ -19,7 +19,9 @@ import {
 import {
   createIngestKey,
   executeCommand,
+  executeQuery,
   ingestIdempotencyKey,
+  listIngestSources,
   memoryKeyValue,
   newIngestKey,
   revokeIngestKey,
@@ -400,7 +402,16 @@ describe('a delivery of several leads', () => {
       'meta_leadgen',
       formA,
       { full_name: 'fullName', phone_number: 'phone', zip_code: 'pin' },
-      { sourceId: source.id },
+      {
+        sourceId: source.id,
+        opened: {
+          name: source.name,
+          pipelineId: source.pipelineId,
+          fieldMap: source.fieldMap,
+          consent: source.consent,
+          pageTokenSet: source.pageTokenSet,
+        },
+      },
     );
     await connect(
       'meta_leadgen',
@@ -739,6 +750,49 @@ describe('the website route', () => {
     });
     // This minute's enquiries with the key are counted; the health check itself is not.
     expect(allowance.rateLimit.remaining).toBeLessThanOrEqual(INGEST_PER_MINUTE - 1);
+  });
+
+  it('notes the website’s last lead with the lead, and with nothing else that arrives', async () => {
+    const lastLead = async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ at: Date | null; questions: unknown }[]>`
+          select last_lead_at as at, last_questions_json as questions from ingest_sources
+           where id = ${key.dto.sourceId}`,
+      );
+      return row;
+    };
+    const forget = () =>
+      asMigrator(
+        (m) => m`update ingest_sources set last_lead_at = null where id = ${key.dto.sourceId}`,
+      );
+    await forget();
+    const phone = `+91${testPhone()}`;
+    const once = { 'idempotency-key': newId() };
+    const started = Date.now();
+    const body = enquiry(phone);
+    const made = await ingestLeadRoute(post(body, once), deps);
+    expect(await made.json()).toMatchObject({ outcome: 'created' });
+    const noted = await lastLead();
+    expect(noted?.at?.getTime()).toBeGreaterThanOrEqual(started - 1000);
+    expect(noted?.questions).toEqual([]);
+    // What the page shows is this moment.
+    const { sources } = await executeQuery(exec, { entityIds: [ENTITY] }, (ctx) =>
+      listIngestSources(ctx, { entityId: ENTITY }),
+    );
+    expect(sources.find((s) => s.id === key.dto.sourceId)?.lastLeadAt).toBe(
+      noted?.at?.toISOString(),
+    );
+
+    // The same enquiry sent twice, one more from the same person, and one that is refused.
+    await forget();
+    expect((await ingestLeadRoute(post(body, once), deps)).status).toBe(200);
+    const joined = await ingestLeadRoute(post(enquiry(phone)), deps);
+    expect(await joined.json()).toMatchObject({ outcome: 'attached' });
+    verdicts.push('bot');
+    expect((await ingestLeadRoute(post(enquiry(`+91${testPhone()}`)), deps)).ok).toBe(false);
+    const unknownLine = { ...enquiry(`+91${testPhone()}`), entityCode: 'NOT-OURS' };
+    expect((await ingestLeadRoute(post(unknownLine), deps)).ok).toBe(false);
+    expect((await lastLead())?.at).toBeNull();
   });
 
   it('refuses a failed Turnstile check, another company, an unknown key and a revoked key, writing nothing', async () => {

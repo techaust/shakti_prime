@@ -402,6 +402,15 @@ export const ingestLead = defineCommand({
           })
         : undefined;
 
+    // A form's worker notes its last lead with its questions. A website sends its enquiries here
+    // itself, so its last lead is noted with the lead: one refused, sent twice or joined to a lead
+    // there was already is no new one. A website's enquiry has fixed fields, so it has no questions.
+    if (row.outcome === 'created' && input.channel === 'website' && input.sourceId !== undefined) {
+      await ctx.tx.execute(
+        sql`select app.ingest_record_questions(${input.sourceId}::uuid, '[]'::jsonb)`,
+      );
+    }
+
     ctx.audit({
       aggregateType: 'opportunity',
       aggregateId: row.opportunity_id,

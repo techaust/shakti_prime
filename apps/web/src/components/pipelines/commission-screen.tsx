@@ -99,11 +99,11 @@ export function CommissionScreen({
               header: t('ruleDates'),
               cell: (r) => (
                 <span className="text-text-muted">
-                  {r.effectiveTo === null
+                  {r.lastDay === null
                     ? t('datesFrom', { from: formatDate(r.effectiveFrom) })
                     : t('datesBetween', {
                         from: formatDate(r.effectiveFrom),
-                        to: formatDate(r.effectiveTo),
+                        to: formatDate(r.lastDay),
                       })}
                 </span>
               ),

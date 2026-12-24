@@ -11,5 +11,6 @@ What every new project goes through, for each company and business line.
 
 - New steps count for new projects only. A project that is running keeps the steps it started with.
 - Where nothing is set, new projects use the standard steps.
+- A step you take out and type again by the same name keeps its checklist and its papers.
 - The customer signs for the handover in the step Handover. Without that step, the projects have no place to sign.
 - If someone else changed the steps while you were working, nothing of theirs is lost: you are told who changed what, and what you typed stays.

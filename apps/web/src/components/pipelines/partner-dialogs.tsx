@@ -22,6 +22,7 @@ import { createReferralPartner, setReferralPartner } from '../../actions/crm-set
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { FormFailure } from '../settings-work/form-failure';
 
 const PARTNER_FIELDS = ['entityId', 'name', 'phone', 'businessName', 'code'] as const;
 
@@ -170,6 +171,7 @@ export function CodeDialog({
     run(
       {
         accountId: partner.accountId,
+        opened: partner.code === null ? null : { code: partner.code, isActive: partner.isActive },
         code: formText(data, 'code'),
         isActive: data.get('isActive') === 'yes',
       },
@@ -215,7 +217,11 @@ export function CodeDialog({
             defaultChecked={partner.code === null || partner.isActive}
             label={t('codeActive')}
           />
-          <FailureMessage failure={formFailure} />
+          <FormFailure
+            failure={formFailure}
+            setting="partner"
+            fieldName={(field) => t(`codeField.${field as 'code' | 'codeActive'}`)}
+          />
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={onClose}>
               {common('cancel')}

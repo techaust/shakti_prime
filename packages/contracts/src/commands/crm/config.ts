@@ -390,9 +390,21 @@ export type LeadScoreDto = z.infer<typeof LeadScoreDto>;
 
 // --- Referral partners and commission ---------------------------------------------------------
 
-/** `crm.referral_partner.set`: gives a referral-partner customer its code, or changes it. */
+/**
+ * `crm.referral_partner.set`: gives a referral-partner customer its code, or changes it. `opened`
+ * is the code the person was looking at, null where the partner had none, so a code that somebody
+ * else stopped or changed meanwhile is never put back.
+ */
 export const SetReferralPartnerInput = z
-  .object({ accountId: IdSchema, code: ReferralCodeSchema, isActive: z.boolean() })
+  .object({
+    accountId: IdSchema,
+    opened: z
+      .object({ code: z.string().max(40), isActive: z.boolean() })
+      .strict()
+      .nullable(),
+    code: ReferralCodeSchema,
+    isActive: z.boolean(),
+  })
   .strict();
 export type SetReferralPartnerInput = z.infer<typeof SetReferralPartnerInput>;
 
@@ -426,10 +438,14 @@ const Amount = z
 
 const EffectiveDate = z.iso.date();
 
+/** The last day a rule counts, itself included. A day must follow it, so the last of all is out. */
+const LastDay = EffectiveDate.refine((v) => v < '9999-12-31', { error: 'a day must follow it' });
+
 /**
  * `crm.commission_rule.set` (workshop CRM-5): a partner's rule, or the group default when
- * `partnerId` is null, from a date. The rule that was open-ended until then ends where the new one
- * starts; an overlap with any other period is refused.
+ * `partnerId` is null, from a date, to its last day or until another rule starts. The rule that was
+ * open-ended until then counts for the last time on the day before; an overlap with any other
+ * period is refused, so no day has two rules.
  */
 export const SetCommissionRuleInput = z
   .object({
@@ -437,16 +453,16 @@ export const SetCommissionRuleInput = z
     basis: CommissionBasisSchema,
     amount: Amount,
     effectiveFrom: EffectiveDate,
-    effectiveTo: EffectiveDate.optional(),
+    lastDay: LastDay.optional(),
   })
   .strict()
   .refine((v) => v.basis !== 'percent' || Number(v.amount) <= 100, {
     error: 'a percentage is at most 100',
     path: ['amount'],
   })
-  .refine((v) => v.effectiveTo === undefined || v.effectiveTo > v.effectiveFrom, {
-    error: 'the end date must be after the start',
-    path: ['effectiveTo'],
+  .refine((v) => v.lastDay === undefined || v.lastDay >= v.effectiveFrom, {
+    error: 'the last day must not be before the start',
+    path: ['lastDay'],
   });
 export type SetCommissionRuleInput = z.infer<typeof SetCommissionRuleInput>;
 
@@ -458,7 +474,8 @@ export const CommissionRuleDto = z
     amount: z.string(),
     trigger: CommissionTriggerSchema,
     effectiveFrom: z.string(),
-    effectiveTo: z.string().nullable(),
+    /** The last day it counts, itself included; null until another rule starts. */
+    lastDay: z.string().nullable(),
   })
   .strict();
 export type CommissionRuleDto = z.infer<typeof CommissionRuleDto>;

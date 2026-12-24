@@ -33,8 +33,8 @@ Element.prototype.scrollIntoView = () => undefined;
 vi.stubGlobal(
   'ResizeObserver',
   class {
-    observe() {}
-    disconnect() {}
+    observe = () => undefined;
+    disconnect = () => undefined;
   },
 );
 vi.mock('../../actions/crm-settings', () => ({
@@ -49,6 +49,7 @@ vi.mock('../../actions/lead-sources', () => ({
   revokeIngestKey: vi.fn(),
 }));
 
+const { FormFailure } = await import('./form-failure');
 const { OutcomesForm } = await import('../pipelines/outcomes-form');
 const { PaperMore } = await import('../documents/paper-more');
 const { WebsiteKeys } = await import('../lead-sources/website-keys');
@@ -124,6 +125,47 @@ describe('call results another person changed while the form was open', () => {
     );
     expect(first()?.value).toBe('Very interested');
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+describe('the sentence for a change nobody can be named for', () => {
+  const said = async (over: Partial<ChangedMeanwhile>) => {
+    await mount(
+      <FormFailure
+        failure={{ error: 'checklist_changed', changed: changed(over), attempt: 1 }}
+        setting="checklist"
+      />,
+    );
+    const words = document.querySelector('[role="alert"]')?.textContent;
+    await unmount();
+    return words;
+  };
+  const next =
+    'Your own changes are still here and are not saved. Note them, refresh the page to see the new version, then make them again.';
+
+  it('reads as a sentence with no name, with no detail, and with the person’s own change', async () => {
+    expect(await said({ by: [], things: [{ how: 'removed', name: 'Earth wire' }] })).toBe(
+      `Someone else changed this checklist after you opened it on this page. Removed: Earth wire. ${next}`,
+    );
+    expect(await said({ by: [] })).toBe(
+      `Someone else changed this checklist after you opened it on this page. ${next}`,
+    );
+    expect(await said({ by: [], self: true })).toBe(
+      `You changed this checklist after you opened it on this page. ${next}`,
+    );
+    expect(await said({ self: true })).toBe(
+      `The other Executive and you changed this checklist after you opened it on this page. ${next}`,
+    );
+  });
+
+  it('counts the names past the sixth', async () => {
+    const things = Array.from({ length: 9 }, (_, i) => ({
+      how: 'added' as const,
+      name: `Item ${String(i + 1)}`,
+    }));
+    expect(await said({ things })).toContain(
+      'Added: Item 1, Item 2, Item 3, Item 4, Item 5, Item 6 and 3 more.',
+    );
   });
 });
 

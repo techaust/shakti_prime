@@ -17,8 +17,10 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { changedMeanwhile, lastChangers } from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { canonicalJson } from '../../idempotency/hash';
 import { requireEntity } from './opportunity-shared';
 
 /**
@@ -132,9 +134,40 @@ async function requirePipeline(
 }
 
 /**
+ * The source must be what its form showed. A Page's key is compared only when a new one is sent:
+ * otherwise the save leaves it alone.
+ */
+async function assertSourceAsOpened(
+  ctx: CommandContext,
+  { opened, pageToken }: SetIngestSourceInput,
+  row: SourceRow,
+): Promise<void> {
+  if (opened === undefined) return;
+  const now = audited(row);
+  const fields = [
+    ...(['name', 'pipelineId', 'fieldMap', 'consent'] as const),
+    ...(pageToken === undefined ? [] : (['pageTokenSet'] as const)),
+  ].filter((field) => canonicalJson(opened[field]) !== canonicalJson(now[field]));
+  if (fields.length === 0) return;
+  const by = await lastChangers(
+    ctx,
+    'ingest_source',
+    fields.map((field) => ({ ids: [row.id], fields: [field] })),
+  );
+  throw await changedMeanwhile(
+    ctx,
+    'lead_source_changed',
+    by,
+    fields.map((field) => ({ how: 'changed', field })),
+  );
+}
+
+/**
  * `crm.source.set`: connects a form, Page or site to a company, or changes the connection's name,
  * pipeline, field map, consent question or Page token. A form is connected to one company at a time
- * (`lead_source_taken`); a connection keeps its provider and external id (`lead_source_fixed`).
+ * (`lead_source_taken`); a connection keeps its provider and external id (`lead_source_fixed`). One
+ * that somebody else changed since the form was opened is refused, with who changed what
+ * (`lead_source_changed`), and nothing is written.
  */
 export const setIngestSource = defineCommand({
   name: 'crm.source.set',
@@ -151,7 +184,10 @@ export const setIngestSource = defineCommand({
     'pageToken',
   ],
   // The token never reaches the audit row: only whether one was sent.
-  auditInput: ({ pageToken, ...rest }) => ({ ...rest, pageToken: pageToken !== undefined }),
+  auditInput: ({ pageToken, opened: _, ...rest }) => ({
+    ...rest,
+    pageToken: pageToken !== undefined,
+  }),
   constraintReasons: { ingest_sources_external_unique: 'lead_source_taken' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
@@ -217,6 +253,7 @@ export const setIngestSource = defineCommand({
         issues: [{ path: 'externalId', message: 'lead_source_fixed' }],
       });
     }
+    await assertSourceAsOpened(ctx, input, before);
     const [row] = await ctx.tx
       .update(s)
       .set({
