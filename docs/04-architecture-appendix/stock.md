@@ -195,7 +195,7 @@ The five lines with a difference include the found serial's two lines (−1 in i
 | The same, a dealer with 3,000 of them (200 shown) | an Inventory Manager | 14.8, 14.9 | 18.8, 17.7 | met |
 | A claim's log | an Inventory Manager | 15.6, 16.7 | 18.5, 22.5 | met |
 
-- **The policy that keeps a count blind on leftovers** (`surplus_pool_count_blind`) was measured the same day with the same data: the two rows of `listSurplusSuggestions` above are with it, and the first page of leftovers and the tab numbers stay as they were (p95 94.3 ms and 8.1 ms for a Store Manager while hubs are counted). Whoever may correct stock pays nothing for it.
+- **The policy that keeps a count blind on leftovers** (`surplus_pool_count_blind`) was measured the same day with the same data: the two rows of `listSurplusSuggestions` above are with it, and the first page of leftovers and the tab numbers stay as they were (p95 94.3 ms and 8.1 ms for a Store Manager while hubs are counted). Whoever may correct stock pays nothing for it. It asks the companies in which the counts are blind once a statement, as the policies of the other four tables do; the figures since are below.
 - **No index was added: no plan asked for one.**
   - What is to do is found by `stock_returns_entity_kind_state_idx`, or by reading the 8,400 returns through, which the planner finds as cheap (1 ms). Claims with us and with a vendor go by `warranty_claims_list_idx`, free leftovers by `surplus_pool_entity_state_idx`.
   - The last deliveries go backwards through `dispatches_delivered_idx` and stop; the last receipts the same way through `goods_receipts_entity_received_idx`.
@@ -204,34 +204,37 @@ The five lines with a difference include the found serial's two lines (−1 in i
 - **A search of receipts reads a company's receipts from the newest until the page is full,** and all 6,000 of them when nothing is found (52 ms). At ten times as many, a search that finds nothing would come near the target.
 - **A search of deliveries is the search of dispatches of the section above,** asked for its 200 closest, since it finds transfers too and those are left out after.
 
-**The searches over the three lists and over a customer's products** were measured later the same day with the same data, the same way, on the code of 691f6d100:
+**The searches over the three lists and over a customer's products** were measured later the same day with the same data, the same way, after the policies of the blind count began to ask each company's own role:
 
 | Read | As | p50 ms (`app_user`, `app_reader`) | p95 ms (`app_user`, `app_reader`) | 300 ms at p95 |
 |---|---|---|---|---|
-| Returns, To do, searched by a customer | an Inventory Manager | 93.9, 98.9 | 108.7, 114.6 | met |
-| Returns, Finished, searched by a customer | an Inventory Manager | 101.2, 99.3 | 113.9, 111.2 | met |
-| Returns, Finished, searched by a word 2,000 customers have | an Inventory Manager | 101.4, 97.6 | 117.7, 112.6 | met |
-| Returns, Finished, searched by a word 2,000 customers have, while hubs are counted | a Store Manager | 153.6, 164.1 | 178.1, 201.0 | met |
-| Returns, Finished, searched by a serial number | an Inventory Manager | 73.3, 74.6 | 94.6, 88.4 | met |
-| Returns, Finished, searched by a return's number | an Inventory Manager | 71.0, 62.2 | 83.3, 69.2 | met |
-| Returns, Finished, searched, nothing found | an Inventory Manager | 67.1, 69.0 | 77.3, 80.6 | met |
-| Returns, Finished, searched, nothing found, while hubs are counted | a Store Manager | 134.6, 128.2 | 151.0, 151.3 | met |
-| Leftovers, searched by a customer | an Inventory Manager | 130.0, 131.9 | 147.0, 148.1 | met |
-| Leftovers, searched by a customer, while hubs are counted | a Store Manager | 139.9, 141.1 | 152.4, 152.5 | met |
-| Leftovers, searched by an item | an Inventory Manager | 73.7, 80.9 | 81.2, 88.7 | met |
-| Leftovers, searched, nothing found | an Inventory Manager | 82.4, 89.2 | 96.1, 96.3 | met |
-| Leftovers that were used, searched, nothing found | an Inventory Manager | 143.8, 149.3 | 159.3, 168.9 | met |
-| Leftovers, searched, nothing found, while hubs are counted | a Store Manager | 101.7, 100.1 | 128.9, 109.7 | met |
-| Claims, With us, searched by a customer | an Inventory Manager | 14.4, 14.4 | 16.6, 19.3 | met |
-| Claims, Finished, searched by a customer | an Inventory Manager | 75.4, 73.3 | 80.9, 78.5 | met |
-| Claims, Finished, searched by a word 2,000 customers have | an Inventory Manager | 66.1, 65.0 | 73.0, 71.7 | met |
-| Claims, Finished, searched by a serial number | an Inventory Manager | 71.2, 70.1 | 76.7, 79.8 | met |
-| Claims, Finished, searched by a claim's number | an Inventory Manager | 68.0, 68.6 | 77.8, 77.6 | met |
-| Claims, Finished, searched, nothing found | an Inventory Manager | 65.9, 65.2 | 75.7, 73.6 | met |
-| Claims, Finished, searched, nothing found, while hubs are counted | a Store Manager | 129.2, 129.5 | 139.7, 139.3 | met |
-| The products of a dealer with 3,000, searched by a serial number | an Inventory Manager | 12.6, 12.7 | 16.2, 16.3 | met |
-| The same, nothing found | an Inventory Manager | 12.5, 12.1 | 14.2, 14.3 | met |
+| Returns, To do, searched by a customer | an Inventory Manager | 82.2, 82.8 | 89.6, 92.0 | met |
+| Returns, Finished, searched by a customer | an Inventory Manager | 83.2, 83.4 | 91.9, 91.5 | met |
+| Returns, Finished, searched by a word 2,000 customers have | an Inventory Manager | 90.5, 86.8 | 104.5, 95.6 | met |
+| Returns, Finished, searched by a word 2,000 customers have, while hubs are counted | a Store Manager | 160.6, 162.1 | 182.5, 187.7 | met |
+| Returns, Finished, searched by a serial number | an Inventory Manager | 63.5, 62.0 | 72.0, 68.8 | met |
+| Returns, Finished, searched by a return's number | an Inventory Manager | 58.2, 59.1 | 64.3, 66.9 | met |
+| Returns, Finished, searched, nothing found | an Inventory Manager | 57.2, 55.4 | 63.1, 60.9 | met |
+| Returns, Finished, searched, nothing found, while hubs are counted | a Store Manager | 138.0, 140.6 | 153.5, 153.7 | met |
+| Leftovers, searched by a customer | an Inventory Manager | 142.5, 157.5 | 157.8, 169.7 | met |
+| Leftovers, searched by a customer, while hubs are counted | a Store Manager | 153.8, 169.0 | 171.2, 186.3 | met |
+| Leftovers, searched by an item | an Inventory Manager | 76.6, 94.3 | 88.9, 106.1 | met |
+| Leftovers, searched, nothing found | an Inventory Manager | 86.7, 97.9 | 93.7, 108.0 | met |
+| Leftovers that were used, searched, nothing found | an Inventory Manager | 111.0, 125.1 | 120.0, 137.6 | met |
+| The same, while hubs are counted | a Store Manager | 164.3, 179.7 | 179.2, 194.6 | met |
+| Leftovers, searched, nothing found, while hubs are counted | a Store Manager | 104.8, 116.2 | 120.3, 137.4 | met |
+| Claims, With us, searched by a customer | an Inventory Manager | 16.2, 16.8 | 18.6, 21.6 | met |
+| Claims, Finished, searched by a customer | an Inventory Manager | 88.2, 85.7 | 97.9, 92.9 | met |
+| Claims, Finished, searched by a word 2,000 customers have | an Inventory Manager | 82.7, 81.7 | 93.1, 110.1 | met |
+| Claims, Finished, searched by a serial number | an Inventory Manager | 85.6, 84.6 | 94.5, 92.3 | met |
+| Claims, Finished, searched by a claim's number | an Inventory Manager | 85.1, 84.6 | 91.0, 91.1 | met |
+| Claims, Finished, searched, nothing found | an Inventory Manager | 84.7, 86.0 | 92.0, 92.6 | met |
+| Claims, Finished, searched, nothing found, while hubs are counted | a Store Manager | 162.5, 152.8 | 187.4, 168.4 | met |
+| The products of a dealer with 3,000, searched by a serial number | an Inventory Manager | 16.5, 15.7 | 20.2, 20.8 | met |
+| The same, nothing found | an Inventory Manager | 15.0, 14.4 | 19.1, 17.3 | met |
 
 - **A search goes over the rows of the open tab only,** which its list index finds, and asks three things of each: is its number, its serial or its customer the one looked for. The rows a serial or a customer leads to are found once for the whole list.
-- **The serials of a return are looked up one by one by their key.** Read the other way round, every serial of the companies was asked whether a count hides it, for whoever counts: 541 to 613 ms at p95 before, 151 to 201 ms after.
+- **The serials of a return are looked up one by one by their key.** Read the other way round, every serial of the companies was asked whether a count hides it, for whoever counts: 541 to 613 ms at p95 before, 154 to 181 ms after. The serials of leftovers and claims are looked up the same way: a Store Manager's search of the used leftovers that finds nothing took 1.4 s before, 195 ms after.
+- **A person who counts in one company and is General Manager of three more**, over the four, with hubs counted in each (100 runs, p95 of `app_user` and `app_reader`): leftovers, first page 86 and 95 ms; the three tab numbers 26 and 25 ms; leftovers for 40 items 25 and 26 ms; returns to do 17 and 17 ms; finished returns by a word 2,000 customers have 136 and 131 ms; the used leftovers searched, nothing found, 166 and 165 ms. The Store Manager's own first page of leftovers came to 107 and 146 ms, and their tab numbers to 22 and 23 ms (5 to 7 ms before the policies changed), in the last run over every read.
+- **Once, before the serials of leftovers were looked up by key,** a connection answered a Store Manager's first page of leftovers in 436 ms at p95 and the tab numbers in 128 ms. Five later runs, two of them over every read of a Store Manager and one over every read of all, stayed at 95 to 113 ms and 15 to 23 ms. The cause was not proven; the function that hides a counted row keeps its plan for each connection.
 - **Two indexes nothing reads were dropped** (`stock_returns_entity_created_idx`, `warranty_claims_entity_created_idx`): the plans of the lists and of their numbers are the ones above without them.
