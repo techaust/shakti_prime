@@ -211,7 +211,7 @@ describe('the cost of asking', () => {
         ${PERSON_TO_ASK_FOR} where o.id = ${lead}::uuid`)) as unknown as Record<string, string>[];
       return rows.map((r) => Object.values(r)[0]?.trim() ?? '');
     });
-    const person = plan.findIndex((line) => /contacts_pkey on contacts person/.test(line));
+    const person = plan.findIndex((line) => line.includes('contacts_pkey on contacts person'));
     expect(plan[person + 1]).toMatch(/^Index Cond: \(id = CASE/);
   });
 });
