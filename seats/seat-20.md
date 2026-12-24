@@ -1,6 +1,6 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 16:52 UTC
+updated: 24-12-2026 16:53 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 949
@@ -34,3 +34,11 @@ run_file: docs/runs/phase7/fu-told-whatsapp.md
 wait_for: none
 done_when: review: fu-told-whatsapp done
 note: Start now: all six points are built and every suite passed on GitHub; only docs/data is still being written. As the customer who gets the messages: is one ever told twice, too late, of a day they never heard of, about somebody else's visit, or not at all while the office believes they were? Then as the office: two people cancelling, a message that fails an hour later, a number changed meanwhile, WhatsApp down for a day. Findings ranked, under Review.
+
+lane: 1015
+role: review
+branch: fix/fu-files-certain
+run_file: docs/runs/phase7/fu-files-certain.md
+wait_for: report: fu-files-certain done
+done_when: review: fu-files-certain done
+note: Can a paper still lie in the store with no row, or a row stand ready with no paper? Two runs beside each other in every order, a store that fails, answers late or lies, a sweep that reads half its rows. Above all: can the listing ever delete a paper somebody still needs?
