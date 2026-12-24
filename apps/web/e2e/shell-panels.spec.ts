@@ -173,9 +173,7 @@ test.describe('the notification settings', () => {
       );
       expect(apart, `between the two at ${String(width)}`).toBeLessThan(40);
       // The choice is kept, and still counted.
-      await expect(
-        page.getByText('1 change not saved').filter({ visible: true }),
-      ).toBeVisible();
+      await expect(page.getByText('1 change not saved').filter({ visible: true })).toBeVisible();
       expect(await tooWide(page)).toBeLessThanOrEqual(0);
       await expectNoAxeViolations(page);
       await page.unroute('**/settings/notifications', lose);

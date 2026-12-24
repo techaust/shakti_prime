@@ -214,6 +214,10 @@ function noticePage(input: NoticesInput, parts: readonly ListedNotices[]): Notic
   };
 }
 
+/** A name as it is said: the empty one of a customer whose data was erased is none. */
+const saidName = (name: string | undefined): string | null =>
+  name === undefined || name === '' ? null : name;
+
 /** One request context's page of the caller's notices after the cursor, in order. */
 async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices> {
   const after = input.cursor === undefined ? undefined : decodeCursor(NoticeCursor, input.cursor);
@@ -246,10 +250,12 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         quoteId: payload.quoteId ?? null,
         customerName:
           r.customer_name ??
-          // The same for whoever sends the goods without reading the order in full.
-          ((r.dispatch_order_id === null ? undefined : orders.get(r.dispatch_order_id))
-            ?.customerName ||
-            null),
+          // Whoever sends the goods without reading the order in full; an erased name is none.
+          saidName(
+            r.dispatch_order_id === null
+              ? undefined
+              : orders.get(r.dispatch_order_id)?.customerName,
+          ),
         quoteNo: r.quote_no,
         orderNo: r.order_no ?? orders.get(r.subject_id)?.soNo ?? null,
         feedback:

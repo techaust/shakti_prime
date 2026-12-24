@@ -13,7 +13,6 @@ import {
   useOptimistic,
   useRef,
   useState,
-  type ReactNode,
 } from 'react';
 import { formatCount } from '../../screens/format';
 import { addressWith, searchToKeep } from './list-filter-address';
@@ -220,25 +219,16 @@ export function ListFilters({
     ),
   ];
 
-  const clear = (className: string, count?: ReactNode) => (
-    <Button
-      variant="ghost"
-      className={className}
-      onClick={() => {
-        setTyped('');
-        // This button goes with what it clears; the keyboard's place is then the first box.
-        row.current?.querySelector<HTMLElement>('input, select, button')?.focus();
-        ask(
-          Object.fromEntries(
-            [...names, ...(search === undefined ? [] : [search.param])].map((n) => [n, '']),
-          ),
-        );
-      }}
-    >
-      {t('clear')}
-      {count}
-    </Button>
-  );
+  function clearAll() {
+    setTyped('');
+    // The button goes with what it clears; the keyboard's place is then the first box.
+    row.current?.querySelector<HTMLElement>('input, select, button')?.focus();
+    ask(
+      Object.fromEntries(
+        [...names, ...(search === undefined ? [] : [search.param])].map((n) => [n, '']),
+      ),
+    );
+  }
 
   return (
     <div role="search" aria-label={label} className="flex min-w-0 flex-col">
@@ -253,19 +243,25 @@ export function ListFilters({
             there. Its place is kept while there is nothing to clear, so the first choice moves none. */}
           <span className="flex max-w-full min-w-0 items-center gap-2">
             {controls.at(-1)}
-            {clear(anyOn ? 'max-md:hidden' : 'invisible max-md:hidden')}
+            <Button
+              variant="ghost"
+              className={anyOn ? 'max-md:hidden' : 'invisible max-md:hidden'}
+              onClick={clearAll}
+            >
+              {t('clear')}
+            </Button>
           </span>
         </div>
         {/* On a phone most of the row is out of sight, so how much is chosen, and the way to clear
             it, stand beside it and do not slide away. */}
-        {anyOn
-          ? clear(
-              'shrink-0 md:hidden',
-              <span className="bg-accent-soft text-accent-text text-caption rounded-full px-1.5">
-                {formatCount(on)}
-              </span>,
-            )
-          : null}
+        {anyOn ? (
+          <Button variant="ghost" className="shrink-0 md:hidden" onClick={clearAll}>
+            {t('clear')}
+            <span className="bg-accent-soft text-accent-text text-caption rounded-full px-1.5">
+              {formatCount(on)}
+            </span>
+          </Button>
+        ) : null}
       </div>
       {/* Always here, so that a screen reader hears the words arrive. */}
       <div id={note} role="status" className="text-text-muted text-body-dense">

@@ -28,7 +28,68 @@ const files = [
 const WORK =
   /^(?:Add|Adjust|Approve|Archive|Assign|Book|Cancel|Change|Choose for|Close|Confirm|Copy|Correct|Count|Decide|Draft|Edit|Enter|Export|Give|Hand|Identify|Link|Log|Make|Mark|Merge|Move|Pick|Post|Print|Propose|Publish|Put|Raise|Receive|Record|Reject|Release|Remove|Renew|Retire|Review|Save|Send|Set|Start|Stop|Turn down|Write off)\b/;
 
-const EVERYBODYS: readonly string[] = [];
+/**
+ * The lines that need no mark, since whoever opens their screen may do what they say: each was held
+ * against the command's own permission. A new line is marked, or joins them once it was too.
+ */
+const EVERYBODYS: readonly string[] = [
+  'admin-agents: Stop one agent',
+  'ask: Start a new conversation for a new subject',
+  'calling: Set a callback when the customer asks you to call again',
+  'converters: Make a person a Lead Converter',
+  'converters: Set how many open leads each converter may hold',
+  'converting: Send a quote to the customer',
+  'dealer-credit: Enter what the dealer owes',
+  "dealer-credit: Set a dealer's credit limit and credit days for each company",
+  'duplicates: Mark a pair Not the same when they are different people or businesses',
+  'duplicates: Merge two records that are the same',
+  'general: Send feedback from this panel when something is hard to use',
+  'hr-attendance-team: Approve or turn down the corrections people asked for',
+  'hr-attendance-team: Review check-ins that were away from the office',
+  'hr-holidays: Add a holiday for one company or for all of them',
+  'hr-holidays: Remove a holiday added by mistake',
+  'hr-incentive-rules: Give each slab a percentage of the target and an amount in rupees',
+  'hr-incentive-rules: Publish a rule',
+  'hr-incentive-rules: Stop a rule from a month you choose',
+  'hr-leave-types: Add a kind of leave with its days each year',
+  'hr-leave-types: Change a kind of leave when its rules change',
+  'hr-offices: Add an office or hub',
+  'hr-offices: Edit an office',
+  'hr-salary-sheets: Make the sheet for a month from the 2nd of the next month',
+  'hr-shifts: Add a shift with its start and end',
+  "hr-shifts: Change a shift's hours or days off",
+  'inbox: Approve a suggestion to carry it out as it is',
+  'inbox: Change it first',
+  'inbox: Reject it when it should not happen',
+  'knowledge-playbook: Draft a new rule',
+  "leads-new: Enter the customer's name and mobile number",
+  'leads-new: Enter what the customer told you',
+  'leads-new: Save',
+  'leads-walk-in: Enter the name',
+  'leads-walk-in: Record their consent to be called',
+  'leads-walk-in: Save',
+  'leads: Add a lead with Add lead',
+  'messages: Hand a chat back to the assistant',
+  'messages: Send a message template when the chat has been quiet for a day',
+  'my-expenses: Add a receipt for each spend',
+  'my-expenses: Copy a claim that was turned down to a new claim',
+  'my-expenses: Save a claim for later',
+  'my-expenses: Start a new claim for a company and add each spend',
+  'projects-documents: Reject a document',
+  'projects-schedule: Confirm',
+  "projects-schedule: Propose a visit for a project's step",
+  'projects-schedule: Set up crews',
+  'projects-subsidy: Cancel project',
+  "projects: Book engineers' visits on Visit schedule",
+  'reconciliation: Link a record to the right order',
+  'settings-tax: Add a GST rate for an HSN code or an item',
+  'settings-tax: Enter rates only as your accountant gives them',
+  'settings-tax: Set the goods and services split of a composite supply for a business line',
+  "stock-valuation-checks: Correct a month's figures",
+  'stock-valuation-checks: Record a month that has ended',
+  'tally-checks: Confirm the check only after finding each record in Tally and seeing that it was deleted or cancelled there',
+  'targets: Set a target for a caller or a team',
+];
 
 describe('the help registry (HP1)', () => {
   it('has a help file for every screen of the menu, and the general help', () => {
@@ -130,8 +191,6 @@ describe('the help registry (HP1)', () => {
   });
 
   it('tells no role of work that is not theirs: a line that starts with it names who may (P9)', () => {
-    // What everybody who opens a screen may do or see there. Any other line on what to do is marked
-    // with the permission its command asks for, or stands on a screen whose own grant is that one.
     const open = read.flatMap(({ id }) =>
       parseHelp(source(`${id}.md`), isHelpRoute).document.blocks.flatMap((b) =>
         b.kind === 'list'

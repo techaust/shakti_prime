@@ -550,7 +550,7 @@ describe('everyday words find the screen (F14)', () => {
   it.each(rows(SCREEN_WORDS, (words) => Object.entries(words)))(
     '%s types "%s" and finds %s among the first three (P2, P3)',
     (role, word, screen) => {
-      expect(listed(word ?? '', role as StaffRoleKey).slice(0, 3)).toContain(screen);
+      expect(listed(String(word), role as StaffRoleKey).slice(0, 3)).toContain(screen);
     },
   );
 
@@ -558,7 +558,7 @@ describe('everyday words find the screen (F14)', () => {
     ...rows(NOT_THEIRS, (words) => words.map((word) => [word])),
     ...rows(NOT_IN_THE_PRODUCT, (words) => words.map((word) => [word])),
   ])('%s types "%s" and is offered no screen', (role, word) => {
-    expect(listed(word ?? '', role as StaffRoleKey)).toEqual([]);
+    expect(listed(String(word), role as StaffRoleKey)).toEqual([]);
   });
 
   it('belong to a screen or an action, in small letters', () => {
