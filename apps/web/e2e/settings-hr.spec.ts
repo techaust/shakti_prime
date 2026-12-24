@@ -148,7 +148,7 @@ test('adds a shift, changes it, takes it out of use and uses it again', async ({
   await change.click();
   await expect(heading(page, `Change ${name}`)).toBeVisible();
   await page.getByLabel('Ends at').fill('17:00');
-  await expect(page.getByText('1 change not saved').first()).toBeVisible();
+  await expect(page.getByText('1 change not saved').filter({ visible: true })).toBeVisible();
   await save.click();
   await expect(row).toContainText('08:00 to 17:00');
   await expect(change).toBeFocused();
