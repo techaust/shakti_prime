@@ -2143,22 +2143,26 @@ describe('what is written while an order is waited for', () => {
 });
 
 describe('the customer’s page while an order is waited for', () => {
-  it('says so on each customer of theirs, and on one a joined customer is part of now', async () => {
-    const [stays, own] = [await customer(), await customer()];
+  it.each([
+    ['their own', false],
+    ['somebody else’s that theirs was joined into', true],
+  ])('says so on %s, and on no other', async (_, joined) => {
+    const [stays, own, apart] = [await customer(), await customer(), await customer()];
     const so = await order(own.account, own.lead, own.site);
+    if (joined) await join(stays.account, own.account);
+    const on = joined ? stays.account : own.account;
     const says = async (accountId: string) =>
       (await asPrincipal(exec, (ctx) => loadAccount360(ctx, { accountId, entityId: ENTITY })))
         .erasureWaits;
-    expect(await says(own.account)).toBe(false);
-    const answer = await erase(contact(own.person));
-    expect(await says(own.account)).toBe(true);
-    expect(await says(stays.account)).toBe(false);
-    await join(stays.account, own.account);
-    expect(await says(stays.account)).toBe(true);
+    expect(await says(on)).toBe(false);
+    const answer = await erase(contact(own.person), 'keep');
+    expect(await says(on)).toBe(true);
+    expect(await says(apart.account)).toBe(false);
     await setOrder(so.id, 'cancelled');
-    for (const item of await itemsOf(answer.id)) await choose(answer.id, item, 'keep');
+    // Not only until the order closes: until the case has been gone through again.
+    expect(await says(on)).toBe(true);
     await eraseNow(answer.id);
-    expect(await says(stays.account)).toBe(false);
+    if (joined) expect(await says(on)).toBe(false);
   });
 });
 

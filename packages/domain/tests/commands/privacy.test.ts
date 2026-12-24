@@ -708,7 +708,7 @@ describe('privacy.request.erase', () => {
     const { items } = await asPrincipal(exec, (ctx) =>
       listPrivacyItems(ctx, { entityId: 1, requestId }),
     );
-    expect(items.map((i) => i.kind)).toEqual(['note']);
+    expect(items.map((i) => i.kind)).toEqual(['customer', 'note']);
     for (const item of items) {
       await run(exec, choosePrivacyItem, {
         entityId: 1,

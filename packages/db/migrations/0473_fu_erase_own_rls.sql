@@ -1097,6 +1097,7 @@ grant execute on function app.privacy_lead_has_several(smallint, uuid) to app_us
 -- Whether an erasure of one of this customer's people waits for an open order, for whoever opens the
 -- customer: nothing new is written about that person meanwhile but what the order needs. Yes or no
 -- only, whichever company the request is with, as the erasure goes across them; never who or which.
+-- A customer an erasure reached is never joined again, so its own id is all there is to look for.
 create or replace function app.customer_erasure_waits(p_account uuid) returns boolean
   language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -1113,8 +1114,7 @@ begin
     select 1 from public.privacy_requests r
      where r.state = 'in_progress' and r.kind = 'erasure' and r.erased_at is not null
        and ((r.erasure_json -> 'reach' -> 'full') || (r.erasure_json -> 'reach' -> 'shared'))
-           ?| array(select a::text
-                      from pg_catalog.unnest(p_account || app.joined_customers(array[p_account])) a));
+           ? p_account::text);
 end
 $$;
 --> statement-breakpoint

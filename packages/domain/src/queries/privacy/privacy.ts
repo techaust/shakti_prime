@@ -162,7 +162,7 @@ export async function leadHasSeveralPeople(
  * page. Refused (42501) to a caller who reads neither customers nor leads, and for a customer of
  * no company of the request.
  */
-export async function customerErasureWaits(tx: RequestTx, accountId: string): Promise<boolean> {
+export async function customerErasureWaits(tx: Ctx['tx'], accountId: string): Promise<boolean> {
   const rows = (await tx.execute(
     sql`select app.customer_erasure_waits(${accountId}::uuid) as waits`,
   )) as unknown as { waits: boolean }[];
