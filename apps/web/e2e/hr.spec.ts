@@ -126,7 +126,9 @@ test.describe('as a tele-caller and her team lead, leave', () => {
     await (await hydrated(send)).click();
     await expect(page.getByText('Choose the days of your leave.')).toBeVisible();
     await expect(page.getByLabel('First day')).toBeFocused();
-    await page.getByRole('radio', { name: `${type}, ${String(before)} left` }).check();
+    const kind = `${type}, ${String(before)} left`;
+    await page.getByText(kind, { exact: true }).click();
+    await expect(page.getByRole('radio', { name: kind })).toBeChecked();
     await page.getByLabel('First day').fill(dmy(day));
     await page.getByLabel('Last day').fill(dmy(day));
     await expect(page.getByText(`1 working day, ${span}.`)).toBeVisible();

@@ -361,7 +361,7 @@ describe('My work, Attendance', () => {
     expect(page).toContain('Friday 18-12-2026, no check-out');
     expect(page).toContain('Thursday 17-12-2026, absent');
     // A day to come is only a day off or none.
-    expect(page).toContain('aria-label="Friday 25-12-2026, Holiday"');
+    expect(page).toContain('>Friday 25-12-2026, Holiday<');
     expect(actions.hr.readDaysOff).toHaveBeenCalledWith({
       employeeId,
       fromDate: '2026-12-23',

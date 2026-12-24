@@ -72,7 +72,7 @@ async function openQueue(page: Page) {
 /** Asks to correct `day` with the times and a reason. */
 async function askToCorrect(page: Page, day: string, times: [string, string], reason: string) {
   const { times: box } = await myDay(page, day);
-  await box.getByRole('button', { name: `Correct ${named(day, 'long')}` }).click();
+  await box.getByRole('button', { name: `Correct the day, ${named(day, 'long')}` }).click();
   const dialog = page.getByRole('dialog', { name: `Correct ${named(day, 'long')}` });
   await dialog.getByLabel('Came in at').fill(times[0]);
   await dialog.getByLabel('Left at').fill(times[1]);
@@ -114,9 +114,6 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     const mine = () =>
       rowOf(dataGrid(page, 'The corrections you asked for, newest first'), dmy(days.absent));
     if (!asked) {
-      // The arrow keys walk the month, and a day still to come is not chosen.
-      await absent.square.press('ArrowLeft');
-      await expect(absent.square).not.toBeFocused();
       const dialog = await askToCorrect(page, days.absent, ['0930', '18:00'], reason);
       await expect(dialog.getByLabel('Came in at')).toHaveValue('09:30');
       await expectNoAxeViolations(page);

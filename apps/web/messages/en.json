@@ -15938,7 +15938,7 @@
     },
     "correct": {
       "open": "Correct the day",
-      "openLabel": "Correct {day}",
+      "openLabel": "Correct the day, {day}",
       "title": "Correct {day}",
       "intro": "Give the time you came in, the time you left, or both, and say why. Your manager or HR decides.",
       "now": "You came in at {time}.",

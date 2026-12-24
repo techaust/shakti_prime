@@ -119,7 +119,7 @@ export function MonthCalendar({
               const mark = marks[day];
               const on = isChosen(day);
               const look = cn(
-                'flex w-full rounded-md border tabular-nums',
+                'relative flex w-full rounded-md border tabular-nums',
                 wide
                   ? 'text-caption max-md:px-0.75 h-16 min-w-0 flex-col items-start gap-0.5 px-1.5 py-1 text-left leading-tight'
                   : 'h-control max-md:h-control-phone items-center justify-center font-medium',
@@ -131,8 +131,10 @@ export function MonthCalendar({
                 on && !wide && 'bg-accent text-accent-fg',
                 on && wide && 'outline-accent outline-2 -outline-offset-2',
               );
+              const spoken = [dayWithName(day, 'long'), mark?.spoken].filter(Boolean).join(', ');
               const words = (
                 <>
+                  <span className="sr-only">{spoken}</span>
                   <span
                     aria-hidden
                     className={cn(wide && 'text-text text-body-dense font-semibold')}
@@ -153,19 +155,16 @@ export function MonthCalendar({
                     : null}
                 </>
               );
-              const spoken = [dayWithName(day, 'long'), mark?.spoken].filter(Boolean).join(', ');
               return (
                 <td key={day} className="p-0">
                   {onChoose === undefined ? (
                     <span className={look} aria-current={day === today ? 'date' : undefined}>
-                      <span className="sr-only">{spoken}</span>
                       {words}
                     </span>
                   ) : (
                     <button
                       type="button"
                       data-day={day}
-                      aria-label={spoken}
                       aria-pressed={on}
                       aria-current={day === today ? 'date' : undefined}
                       tabIndex={day === stop ? 0 : -1}
