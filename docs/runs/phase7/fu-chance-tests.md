@@ -54,6 +54,7 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 - By reading and by script, in every suite of db, domain and web (413 files) and the 107 journey files: figures and words looked for in text; numbers and names cut from an id (75 places) or drawn at random; `limit 1` with no order (84); days, months and moments computed from the clock (147) and dates of the next months written out; waits, polls and time limits (51 and 21); first presses after `goto` (142 with no `hydrated()`).
 - By measuring: while each suite ran once, every "this text does not hold" check redrew the ids, numbers and times in its own text 20,000 times and noted how often the check would then have failed. That gave the odds below, and named three checks the reading had missed.
 - By clock: see "Point 4".
+- `main` was taken in again on 24-12 (#488 to #490). It had mended three of the same tests: rows 3 (`actions.test.ts`) and 2 (`privacy-coverage`) now stand in `main`'s form, which is as sound, and row 19 joins both mends: `main`'s counts the answers still being read, and this branch's names the request that got none.
 
 **What failed or could fail**
 | # | Test | What happened by chance, and how often | Mend |

@@ -29,8 +29,11 @@ export const TeamRowDto = TeamDto.extend({
   leads: z.array(z.object({ displayName: z.string(), invited: z.boolean() }).strict()),
   /** Everybody in it, suspended people included, as the archive counts them. */
   people: z.number().int().min(0),
-  /** The open leads on it of people who are not in it, which keep it from being archived. */
-  leadsLeft: z.number().int().min(0),
+  /**
+   * The open leads on it of people who are not in it, which keep it from being archived; null for a
+   * reader who does not see every lead of the company, never a smaller number.
+   */
+  leadsLeft: z.number().int().min(0).nullable(),
 }).strict();
 export type TeamRowDto = z.infer<typeof TeamRowDto>;
 
@@ -84,9 +87,12 @@ export const TeamLeadsLeftDto = z
   .strict();
 export type TeamLeadsLeftDto = z.infer<typeof TeamLeadsLeftDto>;
 
-/** Who is in a team, and whose open leads are on it though they are not. Strict. */
+/**
+ * Who is in a team, and whose open leads are on it though they are not; null for a reader who does
+ * not see every lead of the company. Strict.
+ */
 export const TeamPeopleDto = z
-  .object({ people: z.array(TeamPersonDto), leadsLeft: z.array(TeamLeadsLeftDto) })
+  .object({ people: z.array(TeamPersonDto), leadsLeft: z.array(TeamLeadsLeftDto).nullable() })
   .strict();
 export type TeamPeopleDto = z.infer<typeof TeamPeopleDto>;
 

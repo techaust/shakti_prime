@@ -353,21 +353,6 @@ function unlisted(copy: Record<string, Record<string, unknown>[]>): string[] {
   return [...new Set(out)];
 }
 
-/** The numbers the fixture draws at random, by their column and the form they have. */
-const DRAWN: Record<string, RegExp> = {
-  phone: /^\+91\d{10}$/,
-  consumerNo: /^CN\d+$/,
-  portalNo: /^PA\d+$/,
-};
-
-/** The copy as text with the ids, drawn numbers and parts of a second, which hold any digits, out. */
-function withoutChance(copy: unknown): string {
-  const text = JSON.stringify(copy, (column, value: unknown) =>
-    typeof value === 'string' && DRAWN[column]?.test(value) === true ? '<number>' : value,
-  );
-  return withoutIds(text).replace(/(T\d\d:\d\d:\d\d)\.\d+(?=[+Z])/g, '$1');
-}
-
 describe('the copy of a customer’s person', () => {
   it('lists every customer-side part, with only the listed columns, and nothing of another person', async () => {
     const copy = await copyOf({ kind: 'contact', id: fx.customer.contactId });
@@ -389,7 +374,11 @@ describe('the copy of a customer’s person', () => {
       ['aadhaar', '4321'],
       ['PAN', '5678'],
     ]);
-    expect(withoutChance(copy)).not.toContain('9012');
+    // In the papers nowhere at all, their times apart: a fraction of a second may hold any digits.
+    const papers = (copy.documents ?? []).map((r) => ({ ...r, at: null }));
+    expect(withoutIds(JSON.stringify(papers))).not.toContain('9012');
+    // Elsewhere by itself, masked or not: a time, a phone number or an address may hold them by chance.
+    expect(withoutIds(text)).not.toMatch(/(?<![0-9a-f.])9012(?![0-9a-f])/);
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(
       expect.arrayContaining(['amount,order,paidOn,source', 'amount,order,remindedOn']),

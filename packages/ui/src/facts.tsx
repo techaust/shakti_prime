@@ -1,5 +1,6 @@
-import type { CardField } from './card-list';
-import { join } from './join';
+import type { CardField } from './phone-rows';
+import { join, roomForLinks } from './join';
+import { keepDates } from './keep-dates';
 
 /**
  * A list of labels with their values (docs/08-design-system.md §6). In a `line` the label stands at
@@ -30,9 +31,12 @@ export function Facts({
               'min-w-0 break-words',
               line && 'ml-auto text-right font-medium',
               item.numeric === true && 'tabular-nums',
+              roomForLinks,
+              // Two links, one under the other, never share a place.
+              'max-md:has-[a]:py-1',
             )}
           >
-            {item.value}
+            {keepDates(item.value)}
           </dd>
         </div>
       ))}

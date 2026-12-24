@@ -795,6 +795,7 @@ export type { SizingDefaults, WorkshopDefaults } from './workshop-defaults';
 export { divideHalfUp, fromPaise, moneyFromPaise, toPaise, toScaled } from './money/paise';
 export {
   computeDocument,
+  taxByRate,
   computeLine,
   compositeSplit,
   effectiveOn,
@@ -802,7 +803,14 @@ export {
   resolveCompositeRule,
   resolveRate,
 } from './tax';
-export type { CompositeParts, CompositeQuery, LineInput, RateQuery, SupplyParties } from './tax';
+export type {
+  CompositeParts,
+  CompositeQuery,
+  LineInput,
+  RatedLine,
+  RateQuery,
+  SupplyParties,
+} from './tax';
 export {
   dcrRule,
   hazenWilliamsLossM,
@@ -1279,6 +1287,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,
   type StatusLine,
@@ -1532,11 +1541,13 @@ export type {
 } from './finance/plan-milestones';
 export { listPaymentTerms, readOrderPayments } from './queries/finance/order-payments';
 export { loadProformaForPrint, type ProformaForPrint } from './queries/finance/proforma-print';
+export { isListedPayment, proformaAsk, type ProformaAsk } from './finance/proforma-ask';
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
 export { sendPaymentReminder } from './commands/finance/reminders';
 export { exportAgeing } from './commands/finance/ageing-export';
 export { readAgeing } from './queries/finance/ageing';
 export { upiIntentLink, type UpiPayment } from './finance/upi';
+export { upiPayeeLink } from './finance/upi-payee';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
@@ -1639,6 +1650,7 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitCancelCheck,
   visitContact,
   visitsToCome,
 } from './queries/projects/project-visits';
@@ -1754,7 +1766,10 @@ export { istDay } from './projects/schedule';
 export type { CompanyScan } from './ai/orchestrator/scan';
 export { listThreadVisitOffers } from './queries/projects/visit-offers';
 export {
+  cancelledVisitWords,
+  distinctTimes,
   pickVisitOffers,
+  visitMessageRefusal,
   visitMilestoneValues,
   visitOfferLine,
   visitTimeWords,

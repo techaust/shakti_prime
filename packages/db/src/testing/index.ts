@@ -19,10 +19,11 @@ export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
-// Two writers at once: one transaction held open until another waits on it.
+// The database's own time, for a test that reads its rows back by their day.
 export { databaseNow } from './database-now';
+// Two writers at once: one transaction held open until another waits on it.
 export { holding, waitUntilBlockedBy, type Held } from './held-transaction';
-export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
+export { onFormerNumber, whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 export { ACROSS_ORDER, teamLeadAcross } from './team-lead-fixture';
 export type { AcrossCustomer, AcrossRow, TeamLeadAcross } from './team-lead-fixture';
 // J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
