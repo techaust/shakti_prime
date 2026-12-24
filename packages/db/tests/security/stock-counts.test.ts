@@ -303,6 +303,8 @@ describe('the definers’ grants', () => {
       stock_count_hub: [true, true],
       stock_count_hidden: [true, true],
       stock_count_hides: [true, true],
+      stock_count_blind: [true, true],
+      stock_counted_by_role: [false, false],
       stock_count_bins: [true, true],
       stock_count_refuse: [false, false],
       stock_count_of: [false, false],

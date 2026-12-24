@@ -25,9 +25,9 @@ import {
   type CountRowRaw,
 } from './counts';
 import {
+  blindCompanies,
   companiesOf,
   companyArray,
-  countsBlind,
   idArray,
   liveCount,
   liveStates,
@@ -70,13 +70,15 @@ async function extrasOf(ctx: Ctx, ids: readonly string[]): Promise<Map<string, E
     hasGrant(grants, 'inventory.stock.adjust', 'entity');
   // The ledger is read with `inventory.stock.read`; a live count of the hub hides some of it from
   // a counter, for whom the number would then be too small.
+  const blind = await blindCompanies(ctx);
   const corrected = !hasGrant(grants, 'inventory.stock.read', 'entity')
     ? sql`null::int`
     : sql`case when c.state = 'posted'
              ${
-               countsBlind(ctx.principal)
+               blind.length > 0
                  ? sql`and not exists (select 1 from stock_counts l
-                                        where l.entity_id = c.entity_id and l.warehouse_id = c.warehouse_id
+                                        where l.entity_id = any(${companyArray(blind)})
+                                          and l.entity_id = c.entity_id and l.warehouse_id = c.warehouse_id
                                           and l.state in (${liveStates}))`
                  : sql``
              }

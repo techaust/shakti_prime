@@ -37,7 +37,7 @@ import {
 import { readsRates } from '../procurement/vendor-read';
 import { reportPeriod } from '../reports/shared';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
-import { countsBlind, liveCount } from './work-scope';
+import { blindCompanies, companyArray, liveCount } from './work-scope';
 
 /**
  * The stock reports (H4, docs/03-roadmap-appendix/phase3.md §8.2, brief point 4): stock on hand,
@@ -122,15 +122,16 @@ export const freeAtRule: SQL = sql`coalesce((
 const belowReorder: SQL = sql`${freeAtRule} < rr.reorder_level`;
 
 /**
- * The rules below their level for this person, over `rr`, for the reports, the overview and the
+ * The rules below their level for the caller, over `rr` (`blind`: `blindCompanies()`), for the reports, the overview and the
  * Stock list alike. For a counter a live count hides the hub's balances from, the rules it covers
  * are left out: an item would else read as low because its stock cannot be seen.
  */
-export function belowReorderFor(principal: Principal): SQL {
-  if (!countsBlind(principal)) return belowReorder;
+export function belowReorderFor(blind: readonly number[]): SQL {
+  if (blind.length === 0) return belowReorder;
   return sql`${belowReorder} and not exists (
       select 1 from stock_counts c
-       where c.entity_id = rr.entity_id and c.warehouse_id = rr.warehouse_id and ${liveCount}
+       where c.entity_id = any(${companyArray(blind)})
+         and c.entity_id = rr.entity_id and c.warehouse_id = rr.warehouse_id and ${liveCount}
          and (c.scope_item_ids is null or rr.item_id = any(c.scope_item_ids)))`;
 }
 
@@ -219,10 +220,11 @@ async function stockOnHandRows(
   if (filters.belowReorder) {
     // One row per reorder rule below its level, its quantities at its hub: the rules below their
     // level are found first (one sum of the hub's storage bins each), then their items.
+    const blind = await blindCompanies(ctx);
     const rows = (await ctx.tx.execute(sql`
       with rr as materialized (
         select rr.* from reorder_rules rr
-         where rr.entity_id = ${entityId} and ${belowReorderFor(ctx.principal)}
+         where rr.entity_id = ${entityId} and ${belowReorderFor(blind)}
            ${filters.hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${filters.hubId}`}
       )
       select i.id as "itemId", i.sku, i.name as "itemName", i.unit, i.category,

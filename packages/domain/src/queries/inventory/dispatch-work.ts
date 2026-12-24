@@ -30,7 +30,7 @@ import {
   type RowFacts,
 } from './dispatch';
 import { dispatchHoldsOf } from './dispatch-holds';
-import { companiesOf, companyArray, countsBlind, idArray, liveCount } from './work-scope';
+import { blindCompanies, companiesOf, companyArray, idArray, liveCount } from './work-scope';
 
 /**
  * The Dispatch screen's list, tabs and search, and the bins a picker walks to (vs-stock), for a
@@ -269,12 +269,14 @@ export async function readPickBins(ctx: Ctx, rawInput: unknown): Promise<PickBin
   const input = parseQueryInput(ReadPickBinsInput, rawInput, 'inventory.dispatch.pick_bins');
   companiesOf(ctx, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
+  const blind = await blindCompanies(ctx);
   const lines = (await ctx.tx.execute(sql`
     select l.id as "lineId", coalesce(x.bins, '[]') as bins,
            ${
-             countsBlind(ctx.principal)
+             blind.length > 0
                ? sql`exists (select 1 from stock_counts c
-                              where c.entity_id = d.entity_id and c.warehouse_id = d.from_warehouse_id
+                              where c.entity_id = any(${companyArray(blind)})
+                                and c.entity_id = d.entity_id and c.warehouse_id = d.from_warehouse_id
                                 and ${liveCount}
                                 and (c.scope_item_ids is null or l.item_id = any(c.scope_item_ids)))`
                : sql`false`
