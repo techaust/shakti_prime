@@ -1,4 +1,5 @@
 import {
+  AsReadChange,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type AttendanceEventDto,
@@ -1310,5 +1311,216 @@ describe('files.selfie.expire', () => {
         >`select deleted_at is not null as gone from files where id = ${selfie}`,
     );
     expect(row?.gone).toBe(true);
+  });
+});
+
+describe('a claim made again under its id', () => {
+  const spend = (receiptFileId: string | null, extra: Record<string, unknown> = {}) => ({
+    id: newId(),
+    category: 'fuel',
+    spentOn: '2026-03-02',
+    amount: '640.50',
+    description: 'Diesel for the site visit',
+    receiptFileId,
+    projectId: null,
+    ...extra,
+  });
+  const DIFFER = { code: 'conflict', reason: 'expense_claim_lines_differ' };
+  const linesOf = async (id: string) =>
+    asMigrator(
+      (m) => m<{ amount: string; description: string }[]>`
+        select amount::text as amount, description from expense_lines
+         where claim_id = ${id} order by description`,
+    );
+
+  it('answers the claim as it stands for the same spends, whatever their order or writing', async () => {
+    const [diesel, tea] = [
+      spend(await upload('expense_receipt', office.id)),
+      spend(null, { amount: '100.00', description: 'Tea' }),
+    ];
+    const input = { id: newId(), entityId: E, lines: [diesel, tea] };
+    const first = await run<ExpenseClaimDto>(office, createExpenseClaim, input);
+    for (const lines of [
+      [tea, diesel],
+      [diesel, { ...tea, amount: '0100.00', description: ' Tea  ' }],
+    ]) {
+      expect(await run<ExpenseClaimDto>(office, createExpenseClaim, { ...input, lines })).toEqual(
+        first,
+      );
+    }
+    // An amount is written with its paise: `100` alone is no amount of the contract.
+    expect(
+      await failure(office, createExpenseClaim, { ...input, lines: [{ ...tea, amount: '100' }] }),
+    ).toMatchObject({ code: 'validation_failed' });
+    // Sent for approval since, it is still the claim that was made.
+    const whole = {
+      ...input,
+      id: newId(),
+      lines: [spend(await upload('expense_receipt', office.id))],
+    };
+    await run(office, createExpenseClaim, whole);
+    await run(office, submitExpenseClaim, { id: whole.id, entityId: E });
+    expect(await run(office, createExpenseClaim, whole)).toMatchObject({ state: 'submitted' });
+    expect(await failure(office, createExpenseClaim, { ...whole, lines: [] })).toMatchObject(
+      DIFFER,
+    );
+  });
+
+  it('is refused with other spends, a photo added among them, and stays as it was', async () => {
+    const diesel = spend(null);
+    const input = { id: newId(), entityId: E, lines: [diesel] };
+    await run(office, createExpenseClaim, input);
+    const { project } = await projectAt(OFFICE, engineer.id);
+    const others: Record<string, unknown>[][] = [
+      [],
+      [diesel, spend(null, { description: 'Lunch' })],
+      [{ ...diesel, id: newId() }],
+      [{ ...diesel, amount: '640.05' }],
+      [{ ...diesel, spentOn: '2026-03-03' }],
+      [{ ...diesel, category: 'travel' }],
+      [{ ...diesel, description: 'Diesel' }],
+      [{ ...diesel, receiptFileId: await upload('expense_receipt', office.id) }],
+      [{ ...diesel, projectId: project }],
+    ];
+    for (const lines of others) {
+      expect(await failure(office, createExpenseClaim, { ...input, lines })).toMatchObject(DIFFER);
+    }
+    expect(await linesOf(input.id)).toEqual([
+      { amount: '640.50', description: 'Diesel for the site visit' },
+    ]);
+  });
+});
+
+describe('a claim changed since the person began their change', () => {
+  const spend = (description: string, amount: string, receiptFileId: string | null = null) => ({
+    id: newId(),
+    category: 'fuel',
+    spentOn: '2026-03-02',
+    amount,
+    description,
+    receiptFileId,
+    projectId: null,
+  });
+  type Spend = ReturnType<typeof spend>;
+  const change = (id: string, lines: Spend[], seen?: Spend[]) => ({
+    id,
+    entityId: E,
+    lines,
+    ...(seen === undefined ? {} : { seen: { lines: seen } }),
+  });
+  async function draft(...lines: Spend[]): Promise<string> {
+    const id = newId();
+    await run(office, createExpenseClaim, { id, entityId: E, lines });
+    return id;
+  }
+  const spendsAt = async (id: string) =>
+    (
+      await asMigrator(
+        (m) => m<{ description: string }[]>`
+          select description from expense_lines where claim_id = ${id} order by description`,
+      )
+    ).map((r) => r.description);
+
+  it('is refused with what stands now, by whom and when, and nothing of it is written', async () => {
+    const [diesel, tea, hotel] = [
+      spend('Diesel', '640.00'),
+      spend('Tea', '90.00'),
+      spend('Hotel', '500.00'),
+    ];
+    const id = await draft(diesel);
+    // The website added a spend; the phone's change began before it.
+    const website = await run<ExpenseClaimDto>(
+      office,
+      updateExpenseClaim,
+      change(id, [diesel, hotel], [diesel]),
+    );
+    const error: unknown = await run(
+      office,
+      updateExpenseClaim,
+      change(id, [diesel, tea], [diesel]),
+    ).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(error).toMatchObject({ code: 'conflict' });
+    const details = (error as { details: { reason: string; asRead: unknown } }).details;
+    expect(details.reason).toBe('changed_since_read');
+    const asRead = AsReadChange.parse(details.asRead);
+    expect(asRead).toMatchObject({
+      changed: ['lines'],
+      by: { kind: 'self' },
+      at: website.updatedAt,
+    });
+    const now = (asRead.now as { lines: Spend[] }).lines;
+    expect(new Set(now.map((l) => l.id))).toEqual(new Set([diesel.id, hotel.id]));
+    expect(await spendsAt(id)).toEqual(['Diesel', 'Hotel']);
+    // Changed from what stands now, it goes.
+    await run(office, updateExpenseClaim, change(id, [diesel, hotel, tea], now));
+    expect(await spendsAt(id)).toEqual(['Diesel', 'Hotel', 'Tea']);
+    // Neither the audit trail nor the refusal keeps an amount.
+    expect(JSON.stringify((await auditOf(id)).map((r) => r.input))).not.toContain('640');
+  });
+
+  it('sees one photo added, one amount or one spend less, and not another order or writing', async () => {
+    const [diesel, tea] = [spend('Diesel', '640.00'), spend('Tea', '90.00')];
+    const id = await draft(diesel, tea);
+    const later = [{ ...tea, description: 'Tea and biscuits' }];
+    for (const seen of [
+      [diesel],
+      [diesel, { ...tea, amount: '90.10' }],
+      [diesel, { ...tea, receiptFileId: await upload('expense_receipt', office.id) }],
+      [],
+    ]) {
+      expect(await failure(office, updateExpenseClaim, change(id, later, seen))).toMatchObject({
+        code: 'conflict',
+        reason: 'changed_since_read',
+      });
+    }
+    await run(
+      office,
+      updateExpenseClaim,
+      change(id, later, [{ ...tea, amount: '090.00' }, diesel]),
+    );
+    expect(await spendsAt(id)).toEqual(['Tea and biscuits']);
+    // Sent again with no trace of the first, the claim is as the person wants it already.
+    await run(office, updateExpenseClaim, change(id, later, [diesel, tea]));
+    expect(await spendsAt(id)).toEqual(['Tea and biscuits']);
+  });
+
+  it('is refused by its state first, once it was sent for approval', async () => {
+    const diesel = spend('Diesel', '640.00', await upload('expense_receipt', office.id));
+    const id = await draft(diesel);
+    await run(office, submitExpenseClaim, { id, entityId: E });
+    expect(await failure(office, updateExpenseClaim, change(id, [], []))).toMatchObject({
+      code: 'conflict',
+      reason: 'expense_claim_not_draft',
+    });
+  });
+
+  it('writes over it, as before, from an app that does not say what it began from', async () => {
+    const [diesel, tea, hotel] = [
+      spend('Diesel', '640.00'),
+      spend('Tea', '90.00'),
+      spend('Hotel', '500.00'),
+    ];
+    const id = await draft(diesel);
+    await run(office, updateExpenseClaim, change(id, [diesel, hotel]));
+    await run(office, updateExpenseClaim, change(id, [diesel, tea]));
+    expect(await spendsAt(id)).toEqual(['Diesel', 'Tea']);
+  });
+
+  it('takes one of two changes of the same claim that arrive at once', async () => {
+    const diesel = spend('Diesel', '640.00');
+    const id = await draft(diesel);
+    const answers = await Promise.all(
+      ['Tea', 'Hotel'].map((what) =>
+        run(office, updateExpenseClaim, change(id, [diesel, spend(what, '90.00')], [diesel])).then(
+          () => 'taken',
+          (e: unknown) => (e as { details?: { reason?: string } }).details?.reason,
+        ),
+      ),
+    );
+    expect(answers.sort()).toEqual(['changed_since_read', 'taken']);
+    expect(await spendsAt(id)).toHaveLength(2);
   });
 });

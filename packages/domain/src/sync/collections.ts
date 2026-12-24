@@ -84,6 +84,12 @@ export interface SyncCommandSpec {
    * the phone holds would show nothing to compare (a quality check is sent under its step's id).
    */
   refusals?: readonly string[];
+  /**
+   * The field this command replaces whole, and when it may still be: refused because the office's is
+   * no longer the one the person began from, the command is answered `field_newer_on_server` with
+   * the record as it stands, so the phone shows the two side by side.
+   */
+  replaces?: { field: string; while: (record: Readonly<Record<string, unknown>>) => boolean };
 }
 
 /** F3: the survey's commands refused because its job is on hold or closed. */
@@ -406,7 +412,18 @@ const attendanceSites: SyncCollectionSpec = {
       })),
     ),
   conflict: 'state',
-  commands: [{ command: checkIn }],
+  // Each a refusal with its own words: the check-in is no record the phone ever held, so "no longer
+  // on your list" would say nothing of it.
+  commands: [
+    {
+      command: checkIn,
+      refusals: [
+        'attendance_visit_missing',
+        'attendance_not_checked_in',
+        'attendance_selfie_missing',
+      ],
+    },
+  ],
 };
 
 // ---- attendance_events ------------------------------------------------------------------------
@@ -454,10 +471,18 @@ const attendanceEvents: SyncCollectionSpec = {
 
 // ---- expense_claims (F4) ----------------------------------------------------------------------
 
+/** A claim's spends are changed whole, while it is a draft. */
+const CLAIM_SPENDS = {
+  field: 'lines',
+  while: (claim: Readonly<Record<string, unknown>>) => claim.state === 'draft',
+};
+
 /**
  * The person's own claims, each with its lines: every draft, and the rest made within
  * `syncCursorDays`. A submitted claim is the server's (rule `state`): a change or a second submit
- * the claim's state no longer allows is `state_changed`, with the claim as it stands.
+ * the claim's state no longer allows is `state_changed`, with the claim as it stands. A draft
+ * changed since the person began their change (on the website, or on another phone) is
+ * `field_newer_on_server` for its spends, whole.
  */
 const expenseClaims: SyncCollectionSpec = {
   collection: 'expense_claims',
@@ -511,8 +536,8 @@ const expenseClaims: SyncCollectionSpec = {
   },
   conflict: 'state',
   commands: [
-    { command: createExpenseClaim },
-    { command: updateExpenseClaim },
+    { command: createExpenseClaim, replaces: CLAIM_SPENDS },
+    { command: updateExpenseClaim, replaces: CLAIM_SPENDS },
     { command: submitExpenseClaim },
   ],
 };

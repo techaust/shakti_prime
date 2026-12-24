@@ -2,6 +2,7 @@ import {
   CreateExpenseClaimInput,
   DomainError,
   ExpenseClaimDto,
+  ExpenseClaimFacts,
   SubmitExpenseClaimInput,
   UpdateExpenseClaimInput,
   type ExpenseCategory,
@@ -10,6 +11,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
+import { assertAsRead, markOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
@@ -24,9 +26,9 @@ import { lineOverLimit, linePolicyLimit } from './expense-limits';
 /**
  * Expense claims (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): a person's own claim,
  * made a draft (`create`), its lines changed while it is one (`finance.expense.claim.update`, the
- * whole list of lines each time, so a phone's last edit is the draft), then submitted once with a
- * receipt on every line (`submit`). Each is once by the client's ids: the claim's and each
- * line's. The audit trail records the claim's state, total and number of lines, never a line's
+ * whole list of lines each time, so a phone's last edit is the draft, unless the claim is no longer
+ * the one the edit began from), then submitted once with a receipt on every line (`submit`). Each is
+ * once by the client's ids: the claim's and each line's. The audit trail records the claim's state, total and number of lines, never a line's
  * amount. Approval and reimbursement are FN5's. People only.
  */
 
@@ -151,6 +153,12 @@ async function checkLineRefs(
   }
 }
 
+/** Whether two claims have the same spends, whatever their order or how an amount is written. */
+const sameSpends = (
+  a: { lines: readonly ExpenseClaimLineInput[] },
+  b: { lines: readonly ExpenseClaimLineInput[] },
+): boolean => markOf(ExpenseClaimFacts.parse(a)) === markOf(ExpenseClaimFacts.parse(b));
+
 function lineValues(line: ExpenseClaimLineInput) {
   // FN5: a draft's line carries its category's limit for anyone; `submit` sets the person's own.
   const policyLimit = linePolicyLimit(line.category, []);
@@ -209,8 +217,15 @@ export const createExpenseClaim = defineCommand({
       employeeId,
       claimantId,
     } = await ownClaim(ctx, input.id, input.entityId, false);
-    // The same claim sent again: the one already recorded, as it now stands.
-    if (already) return toClaimDto(already, await claimLines(ctx, already));
+    if (already) {
+      // The same claim sent again: the one already recorded, as it now stands. With other spends it
+      // is another claim, never answered as if they were kept.
+      const kept = toClaimDto(already, await claimLines(ctx, already));
+      if (sameSpends(kept, input)) return kept;
+      throw new DomainError('conflict', `claim ${already.id} is stored with other lines`, {
+        reason: 'expense_claim_lines_differ',
+      });
+    }
     const actor = { kind: 'principal' as const, principal: ctx.principal };
     transition(expenseClaimMachine, machineRecord(null, claimantId, []), 'create', {
       actor,
@@ -255,7 +270,8 @@ export const createExpenseClaim = defineCommand({
 /**
  * `finance.expense.claim.update`: the draft's lines as the person now has them; a line left out is
  * removed, a new one added, the rest changed. A claim no longer a draft answers
- * `expense_claim_not_draft`.
+ * `expense_claim_not_draft`; one with other spends than the change began from (`seen`), changed on
+ * the website or another phone since, `changed_since_read` with the claim as it stands.
  */
 export const updateExpenseClaim = defineCommand({
   name: 'finance.expense.claim.update',
@@ -280,8 +296,18 @@ export const updateExpenseClaim = defineCommand({
         state: claim.state,
       });
     }
-    await checkLineRefs(ctx, claim.entityId, input.lines);
     const before = await claimLines(ctx, claim);
+    const now = { lines: toClaimDto(claim, before).lines };
+    // The same change again, its first answer lost, finds the claim as it wants it.
+    if (input.seen !== undefined && !sameSpends(now, input)) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now,
+        dto: ExpenseClaimFacts,
+        by: { id: claim.updatedBy ?? claim.createdBy, at: claim.updatedAt },
+      });
+    }
+    await checkLineRefs(ctx, claim.entityId, input.lines);
     const l = schema.expenseLines;
     const keep = input.lines.map((line) => line.id);
     await ctx.tx

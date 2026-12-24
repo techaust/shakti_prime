@@ -146,6 +146,7 @@
     "code_attempts_exhausted": "Too many wrong codes. Sign in again and try with a fresh code.",
     "code_session_expired": "This sign-in took too long. Please sign in again.",
     "request_refused": "We couldn't do that just now. Refresh the page and try again.",
+    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
     "concurrent_change": "Someone else changed this at the same moment. Refresh the page and try again.",
     "idempotency_mismatch": "This form was already sent with different details. Refresh the page and try again.",
     "database_rejected": "Some details don't fit together. Please check them and try again.",

@@ -58,15 +58,42 @@ export const CreateExpenseClaimInput = z
   .strict();
 export type CreateExpenseClaimInput = z.infer<typeof CreateExpenseClaimInput>;
 
+/** What of a line its person gives: two claims with the same of each are the same claim. */
+const SpendFacts = z.object({
+  id: IdSchema,
+  category: ExpenseCategorySchema,
+  spentOn: DateOnlySchema,
+  amount: MoneySchema,
+  description: z.string(),
+  receiptFileId: IdSchema.nullable(),
+  projectId: IdSchema.nullable(),
+});
+
+/**
+ * The facts of a draft that a change of it rests on (`assertAsRead()`): its spends, whose order says
+ * nothing, so they are put in one.
+ */
+export const ExpenseClaimFacts = z.object({
+  lines: z
+    .array(SpendFacts)
+    .transform((lines) => [...lines].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))),
+});
+
 /**
  * `finance.expense.claim.update`: the draft's lines as the person now has them; a line left out
- * is removed. Only a draft changes.
+ * is removed. Only a draft changes. `seen` is the claim as they began their change from it: one the
+ * office has with other spends since is not written over. An app that does not send it yet writes
+ * over whatever is there.
  */
 export const UpdateExpenseClaimInput = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema,
     lines: Lines,
+    seen: z
+      .object({ lines: z.array(SpendFacts.strict()).max(EXPENSE_CLAIM_MAX_LINES) })
+      .strict()
+      .optional(),
   })
   .strict();
 export type UpdateExpenseClaimInput = z.infer<typeof UpdateExpenseClaimInput>;
