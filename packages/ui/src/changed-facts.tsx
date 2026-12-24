@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Button } from './button';
 import { Facts } from './facts';
 import { ICON_SIZE, NeedsYouIcon } from './icons';
-import { join } from './join';
+import { join, roomForButtons } from './join';
 
 /** One fact that is not as it was read. */
 export interface ChangedFact {
@@ -87,9 +87,11 @@ function Notice({
           ))}
         </div>
         {openAgain === undefined ? null : (
-          <Button variant="secondary" className="self-start" onClick={openAgain.onPress}>
-            {openAgain.label}
-          </Button>
+          <div className={join('flex', roomForButtons)}>
+            <Button variant="secondary" onClick={openAgain.onPress}>
+              {openAgain.label}
+            </Button>
+          </div>
         )}
       </div>
     </div>
