@@ -1,5 +1,4 @@
 import type { TargetMetric, TargetPeriod, TeamProgressDto } from '@shakti/contracts';
-import { join } from '@shakti/ui/join';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
@@ -54,23 +53,20 @@ const teamName = (team: TeamProgressDto, companies: Record<number, string>) =>
 type Row = TeamProgressDto['leaderboard'][number];
 
 /**
- * Who worked in the team: their name, which opens their queue while they are in it, why one who is
- * shows no target, and the day they came or left.
+ * Who worked in the team: their name, which opens their queue where the lead sees one, why somebody
+ * in the team shows no target, and the day they came or left.
  */
-async function Person({ row, entityId }: { row: Row; entityId: number }) {
+async function Person({ row, queue }: { row: Row; queue: Route | undefined }) {
   const t = await getTranslations('home.lead');
   const stay = teamStay(row);
   return (
     <span className="flex flex-col items-start gap-x-2">
-      {row.inTeam ? (
-        <Link
-          href={callerQueueHref(row.callerId, entityId)}
-          className="font-medium underline-offset-4 hover:underline"
-        >
+      {queue === undefined ? (
+        <span className="font-medium">{row.callerName}</span>
+      ) : (
+        <Link href={queue} className="font-medium underline-offset-4 hover:underline">
           {row.callerName}
         </Link>
-      ) : (
-        <span className="font-medium">{row.callerName}</span>
       )}
       {row.whyNoTarget === null && stay === null ? null : (
         <span className="text-text-muted text-body-dense flex flex-wrap gap-x-2 font-normal">
@@ -118,6 +114,8 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
       {teams.data.map((team) => {
         const queueOf = (callerId: string) =>
           queues.data.find((q) => q.callerId === callerId && q.entityId === team.entityId);
+        // The queue of one who left the team is no longer the lead's to see.
+        const seen = (row: Row) => row.inTeam || queueOf(row.callerId) !== undefined;
         const late = calls.find((p) => p.entityId === team.entityId)?.people ?? [];
         return (
           <div key={team.teamId} className="flex min-w-0 flex-col gap-2">
@@ -140,7 +138,12 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
                     id: 'caller',
                     header: t('caller'),
                     primary: true,
-                    cell: (row) => <Person row={row} entityId={team.entityId} />,
+                    cell: (row) => (
+                      <Person
+                        row={row}
+                        queue={seen(row) ? callerQueueHref(row.callerId, team.entityId) : undefined}
+                      />
+                    ),
                   },
                   ...TARGET_METRICS.map((m) => ({
                     id: m,
@@ -169,9 +172,8 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
                     numeric: true,
                     phonePlace: 'line',
                     cell: (row) => {
-                      if (!row.inTeam) return '';
                       const count = late.find((p) => p.person?.id === row.callerId)?.count ?? 0;
-                      if (count === 0) return formatCount(0);
+                      if (count === 0) return seen(row) ? formatCount(0) : '';
                       return (
                         <Link
                           href={homeListHref('team_calls_late', {
@@ -192,9 +194,8 @@ export async function Callers({ entityIds, period, metric, companies }: TeamView
                     align: 'end',
                     numeric: true,
                     phonePlace: 'line',
-                    // The queue of one who left the team is no longer the lead's to see.
                     cell: (row) =>
-                      row.inTeam ? formatCount(queueOf(row.callerId)?.waiting ?? 0) : '',
+                      seen(row) ? formatCount(queueOf(row.callerId)?.waiting ?? 0) : '',
                   },
                 ]}
               />

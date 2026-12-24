@@ -195,7 +195,7 @@ test.describe('a sales team lead', () => {
     await expect(line(page, `${HOME_JOURNEY.people.third} sent an expense claim`)).toContainText(
       '₹640',
     );
-    const table = dataGrid(page, 'Callers of your team, Today');
+    const table = dataGrid(page, 'Work done in your team, Today');
     await expect(rowOf(table, worst)).toContainText('14 of 40');
     // Everybody with a callback has a lane of the day under their name.
     for (const name of [worst, HOME_JOURNEY.people.second, HOME_JOURNEY.people.third]) {
@@ -218,10 +218,10 @@ test.describe('a sales team lead', () => {
       .getByText('This month', { exact: true })
       .click();
     await expect(page).toHaveURL(/period=month/);
-    await expect(dataGrid(page, 'Callers of your team, This month')).toBeVisible();
+    await expect(dataGrid(page, 'Work done in your team, This month')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
     // A caller's name opens their queue.
-    await dataGrid(page, 'Callers of your team, This month')
+    await dataGrid(page, 'Work done in your team, This month')
       .getByRole('link', { name: worst, exact: true })
       .click();
     await expect(page).toHaveURL(/\/calling\?/);

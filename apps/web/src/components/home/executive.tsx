@@ -2,7 +2,6 @@ import { Button } from '@shakti/ui';
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
 import { ProjectsIcon } from '@shakti/ui/icons';
-import { join } from '@shakti/ui/join';
 import { LineChart } from '@shakti/ui/line-chart';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';

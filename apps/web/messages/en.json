@@ -1891,7 +1891,7 @@
     },
     "callers": {
       "title": "Callers",
-      "caption": "Callers of your team, {period}",
+      "caption": "Work done in your team, {period}",
       "caller": "Caller",
       "due": "Late calls",
       "dueList": "{count, plural, one {# late call of {name}} other {# late calls of {name}}}",
@@ -5818,6 +5818,7 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print",
+      "empty": "The records held no stock here when this count started.",
       "foundFrom": "The records had it in bin {bin}, {hub}.",
       "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },

@@ -71,7 +71,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
         'href',
         '/targets',
       );
-      const board = tableOrCards(page, 'Callers of your team, Today').first();
+      const board = tableOrCards(page, 'Work done in your team, Today').first();
       const row = rowOf(board, /Neha Saini/);
       await expect(row).toBeVisible();
       await expect(row).toContainText('of 40');
@@ -102,7 +102,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
         .getByText('This week', { exact: true })
         .click();
       await expect(page).toHaveURL(/period=week/);
-      await expect(tableOrCards(page, 'Callers of your team, This week').first()).toBeVisible();
+      await expect(tableOrCards(page, 'Work done in your team, This week').first()).toBeVisible();
     });
   });
 
@@ -164,7 +164,7 @@ test.describe('the lead of a team people joined and left this month', () => {
     await expect(
       page.getByText("Each person's figures here are for the time they were in this team."),
     ).toBeVisible();
-    const board = tableOrCards(page, 'Callers of your team, This month');
+    const board = tableOrCards(page, 'Work done in your team, This month');
     const date = String.raw`\d{2}-\d{2}-\d{4}`;
     for (const [name, words] of [
       [joined, `Joined on ${date}`],
