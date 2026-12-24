@@ -173,11 +173,11 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByRole('heading', { name: 'Privacy incident', level: 1 })).toBeVisible();
     await expect(page.getByText(nature)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Board told' }).click();
+    await page.getByRole('button', { name: 'Mark the Board as told' }).click();
     const told = page.getByRole('dialog', { name: 'When was the Board told?' });
     await told.getByLabel('Told at').fill('2026-11-03T09:00');
     await told.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Board told' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark the Board as told' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Add step' }).click();
     const step = page.getByRole('dialog', { name: 'Add a step' });
@@ -231,9 +231,18 @@ test.describe('as the Executive, privacy cases', () => {
 
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: 'Grievance officers' })).toBeVisible();
-    await expect(
-      page.getByText(`${contactCompany.name}: ${officer.name}, ${officer.email}, +91 98765 43210`),
-    ).toBeVisible();
+    const shown = page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(contactCompany.name, { exact: true }) });
+    await expect(shown.getByText(officer.name)).toBeVisible();
+    await expect(shown.getByRole('link', { name: officer.email })).toHaveAttribute(
+      'href',
+      `mailto:${officer.email}`,
+    );
+    await expect(shown.getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute(
+      'href',
+      'tel:+919876543210',
+    );
   });
 });
 
@@ -275,7 +284,9 @@ test.describe('the privacy notice', () => {
       'How long we keep it',
       'Your rights',
     ]) {
-      await expect(page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: heading, level: 2, exact: true }),
+      ).toBeVisible();
     }
     await expectNoAxeViolations(page);
     // The seed's officer of RCREF is always the one shown, so nothing is masked.

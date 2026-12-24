@@ -1,7 +1,7 @@
 import { NextIntlClientProvider, type AbstractIntlMessages } from 'next-intl';
 import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { PUBLIC_ERROR_KEYS } from '../auth/public-errors';
+import { publicErrorKeys } from '../auth/public-errors';
 import { AddMessages } from './add-messages';
 import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
 import { errorWordsHref } from './error-words-file';
@@ -11,14 +11,18 @@ import { SHORT_ERROR_KEYS } from './short-errors';
 /**
  * The message groups of one part of the app, for its client components (WEB-1, `CLIENT_SCOPES`).
  * The root layout's provider starts the set; every other scope adds its own groups to it. No part
- * gets every error sentence: the public pages have those their forms can show, and the staff pages
- * a short set with the address of the file that holds the rest, which the browser keeps.
+ * gets every error sentence: a public page has those its own form can show, with that form's words
+ * alone (`FormWords`), and the staff pages a short set with the address of the file that holds the
+ * rest, which the browser keeps.
  */
 export async function ClientMessages({
   scope,
+  authGroups = [],
   children,
 }: {
   scope: ClientScope;
+  /** On a public page: the groups of `auth` its form uses, sent in place of them all. */
+  authGroups?: readonly string[];
   children: ReactNode;
 }) {
   const namespaces: readonly string[] = CLIENT_SCOPES[scope];
@@ -30,8 +34,18 @@ export async function ClientMessages({
       return group === undefined ? [] : [[ns, group]];
     }),
   );
+  if (scope === 'public') {
+    picked.auth = Object.fromEntries(
+      Object.entries(all.auth as AbstractIntlMessages).filter(([group]) =>
+        authGroups.includes(group),
+      ),
+    );
+  }
   if (picked.errors !== undefined) {
-    picked.errors = sentences(all, scope === 'public' ? PUBLIC_ERROR_KEYS : SHORT_ERROR_KEYS);
+    picked.errors = sentences(
+      all,
+      scope === 'public' ? publicErrorKeys(authGroups) : SHORT_ERROR_KEYS,
+    );
   }
   if (scope === 'root') {
     return <NextIntlClientProvider messages={picked}>{children}</NextIntlClientProvider>;

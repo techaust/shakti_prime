@@ -19,7 +19,7 @@ import { errorKey, toDomainError } from '../auth/errors';
 import { reportUnexpected } from '../log';
 import { finishEnrolment } from '../auth/session-principal';
 import { TURNSTILE_HEADER } from '../auth/turnstile';
-import { safeReturnAddress, safeReturnPath } from '../session-gate';
+import { safeReturnAddress } from '../session-gate';
 
 /**
  * State of a form action: a catalogue key under `errors`, or nothing when it succeeded. An
@@ -39,8 +39,11 @@ export interface SetPasswordState extends FormState {
 }
 
 export interface TwoFactorState extends FormState {
-  /** After "Begin setup": what the enrolment screen shows. */
+  /** After the password step: what the set-up shows, never written to a log or an address. */
   qrDataUrl?: string;
+  /** The link a phone hands to its own authenticator app; the square holds the same one. */
+  appLink?: string;
+  /** The key inside that link, for typing by hand. */
   manualKey?: string;
   backupCodes?: string[];
 }
@@ -85,7 +88,7 @@ async function requestHeaders(turnstileToken?: string): Promise<Headers> {
 
 /** The BOS screen a sign-in form returns to (`returnTo`), or home; never another site. */
 function returnPath(formData: FormData): string {
-  return safeReturnPath(field(formData, 'returnTo') || undefined);
+  return safeReturnAddress(field(formData, 'returnTo') || undefined);
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -102,8 +105,10 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   // A company chosen by whoever used this browser before does not narrow this person (AUDIT L10).
   (await cookies()).delete(ACTIVE_ENTITY_COOKIE);
   // Back to the screen the person was on when their sign-in ended (WEB-7), after the code if any.
+  // One with a screen to return to goes by way of the code page, which knows whether their role
+  // still has to set up its second check and passes everyone else straight on.
   const back = returnPath(formData);
-  if (!twoFactor) redirect(back);
+  if (!twoFactor && back === '/home') redirect(back);
   redirect(
     back === '/home' ? '/two-factor' : `/two-factor?${new URLSearchParams({ returnTo: back })}`,
   );
@@ -193,7 +198,9 @@ export async function beginTwoFactor(
     if (result.method !== 'totp') return { error: 'authenticator_missing' };
     const uri = new URL(result.totpURI);
     return {
-      qrDataUrl: await toDataURL(result.totpURI, { margin: 1, width: 220 }),
+      // Twice the size it is shown at, so its edges stay sharp.
+      qrDataUrl: await toDataURL(result.totpURI, { margin: 1, width: 352 }),
+      appLink: result.totpURI,
       manualKey: uri.searchParams.get('secret') ?? '',
       backupCodes: result.backupCodes,
     };
@@ -296,5 +303,5 @@ export async function switchEntity(formData: FormData): Promise<FormState> {
     return failure('switchEntity', e);
   }
   if (!signedIn) redirect('/sign-in');
-  redirect(safeReturnAddress(field(formData, 'returnTo') || undefined));
+  redirect(returnPath(formData));
 }

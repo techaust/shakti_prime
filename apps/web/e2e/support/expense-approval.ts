@@ -32,6 +32,11 @@ export const EXPENSE_APPROVAL_JOURNEY = {
   /** The claim Accounts reject, and the reason the person then reads. */
   reject: (p: ProjectName) => ({ total: rupees(640 + OFFSET[p]) }),
   rejectReason: 'The bill is for a personal trip',
+  /** A claim turned down whose second receipt of three the file checks refused since. */
+  unread: (p: ProjectName) => ({
+    lines: [rupees(300), rupees(310 + OFFSET[p]), rupees(320)],
+    total: rupees(930 + OFFSET[p]),
+  }),
   /** The manager's own claim, which he cannot approve. */
   own: (p: ProjectName) => ({ total: rupees(320 + OFFSET[p]) }),
   /** The approved claim of last month that desktop-light pays, and the month paid before it. */
