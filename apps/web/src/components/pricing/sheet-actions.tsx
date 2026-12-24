@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { approvePriceList, archivePriceList, readPriceSheet } from '../../actions/pricing';
-import type { ErrorKey } from '../../i18n/types';
+import { useSayError } from '../../i18n/use-error-words';
 import { PRICE_LISTS } from '../../screens/prices';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { useCommand } from '../screens/use-command';
@@ -25,12 +25,12 @@ interface Named {
  */
 export function ApproveList({ priceListId, listName, from }: Named & { from: string }) {
   const t = useTranslations('priceMaster.sheet');
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const shell = useTranslations('shell');
-  const refusal = useRefusal();
   const router = useRouter();
   const { unsaved } = useTyped();
   const { run, pending, failure } = useCommand(approvePriceList, priceListId);
+  const refusal = useRefusal(failure);
   const [missing, setMissing] = useState<number | undefined>();
   const [counting, setCounting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
@@ -46,10 +46,7 @@ export function ApproveList({ priceListId, listName, from }: Named & { from: str
     const answer = await settle(() => readPriceSheet({ priceListId, limit: 1 }));
     setCounting(false);
     if (answer.ok) setMissing(answer.data.counts?.not_priced ?? 0);
-    else {
-      const key: ErrorKey = answer.error;
-      toast.error(errors(errors.has(key) ? key : 'internal'));
-    }
+    else toast.error(sayError(answer.error, answer.reference));
   }
 
   return (
@@ -78,7 +75,7 @@ export function ApproveList({ priceListId, listName, from }: Named & { from: str
         }
         keepLabel={t('approveQuestion.keep')}
         pending={pending}
-        error={refusal(failure)}
+        error={refusal}
         failed={shell('moreFailed')}
         returnFocusTo={() => [button.current, document.getElementById('main-content')]}
         onConfirm={() => {
@@ -98,9 +95,9 @@ export function SheetMore({ priceListId, listName }: Named) {
   const t = useTranslations('priceMaster.sheet');
   const words = useTranslations('catalogue');
   const shell = useTranslations('shell');
-  const refusal = useRefusal();
   const router = useRouter();
   const { run, pending, failure } = useCommand(archivePriceList, priceListId);
+  const refusal = useRefusal(failure);
   const [asking, setAsking] = useState(false);
   const label = words('moreFor', { name: listName });
   return (
@@ -127,7 +124,7 @@ export function SheetMore({ priceListId, listName }: Named) {
         keepLabel={t('withdrawQuestion.keep')}
         serious
         pending={pending}
-        error={refusal(failure)}
+        error={refusal}
         failed={shell('moreFailed')}
         returnFocusTo={moreButton(label)}
         onConfirm={() => {

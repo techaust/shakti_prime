@@ -5,7 +5,7 @@ import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPriceSheet, setPrice } from '../../actions/pricing';
-import type { ErrorKey } from '../../i18n/types';
+import { useSayError } from '../../i18n/use-error-words';
 import { readTypedPrice } from '../../screens/typed-price';
 import { settle } from '../screens/settle';
 import { leaveIfSignedOut } from '../screens/use-command';
@@ -41,7 +41,7 @@ export function useTypedPrices({
   /** What the counts were read for: the search and the kind. */
   asked: Pick<ReadPriceSheetInput, 'q' | 'category'>;
 }) {
-  const errors = useTranslations('errors');
+  const sayError = useSayError();
   const t = useTranslations('priceMaster.sheet');
   const [boxes, setBoxes] = useState<Readonly<Record<string, TypedBox>>>({});
   /** The rows a price was typed on, as they stand now. */
@@ -125,8 +125,7 @@ export function useTypedPrices({
       const overtaken = latest.current[row.id]?.typed !== typed;
       if (!answer.ok) {
         leaveIfSignedOut(answer.error);
-        const known: ErrorKey = answer.error;
-        const why = errors(errors.has(known) ? known : 'internal');
+        const why = sayError(answer.error, answer.reference);
         if (!here.current) toast.error(t('lost', { name: row.name, why }));
         else if (!overtaken) change(row.id, { typed, state: 'failed', why });
         return;
@@ -149,7 +148,7 @@ export function useTypedPrices({
       setRows((all) => ({ ...all, [row.id]: fresh }));
       if (now.data.counts !== null) setCounts(now.data.counts);
     },
-    [announce, asked, change, errors, priceListId, t],
+    [announce, asked, change, priceListId, sayError, t],
   );
 
   const putBack = useCallback(

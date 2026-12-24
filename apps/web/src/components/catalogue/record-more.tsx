@@ -135,7 +135,7 @@ function StopSelling({
 }) {
   const t = useTranslations(`catalogue.${words}`);
   const shell = useTranslations('shell');
-  const refusal = useRefusal();
+  const refusal = useRefusal(failure);
   const router = useRouter();
   return (
     <Question
@@ -147,7 +147,7 @@ function StopSelling({
       keepLabel={t('keep')}
       serious
       pending={pending}
-      error={refusal(failure)}
+      error={refusal}
       failed={shell('moreFailed')}
       returnFocusTo={moreButton(label)}
       onConfirm={() => {
