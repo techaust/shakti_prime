@@ -1,7 +1,14 @@
-import { DomainError, LeadPersonSetDto, SetLeadPersonInput } from '@shakti/contracts';
+import {
+  DomainError,
+  LeadPersonSeenSchema,
+  LeadPersonSetDto,
+  SetLeadPersonInput,
+} from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { holdLeadCustomer } from '../../crm/hold-customer';
+import { leadPeople } from '../../queries/crm/lead-person';
 import { heldByColleague, lockNewNumber } from './create-lead';
 import { lockOpportunity, requireEntity } from './opportunity-shared';
 
@@ -28,7 +35,8 @@ const REFUSED = {
  * lead's quotes, orders and visits; a WhatsApp message still on its way to another number is not
  * sent, and the answer says how many were stopped. The history keeps who was named before and, as a
  * note in the same step, why. The audit row keeps ids only: no name, number or reason, which an
- * erasure could not find there. For people only: an agent may not say who a person is.
+ * erasure could not find there. It replaces whom the question showed as named (`seen`) and nobody
+ * else. For people only: an agent may not say who a person is.
  */
 export const setLeadPerson = defineCommand({
   name: 'crm.lead.person.set',
@@ -53,6 +61,14 @@ export const setLeadPerson = defineCommand({
     if (person.phone !== undefined) await lockNewNumber(ctx.tx, person.phone, input.entityId);
     await holdLeadCustomer(ctx, input);
     const lead = await lockOpportunity(ctx, input);
+    // By nobody: a join, its undoing and an erasure change whom a lead names without their maker.
+    const { contactId, people } = await leadPeople(ctx, {
+      entityId: lead.entityId,
+      opportunityId: lead.id,
+    });
+    const named = people.find((one) => one.id === contactId);
+    const now = { askedBy: named === undefined ? null : { id: named.id, name: named.name } };
+    await assertAsRead(ctx, { seen: input.seen, now, dto: LeadPersonSeenSchema, by: {} });
     const [set] = (await ctx.tx.execute(
       sql`select outcome, person, person_before, not_sent
             from app.set_lead_person(${lead.entityId}::smallint, ${lead.id}::uuid,

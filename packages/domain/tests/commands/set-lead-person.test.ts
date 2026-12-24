@@ -1,6 +1,7 @@
 import {
   newId,
   type LeadPeopleDto,
+  type LeadPersonSeen,
   type LeadPersonSetDto,
   type Principal,
 } from '@shakti/contracts';
@@ -19,6 +20,7 @@ import { setLeadPerson } from '../../src/commands/crm/set-lead-person';
 import { listTimeline } from '../../src/queries/crm/customers';
 import { leadPeople } from '../../src/queries/crm/lead-person';
 import { loadCallLead } from '../../src/queries/calls/call-queue';
+import { heldCommand, meets } from '../held-command';
 import { choose, eraseNow, erasureExecutive, inHand, itemsOf, placesOf } from './erasure-support';
 import {
   arrives,
@@ -57,8 +59,24 @@ vi.setConfig({ testTimeout: 90_000 });
 
 const WHY = 'She said so on the phone';
 const ref = (opportunityId: string) => ({ entityId: ENTITY, opportunityId });
-const set = (lead: string, person: Record<string, unknown>, who = caller, reason = WHY) =>
-  run<LeadPersonSetDto>(who, setLeadPerson, { ...ref(lead), person, reason });
+/** Whom the question names as it opens. */
+async function shownOn(lead: string): Promise<LeadPersonSeen> {
+  const [askedBy] = await asMigrator(
+    (m) => m<{ id: string; name: string }[]>`
+      select c.id, c.name from opportunities o join contacts c on c.id = o.contact_id where o.id = ${lead}`,
+  );
+  return { askedBy: askedBy ?? null };
+}
+async function set(
+  lead: string,
+  person: Record<string, unknown>,
+  who = caller,
+  reason = WHY,
+  seen?: LeadPersonSeen,
+): Promise<LeadPersonSetDto> {
+  const input = { ...ref(lead), person, reason, seen: seen ?? (await shownOn(lead)) };
+  return run<LeadPersonSetDto>(who, setLeadPerson, input);
+}
 const named = (contactId: string | undefined, phone?: string) => ({
   kind: 'known',
   contactId: contactId ?? '',
@@ -219,6 +237,46 @@ describe('who asked, said by whoever works the lead', () => {
     });
     expect(await personOf(f.lead)).toBe(f.father.id);
     expect((await bar(f.lead, colleague)).canSayWhoAsked).toBe(true);
+  });
+
+  it('replaces nobody but the one the question named', async () => {
+    const f = await family();
+    const shown = await shownOn(f.lead);
+    const phone = number();
+    const { contactId } = await set(f.lead, fresh(nameOf('Vikas'), phone));
+    const now = await shownOn(f.lead);
+    const late = await set(f.lead, named(f.son.id), caller, WHY, shown).catch(
+      (error: unknown) => error,
+    );
+    expect(late).toMatchObject({
+      details: {
+        reason: 'changed_since_read',
+        asRead: { changed: ['askedBy'], by: null, at: null, now },
+      },
+    });
+    expect(await personOf(f.lead)).toBe(contactId);
+    await set(f.lead, named(f.son.id), caller, WHY, now);
+    expect(await personOf(f.lead)).toBe(f.son.id);
+  });
+
+  it('adds one person when two say the same new name at once, on two leads of the customer', async () => {
+    const f = await family();
+    const other = (await forKnown(f.account, { contactId: f.father.id })).id;
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${caller.id} where id = ${other}`,
+    );
+    const name = nameOf('Vikas');
+    const seen = await shownOn(f.lead);
+    const saying = await heldCommand(caller, setLeadPerson, {
+      ...ref(f.lead),
+      person: fresh(name),
+      reason: WHY,
+      seen,
+    });
+    const met = await meets(saying, () => set(other, fresh(name), caller, WHY, seen));
+    expect(met).toMatchObject({ waited: true, refused: 'lead_person_known' });
+    const { people } = await asPrincipal(caller, (ctx) => leadPeople(ctx, ref(f.lead)));
+    expect(people.filter((person) => person.name === name)).toHaveLength(1);
   });
 
   it('answers an enquiry nobody could name, which is then no longer told as another’s', async () => {

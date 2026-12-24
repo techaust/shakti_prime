@@ -68,14 +68,26 @@ export const QUOTE_SEND_CHANNELS = ['recorded', 'whatsapp'] as const;
 export const QuoteSendChannelSchema = z.enum(QUOTE_SEND_CHANNELS);
 export type QuoteSendChannel = z.infer<typeof QuoteSendChannelSchema>;
 
+/** Whose chat a quote goes to, as the send dialog says it. */
+export const QuoteSendSeenSchema = z.object({
+  to: z.object({ name: z.string().nullable(), last4: z.string() }).nullable(),
+});
+export type QuoteSendSeen = z.infer<typeof QuoteSendSeenSchema>;
+
 /** `sales.quote.send`: a draft quote marked as sent, by the channel the person chose. */
 export const SendQuoteInput = z
   .object({
     entityId: EntityIdSchema,
     quoteId: IdSchema,
     channel: QuoteSendChannelSchema.default('recorded'),
+    /** Whom the send dialog named before a send by WhatsApp; a caller without a page has none. */
+    seen: QuoteSendSeenSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.seen === undefined || v.channel === 'whatsapp', {
+    error: 'only a send by WhatsApp goes to a chat',
+    path: ['seen'],
+  });
 export type SendQuoteInput = z.input<typeof SendQuoteInput>;
 
 /** `sales.quote.requote`: a new quote at today's prices in place of a sent or lapsed one. */

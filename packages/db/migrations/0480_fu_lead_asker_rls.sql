@@ -2892,6 +2892,22 @@ begin
     return query select v_reach, null::uuid, v_thread;
     return;
   end if;
+  -- A quote goes to the chat its page named. When another person was said to have asked since then
+  -- (app.set_lead_person()) and the chat is not theirs, it goes to nobody, and whoever sent it is
+  -- told. The seconds are for one said while the quote was being sent.
+  if p_milestone = 'quote_sent'
+     and exists (select 1 from public.quotes q
+                   join public.activities a on a.opportunity_id = v_lead and a.type = 'person_set'
+                    and a.created_at > q.sent_at - interval '10 seconds'
+                    and a.payload_json ->> 'personBefore' is distinct from a.payload_json ->> 'contactId'
+                  where q.id = p_subject_id)
+     and not exists (select 1 from public.whatsapp_threads t
+                       join public.contact_phones n on n.e164 = '+' || t.wa_id
+                       join public.opportunities o on o.contact_id = n.contact_id
+                      where t.id = v_thread and o.id = v_lead) then
+    return query select 'not_due'::text, null::uuid, null::uuid;
+    return;
+  end if;
   -- Asked with the chat held, so of two visits cancelled for one time only the first is told.
   if p_milestone = 'visit_cancelled'
      and app.visit_times_called_off(p_subject_id, v_thread, v_times) then

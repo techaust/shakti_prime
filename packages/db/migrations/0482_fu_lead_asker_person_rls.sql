@@ -24,6 +24,12 @@ begin
   if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
     raise exception 'the company is outside the request' using errcode = '42501';
   end if;
+  -- One at a time on a customer, held before its people and their numbers are read, so that two who
+  -- add the same person or number at once, on two of its leads, do not both add them.
+  perform 1 from public.accounts a
+   where a.id = (select o.account_id from public.opportunities o
+                  where o.id = p_lead and o.entity_id = p_entity)
+     for no key update;
   select * into v_lead from public.opportunities o
    where o.id = p_lead and o.entity_id = p_entity and o.archived_at is null and o.anonymised_at is null
      for update;

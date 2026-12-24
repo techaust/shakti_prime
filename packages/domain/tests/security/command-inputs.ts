@@ -447,6 +447,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     opportunityId: newId(),
     person: { kind: 'new', name: 'Refused person', role: 'family' },
     reason: 'Refused',
+    seen: { askedBy: null },
   },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {

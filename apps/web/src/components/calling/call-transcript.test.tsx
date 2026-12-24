@@ -4,7 +4,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { CALL_TRANSCRIPT_FAILURE_VALUES } from '../../screens/contract-values';
-import { CallTranscript, transcriptStateOf } from './call-transcript';
+import { CallTranscript } from './call-transcript';
+import { transcriptStateOf } from './call-transcript-state';
 
 vi.mock('../../actions/dialling', () => ({ retryCallTranscript: vi.fn() }));
 

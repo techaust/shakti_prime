@@ -2,11 +2,23 @@
 
 import type { ActivityDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { SIZING_KINDS, TASK_KINDS } from '../../screens/contract-values';
 import { isOneOf as oneOf } from '../../screens/customers';
 import { formatDateTime } from '../../screens/format';
-import { CallTranscript, transcriptStateOf } from '../calling/call-transcript';
+import { transcriptStateOf } from '../calling/call-transcript-state';
 import { PlayRecording } from '../calling/play-recording';
+
+// Few calls have something to say of their transcript, so it is fetched with the first that does;
+// one that does not arrive leaves the row as it is, never the page and a call in progress with it.
+const CallTranscript = dynamic(
+  () =>
+    import('../calling/call-transcript').then(
+      (m) => m.CallTranscript,
+      () => () => null,
+    ),
+  { loading: () => null },
+);
 
 /** A timeline row in words: what happened, a detail when it has one, who and when. */
 export function TimelineRow({ item }: { item: ActivityDto }) {

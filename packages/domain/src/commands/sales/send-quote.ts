@@ -1,6 +1,7 @@
-import { DomainError, QuoteDto, SendQuoteInput } from '@shakti/contracts';
+import { DomainError, QuoteDto, QuoteSendSeenSchema, SendQuoteInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { readQuote } from '../../queries/sales/quote-dto';
 import { quoteWhatsAppReadiness } from '../../sales/quote-whatsapp';
@@ -20,6 +21,8 @@ import { lockQuote, quoteRecordOf } from './quote-shared';
  * holder of the number gave WhatsApp consent (`whatsapp_quote_no_consent`) or the company has no
  * approved quote template (`whatsapp_quote_template_missing`). The message itself is queued by the
  * platform on `sales.quote.sent`, which names the chat (`messaging.milestone.send`, `quote_sent`).
+ * It goes to whom the send dialog named (`seen`), or is refused with whom it would go to now. The
+ * name and the digits of `seen` stay out of the audit trail.
  */
 export const sendQuote = defineCommand({
   name: 'sales.quote.send',
@@ -28,6 +31,7 @@ export const sendQuote = defineCommand({
   input: SendQuoteInput,
   output: QuoteDto,
   auditFields: [...QUOTE_AUDIT_FIELDS, 'sendChannel'],
+  auditInput: ({ entityId, quoteId, channel }) => ({ entityId, quoteId, channel }),
   async handler(ctx, input) {
     const row = await lockQuote(ctx, input.entityId, input.quoteId);
     const result = transition(quoteMachine, quoteRecordOf(row), 'send', {
@@ -43,6 +47,11 @@ export const sendQuote = defineCommand({
         throw new DomainError('conflict', 'the quote cannot go by WhatsApp', {
           reason: readiness.reason,
         });
+      }
+      if (input.seen !== undefined) {
+        // The newest chat is chosen by what customers write, which nobody of ours changed.
+        const now = { to: readiness.to };
+        await assertAsRead(ctx, { seen: input.seen, now, dto: QuoteSendSeenSchema, by: {} });
       }
       threadId = readiness.threadId;
     }

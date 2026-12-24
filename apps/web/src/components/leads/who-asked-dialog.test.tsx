@@ -108,11 +108,37 @@ describe('who asked on a lead', () => {
       opportunityId: OPPORTUNITY,
       person: { kind: 'known', contactId: MUKESH, phone: '98765 40913' },
       reason: 'His father said so',
+      seen: { askedBy: { id: MUKESH, name: 'Mukesh Farmer' } },
     });
     expect(onSet).toHaveBeenCalledOnce();
     // Somebody with a number is not asked for another.
     await choose(HARIRAM);
     expect(field('phone')).toBeNull();
+  });
+
+  it('says who is named by now when somebody else changed it, and replaces them only then', async () => {
+    await open(HARIRAM);
+    const vikas = { id: '01990000-0000-7000-8000-00000000e104', name: 'Vikas Farmer' };
+    actions.setLeadPerson.mockResolvedValueOnce({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: { changed: ['askedBy'], by: null, at: null, now: { askedBy: vikas } },
+    });
+    await choose(MUKESH);
+    fill('phone', '98765 40913');
+    fill('reason', 'His father said so');
+    await save();
+    expect(onSet).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain('The person on the lead');
+    expect(document.body.textContent).toContain('Hariram Farmer');
+    expect(document.body.textContent).toContain('Vikas Farmer');
+    expect(field('reason')?.value).toBe('His father said so');
+    await save();
+    expect(actions.setLeadPerson.mock.calls[1]?.[0]).toMatchObject({
+      person: { contactId: MUKESH },
+      seen: { askedBy: vikas },
+    });
+    expect(onSet).toHaveBeenCalledOnce();
   });
 
   it('takes a new person with their name, and says who they are to the customer', async () => {

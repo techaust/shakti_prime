@@ -34,6 +34,7 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
+import { setLeadPerson } from '../../src/commands/crm/set-lead-person';
 import { setAccountTier } from '../../src/commands/crm/set-account-tier';
 import { queueWhatsAppAnswer } from '../../src/commands/messaging/answers';
 import {
@@ -501,6 +502,71 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     await chatOf(relative);
     await asks(owner, null);
     expect(await sendIt(owner)).toEqual({ dialog: await says(relative, null), sent: relativeChat });
+  });
+
+  it('is refused when it is no longer the one the dialog named, whose name stays out of the trail', async () => {
+    const owner = await sizedLead();
+    const relative = await relativeOf(owner);
+    const [ownerChat, relativeChat] = [await chatOf(owner), await chatOf(relative)];
+    await consentOf(owner);
+    await consentOf(relative);
+    const draft = await draftQuote(owner);
+    const { to } = await says(owner, owner);
+    // Another person is named after the dialog opened, so the quote would go to them.
+    await asks(owner, relative.contactId);
+    const input = { entityId: E, quoteId: draft.id, channel: 'whatsapp' };
+    const late = await run(lc, sendQuote, { ...input, seen: { to } }).catch((e: unknown) => e);
+    const now = { to: (await says(relative, relative)).to };
+    expect(late).toMatchObject({
+      details: { reason: 'changed_since_read', asRead: { changed: ['to'], now } },
+    });
+    expect((await eventsOf(draft.id)).map((e) => e.type)).not.toContain('sales.quote.sent');
+    await run(lc, sendQuote, { ...input, seen: now });
+    const event = (await eventsOf(draft.id)).find((e) => e.type === 'sales.quote.sent');
+    expect(event?.payload).toMatchObject({ threadId: relativeChat });
+    expect(relativeChat).not.toBe(ownerChat);
+    const rows = await asMigrator(
+      (m) => m<{ input_json: unknown }[]>`
+        select input_json from audit_logs where command = 'sales.quote.send'
+           and input_json ->> 'quoteId' = ${draft.id} and outcome = 'ok'`,
+    );
+    expect(rows.map((row) => row.input_json)).toEqual([input]);
+  });
+
+  it('is nobody when another person is named before it is on its way, and then the sender is told', async () => {
+    const owner = await sizedLead();
+    const relative = await relativeOf(owner);
+    const threadId = await chatOf(owner);
+    await consentOf(owner);
+    const send = async () => {
+      const draft = await draftQuote(owner);
+      await run(lc, sendQuote, { entityId: E, quoteId: draft.id, channel: 'whatsapp' });
+      return () =>
+        run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
+          entityId: E,
+          milestone: 'quote_sent',
+          subjectKind: 'quote',
+          subjectId: draft.id,
+          threadId,
+          values: [draft.quoteNo, 'Rs 67,200.00', '01-12-2026'],
+        });
+    };
+    const isAskedBy = (contactId: string, askedBy: { id: string; name: string }) =>
+      run(lc, setLeadPerson, {
+        entityId: E,
+        opportunityId: owner.leadId,
+        person: { kind: 'known', contactId },
+        reason: 'He said so on the phone',
+        seen: { askedBy },
+      });
+    const before = { id: owner.contactId, name: await nameById(owner.contactId) };
+    // The same person said again changes nothing.
+    const first = await send();
+    await isAskedBy(owner.contactId, before);
+    expect(await first()).toMatchObject({ outcome: 'queued', threadId });
+    const second = await send();
+    await isAskedBy(relative.contactId, before);
+    expect(await second()).toEqual({ outcome: 'not_due', messageId: null, threadId: null });
   });
 
   it('is nobody else when that person stopped messages or never agreed to them', async () => {

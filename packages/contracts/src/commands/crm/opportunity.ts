@@ -52,6 +52,12 @@ export type LeadPersonRole = z.infer<typeof LeadPersonRoleSchema>;
 /** The longest reason kept for who asked. */
 export const LEAD_PERSON_REASON_MAX = 500;
 
+/** What "Who asked?" showed when it opened: whom the lead named, null for nobody. */
+export const LeadPersonSeenSchema = z.object({
+  askedBy: z.object({ id: IdSchema, name: z.string() }).nullable(),
+});
+export type LeadPersonSeen = z.infer<typeof LeadPersonSeenSchema>;
+
 /**
  * `crm.lead.person.set`: who asked on the lead, said by the person who works it. One of the
  * customer's people, with their number when they have none, or a new person of the customer; and
@@ -79,6 +85,7 @@ export const SetLeadPersonInput = z
         .strict(),
     ]),
     reason: z.string().trim().min(3).max(LEAD_PERSON_REASON_MAX),
+    seen: LeadPersonSeenSchema,
   })
   .strict();
 export type SetLeadPersonInput = z.infer<typeof SetLeadPersonInput>;

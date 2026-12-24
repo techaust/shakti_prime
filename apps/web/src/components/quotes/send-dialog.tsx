@@ -10,12 +10,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { quoteSendOptions, sendQuote } from '../../actions/quotes';
 import type { QuoteSendOptions } from '../../screens/quotes';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 
 /** Why WhatsApp cannot take the quote now, each with its sentence in `quotes.send.reasons`. */
@@ -59,6 +61,15 @@ export function SendDialog({
   const [whatsapp, setWhatsapp] = useState<WhatsAppState>('checking');
   const [chat, setChat] = useState<QuoteSendOptions>();
   const { run, pending, failure } = useCommand(sendQuote);
+  const chatWords = (one: QuoteSendOptions['to']) =>
+    one === null
+      ? undefined
+      : one.name === null
+        ? t('chatEnding', { digits: one.last4 })
+        : t('chatOf', { name: one.name, digits: one.last4 });
+  const { seen, changed, otherFailure } = useAsRead({ to: chat?.to ?? null }, failure, {
+    to: { label: t('goesToLabel'), show: chatWords },
+  });
 
   useEffect(() => {
     let current = true;
@@ -78,19 +89,15 @@ export function SendDialog({
     e.preventDefault();
     if (pending) return;
     const how = channel === 'whatsapp' && whatsapp === 'ready' ? 'whatsapp' : 'recorded';
-    run({ entityId: quote.entityId, quoteId: quote.id, channel: how }, (sent) => {
+    const ref = { entityId: quote.entityId, quoteId: quote.id };
+    run(how === 'whatsapp' ? { ...ref, channel: how, seen } : { ...ref, channel: how }, (sent) => {
       onDone(sent, how);
     });
   }
 
   // Whose chat it is, which need not be who asked, the customer's name being over both.
-  const to = chat?.to ?? null;
-  const whose =
-    to === null
-      ? undefined
-      : to.name === null
-        ? t('chatEnding', { digits: to.last4 })
-        : t('chatOf', { name: to.name, digits: to.last4 });
+  const { to } = seen;
+  const whose = chatWords(to);
   const whatsappNote =
     whatsapp === 'checking'
       ? t('checking')
@@ -170,7 +177,8 @@ export function SendDialog({
               </p>
             </div>
           </fieldset>
-          <FailureMessage failure={failure} />
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
+          <FailureMessage failure={otherFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onCancel}>
               {common('cancel')}

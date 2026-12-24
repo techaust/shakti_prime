@@ -12,9 +12,10 @@ import type { QuoteSendOptions } from '../../screens/quotes';
 // says whose it is, and that it is not known when it is not.
 
 const answers = vi.hoisted((): { options: unknown } => ({ options: undefined }));
+const sendQuote = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/quotes', () => ({
   quoteSendOptions: () => Promise.resolve({ ok: true, data: answers.options }),
-  sendQuote: () => new Promise(() => undefined),
+  sendQuote,
 }));
 vi.mock('../../actions/calling', () => ({ searchCallLeads: vi.fn(), planCall: vi.fn() }));
 vi.mock('../../actions/dialling', () => ({ playRecording: vi.fn() }));
@@ -210,6 +211,33 @@ describe('before a quote is sent on WhatsApp', () => {
     expect(await dialog({ whatsapp: 'ready', to, askedBy: 'Lokesh Convert' })).toContain(
       'It goes to Bhanwar Convert, phone ending 7189. Lokesh Convert asked. Bhanwar Convert is another person of this customer.',
     );
+  });
+
+  it('sends whom it named, and says whom it would go to by now when that is another', async () => {
+    const lokesh = { name: 'Lokesh Convert', last4: '7190' };
+    sendQuote.mockResolvedValue({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: { changed: ['to'], by: null, at: null, now: { to: lokesh } },
+    });
+    await dialog({ whatsapp: 'ready', to, askedBy: 'Lokesh Convert' });
+    const press = (selector: string) =>
+      act(async () => {
+        document.querySelector<HTMLElement>(selector)?.click();
+        for (let i = 0; i < 20; i += 1) await Promise.resolve();
+      });
+    await press('[value="whatsapp"]');
+    await press('button[type="submit"]');
+    const input = { entityId: 1, quoteId: ID, channel: 'whatsapp' };
+    expect(sendQuote.mock.calls[0]?.[0]).toEqual({ ...input, seen: { to } });
+    expect(document.body.textContent).toContain('It goes to Lokesh Convert, phone ending 7190.');
+    expect(document.body.textContent).toContain('Bhanwar Convert, phone ending 7189');
+    await press('button[type="submit"]');
+    expect(sendQuote.mock.calls[1]?.[0]).toEqual({ ...input, seen: { to: lokesh } });
+    // By hand it goes to no chat, so nothing of one is sent with it.
+    await press('[value="recorded"]');
+    await press('button[type="submit"]');
+    expect(sendQuote.mock.calls[2]?.[0]).toEqual({ ...input, channel: 'recorded' });
   });
 
   it('does not say it twice when they are the same', async () => {

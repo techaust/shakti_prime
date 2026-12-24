@@ -1,6 +1,6 @@
 'use client';
 
-import type { LeadPeopleDto } from '@shakti/contracts';
+import type { LeadPeopleDto, LeadPersonSeen } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -16,12 +16,14 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, type SyntheticEvent } from 'react';
 import { leadPeople, setLeadPerson } from '../../actions/lead-person';
 import { LEAD_PERSON_ROLES } from '../../screens/contract-values';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** The choice of a person who is not one of the customer's yet. */
@@ -51,8 +53,13 @@ export function WhoAskedDialog({
   const { load, failure: notRead } = useQuery<LeadPeopleDto>();
   const [people, setPeople] = useState<LeadPeopleDto['people']>();
   const [chosen, setChosen] = useState('');
+  // Whom the lead named as this opened, which is what the choice replaces.
+  const [asOpened, setAsOpened] = useState<LeadPersonSeen>({ askedBy: null });
   const { run, pending, failure } = useCommand(setLeadPerson);
-  const { fieldError, formFailure } = useFieldFailure(failure, [
+  const { seen, changed, otherFailure } = useAsRead(asOpened, failure, {
+    askedBy: { label: t('namedOnLead'), show: (person) => person?.name },
+  });
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, [
     'person.name',
     'person.phone',
     'reason',
@@ -65,7 +72,9 @@ export function WhoAskedDialog({
       (answer) => {
         setPeople(answer.people);
         const named = answer.people.find((person) => person.id === answer.contactId);
-        if (named !== undefined) setChosen(named.id);
+        if (named === undefined) return;
+        setChosen(named.id);
+        setAsOpened({ askedBy: { id: named.id, name: named.name } });
       },
     );
   }, [load, entityId, opportunityId]);
@@ -89,6 +98,7 @@ export function WhoAskedDialog({
             ? { kind: 'new', name, role: formText(data, 'role'), ...phone }
             : { kind: 'known', contactId: known.id, ...phone },
         reason: formText(data, 'reason'),
+        seen,
       },
       (set) => {
         toast.success(
@@ -197,6 +207,7 @@ export function WhoAskedDialog({
               </Field>
             </>
           )}
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
           <FailureMessage failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onCancel}>
