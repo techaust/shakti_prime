@@ -534,6 +534,10 @@ The new read is Home's dearest for a team lead. It runs in its own part of the p
 
 What keeps each from 10: the **caller** and the **converter**, on a phone the day still stands before the first thing to do. The **team lead**, on a phone three buttons to sort stand above the callers, and a row with a late call is taller than its neighbours (the kit's). The **GM**, the week's figures open the reports, not their rows. The **Executive**, the same for the month's orders, and four companies make a long morning card. The **list** says "Late" for a callback, not how late. The **quiet** Home and the **failed part** are plain, with one more button than they need.
 
+### 24-12-2026, the lead: the clean database
+
+Not blocked: the seat's own session makes it (`fresh-db.sh` on this slot's database, `seats/readme.md`) and starts the agent again. Beside that a run on GitHub is started for this commit, where every suite and every journey has an empty database of its own; its pictures differ for now and say nothing. Whichever is there first counts; then the done report.
+
 ## Review
 
 ### 24-12-2026, seat 17
