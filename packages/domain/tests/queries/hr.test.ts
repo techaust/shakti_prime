@@ -31,7 +31,7 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
-import { asRead } from '../fixtures/as-read';
+import { asRead, onDayAsRead } from '../fixtures/as-read';
 
 // HR1's reads (docs/03-roadmap-appendix/phase5.md §5): the directory, a person's page, the leave
 // screen and HR's settings, each read under the caller's own row security. The people, shifts and
@@ -157,7 +157,7 @@ beforeAll(async () => {
     fromDate: '2032-06-15',
     toDate: '2032-06-15',
   });
-  await run(hr, setHoliday, { entityId: E, date: '2033-01-26', name: `Reads holiday ${TAG}` });
+  await run(hr, setHoliday, await onDayAsRead(hr, { entityId: E, date: '2033-01-26', name: `Reads holiday ${TAG}` }));
 });
 
 afterAll(closeDb);

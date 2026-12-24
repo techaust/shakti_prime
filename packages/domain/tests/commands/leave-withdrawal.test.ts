@@ -51,6 +51,7 @@ import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getEmployee, getLeaveScreen, getLeaveWithdrawal } from '../../src/queries/hr/hr';
 import { listUnavailability, scheduleBoard } from '../../src/queries/projects/schedule-board';
+import { onDayAsRead } from '../fixtures/as-read';
 
 // Cancelling approved leave, taking back a waiting request, the second approver, and the time away
 // that follows (docs/03-roadmap-appendix/phase5.md §6.4). The people, shift, leave types and
@@ -421,7 +422,7 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
     expect([whole.days, part.days]).toEqual([3, 6]);
     // A holiday in each, and a shift that is off on Saturday too.
     for (const date of ['2035-05-08', '2035-05-17'])
-      await run(hr, setHoliday, { entityId: E, date, name: `Withdraw holiday ${date} ${TAG}` });
+      await run(hr, setHoliday, await onDayAsRead(hr, { entityId: E, date, name: `Withdraw holiday ${date} ${TAG}` }));
     const fiveDays = await run<ShiftDto>(hr, setShift, {
       entityId: E,
       name: `Withdraw five days ${TAG}`,

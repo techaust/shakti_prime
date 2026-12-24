@@ -159,8 +159,10 @@ export function HolidaysScreen({
         companies={companies}
         back={back}
         onClose={() => {
-          address.close();
+          // One that could not be renamed may be another by now, or gone.
+          address.close(changed === undefined ? undefined : list.reload);
         }}
+        onChangedMeanwhile={list.reload}
         onSaved={(saved, another) => {
           toast.success(t('form.saved'));
           const savedYear = Number(saved.date.slice(0, 4));
@@ -331,7 +333,12 @@ export function HolidaysScreen({
           if (asked === undefined) return;
           const beside = besideRow(shown, idOf(asked), idOf);
           remove.run(
-            { entityId: asked.entityId, date: asked.date, name: null },
+            {
+              entityId: asked.entityId,
+              date: asked.date,
+              name: null,
+              expectedUpdatedAt: asked.updatedAt,
+            },
             () => {
               question.done(beside);
               toast.success(t('removed'));

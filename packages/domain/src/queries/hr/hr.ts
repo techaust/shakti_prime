@@ -540,6 +540,7 @@ export async function listHolidays(ctx: QueryContext, rawInput: unknown): Promis
       entityId: row.entityId,
       date: row.onDate,
       name: row.name,
+      updatedAt: row.updatedAt.toISOString(),
     })),
   });
 }

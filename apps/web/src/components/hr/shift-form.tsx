@@ -227,11 +227,11 @@ export function ShiftForm({
         </Field>
       </div>
       <fieldset
-        className="flex min-w-0 flex-col gap-1.5"
+        className="@container flex min-w-0 flex-col gap-1.5"
         aria-describedby={said('shift-off-1') === undefined ? undefined : 'shift-off-error'}
       >
         <legend className="text-text-muted mb-1.5 font-medium">{t('daysOff')}</legend>
-        <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4 @max-[10rem]:grid-cols-1">
           {ISO_WEEKDAYS.map((day) => (
             <CheckField
               key={day}

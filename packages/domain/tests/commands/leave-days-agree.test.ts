@@ -37,6 +37,7 @@ import { countLeaveDays, datesBetween, isoWeekday } from '../../src/hr/leave-day
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getEmployee, getLeaveWithdrawal } from '../../src/queries/hr/hr';
 import { checkSalarySheetMonth } from '../../src/queries/hr/salary-sheets';
+import { onDayAsRead } from '../fixtures/as-read';
 
 // Leave cut short says one number everywhere (docs/03-roadmap-appendix/phase5.md §6.4): the
 // question HR confirms, the request, the balance, the visit board, attendance and the salary sheet,
@@ -92,8 +93,12 @@ async function staff(shiftId: string | null) {
 const setShiftOf = (employeeId: string, shiftId: string | null) =>
   asMigrator((m) => m`update employees set shift_id = ${shiftId} where id = ${employeeId}`);
 
-const holiday = (date: string) =>
-  run(hr, setHoliday, { entityId: E, date, name: `Leave days holiday ${date} ${TAG}` });
+const holiday = async (date: string) =>
+  run(
+    hr,
+    setHoliday,
+    await onDayAsRead(hr, { entityId: E, date, name: `Leave days holiday ${date} ${TAG}` }),
+  );
 
 async function approved(employeeId: string, fromDate: string, toDate: string) {
   const { id } = await run<LeaveRequestDto>(hr, requestLeave, {

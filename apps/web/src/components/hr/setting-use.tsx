@@ -55,7 +55,12 @@ export function useChangeOfUse<T extends { name: string }>({
   // The question's button was pressed before its row was read, which `pressed` then has done.
   const [waiting, setWaiting] = useState(false);
   const reading = useRef<{ pressed: ((now: T) => void) | undefined }>(undefined);
-  const failure = command.failure ?? (again.pending ? undefined : again.failure);
+  const refused = command.failure ?? (again.pending ? undefined : again.failure);
+  // The row is read again by itself, so the same press goes by it now: not what a form is told.
+  const failure =
+    refused?.error === 'hr_setting_changed_meanwhile'
+      ? { ...refused, sentence: t('changedMeanwhile') }
+      : refused;
   const words = useErrorWords(failure?.error);
 
   /** Reads the rows again and shows them; `then` has the row as it is now, or none once it is gone. */
@@ -155,7 +160,7 @@ export function useChangeOfUse<T extends { name: string }>({
           error={
             !asked || failure === undefined
               ? undefined
-              : words(failure.error, { reference: failure.reference })
+              : (failure.sentence ?? words(failure.error, { reference: failure.reference }))
           }
           onConfirm={() => {
             if (row === undefined) return;

@@ -39,7 +39,7 @@ import {
 } from '../../src/commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { asRead } from '../fixtures/as-read';
+import { asRead, onDayAsRead } from '../fixtures/as-read';
 
 // HR1 (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): the directory, shifts,
 // holidays, leave types and leave. The people, shifts, leave types and requests are this file's
@@ -507,7 +507,12 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
       reason: 'config_company_scope',
     });
     expect(
-      await failure(hrInE, setHoliday, { entityId: OTHER, date: '2031-03-05', name: 'Day' }),
+      await failure(hrInE, setHoliday, {
+        entityId: OTHER,
+        date: '2031-03-05',
+        name: 'Day',
+        expectedUpdatedAt: null,
+      }),
     ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
     expect(
       await failure(hrInE, setLeaveType, {
@@ -524,7 +529,7 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
   });
 
   it('is refused to anyone without hr.employee.write: forbidden', async () => {
-    const holiday = { entityId: E, date: '2031-03-05', name: 'Day' };
+    const holiday = { entityId: E, date: '2031-03-05', name: 'Day', expectedUpdatedAt: null };
     for (const p of [gm, lead, callerA]) {
       expect((await failure(p, setShift, { ...asNew(shift), name: 'x' })).code).toBe('forbidden');
       expect((await failure(p, setHoliday, holiday)).code).toBe('forbidden');
@@ -547,24 +552,67 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
       entityId: E,
       date: '2031-04-14',
       name: 'Holiday one',
+      expectedUpdatedAt: null,
     });
     expect(set).toMatchObject({ entityId: E, date: '2031-04-14', name: 'Holiday one' });
     const renamed = await run<HolidayDto>(hr, setHoliday, {
       entityId: E,
       date: '2031-04-14',
       name: 'Holiday two',
+      expectedUpdatedAt: set.updatedAt,
     });
     expect(renamed).toMatchObject({ id: set.id, name: 'Holiday two' });
     const removed = await run<HolidayDto>(hr, setHoliday, {
       entityId: E,
       date: '2031-04-14',
       name: null,
+      expectedUpdatedAt: renamed.updatedAt,
     });
     expect(removed).toMatchObject({ id: null, name: null });
     // Removing a day with no holiday changes nothing.
     await expect(
-      run<HolidayDto>(hr, setHoliday, { entityId: E, date: '2031-04-14', name: null }),
-    ).resolves.toMatchObject({ id: null });
+      run<HolidayDto>(hr, setHoliday, {
+        entityId: E,
+        date: '2031-04-14',
+        name: null,
+        expectedUpdatedAt: renamed.updatedAt,
+      }),
+    ).resolves.toMatchObject({ id: null, updatedAt: null });
+  });
+
+  it('a holiday another set, renamed or removed meanwhile is neither lost nor brought back (check N4)', async () => {
+    const day = (name: string | null, expectedUpdatedAt: string | null) => ({
+      entityId: E,
+      date: '2031-04-15',
+      name,
+      expectedUpdatedAt,
+    });
+    const meanwhile = { code: 'conflict', reason: 'holiday_changed_meanwhile' };
+    const first = await run<HolidayDto>(hr, setHoliday, day('First name', null));
+    // The other form read the day before it was a holiday.
+    expect(await failure(exec, setHoliday, day('Second name', null))).toMatchObject(meanwhile);
+    const renamed = await run<HolidayDto>(hr, setHoliday, day('New name', first.updatedAt));
+    expect(await failure(exec, setHoliday, day('Old rename', first.updatedAt))).toMatchObject(
+      meanwhile,
+    );
+    expect(await failure(exec, setHoliday, day(null, first.updatedAt))).toMatchObject(meanwhile);
+    await run(hr, setHoliday, day(null, renamed.updatedAt));
+    expect(await failure(exec, setHoliday, day('Old rename', renamed.updatedAt))).toMatchObject(
+      meanwhile,
+    );
+    // A form that does not say what it read is no form of this day.
+    expect(
+      await failure(exec, setHoliday, { entityId: E, date: '2031-04-15', name: 'Unsaid' }),
+    ).toMatchObject({ code: 'validation_failed' });
+    // Two who set the same day in the same moment: one is told.
+    for (let i = 0; i < 6; i++) {
+      const answers = await Promise.all([
+        failure(hr, setHoliday, day('One', null)),
+        failure(exec, setHoliday, day('Other', null)),
+      ]);
+      expect(answers.map((a) => a.reason).sort()).toEqual([meanwhile.reason, undefined]);
+      await run(hr, setHoliday, await onDayAsRead(hr, day(null, null)));
+    }
   });
 
   it('HR keeps a leave type and archives it, which takes it off new requests', async () => {
@@ -590,7 +638,11 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
 
 describe('leave: a person asks, the manager approves, the balance falls', () => {
   it('counts the working days by the shift and the holidays, and the approval takes them off once', async () => {
-    await run(hr, setHoliday, { entityId: E, date: '2031-03-12', name: 'Test holiday' });
+    await run(
+      hr,
+      setHoliday,
+      await onDayAsRead(hr, { entityId: E, date: '2031-03-12', name: 'Test holiday' }),
+    );
     const grant = await run<LeaveMovementDto>(hr, adjustLeave, {
       employeeId: aEmployee.id,
       leaveTypeId: casual.id,

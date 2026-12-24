@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  beforeTheStop,
   incentiveMonthAt,
   incentiveRuleStandings,
   newVersionEffect,
@@ -203,6 +204,71 @@ describe('newVersionEffect', () => {
         new Set([...before.neverBegan, ...said.neverBegin]),
       );
       expect(after.earlier[0] ?? null).toBe(said.replaces);
+    }
+  });
+});
+
+describe('beforeTheStop', () => {
+  const back = (rules: readonly RuleVersion[]) =>
+    beforeTheStop(rules).map(({ rule, from }) => `${rule.id} from ${from}`);
+
+  it('is the rule that goes on, when no other was to come', () => {
+    expect(back([v(1, '2026-06'), stop(2, '2027-02')])).toEqual(['v1 from 2027-02']);
+  });
+
+  it('is the rule that was to begin in the stop’s month', () => {
+    expect(back([v(1, '2026-06'), v(2, '2027-02'), stop(3, '2027-02')])).toEqual([
+      'v2 from 2027-02',
+    ]);
+  });
+
+  it('is the rule that goes on and the one that was to begin later', () => {
+    expect(back([v(1, '2026-06'), v(2, '2027-02'), stop(3, '2027-01')])).toEqual([
+      'v1 from 2027-01',
+      'v2 from 2027-02',
+    ]);
+  });
+
+  it('is only what pays after a stop that stood there before', () => {
+    const rules = [v(1, '2026-06'), stop(2, '2026-12'), v(3, '2027-05'), stop(4, '2027-02')];
+    expect(back(rules)).toEqual(['v3 from 2027-05']);
+  });
+
+  it('is nothing without a stop as the newest', () => {
+    expect(back([])).toEqual([]);
+    expect(back([v(1, '2026-06'), stop(2, '2027-02'), v(3, '2027-01')])).toEqual([]);
+  });
+
+  it('puts every month back, whatever stood there', () => {
+    const months = Array.from({ length: 24 }, (_, i) =>
+      new Date(Date.UTC(2027, i, 1)).toISOString().slice(0, 7),
+    );
+    /** The version a month goes by, by what it says: a stop, or the first of its line of copies. */
+    const timeline = (rules: readonly (RuleVersion & { says: string })[]) =>
+      months.map((month) => {
+        const found = incentiveRuleStandings(rules, month)[0]?.inForce;
+        return found === null || found === undefined || found.archived ? 'nothing' : found.says;
+      });
+    let state = 7;
+    const next = (below: number) => (state = (state * 48_271) % 2_147_483_647) % below;
+    for (let history = 0; history < 400; history++) {
+      const rules: (RuleVersion & { says: string })[] = [];
+      for (let i = 1; i <= 2 + next(6); i++) {
+        const live = rules.at(-1)?.archived === false;
+        const month = months[next(18)] ?? '';
+        rules.push({
+          ...v(i, month, { archived: live && next(3) === 0 }),
+          says: `rule ${String(i)}`,
+        });
+      }
+      if (rules.at(-1)?.archived === true) rules.pop();
+      const before = timeline(rules);
+      rules.push({ ...stop(rules.length + 1, months[next(18)] ?? ''), says: 'nothing' });
+      for (const { rule, from } of beforeTheStop(rules)) {
+        const version = rules.length + 1;
+        rules.push({ ...rule, id: `v${String(version)}`, version, effectiveFrom: from });
+      }
+      expect(timeline(rules)).toEqual(before);
     }
   });
 });

@@ -121,7 +121,11 @@ export const setShift = defineCommand({
   },
 });
 
-/** `hr.holiday.set`: names the holiday of a company (or the group) on a day, or takes it off. */
+/**
+ * `hr.holiday.set`: names the holiday of a company (or the group) on a day, or takes it off, over
+ * what the form read on that day: another's holiday set, renamed or removed since is not lost, nor
+ * brought back, without a word.
+ */
 export const setHoliday = defineCommand({
   name: 'hr.holiday.set',
   permission: 'hr.employee.write',
@@ -145,11 +149,25 @@ export const setHoliday = defineCommand({
       )
       .limit(1)
       .for('update');
+    const goneAsWished = before === undefined && input.name === null;
+    const found = before?.updatedAt.toISOString() ?? null;
+    if (!goneAsWished && found !== input.expectedUpdatedAt) {
+      throw new DomainError('conflict', 'the day changed since the form read it', {
+        reason: 'holiday_changed_meanwhile',
+      });
+    }
     const auditedBefore =
       before === undefined ? null : { holidayDate: before.onDate, holidayName: before.name };
     if (input.name === null) {
+      const none = {
+        id: null,
+        entityId: input.entityId,
+        date: input.date,
+        name: null,
+        updatedAt: null,
+      };
       if (before === undefined) {
-        return { id: null, entityId: input.entityId, date: input.date, name: null };
+        return none;
       }
       await ctx.tx.delete(h).where(eq(h.id, before.id));
       ctx.audit({
@@ -159,7 +177,7 @@ export const setHoliday = defineCommand({
         before: auditedBefore,
         after: null,
       });
-      return { id: null, entityId: input.entityId, date: input.date, name: null };
+      return none;
     }
     const [row] =
       before === undefined
@@ -186,7 +204,13 @@ export const setHoliday = defineCommand({
       before: auditedBefore,
       after: { holidayDate: row.onDate, holidayName: row.name },
     });
-    return { id: row.id, entityId: row.entityId, date: row.onDate, name: row.name };
+    return {
+      id: row.id,
+      entityId: row.entityId,
+      date: row.onDate,
+      name: row.name,
+      updatedAt: row.updatedAt.toISOString(),
+    };
   },
 });
 

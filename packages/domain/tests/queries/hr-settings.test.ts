@@ -290,13 +290,13 @@ describe('the incentive rule in force is the month’s close’s', () => {
       let newest: number | null = null;
       for (const step of histories[i] ?? randomHistory(i)) {
         const version: IncentiveRuleDto =
-          'from' in step
+          'from' in step || newest === null
             ? await run<IncentiveRuleDto>(publishIncentiveRule, {
                 entityId: C,
                 ...pair,
                 mode: 'flat',
                 releaseOn: 'month_confirmed',
-                effectiveFrom: month(step.from),
+                effectiveFrom: month('from' in step ? step.from : 0),
                 slabs: [{ fromPct: '50', perUnit: '1.00' }],
                 expectedVersion: newest,
               })
@@ -304,6 +304,7 @@ describe('the incentive rule in force is the month’s close’s', () => {
                 entityId: C,
                 ...pair,
                 effectiveFrom: month(step.stopFrom),
+                expectedVersion: newest,
               });
         newest = version.version;
         made.push(version);

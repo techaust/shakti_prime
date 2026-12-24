@@ -102,3 +102,31 @@ export function newVersionEffect<T extends RuleVersion>(
       .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1)),
   };
 }
+
+/** A version to publish again, and the month it then pays from. */
+export interface PutBack<T extends RuleVersion> {
+  rule: T;
+  from: string;
+}
+
+/**
+ * What to publish again, in this order, so that every month from the stop's on goes by the rule it
+ * went by before the newest version of a role and metric stopped it: the rule of the stop's month,
+ * and each version that was to begin after it, another stop among them. Empty when the newest
+ * version is no stop. `versions` are those of one role and metric.
+ */
+export function beforeTheStop<T extends RuleVersion>(versions: readonly T[]): PutBack<T>[] {
+  const [stop, ...before] = [...versions].sort(newestFirst);
+  if (stop?.archived !== true) return [];
+  const then = inForceIn(before, stop.effectiveFrom);
+  const later = before
+    .filter((v) => v.effectiveFrom > stop.effectiveFrom && begins(before, v))
+    .sort((a, b) => (a.effectiveFrom < b.effectiveFrom ? -1 : 1));
+  const all = [
+    ...(then === null ? [] : [{ rule: then, from: stop.effectiveFrom }]),
+    ...later.map((rule) => ({ rule, from: rule.effectiveFrom })),
+  ];
+  // Until the first that pays, the stop itself says what stood there: nothing.
+  const pays = all.findIndex(({ rule }) => !rule.archived);
+  return pays === -1 ? [] : all.slice(pays);
+}

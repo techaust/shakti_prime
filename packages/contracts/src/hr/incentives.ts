@@ -110,16 +110,36 @@ export const PublishIncentiveRuleInput = z
   });
 export type PublishIncentiveRuleInput = z.input<typeof PublishIncentiveRuleInput>;
 
-/** `hr.incentive.rule.archive`: a version that pays nothing from `effectiveFrom` on. */
+/**
+ * `hr.incentive.rule.archive`: a version that pays nothing from `effectiveFrom` on, over the
+ * newest version the page read (`incentive_rule_changed_meanwhile` over another's).
+ */
 export const ArchiveIncentiveRuleInput = z
   .object({
     entityId: EntityIdSchema,
     roleKey: StaffRoleKeySchema,
     metric: TargetMetricSchema,
     effectiveFrom: IncentiveMonthSchema,
+    expectedVersion: z.number().int().min(1),
   })
   .strict();
 export type ArchiveIncentiveRuleInput = z.input<typeof ArchiveIncentiveRuleInput>;
+
+/**
+ * `hr.incentive.rule.unstop`: takes back the stop that is the newest version of a role and metric.
+ * What stood before it is published again from the stop's month on, whole and at once: the rule of
+ * that month and those that were to begin after it.
+ */
+export const UnstopIncentiveRuleInput = z
+  .object({
+    entityId: EntityIdSchema,
+    roleKey: StaffRoleKeySchema,
+    metric: TargetMetricSchema,
+    /** The stop, as the page read it. */
+    expectedVersion: z.number().int().min(1),
+  })
+  .strict();
+export type UnstopIncentiveRuleInput = z.input<typeof UnstopIncentiveRuleInput>;
 
 /** One version of a rule as the commands answer it. */
 export const IncentiveRuleDto = z
@@ -137,6 +157,12 @@ export const IncentiveRuleDto = z
   })
   .strict();
 export type IncentiveRuleDto = z.infer<typeof IncentiveRuleDto>;
+
+/** What `hr.incentive.rule.unstop` published again, the first to begin first. */
+export const IncentiveRuleUnstoppedDto = z
+  .object({ entityId: EntityIdSchema, rules: z.array(IncentiveRuleDto).min(1) })
+  .strict();
+export type IncentiveRuleUnstoppedDto = z.infer<typeof IncentiveRuleUnstoppedDto>;
 
 /** `hr.incentive.close`: the platform closes one ended month of a company. */
 export const CloseIncentiveMonthInput = z

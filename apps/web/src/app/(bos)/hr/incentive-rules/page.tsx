@@ -1,5 +1,5 @@
 import type { IncentiveRuleDto } from '@shakti/contracts';
-import { incentiveMonthAt, incentiveRuleStandings } from '@shakti/domain';
+import { incentiveMonthAt } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listIncentiveRules } from '../../../../actions/incentives';
@@ -15,7 +15,7 @@ import { screenAccess, screenTitle } from '../../../../screens/access';
 import { INCENTIVE_ROLE_KEYS, TARGET_METRICS } from '../../../../screens/contract-values';
 import { monthsToChoose } from '../../../../screens/incentive-rules';
 import { firstFailure } from '../../../../screens/result';
-import { ruleEffects } from '../../../../screens/rule-effects';
+import { ruleEffects, rulesAsRead } from '../../../../screens/rule-effects';
 import { settingCompany } from '../../../../screens/setting-company';
 
 export const dynamic = 'force-dynamic';
@@ -79,7 +79,7 @@ function rolesOf(
   month: string,
   nameOf: (role: (typeof INCENTIVE_ROLE_KEYS)[number]) => string,
 ): RulesOfRole[] {
-  const standings = incentiveRuleStandings(rules, month);
+  const standings = rulesAsRead(rules, month);
   return INCENTIVE_ROLE_KEYS.flatMap((roleKey) => {
     const measures = TARGET_METRICS.flatMap((metric) =>
       standings.filter((s) => s.roleKey === roleKey && s.metric === metric),

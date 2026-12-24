@@ -9,12 +9,14 @@ import {
   ListIncentiveRulesInput,
   PublishIncentiveRuleInput,
   ReadIncentiveStatementInput,
+  UnstopIncentiveRuleInput,
   type IncentiveAccrualMovedDto,
   type IncentiveMonthConfirmedDto,
   type IncentiveMonthPageDto,
   type IncentiveMonthsDto,
   type IncentiveRuleDto,
   type IncentiveRuleListDto,
+  type IncentiveRuleUnstoppedDto,
   type IncentiveStatementDto,
   type OwnIncentiveLinesDto,
 } from '@shakti/contracts';
@@ -30,6 +32,7 @@ import {
   publishIncentiveRule as publishCommand,
   readIncentiveStatement as readStatementQuery,
   readOwnIncentiveLines as ownLinesQuery,
+  unstopIncentiveRule as unstopCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -138,6 +141,20 @@ export async function archiveIncentiveRule(
     'archiveIncentiveRule',
     ArchiveIncentiveRuleInput,
     archiveCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Takes back a stop, with every rule that stood before it. */
+export async function unstopIncentiveRule(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<IncentiveRuleUnstoppedDto>> {
+  return companyCommand(
+    'unstopIncentiveRule',
+    UnstopIncentiveRuleInput,
+    unstopCommand,
     rawInput,
     idempotencyKey,
   );

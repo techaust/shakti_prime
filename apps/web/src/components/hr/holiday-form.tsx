@@ -22,13 +22,14 @@ import { companyOf, FormNote, goToProblem, SettingForm, whoAtFirst, WhoFor } fro
  * it is, and is renamed.
  */
 export function HolidayForm({
-  holiday,
+  holiday: given,
   year,
   today,
   holidays,
   companies,
   back,
   onClose,
+  onChangedMeanwhile,
   onSaved,
 }: {
   holiday: HolidayDto | undefined;
@@ -39,11 +40,15 @@ export function HolidayForm({
   companies: readonly CompanyOption[];
   back: { href: Route; label: string };
   onClose: () => void;
+  /** Another changed a day of the list's year since: the list reads it again. */
+  onChangedMeanwhile: () => void;
   /** `another`: the form stays, for the next one. */
   onSaved: (holiday: HolidayDto, another: boolean) => void;
 }) {
   const t = useTranslations('hr.holidays.form');
   const hr = useTranslations('hr');
+  // The holiday as it was opened, whatever the list shows since.
+  const [holiday] = useState(given);
   const { run, pending, failure } = useCommand(setHoliday);
   const { fieldError, formFailure } = useFieldFailure(failure, ['date', 'name']);
   const { values, set, startFrom, changes } = useSettingValues<{
@@ -96,6 +101,7 @@ export function HolidayForm({
         entityId: holiday === undefined ? companyOf(values.who) : holiday.entityId,
         date,
         name: name.trim(),
+        expectedUpdatedAt: (holiday ?? already)?.updatedAt ?? null,
       },
       (saved) => {
         onSaved(saved, another);
@@ -105,6 +111,15 @@ export function HolidayForm({
         setTried(false);
         setPicks((n) => n + 1);
         setSaves((n) => n + 1);
+      },
+      {
+        onFailed: ({ error }) => {
+          // The day is read again, so what stands there now is said before the next press. One
+          // that is renamed is read again with its list, on the way back to it.
+          if (error !== 'holiday_changed_meanwhile' || holiday !== undefined) return;
+          days.readAgain(date);
+          if (yearOf(date) === year) onChangedMeanwhile();
+        },
       },
     );
   }
@@ -273,6 +288,7 @@ const yearOf = (day: string) => Number(day.slice(0, 4));
 /** Another year's holidays, read when it is first asked for; none is asked for with undefined. */
 function useYearRead(
   year: number | undefined,
+  tries: number,
   onRead: (year: number, days: readonly HolidayDto[]) => void,
 ) {
   const { load, failure } = useQuery<HolidayListDto>(String(year));
@@ -285,7 +301,7 @@ function useYearRead(
         read(year, answer.holidays);
       },
     );
-  }, [year, load]);
+  }, [year, load, tries]);
   return year !== undefined && failure !== undefined;
 }
 
@@ -304,14 +320,15 @@ function useMarkedDays(
   const [month, setMonth] = useState(year === thisYear ? monthOfDay(today) : `${String(year)}-01`);
   const [others, setOthers] = useState<Readonly<Record<number, readonly HolidayDto[]>>>({});
   const [saved, setSaved] = useState<readonly HolidayDto[]>([]);
+  const [tries, setTries] = useState(0);
   const missing = (y: number) => (y !== year && others[y] === undefined ? y : undefined);
   const keep = (y: number, days: readonly HolidayDto[]) => {
     setOthers((all) => ({ ...all, [y]: days }));
   };
   const shown = yearOf(month);
   const ofDay = chosen === undefined ? shown : yearOf(chosen);
-  const shownFailed = useYearRead(missing(shown), keep);
-  const ofDayFailed = useYearRead(ofDay === shown ? undefined : missing(ofDay), keep);
+  const shownFailed = useYearRead(missing(shown), tries, keep);
+  const ofDayFailed = useYearRead(ofDay === shown ? undefined : missing(ofDay), tries, keep);
 
   /** The holidays of a day's or a month's year, the saved ones in the place of those they replace. */
   const yearsDays = (y: number) => {
@@ -333,6 +350,14 @@ function useMarkedDays(
     on: (day: string) => yearsDays(yearOf(day)).filter((h) => h.date === day),
     add: (h: HolidayDto) => {
       setSaved((all) => [...all.filter((s) => s.date !== h.date || s.entityId !== h.entityId), h]);
+    },
+    /** Another changed this day: its year is read again, and nothing saved here stands over it. */
+    readAgain: (day: string) => {
+      setSaved((all) => all.filter((s) => s.date !== day));
+      setOthers((all) =>
+        Object.fromEntries(Object.entries(all).filter(([y]) => Number(y) !== yearOf(day))),
+      );
+      setTries((n) => n + 1);
     },
     /** The year shown could not be read, or that of the day chosen where it is another. */
     failedYear: shownFailed ? shown : undefined,

@@ -1400,7 +1400,11 @@ export {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from './commands/hr/incentives-moves';
-export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  unstopIncentiveRule,
+} from './commands/hr/incentives-rules';
 export { planClose, slabAmount, splitByOrder } from './hr/incentives';
 export {
   incentiveMonthsDue,
@@ -1508,9 +1512,11 @@ export {
 export { countShiftPeople } from './queries/hr/settings';
 export {
   incentiveMonthAt,
+  beforeTheStop,
   incentiveRuleStandings,
   newVersionEffect,
   type NewVersionEffect,
+  type PutBack,
   type RuleStanding,
   type RuleVersion,
 } from './hr/incentive-rule-standing';

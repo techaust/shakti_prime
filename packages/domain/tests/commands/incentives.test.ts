@@ -38,7 +38,12 @@ import {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from '../../src/commands/hr/incentives-moves';
-import { archiveIncentiveRule, publishIncentiveRule } from '../../src/commands/hr/incentives-rules';
+import {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  unstopIncentiveRule,
+} from '../../src/commands/hr/incentives-rules';
+import { incentiveRuleStandings } from '../../src/hr/incentive-rule-standing';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
   incentiveMonthsDue,
@@ -1487,6 +1492,7 @@ describe('incentive rules', () => {
       roleKey: role,
       metric: 'kw',
       effectiveFrom: '2099-01',
+      expectedVersion: first.version,
     });
     expect(await failure(hr, publishIncentiveRule, publish(first.version, '700.00'))).toEqual(
       meanwhile,
@@ -1499,6 +1505,122 @@ describe('incentive rules', () => {
     expect(back).not.toHaveProperty('expectedVersion');
   });
 
+  /** Publishes and stops kW rules of a role, each over the one before, as HR does. */
+  function rulesOf(role: StaffRoleKey) {
+    const of = { entityId: E, roleKey: role, metric: 'kw' as const };
+    const inE = { entityIds: [E] };
+    const all = async () => {
+      const { rules } = await asPrincipal(hr, (ctx) => listIncentiveRules(ctx, { entityId: E }));
+      return rules.filter((r) => r.roleKey === role && r.metric === 'kw');
+    };
+    return {
+      publish: async (month: string, perUnit: string) =>
+        executeCommand(hr, inE, publishIncentiveRule, {
+          ...input(role, month, await newest(role)),
+          slabs: [{ fromPct: '80', perUnit }],
+        }),
+      stop: async (month: string, expectedVersion?: number) =>
+        executeCommand(hr, inE, archiveIncentiveRule, {
+          ...of,
+          effectiveFrom: month,
+          expectedVersion: expectedVersion ?? (await newest(role)) ?? 1,
+        }),
+      unstop: (expectedVersion: number) =>
+        executeCommand(hr, inE, unstopIncentiveRule, { ...of, expectedVersion }),
+      refused: (expectedVersion: number) =>
+        failure(hr, unstopIncentiveRule, { ...of, expectedVersion }),
+      /** What each month from this one pays for a kW, nothing where the rule is stopped. */
+      pays: async () => {
+        const rules = await all();
+        return Array.from({ length: 14 }, (_, i) => {
+          const [only] = incentiveRuleStandings(rules, ahead(i));
+          return only?.inForce?.slabs[0]?.perUnit ?? 'nothing';
+        });
+      },
+      count: async () => (await all()).length,
+    };
+  }
+  const ahead = (months: number): string => {
+    const [year = 0, month = 1] = thisMonth().split('-').map(Number);
+    return new Date(Date.UTC(year, month - 1 + months, 1)).toISOString().slice(0, 7);
+  };
+
+  it.each([
+    ['in the stop’s own month', 2],
+    ['later than the stop', 5],
+    ['in the stop’s month, with the stop before it', 1],
+  ])(
+    'a stop taken back puts back the rule that was coming, one that begins %s (check N1)',
+    async (_, stopAhead) => {
+      const rules = rulesOf('sales_team_lead');
+      await rules.publish(ahead(0), '300.00');
+      await rules.publish(ahead(stopAhead === 5 ? 7 : 2), '450.00');
+      const before = await rules.pays();
+      expect(new Set(before)).toEqual(new Set(['300.00', '450.00']));
+      const stop = await rules.stop(ahead(stopAhead));
+      expect(await rules.pays()).not.toEqual(before);
+      const { rules: back } = await rules.unstop(stop.version);
+      expect(await rules.pays()).toEqual(before);
+      expect(back.at(-1)).toMatchObject({
+        effectiveFrom: ahead(stopAhead === 5 ? 7 : 2),
+        slabs: [{ perUnit: '450.00' }],
+      });
+    },
+  );
+
+  it('takes back a stop with a stop and a rule after it, whole or not at all', async () => {
+    const rules = rulesOf('project_manager');
+    await rules.publish(ahead(0), '300.00');
+    await rules.stop(ahead(4));
+    const last = await rules.publish(ahead(6), '450.00');
+    const before = await rules.pays();
+    expect(before.slice(3, 7)).toEqual(['300.00', 'nothing', 'nothing', '450.00']);
+    // Nothing is stopped yet, so there is nothing to take back.
+    const meanwhile = { code: 'conflict', reason: 'incentive_rule_changed_meanwhile' };
+    expect(await rules.refused(last.version)).toEqual(meanwhile);
+    const stop = await rules.stop(ahead(2));
+    const count = await rules.count();
+    expect(await rules.refused(stop.version - 1)).toEqual(meanwhile);
+    // Of two who take it back in the same moment one does, and nothing is there twice.
+    const answers = await Promise.allSettled([
+      rules.unstop(stop.version),
+      rules.unstop(stop.version),
+    ]);
+    expect(answers.map((a) => a.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(await rules.count()).toBe(count + 3);
+    expect(await rules.pays()).toEqual(before);
+  });
+
+  it('a stop over a rule its page never read is refused, and two at once are told so (checks N2, N4)', async () => {
+    const rules = rulesOf('converter_dealer');
+    const read = await rules.publish(ahead(0), '300.00');
+    await rules.publish(ahead(1), '450.00');
+    const stop = { entityId: E, roleKey: 'converter_dealer', metric: 'kw' };
+    const meanwhile = { code: 'conflict', reason: 'incentive_rule_changed_meanwhile' };
+    expect(
+      await failure(hr, archiveIncentiveRule, {
+        ...stop,
+        effectiveFrom: ahead(0),
+        expectedVersion: read.version,
+      }),
+    ).toEqual(meanwhile);
+    for (let i = 0; i < 6; i++) {
+      const now = await newest('converter_dealer');
+      const both = await Promise.all(
+        ['500.00', '600.00'].map((perUnit) =>
+          executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, {
+            ...input('converter_dealer', ahead(0), now),
+            slabs: [{ fromPct: '80', perUnit }],
+          }).then(
+            () => undefined,
+            (e: unknown) => (e as { details?: { reason?: string } }).details?.reason,
+          ),
+        ),
+      );
+      expect(both.map(String).sort()).toEqual([meanwhile.reason, 'undefined'].sort());
+    }
+  });
+
   it('HR publishes a version from this month, then archives it', async () => {
     const published = await executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, {
       ...input('store_manager', thisMonth(), await newest('store_manager')),
@@ -1509,6 +1631,7 @@ describe('incentive rules', () => {
       roleKey: 'store_manager',
       metric: 'kw',
       effectiveFrom: thisMonth(),
+      expectedVersion: published.version,
     });
     expect(archived).toMatchObject({ archived: true, version: published.version + 1, slabs: [] });
     expect(
@@ -1517,6 +1640,7 @@ describe('incentive rules', () => {
         roleKey: 'store_manager',
         metric: 'kw',
         effectiveFrom: thisMonth(),
+        expectedVersion: archived.version,
       }),
     ).toEqual({ code: 'conflict', reason: 'incentive_rule_missing' });
     // The audit row names the role, metric, version and slabs counted, never a rate.
@@ -1562,7 +1686,23 @@ describe('incentive rules', () => {
     expect(
       await failure(principalFor('agent:chief', [E]), publishIncentiveRule, input('accounts')),
     ).toMatchObject({ code: 'forbidden' });
-    const archive = { entityId: E, roleKey: 'accounts', metric: 'kw', effectiveFrom: thisMonth() };
+    const archive = {
+      entityId: E,
+      roleKey: 'accounts',
+      metric: 'kw',
+      effectiveFrom: thisMonth(),
+      expectedVersion: 1,
+    };
+    const unstop = { entityId: E, roleKey: 'accounts', metric: 'kw', expectedVersion: 1 };
+    for (const [who, companies] of [
+      [accounts, [E]],
+      [hrOther, [1]],
+      [principalFor('agent:chief', [E]), [E]],
+    ] as const) {
+      expect(await failure(who, unstopIncentiveRule, unstop, [...companies])).toMatchObject({
+        code: 'forbidden',
+      });
+    }
     expect(await failure(accounts, archiveIncentiveRule, archive)).toMatchObject({
       code: 'forbidden',
     });
