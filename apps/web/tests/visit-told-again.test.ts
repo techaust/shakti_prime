@@ -1,12 +1,6 @@
 import { newId, type WhatsAppMilestone } from '@shakti/contracts';
 import { asMigrator, createTestUser, onFormerNumber } from '@shakti/db/testing';
-import {
-  executeQuery,
-  listNotices,
-  moveSlot,
-  recordWhatsAppOptOut,
-  visitTimeWords,
-} from '@shakti/domain';
+import { executeQuery, listNotices, moveSlot, visitTimeWords } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import { sweepWaitingMessages } from '../src/workers/messaging/sweep-waiting';
 import { pushMessageOf } from '../src/workers/notify/deliver-notices';
@@ -27,14 +21,15 @@ import {
   messagesOf,
   moveVisit,
   notDelivered,
-  noticesOf,
   notTold,
   projectOf,
   question,
   relativeOf,
   run,
   sender,
+  stops,
   tellAgain,
+  timeNotTold,
   toldTo,
   toldVisit,
   prepareVisitMessages,
@@ -54,7 +49,6 @@ import {
 prepareVisitMessages();
 
 const words = (visit: Visit) => visitTimeWords(visit.startsAt);
-const timeNotTold = (project: Project) => noticesOf(project, 'visit_time_not_told');
 
 /** What each chat's cancellations name, in the order they were made. */
 async function calledOff(project: Project): Promise<Map<string, string[]>> {
@@ -76,9 +70,6 @@ async function silenced(project: Project, standing: Visit | null = null) {
   expect(await notTold(project)).toEqual([]);
   return { first, other };
 }
-
-const stops = (threadId: string | null) =>
-  run(workers(), recordWhatsAppOptOut, { entityId: E, threadId, at: new Date().toISOString() });
 
 describe('a silence is taken up again when the other visit leaves the time', () => {
   it('moved, before anybody was told of it, and then cancelled', async () => {

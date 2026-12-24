@@ -30,6 +30,7 @@ import {
   memoryKeyValue,
   moveSlot,
   recordInboundWhatsApp,
+  recordWhatsAppOptOut,
   registerWhatsAppTemplate,
   setWhatsAppMilestone,
   visitCancelCheck,
@@ -318,6 +319,8 @@ export async function noticesOf(project: Project, type: string): Promise<string[
   return rows.map((r) => r.user_id).sort();
 }
 export const notTold = (project: Project) => noticesOf(project, 'visit_cancel_not_told');
+/** Who was asked to call about a booking or a move the customer was not told of. */
+export const timeNotTold = (project: Project) => noticesOf(project, 'visit_time_not_told');
 export const crewsTold = (project: Project) => noticesOf(project, 'visit_cancelled');
 
 /**
@@ -414,6 +417,10 @@ export async function writes(waId: string, body: string, sentAt = new Date()): P
   });
   return threadId;
 }
+
+/** The person of the chat asks for no more messages. */
+export const stops = (threadId: string | null) =>
+  run(workers(), recordWhatsAppOptOut, { entityId: E, threadId, at: new Date().toISOString() });
 
 /** What the question says before a visit is cancelled, or the project with its visits. */
 export const question = async (project: Project, visit?: Visit) =>
