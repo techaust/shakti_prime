@@ -243,6 +243,17 @@ const PLAN = {
   allowed: true,
   refusals: [],
 };
+/** A call placed on the company's line. */
+const placed = (who: Who) => ({
+  id: id(`b00${who}`),
+  entityId: 1,
+  opportunityId: leadId(who),
+  status: 'in_progress',
+  startedAt: NOW,
+  answeredAt: NOW,
+  endedAt: null,
+  durationS: null,
+});
 const SAVED = { nextCall: null, attemptsUsedUp: false, nextAction: 'retry' };
 
 let root: Root;
@@ -318,11 +329,28 @@ async function click(target: HTMLElement): Promise<void> {
     await settled();
   });
 }
-async function press(key: string): Promise<void> {
+async function press(key: string, { repeat = false } = {}): Promise<void> {
   await act(async () => {
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, repeat, bubbles: true }));
     await settled();
   });
+}
+
+const NOT_CALLED = en.calling.notCalled;
+/** The question about a result for a customer nobody called, which stands outside the page. */
+const asked = () => document.querySelector('[role="alertdialog"]');
+/** Answers it, by the words of its button. */
+async function answer(words: string): Promise<void> {
+  const found = [...(asked()?.querySelectorAll('button') ?? [])].find(
+    (b) => b.textContent === words,
+  );
+  if (found === undefined) throw new Error(`the question has no ${words}`);
+  await click(found);
+}
+/** Picks an outcome on a lead called from another phone, and says that it is meant. */
+async function pick(key = '3'): Promise<void> {
+  await press(key);
+  await answer(NOT_CALLED.save);
 }
 
 const heading = () => host.querySelector('h1')?.textContent;
@@ -389,10 +417,10 @@ const screens = [
 ];
 
 describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) => {
-  /** Picks the outcome of the open lead's call and lets its ten seconds end. */
+  /** Picks the outcome of a call made from another phone and lets its ten seconds end. */
   const save = async () => {
     await toOutcomes();
-    await press('3');
+    await pick();
     await sendNow();
   };
 
@@ -402,7 +430,11 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     await press('d');
     await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
     expect(text()).toContain(en.calling.lead.numberLabel);
-    await save();
+    await toOutcomes();
+    await press('3');
+    // Whoever called from here is asked nothing.
+    expect(asked()).toBeNull();
+    await sendNow();
     expect(last('logCall').input).toMatchObject({ opportunityId: leadId('a'), startedAt: NOW });
   });
 
@@ -433,13 +465,107 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
   it('sends nothing while an outcome can be taken back, and nothing after Undo', async () => {
     await start();
     await toOutcomes();
-    await press('3');
+    await pick();
     expect(calls('logCall')).toHaveLength(0);
     expect(text()).toContain(NAMES.a);
     await click(button(en.calling.lastCall.undo));
     expect(heading()).toContain(NAMES.a);
     await sendNow();
     expect(calls('logCall')).toHaveLength(0);
+  });
+
+  // An outcome belongs to a customer somebody was called about (the review of vs-leads, finding 1).
+  it.each([
+    ['a key', () => press('3')],
+    ['the pointer or a thumb', () => click(button('Not reachable'))],
+  ])('asks before it saves a result of a customer nobody called, by %s', async (_, choose) => {
+    await start();
+    await toOutcomes();
+    await choose();
+    expect(asked()?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.a));
+    await answer(NOT_CALLED.keep);
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(0);
+    expect(heading()).toContain(NAMES.a);
+    // Called from another phone, the result is meant, and is saved.
+    await choose();
+    await answer(NOT_CALLED.save);
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(1);
+    expect(last('logCall').input.opportunityId).toBe(leadId('a'));
+  });
+
+  it('takes a key once, however long it is held', async () => {
+    await start();
+    await toOutcomes();
+    await press('3', { repeat: true });
+    await press('d', { repeat: true });
+    expect(asked()).toBeNull();
+    expect(calls('dialCall')).toHaveLength(0);
+    await press('d');
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await press('3');
+    for (let i = 0; i < 20; i += 1) await press('3', { repeat: true });
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(calls('logCall').map((call) => call.input.opportunityId)).toEqual([leadId('a')]);
+  });
+
+  it('asks nothing after Call, and links the call to its result', async () => {
+    await start();
+    await toOutcomes();
+    await press('d');
+    // While the line is being called no outcome can be picked, and the buttons say so.
+    expect(button('Not reachable').disabled).toBe(true);
+    await press('3');
+    expect(asked()).toBeNull();
+    expect(text()).not.toContain(en.calling.lastCall.undo);
+    await last('dialCall').ok({ kind: 'placed', call: placed('a') });
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(last('logCall').input).toMatchObject({ providerCallId: placed('a').id });
+  });
+
+  it('asks nothing once Call is pressed, though the number is still on its way', async () => {
+    atOnce.set('dialReadiness', () => NO_LINE);
+    await start();
+    await toOutcomes();
+    await press('d');
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(calls('logCall')).toHaveLength(1);
+  });
+
+  it('leaves the keys to an open menu', async () => {
+    await start();
+    await toOutcomes();
+    const menu = document.createElement('div');
+    menu.setAttribute('role', 'menu');
+    document.body.append(menu);
+    await press('3');
+    await press('d');
+    await press('n');
+    menu.remove();
+    expect(asked()).toBeNull();
+    expect(calls('dialCall')).toHaveLength(0);
+    expect(heading()).toContain(NAMES.a);
+  });
+
+  it('leaves the keys to a box the person types in', async () => {
+    await start();
+    await toOutcomes();
+    const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+    await act(async () => {
+      for (const key of ['3', 'd', 'n']) {
+        box?.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      }
+      await settled();
+    });
+    expect(asked()).toBeNull();
+    expect(calls('dialCall')).toHaveLength(0);
+    expect(heading()).toContain(NAMES.a);
   });
 
   it('names the customer whose call was not saved until it is saved', async () => {
@@ -461,7 +587,11 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(heading()).toContain(NAMES.a);
     expect(text()).not.toContain(note);
     expect(text()).toContain(en.errors.outside_calling_hours);
-    await save();
+    // The person meant it the first time, so the same result again is asked nothing.
+    await toOutcomes();
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
     expect(last('logCall').input.opportunityId).toBe(leadId('a'));
     await last('logCall').ok(SAVED);
     expect(text()).not.toContain(en.errors.outside_calling_hours);
@@ -635,6 +765,26 @@ describe.each([
 });
 
 describe('Calling, one call after another', () => {
+  it.each([
+    ['a key', () => press('3')],
+    ['the pointer or a thumb', () => click(button('Not reachable'))],
+  ])('asks at a second press on the next customer, and saves the first alone, by %s', async (_, choose) => {
+    atOnce.set('dialReadiness', () => NO_LINE);
+    await mount(calling());
+    await press('d');
+    await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
+    await choose();
+    expect(heading()).toContain(NAMES.b);
+    await choose();
+    expect(asked()?.textContent).toContain(NOT_CALLED.title.replace('{name}', NAMES.b));
+    // A third press of the same finger, on the question that has just come, says nothing yet.
+    await answer(NOT_CALLED.save);
+    expect(asked()).not.toBeNull();
+    await answer(NOT_CALLED.keep);
+    await sendNow();
+    expect(calls('logCall').map((call) => call.input.opportunityId)).toEqual([leadId('a')]);
+  });
+
   it('does not repeat a lead whose place changed between two pages of the queue', async () => {
     const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
     await mount(
@@ -655,7 +805,7 @@ describe('Calling, one call after another', () => {
 
   it('opens the next lead at once, and leaves the one being saved off the list', async () => {
     await mount(calling());
-    await press('3');
+    await pick();
     expect(heading()).toContain(NAMES.b);
     expect(row('a')).toBe(host);
     // Undo opens it again, in its place.
@@ -666,7 +816,7 @@ describe('Calling, one call after another', () => {
 
   it('leaves the keyboard in the search of a caller who types there as the next lead opens', async () => {
     await mount(calling());
-    await press('3');
+    await pick();
     expect(heading()).toContain(NAMES.b);
     expect(document.activeElement?.closest('h1')).not.toBeNull();
     holdLeads();
@@ -689,6 +839,7 @@ describe('Calling, one call after another', () => {
     expect(calls('dialCall')).toHaveLength(0);
     // The outcome itself still saves.
     await click(button('Not reachable'));
+    await answer(NOT_CALLED.save);
     expect(heading()).toContain(NAMES.b);
     window.localStorage.clear();
   });
@@ -720,7 +871,7 @@ describe('Calling, one call after another', () => {
         severalCompanies={false}
       />,
     );
-    await press('3');
+    await pick();
     expect(text()).toContain(en.calling.done.title);
   });
 });
@@ -743,7 +894,7 @@ describe('Converting, a lead on its way', () => {
   it('keeps the lead open once its call is saved', async () => {
     await mount(converting());
     await press('l');
-    await press('3');
+    await pick();
     await sendNow();
     await last('logCall').ok(SAVED);
     expect(heading()).toContain(NAMES.a);

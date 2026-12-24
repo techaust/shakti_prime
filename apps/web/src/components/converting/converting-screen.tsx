@@ -12,7 +12,7 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadConvertingBoard } from '../../actions/converting';
-import { isTypingTarget, outcomeForKey } from '../../screens/calling';
+import { outcomeForKey } from '../../screens/calling';
 import {
   boardInput,
   convertingShortcut,
@@ -24,6 +24,7 @@ import {
 } from '../../screens/converting';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import type { LeadPageTab } from '../../screens/lead-page';
+import { isPageKey } from '../../screens/page-key';
 import { callableOf } from '../calling/callable-lead';
 import { ShortTime } from '../calling/near-time';
 import { LastCallLine, LeadSearch } from '../calling/parts-beside';
@@ -263,8 +264,7 @@ export function ConvertingScreen({
   useEffect(() => {
     if (!keysOn) return undefined;
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || picked !== undefined || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      if (picked !== undefined || !isPageKey(event)) return;
       const shortcut = convertingShortcut(event);
       if (shortcut === undefined) return;
       const needsLead = !['search', 'help', 'move', 'next'].includes(shortcut.kind);

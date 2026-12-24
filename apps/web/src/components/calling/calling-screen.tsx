@@ -15,7 +15,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listCallQueue } from '../../actions/calling';
 import {
   inShownOrder,
-  isTypingTarget,
   nextLead,
   outcomeForKey,
   queueGroups,
@@ -27,6 +26,7 @@ import {
 } from '../../screens/calling';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { leadPageHref } from '../../screens/lead-page';
+import { isPageKey } from '../../screens/page-key';
 import { leadHeader, useLeadQuestions, useLeadWords } from '../leads/lead-actions';
 import { leadPlace } from '../leads/lead-place';
 import { useQuery } from '../screens/use-command';
@@ -253,8 +253,7 @@ export function CallingScreen({
   useEffect(() => {
     if (!keysOn) return undefined;
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || picked !== undefined || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      if (picked !== undefined || !isPageKey(event)) return;
       const shortcut = shortcutFor(event);
       if (shortcut === undefined) return;
       event.preventDefault();

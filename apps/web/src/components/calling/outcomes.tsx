@@ -4,10 +4,11 @@ import type { CallOutcomeDto } from '@shakti/contracts';
 import { cn } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { NoticeBand } from '@shakti/ui/notice-band';
+import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useFailureSentence } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import { Key } from './key';
@@ -78,6 +79,42 @@ function NotSaved({ failure }: { failure: CommandFailure }) {
   );
 }
 
+/** How soon after the question comes a press on it can still be the one that brought it. */
+const SAME_PRESS_MS = 500;
+
+/**
+ * Asks whether a result is meant for a customer nobody called from here: the caller may have called
+ * from another phone, or a second press may have landed on the next lead. The way out has the
+ * keyboard, and a press quicker than the question can be read leaves it standing.
+ */
+function NotCalled({
+  name,
+  onKeep,
+  onLeave,
+}: {
+  name: string;
+  onKeep: () => void;
+  onLeave: () => void;
+}) {
+  const t = useTranslations('calling.notCalled');
+  const common = useTranslations('common');
+  const [askedAt] = useState(() => performance.now());
+  return (
+    <Question
+      open
+      onOpenChange={onLeave}
+      title={t('title', { name })}
+      detail={t('detail')}
+      confirmLabel={t('save')}
+      keepLabel={t('keep')}
+      failed={common('openFailed')}
+      onConfirm={() => {
+        if (performance.now() - askedAt >= SAME_PRESS_MS) onKeep();
+      }}
+    />
+  );
+}
+
 /**
  * How did the call go? The outcomes of the lead's line of business, in the company's own order and
  * on its number keys, each with what it does. One press saves the call, or asks for the detail it
@@ -101,7 +138,8 @@ export function Outcomes({
   const { lead, logging } = call;
   if (lead?.canLog !== true) return null;
   const { picked, saving, onItsWay, leaving, failure } = logging;
-  const off = saving || onItsWay || leaving || lead.consentWithdrawn;
+  const off =
+    saving || onItsWay || leaving || lead.consentWithdrawn || call.dialling.placing;
   // What was refused is the one to press again.
   const marked = logging.failedOutcomeId ?? suggestedId;
   return (
@@ -159,7 +197,19 @@ export function Outcomes({
           {t(logging.failedOutcomeId === undefined ? 'suggested' : 'pressAgain')}
         </p>
       ) : null}
-      {picked === undefined ? null : (
+      {picked?.need === 'called' ? (
+        <NotCalled
+          key={lead.opportunityId}
+          name={lead.customerName}
+          onKeep={() => {
+            logging.pick(picked.outcome, true);
+          }}
+          onLeave={() => {
+            logging.setPicked(undefined);
+          }}
+        />
+      ) : null}
+      {picked === undefined || picked.need === 'called' ? null : (
         <OutcomeDialog
           outcome={picked.outcome}
           need={picked.need}

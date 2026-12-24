@@ -8,6 +8,7 @@ import type { OutcomeDetail } from './outcome-dialog';
 import type { CallableLead } from './callable-lead';
 import type { DialledCall } from './use-dialling';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { settle } from '../screens/settle';
 import { useHeld, type HeldAction } from '../screens/use-held';
 
 /** The open lead's call as the call bar last gave it, and the calls whose log is saved. */
@@ -45,6 +46,8 @@ export interface HeldCall extends CalledLead {
   outcomeLabel: string;
   /** When the call began: the moment its number was shown; without it, the press itself. */
   startedAt?: string;
+  /** How far the server's clock was ahead of this browser's at the press, in milliseconds. */
+  ahead: number;
   providerCallId?: string;
   durationSeconds?: number;
 }
@@ -71,15 +74,20 @@ function loggedCall(placed: DialledCall | undefined, startedAt: string | undefin
   return { providerCallId, ...(durationSeconds === undefined ? {} : { durationSeconds }) };
 }
 
+/** When the person pressed, by the server's clock: a computer's own may be hours wrong. */
+const pressedAtServer = ({ input, pressedAt }: HeldAction<HeldCall>): string =>
+  new Date(pressedAt.getTime() + input.ahead).toISOString();
+
 /** What `calls.log` takes of a held call: without a number shown, the call began at the press. */
-export function heldInput({ input, pressedAt }: HeldAction<HeldCall>) {
+export function heldInput(press: HeldAction<HeldCall>) {
+  const { input } = press;
   const { entityId, opportunityId, outcomeId, startedAt, providerCallId, durationSeconds } = input;
   return {
     entityId,
     opportunityId,
     dispositionId: outcomeId,
     ...(providerCallId === undefined
-      ? { startedAt: startedAt ?? pressedAt.toISOString() }
+      ? { startedAt: startedAt ?? pressedAtServer(press) }
       : { providerCallId, ...(durationSeconds === undefined ? {} : { durationSeconds }) }),
   };
 }
@@ -98,20 +106,24 @@ export function useCallLogging(
   {
     onSaved,
     onHeld,
+    ahead,
   }: {
     /** A call is saved, on whichever lead: the screen reads the lead and its list again. */
     onSaved: (call: SavedCall) => void;
     /** An outcome is held: Calling opens the next lead at once. */
     onHeld?: (call: { opportunityId: string }) => void;
+    /** How far the server's clock is ahead of this browser's, in milliseconds. */
+    ahead: number;
   },
 ) {
   // The number Call showed, for which lead and when: that moment is the call's start, which
-  // calling hours are checked on (DOM-6). It goes when another lead opens: back on this one later,
-  // the next call would otherwise be saved with the start of the last.
+  // calling hours are checked on (DOM-6). It stands here without its number from the press of Call,
+  // and goes when another lead opens: back on this one later, the next call would otherwise be
+  // saved with the start of the last.
   const [given, setNumber] = useState<{
     opportunityId: string;
-    e164: string;
-    dialledAt: string;
+    e164?: string;
+    dialledAt?: string;
   }>();
   const number = given?.opportunityId === lead?.opportunityId ? given : undefined;
   if (given !== number) setNumber(undefined);
@@ -120,7 +132,7 @@ export function useCallLogging(
   const [asked, setPicked] = useState<{
     opportunityId: string;
     outcome: CallOutcomeDto;
-    need: OutcomeNeed;
+    need: OutcomeNeed | 'called';
   }>();
   const picked = !leaving && asked?.opportunityId === lead?.opportunityId ? asked : undefined;
   if (asked !== picked) setPicked(undefined);
@@ -172,14 +184,20 @@ export function useCallLogging(
 
   const showNumber = useCallback(() => {
     if (lead === null || leaving) return;
+    const { entityId, opportunityId } = lead;
+    const shown = (n: { opportunityId: string } | undefined) => n?.opportunityId === opportunityId;
+    setNumber((now) => (shown(now) ? now : { opportunityId }));
     dial.load(
-      () => dialNumber({ entityId: lead.entityId, opportunityId: lead.opportunityId }),
+      async () => {
+        const answer = await settle(() => dialNumber({ entityId, opportunityId }));
+        // Refused or lost: nothing was shown, so nobody was called from here.
+        if (!answer.ok) {
+          setNumber((now) => (shown(now) && now?.e164 === undefined ? undefined : now));
+        }
+        return answer;
+      },
       (n) => {
-        setNumber({
-          opportunityId: lead.opportunityId,
-          e164: n.e164,
-          dialledAt: n.dialledAt,
-        });
+        setNumber({ opportunityId, e164: n.e164, dialledAt: n.dialledAt });
       },
     );
   }, [dial, lead, leaving]);
@@ -227,19 +245,30 @@ export function useCallLogging(
     [lead, save, onSaved, number, dialled, settled, failed, numberUsed],
   );
 
+  /**
+   * Takes an outcome of the open lead's call. One belongs to a customer somebody was called about:
+   * where nobody was called from here since the lead opened, the person is asked first whether they
+   * mean it (`meant`), so a second press that lands on the next lead saves nothing.
+   */
   const pick = useCallback(
-    (outcome: CallOutcomeDto) => {
+    (outcome: CallOutcomeDto, meant = false) => {
       if (lead === null || leaving || !lead.canLog || lead.consentWithdrawn) return;
       if (save.pending || onItsWay) return;
       const { entityId, opportunityId, customerName } = lead;
-      const need = outcomeNeeds(outcome.nextAction, lead.state);
+      const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
+      const refused = failures.find((call) => call.opportunityId === opportunityId)?.press;
+      const called =
+        meant ||
+        (linked ?? number ?? refused) !== undefined ||
+        // Taken back a moment ago: it was meant then.
+        undone.current.has(opportunityId);
+      const need = outcomeNeeds(outcome.nextAction, lead.state) ?? (called ? undefined : 'called');
       if (need !== undefined) {
         setPicked({ opportunityId, outcome, need });
         return;
       }
-      const linked = dialled?.opportunityId === opportunityId ? dialled : undefined;
+      setPicked(undefined);
       const startedAt = number?.dialledAt ?? undone.current.get(opportunityId);
-      const refused = failures.find((call) => call.opportunityId === opportunityId)?.press;
       const again = refused?.input.outcomeId === outcome.id ? refused : undefined;
       const input = again?.input ?? {
         entityId,
@@ -247,6 +276,7 @@ export function useCallLogging(
         customerName,
         outcomeId: outcome.id,
         outcomeLabel: outcome.label,
+        ahead,
         ...loggedCall(linked, startedAt),
       };
       setLast(undefined);
@@ -267,6 +297,7 @@ export function useCallLogging(
       dialled,
       failures,
       number,
+      ahead,
       settled,
       holdCall,
       numberUsed,
@@ -280,7 +311,7 @@ export function useCallLogging(
     if (press === null) return undefined;
     const { providerCallId, opportunityId, startedAt } = press.input;
     if (providerCallId === undefined) {
-      undone.current.set(opportunityId, startedAt ?? press.pressedAt.toISOString());
+      undone.current.set(opportunityId, startedAt ?? pressedAtServer(press));
     } else {
       setPlaced((placed) => afterReturn(placed, providerCallId));
     }

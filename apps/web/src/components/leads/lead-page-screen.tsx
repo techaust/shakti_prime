@@ -4,8 +4,10 @@ import type { LeadPageDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadLeadPage } from '../../actions/leads-page';
-import { isTypingTarget, outcomeForKey, shortcutFor } from '../../screens/calling';
+import { outcomeForKey, shortcutFor } from '../../screens/calling';
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
+import { keepPage } from '../../calls/auto-open';
+import { isPageKey } from '../../screens/page-key';
 import { useCopilot } from '../../screens/copilot/use-copilot';
 import { callableOf } from '../calling/callable-lead';
 import { LastCallLine } from '../calling/parts-beside';
@@ -69,15 +71,23 @@ export function LeadPageScreen({
   const copilot = useCopilot(lead.can.log ? callable : null);
   const questions = useLeadQuestions(lead, reread);
 
+  // A customer who rings never takes the page away from a call, a question or a waiting outcome.
+  const { dialling, logging } = call;
+  const holds =
+    (dialling.shown ?? logging.shown ?? logging.picked) !== undefined ||
+    logging.held !== null ||
+    logging.saving ||
+    logging.sending.length + logging.left.length > 0;
+  useEffect(() => (holds ? keepPage() : undefined), [holds]);
+
   // `D` calls, and on Calls a number saves the call with that outcome.
-  const { press, logging } = call;
+  const { press } = call;
   const { pick, picked } = logging;
   const outcomes = tab === 'calls' && !quoting ? lead.dispositions : undefined;
   useEffect(() => {
     if (!keys.on || !lead.can.log) return undefined;
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || picked !== undefined || isTypingTarget(event.target)) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return;
+      if (picked !== undefined || !isPageKey(event)) return;
       const shortcut = shortcutFor(event);
       if (shortcut?.kind === 'dial') {
         event.preventDefault();

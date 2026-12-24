@@ -8,7 +8,7 @@ import { useTranslations } from 'next-intl';
 import { HOLD_MS } from '../screens/held-action';
 import { useNearTime } from './near-time';
 import { neverAnswered } from './signal';
-import type { CallLogging } from './use-call-logging';
+import type { LeadCall } from './use-lead-call';
 
 /** What a saved call did, in words. */
 function useSavedWords(): (result: LogCallResultDto) => string {
@@ -35,15 +35,16 @@ function useSavedWords(): (result: LogCallResultDto) => string {
 
 /**
  * The line about the last calls, at the top of the page: an outcome that goes in ten seconds, with
- * Undo; the call that is being saved; the last one saved and what follows; and each call that was
- * not saved on a lead that is not open, by its customer's name, with the way back to it.
+ * Undo; the call that is being saved; the last one saved and what follows; and each call on a lead
+ * that is not open which was not saved, or was left with no result, by its customer's name, with the
+ * way back to it.
  */
 export function LastCallLine({
   logging,
   onUndone,
   onOpen,
 }: {
-  logging: CallLogging;
+  logging: LeadCall['logging'];
   /** The outcome was taken back: the page opens its lead again, with nothing recorded. */
   onUndone: (lead: { entityId: number; opportunityId: string }) => void;
   onOpen: (lead: { entityId: number; opportunityId: string }) => void;
@@ -57,7 +58,7 @@ export function LastCallLine({
   const onWay = sending.at(-1)?.input;
   // With nothing to say it stays on the page, for a screen reader, and takes no room.
   const quiet =
-    logging.unsaved.length === 0 &&
+    logging.unsaved.length + logging.left.length === 0 &&
     press === undefined &&
     onWay === undefined &&
     last === undefined;
@@ -92,6 +93,25 @@ export function LastCallLine({
             </div>
           }
         />
+      ))}
+      {logging.left.map((call) => (
+        <div key={call.id} role="status">
+          <NoticeBand
+            tone="plain"
+            title={t('left', { name: call.customerName })}
+            detail={t('leftDetail')}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  onOpen(call);
+                }}
+              >
+                {unsaved('open')}
+              </Button>
+            }
+          />
+        </div>
       ))}
       {/* One notice from press to press, so that its clock stands still under a resting pointer. */}
       <HeldNotice

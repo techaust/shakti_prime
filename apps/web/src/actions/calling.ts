@@ -113,7 +113,7 @@ export async function planCall(rawInput: unknown): Promise<ActionResult<DialPlan
         );
       },
     });
-    return toDialPlanDto(facts.contactPhoneId, plan);
+    return toDialPlanDto(facts.contactPhoneId, plan, now);
   });
 }
 

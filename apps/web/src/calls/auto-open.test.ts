@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { isTyping, opensOnArrival } from './auto-open';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { unsavedParts, type UnsavedPart } from '../components/screens/unsaved';
+import { isTyping, keepPage, opensOnArrival } from './auto-open';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 describe('where the screen-pop opens a page by itself', () => {
   it('opens from home, the lists and a customer’s Account 360 while nothing is typed', () => {
@@ -22,6 +28,29 @@ describe('where the screen-pop opens a page by itself', () => {
     }
     expect(opensOnArrival('/customers', true)).toBe(false);
     expect(opensOnArrival('/home', true)).toBe(false);
+  });
+
+  it('opens nothing while the page holds a call or an outcome, until it holds none', () => {
+    const lead = '/leads/1/01990000-0000-7000-8000-00000000c001';
+    const call = keepPage();
+    const outcome = keepPage();
+    expect(opensOnArrival(lead, false)).toBe(false);
+    call();
+    expect(opensOnArrival(lead, false)).toBe(false);
+    outcome();
+    expect(opensOnArrival(lead, false)).toBe(true);
+  });
+
+  it('opens nothing over a question, nor over changes that are not saved', () => {
+    const question = document.body.appendChild(document.createElement('div'));
+    question.setAttribute('role', 'alertdialog');
+    expect(opensOnArrival('/leads', false)).toBe(false);
+    question.remove();
+    const part: UnsavedPart = { ask: () => undefined, givenUp: false };
+    unsavedParts.add(part);
+    expect(opensOnArrival('/leads', false)).toBe(false);
+    unsavedParts.delete(part);
+    expect(opensOnArrival('/leads', false)).toBe(true);
   });
 
   it('counts typing in a box, a list or an editable area, never in the card itself', () => {

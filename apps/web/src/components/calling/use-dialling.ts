@@ -3,6 +3,7 @@
 import type { DialOutcomeDto, DialReadinessDto, ProviderCallDto } from '@shakti/contracts';
 import { useCallback, useEffect, useState } from 'react';
 import { dialCall, dialReadiness, providerCallStatus } from '../../actions/dialling';
+import { answerLost, settle } from '../screens/settle';
 import { useQuery } from '../screens/use-command';
 import type { CallableLead } from './callable-lead';
 
@@ -37,11 +38,21 @@ export const ENDS: ReadonlySet<ProviderCallDto['status']> = new Set([
   'canceled',
 ]);
 
+/** A call placed from the screen, with the name of the customer it was made to. */
+export type LineCall = ProviderCallDto & { customerName: string };
+
 /** The calls the bar holds until each is saved: every lead's last one, by the lead. */
-export type HeldCalls = Readonly<Partial<Record<string, ProviderCallDto>>>;
+export type HeldCalls = Readonly<Partial<Record<string, LineCall>>>;
+
+/**
+ * The calls of this visit without a result, by the lead. They outlive the page they were placed
+ * on, so that the next screen that calls names them; each is asked about again there, since it may
+ * have been saved, or be somebody else's by then.
+ */
+const withoutResult = new Map<string, LineCall>();
 
 /** The calls held once `call` is placed: in place of its own lead's last, beside the others'. */
-export function withPlaced(held: HeldCalls, call: ProviderCallDto): HeldCalls {
+export function withPlaced(held: HeldCalls, call: LineCall): HeldCalls {
   return { ...held, [call.opportunityId]: call };
 }
 
@@ -50,7 +61,21 @@ export function withPlaced(held: HeldCalls, call: ProviderCallDto): HeldCalls {
  * one that comes late never takes the place of a call placed since.
  */
 export function withReread(held: HeldCalls, call: ProviderCallDto): HeldCalls {
-  return held[call.opportunityId]?.id === call.id ? withPlaced(held, call) : held;
+  const known = held[call.opportunityId];
+  if (known?.id !== call.id) return held;
+  return withPlaced(held, { ...call, customerName: known.customerName });
+}
+
+/** The calls on other leads than the open one whose result nobody has given yet. */
+export function callsLeft(
+  held: HeldCalls,
+  opportunityId: string | undefined,
+  saved: readonly string[],
+): LineCall[] {
+  return Object.values(held).filter(
+    (call): call is LineCall =>
+      call !== undefined && call.opportunityId !== opportunityId && !saved.includes(call.id),
+  );
 }
 
 /** The open lead's call, unless its log is saved. */
@@ -125,11 +150,14 @@ export function useDialling(
 ) {
   const entityId = lead?.entityId;
   const opportunityId = lead?.opportunityId;
+  const customerName = lead?.customerName ?? '';
   const ready = useQuery<DialReadinessDto>();
   const dial = useQuery<DialOutcomeDto>(opportunityId);
   const [readiness, setReadiness] = useState<{ entityId: number; dto: DialReadinessDto }>();
   const [held, setHeld] = useState<HeldCalls>({});
   const [refusals, setRefusals] = useState<{ lead: string; reasons: Refusals }>();
+  /** The lead whose call the provider is being asked for. */
+  const [placing, setPlacing] = useState<string>();
   // The server's clock, which the call's times are on: the browser's plus the dial's offset.
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -157,6 +185,36 @@ export function useDialling(
       clearTimeout(timer);
     };
   }, [notAnswered]);
+
+  // What was placed on an earlier page of this visit and has no result yet.
+  useEffect(() => {
+    let here = true;
+    for (const call of withoutResult.values()) {
+      const { entityId: company, id, customerName: name, opportunityId: of } = call;
+      void settle(() => providerCallStatus({ entityId: company, providerCallId: id })).then(
+        (answer) => {
+          if (!answer.ok || answer.data.callId !== null) {
+            if (!answerLost(answer)) withoutResult.delete(of);
+          } else if (here) {
+            const waits = { ...answer.data, customerName: name };
+            setHeld((calls) => (calls[of] === undefined ? withPlaced(calls, waits) : calls));
+          }
+        },
+      );
+    }
+    return () => {
+      here = false;
+    };
+  }, []);
+  useEffect(() => {
+    for (const call of Object.values(held)) {
+      if (call === undefined) continue;
+      if (!saved.includes(call.id)) withoutResult.set(call.opportunityId, call);
+      else if (withoutResult.get(call.opportunityId)?.id === call.id) {
+        withoutResult.delete(call.opportunityId);
+      }
+    }
+  }, [held, saved]);
 
   // Another lead opened: its own call is shown, if it has one, since the call and the refusals
   // shown are only ever the open lead's.
@@ -214,20 +272,28 @@ export function useDialling(
     setRefusals(undefined);
     // The dial leaves now: the server's start of the call is set against this moment.
     const sentAt = Date.now();
+    setPlacing(opportunityId);
     dial.load(
-      () => dialCall({ entityId, opportunityId }),
+      async () => {
+        const answer = await settle(() => dialCall({ entityId, opportunityId }));
+        setPlacing(undefined);
+        return answer;
+      },
       (outcome) => {
         if (outcome.kind === 'placed') {
           const ahead = serverClockOffset(outcome.call.startedAt, sentAt);
           setOffset(ahead);
           setNow(Date.now() + ahead);
-          setHeld((calls) => withPlaced(calls, outcome.call));
+          const call = { ...outcome.call, customerName };
+          // Told at once: the page may have been left while the line was being called.
+          withoutResult.set(opportunityId, call);
+          setHeld((calls) => withPlaced(calls, call));
         } else {
           setRefusals({ lead: opportunityId, reasons: outcome.refusals });
         }
       },
     );
-  }, [offered, ok, live, leaving, dial, entityId, opportunityId]);
+  }, [offered, ok, live, leaving, dial, entityId, opportunityId, customerName]);
 
   return {
     offered,
@@ -236,8 +302,9 @@ export function useDialling(
     ownPhoneSet: ok?.dialPhoneSet === true,
     notice: ok?.notice,
     place,
-    placing: dial.pending,
+    placing: placing !== undefined && placing === opportunityId,
     shown,
+    left: callsLeft(held, opportunityId, saved),
     live,
     now,
     refusals: refusals !== undefined && refusals.lead === opportunityId ? refusals.reasons : [],

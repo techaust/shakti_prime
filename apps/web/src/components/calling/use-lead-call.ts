@@ -25,7 +25,7 @@ export function useLeadCall(
   told: { onSaved: (call: SavedCall) => void; onHeld?: (call: { opportunityId: string }) => void },
 ) {
   const plan = useCallPlan(lead);
-  const logging = useCallLogging(lead, leaving, told);
+  const logging = useCallLogging(lead, leaving, { ...told, ahead: plan.ahead });
   const dialling = useDialling(lead, {
     saved: logging.saved,
     leaving,
@@ -49,15 +49,32 @@ export function useLeadCall(
     else showNumber();
   }, [way, reading, leaving, live, place, showNumber]);
 
+  const { placing } = dialling;
+  const { pick } = logging;
+  /** While the line is being called there is no result yet, and none to be saved beside the call. */
+  const pickNow = useCallback<typeof pick>(
+    (outcome, meant) => {
+      if (!placing) pick(outcome, meant);
+    },
+    [placing, pick],
+  );
+
   return {
     lead,
     plan,
     dialling,
-    logging,
+    logging: {
+      ...logging,
+      pick: pickNow,
+      /** The calls on other leads with no result yet; one that was refused is named by itself. */
+      left: dialling.left.filter(
+        (one) => !logging.unsaved.some((call) => call.opportunityId === one.opportunityId),
+      ),
+    },
     way,
     press,
     /** Call was pressed and has no answer yet. */
-    pressing: dialling.placing || logging.dial.pending,
+    pressing: placing || logging.dial.pending,
     waits: reading || leaving || live,
   };
 }

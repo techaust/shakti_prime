@@ -1,9 +1,12 @@
+import { unsavedParts } from '../components/screens/unsaved';
+
 /**
  * Where the screen-pop may open a page by itself (docs/03-roadmap-appendix/phase2.md §7.4): only
- * on a page that is no form (home, the customer and lead lists, a customer's Account 360), and only
- * while the person has typed nothing into a field there. Anywhere else the card shows the call
- * with its Open buttons, so a call never moves away from, or fills into, what the person is
- * entering.
+ * on a page that is no form (home, the customer and lead lists, a customer's Account 360, a lead's
+ * own page), and only while the person has typed nothing into a field there, no question or dialog
+ * is open and the page holds nothing that would go with it (`keepPage`). Anywhere else the card
+ * shows the call with its Open buttons, so a call never moves away from, or fills into, what the
+ * person is doing.
  */
 
 const QUIET_PAGES: readonly RegExp[] = [
@@ -17,9 +20,33 @@ const QUIET_PAGES: readonly RegExp[] = [
   /^\/leads\/[^/]+\/[^/]+$/,
 ];
 
+/** What pages hold now that leaving them would take away. */
+const held = new Set<object>();
+
+/**
+ * Says that the page must not be left by itself: a call without its result, an outcome that waits
+ * to be sent. Answers what takes it back.
+ */
+export function keepPage(): () => void {
+  const one = {};
+  held.add(one);
+  return () => {
+    held.delete(one);
+  };
+}
+
+/** Whether the person is in the middle of something here: held, changed and not saved, or asked. */
+function inTheMiddle(): boolean {
+  return (
+    held.size > 0 ||
+    unsavedParts.size > 0 ||
+    document.querySelector('[role="dialog"], [role="alertdialog"]') !== null
+  );
+}
+
 /** Whether the call may open its page on arrival, from this page in this state. */
 export function opensOnArrival(pathname: string, typedHere: boolean): boolean {
-  if (typedHere) return false;
+  if (typedHere || inTheMiddle()) return false;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
   return QUIET_PAGES.some((page) => page.test(path));
 }
