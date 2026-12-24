@@ -19,8 +19,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
-import { toStageDto } from '../../commands/crm/pipeline-settings';
-import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { toPipelineDto, toStageDto } from '../../commands/crm/pipeline-settings';
 
 type ReadContext = Pick<RequestContext, 'tx'>;
 
@@ -54,16 +53,7 @@ export async function listPipelineSettings(ctx: ReadContext): Promise<PipelineSe
     .orderBy(asc(st.position));
   return pipelines.map((row) =>
     PipelineSettingsViewDto.parse({
-      pipeline: {
-        id: row.id,
-        entityId: row.entityId,
-        key: row.key,
-        name: row.name,
-        segment: row.segment,
-        lockHours: row.lockHours ?? WORKSHOP_DEFAULTS.opportunity.handoverLockHours,
-        firstContactSlaMinutes: row.firstContactSlaMinutes,
-        updatedAt: row.updatedAt.toISOString(),
-      },
+      pipeline: toPipelineDto(row),
       stages: stages.filter((s) => s.pipelineId === row.id).map(toStageDto),
     }),
   );

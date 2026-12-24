@@ -58,6 +58,7 @@ import {
   updatePipeline,
   updateStage,
 } from '../commands/crm/pipeline-settings';
+import { savePipeline } from '../commands/crm/save-pipeline';
 import {
   createReferralPartner,
   setCommissionRule,
@@ -578,6 +579,7 @@ export const commands = Object.freeze({
   [updateStage.name]: updateStage,
   [reorderStages.name]: reorderStages,
   [archiveStage.name]: archiveStage,
+  [savePipeline.name]: savePipeline,
   [setDispositions.name]: setDispositions,
   [setScoreRules.name]: setScoreRules,
   [rescoreLead.name]: rescoreLead,

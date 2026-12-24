@@ -244,7 +244,7 @@ describe('one save', () => {
 
     // One row for each thing that changed, with only what changed of it.
     const rows = recorded.records.map((r) => [r.aggregateId, r.entityId, r.before, r.after]);
-    expect(rows).toHaveLength(7);
+    expect(rows).toHaveLength(6);
     expect(rows).toEqual(
       expect.arrayContaining([
         [
@@ -270,8 +270,9 @@ describe('one save', () => {
         [s.won, null, { name: 'Won' }, { name: 'Sold' }],
       ]),
     );
-    // Lost kept its sixth place: six stages before, six after. New kept its first.
+    // New and Lost stand where they stood, so they have none.
     expect(rows.map(([id]) => id)).not.toContain(s.new);
+    expect(rows.map(([id]) => id)).not.toContain(s.lost);
     for (const r of recorded.records) {
       expect(r.command).toBe('crm.pipeline.save');
       expect(r.input).toMatchObject({ pipelineId: p.id, name: 'Pumps north' });
@@ -803,7 +804,11 @@ describe('a save and the five commands run in turn', () => {
         pipelineId: '',
         key: s.key.startsWith('custom_') ? 'custom' : s.key,
       })),
-      archived: (await stagesOf(pipelineId)).filter((s) => s.archived).map((s) => s.key),
+      // Their order among themselves shows nowhere, so it may differ.
+      archived: (await stagesOf(pipelineId))
+        .filter((s) => s.archived)
+        .map((s) => s.name)
+        .sort(),
     };
   }
 

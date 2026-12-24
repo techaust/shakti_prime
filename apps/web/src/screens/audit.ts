@@ -278,6 +278,7 @@ const ACTIONS = {
   'notifications.push.subscribe': 'pushSubscribe',
   'notifications.push.unsubscribe': 'pushUnsubscribe',
   'crm.pipeline.update': 'pipelineUpdate',
+  'crm.pipeline.save': 'pipelineSave',
   'crm.stage.create': 'stageCreate',
   'crm.stage.update': 'stageUpdate',
   'crm.stage.reorder': 'stageReorder',

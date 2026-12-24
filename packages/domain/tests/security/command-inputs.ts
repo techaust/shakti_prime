@@ -169,6 +169,14 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     segment: null,
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,

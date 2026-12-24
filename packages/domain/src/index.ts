@@ -151,6 +151,7 @@ export {
   updatePipeline,
   updateStage,
 } from './commands/crm/pipeline-settings';
+export { savePipeline } from './commands/crm/save-pipeline';
 export { setDispositions } from './commands/crm/set-dispositions';
 export { setAccountTier } from './commands/crm/set-account-tier';
 export { createQuote } from './commands/sales/create-quote';
