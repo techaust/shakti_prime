@@ -99,6 +99,24 @@ async function upload(purpose: string, by: string, status = 'scanning'): Promise
   return id;
 }
 
+/** Waits until another connection waits on a lock `pid` holds (50 ms polls, at most 10 s). */
+async function waitUntilOneWaitsOn(pid: number): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  await asMigrator(async (m) => {
+    for (;;) {
+      const [row] = await m<{ waiting: number }[]>`
+        select count(*)::int as waiting
+          from pg_stat_activity
+         where pid <> ${pid}
+           and wait_event_type = 'Lock'
+           and ${pid} = any (pg_blocking_pids(pid))`;
+      if ((row?.waiting ?? 0) > 0) return;
+      if (Date.now() > deadline) throw new Error('nothing waited on the first claim in 10 s');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  });
+}
+
 /** A confirmed order of a new customer with a site at `place`, its project, `engineer` on it. */
 async function projectAt(place: { lat: number; lng: number } | null, assignee: string) {
   const [account, site, order, project] = [newId(), newId(), newId(), newId()];
@@ -695,6 +713,190 @@ describe('finance.expense.claim', () => {
         lines: [line(used)],
       }),
     ).toMatchObject({ code: 'conflict', reason: 'expense_receipt_used' });
+  });
+
+  /** The whole detail of the refusal of `lines`, sent as a new claim and as the change of a draft. */
+  async function refusedDetails(who: Principal, lines: readonly unknown[]) {
+    const draft = await run<ExpenseClaimDto>(who, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [],
+    });
+    const refusals: unknown[] = [];
+    for (const [command, id] of [
+      [createExpenseClaim, newId()],
+      [updateExpenseClaim, draft.id],
+    ] as const) {
+      const error: unknown = await run(who, command, { id, entityId: E, lines }).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      const e = error as { code?: string; details?: unknown } | undefined;
+      refusals.push({ code: e?.code, details: e?.details });
+    }
+    return refusals;
+  }
+
+  it('names the line whose receipt cannot be used, by its position and nothing else', async () => {
+    const ready = async () => line(await upload('expense_receipt', office.id));
+    const deleted = await upload('expense_receipt', office.id);
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${deleted}`);
+    const refused = await upload('expense_receipt', office.id, 'rejected');
+    const theirs = await upload('expense_receipt', other.id);
+    for (const [bad, position] of [
+      [theirs, 0],
+      [refused, 1],
+      [deleted, 2],
+      [newId(), 2],
+    ] as const) {
+      const lines = [await ready(), await ready(), await ready()];
+      lines[position] = line(bad);
+      const refusal = {
+        code: 'not_found',
+        details: {
+          reason: 'expense_receipt_missing',
+          field: `lines.${String(position)}.receiptFileId`,
+        },
+      };
+      expect(await refusedDetails(office, lines)).toEqual([refusal, refusal]);
+    }
+    // Of two, the first; a spend with no receipt yet is counted, not refused.
+    const first = { reason: 'expense_receipt_missing', field: 'lines.1.receiptFileId' };
+    expect(await refusedDetails(office, [line(null), line(refused), line(deleted)])).toEqual([
+      { code: 'not_found', details: first },
+      { code: 'not_found', details: first },
+    ]);
+  });
+
+  /** Another claim of the person's, holding a receipt from its first save. */
+  async function heldReceipt(who: Principal) {
+    const receipt = await upload('expense_receipt', who.id);
+    const claim = await run<ExpenseClaimDto>(who, createExpenseClaim, {
+      id: newId(),
+      entityId: E,
+      lines: [line(receipt)],
+    });
+    return { receipt, claim };
+  }
+
+  const usedAt = (position: number) => ({
+    code: 'conflict',
+    details: {
+      reason: 'expense_receipt_used',
+      field: `lines.${String(position)}.receiptFileId`,
+    },
+  });
+
+  it('names the line whose receipt is on another claim, and nothing of that claim', async () => {
+    const { receipt, claim } = await heldReceipt(office);
+    const fresh = async () => line(await upload('expense_receipt', office.id));
+    const send = async () => [await fresh(), line(receipt), await fresh()];
+    expect(await refusedDetails(office, await send())).toEqual([usedAt(1), usedAt(1)]);
+    await run(office, submitExpenseClaim, { id: claim.id, entityId: E });
+    expect(await refusedDetails(office, await send())).toEqual([usedAt(1), usedAt(1)]);
+    // The first line in trouble is the one named, whatever its trouble is.
+    expect(await refusedDetails(office, [line(receipt), line(newId())])).toEqual([
+      usedAt(0),
+      usedAt(0),
+    ]);
+    const unknown = {
+      code: 'not_found',
+      details: { reason: 'expense_receipt_missing', field: 'lines.0.receiptFileId' },
+    };
+    expect(await refusedDetails(office, [line(newId()), line(receipt)])).toEqual([
+      unknown,
+      unknown,
+    ]);
+  });
+
+  it('names the second of two lines of one claim with the same receipt', async () => {
+    const receipt = await upload('expense_receipt', office.id);
+    const both = [line(null), line(receipt), line(receipt)];
+    expect(await refusedDetails(office, both)).toEqual([usedAt(2), usedAt(2)]);
+  });
+
+  it('keeps a claim’s own receipt, saved again and moved to another of its lines', async () => {
+    const { receipt, claim } = await heldReceipt(office);
+    const own = claim.lines[0];
+    const saved = { ...line(receipt), id: own?.id };
+    const change = (lines: unknown[]) =>
+      run<ExpenseClaimDto>(office, updateExpenseClaim, { id: claim.id, entityId: E, lines });
+    expect((await change([saved])).lines[0]?.receiptFileId).toBe(receipt);
+    expect((await change([line(receipt)])).lines[0]?.receiptFileId).toBe(receipt);
+  });
+
+  it('answers a receipt of a stranger’s claim as any file that is not the person’s', async () => {
+    const { receipt } = await heldReceipt(other);
+    const [onClaim, onNone] = [
+      await refusedDetails(office, [line(receipt)]),
+      await refusedDetails(office, [line(await upload('expense_receipt', other.id))]),
+    ];
+    expect(onClaim).toEqual(onNone);
+    expect(onClaim[0]).toEqual({
+      code: 'not_found',
+      details: { reason: 'expense_receipt_missing', field: 'lines.0.receiptFileId' },
+    });
+  });
+
+  it('leaves two claims made at once to the constraint, which one of them passes', async () => {
+    const receipt = await upload('expense_receipt', office.id);
+    const claimWith = () => ({ id: newId(), entityId: E, lines: [line(receipt)] });
+    const first = claimWith();
+    let made!: (pid: number) => void;
+    let goOn!: () => void;
+    const holding = new Promise<number>((resolve) => (made = resolve));
+    const released = new Promise<void>((resolve) => (goOn = resolve));
+    // The first claim is made and not yet committed, so the second cannot read it.
+    const one = asPrincipal(office, async (context) => {
+      await runCommand(createExpenseClaim, { context, audit, outbox }, first);
+      const [row] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
+        pid: number;
+      }[];
+      made(row?.pid ?? 0);
+      await released;
+    });
+    const pid = await holding;
+    const two = failure(office, createExpenseClaim, claimWith());
+    try {
+      // A stranger learns nothing meanwhile: the file is not theirs.
+      expect(await failure(other, createExpenseClaim, claimWith())).toMatchObject({
+        code: 'not_found',
+        reason: 'expense_receipt_missing',
+      });
+      await waitUntilOneWaitsOn(pid);
+    } finally {
+      goOn();
+      await one;
+    }
+    expect(await two).toMatchObject({ code: 'conflict', reason: 'expense_receipt_used' });
+    const rows = await asMigrator(
+      (m) =>
+        m<
+          { claim: string }[]
+        >`select claim_id as claim from expense_lines where receipt_file_id = ${receipt}`,
+    );
+    expect(rows).toEqual([{ claim: first.id }]);
+  });
+
+  it('names the first line whose job the person no longer reads, the receipts first', async () => {
+    const { project } = await projectAt(OFFICE, engineer.id);
+    const { project: closed } = await projectAt(OFFICE, stranger.id);
+    const onJob = (projectId: string | null) => line(null, { projectId });
+    const refusal = (field: string, reason = 'expense_project_missing') => ({
+      code: 'not_found',
+      details: { reason, field },
+    });
+    for (const [lines, expected] of [
+      [[onJob(closed), onJob(project), onJob(null)], refusal('lines.0.projectId')],
+      [[onJob(project), onJob(closed), onJob(closed)], refusal('lines.1.projectId')],
+      [[onJob(null), onJob(project), onJob(closed)], refusal('lines.2.projectId')],
+      [
+        [onJob(closed), line(newId(), { projectId: project })],
+        refusal('lines.1.receiptFileId', 'expense_receipt_missing'),
+      ],
+    ] as const) {
+      expect(await refusedDetails(engineer, lines)).toEqual([expected, expected]);
+    }
   });
 
   it('audits the claim’s state, total and lines, never a line’s amount', async () => {

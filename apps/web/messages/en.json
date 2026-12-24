@@ -9,74 +9,68 @@
     "metaTitle": "Shakti Prime · Every lead, quote and order, in one place",
     "metaDescription": "One system for the four companies of the Shakti group: leads, calling, quotes, orders, stock, projects, payments and the team.",
     "previewAlt": "The Shakti Prime logo with the words: every lead, quote and order, in one place.",
-    "heroHeading": "<line>Every lead,</line> <line>quote and order,</line> <line>in one place</line>",
-    "heroLead": "Callers, sales and store staff, engineers and the accounts team work every solar and pump lead from the same records, always up to date.",
-    "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email.",
-    "previewLabel": "The leads board in Shakti Prime, with leads moving from New to Quoted.",
-    "stages": {
-      "new": "New",
-      "contacted": "Contacted",
-      "qualified": "Qualified",
-      "quoted": "Quoted"
+    "heading": "Every lead, quote and order, in one place",
+    "lead": "Callers, stores, engineers and accounts of the four Shakti companies work from the same records.",
+    "day": {
+      "heading": "What a working day looks like",
+      "body": "Each person opens their own day: what is done, and what comes next.",
+      "picture": "A picture of one working day, at twenty to twelve. Callers have made their calls, and callbacks come after two. Stores have taken goods in, and send dispatches out next. Engineers have done surveys, and installations follow. Accounts have checked claims, and payments and Tally work are to come.",
+      "now": "11:40",
+      "hour": "{hour}",
+      "time": "{from} to {to}",
+      "done": "Done",
+      "next": "To come",
+      "lanes": {
+        "callers": "Callers",
+        "stores": "Stores",
+        "engineers": "Engineers",
+        "accounts": "Accounts"
+      },
+      "work": {
+        "calls": "Calls",
+        "callbacks": "Callbacks",
+        "goodsIn": "Goods in",
+        "dispatches": "Dispatches",
+        "surveys": "Surveys",
+        "installations": "Installations",
+        "claims": "Claims",
+        "payments": "Payments",
+        "tally": "Tally work"
+      }
     },
-    "companiesLabel": "One system for",
+    "parts": {
+      "sell": {
+        "heading": "Sell",
+        "body": "Leads from ads, WhatsApp and phone calls in one queue. Quotes from one price list, with the tax worked out."
+      },
+      "deliver": {
+        "heading": "Deliver",
+        "body": "Stock in each godown, purchase orders, dispatches, and projects with every subsidy step in order."
+      },
+      "getPaid": {
+        "heading": "Get paid",
+        "body": "Proformas, payments and job costs, matched with Tally. Attendance, leave and salary sheets."
+      },
+      "getHelp": {
+        "heading": "Get help",
+        "body": "Assistants draft replies and next steps, and a person approves each one. Managers can ask aloud with Talk to Shakti."
+      }
+    },
+    "companiesHeading": "The four companies",
+    "companiesAnswerHeading": "The four companies, and who answers for your personal details",
+    "officerRole": "For your personal details",
     "companies": {
       "supreme": "Shakti Supreme",
       "motorPumps": "Shakti Motor Pumps",
       "agroSolar": "Agro Solar Hub",
       "rcref": "RCREF"
     },
-    "featuresHeading": "What you can do in Shakti Prime",
-    "features": {
-      "leads": {
-        "heading": "Leads and calling",
-        "body": "Leads from ads, WhatsApp and phone calls land in one queue, and callers work through them with scripts and reminders."
-      },
-      "quotes": {
-        "heading": "Quotes and orders",
-        "body": "Quotes are priced from the price list with tax worked out, and become orders in one step."
-      },
-      "assistants": {
-        "heading": "Assistants and <phrase>Talk to Shakti</phrase>",
-        "body": "Assistants follow up on leads and draft replies, which wait in the Agent Inbox for a person to approve. Managers can ask about the business out loud with Talk to Shakti."
-      },
-      "customers": {
-        "heading": "One record per customer",
-        "body": "One customer record shared by the four companies, with every call, note, quote and order on its timeline."
-      },
-      "stock": {
-        "heading": "Stock, buying and dispatch",
-        "body": "Stock in each godown, supplier quotes and purchase orders, and dispatches that leave with their e-way bill."
-      },
-      "projects": {
-        "heading": "Projects and subsidy",
-        "body": "Solar installations from site visit to handover, with every subsidy step and document kept in order."
-      },
-      "field": {
-        "heading": "Field app",
-        "body": "An Android app for engineers: site visits, photos, attendance and expenses, even without a signal."
-      },
-      "finance": {
-        "heading": "Payments and accounts",
-        "body": "Proformas, payments and job costs, matched with Tally so the accounts team works from the same numbers."
-      },
-      "team": {
-        "heading": "Team and pay",
-        "body": "Attendance, leave, incentives and expenses, with the salary sheet ready for the accounts team."
-      }
-    },
-    "closingHeading": "Start your day in Shakti Prime",
-    "closingBody": "Sign in with the email address your invitation came to.",
-    "forgotPassword": "Forgot your password?",
-    "footerNote": "The business system of the Shakti group, Jaipur.",
     "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
-    "newTab": " (opens in a new tab)",
-    "privacyNotice": "Privacy notice",
-    "grievanceOfficer": "Grievance officer of {company}: {name}, {email}, {phone}"
+    "newTab": " (opens in a new tab)"
   },
   "errors": {
     "knowledge_file_transition_not_allowed": "This file can't do that in its current status. Refresh the page to see where it stands.",
-    "knowledge_needs_all_companies": "Choose All companies at the top to change a file for every company.",
+    "knowledge_needs_all_companies": "Choose All companies at the top to change a file for every company. If you do not work in every company, ask an Executive who does.",
     "knowledge_sensitivity_not_held": "You can only let people find a file if you can find it yourself. Choose who can find it again.",
     "knowledge_upload_rejected": "This file did not pass its checks, so it cannot be added. Upload another copy.",
     "knowledge_upload_unfinished": "This file has not finished uploading. Wait for it to finish, then add it.",
@@ -112,14 +106,14 @@
     "price_list_missing": "This price list is not available. Choose another list or ask an Executive.",
     "price_list_closed": "This price list has ended and can no longer be changed. Start a new price list instead.",
     "price_item_missing": "This item is not active, so it cannot be priced. Check the item list.",
-    "sign_in_failed": "We couldn't sign you in with that email and password. Please check both and try again.",
+    "sign_in_failed": "That email and password don't match. Check the email, then type the password again.",
     "password_incorrect": "That password is not right. Please try again.",
     "password_too_short": "Your password needs at least 12 characters. A short sentence works well.",
     "password_too_long": "Your password is too long. Keep it under 128 characters.",
     "password_breached": "This password has appeared in a known leak, so it isn't safe. Please choose a different one.",
     "password_mismatch": "The two passwords don't match. Please type them again.",
     "link_expired": "This link has expired or was already used. Ask for a new one from the sign-in screen.",
-    "code_incorrect": "That code didn't work. Open your authenticator app and enter the latest code.",
+    "code_incorrect": "That code didn't work. Wait for the app to show the next one, then type it.",
     "authenticator_already_set": "Your authenticator app is already set up. Sign in with a code from it.",
     "authenticator_missing": "Your authenticator app is not set up yet. Set it up first.",
     "account_locked": "Too many attempts. Please wait a while before trying again.",
@@ -128,7 +122,11 @@
     "entity_outside_scope": "You can only give access to companies you manage.",
     "invite_email_taken": "Someone already has this email. Check the team list.",
     "role_missing": "This role is not available. Choose one from the list.",
-    "team_missing": "This team belongs to another company. Choose a team from the same company.",
+    "team_missing": "This team is not available for this company. It may have been archived. Choose another team.",
+    "team_outside_scope": "You can only add a team to the company you are viewing. Choose the company, or All companies, at the top of the screen and try again.",
+    "team_gone": "We couldn't find this team. It may have been archived. Refresh the page to see the current teams.",
+    "team_name_taken": "This company already has a team with this name. Choose another name.",
+    "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
     "user_missing": "We couldn't find this team member. The list may have changed.",
     "user_offboarded": "This person has left. Invite them again to give access.",
     "self_suspend": "You can't suspend your own access. Ask another Executive.",
@@ -223,7 +221,7 @@
     "playbook_directive_missing": "We couldn't find this rule. It may have been removed, or you may not have access to it.",
     "playbook_conflict_missing": "We couldn't find this clash. Refresh the page to see the rule as it stands.",
     "playbook_conflict_resolved": "Someone has already settled this clash. Refresh the page to see the rule as it stands.",
-    "playbook_needs_all_companies": "Choose All companies at the top to change a rule for every company.",
+    "playbook_needs_all_companies": "Choose All companies at the top to change a rule for every company. If you do not work in every company, ask an Executive who does.",
     "playbook_audience_not_held": "You can only write a rule for people whose rules you can read. Choose who it is for again.",
     "playbook_source_missing": "We couldn't find the Knowledge Vault file this rule comes from. It may have been archived.",
     "playbook_source_exec_only": "Rules can't be drafted from a file only Executives can find. Choose another file.",
@@ -316,7 +314,7 @@
     "price_list_approved": "This price list is already approved.",
     "price_list_overlap": "Another approved price list for this tier and company starts on the same date. Choose a different start date.",
     "price_list_version_taken": "Someone started another version of this price list at the same moment. Refresh the page and try again.",
-    "catalogue_needs_all_companies": "The catalogue is shared by every company in the group. Choose All companies at the top of the screen, then make the change again.",
+    "catalogue_needs_all_companies": "The catalogue is shared by every company in the group. Choose All companies at the top of the screen, then make the change again. If you do not work in every company, ask an Executive who does.",
     "price_list_approval_clash": "Another price list for this tier was approved at the same moment. Refresh the page and check the dates before you approve again.",
     "price_list_archive_in_use": "A price list that is in use, or was, is kept because quotes were priced from it. Start a new price list instead.",
     "role_not_editable": "This role is set by the system and can't be changed here.",
@@ -377,6 +375,8 @@
     "merge_lead_closed": "One of these leads is already won or lost, so they cannot be merged.",
     "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
+    "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
+    "member_needs_company": "Open this person from My team, where each person is listed with their company.",
     "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
     "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
     "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
@@ -400,7 +400,7 @@
     "agent_suggestion_only": "This suggestion is for you to act on yourself. Open the customer to act on it, or dismiss it.",
     "agent_needs_decision": "This suggestion needs a decision. Approve it, change it or reject it.",
     "nothing_to_change": "Choose a setting to change.",
-    "agents_need_all_companies": "Choose All companies at the top to change a setting for the whole group.",
+    "agents_need_all_companies": "Choose All companies at the top to change a setting for the whole group. If you do not work in every company, ask an Executive who does.",
     "inbox_item_missing": "This is no longer in your inbox. Someone else may have dealt with it.",
     "inbox_item_transition_not_allowed": "This suggestion has already been decided.",
     "agent_action_transition_not_allowed": "This suggestion has already been decided.",
@@ -435,6 +435,7 @@
     "merge_leads_has_sale": "The lead you are merging away has an open quote or an order. Keep that lead instead, or first withdraw its quote or cancel its order.",
     "call_logged_too_late": "A call that started before 9 PM can be logged until 9:15 PM. Log each call as soon as it ends.",
     "merge_dealer_mismatch": "One of these customers is a dealer and the other is not. Ask an Executive to make them the same kind of customer first.",
+    "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "call_start_invalid": "This call started too long ago to be logged now. Log each call as soon as it ends.",
     "customer_anonymised": "This customer's details were removed because there was no contact for a long time. Add them again as a new customer.",
     "gst_split_mismatch": "The quote’s tax is split in a way its supply does not allow, so it was left as it was. Ask for its tax to be corrected.",
@@ -772,7 +773,8 @@
     "document_missing": "We could not find this document. It may have been unfiled, or you may not be allowed to see it.",
     "document_already_unfiled": "This document is already unfiled.",
     "document_identity_kind": "This file shows an identity or bank account number, so it can only be filed as an identity proof or bank proof. Ask someone who may file identity papers, such as your project manager.",
-    "document_requirement_taken": "Someone added this requirement to the step just now. Refresh the page and change it there.",
+    "document_requirement_taken": "This step already lists that document, so nothing was changed. Refresh the page, then use Edit beside it.",
+    "document_requirement_missing": "This step no longer lists that document. Refresh the page to see its requirements.",
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
     "stock_check_missing": "This month has no stock check yet. Record one first.",
@@ -829,7 +831,7 @@
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
-    "expense_receipt_used": "One of these receipts is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
+    "expense_receipt_used": "A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
     "expense_claim_missing": "We couldn't find this expense claim. Refresh the page to see your claims.",
     "expense_claim_not_draft": "This claim has been sent for approval, so it can no longer be changed.",
@@ -1029,6 +1031,8 @@
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company.",
+    "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
+    "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "import_opening_stock_moved": "Some of this stock has moved or been set aside for an order since it was added, so nothing was taken back. Correct the quantities with a stock count instead.",
     "channel_already_active": "This number is already in use.",
     "channel_in_use": "Another number is in use here. Take that one out of use first, then bring this one back.",
@@ -1036,52 +1040,83 @@
     "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "slot_step_required": "Choose the step this visit is for.",
-    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again."
+    "reconciliation_link_changed": "Someone else has changed this record's link, so nothing was unlinked. Close this and check the record in the list again.",
+    "connection_lost": "The answer did not arrive. Check your connection and try again.",
+    "not_saved": "This did not go through, so nothing was saved. Please try again."
   },
   "auth": {
     "signIn": {
       "title": "Sign in",
       "intro": "Use your work email and the password you chose.",
-      "email": "Email",
+      "email": "Work email",
       "password": "Password",
       "submit": "Sign in",
-      "working": "Signing in…",
-      "forgot": "Forgot your password?",
-      "privacyNotice": "Privacy notice"
+      "forgot": "Forgot your password?"
     },
     "setPassword": {
       "title": "Choose your password",
-      "intro": "This password is yours alone. Use at least 12 characters; a short sentence is easy to remember and hard to guess.",
+      "intro": "Use 12 characters or more. A short sentence is easy to remember and hard to guess.",
       "password": "New password",
       "confirm": "Type it again",
+      "differ": "The two are not the same. Press the eye to see what you typed.",
       "submit": "Save password",
-      "done": "Your password is saved. You can sign in now.",
-      "goSignIn": "Go to sign in",
-      "askNew": "Ask for a new link"
+      "savedTitle": "Your password is saved",
+      "savedIntro": "Use it with your work email from now on.",
+      "savedNote": "You are ready to sign in",
+      "savedNext": "If your role needs a second check, the next page sets it up with you.",
+      "goSignIn": "Sign in",
+      "expiredTitle": "This link no longer works",
+      "expiredIntro": "An invitation link works for one day and a password link for one hour, once each.",
+      "askNew": "Get a new link",
+      "back": "Back to sign in",
+      "expiredNote": "A new link comes to the same email address, for an invitation too."
     },
     "twoFactor": {
-      "enrolTitle": "Set up your authenticator app",
-      "enrolIntro": "Your role needs a second check at sign-in. Install an authenticator app from your phone's app store, then confirm your password to begin.",
+      "step": "Step {step} of 3",
+      "enrolTitle": "Add a second check to your sign-in",
+      "enrolIntro": "Your role sees money and staff records, so a password alone is not enough.",
+      "install": "Install an authenticator app on your phone from its app store. Then confirm that it is you.",
       "password": "Your password",
-      "start": "Begin setup",
-      "scanTitle": "Scan this with your authenticator app",
-      "scanIntro": "Open the app, choose “Add account” and scan the square. If the camera doesn't work, type the key below by hand.",
-      "secretLabel": "Key to type by hand",
-      "backupTitle": "Keep these backup codes safe",
-      "backupIntro": "If you lose your phone, sign in with one of these codes. Each code works only once. Write them down or save them somewhere private.",
-      "codeLabel": "6-digit code from the app",
-      "verify": "Confirm",
-      "verifyTitle": "Enter the code from your authenticator app",
-      "verifyIntro": "Open the app on your phone and type the 6-digit code shown for Shakti Prime.",
-      "useBackupCode": "Use a backup code",
-      "useAppCode": "Use the app code",
-      "backupCodeLabel": "One of your backup codes",
-      "backToSignIn": "Back to sign in",
+      "continue": "Continue",
+      "signOut": "Sign out",
+      "connectTitle": "Connect your authenticator app",
+      "connectIntro": "The app then shows a new code for Shakti Prime every 30 seconds.",
+      "openApp": "Open authenticator app",
+      "openHint": "The app asks you to add Shakti Prime. If nothing opens, scan the square from another phone or type the key by hand.",
+      "scanOther": "Scan from another phone",
+      "scan": "In the app, choose to add an account and scan this square.",
+      "scanLabel": "The square to scan with your authenticator app",
+      "typeKey": "Type the key by hand",
+      "keyHelp": "In the app, choose to type a key. Use “Shakti Prime” as the name.",
       "copyKey": "Copy key",
-      "copyCodes": "Copy codes",
-      "downloadCodes": "Download codes",
+      "stay": "Finish all three steps in one go. If you start again you get a new key, and the entry already in your app stops working.",
+      "keepTitle": "Keep your backup codes",
+      "keepIntro": "If you lose your phone, one of these signs you in. Each works once.",
+      "codesLabel": "Your backup codes",
+      "download": "Download",
+      "print": "Print",
+      "copyCodes": "Copy",
       "copied": "Copied",
-      "codesFile": "shakti-prime-backup-codes.txt"
+      "copyFailed": "We couldn't copy it. Please write it down.",
+      "codesFile": "shakti-prime-backup-codes.txt",
+      "paperTitle": "Shakti Prime backup codes",
+      "kept": "I have kept these codes in a safe place",
+      "keptFirst": "Keep the codes first, then tick this box.",
+      "enrolCode": "6-digit code the app shows now",
+      "finish": "Finish",
+      "back": "Back",
+      "verifyTitle": "Enter the code from your phone",
+      "verifyIntro": "Open your authenticator app and type the 6 digits shown for Shakti Prime.",
+      "code": "6-digit code",
+      "verify": "Confirm",
+      "backupTitle": "Use a backup code",
+      "backupIntro": "It is one of the ten codes you kept when you set up the app. Each works once.",
+      "backupCode": "Backup code",
+      "submitBackup": "Sign in",
+      "useBackupCode": "Use a backup code",
+      "useAppCode": "Use the app instead",
+      "backToSignIn": "Back to sign in",
+      "lost": "Lost your phone and your codes? Ask an Executive to reset the app for you."
     },
     "home": {
       "title": "Welcome",
@@ -1100,11 +1135,21 @@
     },
     "forgotPassword": {
       "title": "Get a new password link",
-      "intro": "Enter your work email. If it belongs to a staff account, we'll send a link to choose a new password.",
-      "email": "Email",
+      "intro": "We send it to your work email.",
+      "email": "Work email",
       "submit": "Send link",
-      "done": "If this email belongs to a staff account, a link is on its way. It works for one hour. Check your inbox, and your spam folder too.",
-      "back": "Back to sign in"
+      "back": "Back to sign in",
+      "sentTitle": "Check your email",
+      "sentIntro": "If {email} belongs to a staff account, a link is on its way to it.",
+      "stepOpen": "Open the email named “{reset}”, or “{invitation}” if you are choosing your first password. Look in the spam folder too.",
+      "stepPress": "Open the link in it within one hour. Only the newest link works.",
+      "sendAgain": "Send it again",
+      "sentAgain": "If {email} belongs to a staff account, a newer link is on its way. The one before it no longer works.",
+      "useDifferent": "Use a different email"
+    },
+    "check": {
+      "slow": "We are checking that you're a person. If a box appears above, please answer it.",
+      "offline": "We couldn't reach Shakti Prime. Check your internet connection and try again. If it happens again, refresh the page."
     }
   },
   "nav": {
@@ -1115,6 +1160,7 @@
     "priceMaster": "Price lists",
     "imports": "Imports",
     "adminUsers": "Team members",
+    "adminTeams": "Teams",
     "adminActivity": "Activity log",
     "settingsCompanies": "Companies",
     "design": "Design preview",
@@ -1254,6 +1300,7 @@
       "priceMaster": "See the current price of every item.",
       "imports": "Bring in records from a spreadsheet file.",
       "adminUsers": "Invite staff, change their roles and sign them out.",
+      "adminTeams": "Make the teams, and see who is in each and who still needs one.",
       "adminActivity": "See who changed what, and when.",
       "settingsCompanies": "Change each company's details, logo and letterhead.",
       "design": "See every colour, text size and control in both themes.",
@@ -1342,13 +1389,13 @@
       "waiting": "Leads waiting",
       "openQueue": "Open your calls",
       "targetsHeading": "Your targets",
-      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress."
+      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress.",
+      "targetsNoTeam": "No target can be set for you until you are in a team. Ask an Executive to add you to one."
     },
     "lead": {
       "teamHeading": "Your team",
       "periodLabel": "Period",
       "setTargets": "Set targets",
-      "noTeam": "You are not in a team yet. Ask an Executive to add you to one.",
       "teamTargets": "Targets of {team}",
       "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
       "noCallers": "No callers in this team yet.",
@@ -1525,49 +1572,100 @@
     }
   },
   "mail": {
+    "foot": "Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.",
+    "ifYou": {
+      "when": "If it was you",
+      "how": "There is nothing to do."
+    },
+    "ifNotYou": {
+      "when": "If it was not you",
+      "how": "Tell your manager today, and choose a new password with \"{forgot}\" on the sign-in page."
+    },
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
-    },
-    "resetPassword": {
-      "subject": "Choose a new Shakti Prime password",
-      "body": "Hello {name},\n\nOpen this link to choose a new password for Shakti Prime:\n{url}\n\nThe link works for one hour, and only the newest link works. If you didn't ask for this, you can ignore this email; your password stays as it is.\n\nShakti Prime"
-    },
-    "signInAttempts": {
-      "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: open \"Your account\" at the top right of any screen and choose \"Change password\".\n\nShakti Prime"
-    },
-    "twoFactorReset": {
-      "subject": "Your Shakti Prime authenticator app was reset",
-      "body": "Hello {name},\n\nAn Executive has reset the authenticator app on your Shakti Prime account, and you have been signed out everywhere. Sign in again with your password and set up the authenticator app on your phone when Shakti Prime asks you to. If you didn't ask for this, tell your manager today.\n\nShakti Prime"
-    },
-    "passwordChanged": {
-      "subject": "Your Shakti Prime password was changed",
-      "body": "Hello {name},\n\nThe password of your Shakti Prime account was changed on {when} (India time). Every other device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't change it, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
-    },
-    "passwordReset": {
-      "subject": "A new Shakti Prime password was chosen",
-      "body": "Hello {name},\n\nA new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
-    },
-    "authenticatorSetUp": {
-      "subject": "An authenticator app was set up for Shakti Prime",
-      "body": "Hello {name},\n\nAn authenticator app was set up for your Shakti Prime account on {when} (India time), with a new set of backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.\n\nIf you didn't do this, tell your manager today, so an Executive can reset the app, and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
-    },
-    "backupCodesNew": {
-      "subject": "New Shakti Prime backup codes were made",
-      "body": "Hello {name},\n\nA new set of backup codes was made for your Shakti Prime account on {when} (India time). The earlier codes no longer work.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
-    },
-    "purchaseOrder": {
-      "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
+      "intro": "Choose a password, and you can sign in to Shakti Prime.",
+      "unexpectedHow": "You can ignore it."
     },
     "invitation": {
       "subject": "{inviter} invited you to Shakti Prime",
-      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "heading": "{name}, your sign-in is ready",
+      "intro": "{inviter} invited you to Shakti Prime, the system used for the daily work of {companies}.",
+      "role": "{count, plural, one {Your role is {role}.} other {Your role in each of them is {role}.}}",
+      "roles": "Your role in each of them:",
+      "roleIn": "{company}: {role}",
+      "choose": "Choose your password",
+      "until": "This works once, for one day: until {until} (India time).",
+      "later": "When you sign in later",
+      "laterHow": "Open {site}, press \"{signIn}\", and use this email address and the password you chose.",
+      "stopped": "If the link has stopped working",
+      "stoppedHow": "Open {site}, press \"{signIn}\", then \"{forgot}\", and type this email address. A new link comes to you.",
+      "unexpected": "If you did not expect this email",
+      "unexpectedHow": "Ask {inviter}. If you don't know them, you can ignore it."
+    },
+    "resetPassword": {
+      "subject": "Choose a new Shakti Prime password",
+      "heading": "{name}, choose a new password",
+      "intro": "Someone asked for a new password for your Shakti Prime account on {when} (India time).",
+      "choose": "Choose a new password",
+      "until": "This works once, for one hour: until {until} (India time). Only the newest link works.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "You can ignore this email. Your password stays as it is."
+    },
+    "signInAttempts": {
+      "subject": "Someone typed a wrong password for your Shakti Prime account",
+      "heading": "{name}, was this you?",
+      "intro": "A wrong password was typed several times for your Shakti Prime account. The last time was on {when} (India time). It may have been you.",
+      "changePassword": "Change my password",
+      "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
+      "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
+      "ifNotHow": "Change your password now, and tell your manager today.",
+      "find": "To find the box yourself",
+      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then open the menu of your account and choose \"{change}\"."
+    },
+    "twoFactorReset": {
+      "subject": "Your Shakti Prime authenticator app was reset",
+      "heading": "{name}, your authenticator app was reset",
+      "intro": "An Executive reset the authenticator app of your Shakti Prime account on {when} (India time). You have been signed out everywhere, and the earlier codes no longer work.",
+      "next": "What to do now",
+      "nextHow": "Sign in again with your password. Set up the authenticator app on your phone when Shakti Prime asks you to.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "Tell your manager today."
+    },
+    "passwordChanged": {
+      "subject": "Your Shakti Prime password was changed",
+      "heading": "{name}, your password was changed",
+      "intro": "The password of your Shakti Prime account was changed on {when} (India time) by someone who was signed in to it. Every other device has been signed out, from the website and the field app alike."
+    },
+    "passwordReset": {
+      "subject": "A new Shakti Prime password was chosen from a link",
+      "heading": "{name}, a new password was chosen from a link",
+      "intro": "A new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device has been signed out, from the website and the field app alike."
+    },
+    "authenticatorSetUp": {
+      "subject": "An authenticator app was set up for Shakti Prime",
+      "heading": "{name}, an authenticator app was set up",
+      "intro": "An authenticator app was set up for your Shakti Prime account on {when} (India time), with new backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.",
+      "ifNotHow": "Tell your manager today, so an Executive can reset the app. Then choose a new password with \"{forgot}\" on the sign-in page."
+    },
+    "backupCodesNew": {
+      "subject": "New Shakti Prime backup codes were made",
+      "heading": "{name}, new backup codes were made",
+      "intro": "New backup codes were made for your Shakti Prime account on {when} (India time). The earlier codes no longer work."
     },
     "authenticatorCodeReused": {
       "subject": "A Shakti Prime authenticator code was used twice",
-      "body": "Hello {name},\n\nA code from your authenticator app was used twice within two minutes for your Shakti Prime account on {when} (India time). The second time was refused.\n\nIf you pressed the button twice, there is nothing to do.\n\nIf you didn't, someone may know your password. Choose a new one with \"Forgot your password?\" on the sign-in screen, and tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, an authenticator code was used twice",
+      "intro": "A code from your authenticator app was used twice within two minutes for your Shakti Prime account. The second time was on {when} (India time), and it was refused.",
+      "twice": "If you pressed the button twice",
+      "ifNot": "If you did not",
+      "ifNotHow": "Someone may know your password. Choose a new one with \"{forgot}\" on the sign-in page, and tell your manager today."
+    },
+    "purchaseOrder": {
+      "subject": "Purchase order {number} from {company}",
+      "heading": "Purchase order {number}",
+      "greeting": "Hello {name},",
+      "attached": "Our purchase order {number} is attached to this email as a PDF.",
+      "reply": "If you have a question about it, reply to this email."
     }
   },
   "roles": {
@@ -2239,6 +2337,7 @@
   },
   "common": {
     "loadMore": "Load more",
+    "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
     "cancel": "Cancel",
     "close": "Close",
     "notSet": "Not set",
@@ -2301,6 +2400,17 @@
       "viewDeleted": "{name} is deleted."
     },
     "openFailed": "This did not open. Check your connection, then try again or refresh the page."
+  },
+  "unsaved": {
+    "title": "Leave without saving?",
+    "body": "What you changed here is not saved yet. If you leave now, it is lost.",
+    "keep": "Keep editing",
+    "leave": "Leave"
+  },
+  "listWait": {
+    "loading": "Loading the list",
+    "notLoaded": "The list is not shown because it did not load.",
+    "tryAgain": "Try again"
   },
   "companies": {
     "title": "Companies",
@@ -2777,9 +2887,86 @@
       "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. The form is ready for the next customer."
     }
   },
+  "teams": {
+    "title": "Teams",
+    "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in Team members.",
+    "caption": "Teams",
+    "add": "Add a team",
+    "rename": "Rename",
+    "archive": "Archive",
+    "empty": "A team lets its team lead see the team's leads, customers and calls, and lets you set targets for its callers. Add the first one.",
+    "live": "In use",
+    "archived": "Archived",
+    "noLead": "No team lead",
+    "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
+    "peopleLabel": "{count, plural, =0 {No one} one {# person} other {# people}} in {name}",
+    "columns": {
+      "name": "Team",
+      "company": "Company",
+      "leads": "Team lead",
+      "people": "People",
+      "state": "Status",
+      "actions": "Actions"
+    },
+    "without": {
+      "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
+      "sees_own_work": "Without a team, these people see only their own work:",
+      "no_target": "These people are callers. No target can be set for them until they are in a team:",
+      "roleIn": "{role}, {company}",
+      "showAll": "Show all {count}",
+      "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
+      "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
+      "addIn": "Add a team in {company}"
+    },
+    "addDialog": {
+      "title": "Add a team",
+      "intro": "A team belongs to one company. Once it is made, choose it for each person in Team members.",
+      "company": "Company",
+      "chooseCompany": "Choose a company",
+      "needsCompany": "Choose the company this team belongs to.",
+      "name": "Team name",
+      "nameHelper": "A name your staff will know, such as the town or the kind of work.",
+      "needsName": "Enter a name for the team.",
+      "submit": "Add team",
+      "done": "{name} is added. Choose it for each person in Team members.",
+      "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in Team members."
+    },
+    "renameDialog": {
+      "title": "Rename {name}",
+      "intro": "The new name shows everywhere at once, on past targets too.",
+      "submit": "Save name",
+      "done": "The team is now called {name}."
+    },
+    "archiveDialog": {
+      "title": "Archive {name}",
+      "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
+      "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in Team members, then archive it.} other {# people are still in this team. Move them to another team in Team members, then archive it.}}",
+      "submit": "Archive team",
+      "done": "{name} is archived.",
+      "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",
+      "workOnTeam": "{count, plural, one {1 open task or enquiry is still on this team. Ask a General Manager of the company to finish it, a task on the customer's page or an enquiry in Agent Inbox, then archive the team.} other {# open tasks and enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive the team.}}"
+    },
+    "peopleSheet": {
+      "title": "People in {name}",
+      "intro": "Open a person to change their team in Team members.",
+      "loading": "Loading the people in this team",
+      "empty": "No one is in this team.",
+      "leftHeading": "Open leads left behind",
+      "leftIntro": "These people are not in the team any more, but their open leads are still on it. Move the leads before you archive the team.",
+      "leftBy": "{count, plural, one {# open lead} other {# open leads}}",
+      "leftUnnamed": "Someone no longer here",
+      "leftNobody": "{count, plural, one {1 open lead has no owner. Give it to someone on Leads.} other {# open leads have no owner. Give each one to someone on Leads.}}",
+      "openLeads": "Open Leads",
+      "moveLeads": "Move all leads",
+      "moveLeadsOf": "Move all leads of {name}",
+      "retry": "Try again"
+    },
+    "leadInvited": "{name} (invited)",
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}"
+  },
   "users": {
     "title": "Team members",
-    "intro": "Everyone who can sign in, their role in each company and how they sign in.",
+    "intro": "Everyone who can sign in, their role and team in each company and how they sign in.",
     "invite": "Invite a person",
     "caption": "Team members",
     "groupNote": "Some people here also work in a company you are not viewing. To change their roles, suspend them, reset their authenticator app or end their sign-ins, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
@@ -2802,6 +2989,7 @@
       "offboarded": "Left"
     },
     "roleIn": "{company}: {role}",
+    "roleInTeam": "{company}: {role}, {team}",
     "authenticatorOn": "Set up",
     "authenticatorOff": "Not set up",
     "you": "{name} (you)",
@@ -2816,13 +3004,34 @@
       "phones": "Phones"
     },
     "rolesField": {
-      "legend": "Role in each company",
+      "legend": "Role and team in each company",
       "helper": "Choose No access for a company this person does not work in.",
-      "none": "No access"
+      "none": "No access",
+      "team": "Team in {company}",
+      "noTeam": "No team",
+      "note": {
+        "reachesTeam": "This person sees the leads, customers and calls of this team.",
+        "inTeam": "The team lead of this team sees this person's leads, customers and calls.",
+        "noLead": "This team has no team lead yet. Once it has one, they see this person's leads, customers and calls.",
+        "leadSees": "The team lead will see them.",
+        "nobodyLeads": "This team has no team lead yet, so no team lead sees them until it has one.",
+        "noTeam": "Choose a team if this person works in one.",
+        "noTeams": "This company has no team yet. Add one on the Teams page first.",
+        "needsTeam": "Without a team, this person sees only their own work.",
+        "needsTarget": "No target can be set for this person until they are in a team.",
+        "joins": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads.}}",
+        "moves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.}}",
+        "leaves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads leave the team with them. No team lead will see this work.} one {Their 1 open lead leaves the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.} other {Their # open leads leave the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.}}",
+        "uncounted": {
+          "joins": "Their leads, customers and orders go along, with the tasks and chats about their own leads.",
+          "moves": "Their leads, customers and orders go along, with the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.",
+          "leaves": "Their leads, customers and orders leave the team with them, and so do the tasks and chats about their own leads. No team lead will see this work."
+        }
+      }
     },
     "inviteDialog": {
       "title": "Invite a person",
-      "intro": "They get an email with a link to choose their password. The link works for one day.",
+      "intro": "They get an email with a link to choose their password. The link works for one day. Someone already invited gets a new link only: to change their role or team, use Change roles in their row.",
       "name": "Full name",
       "email": "Work email",
       "submit": "Send invitation",
@@ -2831,7 +3040,7 @@
     },
     "rolesDialog": {
       "title": "Change roles for {name}",
-      "intro": "They are signed out on every device and sign in again with the new roles.",
+      "intro": "They are signed out on every device and sign in again with the new roles and teams.",
       "submit": "Save roles",
       "done": "Roles changed for {name}."
     },
@@ -2973,6 +3182,9 @@
       "priceSet": "Price set",
       "userInvite": "Person invited",
       "userRoles": "Roles changed",
+      "teamCreate": "Team added",
+      "teamRename": "Team renamed",
+      "teamArchive": "Team archived",
       "userSuspend": "Person suspended",
       "userReactivate": "Person reactivated",
       "sessionRevoke": "Device signed out",
@@ -3453,6 +3665,9 @@
       "twoFactorReset": "Authenticator app reset",
       "userReactivated": "Person reactivated",
       "userRolesChanged": "Roles changed",
+      "teamCreated": "Team added",
+      "teamRenamed": "Team renamed",
+      "teamArchived": "Team archived",
       "importCommitted": "Import finished",
       "importFailed": "Import stopped",
       "importRolledBack": "Import undone",
@@ -3754,6 +3969,8 @@
       "movedSites": "Sites moved",
       "movedRelationships": "Companies moved",
       "movedLeads": "Leads moved",
+      "movedCustomers": "Customers moved",
+      "movedInboxItems": "Agent Inbox items moved",
       "movedTasks": "Tasks moved",
       "movedTags": "Tags moved",
       "movedConsents": "Consents moved",
@@ -4765,9 +4982,7 @@
     },
     "label": {
       "serial": "Serial number",
-      "item": "Item code",
       "hub": "Hub",
-      "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
       "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
@@ -4959,7 +5174,9 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print",
-      "empty": "The records held no stock here when this count started."
+      "empty": "The records held no stock here when this count started.",
+      "foundFrom": "The records had it in bin {bin}, {hub}.",
+      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
@@ -5561,6 +5778,9 @@
         "nurture": "Check in later",
         "review": "Review"
       },
+      "routed": {
+        "no_team_lead": "No team lead could review this, so it came to a manager."
+      },
       "state": {
         "open": "To do",
         "done": "Done",
@@ -5675,6 +5895,7 @@
       "removeTag": "Remove the tag {name}",
       "sizeLead": "Size this lead",
       "hideSizing": "Hide sizing",
+      "unreviewedSizing": "{kind} sizing: outside its limits and not reviewed.",
       "makeQuote": "Make a quote"
     },
     "timeline": {
@@ -6435,7 +6656,7 @@
       "created": "{name} is added to the catalogue.",
       "saved": "{name} is saved."
     },
-    "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first.",
+    "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -6451,7 +6672,8 @@
   "taxSettings": {
     "title": "Tax rates",
     "intro": "GST rates by HSN code or item, and the goods and services split of composite supplies. Quotes keep the rate they were made with.",
-    "groupNote": "These rates apply to every company in the group. To change them, choose All companies at the top of the screen first.",
+    "groupNote": "These rates apply to every company in the group. To change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "groupAsk": "These rates apply to every company in the group. Someone in Accounts or an Executive can change them, if they work in every company. Ask one of them when a rate needs to change.",
     "ratesHeading": "GST rates",
     "ratesCaption": "GST rates with the dates they apply",
     "ratesEmpty": "No GST rates yet. Accounts adds each rate with the notification it comes from.",
@@ -6792,6 +7014,7 @@
     "slaHelper": "Leave empty for no limit. A new lead should be called within this time.",
     "savePipeline": "Save pipeline",
     "pipelineSaved": "{name} is saved.",
+    "nothingToSave": "Nothing has changed, so there is nothing to save.",
     "stages": "Stages of {name}",
     "closing": "Closes the lead",
     "requiredNone": "No details needed to move on",
@@ -6965,6 +7188,12 @@
       "savedAt": "Worked out on <time>{when}</time>",
       "inBounds": "Within limits",
       "outOfBounds": "Outside limits",
+      "nobodyToReview": {
+        "someone_now": "No one was there to review this sizing. Someone is now, so whoever worked out this size should do it again.",
+        "no_team": "This lead is in no team, so no team lead can review this sizing. Give the lead to a person in a team, then work out the size again.",
+        "only_recorder": "Only the person who worked out this size could review it, and someone else must. Once this company has another Executive or General Manager, work out the size again.",
+        "nobody": "No one in this company can review this sizing. Ask an Executive to add a team lead or a General Manager, then work out the size again."
+      },
       "advice": "Advice",
       "headTitle": "Total height to lift",
       "staticHead": "Water level and outlet height",
@@ -7038,6 +7267,7 @@
     "myQueue": "My queue",
     "myTeam": "My team",
     "viewing": "{name}'s queue",
+    "viewingIn": "{name}'s queue in {company}",
     "backToTeam": "Back to my team",
     "viewLabel": "Queues",
     "queue": {
@@ -7211,6 +7441,7 @@
       "lead": "Possible duplicate lead"
     },
     "match": "{confidence}% match",
+    "mergeByManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to merge them.",
     "reason": {
       "phone": "Same phone number",
       "name_village": "Same name and village"
@@ -7548,6 +7779,9 @@
       "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
       "answers": "Customer wrote",
       "answersFile": "A picture or file",
+      "wroteAgain": "The customer has written again since, <time>{when}</time>. Read the chat before you send this.",
+      "openChat": "Open the chat",
+      "newTab": " (opens in a new tab)",
       "ask": {
         "approveTitle": "Approve this suggestion?",
         "approveIntro": "{suggestion}. It is carried out as soon as you approve.",
@@ -7606,7 +7840,7 @@
       "title": "Agents",
       "intro": "Choose how far each agent may go on its own and how much it may spend a day, and stop any agent at once.",
       "levelGroup": "These settings apply to every company. Choose a company at the top to set one company apart.",
-      "levelCompany": "These settings apply to {company} only. Choose All companies at the top to change them for the whole group.",
+      "levelCompany": "These settings apply to {company} only. A person who works in every company changes them for the whole group, after choosing All companies at the top.",
       "notConnected": "The AI service is not connected yet, so agents make no calls. These settings apply once it is.",
       "allHeading": "All agents",
       "allRunning": "All agents may run.",
@@ -7976,6 +8210,7 @@
       "introCompany": "Each time an agent worked for {company} in the last 30 days, newest first. Open a run to read what the agent was given and what it answered.",
       "back": "Back to agents",
       "agentFilter": "Agent",
+      "companyFilter": "Company",
       "outcomeFilter": "How it ended",
       "allAgents": "All agents",
       "allOutcomes": "Any ending",
@@ -8560,7 +8795,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If no step of its project is done, the project and its visits still to come are cancelled too, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -8706,7 +8941,9 @@
     },
     "form": {
       "heading": "Set a target",
-      "noSubjects": "There are no callers or teams to set a target for yet. Add people to a team in Team members.",
+      "noSubjects": "There are no callers or teams to set a target for yet. Ask an Executive to make a team and add the callers to it.",
+      "noSubjectsMake": "There are no callers or teams to set a target for yet. Make a team first, then add each caller to it in Team members.",
+      "openTeams": "Open Teams",
       "subject": "For",
       "subjectChoose": "Choose a caller or a team",
       "subjectMissing": "Choose who the target is for.",
@@ -8736,7 +8973,8 @@
     "current": {
       "heading": "Targets now",
       "caption": "Targets in force today",
-      "empty": "No targets are set yet. Choose who it is for and what to count above."
+      "empty": "No targets are set yet. Choose who it is for and what to count above.",
+      "emptyNobody": "No targets are set yet."
     },
     "history": {
       "heading": "Recently set",
@@ -8817,6 +9055,7 @@
     "myTeam": "My team",
     "viewLabel": "Leads shown",
     "viewing": "{name}'s leads",
+    "viewingIn": "{name}'s leads in {company}",
     "backToTeam": "Back to my team",
     "teamIntro": "Choose a person of your team to see their leads and what they should do next.",
     "teamCaption": "People of your team",
@@ -9078,6 +9317,9 @@
     "disconnect": "Disconnect",
     "disconnectLabel": "Disconnect {name}",
     "disconnected": "{name} is disconnected.",
+    "disconnectTitle": "Disconnect {name}?",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "connectTitle": "Connect a form",
     "changeTitle": "Change a form",
     "dialogIntro": "Choose where its leads go and match each question of the form to a lead detail.",
@@ -9152,6 +9394,8 @@
     "turnedOff": "Turned off on <time>{when}</time>.",
     "turnOff": "Turn off",
     "turnOffLabel": "Turn off {label}",
+    "turnOffTitle": "Turn off {label}?",
+    "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one.",
     "keyTurnedOff": "{label} is turned off.",
     "off": "Off",
     "keySite": "Website the key is for",
@@ -9233,7 +9477,8 @@
       "deleteForGood": "Delete for good",
       "keepIt": "Keep it",
       "question": "Delete this conversation and all its answers?",
-      "done": "Conversation deleted."
+      "done": "Conversation deleted.",
+      "doneNamed": "The conversation “{title}” is deleted."
     }
   },
   "whatsappTemplates": {
@@ -9253,6 +9498,7 @@
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
+    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save.",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
     "save": "Save",
@@ -9875,9 +10121,6 @@
       "vendorTitle": "Change the vendor",
       "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
       "vendorConfirm": "Change vendor",
-      "leaveTitle": "Leave without saving",
-      "leaveIntro": "What you entered on this order is not saved yet, and it is lost if you leave.",
-      "leaveConfirm": "Leave",
       "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it."
     },
     "receive": {
@@ -10426,7 +10669,9 @@
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
           "cancelled": "Count cancelled."
-        }
+        },
+        "foundFrom": "The records had it in bin {bin}, {hub}.",
+        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
       },
       "cancelCount": "Cancel count",
       "cancelFor": "Cancel count: {hub}",
@@ -12531,6 +12776,14 @@
     "revoke": "Turn off",
     "revokeLabel": "Turn off {name}",
     "revoked": "{name} is turned off. Its keys no longer work.",
+    "groupNote": "The connector serves every company in the group. To set one up, change its keys, turn it off or publish a version, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+    "groupAsk": "The connector serves every company in the group. Ask an Executive who works in every company to set one up, change its keys, turn it off or publish a version.",
+    "retireTitle": "Turn the old key off?",
+    "retireBody": "After this only the new key, which ends with {nextKeyHint}, works. If {name} still uses the old one, which ends with {keyHint}, its records stop coming in until the new key is typed into its setup. A key that is turned off cannot be turned on again.",
+    "revokeTitle": "Turn off {name}?",
+    "revokeBody": "Its keys stop working and no more Tally records come in through it. It cannot be turned on again: you would set up a new connector and type its key in on the office computer. Records already here stay.",
+    "unlinkTitle": "Unlink {tally}?",
+    "unlinkBody": "Its records stop coming in to {company}. Records already here stay, and you can link it again later.",
     "off": "Turned off",
     "companiesHeading": "Tally companies",
     "noCompanies": "No Tally company is linked yet. Its records are not read until one is.",
@@ -12777,7 +13030,9 @@
       "mandatoryCheck": "Must be filed before the step is completed",
       "activeCheck": "In use",
       "submitRequirement": "Save requirement",
-      "savedToast": "Requirement saved."
+      "savedToast": "Requirement saved.",
+      "requirementHelper": "Only documents this step does not list yet. To change one it lists, use Edit beside it.",
+      "stepListsAll": "This step already lists every document. Use Edit beside one to change it."
     },
     "intakeState": {
       "pending": "Received",
@@ -13615,13 +13870,6 @@
       "copyHelp": "To be paid for these spends, copy them to a new claim. The receipts come with them, so you can put right what was wrong and send it again.",
       "copiedHelp": "These spends are already on your claim of {total}, started on {day}, so they can't be copied again. The same bill can't be claimed twice.",
       "open": "Open that claim"
-    },
-    "leaveDialog": {
-      "title": "Leave without saving?",
-      "intro": "What you changed on this claim since it was last saved will be lost. To keep it, go back to the claim and choose Save for later.",
-      "submit": "Leave",
-      "keep": "Keep editing",
-      "close": "Close"
     }
   },
   "checklists": {
@@ -14357,8 +14605,8 @@
       "open": "Open",
       "closed": "Closed",
       "back": "All incidents",
-      "tellBoard": "Board told",
-      "tellPeople": "People told",
+      "tellBoard": "Mark the Board as told",
+      "tellPeople": "Mark people as told",
       "addStep": "Add step",
       "close": "Close incident",
       "pageTitle": "Privacy incident",
@@ -14378,11 +14626,24 @@
   "privacyNotice": {
     "metaTitle": "Privacy notice · Shakti Prime",
     "title": "Privacy notice",
+    "inForce": "In force since {date}.",
     "intro": "This notice explains how the companies of the Shakti group (Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF) use the personal details of customers, people who contact us and staff, and how you can use your rights under India's Digital Personal Data Protection Act, 2023.",
+    "partsLabel": "Parts of this notice",
     "sections": {
       "collect": {
         "heading": "What we collect",
-        "body": "Your name, phone numbers and email address; your address, village and the details of your site; what you ask us about and what we quote, sell, deliver and install for you; our calls and WhatsApp messages with you; your payments; when you agreed to be contacted; photos of your site and of the work, with where and when each was taken; and your signature when the work is handed over. For our staff, we also keep each attendance check-in with the place it was made. We never keep Aadhaar numbers: if a document shows one, we hide all but its last four digits before we store it."
+        "items": {
+          "name": "Your name, phone numbers and email address",
+          "place": "Your address, village and the details of your site",
+          "business": "What you ask us about and what we quote, sell, deliver and install for you",
+          "talk": "Our calls and WhatsApp messages with you",
+          "payments": "Your payments",
+          "consent": "When you agreed to be contacted",
+          "photos": "Photos of your site and of the work, with where and when each was taken",
+          "signature": "Your signature when the work is handed over"
+        },
+        "staff": "For our staff, we also keep each attendance check-in with the place it was made.",
+        "aadhaar": "<strong>We never keep Aadhaar numbers:</strong> if a document shows one, we hide all but its last four digits before we store it."
       },
       "why": {
         "heading": "Why we use it",
@@ -14395,12 +14656,32 @@
       "keep": {
         "heading": "How long we keep it",
         "items": {
-          "tax": "Bills, orders that were dispatched or invoiced, proformas and payments: 8 years.",
-          "kyc": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents: for the life of the project and 8 years after it.",
-          "recordings": "Recordings of calls: 12 months. The written transcript and summary of a call stay after its recording is removed.",
-          "media": "Photos and documents you send on WhatsApp: 3 years. The text of the messages stays.",
-          "enquiries": "Enquiries that did not go ahead: your details are removed 24 months after we last heard from you.",
-          "audit": "The record of who changed what, and when: 8 years."
+          "tax": {
+            "what": "Bills, orders that were dispatched or invoiced, proformas and payments",
+            "period": "8 years"
+          },
+          "kyc": {
+            "what": "Identity documents (with the Aadhaar number hidden), electricity bills and subsidy documents",
+            "period": "For the life of the project and 8 years after it"
+          },
+          "recordings": {
+            "what": "Recordings of calls",
+            "period": "12 months",
+            "note": "The written transcript and summary of a call stay after its recording is removed."
+          },
+          "media": {
+            "what": "Photos and documents you send on WhatsApp",
+            "period": "3 years",
+            "note": "The text of the messages stays."
+          },
+          "enquiries": {
+            "what": "Enquiries that did not go ahead",
+            "period": "Your details are removed 24 months after we last heard from you"
+          },
+          "audit": {
+            "what": "The record of who changed what, and when",
+            "period": "8 years"
+          }
         }
       },
       "rights": {
@@ -14408,7 +14689,7 @@
         "body": "You can ask us to show you the records we hold about you, to correct them, or to erase them, apart from records the law requires us to keep. You can withdraw your consent at any time, and you can complain to us. We reply to you in writing."
       },
       "how": {
-        "heading": "How to use them",
+        "heading": "How to use your rights",
         "withContact": "Write to or call the grievance officer of the company you deal with, named below. We may ask you to show who you are before we act.",
         "withoutContact": "Tell any of our staff, who will pass it on to the right person. We may ask you to show who you are before we act."
       },
@@ -14421,9 +14702,7 @@
         "body": "If a leak or loss puts your details at risk, we tell you and the Data Protection Board, and say what we are doing about it."
       }
     },
-    "contactsHeading": "Grievance officers",
-    "contactLine": "{company}: {name}, {email}, {phone}",
-    "home": "Shakti Prime home"
+    "contactsHeading": "Grievance officers"
   },
   "discomPacks": {
     "title": "Packs for the electricity company",
@@ -14967,6 +15246,13 @@
     "download": "Download file",
     "fileName": "{report} {date}.csv",
     "downloaded": "The file is saved in your downloads."
+  },
+  "publicPages": {
+    "skip": "Skip to the page",
+    "home": "Shakti Prime home",
+    "privacyNotice": "Privacy notice",
+    "footNote": "The business system of the Shakti group, Jaipur.",
+    "inviteNote": "New to the team? Ask your manager for an invitation. It comes by email."
   },
   "pictureViewer": {
     "opening": "The picture is opening.",

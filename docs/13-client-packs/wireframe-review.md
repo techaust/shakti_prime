@@ -28,7 +28,8 @@ Two things are reviewed together:
 | Quotes | `/quotes` | The list of quotes, the quote builder with prices from the customer's price list and GST worked out by the system, the quote page to send, withdraw or quote again, and the printed quote | Executive, General Manager, Sales Team Lead, tele-callers, Store Manager, Project Manager, Accounts see the list; the first five make quotes |
 | Duplicates | `/duplicates` | Leads and customers the system thinks are the same person, to merge, keep apart or undo a merge | Executive, General Manager, Sales Team Lead |
 | Agent Inbox | `/inbox` | Suggestions from the AI assistants, to approve or decline; the icon in the top bar shows how many are waiting | Executive, General Manager, Sales Team Lead, tele-callers, Store Manager, Inventory Manager, Project Manager, Accounts |
-| Team members | `/admin/users` | List, invite, change role, reset a lost authenticator app | Executive |
+| Team members | `/admin/users` | List, invite, change role and team, reset a lost authenticator app | Executive |
+| Teams | `/admin/teams` | The teams of each company, who leads each, who is in it, and who still needs one | Executive |
 | Activity log | `/admin/activity` | Who changed what and when | Executive, General Manager, Accounts |
 | Customers | `/customers` | Customers list with search and saved views; phone numbers shown by their last four digits | Every role but HR Admin |
 | Customer page | `/customers/<customer>` | Contacts, sites, leads, the timeline, tasks, tags and consent with its proof, on one page | Every role but HR Admin |
