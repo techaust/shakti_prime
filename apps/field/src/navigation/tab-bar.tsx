@@ -26,8 +26,16 @@ const PLACES = [
   { route: 'settings', label: 'tabs.settings', icon: 'settings' },
 ] as const satisfies readonly { route: string; label: MessageKey; icon: IconName }[];
 
-/** The place a route belongs to: a job, opened from Today, keeps Today marked. */
-export const placeOf = (route: string): string => (route.startsWith('job/') ? 'index' : route);
+/** The places that open what the phone keeps, beside Today: its way back leads to the one it came from. */
+export type KeptFrom = 'settings' | 'conflicts';
+export const keptFrom = (params: unknown): KeptFrom | undefined => {
+  const from = (params as { from?: unknown } | undefined)?.from;
+  return from === 'settings' || from === 'conflicts' ? from : undefined;
+};
+
+/** The place a route belongs to: a job is Today's, and what the phone keeps is of where it opened. */
+export const placeOf = (route: string, params?: unknown): string =>
+  route.startsWith('job/') ? 'index' : route === 'kept' ? (keptFrom(params) ?? 'index') : route;
 
 interface Hiding {
   /** The screens that need the whole phone now, by their route's key, each with how many parts ask. */
@@ -99,7 +107,7 @@ export function FieldTabBar({ state, emitter, navigateToTab, insets }: TabBarPro
   }, []);
   const route = state.routes[state.index];
   if (route === undefined || typing || (hidden[route.key] ?? 0) > 0) return null;
-  const here = placeOf(route.name);
+  const here = placeOf(route.name, route.params);
   return (
     <Bar
       below={insets.bottom}

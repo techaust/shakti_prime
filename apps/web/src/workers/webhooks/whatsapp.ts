@@ -5,6 +5,7 @@ import {
   type StoredContentType,
   type WhatsAppInboundMessage,
   type WhatsAppStatus,
+  type WhatsAppStatusRecorded,
   type WhatsAppWebhook,
 } from '@shakti/contracts';
 import {
@@ -40,6 +41,7 @@ import { MediaTooLarge, type DownloadedMedia } from '../../integrations/whatsapp
 import { logger as appLogger } from '../../log';
 import { systemWorkersPrincipal } from '../events/system-principal';
 import { queueAnswer, statusAnswer } from '../messaging/answers';
+import { tellNotDelivered } from '../messaging/not-reached';
 import { handleCodeReply } from '../messaging/quote-press';
 import type { WebhookHandled, WebhookHandlerContext } from './registry';
 
@@ -262,7 +264,8 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * on a repeated delivery and is safe to run twice (the intake by its idempotency key, the opt-out
  * and the hand-off by their definers, the welcome once per thread and the confirmation once after
  * each STOP by `app.whatsapp_queue_message()`), so a delivery that failed after the record
- * finishes on its next try. Statuses move a message forward; template events record
+ * finishes on its next try. Statuses move a message forward, and one that says a cancelled visit's
+ * message was not delivered tells the office to call (`tellNotDelivered()`); template events record
  * a template's status in each company that registered it; a quality update is kept by its number,
  * in use or not, for the messaging worker's hold and Integration Health. Customer text is
  * untrusted and never logged.
@@ -316,7 +319,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
             );
           }
           for (const status of value.statuses ?? []) {
-            await handleStatus(status, run);
+            await handleStatus(status, run, principal, context.requestId);
           }
         } else if (change.field === 'message_template_status_update') {
           const value = change.value as {
@@ -538,15 +541,25 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
   async function handleStatus(
     status: WhatsAppStatus,
     run: <T>(command: Parameters<typeof executeCommand>[2], input: unknown) => Promise<T>,
+    principal: Principal,
+    requestId: string,
   ): Promise<void> {
     if (status.status === 'deleted') return;
     const code = status.errors?.[0]?.code;
-    await run(recordWhatsAppStatus, {
+    const recorded = await run<WhatsAppStatusRecorded>(recordWhatsAppStatus, {
       providerMessageId: status.id,
       status: status.status,
       at: instant(status.timestamp),
       errorCode: code === undefined || code < 0 ? null : code,
     });
+    // Asked however often the report comes, so a stop before the notice is made up for; the notice
+    // is written once.
+    if (recorded.status === 'failed' && recorded.messageId !== null && recorded.entityId !== null) {
+      await tellNotDelivered(principal, requestId, {
+        entityId: recorded.entityId,
+        messageId: recorded.messageId,
+      });
+    }
   }
 
   async function keepMedia(

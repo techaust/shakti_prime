@@ -12,7 +12,11 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  onFormerNumber,
   principalFor,
+  testPhone,
+  whatsappChannel,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -54,6 +58,7 @@ import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { heldCommand, meets } from '../held-command';
 import {
   balanceOf,
   reservationFixture,
@@ -950,13 +955,13 @@ describe('a split order across two hubs', () => {
       orderComplete: true,
     });
     // No value or cost rides in an event or an audit row.
-    for (const e of events) expect(JSON.stringify(e.payload_json)).not.toMatch(/22000|value|cost/i);
+    for (const e of events) expect(withoutIds(e.payload_json)).not.toMatch(/22000|value|cost/i);
     const audits = await asMigrator(
       (m) => m<{ after: unknown }[]>`
         select after_json as after from audit_logs
          where aggregate_id in (${first.dispatchId}, ${second.dispatchId})`,
     );
-    for (const a of audits) expect(JSON.stringify(a.after)).not.toMatch(/22000|3000\.00|cost/i);
+    for (const a of audits) expect(withoutIds(a.after)).not.toMatch(/22000|3000\.00|cost/i);
   });
 });
 
@@ -1000,6 +1005,25 @@ describe('inventory.dispatch.cancel', () => {
       reason: 'Customer asked to wait',
     });
     expect(out.state).toBe('cancelled');
+    // Its challan was numbered, so the cancel asks for it again, marked: no other event names it.
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from delivery_challans where dispatch_id = ${made.dispatchId}`,
+    );
+    expect(await eventsOf(challan?.id ?? '')).toEqual([]);
+    expect((await eventsOf(made.dispatchId)).map((e) => [e.type, e.payload_json.version])).toEqual([
+      ['print.document.requested', 1],
+      ['inventory.dispatch.cancelled', undefined],
+      ['print.document.requested', 2],
+    ]);
+    expect(
+      (await eventsOf(made.dispatchId))
+        .filter((e) => e.type === 'print.document.requested')
+        .map((e) => [e.payload_json.documentType, e.payload_json.documentId]),
+    ).toEqual([
+      ['delivery_challan', challan?.id],
+      ['delivery_challan', challan?.id],
+    ]);
     expect(await balanceOf(E, s.binA, item)).toEqual(before.item);
     expect(await balanceOf(E, s.binA, pump)).toEqual(before.pump);
     expect(await balanceOf(E, s.dispatch, item)).toEqual({ onHand: '0.000', reserved: '0.000' });
@@ -1022,6 +1046,49 @@ describe('inventory.dispatch.cancel', () => {
     expect((await linesOf(again.dispatchId)).map((l) => l.qty)).toEqual(['4.000', '1.000']);
   });
 
+  it('asks for the marked challan when the dispatch was made ready while it was being cancelled', async () => {
+    const item = await freshItem();
+    await gain(s.binA, item, '2.000');
+    const { orderId } = await confirmedOrder([{ itemId: item, qty: '2.000', total: '100.00' }]);
+    const { dispatchId } = await create(manager, orderId);
+    const [line] = await linesOf(dispatchId);
+    if (!line) throw new Error('no line');
+    await pick(manager, dispatchId, line.id, { qty: '2.000' });
+    // One person makes it ready; another, who still reads a draft with no challan, cancels it.
+    const readied = await heldCommand<DispatchChangedDto>(manager, readyDispatch, {
+      entityId: E,
+      dispatchId,
+    });
+    const met = await meets(readied, () =>
+      run(manager, cancelDispatch, { entityId: E, dispatchId, reason: 'Customer asked to wait' }),
+    );
+    expect(met).toMatchObject({
+      held: { state: 'ready' },
+      waited: true,
+      other: { state: 'cancelled', challanNo: met.held.challanNo },
+      refused: undefined,
+    });
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from delivery_challans where dispatch_id = ${dispatchId}`,
+    );
+    expect(
+      (await eventsOf(dispatchId))
+        .filter((e) => e.type === 'print.document.requested')
+        .map((e) => [e.payload_json.documentId, e.payload_json.version]),
+    ).toEqual([
+      [challan?.id, 1],
+      [challan?.id, 2],
+    ]);
+    // The trail says what was cancelled: a dispatch that was ready, not the draft read before.
+    const [trail] = await asMigrator(
+      (m) => m<{ before: unknown }[]>`
+        select before_json as before from audit_logs
+         where aggregate_id = ${dispatchId} and command = 'inventory.dispatch.cancel'`,
+    );
+    expect(trail?.before).toEqual({ dispatchState: 'ready' });
+  });
+
   it('releases the reservations with the order’s cancellation when the order was cancelled', async () => {
     const item = await freshItem();
     await gain(s.binA, item, '2');
@@ -1041,6 +1108,10 @@ describe('inventory.dispatch.cancel', () => {
       dispatchId: made.dispatchId,
       reason: 'Order cancelled',
     });
+    // Cancelled while it was picked, before any challan: nothing is printed.
+    expect((await eventsOf(made.dispatchId)).map((e) => e.type)).toEqual([
+      'inventory.dispatch.cancelled',
+    ]);
     const held = await reservationsOf(orderId);
     expect(held.map((r) => [r.state, r.releaseKind])).toEqual([['released', 'order_cancelled']]);
     expect(await balanceOf(E, s.binA, item)).toEqual({ onHand: '2.000', reserved: '0.000' });
@@ -1291,7 +1362,7 @@ describe('the e-way bill watch (INV-05)', () => {
       new Set(['eway_bill_lapsed/dispatch']),
     );
     // No value rides in the alert.
-    for (const e of await alerts()) expect(JSON.stringify(e.payload_json)).not.toMatch(/67200/);
+    for (const e of await alerts()) expect(withoutIds(e.payload_json)).not.toMatch(/67200/);
   });
 
   it('is the platform’s alone, and only in the company of the request', async () => {
@@ -1387,7 +1458,7 @@ describe('the dispatch screens’ reads', () => {
     expect((await read(manager)).needsEwayBill).toBe(false);
     // Nothing the dispatch emitted or audited carries it.
     for (const e of await eventsOf(made.dispatchId)) {
-      expect(JSON.stringify(e.payload_json)).not.toMatch(/500(\.00)?\b/);
+      expect(withoutIds(e.payload_json)).not.toMatch(/500(\.00)?\b/);
     }
     const audits = await asMigrator(
       (m) => m<{ row: string }[]>`
@@ -1679,7 +1750,7 @@ describe('the delivery challan’s print', () => {
         values (${pdf}, ${E}, 'challan_pdf', 'test', ${`test/${pdf}`}, 'challan.pdf', 'application/pdf',
                 1, ${'c'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
     );
-    const attach = { entityId: E, challanId: challan?.id ?? '', fileId: pdf };
+    const attach = { entityId: E, challanId: challan?.id ?? '', fileId: pdf, version: 1 };
     expect(await run(workers(), attachChallanPdf, attach)).toEqual({
       challanId: challan?.id,
       pdfFileId: pdf,
@@ -1693,9 +1764,119 @@ describe('the delivery challan’s print', () => {
       run(workers(), attachChallanPdf, { ...attach, entityId: 3 }),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
+
+  it('keeps both files of a dispatch cancelled after its challan was printed, the marked one once', async () => {
+    const { dispatchId } = await readyDispatchOf('1000.00');
+    const [challan] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from delivery_challans where dispatch_id = ${dispatchId}`,
+    );
+    const challanId = challan?.id ?? '';
+    const pdf = async () => {
+      const id = newId();
+      await asMigrator(
+        (
+          m,
+        ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                    status, created_by)
+          values (${id}, ${E}, 'challan_pdf', 'test', ${`test/${id}`}, 'challan.pdf', 'application/pdf',
+                  1, ${'c'.repeat(64)}, 'ready', ${SYSTEM_WORKERS_PRINCIPAL_ID})`,
+      );
+      return id;
+    };
+    const attach = (fileId: string, version: number) =>
+      run(workers(), attachChallanPdf, { entityId: E, challanId, fileId, version });
+    const load = () => asPrincipal(workers(), (ctx) => loadChallanForPrint(ctx, challanId));
+    const sheet = () =>
+      asPrincipal(manager, (ctx) => readDispatchSheet(ctx, { entityId: E, dispatchId }));
+    const [first, marked, third] = [await pdf(), await pdf(), await pdf()];
+    await attach(first, 1);
+    // A live dispatch has no marked challan.
+    await expect(attach(marked, 2)).rejects.toMatchObject({ code: 'conflict' });
+    expect(await load()).toMatchObject({ state: 'ready', cancelledAt: null });
+    expect((await sheet()).challan).toMatchObject({ pdfFileId: first, cancelledPdfFileId: null });
+
+    await run(manager, cancelDispatch, {
+      entityId: E,
+      dispatchId,
+      reason: 'Customer asked to wait',
+    });
+    const printed = await load();
+    const [stored] = await asMigrator(
+      (m) => m<{ at: Date }[]>`
+        select state_changed_at as at from dispatches where id = ${dispatchId}`,
+    );
+    expect(printed.state).toBe('cancelled');
+    expect(new Date(printed.cancelledAt ?? '')).toEqual(stored?.at);
+    // The goods it listed are still listed; why it was cancelled is never in the answer.
+    expect(printed.lines).toHaveLength(1);
+    expect(JSON.stringify(printed)).not.toContain('Customer asked to wait');
+
+    expect(await attach(marked, 2)).toMatchObject({ pdfFileId: marked });
+    expect(await attach(marked, 2)).toMatchObject({ pdfFileId: marked });
+    await expect(attach(third, 2)).rejects.toMatchObject({ code: 'conflict' });
+    await expect(attach(third, 1)).rejects.toMatchObject({ code: 'conflict' });
+    expect((await sheet()).challan).toMatchObject({
+      pdfFileId: first,
+      cancelledPdfFileId: marked,
+    });
+  });
 });
 
 describe('the dispatched milestone (WA-01)', () => {
+  it('goes to the customer’s chat, never to one on a number the company no longer uses', async () => {
+    const template = await run<{ id: string }>(exec, registerWhatsAppTemplate, {
+      entityId: E,
+      name: `d2_dispatched_ok_${f.tag.toLowerCase()}`,
+      label: 'D2 test dispatched, approved',
+      category: 'utility',
+      params: ['Order', 'Challan'],
+    });
+    await asMigrator(
+      (m) => m`update whatsapp_templates set status = 'approved' where id = ${template.id}`,
+    );
+    await run(exec, setWhatsAppMilestone, {
+      entityId: E,
+      milestone: 'dispatched',
+      templateId: template.id,
+    });
+    const channel = await whatsappChannel(E);
+    const [contact, thread, phone] = [newId(), newId(), testPhone()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by)
+          values (${contact}, 'D2 whatsapp contact', ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_whatsapp, created_by)
+          values (${newId()}, ${contact}, ${`+91${phone}`}, true, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${f.account}, ${contact}, 'owner', ${exec.id})`;
+        await tx`insert into consents (id, contact_id, channel, purpose, source, text_version,
+                                       given_at, created_by)
+          values (${newId()}, ${contact}, 'whatsapp', 'service', 'whatsapp_opt_in', 'd2-test', now(),
+                  ${exec.id})`;
+        await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
+                                               last_inbound_at, created_by)
+          values (${thread}, ${E}, ${channel.channelId}, ${`91${phone}`}, ${f.account}, now(),
+                  ${exec.id})`;
+      }),
+    );
+    const sendLeft = async () => {
+      const { dispatchId } = await readyDispatchOf('1000.00');
+      await run(manager, departDispatch, { entityId: E, dispatchId });
+      return run<{ outcome: string; threadId: string | null }>(workers(), sendWhatsAppMilestone, {
+        entityId: E,
+        milestone: 'dispatched',
+        subjectKind: 'dispatch',
+        subjectId: dispatchId,
+        threadId: null,
+        values: ['SO', 'DC'],
+      });
+    };
+    expect(await sendLeft()).toMatchObject({ outcome: 'queued', threadId: thread });
+    await onFormerNumber(thread);
+    expect(await sendLeft()).toMatchObject({ outcome: 'no_chat', threadId: null });
+  });
+
   it('goes once for each delivery that left, never for a collection, with the order and challan numbers', async () => {
     const template = await run<{ id: string }>(exec, registerWhatsAppTemplate, {
       entityId: E,

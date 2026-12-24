@@ -20,11 +20,12 @@ import {
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  onFormerNumber,
   principalFor,
   testPhone,
   testTag,
-  type WhatsAppChannelFixture,
   whatsappChannel,
+  type WhatsAppChannelFixture,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -57,6 +58,7 @@ import { attachQuotePdf } from '../../src/commands/sales/attach-quote-pdf';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { createQuote } from '../../src/commands/sales/create-quote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
+import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/answers';
 import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
@@ -410,6 +412,42 @@ describe('sales.quote.send by WhatsApp (SAL-05)', () => {
     const cc = await createTestPrincipal('tele_caller_cc', [E]);
     expect(await failure(cc, sendQuote, input)).toMatchObject({ code: 'forbidden' });
     expect(await failure(execOther, sendQuote, input)).toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('a chat on a number the company no longer uses', () => {
+  it('is no chat for a quote before it is sent, nor for the quote’s or the order’s message', async () => {
+    const { customer, threadId, quote } = await whatsappQuote();
+    const next = await draftQuote(customer);
+    const accepted = await acceptRemote(quote.id, threadId);
+    await run(lc, confirmSalesOrder, { entityId: E, orderId: accepted.orderId });
+    const readiness = () =>
+      asPrincipal(lc, (ctx) => readQuoteWhatsAppReadiness(ctx, { entityId: E, quoteId: next.id }));
+    expect(await readiness()).toEqual({ ready: true, reason: null });
+    await onFormerNumber(threadId);
+    expect(await readiness()).toEqual({ ready: false, reason: 'whatsapp_quote_no_chat' });
+    const other = await whatsappQuote();
+    await onFormerNumber(other.threadId);
+    const queue = (input: object) =>
+      run(workers(), sendWhatsAppMilestone, { entityId: E, ...input });
+    expect(
+      await queue({
+        milestone: 'quote_sent',
+        subjectKind: 'quote',
+        subjectId: other.quote.id,
+        threadId: other.threadId,
+        values: ['Q', 'Rs 1.00', '31-12-2026'],
+      }),
+    ).toMatchObject({ outcome: 'no_chat', threadId: null });
+    expect(
+      await queue({
+        milestone: 'order_confirmed',
+        subjectKind: 'sales_order',
+        subjectId: accepted.orderId,
+        threadId: null,
+        values: [accepted.soNo, 'Rs 1.00'],
+      }),
+    ).toMatchObject({ outcome: 'no_chat', threadId: null });
   });
 });
 
@@ -1049,6 +1087,7 @@ describe('messaging.answer.queue (docs/03-roadmap-appendix/phase2.md §7.1)', ()
     const extras = await asPrincipal(workers(), (context) => readSendExtras(context, codeId));
     expect(extras).toEqual({
       milestone: null,
+      visit: null,
       templatePurpose: 'acceptance_code',
       file: null,
       templateHeader: 'none',
@@ -1275,6 +1314,7 @@ describe('the platform’s reads of a press and a send (§7.1)', () => {
         subjectId: quote.id,
         requestedBy: lc.id,
       },
+      visit: null,
       templatePurpose: null,
       file: {
         bucket: 'local',

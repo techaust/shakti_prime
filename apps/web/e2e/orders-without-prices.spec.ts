@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
 import {
   dataGrid,
@@ -60,44 +60,41 @@ interface Answer {
   text: string;
 }
 
-interface Answers {
-  /** Every answer so far, once the ones still on their way are read too. */
-  all: () => Promise<Answer[]>;
-}
-
 /**
  * Every page, page part and action answer of `/orders`, or of the pages asked for, the server sends from now on, read before the
  * browser has it: a streamed answer's text is lost to a listener once the page moves on.
  */
-async function answersOf(page: Page, of = /^\/orders(\/|$)/): Promise<Answers> {
-  const seen: Answer[] = [];
-  const underWay = new Set<Promise<void>>();
-  const read = async (route: Route): Promise<void> => {
-    const request = route.request();
-    const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
-    // The page closed or gave the part up: it never reached the browser.
-    if (response === undefined) return;
-    seen.push({
-      kind: request.method() === 'POST' ? 'action' : request.resourceType(),
-      text: await response.text(),
-    });
-    await route.fulfill({ response }).catch(() => undefined);
-  };
+async function answersOf(
+  page: Page,
+  of = /^\/orders(\/|$)/,
+): Promise<{ answers: Answer[]; allRead: () => Promise<void> }> {
+  const answers: Answer[] = [];
+  let unread = 0;
   await page.route(
     ({ pathname }) => of.test(pathname),
     async (route) => {
-      const one = read(route);
-      underWay.add(one);
-      await one.finally(() => underWay.delete(one));
+      const request = route.request();
+      unread += 1;
+      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
+      if (response !== undefined) {
+        answers.push({
+          kind: request.method() === 'POST' ? 'action' : request.resourceType(),
+          text: await response.text(),
+        });
+      }
+      unread -= 1;
+      // The page closed or gave the part up: it never reached the browser.
+      if (response === undefined) return;
+      await route.fulfill({ response }).catch(() => undefined);
     },
   );
   return {
-    all: async () => {
-      // `unrouteAll({ behavior: 'wait' })` waits for ever for a part the page gave up, as a link's
-      // early fetch is when the page moves on, so what is under way is counted here.
-      while (underWay.size > 0) await Promise.all(underWay);
+    answers,
+    // An answer still on its way is waited for, so none goes unread. Counted here, since the wait of
+    // `unrouteAll` never ends when the page gave up a part whose answer was being handed over.
+    allRead: async () => {
+      await expect.poll(() => unread, { message: 'every answer is read' }).toBe(0);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
-      return seen;
     },
   };
 }
@@ -113,7 +110,7 @@ test.describe('as the Inventory Manager', () => {
   test('finds the order in the list and the search, and opens it with no price anywhere', async ({
     page,
   }) => {
-    const answering = await answersOf(page);
+    const { answers, allRead } = await answersOf(page);
     const soNo = j.orderNo[projectName()];
     await page.goto('/orders');
     const list = dataGrid(page, 'Orders');
@@ -168,8 +165,7 @@ test.describe('as the Inventory Manager', () => {
     await page.goto(orderPath());
     await expectOrder(page, soNo);
     expect(leaks(await page.content())).toEqual([]);
-    // An answer still on its way is waited for, so none goes unread.
-    const answers = await answering.all();
+    await allRead();
     for (const kind of ['document', 'fetch', 'action']) {
       expect(
         answers.some((a) => a.kind === kind && a.text.includes(soNo)),
@@ -231,7 +227,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
   test('opens from the dealer’s page with no price, and goes from its dispatch to Send off', async ({
     page,
   }) => {
-    const answering = await answersOf(page, /^\/(orders|customers)(\/|$)/);
+    const { answers, allRead } = await answersOf(page, /^\/(orders|customers)(\/|$)/);
     const project = projectName();
     const soNo = j.dealer.orderNo[project];
     const path = `/orders/${String(j.entityId)}/${j.dealer.orders[project]}`;
@@ -259,7 +255,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
     await page.goto(path);
     await expectOrder(page, soNo);
     expect(leaks(await page.content())).toEqual([]);
-    const answers = await answering.all();
+    await allRead();
     expect(answers.some((a) => a.text.includes(soNo))).toBe(true);
     expect(answers.flatMap((a) => leaks(a.text))).toEqual([]);
 

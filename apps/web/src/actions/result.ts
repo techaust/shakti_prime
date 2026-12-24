@@ -1,4 +1,4 @@
-import { AsReadChange, DomainError } from '@shakti/contracts';
+import { AsReadChange, DomainError, ScheduleConflictDto } from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -9,8 +9,8 @@ import { reportUnexpected } from '../log';
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
  * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
- * (docs/08-design-system.md §11). A press on a page that is no longer true says what changed since
- * (`assertAsRead()`).
+ * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
+ * found them, and a press on a page that is no longer true says what changed since (`assertAsRead()`).
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -20,6 +20,7 @@ export type ActionResult<T> =
       reference?: string;
       field?: string;
       count?: number;
+      conflicts?: ScheduleConflictDto[];
       asRead?: AsReadChange;
     };
 
@@ -65,6 +66,13 @@ function firstIssueReason(
   return key === message ? key : undefined;
 }
 
+/** The clashes a refused save names, when it is the schedule's (`overrideFor()`). */
+function refusedClashes(domain: DomainError): ScheduleConflictDto[] | undefined {
+  if (domain.code !== 'conflict') return undefined;
+  const clashes = ScheduleConflictDto.array().min(1).safeParse(domain.details?.conflicts);
+  return clashes.success ? clashes.data : undefined;
+}
+
 /** What changed since the page was read, when that is why the press was refused. */
 function refusedAsRead(domain: DomainError): AsReadChange | undefined {
   if (domain.code !== 'conflict') return undefined;
@@ -83,6 +91,8 @@ export function actionFailure(
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };
   }
+  const conflicts = refusedClashes(domain);
+  if (conflicts !== undefined) return { ok: false, error, conflicts };
   const asRead = refusedAsRead(domain);
   if (asRead !== undefined) return { ok: false, error, asRead };
   const field =

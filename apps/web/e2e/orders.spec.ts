@@ -148,6 +148,11 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(
       cancel.getByText('Any other project is cancelled too', { exact: false }),
     ).toBeVisible();
+    // And whom that project's visits are told to.
+    await expect(cancel).toContainText('The customer of a confirmed visit is told on WhatsApp.');
+    await expect(cancel).toContainText(
+      'the people who look after the project are told to call them',
+    );
     await expectNoAxeViolations(page);
     await cancel.getByLabel('Why it is cancelled').fill('The customer chose another roof');
     await cancel.getByRole('button', { name: 'Cancel the order' }).click();

@@ -38,8 +38,11 @@ export function RolesField({
   teamOptions: TeamOptionsDto;
   /** The roles the person has now; none for an invitation. */
   current?: readonly EntityRoleDto[];
-  /** The person's open leads by company; undefined while they are being counted. */
-  openLeads?: readonly OpenLeadsDto[] | undefined;
+  /**
+   * The person's open leads by company; undefined while they are being counted, null for whoever
+   * does not see every lead.
+   */
+  openLeads?: readonly OpenLeadsDto[] | null | undefined;
   choices: RoleChoices;
   onChange: (next: RoleChoices) => void;
   error?: ReactNode;
@@ -99,12 +102,16 @@ export function RolesField({
                         c.id,
                         current,
                         teamOptions,
-                        openLeads === undefined
-                          ? undefined
-                          : (openLeads.find((x) => x.entityId === c.id)?.openLeads ?? 0),
+                        openLeads
+                          ? (openLeads.find((x) => x.entityId === c.id)?.openLeads ?? 0)
+                          : undefined,
                       )}
                       noTeams={teams.length === 0}
                     />
+                    {/* Somebody who had left the company may still own leads there. */}
+                    {openLeads === null && !current.some((r) => r.entityId === c.id)
+                      ? ` ${t('note.leadsNotSeen')}`
+                      : null}
                   </span>
                 }
               >
