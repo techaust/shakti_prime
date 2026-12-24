@@ -479,7 +479,9 @@ The sign-ins of the set-up are in every count. The five failures of the used dat
 
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
 
-**Being written: the verdict comes at the end of the look.** So far, read and run on a database of its own (54332):
+**This review is still under way. The commit named "review: vs-sales data" (6686d9fbe) was an early state, not the end of it.** Still to come: the table of roles and companies, the Inventory Manager's sweep, two people in one moment, the totals and the credit figure by a sum of our own, the five broken rules, and the verdict.
+
+**A first finding, for whoever merges second (High at the merge, not on this branch alone; read, its run is still to come).** `feat/vs-stock` redefines `app.order_dispatch_payment_gate()` in `0477_vs_stock_accounts_hold.sql` with the old rule of who may ask (whoever dispatches, or `finance.read`). Applied after this slice's 0462 it takes the answer away from the Store Manager and the cold caller, and the function then raises: `listOrderView()` asks it of every order still to send, so their whole Orders list would fail, not one row of it. Git shows no conflict, since the files differ. **The mend:** the later of the two migrations holds one gate, with this slice's three callers (sends, pays, reads the order) in front of `app.order_payment_gate_now()`.
 
 **What the prep has to join** (bodies compared text by text, `main` at `63a819c69`)
 1. `main` has not redefined anything these two migrations redefine: `app.dealer_credit_position()` is still 0326's and `app.order_dispatch_payment_gate()` still 0268's. The position's body moved unchanged into `app.dealer_credit_figures()`; the gate differs only in who may ask.
