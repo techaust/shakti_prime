@@ -234,9 +234,8 @@ function HeldUpdates({
     {
       id: 'reason',
       header: t('columns.reason'),
-      cell: (r) => (
-        <StatusBadge tone="danger">{t(`reasons.${heldReason(r.errorCode)}`)}</StatusBadge>
-      ),
+      // A sentence, which a badge would keep on one line, wider than a phone.
+      cell: (r) => <span className="text-danger">{t(`reasons.${heldReason(r.errorCode)}`)}</span>,
     },
     {
       id: 'heldAt',

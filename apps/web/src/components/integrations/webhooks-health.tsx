@@ -1,7 +1,7 @@
 'use client';
 
 import type { FailedWebhook, WebhookHealth, WebhookProviderHealth } from '@shakti/contracts';
-import { Button, DataGrid, EmptyState, StatusBadge, toast, type DataGridColumn } from '@shakti/ui';
+import { Button, DataGrid, EmptyState, toast, type DataGridColumn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { processWebhookAgain } from '../../actions/integrations';
@@ -75,10 +75,8 @@ export function WebhooksHealth({
       // data-dynamic: a row handled again comes back with its new reason and tries, so
       // screenshots mask both.
       cell: (r) => (
-        <span data-dynamic>
-          <StatusBadge tone="danger">
-            {t(`webhooks.reasons.${webhookReason(r.errorCode)}`)}
-          </StatusBadge>
+        <span data-dynamic className="text-danger">
+          {t(`webhooks.reasons.${webhookReason(r.errorCode)}`)}
         </span>
       ),
     },
