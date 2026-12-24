@@ -363,6 +363,10 @@ It holds #485, #486 and #487 now. A trial merge conflicts in the pictures of `ex
 
 No skill was loaded: the brief names none for this round.
 
+### 24-12-2026, the lead: the check, and the last mends
+
+It may merge after four mends, each by the reviewer's smallest fix and with the reviewer's own case as its test. **A:** a day counts as absent only when the person came in, was on leave or had the day off in none of their companies. **B:** the flag, not the comment: a check-in that waits is said beside the day off, everywhere the day is told. **C:** the merged times are checked again when a correction is approved, and a day that would turn round is refused with the times said. **D:** the amount as it is written. The comparison with Home's own count is written by whichever of the two merges second; the night shift follows the team's day: before today's shift begins the person *starts later*. Then take `main` in, renumber nothing (the lead does), and give the list of pictures. `report: vs-people last mends`; no further look but the lead's.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
