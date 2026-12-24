@@ -8,7 +8,7 @@ import {
   type CustomerTaskDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { accountSalesOrders } from '../sales/list-orders';
 import { accountQuotes } from '../sales/list-quotes';
 import {
@@ -240,8 +240,8 @@ export async function sitesOf(ctx: Ctx, accountId: string) {
   }));
 }
 
-/** The customer's leads here with their tags, the newest change first, `among` them where given. */
-export async function leadsWith(ctx: Ctx, here: CustomerHere, among?: SQL) {
+/** The customer's leads here with their tags, the newest change first. */
+export async function leadsWith(ctx: Ctx, here: CustomerHere) {
   const o = schema.opportunities;
   const pl = schema.pipelines;
   const ps = schema.pipelineStages;
@@ -267,7 +267,6 @@ export async function leadsWith(ctx: Ctx, here: CustomerHere, among?: SQL) {
         eq(o.accountId, here.account.id),
         eq(o.entityId, here.entityId),
         isNull(o.archivedAt),
-        among,
       ),
     )
     .orderBy(desc(o.updatedAt), desc(o.id))

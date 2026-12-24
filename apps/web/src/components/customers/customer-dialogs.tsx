@@ -16,6 +16,7 @@ import {
   toast,
   Uploader,
   type UploadControls,
+  type ReturnFocusTo,
   type UploadResult,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
@@ -27,6 +28,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
+import { addContact } from '../../actions/customers';
 import {
   addNote,
   archiveTag,
@@ -44,6 +46,7 @@ import { listTierOptions, setCustomerTier } from '../../actions/quotes';
 import {
   ACCOUNT_TYPES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   CONSENT_PURPOSES,
   CONSENT_SOURCES,
   CUSTOMER_LANGUAGES,
@@ -58,11 +61,14 @@ import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { LocalityOptions, PinHint, usePinLookup } from '../leads/pin-lookup';
+import { askFirst } from '../leads/ask-first';
+import { useFormGuard } from '../leads/use-form-guard';
 import { useCommand, useQuery } from '../screens/use-command';
 
 /** Which dialog Account 360 shows, with what it is about. */
 export type CustomerDialogKind =
   | { kind: 'account' }
+  | { kind: 'newContact' }
   | { kind: 'contact'; contactId: string }
   | { kind: 'site'; siteId?: string }
   | { kind: 'consent' }
@@ -89,49 +95,75 @@ function orNull(data: FormData, name: string): string | null {
 }
 
 /**
- * The dialogs of Account 360, loaded on first use. Each form carries its own idempotency key
- * (`useCommand`), so a double press changes the customer once; closing it changes nothing.
+ * The dialogs of a customer's page, loaded on first use. Each form carries its own idempotency key
+ * (`useCommand`), so a double press changes the customer once. Closing one, or leaving the page by
+ * Back, asks first while it holds something nobody saved.
  */
 export function CustomerDialog({
   dialog,
   view,
   proofLimit,
+  returnFocusTo,
   onDone,
   onCancel,
-}: FormProps & { dialog: CustomerDialogKind; proofLimit: ProofLimit }) {
+}: FormProps & {
+  dialog: CustomerDialogKind;
+  proofLimit: ProofLimit;
+  /** The button that opened it, or the menu's when its entry has gone. */
+  returnFocusTo: ReturnFocusTo;
+}) {
   const common = useTranslations('common');
-  const props = { view, onDone, onCancel };
+  const boxes = useRef<HTMLDivElement>(null);
+  const guard = useFormGuard(boxes);
+  const cancel = () => {
+    askFirst(onCancel);
+  };
+  const props = {
+    view,
+    onDone: () => {
+      guard.saved();
+      onDone();
+    },
+    onCancel: cancel,
+  };
   return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onCancel();
-      }}
-    >
-      <DialogContent closeLabel={common('close')}>
-        {dialog.kind === 'account' ? (
-          <AccountForm {...props} />
-        ) : dialog.kind === 'contact' ? (
-          <ContactForm {...props} contactId={dialog.contactId} />
-        ) : dialog.kind === 'site' ? (
-          <SiteForm {...props} siteId={dialog.siteId} />
-        ) : dialog.kind === 'consent' ? (
-          <ConsentForm {...props} proofLimit={proofLimit} />
-        ) : dialog.kind === 'withdraw' ? (
-          <WithdrawForm {...props} consentId={dialog.consentId} />
-        ) : dialog.kind === 'tag' ? (
-          <TagForm {...props} opportunityId={dialog.opportunityId} />
-        ) : dialog.kind === 'task' ? (
-          <TaskForm {...props} />
-        ) : dialog.kind === 'reschedule' ? (
-          <RescheduleForm {...props} task={dialog.task} />
-        ) : dialog.kind === 'tier' ? (
-          <TierForm {...props} />
-        ) : (
-          <NoteForm {...props} />
-        )}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog
+        open
+        onOpenChange={(isOpen) => {
+          if (!isOpen) cancel();
+        }}
+      >
+        <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+          <div ref={boxes} {...guard.boxes}>
+            {dialog.kind === 'account' ? (
+              <AccountForm {...props} />
+            ) : dialog.kind === 'newContact' ? (
+              <NewContactForm {...props} />
+            ) : dialog.kind === 'contact' ? (
+              <ContactForm {...props} contactId={dialog.contactId} />
+            ) : dialog.kind === 'site' ? (
+              <SiteForm {...props} siteId={dialog.siteId} />
+            ) : dialog.kind === 'consent' ? (
+              <ConsentForm {...props} proofLimit={proofLimit} />
+            ) : dialog.kind === 'withdraw' ? (
+              <WithdrawForm {...props} consentId={dialog.consentId} />
+            ) : dialog.kind === 'tag' ? (
+              <TagForm {...props} opportunityId={dialog.opportunityId} />
+            ) : dialog.kind === 'task' ? (
+              <TaskForm {...props} />
+            ) : dialog.kind === 'reschedule' ? (
+              <RescheduleForm {...props} task={dialog.task} />
+            ) : dialog.kind === 'tier' ? (
+              <TierForm {...props} />
+            ) : (
+              <NoteForm {...props} />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+      {guard.question}
+    </>
   );
 }
 
@@ -315,6 +347,91 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
         {t('submitSave')}
+      </Footer>
+    </form>
+  );
+}
+
+const NEW_CONTACT_FIELDS = ['name', 'role', 'phone', 'preferredLanguage'];
+
+/**
+ * A second person of the customer (`crm.contact.add`), so that a son or a manager who answers the
+ * phone is not entered as another customer. Owner is offered only while there is none.
+ */
+function NewContactForm({ view, onDone, onCancel }: FormProps) {
+  const t = useTranslations('customers.dialogs');
+  const roles = useTranslations('customers.contacts.role');
+  const leadsT = useTranslations('leads');
+  const { run, pending, failure } = useCommand(addContact);
+  const { fieldError, formFailure } = useFieldFailure(failure, NEW_CONTACT_FIELDS);
+  const owned = view.contacts.some((contact) => contact.role === 'owner');
+  const offered = CONTACT_ROLES.filter((role) => role !== 'owner' || !owned);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const name = formText(data, 'name');
+    run(
+      {
+        entityId: view.entityId,
+        accountId: view.account.id,
+        name,
+        role: formText(data, 'role'),
+        phone: formText(data, 'phone'),
+        preferredLanguage: formText(data, 'preferredLanguage'),
+      },
+      () => {
+        toast.success(t('newContactDone', { name }));
+        onDone();
+      },
+    );
+  }
+
+  return (
+    <form onSubmit={submit} className={FORM} noValidate>
+      <Header
+        title={t('newContactTitle')}
+        intro={t('newContactIntro', { name: view.account.name })}
+      />
+      <Field id="new-contact-name" label={t('contactName')} error={fieldError('name')}>
+        <Input name="name" required maxLength={120} autoComplete="off" />
+      </Field>
+      <Field id="new-contact-role" label={t('contactRole')} error={fieldError('role')}>
+        <Select name="role" defaultValue={offered[0]}>
+          {offered.map((role) => (
+            <option key={role} value={role}>
+              {roles(role)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field id="new-contact-phone" label={t('contactPhone')} error={fieldError('phone')}>
+        <Input
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          required
+          maxLength={20}
+          autoComplete="off"
+        />
+      </Field>
+      <Field
+        id="new-contact-language"
+        label={t('language')}
+        error={fieldError('preferredLanguage')}
+      >
+        <Select name="preferredLanguage" defaultValue="hinglish">
+          {CUSTOMER_LANGUAGES.map((language) => (
+            <option key={language} value={language}>
+              {leadsT(`language.${language}`)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <FailureMessage failure={formFailure} />
+      <Footer onCancel={onCancel} pending={pending}>
+        {t('submitAdd')}
       </Footer>
     </form>
   );
@@ -879,6 +996,13 @@ function TaskForm({ view, onDone, onCancel }: FormProps) {
     );
   }
 
+  if (view.leads.length === 0) {
+    return (
+      <div className={FORM}>
+        <Header title={t('taskTitle')} intro={t('taskNoLead')} />
+      </div>
+    );
+  }
   return (
     <form onSubmit={submit} className={FORM} noValidate>
       <Header title={t('taskTitle')} intro={t('taskIntro')} />

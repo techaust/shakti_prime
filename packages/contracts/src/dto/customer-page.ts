@@ -67,8 +67,8 @@ export const CustomerOpenDto = z
       .strict()
       .nullable(),
     site: CustomerSiteDto.nullable(),
-    /** The leads that were won or lost, the newest change first. */
-    closedLeads: z.array(CustomerLeadDto),
+    /** Every lead of theirs here, the closed ones too, the newest change first. */
+    leads: z.array(CustomerLeadDto),
   })
   .strict();
 export type CustomerOpenDto = z.infer<typeof CustomerOpenDto>;

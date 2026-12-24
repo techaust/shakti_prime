@@ -5,8 +5,7 @@ import {
   CustomerSalesDto,
   LoadCustomerInput,
 } from '@shakti/contracts';
-import { schema, type RequestContext } from '@shakti/db';
-import { inArray } from 'drizzle-orm';
+import type { RequestContext } from '@shakti/db';
 import { callOptOut } from '../calls/consent';
 import { parseQueryInput } from '../parse-input';
 import {
@@ -99,7 +98,7 @@ export async function loadCustomerOpen(
         ? null
         : { ...customer.contact, phoneLast4: customer.phone?.slice(-4) ?? null },
     site: sites[0] ?? null,
-    closedLeads: await leadsWith(ctx, here, inArray(schema.opportunities.state, ['won', 'lost'])),
+    leads: await leadsWith(ctx, here),
   });
 }
 

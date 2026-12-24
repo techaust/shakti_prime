@@ -418,10 +418,13 @@ describe('a customer’s page by view', () => {
           callOptOut: whole.callOptOut,
         });
         expect(open.tasks).toEqual(whole.tasks);
-        // Every lead is open now or among the closed ones.
-        const openLeads = open.work.flatMap((w) => (w.kind === 'lead' ? [w.id] : []));
-        expect([...openLeads, ...open.closedLeads.map((l) => l.id)].sort()).toEqual(
-          whole.leads.map((l) => l.id).sort(),
+        expect(open.leads).toEqual(whole.leads);
+        // Every lead that is not closed is among the open work.
+        expect(open.work.flatMap((w) => (w.kind === 'lead' ? [w.id] : [])).sort()).toEqual(
+          whole.leads
+            .filter((l) => l.state === 'open' || l.state === 'nurture')
+            .map((l) => l.id)
+            .sort(),
         );
       }
     }
