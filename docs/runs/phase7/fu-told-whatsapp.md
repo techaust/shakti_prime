@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): messages to customers |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the last look at `fix/fu-visit-cancelled` |
-| State | briefed |
-| Next step | the build |
+| State | building: the server side is written with its tests |
+| Next step | the full checks, then `done` |
 
 ## Brief
 N1 to N5 stand with their cases in the last section of [fu-visit-cancelled](fu-visit-cancelled.md); each is low by itself, together they are the customers nobody tells.
@@ -36,5 +36,14 @@ Consent, STOP and the 24 hours stay exactly as they are.
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 2: early check
+A marker, as the lane asks; the build goes on to `done`. The migrations, contracts, commands, workers and the hourly sweep are written with their tests, and the tests of each file pass when the file is run by itself. The full suite, the build and the journeys have not run yet.
+
+**Which tests were seen to fail first:** not all of them.
+- Seen to fail against the code before the build: 17 cases of `apps/web/tests/visit-cancelled.test.ts`.
+- Seen to fail with the new part taken out or the old function put back, after the build: 11 of the 26 cases of `whatsapp-out-of-use.test.ts` (the number's check taken out of `decideSend`), and three of the four point 6 cases (the old choice of chat put back). The fourth, a consent given from tomorrow, passes both ways, as a rule kept should.
+- One race case failed on the build itself and led to the migration that holds the number before reading its state.
+- The other new cases were written after the code and have only been seen to pass.
 
 ## Review
