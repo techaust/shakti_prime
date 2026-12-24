@@ -158,6 +158,8 @@ function earlyPress(words: EarlyPressWords): void {
   /** A press is over; `text` says why nothing came of it. */
   const drop = (hold: Hold, text?: string) => {
     hold.button?.removeAttribute(mark);
+    // A button that saves already says so itself.
+    if (hold.button?.ariaBusy !== 'true') hold.button?.removeAttribute('aria-disabled');
     holds.delete(hold);
     if (text) word = { text, form: hold.form };
   };
@@ -228,6 +230,8 @@ function earlyPress(words: EarlyPressWords): void {
         event.preventDefault();
         const button = event.submitter as HTMLButtonElement | null;
         button?.setAttribute(mark, '');
+        // It is dimmed, and is read out as such; pressed again, it is held again.
+        button?.setAttribute('aria-disabled', 'true');
         const place = pageOf(form) ?? form;
         holds.add({
           form,

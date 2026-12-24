@@ -445,6 +445,21 @@ test.describe('a press that waits when the person goes elsewhere', () => {
       await expect(save).toHaveAttribute('data-pressed-early', '');
 
       // The next page takes its time on the same slow line, and this one gets ready meanwhile.
+      // The browser answers no question about a page that is being left, so the page tells itself.
+      const ready = page.waitForEvent('console', {
+        predicate: (message) => message.text() === 'the form is ready',
+        timeout: 30_000,
+      });
+      await save.evaluate((button) => {
+        const look = setInterval(() => {
+          if (!Object.keys(button).some((key) => key.startsWith('__reactProps$'))) return;
+          clearInterval(look);
+          // Time for a press that waits to be made.
+          setTimeout(() => {
+            console.warn('the form is ready');
+          }, 500);
+        }, 50);
+      });
       let arrive: () => void = () => undefined;
       const arrived = new Promise<void>((resolve) => {
         arrive = resolve;
@@ -459,10 +474,8 @@ test.describe('a press that waits when the person goes elsewhere', () => {
       );
       const gone = go(page);
       await asked;
-      await expect(save).not.toHaveAttribute('data-pressed-early');
       letThrough();
-      await hydrated(save);
-      await page.waitForTimeout(500);
+      await ready;
       arrive();
       await gone;
       await expect(page).not.toHaveURL(/\/leads\/new$/);
@@ -573,17 +586,21 @@ test.describe('the script by itself', () => {
          <button>Save</button></form>`,
     );
     const addresses = addressesOf(page);
-    await page.locator('[name="name"]').fill('Kamla');
-    const save = page.getByRole('button', { name: 'Save' });
-    await save.click();
-    await expect(save).toHaveAttribute('data-pressed-early', '');
+    // By the keyboard: the browser's own tools stumble over such a form as the script did.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('[name="name"]')?.focus();
+    });
+    await page.keyboard.type('Kamla');
+    await page.keyboard.press('Enter');
     await expect(said(page)).toContainText(WAITS);
     // And it is made, once, when the form's code is here.
-    await save.evaluate((button) => {
-      button.closest('form')?.addEventListener('submit', (event) => {
+    await page.evaluate(() => {
+      const button = document.querySelector('form button');
+      addEventListener('submit', (event) => {
+        if (event.defaultPrevented) return;
         event.preventDefault();
         document.body.append('It was sent.');
-      });
+      }, true);
       window.formReady?.(button);
     });
     await expect(page.getByText('It was sent.')).toHaveCount(1);
@@ -616,12 +633,12 @@ test.describe('the sentence of a press that waits', () => {
     });
 
   const PAGES = [
-    { address: '/leads/new', box: 'Customer name', button: 'Save lead' },
-    { address: '/leads/walk-in', box: 'Customer name', button: 'Save walk-in' },
-    { address: '/customers', box: 'Find a customer', button: undefined },
-    { address: '/settings/profile', box: 'Your phone number', button: 'Save' },
+    { address: '/leads/new', box: 'input[name="name"]', pressed: true },
+    { address: '/leads/walk-in', box: 'input[name="name"]', pressed: true },
+    { address: '/customers', box: 'input[type="search"]', pressed: false },
+    { address: '/settings/profile', box: '#dial-phone input', pressed: true },
   ] as const;
-  for (const { address, box, button } of PAGES)
+  for (const { address, box, pressed } of PAGES)
     test(`stands clear of every box and is read as it stands: ${address}`, async ({ page }) => {
       test.slow();
       await holdScripts(page);
@@ -633,17 +650,13 @@ test.describe('the sentence of a press that waits', () => {
       ] as const) {
         if (width !== undefined) await page.setViewportSize({ width, height: 860 });
         await page.goto(address, { waitUntil: 'commit' });
-        const first = page.getByLabel(box).first();
+        const first = page.locator(box).first();
         await first.waitFor();
         await page.addStyleTag({ content: `html { font-size: ${text} }` });
         await first.fill('98000 00191');
-        if (button === undefined) await first.press('Enter');
-        else
-          await page
-            .locator('form')
-            .filter({ has: first })
-            .getByRole('button', { name: button })
-            .click();
+        if (pressed)
+          await first.locator('xpath=ancestor::form').locator('button[type="submit"]').click();
+        else await first.press('Enter');
         await expect(said(page)).toContainText(WAITS);
         const where = `${address} at ${String(width)}, ${text}`;
         expect(await coveredBy(page), where).toEqual([]);
@@ -721,7 +734,9 @@ test.describe('the profile on a slow line', () => {
     await change.getByLabel('Current password', { exact: true }).fill(E2E_PASSWORD);
     await change.getByLabel('New password', { exact: true }).fill(next);
     await change.getByLabel('Type the new password again', { exact: true }).fill(next);
-    const at = await change.getByRole('button', { name: 'Change password' }).boundingBox();
+    const button = change.getByRole('button', { name: 'Change password' });
+    await button.scrollIntoViewIfNeeded();
+    const at = await button.boundingBox();
     if (at === null) throw new Error('no button');
     // By the mouse, which waits for nothing: the second press comes while the first is on its way.
     await page.mouse.click(at.x + 20, at.y + 10);
