@@ -15,6 +15,7 @@ import { ActFailure } from './act-failure';
 import { GatePack } from './gate-pack';
 import { NumberedPart } from './numbered-part';
 import { Ticks, type Tick } from './ticks';
+import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
 export interface GatePapers {
@@ -81,7 +82,10 @@ export function SendForm({
     const { day } = form.values;
     const wrong = day === undefined ? 'day' : day > today ? 'future' : undefined;
     setProblem(wrong);
-    if (wrong !== undefined) return;
+    if (wrong !== undefined) {
+      toFirstWrong();
+      return;
+    }
     send.run({ entityId: project.entityId, gateId: gate.id, handedInOn: day }, () => {
       toast.success(t('done'));
       form.done();
@@ -146,7 +150,7 @@ export function SendForm({
           </Field>
           {missing > 0 ? <p role="status">{t('papersFirst', { count: missing })}</p> : null}
         </NumberedPart>
-        <ActFailure failure={formFailure} />
+        <ActFailure failure={formFailure} underForm />
       </form>
       {form.question}
     </FormPage>

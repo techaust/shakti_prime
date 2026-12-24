@@ -17,6 +17,7 @@ import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { ActFailure } from './act-failure';
+import { toFirstWrong } from './to-first-wrong';
 
 /** A charge on the project; it asks before one half typed is lost. */
 export function ChargeForm({
@@ -56,7 +57,10 @@ export function ChargeForm({
             ? 'rateWrong'
             : undefined;
     setProblem(found);
-    if (found !== undefined) return;
+    if (found !== undefined) {
+      toFirstWrong();
+      return;
+    }
     run(
       {
         entityId,
@@ -162,7 +166,7 @@ export function ChargeForm({
       <Field id="cost-note" label={t('note')}>
         <Textarea name="note" maxLength={300} rows={2} />
       </Field>
-      <ActFailure failure={failure} />
+      <ActFailure failure={failure} underForm />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"

@@ -25,6 +25,7 @@ import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { ActFailure } from './act-failure';
+import { toFirstWrong } from './to-first-wrong';
 import { useLimits } from './use-limits';
 
 type Problem = 'answerMissing' | 'numberWrong' | 'photoMissing';
@@ -144,7 +145,10 @@ export function CheckForm({
       else answers.push({ key: item.key, value: answer.value });
     }
     setProblems(found);
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      toFirstWrong();
+      return;
+    }
     run({ entityId, projectId, milestoneKey: stepKey, checklistId: checklist.id, answers }, () => {
       setTyped(false);
       toast.success(t('submitted'));
@@ -247,7 +251,7 @@ export function CheckForm({
           </Field>
         );
       })}
-      <ActFailure failure={failure} />
+      <ActFailure failure={failure} underForm />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="secondary"

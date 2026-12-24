@@ -17,6 +17,7 @@ import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { ActFailure } from './act-failure';
 import { GatePack } from './gate-pack';
+import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
@@ -99,7 +100,10 @@ export function AnswerForm({
     if (pending) return;
     const wrong = found();
     setProblem(wrong);
-    if (wrong !== undefined) return;
+    if (wrong !== undefined) {
+      toFirstWrong();
+      return;
+    }
     const ref = { entityId: project.entityId, gateId: gate.id };
     const done = () => {
       toast.success(t(approved ? 'approvedDone' : 'returnedDone'));
@@ -239,7 +243,7 @@ export function AnswerForm({
             />
           </Field>
         )}
-        <ActFailure failure={formFailure} />
+        <ActFailure failure={formFailure} underForm />
       </form>
       <Section title={sentWords('packs')}>
         <GatePack project={project} gateId={gate.id} canPrepare={false} version="" />

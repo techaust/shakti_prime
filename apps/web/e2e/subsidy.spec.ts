@@ -147,9 +147,7 @@ test.describe('as the General Manager, the approvals waiting', () => {
     await row.getByRole('link', { name: projectNo }).click();
     await opened(page);
     await (await hydrated(page.getByRole('link', { name: 'Record the answer' }))).click();
-    await expect(
-      page.getByRole('heading', { name: 'Record the answer', level: 1 }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Record the answer', level: 1 })).toBeVisible();
     await (await hydrated(page.getByRole('radio', { name: 'Sent back' }))).check();
     // What only an approval asks for is not there.
     await expect(page.getByLabel('Approved on')).toHaveCount(0);
@@ -203,9 +201,11 @@ test.describe('as the General Manager again, the approval', () => {
     await (await hydrated(load)).fill('7');
     const save = page.getByRole('button', { name: 'Record the approval' });
     await save.click();
-    await expect(page.getByText(`The papers were sent with ${LOAD} kW.`).last()).toContainText(
-      'For another load, record that the papers came back',
-    );
+    await expect(
+      page.getByText(`The papers were sent with ${LOAD} kW. For another load, record that`),
+    ).toBeVisible();
+    // The keyboard goes to the box that is wrong.
+    await expect(load).toBeFocused();
     await expectNoAxeViolations(page);
     await load.fill(LOAD);
     await noticeGone(page);

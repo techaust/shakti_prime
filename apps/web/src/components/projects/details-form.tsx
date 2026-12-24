@@ -11,6 +11,7 @@ import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { ActFailure } from './act-failure';
+import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9/-]*$/;
@@ -80,7 +81,10 @@ export function DetailsForm({
     }
     for (const key of DATES) if (values[key] === NOT_A_DATE) bad.add(key);
     setWrong(bad);
-    if (bad.size > 0) return;
+    if (bad.size > 0) {
+      toFirstWrong();
+      return;
+    }
     save.run(
       {
         entityId: project.entityId,
@@ -200,7 +204,7 @@ export function DetailsForm({
           />
         ) : null}
         <div className="grid gap-5 sm:grid-cols-2">{DATES.map(day)}</div>
-        <ActFailure failure={formFailure} />
+        <ActFailure failure={formFailure} underForm />
       </form>
       {form.question}
     </FormPage>
