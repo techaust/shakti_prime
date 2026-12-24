@@ -172,7 +172,9 @@ test.describe('as the Executive, privacy cases', () => {
     const [gate, named] = privacySharedNotes(j.sharedPerson);
     await logCase(page, 'Erase their records', j.sharedPerson, 'Asked by letter to be forgotten');
     await page.getByRole('button', { name: 'Start work' }).click();
-    await expect(page.getByRole('heading', { name: 'Records to choose about' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Choose what happens to these records' }),
+    ).toBeVisible();
     await expect(page.getByText('4 of 4 records still need a choice.')).toBeVisible();
     // A file never filed is its uploader's alone to see: the page says whom to ask.
     await expect(
@@ -182,6 +184,8 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Mentions this person')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    // The notice of what was just done would lie over the page in the picture.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'privacy-choices', {
       mask: [page.getByText(/Received \d/), page.getByText(/^\d{2}-\d{2}-\d{4}$/)],
     });
@@ -230,7 +234,9 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(
       page.getByText("Notes: we could not tell whether they are this person's", { exact: false }),
     ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Records to choose about' })).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Choose what happens to these records' }),
+    ).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Mark answered' }).click();
     const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
@@ -259,6 +265,8 @@ test.describe('as the Executive, privacy cases', () => {
     const waits = page.getByRole('list', { name: 'Records that wait for an order' });
     await expect(waits.getByRole('listitem')).toHaveCount(2);
     await expectNoAxeViolations(page);
+    // The notice of what was just done would lie over the page in the picture.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'privacy-waits-for-order', {
       mask: [
         page.getByText(/Received \d/),
@@ -427,7 +435,9 @@ test.describe('as the General Manager, privacy cases', () => {
     // The link in the row names the case, not the person.
     await rowOf(grid, readPerson).first().getByRole('link').first().click();
     await expect(page.getByRole('heading', { name: 'Erasing their records' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Records to choose about' })).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { name: 'Choose what happens to these records' }),
+    ).toHaveCount(0);
     await expect(page.getByRole('radio')).toHaveCount(0);
     await expect(page.getByText(readNote)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Erase their records' })).toHaveCount(0);

@@ -14430,7 +14430,7 @@
       "documents": "{count, plural, one {# paper} other {# papers}}"
     },
     "choices": {
-      "title": "Records to choose about",
+      "title": "Choose what happens to these records",
       "intro": "Other people are on the same customer, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
       "left": "{left, plural, =0 {You have chosen for every record.} one {# of {shown} records still needs a choice.} other {# of {shown} records still need a choice.}}",
       "saving": "Saving your choices. Stay on this page until they are saved.",
@@ -14441,7 +14441,7 @@
         "note": "Notes",
         "task": "Tasks",
         "document": "Papers",
-        "upload": "Files never filed",
+        "upload": "Uploaded files",
         "chat": "WhatsApp chats",
         "call": "Call recordings",
         "enquiry_note": "Notes on enquiries passed to a colleague"
