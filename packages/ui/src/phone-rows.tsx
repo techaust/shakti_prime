@@ -29,7 +29,7 @@ export interface CardField {
   /** Tabular numerals, so digits line up from row to row. */
   numeric?: boolean;
   /** As `PhoneColumn.phonePlace`. */
-  place?: PhonePlace;
+  place?: PhonePlace | undefined;
   /** The name is read out and not shown, as with `phoneLabel: null`. */
   labelHidden?: boolean;
 }
@@ -56,7 +56,7 @@ export function phoneField(
     label: phoneLabel ?? header,
     value,
     numeric,
-    ...(phonePlace === undefined ? {} : { place: phonePlace }),
+    place: phonePlace,
     labelHidden: phoneLabel === null,
   };
 }

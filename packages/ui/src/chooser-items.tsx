@@ -1,4 +1,5 @@
-import { canHideColumn, columnLabel, toggleColumn, type GridDensity } from './data-grid-state';
+import { toggleColumn } from './data-grid-chooser';
+import { canHideColumn, columnLabel, type GridDensity } from './data-grid-state';
 import type { ColumnChooser, DataGridColumn, DensityChoice } from './data-grid';
 import type { DropdownMenuParts } from './deferred-menu';
 
