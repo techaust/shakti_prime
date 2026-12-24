@@ -36,7 +36,7 @@ test.describe('documents waiting in another company, for the Executive', () => {
     await (await hydrated(page.getByRole('link', { name: /^Shakti Supreme \(\d+\)$/ }))).click();
     await expect(page).toHaveURL(/[?&]company=1(&|$)/);
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
-    await page.getByLabel('Company', { exact: true }).selectOption('2');
+    await (await hydrated(page.getByLabel('Company', { exact: true }))).selectOption('2');
     await expect(page).toHaveURL(/[?&]company=2(&|$)/);
     await page.reload();
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('2');

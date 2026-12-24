@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, and both reviews' findings mended (lanes 798 and 809), 24-12-2026; part two is not begun |
-| Next step | the lead's look at the fixes, then the prep lane makes the pictures of the whole app |
+| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, both reviews' findings mended (lanes 798 and 809), and put on the line that goes first, `fix/fu-customers-across` (lane 834), 24-12-2026; part two is not begun |
+| Next step | GitHub's run on the report commit, whose pictures the lead takes; then the merge, behind `fix/fu-customers-across` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -592,7 +592,7 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 | `nav.ts` | our icons and no groups; their notes; the catalogue by `anyOf`; Teams with our Settings icon |
 | `docs/08-design-system.md` | our rows, with their third view of `/design` and their rule on classes no token makes |
 | `reader-parity.test.ts` | the readers of both |
-| `copy-lint.config.json` | the union of both lists of button keys; ours held nothing theirs lacked |
+| `copy-lint.config.json` | theirs: its list of button keys holds all of ours |
 
 **What no conflict showed.**
 - Teams has its line in the settings, "Teams: Who leads which callers", beside Team members, for the Executive alone (`menu.test.ts`: 24 screens in place of 23), with words for the search.
@@ -601,7 +601,36 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 - Two pages new since then did not keep the header's rules. Teams drew Add a team in the page's body: it is the header's main button now. The order without prices handed over its way back as a button (`actions`): it has the way back above the title and its state beside it, as `/design` shows them. Neither joined the list of pages still to move.
 - The list of reads over several companies (`several-company-reads.ts`, new on their side) lacked our `ownPresences`: it stands under "own rows", beside `ownPresence`.
 
-**Checks so far.** Typecheck of the 12 tasks and the whole lint clean; format and copy lint clean; all unit tests pass (12 tasks, none from the cache; web 3,160 and 1 skipped).
+**The weight.** After the merge eleven pages were over their limit in `js-budget.json` by 0.1 to 1.1 kB: both sides had added to the shell. No limit moved. The shell gives the weight back instead, 1.4 to 2.2 kB on a staff page: its eleven own icons (search, bell, Help, Talk and the rest) come from the sprite the menu's lines already use, and what signing out and changing the company do loads with the menu each stands in. All 139 pages are within their limits; the least room is 0.6 kB, on `/calling`. The lines of `/settings` (177.8 of 183) and `/admin/teams` (208.2 of 210) both stay.
+
+`/leads` for a tele-caller, compressed, limit 55 kB: **20.3 kB** on the fresh seed with 16 leads, **29.0 kB** with a full page of 50. The open point of lanes 692 and 798 is closed.
+
+**What the journeys showed,** which no conflict did:
+- A press whose answer got lost reads "The answer did not arrive" since fu-error-words, also from the shell: three journeys waited for the older words.
+- The list of the settings has 22 lines for the Executive.
+- `purchase-orders.spec.ts` changes the company of an order not saved, and then the top bar's. The shell asks about unsaved work before a change of company, so the journey now answers it. The page does as before.
+
+**Checks,** on the last commit before this report. The build is of `7a9ccdd53`: what came after it changes journeys, pictures, this file and one comment.
+
+| Check | Result |
+|---|---|
+| Typecheck, the whole lint, `format:check`, copy lint | clean |
+| Unit tests, none from the cache | web 3,160 and 1 skipped, domain 4,432, contracts 382, ui 253, db 240, tokens 218, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20: all pass |
+| `several-company-reads`, `reader-parity`, `own-presences` on Postgres | 23 pass; the rest of the security suites was not run here, since no schema, policy or query changed on this branch beside them: GitHub runs them |
+| Build and `js-budget` | 139 pages within their limits |
+| Journeys, `desktop-light`, fresh database | the whole suite, not only the seven asked for: 644 passed, 12 skipped, 5 failed for the three reasons above; the five pass since |
+| Document links | one false alarm, theirs: `fu-label-files.md` names the branch of the status documents, which reads like a folder |
+
+Journeys on a phone, fresh database (shell, teams, orders without prices, leave-guard, public, profile, purchase orders): 121 passed, 7 skipped.
+
+**Pictures.** `design-form` in its three projects, each on a fresh database, made and then compared (20 passed each time), and looked at: the four views, the way back, the state, Undo and Save, and the week's boxes stand as built. No other picture is changed here; the rest are the lead's.
+
+Making them showed a fault in every picture of a staff page: the counts of the bell and the Agent Inbox stand past the edge of their buttons, so a sliver of the number stood beside the mask, and it changes from run to run. `snap.css` leaves the counts out now. The lead's run on this commit has it.
+
+**Open.**
+- The pictures of the whole app, the lead's.
+- `/settings` and `/admin/teams` have lines of their own in `js-budget.json`: they need the owner's `checks-ok`.
+- `/calling` has 0.6 kB of room and eight more pages 1.0 to 1.3, so an area that adds to one of them must give weight back.
 
 ## Review
 
