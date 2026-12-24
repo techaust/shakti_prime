@@ -170,6 +170,17 @@ describe('the first load of every signed-in page', () => {
     expect(bell).not.toContain('apps/web/src/nav.ts');
   });
 
+  it('and what names any screen gets the name from the server, once it is opened too', () => {
+    for (const later of [
+      join('notifications', 'notification-panel.tsx'),
+      join('activity', 'activity-details.tsx'),
+    ]) {
+      const part = firstLoad([join(src, 'components', later)]);
+      expect(part).toContain(`apps/web/src/components/${later.replaceAll('\\', '/')}`);
+      expect(part, later).not.toContain('apps/web/src/nav.ts');
+    }
+  });
+
   it("follows the saved theme without the profile's switches", () => {
     const shell = firstLoad(SHELL);
     expect(shell).toContain('apps/web/src/components/theme-sync.tsx');

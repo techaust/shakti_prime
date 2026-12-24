@@ -177,7 +177,10 @@ export async function readCountDifferences(
     const lines = await readReviewLines(ctx.tx, id);
     // A line nobody counted has no variance.
     const differ = lines.filter((l) => (varianceMilli(l) ?? 0) !== 0);
-    counts.push({ countId: id, itemsDiffer: new Set(differ.map((l) => `${l.binId}/${l.itemId}`)).size });
+    counts.push({
+      countId: id,
+      itemsDiffer: new Set(differ.map((l) => `${l.binId}/${l.itemId}`)).size,
+    });
   }
   return CountDifferencesDto.parse({ counts });
 }

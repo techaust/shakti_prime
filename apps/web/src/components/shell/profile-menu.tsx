@@ -16,12 +16,13 @@ import { CalendarCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import type { Route } from 'next';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { type ComponentProps, type ReactNode } from 'react';
 import type { ErrorKey } from '../../i18n/types';
 import { isTheme, THEMES } from '../../screens/theme-values';
 import { useContrastChoice, useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
 import type { CompanyOption } from './menu-triggers';
+import { leavePage } from './leave-page';
 import { useOwnPresences } from './own-presences';
 
 /** A choice that is on or off, with a line that says which: the tick alone is easy to miss. */
@@ -135,6 +136,15 @@ export function ProfileItems({
   const contrast = useContrastChoice(undefined, refused);
   const forgetTheme = useForgetThemeOnThisDevice();
   const only = companies.length === 1 ? companies[0] : undefined;
+  const router = useRouter();
+  // The guard of an unsaved page stops the press of a link before this menu hears it, so the menu
+  // would stay open under the question. As its items they close it first, like Sign out.
+  const goTo = (href: Route) => () => {
+    leavePage(() => {
+      onNavigate?.();
+      router.push(href);
+    }, onNavigate);
+  };
 
   return (
     <>
@@ -154,24 +164,18 @@ export function ProfileItems({
         </>
       ) : null}
       {myWork === undefined ? null : (
-        <DropdownMenuItem asChild onSelect={onNavigate}>
-          <Link href={myWork}>
-            <CalendarCheck aria-hidden />
-            {t('menu.myWork')}
-          </Link>
+        <DropdownMenuItem onSelect={goTo(myWork)}>
+          <CalendarCheck aria-hidden />
+          {t('menu.myWork')}
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem asChild onSelect={onNavigate}>
-        <Link href="/settings/notifications">
-          <NotificationsIcon aria-hidden />
-          {t('notificationSettings')}
-        </Link>
+      <DropdownMenuItem onSelect={goTo('/settings/notifications')}>
+        <NotificationsIcon aria-hidden />
+        {t('notificationSettings')}
       </DropdownMenuItem>
-      <DropdownMenuItem asChild onSelect={onNavigate}>
-        <Link href="/settings/profile">
-          <NotYoursIcon aria-hidden />
-          {person('password')}
-        </Link>
+      <DropdownMenuItem onSelect={goTo('/settings/profile')}>
+        <NotYoursIcon aria-hidden />
+        {person('password')}
       </DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuGroup>

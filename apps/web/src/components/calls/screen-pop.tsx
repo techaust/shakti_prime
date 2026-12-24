@@ -10,6 +10,7 @@ import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { ringingTicket } from '../../actions/screen-pop';
 import { isTyping, opensOnArrival } from '../../calls/auto-open';
 import { handOverPhone } from '../../calls/new-lead-phone';
+import { leavePage } from '../shell/leave-page';
 import { askRinging, startScreenPop, type PopHost, type Ticket } from '../../calls/pop-transport';
 
 /** What the shell knows of the person and the deployment, for the screen-pop. */
@@ -243,9 +244,11 @@ export function ScreenPop({
           size="sm"
           className="self-start"
           onClick={() => {
-            if (pop.newLeadPhone !== null) handOverPhone(pop.newLeadPhone);
-            router.push(newLeadHref(pop));
-            setShown({ pop, opened: 'newLead' });
+            leavePage(() => {
+              if (pop.newLeadPhone !== null) handOverPhone(pop.newLeadPhone);
+              router.push(newLeadHref(pop));
+              setShown({ pop, opened: 'newLead' });
+            });
           }}
         >
           {t('addAsNewLead')}
