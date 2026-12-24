@@ -83,6 +83,7 @@ const {
   listImportRows,
   mapImportJob,
   previewImportJob,
+  readImportTabs,
   rollbackImportJob,
   startImport,
 } = await import('../src/actions/imports');
@@ -413,6 +414,9 @@ describe('an import file on the pre-signed upload', () => {
   });
 });
 
+/** The states the second tab holds: nothing more is asked of a person. */
+const ENDED: readonly string[] = ['committed', 'rolled_back', 'discarded'];
+
 describe('the list of imports', () => {
   it('shows the new job among the newest, with the name of the person who started it', async () => {
     const job = await startedJob(`Name,Mobile\nLakshmi,${phone()}\n`);
@@ -423,6 +427,19 @@ describe('the list of imports', () => {
     // Without a company, every company being viewed; this caller views only the first.
     const all = ok(await listImportJobs({}));
     expect(all.items.some((j) => j.id === job.id)).toBe(true);
+  });
+
+  it('keeps a file to finish in its tab until its rows are in, and counts both', async () => {
+    const job = await startedJob(`Name,Mobile\nHemlata,${phone()}\n`);
+    const waiting = ok(await listImportJobs({ stage: 'to_finish' }));
+    expect(waiting.items.some((j) => j.id === job.id)).toBe(true);
+    const ended = ok(await listImportJobs({ stage: 'ended', kind: 'leads' }));
+    expect(ended.items.every((j) => ENDED.includes(j.state) && j.kind === 'leads')).toBe(true);
+    expect(ended.items.some((j) => j.id === job.id)).toBe(false);
+    const tabs = ok(await readImportTabs());
+    expect(tabs.toFinish).toBeGreaterThanOrEqual(1);
+    request.principal = principalFor('tele_caller_cc', [1]);
+    expect(await readImportTabs()).toEqual({ ok: false, error: 'forbidden' });
   });
 
   it('refuses someone who may not import, and a company outside their view', async () => {
