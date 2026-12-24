@@ -267,9 +267,9 @@ describe('getEmployee', () => {
     await asMigrator(
       (m) => m`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
                                            reason, created_by)
-               select gen_random_uuid(), ${E}, ${long.id}, ${casual.id}, 'grant', 1, 'Test grant',
+               select x.id, ${E}, ${long.id}, ${casual.id}, 'grant', 1, 'Test grant',
                       ${hr.id}
-                 from generate_series(1, 53)`,
+                 from unnest(${Array.from({ length: 53 }, () => newId())}::uuid[]) x(id)`,
     );
     const sheet = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: long.id }));
     expect(sheet.movements).toHaveLength(50);

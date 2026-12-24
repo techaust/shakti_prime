@@ -1939,8 +1939,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words(`active approvedToDate archived balances canCancel canTakeBack createdAt days
       decidedAt decisionNote employee employeeId employeeName endTime entityId fromDate graceMinutes
-      id joinedOn kind leaveRequestId leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes
-      managerId managerName movements name note office phone phoneShown reason requests shift shiftId
+      id isPaid joinedOn kind leaveRequestId leaveTypeId leaveTypeName leaveTypes leftOn lunchMinutes
+      managerId managerName movementCount movements name note office phone phoneShown reason
+      requestCount requests shift shiftId
       startTime state toDate userId weeklyOffDays withdrawReason withdrawnAt`),
   },
   HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
@@ -2084,15 +2085,18 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   SalarySheetCheckDto: {
     slice: 'HR4',
-    fields: words(`absentDays changed changedCount claimCount currentVersion dayOffWorkedDays
-      daysPresent employed employeeId entityId extraMinutes halfDays hasShift holidays
-      incentiveAmount joinedOn lateDays leftOn lines month monthOver name nextCursor noShift
-      noShiftPeople office paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount
-      scheduledDays undecided undecidedDays undecidedPeople unpaidLeaveDays userId waiting
-      waitingRegularisations warnings
-      weeklyOffDays`),
-    restricted: { pay: { keys: [...SHEET_FIGURES, 'lines'] } },
+    fields: words(`absentDays changed changedCount claimCount claimMonths claims counted
+      currentVersion dayOffWorkedDays daysPresent employed employeeId entityId extraMinutes
+      forOthers halfDays hasShift holidays incentiveAmount incentives joinedOn lateDays leaveAsked
+      leaveAskedPeople leftOn lines month monthOver name nextCursor noShift noShiftPeople office
+      paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount scheduledDays totals undecided
+      undecidedDays undecidedPeople unpaidLeaveDays userId waiting waitingPeople
+      waitingRegularisations warnings weeklyOffDays`),
+    restricted: {
+      pay: { keys: [...SHEET_FIGURES, 'claimMonths', 'claims', 'incentives', 'lines', 'totals'] },
+    },
   },
+  SalarySheetStaffDto: { slice: 'HR4', fields: words('employeeId name people userId') },
   SalarySheetMonthPageDto: {
     slice: 'HR4',
     fields: words(`current entityId fileStored id items madeAt madeByName month nextCursor
