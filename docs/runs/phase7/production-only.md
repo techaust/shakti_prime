@@ -565,7 +565,7 @@ It is read back with `select obj_description('public'::regnamespace);`, which mu
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
 
-Reviewer: Opus 5.6 at high. Read at `14636e1c6`; the code reviewed is the early check, `bc6b77273`. Trials ran on databases of the slice's own bench inside this worktree's Postgres (54332), with no AWS name in the shell and no request leaving the VM. Findings are added below as they are found.
+Reviewer: Opus 5.6 at high. Read at `14636e1c6`; the code reviewed is the early check, `bc6b77273`. Trials ran on databases of the slice's own bench inside this worktree's Postgres (54332), with no AWS name in the shell and no request leaving the VM. The ranking as it stands is at the end; the findings are in the order they were found.
 
 **H1, high. The emptying removes rows that the copy does not hold** (`packages/db/src/clean-start/run.ts`, `firstTime`; `database.ts`, `countIn`; `copy.ts`, `checkCopy`).
 `written-since-copy` compares one time only: the newest `created_at` anywhere with the time in the copy's head. The copy's rows are never counted, so "is in no copy" is not established. *Tried, whole tool, each one went through to the end:*
@@ -694,3 +694,37 @@ The migrator makes the schema `drizzle` and its table of applied migrations *bef
 | **A copy started after it was kept** (`copy.ts`, `checkCopy`) | **none** |
 
 L10, low: the last two need a test each (a stand-in site that answers 307 to a page that says it is shut; a copy whose head is later than its name). The builder's table holds for the 8 of its guards that I tried.
+
+**The second look at the fixes** (`fe09536ee` and `bda033719`)
+
+| Finding | State | Evidence |
+|---|---|---|
+| H3 | fixed, `bda033719` | Tried: the migrator's record left empty, the second run ends the clean start. The real migrator is still to be put through the same |
+| M8 | fixed, `bda033719` | Tried: a local run names its own folder; the bucket's name is asked for by a hosted run alone |
+| M3 | fixed, `bda033719` | Tried: the two percent-coded forms refuse with `address-tunnel` |
+| L2 | fixed, `fe09536ee` | Tried: cut inside its migration, the first run no longer seeds after the second has ended |
+| L1, L4 to L7, L9 | fixed, `fe09536ee` | Read, each with a test where one is possible, not run by me |
+| L3 | partly | Tried: the first run of L2's case still says "the app's logins are barred" when a second run has ended it: `connection-changed` cannot know. Say "Start again: the tool reads it from the database", as `unknown` does |
+| L8 | open | a line for *What it cannot promise* |
+
+**L11, low, new with `fe09536ee`. A missing note is read as an end** (`run.ts`, the last `catch`). *Tried:* the note taken off by hand after the seed. The run says "Another run has ended this clean start in the meantime: nothing is left to do", while both logins are barred and nothing was started fresh; every later run answers `no-mark`. Since H2 an end always leaves `started fresh`, so only `live` can mean one. *Fix:* take `no-mark` out of that list.
+
+**The ranking as it stands at `bda033719`**
+
+| | Open | For whom |
+|---|---|---|
+| Critical, high | none. H1, H2 and H3 are fixed; **H2's trace needs the lead's word** | the lead |
+| Medium, before the part that empties is written | **M6**, the locks: nothing in the code yet. **M5**, the way back and Supabase's daily backups: to be written with the owner's steps | the builder |
+| Medium, with the demo loader's guard | **M7**, the rest: `demo-data-target.ts` line 60 still reads `?host=` as this computer | the builder |
+| Low | L3 in part, L8, L10, L11 | the builder |
+
+**Found sound.** Each cut of the connection and of the wire, before and after both commits: nothing half done, no session, lock or login left over, and a second run ends it. Two runs at once, a run beside a release, a person with a table open. `PGHOST`, `PGSERVICE` and seven more names lead nowhere else. The question takes no answer but its own. The logins' list and the reading of an address were moved without a change of what `migrate.ts` and the demo loader do. No workflow, seed, migration or package script changed in the early check, and none drops or empties a table. The slice's 92 tests of the clean start pass here.
+
+**Not done, and why**
+- The journeys: not run and no sign-in tried; no screen or route changed in the early check.
+- The full security suite, lint and typecheck: not run by this lane; the builder's counts were not repeated.
+- Three guards of my own choice were not taken out, since the shared lock was held by another slice: the certificate of a hosted address, the copy read to its last block, and the database's address kept from the AWS program.
+- A real copy: the VM's PostgreSQL tools are 16 and the server is 17, and this lane runs no container. It is the first thing to prove: a `pg_dump` 17 of the migrated and seeded database, read by the tool, must be found the same.
+- Kills of the process at each step: the builder's seven points were run as part of its tests, not repeated by other means; my own cuts were of the connection.
+- The builder's *look* (`look.ts`) and the files' store were read only where a finding led there; they need a review of their own with the part that empties.
+- Anything hosted: no request was made. What Supabase allows its `postgres` login stays with the six readings of the report.
