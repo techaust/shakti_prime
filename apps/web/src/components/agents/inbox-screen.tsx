@@ -3,7 +3,6 @@
 import type { InboxItemDto, InboxPageDto, InboxWaitingDto } from '@shakti/contracts';
 import { Button, EmptyState, toast } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
-import { Fold } from '@shakti/ui/fold';
 import { HeldNotice } from '@shakti/ui/held-notice';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
@@ -43,6 +42,7 @@ import {
   type InboxDraft,
   type InboxPress,
 } from '../../screens/inbox';
+import { KeysFold } from '../assistants/keys-fold';
 import { DateTime } from '../date-time';
 import type { DecisionQuestion } from '../screens/decision-dialog';
 import { ErrorFact, FailureMessage } from '../screens/failure';
@@ -740,30 +740,12 @@ const KEYS = [
   ['undo', 'U'],
 ] as const;
 
-/** The keys, folded away; a phone has none. */
 function KeysHelp() {
   const t = useTranslations('agentInbox.keys');
   return (
-    <div className="max-md:hidden">
-      <Fold title={t('heading')}>
-        <dl className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 pt-2">
-          {KEYS.map(([name, ...keys]) => (
-            <div key={name} className="contents">
-              <dt className="flex gap-1">
-                {keys.map((key) => (
-                  <kbd
-                    key={key}
-                    className="border-border-strong bg-surface-2 text-caption rounded-sm border px-1.5 py-0.5"
-                  >
-                    {key}
-                  </kbd>
-                ))}
-              </dt>
-              <dd className="text-text-muted">{t(name)}</dd>
-            </div>
-          ))}
-        </dl>
-      </Fold>
-    </div>
+    <KeysFold
+      title={t('heading')}
+      keys={KEYS.map(([name, ...keys]) => ({ says: t(name), keys }))}
+    />
   );
 }

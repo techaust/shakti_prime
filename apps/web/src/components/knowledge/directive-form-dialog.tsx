@@ -24,7 +24,7 @@ import { draftDirective, editDirective } from '../../actions/playbook';
 import { PLAYBOOK_AUDIENCE_VALUES, PLAYBOOK_TYPE_VALUES } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
-import type { PlaybookCompany } from './playbook-screen';
+import type { PlaybookCompany } from './new-rule';
 
 /**
  * A new rule typed in (`knowledge.playbook.draft`), or a draft's new wording

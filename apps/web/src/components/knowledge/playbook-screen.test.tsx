@@ -1,0 +1,320 @@
+// @vitest-environment jsdom
+import type { PlaybookDirectiveDto, PlaybookReviewDto } from '@shakti/contracts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import {
+  acted,
+  button,
+  click,
+  heldAction,
+  mount,
+  press,
+  settled,
+  unmount,
+} from '../../testing/mount';
+import { router } from '../../testing/navigation';
+import { PlaybookScreen } from './playbook-screen';
+
+const actions = vi.hoisted(() => ({
+  approveDirective: vi.fn(),
+  draftDirective: vi.fn(),
+  editDirective: vi.fn(),
+  listPlaybook: vi.fn(),
+  playbookCheckWait: vi.fn(),
+  recheckPlaybookReview: vi.fn(),
+  resolveConflict: vi.fn(),
+  retireDirective: vi.fn(),
+}));
+vi.mock('../../actions/playbook', () => actions);
+vi.mock('next/navigation', () => import('../../testing/navigation'));
+
+const ID = (n: number) => `01990000-0000-7000-8000-0000000000${String(n).padStart(2, '0')}`;
+const words = en.playbook;
+
+const directive = (n: number, more: Partial<PlaybookDirectiveDto> = {}): PlaybookDirectiveDto => ({
+  id: ID(n),
+  entityId: null,
+  type: 'policy',
+  audience: 'staff',
+  title: `Rule ${String(n)}`,
+  text: `Words of rule ${String(n)}.`,
+  sourceFileId: null,
+  sourcePosition: null,
+  state: 'draft',
+  approvedBy: null,
+  approvedAt: null,
+  retiredReason: null,
+  retiredAt: null,
+  conflictsWith: [],
+  checkedAt: '2026-12-20T06:30:00.000Z',
+  createdBy: ID(90),
+  createdAt: '2026-12-20T06:00:00.000Z',
+  updatedAt: '2026-12-20T06:30:00.000Z',
+  ...more,
+});
+type Pair = PlaybookReviewDto['pairs'][number];
+const pair = (n: number, check: Partial<Pair['check']> = {}): Pair => ({
+  check: {
+    id: ID(n + 50),
+    directiveId: ID(1),
+    otherId: ID(n),
+    distance: 0.2,
+    label: 'conflict',
+    reason: 'The times differ.',
+    resolution: null,
+    resolutionNote: null,
+    resolvedBy: null,
+    resolvedAt: null,
+    ...check,
+  },
+  other: {
+    id: ID(n),
+    entityId: null,
+    title: `In force ${String(n)}`,
+    text: 'Within 30 minutes.',
+    state: 'approved',
+  },
+});
+const reviewOf = (
+  d: PlaybookDirectiveDto,
+  more: Partial<PlaybookReviewDto> = {},
+): PlaybookReviewDto => ({ directive: d, source: null, pairs: [], ...more });
+
+const LOOK = { state: 'draft', type: null, company: null, rule: undefined } as const;
+const list = [directive(1), directive(2)];
+const screen = (
+  review?: PlaybookReviewDto,
+  {
+    canApprove = true,
+    rules = list,
+    gone = false,
+  }: { canApprove?: boolean; rules?: PlaybookDirectiveDto[]; gone?: boolean } = {},
+) => (
+  <PlaybookScreen
+    look={{ ...LOOK, rule: review?.directive.id }}
+    page={{ directives: rules, nextCursor: null }}
+    review={review}
+    people={{ writtenByName: 'A Manager', approvedByName: null }}
+    gone={gone}
+    writer={{
+      companies: [{ id: 1, name: 'Shakti Supreme' }],
+      allCompanies: true,
+      readsManagement: true,
+    }}
+    canApprove={canApprove}
+    empty={<p>nothing here</p>}
+  />
+);
+const has = (name: string) =>
+  [...document.querySelectorAll('button')].some((b) => b.textContent === name);
+const asked = (keep: string) => vi.waitFor(() => button(keep));
+const say = (text: string) =>
+  acted(() => {
+    const box = document.querySelector('textarea');
+    if (box === null) throw new Error('no box for the reason');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+  for (const action of Object.values(actions)) action.mockReset();
+  for (const move of Object.values(router)) move.mockReset();
+});
+afterEach(async () => {
+  vi.useRealTimers();
+  await unmount();
+});
+
+describe('approving a rule', () => {
+  it('asks once, sends it once however often it is pressed, and leaves the list', async () => {
+    const held = heldAction();
+    actions.approveDirective.mockImplementation(held.action);
+    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto)));
+    await click(button(words.approve.approveButton));
+    await asked(words.approve.notYet);
+    expect(held.action).not.toHaveBeenCalled();
+    const confirm = [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent === words.approve.approveButton)
+      .at(-1) as HTMLButtonElement;
+    await click(confirm);
+    await click(confirm);
+    expect(held.action).toHaveBeenCalledTimes(1);
+    expect(held.action.mock.calls[0]?.[0]).toEqual({ entityId: 1, directiveId: ID(1) });
+    await held.answer(0, { ok: true, data: directive(1, { state: 'approved' }) });
+    await settled();
+    expect(router.replace).toHaveBeenCalledWith('/knowledge/playbook', { scroll: false });
+  });
+
+  it('stays asked and says why when it is refused', async () => {
+    actions.approveDirective.mockResolvedValue({ ok: false, error: 'playbook_conflict_open' });
+    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto)));
+    await press('a');
+    await asked(words.approve.notYet);
+    await click(
+      [...document.querySelectorAll('button')]
+        .filter((b) => b.textContent === words.approve.approveButton)
+        .at(-1) as HTMLButtonElement,
+    );
+    await settled();
+    expect(document.querySelector('[role="dialog"],[role="alertdialog"]')).not.toBeNull();
+    expect(document.querySelector('[role="alert"]')?.textContent).not.toBe('');
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it('is not offered to a General Manager, who reads who decides', async () => {
+    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto), { canApprove: false }));
+    expect(has(words.approve.approveButton)).toBe(false);
+    expect(document.body.textContent).toContain(words.band.executiveApproves);
+    await press('a');
+    await settled();
+    expect(document.querySelector('[role="dialog"],[role="alertdialog"]')).toBeNull();
+  });
+
+  it('is not offered while the rule is being checked', async () => {
+    await mount(screen(reviewOf(directive(1, { checkedAt: null }))));
+    expect(has(words.approve.approveButton)).toBe(false);
+    expect(document.body.textContent).toContain(words.band.checking.title);
+  });
+});
+
+describe('a clash', () => {
+  const clash = reviewOf(directive(1, { conflictsWith: [ID(7)] }), { pairs: [pair(7), pair(8)] });
+
+  it('stands at the top with its two ways out, the approved rules beside the rule', async () => {
+    await mount(screen(clash));
+    const text = document.body.textContent;
+    expect(text).toContain(words.band.conflict);
+    expect(text).toContain('“In force 7” is in force.');
+    expect(text).toContain('One more rule to settle after this one.');
+    expect(text).toContain('Within 30 minutes.');
+    expect(has(words.approve.approveButton)).toBe(false);
+    expect(has(words.retireOther.openButton)).toBe(true);
+    expect(has(words.bothHold.openButton)).toBe(true);
+  });
+
+  it('is settled with a reason, for the pair the band names', async () => {
+    actions.resolveConflict.mockResolvedValue({ ok: true, data: pair(7).check });
+    await mount(screen(clash));
+    await click(button(words.bothHold.openButton));
+    await asked(words.bothHold.keepIt);
+    const confirm = () =>
+      [...document.querySelectorAll('button')]
+        .filter((b) => b.textContent === words.bothHold.confirm)
+        .at(-1) as HTMLButtonElement;
+    await click(confirm());
+    expect(document.body.textContent).toContain(words.bothHold.whyMissing);
+    expect(actions.resolveConflict).not.toHaveBeenCalled();
+    await say('One is for the busy season.');
+    await click(confirm());
+    await settled();
+    expect(actions.resolveConflict).toHaveBeenCalledWith(
+      {
+        entityId: 1,
+        checkId: ID(57),
+        resolution: 'not_a_conflict',
+        note: 'One is for the busy season.',
+      },
+      expect.anything(),
+    );
+    expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('names who settles it to one who cannot, and hides what they may not read', async () => {
+    await mount(screen(clash, { canApprove: false }));
+    expect(document.body.textContent).toContain(words.band.executiveSettles);
+    expect(has(words.bothHold.openButton)).toBe(false);
+    await unmount();
+    await mount(screen({ ...clash, pairs: [{ ...pair(7), other: null }] }));
+    expect(document.body.textContent).toContain(words.review.otherHidden);
+    expect(has(words.bothHold.openButton)).toBe(false);
+  });
+});
+
+describe('the list beside the rule', () => {
+  it('opens each rule at its address, and says where a draft stands', async () => {
+    const rules = [
+      directive(1, { checkedAt: null }),
+      directive(2, { conflictsWith: [ID(7)] }),
+      directive(3),
+    ];
+    await mount(screen(undefined, { rules }));
+    const rows = [...document.querySelectorAll<HTMLAnchorElement>('a[data-beside-row]')];
+    expect(rows[1]?.getAttribute('href')).toBe(`/knowledge/playbook?view=draft&rule=${ID(2)}`);
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining(words.list.checking),
+      expect.stringContaining(words.list.clash),
+      expect.stringContaining(words.list.ready),
+    ]);
+  });
+
+  it('moves with J and K, and leaves the keys to a box', async () => {
+    await mount(screen(reviewOf(list[0] as PlaybookDirectiveDto)));
+    await press('j');
+    expect(router.push).toHaveBeenLastCalledWith(`/knowledge/playbook?view=draft&rule=${ID(2)}`, {
+      scroll: false,
+    });
+    router.push.mockClear();
+    await press('k');
+    expect(router.push).not.toHaveBeenCalled();
+    const box = document.body.appendChild(document.createElement('input'));
+    box.focus();
+    await press('j');
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it('says that a rule the address names cannot be opened', async () => {
+    await mount(screen(undefined, { gone: true }));
+    expect(document.body.textContent).toContain(words.review.gone);
+    expect(document.querySelectorAll('a[data-beside-row]')).toHaveLength(2);
+  });
+});
+
+it('reads a rule again until it is checked, and its row follows', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+  actions.recheckPlaybookReview.mockResolvedValue({ ok: true, data: reviewOf(directive(1)) });
+  const unchecked = directive(1, { checkedAt: null });
+  await mount(screen(reviewOf(unchecked), { rules: [unchecked] }));
+  vi.advanceTimersByTime(3_000);
+  await settled();
+  expect(document.querySelector('a[data-beside-row]')?.textContent).toContain(words.list.ready);
+  expect(has(words.approve.approveButton)).toBe(true);
+  vi.advanceTimersByTime(30_000);
+  expect(actions.recheckPlaybookReview).toHaveBeenCalledTimes(1);
+});
+
+it('shows a rule’s words as text, with who wrote it and the part of the file it comes from', async () => {
+  await mount(
+    screen(
+      reviewOf(directive(1, { text: '<b>Never</b> promise', sourceFileId: ID(5) }), {
+        source: { knowledgeFileId: ID(5), title: 'Papers', position: 2, text: 'A passage.' },
+      }),
+    ),
+  );
+  expect(document.querySelector('b')).toBeNull();
+  expect(document.body.textContent).toContain('<b>Never</b> promise');
+  expect(document.body.textContent).toContain('A Manager, 20-12-2026');
+  const from = [...document.querySelectorAll('a')].find((a) => a.textContent === 'Papers, part 3');
+  expect(from?.getAttribute('href')).toBe(`/knowledge/files/${ID(5)}?part=3#part-3`);
+});
+
+it('retires a rule in force with a reason', async () => {
+  actions.retireDirective.mockResolvedValue({ ok: true, data: directive(1, { state: 'retired' }) });
+  await mount(
+    screen(reviewOf(directive(1, { state: 'approved', approvedAt: '2026-12-21T06:00:00.000Z' }))),
+  );
+  await click(button(words.retire.openButton));
+  await asked(words.retire.keepIt);
+  await say('Replaced.');
+  await click(
+    [...document.querySelectorAll('button')]
+      .filter((b) => b.textContent === words.retire.openButton)
+      .at(-1) as HTMLButtonElement,
+  );
+  await settled();
+  expect(actions.retireDirective).toHaveBeenCalledWith(
+    { entityId: 1, directiveId: ID(1), reason: 'Replaced.' },
+    expect.anything(),
+  );
+  expect(router.replace).toHaveBeenCalled();
+});
