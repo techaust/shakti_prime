@@ -456,7 +456,7 @@ After the journeys, which ran on `104b3c023`, only words and one test changed: t
 ### 24-12-2026 (UTC), seat 15, lane 938: the fix round
 In a cloud VM, in the same worktree, Postgres on 54332, the app on 3032. Every finding the lead marked is mended: S1 to S17, D1 to D9 and the five unused reads. D10 is only to be watched. Each mend has a test that was seen to fail with the mend taken out again, but for the two named under *Not proven by a failing test*.
 
-**Where the branch stands.** `feat/vs-kit-rows` at `82286b6a1` is taken in by one merge commit (`1a6c0ab50`), and with it all of `main` and of `feat/vs-shell` as they stood at 14:00 UTC, so the branch is behind neither. This slice's migrations moved after `main`'s last, 0473: `0474_vs_projects_handed_in`, `0475_vs_projects_reads` and the new `0476_vs_projects_fix_round`. None of the thirteen taken in redefines a function of this slice. The kit's review was still under way: what it changes in the rows comes with the next take.
+**Where the branch stands.** `feat/vs-kit-rows` at `82286b6a1` is taken in by one merge commit (`1a6c0ab50`), and with it all of `main` and of `feat/vs-shell` as they stood at 14:00 UTC, so the branch is behind neither. This slice's migrations moved after `main`'s last, 0473: `0474_vs_projects_handed_in`, `0475_vs_projects_reads` and the new `0476_vs_projects_fix_round`. None of the thirteen taken in redefines a function of this slice. Neither was taken again afterwards, so that the code that was checked stands: `main` is at `50bb35da5` and `feat/vs-kit-rows` at `1ce98f083` now. What the kit's review changes in the rows comes with the next take.
 
 | Finding | What it is now | Where |
 |---|---|---|
@@ -539,9 +539,9 @@ What keeps them from 10: the weight of `/projects`, at its limit; a mark for a s
 | The whole domain and web suites on real Postgres, on `9ce9f0909` and the same used database | domain 3,703 passed; web 973 passed, 3 skipped for the English OCR model that this VM has not, the same three as before |
 | `project-board-explain.ts`, again | as in [lists](../../04-architecture-appendix/lists.md#project-screens-at-volume), each within 10 % or 10 ms |
 | `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a branch, `status-23-12`, by a path |
-| The whole `pnpm test:security` | SUITE |
+| `pnpm test:security`, whole and unbroken, on an empty database, on `b3d3a1dc4` | db 3,970, domain 3,703, web 973 passed and 3 skipped, as above; none failed (38 minutes) |
 
-After `48a73644f` only two tests and documents changed: the journey above, and the names `main` had given the project suite's engineers, which one test of mine still held.
+After `48a73644f` only two tests and documents changed, and after `b3d3a1dc4` this report alone: the journey above, and the names `main` had given the project suite's engineers, which one test of mine still held.
 
 ### First review, the screens (seat 2)
 24-12-2026 (UTC), lane 905. **Two high findings block the merge; seven medium and eight low do not.** The code judged is `cb4996161`, the slice's own changes against `feat/vs-shell`.
