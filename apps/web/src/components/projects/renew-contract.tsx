@@ -1,6 +1,6 @@
 'use client';
 
-import type { CmcState } from '@shakti/contracts';
+import type { CmcRenewedDto, CmcState } from '@shakti/contracts';
 import { Select, type ButtonProps } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -30,7 +30,7 @@ export function RenewContract({
   /** The customer it is with. */
   name: string;
   label?: string;
-  onDone?: (renewed: RenewedCmcDto) => void;
+  onDone?: (renewed: CmcRenewedDto) => void;
 } & Pick<ButtonProps, 'size' | 'variant'>) {
   const t = useTranslations('projects.contractsView.ask');
   const words = useTranslations('projects.cmc');
@@ -40,7 +40,7 @@ export function RenewContract({
       {...look}
       label={label}
       action={renewCmc}
-      onDone={onDone}
+      {...(onDone === undefined ? {} : { onDone })}
       input={() => ({ entityId: contract.entityId, cmcId: contract.id, years: Number(years) })}
       title={t('title', { name })}
       detail={words(contract.state === 'expired' ? 'renew.introExpired' : 'renew.introDue', {

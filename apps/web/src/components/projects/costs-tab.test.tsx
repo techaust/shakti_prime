@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { CostsPanel } from './costs-panel';
+import { CostsTab } from './costs-tab';
 
 vi.mock('../../actions/project-qc', () => ({
   addCostLine: vi.fn(),
@@ -36,7 +36,7 @@ function line(overrides: Partial<CostLineDto>): CostLineDto {
 function render(costs: ProjectCostsDto, canWrite = true): string {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <CostsPanel
+      <CostsTab
         entityId={1}
         projectId="01990000-0000-7000-8000-00000000d002"
         costs={costs}
