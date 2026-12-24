@@ -763,7 +763,6 @@ export function createSyncEngine(
           later.length > 0 || rows.some((r) => r.name === CLAIM_SUBMIT && r.recordId === recordId);
         if (first.name !== CLAIM_CREATE || !behind) continue;
       }
-      const last = later.at(-1) ?? first;
       const began = server === null ? [] : [server];
       const named = [...began.flatMap((r) => idsIn(r)), ...saves.flatMap((r) => r.photos)];
       const photos = await photoTable.query(Q.where('id', Q.oneOf([...new Set(named)]))).fetch();

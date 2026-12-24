@@ -648,15 +648,15 @@ describe('a claim the office has', () => {
       // The website saves its own over the claim once the office has the phone's, before the sending.
       const push = mockPhone.api.syncPush;
       let saved = false;
-      mockPhone.api.syncPush = async (key, commands) => {
+      mockPhone.api.syncPush = async (token, key, commands) => {
         const cut = commands.findIndex((c) => c.name === 'finance.expense.claim.submit');
-        if (saved || cut === -1) return push(key, commands);
+        if (saved || cut === -1) return push(token, key, commands);
         saved = true;
-        const before = cut === 0 ? undefined : await push(key, commands.slice(0, cut));
+        const before = cut === 0 ? undefined : await push(token, key, commands.slice(0, cut));
         const [claim] = claimsAt(at);
         const lines = [claim?.record.lines[0]].flatMap((l) => (l === undefined ? [] : [l]));
         onWebsite(at, () => ({ lines, total: total(lines) }));
-        const after = await push(key, commands.slice(cut));
+        const after = await push(token, key, commands.slice(cut));
         if (!after.ok || before?.ok === false) return after;
         const results = [...(before?.data.results ?? []), ...after.data.results];
         return { ok: true, data: { ...after.data, results } };
