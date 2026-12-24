@@ -67,16 +67,17 @@ export async function readStaleWindow(
 const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
 
 /**
- * `crm.lead.anonymise` (BLUEPRINT §7.9, docs/03-roadmap-appendix/phase1.md §10): one batch of
- * one company's unqualified leads idle for `WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths`,
- * anonymised with their customers. The nightly QStash job (`apps/web/src/workers/lead-anonymise.ts`)
- * runs it batch by batch as `system:workers`, which holds the platform-only `crm.retention.run`
- * and no `crm.*` permission a person may hold (ADR 0020): it reaches leads and customers only
- * through two definers, `app.stale_leads()`, which answers the batch's leads, which are stale and
- * which are kept, and `app.anonymise_stale_leads()`, which marks the kept ones with their
- * reason, checks each customer, with every one joined into it, again under lock, removes their
- * personal details with those of all their leads in every company and their audit rows, skips a customer that fails (recording it) and
- * records the batch in `retention_runs`. One audit row per anonymised lead records the time and no personal value; no
+ * `crm.lead.anonymise` (BLUEPRINT §7.9, docs/03-roadmap-appendix/phase1.md §10): one batch of one
+ * company's unqualified leads idle for `WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths`,
+ * anonymised with their customers. The nightly QStash job
+ * (`apps/web/src/workers/lead-anonymise.ts`) runs it batch by batch as `system:workers`, which
+ * holds the platform-only `crm.retention.run` and no `crm.*` permission a person may hold (ADR
+ * 0020): it reaches leads and customers only through two definers, `app.stale_leads()`, which
+ * answers the batch's leads, which are stale and which are kept, and `app.anonymise_stale_leads()`,
+ * which marks the kept ones with their reason, checks each customer, with every one joined into it,
+ * again under lock, removes their personal details with those of all their leads in every company
+ * and their audit rows, skips a customer that fails (recording it) and records the batch in
+ * `retention_runs`. One audit row per anonymised lead records the time and no personal value; no
  * event is sent, since nothing waits on it.
  */
 export const anonymiseStaleLeads = defineCommand({
