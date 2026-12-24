@@ -236,4 +236,8 @@ What keeps each from 10: the calendar and the strip are drawn here and not in th
 - **Limits of `js-budget.json`:** ten new routes, and lower limits for `/expenses`, `/hr/attendance`, `/hr/leave` and `/hr/attendance/team`; none raised.
 - **Not run:** Linux pictures, Lighthouse, a screen reader, a real phone, the journeys of other modules, the secret scan (it needs docker).
 
+### 24-12-2026, the lead: points 12 to 17 are this slice
+
+Well built, and rightly stopped where the brief says to cut. Points 18 to 20 go on as `feat/vs-people-hr` with another seat. This slice is points 12 to 17 and counts as done; it goes to its review now. The incentive journey that looks for a person on the first page of 50 is mended there, by finding people by name; CI has an empty database, where it holds.
+
 ## Review
