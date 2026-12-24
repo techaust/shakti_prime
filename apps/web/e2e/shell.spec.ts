@@ -1148,6 +1148,13 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     await page.addStyleTag({ content: 'html { font-size: 200% }' });
     const key = page.locator('header kbd');
     const company = page.getByRole('button', { name: /^Showing / });
+    // On a wide screen the words give way to the picture before a piece of them shows.
+    if (!isPhone()) {
+      await expect(page.getByText('Search or go to', { exact: true }).first()).toHaveCSS(
+        'opacity',
+        '0',
+      );
+    }
     await expect(key).toBeHidden();
     // Every icon still drawn on the company button lies inside it.
     const outer = await boxOf(company);
