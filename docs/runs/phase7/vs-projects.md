@@ -670,4 +670,10 @@ All tried on the database, unless it says read.
 - The packs for the electricity company, the handover kit and the job cost sheet: their file rules are read, not tried.
 
 ### 24-12-2026 (UTC), seat 14 (lane 1006): check of the fixes
-In progress. On the database, so far: D1 to D6 hold with two people at once.
+In progress; the browser waits for the build. Proven so far on the database (54331), with my own scripts:
+
+- **D1, D2 with two people at once:** 320 rounds of an answer against *Portal details* (two approvals, with and without a day, with and without `shown`), and held one after the other in all four orders: with `shown`, 160 rounds, nothing lost. Without it an approval's day was taken off in 26 of 80 rounds; both forms of the pages send it.
+- **People:** two managers, 50 rounds: one is saved, the other refused with the name. A visit booked against people saved from an older page, 30 rounds: the engineer the visit adds is never taken off.
+- **D3 to D6:** 11,062 comparisons of the lists and the bands with the tables asked directly (seven people, both pools, projects made at random): none different. With the old `app.projects_goods()` put back for a moment the same script finds 18. An engineer's filing, 30 rounds: refused where the page offers none, saved where they own the customer.
+
+Found so far, each low unless it says more: a General Manager is offered *File it* for an identity or bank paper that they may not file (medium, read); a stored day before 13-02-2024 stops every other change of *Portal details*; an approver who does not write projects cannot record an approval; the sanctioned load can be changed in the moment the papers are being sent; an answer's day before the hand-in still passes through *Portal details*.
