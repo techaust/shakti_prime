@@ -426,7 +426,9 @@ describe('one person’s leave', () => {
       decisionNote: 'Dealer meeting that day.',
     });
     expect(down).toContain('Turned down');
-    expect(down).toContain('On 20-12-2026. Dealer meeting that day.');
+    expect(down).toContain(
+      'On <span class="whitespace-nowrap">20-12-2026</span>. Dealer meeting that day.',
+    );
     const cancelled = await one({
       ...answered,
       state: 'cancelled',

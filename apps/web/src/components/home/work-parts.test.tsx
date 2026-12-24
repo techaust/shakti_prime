@@ -83,7 +83,10 @@ async function html(part: ReactNode): Promise<string> {
     </NextIntlClientProvider>,
   );
   await stream.allReady;
-  return (await new Response(stream).text()).replaceAll('<!-- -->', '');
+  // A day is held together in a span of its own (`keepDates()`): here its words are what counts.
+  return (await new Response(stream).text())
+    .replaceAll('<!-- -->', '')
+    .replace(/<span class="whitespace-nowrap">([\d-]+)<\/span>/g, '$1');
 }
 
 const PARTS: [string, string[], () => ReactNode][] = [
@@ -365,7 +368,9 @@ describe('the Project Manager', () => {
       count,
       late: 0,
     });
-    answers.by.homeStages = [{ entityId: 1, lanes: [lane('feasibility', 4), lane('agreement', 0)] }];
+    answers.by.homeStages = [
+      { entityId: 1, lanes: [lane('feasibility', 4), lane('agreement', 0)] },
+    ];
     const shown = await html(<Stages />);
     expect(shown).toContain('4 projects are under way.');
     expect(shown).toContain('view=going&amp;company=1&amp;step=');

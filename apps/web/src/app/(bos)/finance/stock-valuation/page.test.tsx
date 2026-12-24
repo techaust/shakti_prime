@@ -185,7 +185,9 @@ describe('the form of a month', () => {
     const page = await form();
     expect(stock.readMonthStockValue).toHaveBeenCalledWith({ entityId: 1, month: '2025-11' });
     expect(page).toContain('Record November 2025');
-    expect(page).toContain('Shakti Supreme, as on 30-11-2025.');
+    expect(page).toContain(
+      'Shakti Supreme, as on <span class="whitespace-nowrap">30-11-2025</span>.',
+    );
     expect(page).toContain('₹48,62,400.00');
     expect(page).toContain('Not typed yet');
     expect(page).not.toContain('Why it is being corrected');

@@ -576,7 +576,7 @@ describe('My work, Claims', () => {
     );
     const page = await copy();
     expect(page).toContain('Petrol, visits in Chomu');
-    expect(page).toContain('turned down on 15-12-2026');
+    expect(page).toContain('turned down on <span class="whitespace-nowrap">15-12-2026</span>');
     const held = claimOf({ state: 'draft', lines: turnedDown.lines });
     actions.expenses.getMyExpenses.mockReturnValue(
       ok(expenses({ claims: [turnedDown, held], progress: [turnedDownSteps] })),

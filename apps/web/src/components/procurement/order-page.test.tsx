@@ -153,7 +153,9 @@ describe('what a purchase order waits for', () => {
     const page = await band(rated(plain()), ALL);
     expect(page).toContain('data-task="approve"');
     expect(page).toContain('Approve ₹1,12,000.00');
-    expect(page).toContain('Harish drafted it on 01-03-2030.');
+    expect(page).toContain(
+      'Harish drafted it on <span class="whitespace-nowrap">01-03-2030</span>.',
+    );
   });
 
   it('offers no Approve to whoever drafted it or is under the limit, and says who decides', async () => {
@@ -191,7 +193,9 @@ describe('what a purchase order waits for', () => {
     const late = plain({ state: 'sent', overdue: true });
     expect(await band(late, ALL)).toContain('The goods are 2 days late');
     expect(await html(await OrderBadge({ order: late, today: TODAY }))).toContain('2 days late');
-    expect(await band(plain({ state: 'sent' }), ALL)).toContain('Due on 10-03-2030');
+    expect(await band(plain({ state: 'sent' }), ALL)).toContain(
+      'Due on <span class="whitespace-nowrap">10-03-2030</span>',
+    );
     const [line] = plain().lines;
     const partly = plain({
       state: 'partially_received',
