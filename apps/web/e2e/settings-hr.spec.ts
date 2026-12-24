@@ -207,6 +207,12 @@ test('adds a shift, changes it, takes it out of use and uses it again', async ({
   await expect(row).toHaveCount(0);
 });
 
+test('a shift’s form stays inside a phone at twice the text', async ({ page }) => {
+  await page.goto('/hr/shifts');
+  await open(page, 'Add a shift', 'Add a shift');
+  await expectRoomAtTwiceTheText(page);
+});
+
 test('with no signal a shift keeps what was typed, and a refusal goes with its question', async ({
   page,
   context,
@@ -628,37 +634,80 @@ test('next year entered from this year’s list loses no day', async ({ page }) 
   await expectNoAxeViolations(page);
 
   // At twice the text on a phone the form and the list stay inside the page (finding 8).
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-  });
-  for (const width of [320, 400]) {
-    await page.setViewportSize({ width, height: 800 });
-    await expectNothingPastTheSide(page);
-  }
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '';
-  });
+  await expectRoomAtTwiceTheText(page);
   await main(page).getByRole('link', { name: 'Holidays' }).click();
   await saysNothingIsSaved(page).getByRole('button', { name: 'Leave' }).click();
   await page.goto(`/hr/holidays?year=${String(year)}`);
   const row = rowOf(dataGrid(page, `Holidays in ${String(year)}`), name);
   await expect(row).toContainText(named(iso));
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '200%';
-  });
-  for (const width of [320, 400]) {
-    await page.setViewportSize({ width, height: 800 });
-    await expectNothingPastTheSide(page);
-  }
-  await page.evaluate(() => {
-    document.documentElement.style.fontSize = '';
-  });
+  await expectRoomAtTwiceTheText(page);
   await chooseMore(page, name, 'Remove');
   await page
     .getByRole('alertdialog', { name: `Remove ${name}?` })
     .getByRole('button', { name: 'Remove the holiday' })
     .click();
   await expect(row).toHaveCount(0);
+});
+
+test('a day another person names meanwhile keeps their holiday', async ({ page, browser }) => {
+  const year = new Date().getFullYear() + 1;
+  // A fourth day of the project's own, thirty days on.
+  const iso = new Date(
+    Date.parse(`${String(year)}-${HR_JOURNEY.holiday.days[projectName()]}T00:00:00Z`) +
+      30 * 86_400_000,
+  )
+    .toISOString()
+    .slice(0, 10);
+  const tag = String(Date.now()).slice(-8);
+  const [theirs, mine] = [`Journey theirs ${tag}`, `Journey mine ${tag}`];
+  const address = `/hr/holidays?year=${String(year)}`;
+  const fill = async (on: Page, name: string) => {
+    await on.goto(address);
+    await open(on, 'Add a holiday', 'Add a holiday');
+    await on.getByLabel('For', { exact: true }).selectOption({ label: HR_JOURNEY.holiday.company });
+    await on.getByLabel('Date', { exact: true }).fill(dmy(iso));
+    await on.getByLabel('Name', { exact: true }).fill(name);
+  };
+  const save = (on: Page) => on.getByRole('button', { name: 'Save', exact: true }).click();
+  const rowIn = (on: Page, name: string) =>
+    rowOf(dataGrid(on, `Holidays in ${String(year)}`), name);
+
+  // Both have the form open for one day that is no holiday yet; the other one saves first.
+  const other = await another(browser);
+  await fill(page, mine);
+  await fill(other, theirs);
+  await save(other);
+  await expect(rowIn(other, theirs)).toBeVisible();
+  await save(page);
+  await expect(main(page).getByRole('alert')).toContainText(
+    'Someone else changed the holiday of this day a moment ago, so nothing was saved.',
+  );
+  await expect(
+    main(page).getByText(`This day is already ${theirs} for ${HR_JOURNEY.holiday.company}.`),
+  ).toBeVisible();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue(mine);
+  await expectNoAxeViolations(page);
+
+  // The other one begins to rename it. Meanwhile it gets its new name here, said and chosen, and
+  // the older form does not give it another.
+  await rowIn(other, theirs)
+    .getByRole('button', { name: `Rename ${theirs}` })
+    .click();
+  await save(page);
+  await expect(rowIn(page, mine)).toBeVisible();
+  await other.getByLabel('Name', { exact: true }).fill(`${theirs} again`);
+  await save(other);
+  await expect(main(other).getByRole('alert')).toContainText(
+    'Go back to the list to see their change, then make yours again.',
+  );
+  await other.context().close();
+
+  await chooseMore(page, mine, 'Remove');
+  await page
+    .getByRole('alertdialog', { name: `Remove ${mine}?` })
+    .getByRole('button', { name: 'Remove the holiday' })
+    .click();
+  await expect(rowIn(page, mine)).toHaveCount(0);
 });
 
 test.describe('offices', () => {
@@ -756,6 +805,22 @@ const RULE_ROLES: Record<ProjectName, string> = {
   phone: 'Field Engineer',
 };
 
+/** At twice the text on a phone nothing runs past the side (findings 8 and N3). */
+async function expectRoomAtTwiceTheText(page: Page) {
+  const before = page.viewportSize();
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '200%';
+  });
+  for (const width of [320, 400]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expectNothingPastTheSide(page);
+  }
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = '';
+  });
+  if (before !== null) await page.setViewportSize(before);
+}
+
 test('publishes an incentive rule on its page, reads it back in words and stops it', async ({
   page,
   browser,
@@ -832,7 +897,7 @@ test('publishes an incentive rule on its page, reads it back in words and stops 
   // Theirs is refused, keeps what was typed and says what it would do now (findings 9 and 14).
   await theirs.click();
   await expect(main(other).getByRole('alert')).toContainText(
-    'Someone else changed the rules of this role a moment ago, so nothing was published.',
+    'Someone else changed the rules of this role a moment ago, so nothing was saved.',
   );
   await expect(other.getByLabel('From % of the target')).toHaveValue('90.12');
   await expect(other.getByRole('region', { name: 'The rule in words' })).toContainText(
@@ -848,37 +913,54 @@ test('publishes an incentive rule on its page, reads it back in words and stops 
   await expect(section).toContainText('Paid out once the order is paid in full.');
   await expectNoAxeViolations(page);
 
-  // While a stop is still to come it can be taken back, and not stopped again (finding 3).
-  const last = monthLater(3);
   // The notice would lie over the menu.
-  await noNotice(page);
-  await chooseMore(page, `Orders for ${role}`, 'Stop');
-  const stopping = page.getByRole('alertdialog', { name: `Stop the rule of ${role} for orders?` });
-  await stopping.getByLabel('Stop from').selectOption(last);
-  await stopping.getByRole('button', { name: 'Stop the rule' }).click();
-  await expect(section).toContainText(`Stops from ${monthOf(last)}`);
-  const more = page.getByRole('button', { name: `Actions for Orders for ${role}` });
-  await (await hydrated(more)).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Do not stop']);
-  await expectNoAxeViolations(page);
-  await page.getByRole('menuitem', { name: 'Do not stop' }).click();
-  await expect(page.getByText('The stop is taken back, and the rule goes on.')).toBeVisible();
-  await expect(section).not.toContainText(`Stops from ${monthOf(last)}`);
-  await expect(section).toContainText(`From ${monthOf(last)}`);
-  await expect(more).toBeFocused();
-
   await noNotice(page);
 
   // A change starts from the rule there is, and says what it takes the place of.
   await section.getByRole('link', { name: `Change Orders for ${role}` }).click();
   await expect(heading(page, 'Change an incentive rule')).toBeVisible();
   await expect(page.getByLabel('From % of the target').nth(1)).toHaveValue('100');
-  const next = monthLater(1);
+  const next = monthLater(2);
+  await page.getByLabel('Rupees for each order').first().fill('600');
   await page.getByLabel('Starts in').selectOption(next);
   await expect(words).toContainText(`It takes the place of the rule from ${thisMonth}.`);
   await publish.click();
   await expect(section).toContainText(`From ${monthOf(next)}`);
   await expect(section).toContainText('Coming');
+  await noNotice(page);
+
+  // While a stop is still to come it can be taken back, and not stopped again (finding 3). The rule
+  // that was to begin after it comes back too, and is not named as gone (finding N1).
+  const between = monthLater(1);
+  await chooseMore(page, `Orders for ${role}`, 'Stop');
+  const stopping = page.getByRole('alertdialog', { name: `Stop the rule of ${role} for orders?` });
+  await stopping.getByLabel('Stop from').selectOption(between);
+  await expect(stopping).toContainText(
+    `The rule coming in ${monthOf(next)} will then never begin.`,
+  );
+  await stopping.getByRole('button', { name: 'Stop the rule' }).click();
+  await expect(section).toContainText(`Stops from ${monthOf(between)}`);
+  await noNotice(page);
+  const more = page.getByRole('button', { name: `Actions for Orders for ${role}` });
+  await (await hydrated(more)).click();
+  await expect(page.getByRole('menuitem')).toHaveText(['Do not stop']);
+  await expectNoAxeViolations(page);
+  await page.getByRole('menuitem', { name: 'Do not stop' }).click();
+  await expect(page.locator('[data-sonner-toast]')).toContainText(
+    `The stop is taken back, and all is as it was before. From ${monthOf(between)} it pays ₹500.00 to ₹750.00 for each order. From ${monthOf(next)} it pays ₹600.00 to ₹750.00 for each order.`,
+  );
+  await expect(section).not.toContainText(`Stops from ${monthOf(between)}`);
+  await expect(section).toContainText(`Since ${thisMonth}`);
+  await expect(section).toContainText(`From ${monthOf(next)}`);
+  // Each is there once: the one in force, and the one coming.
+  for (const amount of ['₹500.00', '₹600.00']) {
+    await expect(
+      section.getByText(`From 80 % of the target, ${amount} for each order`),
+    ).toHaveCount(1);
+  }
+  await expect(more).toBeFocused();
+  await expectRoomAtTwiceTheText(page);
+  await noNotice(page);
 
   // Stopping it from this month names the role and what is counted, and what never begins.
   await chooseMore(page, `Orders for ${role}`, 'Stop');
