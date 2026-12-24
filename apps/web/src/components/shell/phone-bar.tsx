@@ -11,8 +11,12 @@ import { markedEntry, type StaffMenu, type StaffMenuEntry } from './staff-menu';
 
 type PhoneBarKey = keyof (typeof en)['shell']['phoneBar'];
 
+/**
+ * One place of the bar. It is as wide as its own word and an equal share of what is left: with five
+ * places of one width, Customers and Converting would touch on a phone of 320 px.
+ */
 const place =
-  'text-text-muted aria-[current=page]:text-accent-text flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 font-medium focus-visible:-outline-offset-2 [&_svg]:size-5 [&_svg]:shrink-0';
+  'text-text-muted aria-[current=page]:text-accent-text flex min-w-0 flex-auto flex-col items-center justify-center gap-0.5 font-medium focus-visible:-outline-offset-2 [&_svg]:size-5 [&_svg]:shrink-0';
 
 /** One word at the caption's size, which stops growing where a fifth of a small phone is full. */
 const word = 'text-caption leading-tight text-[length:min(var(--font-caption-size),3.75vw)]';

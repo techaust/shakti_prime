@@ -80,6 +80,20 @@ html:has([data-shell]) {
   }
 }
 
+/* A count in the top bar of a phone. With large text it stops growing, as the names of the bar at the
+   foot do: the last one would reach past the screen, and the page would move sideways. */
+@layer utilities {
+  @media (max-width: 767px) {
+    [data-count] {
+      left: min(1.25rem, 6.25vw);
+      min-width: min(1rem, 5vw);
+      height: min(1rem, 5vw);
+      padding-inline: min(0.25rem, 1.25vw);
+      font-size: min(var(--font-caption-size), 3.75vw);
+    }
+  }
+}
+
 /* A screen that is not there, or did not open (`ScreenMessage`): in the middle, in the look of the
    kit's failed state. Large text on a small phone breaks the words of a button, never the page. */
 @layer components {

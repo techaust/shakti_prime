@@ -816,6 +816,64 @@ test.describe("the bar at a phone's foot", () => {
     });
   });
 
+  // Every role has its own names there, and the longest stand side by side.
+  for (const role of [
+    'executive',
+    'gm',
+    'teamLead',
+    'teleCaller',
+    'converter',
+    'storeManager',
+    'inventoryManager',
+    'projectManager',
+    'fieldEngineer',
+    'accounts',
+    'hrAdmin',
+  ] as const) {
+    test.describe(`as ${role}, at 320 px`, () => {
+      test.use(signedInAs(role));
+
+      test('keeps its names whole and apart, with text at twice its size too', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto('/settings/profile');
+        const bar = page.getByRole('navigation', { name: 'Main screens' });
+        await expect(bar).toBeVisible();
+        for (const text of ['as it is', 'twice its size']) {
+          if (text !== 'as it is') await doubleTheText(page);
+          await expect.poll(() => tooWide(page), text).toBeLessThanOrEqual(0);
+          const { places, words } = await bar.evaluate((el) => {
+            const all = [...el.querySelectorAll('a, button')];
+            const side = (rect: DOMRect) => ({ left: rect.left, right: rect.right });
+            return {
+              places: all.map((place) => place.getBoundingClientRect().width),
+              // The letters themselves, not the box they stand in.
+              words: all.map((place) => {
+                const range = document.createRange();
+                range.selectNodeContents(place.querySelector('span:last-child') ?? place);
+                return { name: place.textContent, ...side(range.getBoundingClientRect()) };
+              }),
+            };
+          });
+          const at = (i: number) => `${words[i]?.name ?? ''}, text ${text}`;
+          places.forEach((width, i) => {
+            expect(width, at(i)).toBeGreaterThanOrEqual(44);
+          });
+          words.forEach((word, i) => {
+            const before = words[i - 1];
+            // As far from the edges as half the space between two names.
+            if (before === undefined) expect(word.left, at(i)).toBeGreaterThanOrEqual(4);
+            else
+              expect(
+                word.left - before.right,
+                `${before.name} and ${at(i)}`,
+              ).toBeGreaterThanOrEqual(8);
+          });
+          expect(320 - (words.at(-1)?.right ?? 320), text).toBeGreaterThanOrEqual(4);
+        }
+      });
+    });
+  }
+
   test.describe('as a Field Engineer', () => {
     test.use(signedInAs('fieldEngineer'));
 
