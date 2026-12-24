@@ -13,9 +13,10 @@ import {
   resolveEntityRoles,
   revokeUserSessions,
   ROLE_TEAM_REASONS,
+  type EntityRoleRow,
 } from './shared';
 
-type RoleRow = { entityId: number; roleKey: string; teamId: string | null };
+type RoleRow = Pick<EntityRoleRow, 'entityId' | 'roleKey' | 'teamId'>;
 
 /** Whether two readings of a person's roles name the same role and team in the same companies. */
 function sameRoles(read: readonly RoleRow[], now: readonly RoleRow[]): boolean {
