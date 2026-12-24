@@ -1094,6 +1094,34 @@ revoke execute on function app.privacy_lead_has_several(smallint, uuid) from pub
 --> statement-breakpoint
 grant execute on function app.privacy_lead_has_several(smallint, uuid) to app_user, app_reader;
 --> statement-breakpoint
+-- Whether an erasure of one of this customer's people waits for an open order, for whoever opens the
+-- customer: nothing new is written about that person meanwhile but what the order needs. Yes or no
+-- only, whichever company the request is with, as the erasure goes across them; never who or which.
+create or replace function app.customer_erasure_waits(p_account uuid) returns boolean
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null
+     or not (app.has_perm('crm.lead.read:own') or app.has_perm('crm.account.read:own')) then
+    raise exception 'crm.lead.read or crm.account.read is required' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.account_entities ae
+                  where ae.account_id = p_account
+                    and ae.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'customer % is of no company of the request', p_account using errcode = '42501';
+  end if;
+  return exists (
+    select 1 from public.privacy_requests r
+     where r.state = 'in_progress' and r.kind = 'erasure' and r.erased_at is not null
+       and ((r.erasure_json -> 'reach' -> 'full') || (r.erasure_json -> 'reach' -> 'shared'))
+           ?| array(select a::text
+                      from pg_catalog.unnest(p_account || app.joined_customers(array[p_account])) a));
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.customer_erasure_waits(uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.customer_erasure_waits(uuid) to app_user, app_reader;
+--> statement-breakpoint
 -- The audit rows about these customers and their enquiries, since a time or of all time, read by the
 -- indexes of audit_logs (each names its kind of record, or the key it is built over).
 create or replace function app.privacy_customer_audit(p_customers uuid[], p_since timestamptz)

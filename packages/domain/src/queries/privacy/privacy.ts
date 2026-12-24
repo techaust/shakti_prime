@@ -157,6 +157,18 @@ export async function leadHasSeveralPeople(
   return rows[0]?.several === true;
 }
 
+/**
+ * Whether an erasure of one of this customer's people waits for an open order, for the customer's
+ * page. Refused (42501) to a caller who reads neither customers nor leads, and for a customer of
+ * no company of the request.
+ */
+export async function customerErasureWaits(tx: RequestTx, accountId: string): Promise<boolean> {
+  const rows = (await tx.execute(
+    sql`select app.customer_erasure_waits(${accountId}::uuid) as waits`,
+  )) as unknown as { waits: boolean }[];
+  return rows[0]?.waits === true;
+}
+
 interface RequestRecord extends RowRecord {
   details: string;
   stateChangedAt: string | Date;

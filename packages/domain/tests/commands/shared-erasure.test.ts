@@ -19,6 +19,7 @@ import {
   exportPrivacyRequest,
   refusePrivacyRequest,
 } from '../../src/commands/privacy/requests';
+import { loadAccount360 } from '../../src/queries/crm/customers';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
 import { getPrivacyRequest, leadHasSeveralPeople } from '../../src/queries/privacy/privacy';
 import {
@@ -520,7 +521,15 @@ describe('two people typed on one customer', () => {
     expect(await rowsOf('activities', 'id', f.free.note)).toHaveLength(1);
     expect(await rowsOf('documents', 'id', f.free.paper.id)).toHaveLength(1);
     expect(await gone([f.free.paper.file, f.free.upload, f.free.call.file])).toEqual([]);
-    for (const record of ['customer', 'leads', 'notes', 'tasks', 'documents', 'uploads', 'calls'] as const) {
+    for (const record of [
+      'customer',
+      'leads',
+      'notes',
+      'tasks',
+      'documents',
+      'uploads',
+      'calls',
+    ] as const) {
       expect(answer.kept).toContainEqual({ record, count: 1, reason: 'may_be_others' });
     }
     expect(answer.kept).toContainEqual({
@@ -1999,7 +2008,9 @@ describe('another person’s copy', () => {
 async function passed(leadId: string, words: string): Promise<string> {
   const id = newId();
   await asMigrator(
-    (m) => m`insert into inbox_items (id, entity_id, kind, assignee_id, subject_type, subject_id, segment, note, created_by)
+    (
+      m,
+    ) => m`insert into inbox_items (id, entity_id, kind, assignee_id, subject_type, subject_id, segment, note, created_by)
       values (${id}, 1, 'routed_work', ${exec.id}, 'opportunity', ${leadId}, 'farmer_pumps', ${words}, ${exec.id})`,
   );
   return id;
@@ -2070,7 +2081,8 @@ describe('what is written while an order is waited for', () => {
     expect((await pageOf(answer.id)).own).toEqual([{ kind: 'note', count: 1 }]);
     expect(await reasonOf(eraseNow(answer.id))).toBe('privacy_erasure_choices_missing');
     expect(await rowsOf('activities', 'id', mine)).toHaveLength(1);
-    for (const item of items) await choose(answer.id, item, item.kind === 'note' ? 'erase' : 'keep');
+    for (const item of items)
+      await choose(answer.id, item, item.kind === 'note' ? 'erase' : 'keep');
     // Something more since the question was read is asked about as well.
     const seen = await seenNow(answer.id);
     const later = await note(first.account, 'Wants a visit on Monday');
@@ -2130,6 +2142,26 @@ describe('what is written while an order is waited for', () => {
   });
 });
 
+describe('the customer’s page while an order is waited for', () => {
+  it('says so on each customer of theirs, and on one a joined customer is part of now', async () => {
+    const [stays, own] = [await customer(), await customer()];
+    const so = await order(own.account, own.lead, own.site);
+    const says = async (accountId: string) =>
+      (await asPrincipal(exec, (ctx) => loadAccount360(ctx, { accountId, entityId: ENTITY })))
+        .erasureWaits;
+    expect(await says(own.account)).toBe(false);
+    const answer = await erase(contact(own.person));
+    expect(await says(own.account)).toBe(true);
+    expect(await says(stays.account)).toBe(false);
+    await join(stays.account, own.account);
+    expect(await says(stays.account)).toBe(true);
+    await setOrder(so.id, 'cancelled');
+    for (const item of await itemsOf(answer.id)) await choose(answer.id, item, 'keep');
+    await eraseNow(answer.id);
+    expect(await says(stays.account)).toBe(false);
+  });
+});
+
 describe('a paper of the asker’s that the law keeps', () => {
   it.each([
     ['on their own customer', false],
@@ -2149,8 +2181,7 @@ describe('a paper of the asker’s that the law keeps', () => {
 describe('a choice about a record that changed since', () => {
   /** Asked about, chosen to go, then changed: there is no choice about it any more. */
   async function changed(requestId: string, id: string, change: () => Promise<unknown>) {
-    const choiceOf = async () =>
-      (await itemsOf(requestId)).find((i) => i.recordId === id)?.choice;
+    const choiceOf = async () => (await itemsOf(requestId)).find((i) => i.recordId === id)?.choice;
     for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
     expect(await choiceOf()).toBe('erase');
     const seen = await seenNow(requestId);
@@ -2187,7 +2218,9 @@ describe('a choice about a record that changed since', () => {
     );
     await changed(requestId, theirLead, () =>
       asMigrator(
-        (m) => m`insert into lead_qualifications (opportunity_id, entity_id, discom_consumer_no, updated_by)
+        (
+          m,
+        ) => m`insert into lead_qualifications (opportunity_id, entity_id, discom_consumer_no, updated_by)
           values (${theirLead}, 1, 'K-1200-77', ${exec.id})`,
       ),
     );
@@ -2222,13 +2255,15 @@ describe('a customer’s name and GSTIN', () => {
     await asMigrator((m) => m`update accounts set gstin = null where id = ${first.account}`);
     expect(lines(await itemsOf(requestId))).toEqual([`customer:${first.account}`]);
     await asMigrator(
-      (m) => m`update accounts set name = 'Krishi Farm', gstin = ${first.gstin} where id = ${first.account}`,
+      (m) =>
+        m`update accounts set name = 'Krishi Farm', gstin = ${first.gstin} where id = ${first.account}`,
     );
     expect(await itemsOf(requestId)).toMatchObject([{ kind: 'customer', namesAsker: false }]);
     await asMigrator((m) => m`update accounts set gstin = null where id = ${first.account}`);
     expect(await itemsOf(requestId)).toEqual([]);
     await asMigrator(
-      (m) => m`update accounts set name = ${farm}, gstin = ${first.gstin} where id = ${first.account}`,
+      (m) =>
+        m`update accounts set name = ${farm}, gstin = ${first.gstin} where id = ${first.account}`,
     );
     for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
     await eraseNow(requestId);
@@ -2273,10 +2308,7 @@ describe('one part of a name', () => {
   });
 
   it('of three letters raises none', async () => {
-    const [stays, own] = [
-      await customer(),
-      await customer({ personName: `Ram ${testTag(8)}` }),
-    ];
+    const [stays, own] = [await customer(), await customer({ personName: `Ram ${testTag(8)}` })];
     await join(stays.account, own.account);
     await note(stays.account, 'Ram will pay', stays.lead);
     expect(await itemsOf(await inHand('erasure', contact(own.person)))).toEqual([]);
@@ -2371,7 +2403,11 @@ describe('what the answer counts', () => {
       await inHand('erasure', contact(own.person)),
       await inHand('erasure', contact(own.person)),
     ];
-    expect((await eraseNow(one)).erasure.erased).toMatchObject({ people: 1, customers: 1, leads: 1 });
+    expect((await eraseNow(one)).erasure.erased).toMatchObject({
+      people: 1,
+      customers: 1,
+      leads: 1,
+    });
     expect((await eraseNow(two)).erasure.erased).toMatchObject({
       people: 0,
       customers: 0,

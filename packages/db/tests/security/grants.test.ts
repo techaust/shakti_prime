@@ -691,6 +691,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // page lists the people of a manager's scope (0125).
       'app.caller_profile_manages(uuid,smallint)',
       'app.caller_profile_people(smallint)',
+      // Yes or no: whether an erasure of one of a customer's people waits for an open order.
+      'app.customer_erasure_waits(uuid)',
       // D2: the delivery challan's print loader of the render worker.
       'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).

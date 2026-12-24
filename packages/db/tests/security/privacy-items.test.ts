@@ -129,6 +129,8 @@ const choice = (id: string, kind: string, record: string, chosen = 'keep', entit
 const eraseAll = (id: string, entity = 1) =>
   sql`select app.erase_privacy_subject(${entity}::smallint, ${id}::uuid) as answer`;
 
+const waits = (on = account) => sql`select app.customer_erasure_waits(${on}::uuid) as waits`;
+
 describe('the definers', () => {
   it('refuse who may not run them, and a company outside the request', async () => {
     for (const query of [items(erasure), choice(erasure, 'note', note), eraseAll(erasure)]) {
@@ -160,13 +162,15 @@ describe('the definers', () => {
                              'erase_privacy_subject', 'erase_privacy_projects', 'erase_privacy_finance',
                              'privacy_words_apart', 'privacy_name_pattern', 'privacy_whose_then',
                              'privacy_ids', 'privacy_item_said', 'privacy_case_reach',
-                             'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
+                             'customer_erasure_waits', 'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
          order by 1, 2`,
     );
     expect(rows.map((r) => `${r.name} ${r.role}`)).toEqual([
       'choose_privacy_items app_user',
+      'customer_erasure_waits app_reader',
+      'customer_erasure_waits app_user',
       'erase_privacy_subject app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
@@ -260,9 +264,23 @@ describe('a request something of waits for an order', () => {
       constraint: 'privacy_erasure_choices_missing',
     });
     const both = await createTestPrincipal('executive', [1, 2]);
+    // Whoever opens the customer, in any company of its own, is told that it waits, and no one else.
+    const readers = refused.filter(([who]) => who !== 'the workers').map(([, p]) => p);
+    const told = async () =>
+      (await Promise.all(readers.map((p) => as(p, waits())))).flat().map((r) => r.waits);
+    expect(await told()).toEqual([false, false, false]);
     expect(await as(both, choice(erasure, 'note', noteElsewhere))).toEqual([{ left: 0 }]);
     const [done] = await as(exec, eraseAll(erasure));
     expect(JSON.stringify(done?.answer)).toContain(order);
+    expect(await told()).toEqual([true, true, true]);
+    for (const [who, on] of [
+      [await createTestPrincipal('hr_admin', [1]), account],
+      [await createTestPrincipal('executive', [3]), account],
+      [exec, newId()],
+    ] as const) {
+      expect((await failure(as(who, waits(on)))).code).toBe('42501');
+    }
+    expect((await failure(withoutContext(waits()))).code).toBe('42501');
     for (const [state, column] of [
       ['answered', 'answer'],
       ['refused', 'refused_reason'],
@@ -308,6 +326,7 @@ describe('a request something of waits for an order', () => {
         ),
       ),
     ).toMatchObject({ constraint: 'privacy_erased_not_refused' });
+    expect(await told()).toEqual([false, false, false]);
   });
 });
 

@@ -14572,6 +14572,10 @@
     "title": "Privacy",
     "intro": "What people ask about their own records, privacy incidents, and who people can complain to.",
     "caption": "Privacy cases",
+    "customerWaits": {
+      "title": "Someone here asked us to erase their records",
+      "detail": "We can finish once their open order is closed. Until then, write nothing new about them here, only what the order needs."
+    },
     "companiesLabel": "Company",
     "viewsLabel": "Which cases",
     "views": {
