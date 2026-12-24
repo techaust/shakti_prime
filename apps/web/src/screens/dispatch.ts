@@ -6,7 +6,7 @@ import type { StatusTone } from '@shakti/ui';
 import { numberProblem } from '@shakti/ui/number-value';
 import type { Route } from 'next';
 import type { DISPATCH_STATES } from './contract-values';
-import { partOfPiece } from './inventory';
+import { partOfPiece } from './whole-pieces';
 import { istDay } from './ist';
 
 export type DispatchStateView = (typeof DISPATCH_STATES)[number];

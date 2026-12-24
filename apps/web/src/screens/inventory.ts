@@ -3,7 +3,6 @@
 
 import type { Route } from 'next';
 import { groupIndian } from '../print/format';
-import { PIECE_UNITS } from './contract-values';
 import { withQuery } from './grown-list';
 
 /** A ledger quantity (`12.500`) as a person reads it: lakh grouping, no trailing zeros (`12.5`). */
@@ -19,11 +18,6 @@ export function quantityFromTyped(typed: string): string | undefined {
   const text = typed.trim().replaceAll(',', '');
   if (!/^\d{1,9}(\.\d{1,3})?$/.test(text)) return undefined;
   return Number(text) > 0 ? text : undefined;
-}
-
-/** Whether a number typed is a part of a piece, of an item counted in pieces: nobody can take one. */
-export function partOfPiece(unit: string, qty: number): boolean {
-  return PIECE_UNITS.some((piece) => piece === unit) && !Number.isInteger(qty);
 }
 
 /**

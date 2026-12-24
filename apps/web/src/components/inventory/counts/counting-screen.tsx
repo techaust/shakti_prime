@@ -8,13 +8,13 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
-import { partOfPiece } from '../../../screens/inventory';
 import {
   countedQtyFromTyped,
   countHref,
   countReviewHref,
   type CountBin,
 } from '../../../screens/stock-counts';
+import { partOfPiece } from '../../../screens/whole-pieces';
 import { SaveFailure } from '../../screens/failure';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';

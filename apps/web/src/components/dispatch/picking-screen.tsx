@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { pickDispatch, resolveDispatchScan } from '../../actions/dispatch';
 import { dispatchHref, pickProblem, plainQty } from '../../screens/dispatch';
-import { partOfPiece } from '../../screens/inventory';
+import { partOfPiece } from '../../screens/whole-pieces';
 import { CameraDialog, useScannedCodes } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
 import { WorkCard, WorkLines, WorkProgress, type WorkLine } from '../inventory/bin-work';
