@@ -369,6 +369,87 @@ A review as it should be: met in the browser and held against the rows. **All fo
 
 The second review, by data and rights, runs beside this (seat 15): its findings join the round if they come before your report. Then `report: vs-leads fixes` with your scores; the same reviewer looks again.
 
+### Fixes, 24-12-2026, seat 11 (lane 924)
+
+All fourteen findings of the first review, the two from outside, and D1, D2, D4, D5 and D6 of the second are mended. D3, the index's number, is the prep's; D7 is `fix/fu-read-then-done`'s. Every new test was seen to fail first: the tests of the screens on the reviewed code (54 of 106 failed there), the domain's with the fault planted. No finding was wrong. No limit rises, `js-budget.json` and `ci.yml` are as they were, and no agent's prompt, tools or eval set changed.
+
+**The first review**
+
+| # | What a person meets now | Where | Test |
+|---|---|---|---|
+| 1 | A key that is held does nothing after its first press: outcomes, `N`, `D`, and `A` and `R` of the Co-pilot, which would have approved one proposal after another. Where nobody was called from the page since the lead opened, an outcome asks "You have not called … from here. Save this result anyway?", with Not now under the keyboard. Call, `D` and a number shown ask nothing. A press within half a second of the question leaves it standing | `screens/page-key.ts`, `use-call-logging.ts` (`pick`), `outcomes.tsx` (`NotCalled`) | 10 cases in `workspaces.test.tsx`, `page-key.test.ts`, a journey in `calling.spec.ts` |
+| 2 | A customer who rings leaves the page alone while a call, a question, a waiting outcome or typed words stand; the window names them and opens them by one press | `calls/auto-open.ts`, `calls/in-hand.ts` | `auto-open.test.ts`, a journey in `screen-pop.spec.ts` |
+| 3 | What the customer writes next is shown within 15 seconds in Answered today, on a lead's Messages and on the customer's page. The earlier messages a person opened stay | `whatsapp-thread.tsx`, `shown-chat.ts` | `chat-again.test.tsx`, `shown-chat.test.ts`, two journeys in `messages.spec.ts` |
+| 4 | A person's own reply sets aside a draft that came while they wrote, or while the reply was on its way. Nothing typed, spaces too, is replaced by a draft | `reply-box.tsx` | four cases |
+| 5 | Save pressed before the scripts are here answers with the form again: no name and no number in an address or in the answer. What was typed is still lost, which is `fix/fu-early-press`'s | `new-lead-form.tsx`, `walk-in-form.tsx` | `lead-forms.spec.ts`, with the scripts held back |
+| 6 | The open lead is read again every minute with the list, unless something is held, asked or typed. "You may call" goes from the page at the moment the hours end, by the server's clock | `use-read-again.ts`, `call-plan.ts`; `DialPlanDto` has `asOf` and `hoursTurnAt` | `workspaces.test.tsx`, `dial-policy.test.ts`, `dial-rules.test.ts` |
+| 7 | An open menu keeps the keys, in Messages and the Co-pilot too | `page-key.ts` | as 1 |
+| 8 | The keyboard goes to Back to the lead as the quote opens, and to Make a quote as it closes | `lead-body.tsx` | `workspaces.test.tsx`, `lead-page.spec.ts` |
+| 9 | axe finds nothing on Size at any width; Pump and Rooftop solar are 44 px on a phone; nothing is cut at 1280 px | `lead-body.tsx`, `sizing-panel.tsx` | looked at |
+| 10 | The badge wraps, and the outcomes stand in one column where large letters would break a word | `badge-wraps.ts`, `outcomes.tsx` | looked at |
+| 11 | Those at work come before those away at equal places; whoever called today and has no presence on record is not "Away" | `calling-team.ts`, `call-queue.ts` | `calling-team.test.ts` |
+| 12 | One number, 0459, twice | `docs/05-database.md`, this file | |
+| 13, D5 | A call is counted from the press by the server's clock | `call-plan.ts` (`ahead`), `heldInput` | `workspaces.test.tsx` |
+| 14 | Both rules have a test | `chats.test.ts`, `workspaces.test.tsx` | |
+
+**From outside.** A number in the leads list opens the lead at its calls, where Call asks every rule; it is a button, since fifty more addresses would take the list over its weight. `dial-links.test.ts` names every `tel:` in the app: it lets the one way pass, a vendor's and our own officer's, and lists two customers' links still to go, the customer's page (vs-customers) and a visit's dialog (vs-projects). A call left on the line is named at the top, with its lead one press away, until its result is saved, also on the next screen that calls after the page was left.
+
+**The second review**
+
+| # | Now | Test |
+|---|---|---|
+| D1 | A call back goes to whoever looks after the lead, by name; on a lead with nobody it is the setter's own task, and says so | `lead-questions.test.tsx` |
+| D2 | For a customer who asked for no calls, More has no call back and no Follow up later, and Close as lost on Calling too, which is asked right after Stop calls | `lead-questions.test.tsx` |
+| D4 | Answered today reads the day alone: 5 ms where it took 62 for a caller of two chats, 10 where it took 63 for one of 400 (20,000 chats). Postgres does not trust a bound on `coalesce()` under row-level security, so the index and the query say `case`; it is still one index | the plans in [calling.md](../../04-architecture-appendix/calling.md) |
+| D6 | The dialog and `crm.task.create` refuse a call back outside 9 AM to 9 PM | `lead-questions.test.tsx`, `tasks.test.ts` |
+| Five faults nothing caught | One case for each | `lead-page`, `lead-people` and `converting-team` tests |
+
+**Finding 1 by the rows of `calls`,** on the production build:
+
+| | Reviewed code | Now |
+|---|---|---|
+| Calling, `3` held 2 seconds | 11 calls on 11 customers | 1 on 1 |
+| Calling, `8` held 2 seconds | 10 on 10 | 1 on 1 |
+| Calling, pressed twice 120, 200, 300, 450, 700 and 1,000 ms apart, by key and by mouse | 2 on 2, each time | 1 on 1, each time, with the question |
+| The same by thumb | not measured, the seed's leads were used up | 1 on 1, each time |
+| Converting and a lead's page, held and twice, by key and by mouse | not measured; the review found 1 | 1 on 1, each time |
+| Fifty meant calls in a row, by key and by thumb | not measured here | 50 on 50 customers, 231 and 275 ms to the next lead (381 at most) |
+
+**Decisions the lead's answer did not settle**
+1. An outcome that needs a detail (Call back later, Not interested, Wrong number) asks for it as before and not twice: its own button is the consent.
+2. While the line is being called, a second or so, the outcomes are off and look it, so that no result is saved beside its call.
+3. After an outcome no lead opens by itself whose own call still waits for a result, as a second press would give it that. It is named at the top instead.
+4. `crm.task.create` now refuses a call back at night, so one that moves with its lead (given out at night, already due) is set for when calls may next be made. Without that, no such lead could be handed over after 9 PM. The customer's page offers tomorrow at 10:00 where an hour from now is too late (`customer-dialogs.tsx`, one line of vs-customers's).
+5. The lists of Calling and Converting were read every minute as if by the person, which kept a session alive for ever on a page left open. They and the open lead are now read quietly (WEB-8).
+6. The rows of both lists, and the times in the teams' tables, come beside the page's own code: Calling was over its limit with the rest.
+
+**Scores,** each screen opened at 1280 px light and dark, 400 light and dark, 320, with letters twice their size, and Calling and a lead's page with no signal; axe found nothing on any of the 66 pictures
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Calling, a lead | 9 | the list's head has chips and a labelled search where the drawing has one switch (the kit's) |
+| Calling, the team | 9 | the target's bar is full height in a row (the kit's) |
+| Converting, a lead | 9 | at 1280 px This lead stands under the work; numbered circles on the stages (the kit's) |
+| Converting, the team | 9 | as Calling's team |
+| Messages | 9 | the list's width and the bubbles' corners (the kit's) |
+| A lead's own page | 9 | More and the main button stand the other way round (the shell's header) |
+| No signal | 9 | a chat not read before stays a placeholder |
+| New lead, Walk-in customer | 9 | what is typed before the scripts is lost by an early Save |
+
+**Two faults the journeys found, both of the slice and older than this round**
+- On Calling, whether Call is offered is asked as the page opens. Where that answer was lost, the page went on saying "There is no signal" for up to 20 seconds after the signal was back (`no-signal.spec.ts`, met once in three projects). It is now asked again at once, with the rest of the page.
+- `targets.spec.ts` looked for the callers' table on a team lead's Home by its old name, "Team queues"; the screens of 23-12-2026 (`b33d6c2c4`) named it "Your team's calls", and that journey was not among those run then. It looks for the new name now. vs-insight's own copy of the file still has the old one.
+
+**For others**
+- **The shell:** with letters twice their size, the count on the bell runs 3 to 9 px off a phone's side, on every page; it is all that is left of finding 10's sideways move.
+- **vs-customers and vs-projects:** the two `tel:` links above; each takes its line out of `dial-links.test.ts`.
+- **A follow-up:** `crm.task.reschedule` still moves a call back to any hour.
+- **The prep:** the migration was made again under the same number (D4), so a database that has the first index needs it dropped or needs to be fresh. Of the pictures, `lead-size` and `converting-board` change by the boxes of Size (two or three beside each other by the panel's own width); `leads-list`, where the number is a button now, should look the same. The rest were not touched on purpose. The report before this one made none, so all of the slice's are still to be made.
+
+**Checks**
+
+They are running; the table comes with the report.
+
 ## Review
 
 Reviewed 24-12-2026 on `d3947c34b` (the slice's own diff is `origin/feat/vs-shell...HEAD`), on the production build with the journeys' seed. Findings were met in the browser and compared with the database's rows, unless marked as read.
