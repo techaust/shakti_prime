@@ -206,7 +206,8 @@ export const createEmployee = defineCommand({
 /**
  * `hr.employee.update`: every field HR keeps, of a person still on the staff. A sign-in linked,
  * corrected or taken away moves the person's approved leave on the visit schedule
- * (`hr.employee.sign_in_changed`).
+ * (`hr.employee.sign_in_changed`); one taken off the record has the Executives told while it is open
+ * and no staff list has it (`hr.employee.sign_in_unlinked`).
  */
 export const updateEmployee = defineCommand({
   name: 'hr.employee.update',
@@ -277,6 +278,15 @@ export const updateEmployee = defineCommand({
         aggregateType: 'employee',
         aggregateId: row.id,
         payload: { employeeId: row.id },
+      });
+    }
+    if (before.userId !== null && row.userId !== before.userId) {
+      ctx.emit({
+        type: 'hr.employee.sign_in_unlinked',
+        entityId: row.entityId,
+        aggregateType: 'employee',
+        aggregateId: row.id,
+        payload: { employeeId: row.id, userId: before.userId },
       });
     }
     return toEmployeeDto(row);

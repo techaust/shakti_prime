@@ -615,6 +615,7 @@ const EVENT_NAMES = {
   'hr.leave.changed': 'leaveChanged',
   'hr.employee.sign_in_changed': 'staffSignInChanged',
   'hr.employee.left': 'staffLeft',
+  'hr.employee.sign_in_unlinked': 'staffSignInUnlinked',
   'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',

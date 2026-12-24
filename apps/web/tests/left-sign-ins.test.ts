@@ -83,6 +83,19 @@ describe('the night run that closes the sign-ins of people who left', () => {
     for (const person of people) expect(forgotten).not.toContain(person.id);
   });
 
+  it('goes on with the other companies when one fails, and then fails the call', async () => {
+    settings.signInAfterLeaving = 'close';
+    const [first, last] = [await gone(1), await gone(4)];
+    const run = runCloseLeftSignIns({
+      forget: (userId) => {
+        if (userId === first.id) throw new Error('company 1 broke');
+        return Promise.resolve();
+      },
+    });
+    await expect(run).rejects.toThrow('company 1 broke');
+    expect(await statusOf(last.id)).toBe('offboarded');
+  });
+
   it("runs the night's other job whatever becomes of the closing, and then fails the call", async () => {
     settings.signInAfterLeaving = 'close';
     await gone(1);

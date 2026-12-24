@@ -497,6 +497,20 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
     case 'hr.employee.left':
       // A last day still to come tells nobody yet: the scan does on the day.
       return leftSignInDrafts(ctx, input.entityId, input.employeeId);
+    case 'hr.employee.sign_in_unlinked': {
+      const people = (await ctx.tx.execute(
+        sql`select recipient_id from app.notice_unlinked_sign_in(${input.entityId}::smallint,
+                                                                 ${input.userId}::uuid)`,
+      )) as unknown as { recipient_id: string }[];
+      return people.map((p) => ({
+        userId: p.recipient_id,
+        type: 'unlinked_can_sign_in',
+        subjectType: 'user',
+        subjectId: input.userId,
+        payload: {},
+        dedupeKey: `unlinked_can_sign_in:${input.eventId}`,
+      }));
+    }
     case 'agents.autonomy.demoted': {
       // AU1: an action type went back to asking for approval: every Executive of the company,
       // once a demotion.
@@ -601,7 +615,7 @@ async function quoteLead(
  * `crm.duplicate.found`, `crm.enquiry.routed`, `sales.order.credit_held`, `sales.quote.accepted`,
  * `calls.missed.recorded`, `crm.loan.rejected`, a quote marked sent on WhatsApp that did not go, an Accept pressed
  * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled`, HP1's `help.feedback.submitted` and
- * `hr.employee.left`), each for the person who acts on it in the event's company and
+ * `hr.employee.left` and `hr.employee.sign_in_unlinked`), each for the person who acts on it in the event's company and
  * once per person however often the event is delivered.
  */
 export const notifyEvent = defineCommand({

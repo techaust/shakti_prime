@@ -735,7 +735,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     // last month's.
     args: () => ({ 1: sql`'1990-01-31'::date` }),
   },
-  'app.close_left_sign_ins(smallint,integer)': {
+  'app.close_left_sign_ins(smallint,integer,boolean)': {
     of: 'the closing of the sign-ins of people who left, their phones included',
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`1` }),

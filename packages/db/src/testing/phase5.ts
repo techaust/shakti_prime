@@ -1112,6 +1112,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
+  'app.attendance_away_days(uuid[],date,date)': {
+    slice: 'HR2',
+    kind: 'definer',
+    pools: BOTH,
+    callers: ATTENDANCE_OF_UNMANAGED,
+  },
   'app.attendance_leave_days(uuid[],date,date)': {
     slice: 'HR2',
     kind: 'definer',
@@ -1418,6 +1424,7 @@ export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?
   'hr.leave.changed': { slice: 'HR1' },
   'hr.employee.sign_in_changed': { slice: 'HR1' },
   'hr.employee.left': { slice: 'HR1' },
+  'hr.employee.sign_in_unlinked': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },

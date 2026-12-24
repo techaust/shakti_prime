@@ -678,6 +678,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.alert_counts()',
       // HR2: the approved leave days, a person's or the lists' people's facts, whether a team reader
       // manages a person (the check-ins', requests' and reviews' policies) and the team roster.
+      'app.attendance_away_days(uuid[],date,date)',
       'app.attendance_leave_days(uuid[],date,date)',
       'app.attendance_manages(uuid)',
       'app.attendance_people(uuid[])',
@@ -785,6 +786,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.line_availability(text,uuid)',
       // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
       // delivered still with the customer), the order page's Cancel order.
+      'app.notice_person(text,uuid)',
       'app.order_dispatch_active(uuid)',
       // FN1: whether a reader reads an order's money (the proforma and milestone policies), and the
       // dispatch's payment gate.

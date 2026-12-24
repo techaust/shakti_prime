@@ -9,21 +9,23 @@ export const CLOSE_LEFT_SIGN_INS_LIMIT = 100;
 
 interface LeftRow {
   user_id: string;
-  closed: boolean;
   status_before: string;
-  left_on: string;
+  status_after: string;
+  left_on: string | null;
   revoked_sessions: number;
 }
 
 /**
- * `hr.sign_in.close_left`: the sign-ins of the people who left the company, closed from the day
- * after their last day, as the platform (`system:workers`, the platform-only `hr.signins.close`).
- * It does nothing while `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `tell`. The definer finds the
- * people itself, so no caller names one, and closes a sign-in as *Suspend* does: the sign-ins and
- * the phones end with it. Whoever is on no staff list any more has left, whatever roles they hold
- * elsewhere. It leaves whoever another company still has on its staff list, and the last Executive
- * of as many companies; they stay among what waits for the Executives. One audit row a person says
- * what closed it and the last day it was closed for.
+ * `hr.sign_in.close_left`: the sign-ins of the people who left the company, or left the group and
+ * hold a role in it, closed from the day after their last day, as the platform (`system:workers`,
+ * the platform-only `hr.signins.close`), where `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is
+ * `close`. The definer finds the people itself, so no caller names one, and closes a sign-in as
+ * *Suspend* does: the sign-ins and the phones end with it. Whoever is on no staff list any more has
+ * left, whatever roles they hold elsewhere. It leaves whoever another company still has on its
+ * staff list, and whoever is an Executive, whose sign-in HR's staff list does not close; they stay
+ * among what waits for the Executives. At either setting it puts right what a closed sign-in's
+ * status says: Left once the person has left, Suspended once they are back on a staff list. One
+ * audit row a person says what became of it and the last day it was for.
  */
 export const closeLeftSignIns = defineCommand({
   name: 'hr.sign_in.close_left',
@@ -36,26 +38,28 @@ export const closeLeftSignIns = defineCommand({
   auditWhen: 'changed',
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
-    if (WORKSHOP_DEFAULTS.hr.signInAfterLeaving !== 'close') {
-      return { closedUserIds: [], keptUserIds: [] };
-    }
+    const close = WORKSHOP_DEFAULTS.hr.signInAfterLeaving === 'close';
     const rows = (await ctx.tx.execute(
-      sql`select user_id, closed, status_before, left_on::text as left_on, revoked_sessions
-            from app.close_left_sign_ins(${input.entityId}::smallint, ${CLOSE_LEFT_SIGN_INS_LIMIT})`,
+      sql`select user_id, status_before, status_after, left_on::text as left_on, revoked_sessions
+            from app.close_left_sign_ins(${input.entityId}::smallint, ${CLOSE_LEFT_SIGN_INS_LIMIT},
+                                         ${close})`,
     )) as unknown as LeftRow[];
-    const closed = rows.filter((r) => r.closed);
-    for (const row of closed) {
+    const open = (r: LeftRow) => r.status_before === 'active' || r.status_before === 'invited';
+    const closed = rows.filter((r) => open(r) && r.status_after !== r.status_before);
+    for (const row of rows.filter((r) => r.status_after !== r.status_before)) {
       ctx.audit({
         aggregateType: 'user',
         aggregateId: row.user_id,
         entityId: null,
         before: { status: row.status_before },
         after: {
-          status: 'offboarded',
-          revokedSessions: row.revoked_sessions,
-          leftOn: row.left_on,
+          status: row.status_after,
+          ...(open(row) ? { revokedSessions: row.revoked_sessions } : {}),
+          ...(row.left_on === null ? {} : { leftOn: row.left_on }),
         },
       });
+    }
+    for (const row of closed) {
       ctx.emit({
         type: 'admin.user.suspended',
         entityId: input.entityId,
@@ -66,7 +70,7 @@ export const closeLeftSignIns = defineCommand({
     }
     return {
       closedUserIds: closed.map((r) => r.user_id),
-      keptUserIds: rows.filter((r) => !r.closed).map((r) => r.user_id),
+      keptUserIds: rows.filter((r) => r.status_after === r.status_before).map((r) => r.user_id),
     };
   },
 });

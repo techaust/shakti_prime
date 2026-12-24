@@ -5,7 +5,7 @@ import {
   LeftSignInsDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { leftSignInsDay } from '../../hr/leaving';
 import { parseQueryInput } from '../parse-input';
@@ -20,7 +20,7 @@ interface LeftRow {
   last_executive: boolean;
   can_change_access: boolean;
   roles: { entityId: number; roleKey: string }[];
-  companies: { entityId: number; employeeId: string; leftOn: string }[];
+  companies: { entityId: number | null; employeeId: string; leftOn: string }[];
 }
 
 /** The list as SQL, exported so its plan is explained on the very statement the screens run. */
@@ -81,7 +81,7 @@ export async function listLeftSignIns(
 /**
  * Whether a person on the staff list can still sign in once they are marked as left, which HR's
  * question before *Mark as left* says (`hr.employee.write`, as the command). A person HR may not
- * read, or with no open sign-in, answers no.
+ * read, or with no open sign-in, answers no; `linked` says whether the record names a sign-in at all.
  */
 export async function readEmployeeSignIn(
   ctx: QueryContext,
@@ -90,9 +90,15 @@ export async function readEmployeeSignIn(
   const input = parseQueryInput(EmployeeSignInInput, rawInput, 'hr.employee.sign_in');
   checkPermission(ctx.principal, 'hr.employee.write', 'all');
   const [row] = await ctx.tx
-    .select({ canSignIn: sql<boolean>`app.employee_can_sign_in(${schema.employees.id})` })
+    .select({
+      linked: isNotNull(schema.employees.userId),
+      canSignIn: sql<boolean>`app.employee_can_sign_in(${schema.employees.id})`,
+    })
     .from(schema.employees)
     .where(eq(schema.employees.id, input.id))
     .limit(1);
-  return EmployeeSignInDto.parse({ canSignIn: row?.canSignIn ?? false });
+  return EmployeeSignInDto.parse({
+    linked: row?.linked ?? false,
+    canSignIn: row?.canSignIn ?? false,
+  });
 }

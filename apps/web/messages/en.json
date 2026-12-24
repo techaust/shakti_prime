@@ -3893,6 +3893,7 @@
       "leaveApproved": "Leave approved",
       "leaveChanged": "Approved leave cancelled or shortened",
       "staffSignInChanged": "Sign-in changed on a staff record",
+      "staffSignInUnlinked": "Sign-in taken off a staff record",
       "staffLeft": "Person marked as left",
       "visitPeopleChanged": "People who go on visits changed",
       "reservationFilled": "Stock set aside for waiting orders",
@@ -8591,7 +8592,8 @@
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready",
-      "left_can_sign_in": "Someone who left can still sign in"
+      "left_can_sign_in": "Someone who left can still sign in",
+      "unlinked_can_sign_in": "A sign-in is on no staff record"
     },
     "settings": {
       "title": "Notification settings",
@@ -8876,7 +8878,11 @@
     },
     "left_can_sign_in": {
       "title": "Someone who left can still sign in",
-      "body": "A person's last day has come and their sign-in is still open. Tap to open Team members and suspend them."
+      "body": "A person's last day has come and their sign-in is still open. Tap to close it, or to change their roles if they still work for another company."
+    },
+    "unlinked_can_sign_in": {
+      "title": "A sign-in is on no staff record",
+      "body": "HR took an open sign-in off a staff record. Tap to check whether this person may still sign in."
     },
     "feedback_received": {
       "title": "New feedback",

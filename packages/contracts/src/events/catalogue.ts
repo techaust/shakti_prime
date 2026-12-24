@@ -379,6 +379,15 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ employeeId: IdSchema }).strict(),
   },
+  // No staff list says any more whose the sign-in is, so no last day would find it: the Executives
+  // are told while it is open (`unlinked_can_sign_in`).
+  'hr.employee.sign_in_unlinked': {
+    meaning:
+      "A sign-in was taken off a person's staff record; the Executives of the company are told while it is open and on no staff list.",
+    emittedBy: ['hr.employee.update'],
+    subscribed: true,
+    payload: z.object({ employeeId: IdSchema, userId: IdSchema }).strict(),
+  },
   // The Executives are told while the person can still sign in (`left_can_sign_in`): at once when
   // the last day has come, by the notification scan on the day when it is still ahead.
   'hr.employee.left': {

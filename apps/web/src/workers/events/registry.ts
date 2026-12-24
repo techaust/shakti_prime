@@ -405,6 +405,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'help.feedback.submitted': { ordering: 'every', handle: notify },
   // A person marked as left who can still sign in, told to the company's Executives.
   'hr.employee.left': { ordering: 'every', handle: notify },
+  // An open sign-in taken off a staff record, told to the same people.
+  'hr.employee.sign_in_unlinked': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
   // AG2: the person a late step's alert was raised to, or the General Managers, are told.

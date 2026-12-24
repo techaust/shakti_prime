@@ -1648,6 +1648,7 @@ erDiagram
     date joined_on
     boolean active
     date left_on "null"
+    datemultirange away_days
     timestamptz created_at
     timestamptz updated_at
   }

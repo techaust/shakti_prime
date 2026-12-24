@@ -22,8 +22,8 @@ export interface NoticeLinkFacts {
   projectId?: string | null;
   /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
   feedback?: { href: Route } | null;
-  /** The person who left, when the reader may read them. */
-  left?: { userId: string } | null;
+  /** The person whose sign-in it is about, when the reader may read them. */
+  person?: { userId: string } | null;
 }
 
 /**
@@ -88,9 +88,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';
-    // The person who left, on Team members, where their sign-in is closed.
+    // The person on Team members, where their sign-in is closed.
     case 'left_can_sign_in':
-      return notice.left == null ? '/admin/users' : personHref(notice.left.userId);
+    case 'unlinked_can_sign_in':
+      return notice.person == null ? '/admin/users' : personHref(notice.person.userId);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

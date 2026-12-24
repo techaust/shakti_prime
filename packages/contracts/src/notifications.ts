@@ -82,7 +82,9 @@ const Count = z.number().int().min(0);
  * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
  * - `material_dispatched`: the material of a project you are on left its hub (F5).
  * - `left_can_sign_in`: a person HR marked as left can still sign in on their last day or after it,
- *   for every Executive of the company they left but the person themselves, once a last day.
+ *   for every Executive of a company they can still open but the person themselves, once a last day;
+ * - `unlinked_can_sign_in`: HR took an open sign-in off a staff record and no staff list has it any
+ *   more, for the same people, once a change.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -133,8 +135,9 @@ export const NOTICE_TYPES = [
   'material_dispatched',
   // A visit cancelled whose customer WhatsApp could not tell.
   'visit_cancel_not_told',
-  // A person who left and can still sign in.
+  // A person who left and can still sign in; an open sign-in taken off a staff record.
   'left_can_sign_in',
+  'unlinked_can_sign_in',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -178,8 +181,9 @@ export const NOTICE_SUBJECT_TYPES = [
   'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
-  // The staff record of a person who left.
+  // The staff record of a person who left; the person whose sign-in was taken off theirs.
   'employee',
+  'user',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -252,15 +256,16 @@ export const NoticeDto = z
     projectNo: z.string().nullable(),
     alertOpen: z.boolean().nullable(),
     /**
-     * `left_can_sign_in`: the person, their last day and whether they can still sign in now, read
-     * as the notice is, so it never says so once the sign-in is closed. Null on every other notice,
-     * for a reader who may not read the person, and once they are back on the staff list.
+     * `left_can_sign_in` and `unlinked_can_sign_in`: the person, their last day (null for a sign-in
+     * taken off a staff record) and whether they can still sign in now, read as the notice is, so
+     * it never says so once the sign-in is closed. Null on every other notice, for a reader who may
+     * not read the person, and once they are back on the staff list.
      */
-    left: z
+    person: z
       .object({
         userId: IdSchema,
         name: z.string(),
-        leftOn: CalendarDateSchema,
+        leftOn: CalendarDateSchema.nullable(),
         canSignIn: z.boolean(),
       })
       .strict()
@@ -457,6 +462,8 @@ export const NOTICE_EVENT_TYPES = [
   'inventory.dispatch.departed',
   // HR marked a person as left: the Executives are told while the person can still sign in.
   'hr.employee.left',
+  // HR took a sign-in off a staff record: they are told while it is open and on no staff list.
+  'hr.employee.sign_in_unlinked',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -653,6 +660,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       entityId: EntityIdSchema,
       eventId: IdSchema,
       employeeId: IdSchema,
+    })
+    .strict(),
+  // A sign-in was taken off a staff record: they are told if it is open and on no staff list.
+  z
+    .object({
+      event: z.literal('hr.employee.sign_in_unlinked'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      userId: IdSchema,
     })
     .strict(),
   // AU1: an agent ran a proposal on its own: the person it was for is told, else the lead's owner.

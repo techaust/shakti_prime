@@ -42,10 +42,10 @@ interface NoticeRow extends Record<string, unknown> {
   company_name: string | null;
   project_no: string | null;
   alert_open: boolean | null;
-  left_user: string | null;
-  left_name: string | null;
-  left_on: string | null;
-  left_can_sign_in: boolean | null;
+  person_id: string | null;
+  person_name: string | null;
+  person_left_on: string | null;
+  person_can_sign_in: boolean | null;
 }
 
 /**
@@ -81,7 +81,8 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
            (select sa.dismissed_at is null from project_sla_alerts sa
              where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
                and sa.entity_id = p.entity_id) as alert_open,
-           gone.user_id as left_user, gone.name as left_name, gone.left_on, gone.can_sign_in as left_can_sign_in
+           who.user_id as person_id, who.name as person_name, who.left_on as person_left_on,
+           who.can_sign_in as person_can_sign_in
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -97,16 +98,15 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
-      -- A person who left, read as whoever manages people reads them (users_read) and only while
-      -- their staff record is ended, with whether they can still sign in.
+      -- A person who left, or whose sign-in was taken off their staff record: by a definer, since the
+      -- staff record may be of a company outside the request, and their name as whoever manages
+      -- people reads it (users_read).
       left join lateral (
-        select u.id as user_id, u.name, e.left_on::text as left_on,
-               app.left_person_open(e.id) as can_sign_in
-          from employees e
-          join users u on u.id = e.user_id
-         where p.subject_type = 'employee' and e.id = p.subject_id and e.entity_id = p.entity_id
-           and not e.active
-      ) gone on true
+        select u.id as user_id, u.name, n.left_on::text as left_on, n.can_sign_in
+          from app.notice_person(p.subject_type, p.subject_id) n
+          join users u on u.id = n.user_id
+         where p.subject_type in ('employee', 'user')
+      ) who on true
      order by p.created_at desc, p.id desc`;
 }
 
@@ -233,14 +233,14 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         projectId: payload.projectId ?? null,
         projectNo: r.project_no,
         alertOpen: r.alert_open,
-        left:
-          r.left_user === null || r.left_on === null
+        person:
+          r.person_id === null || r.person_name === null
             ? null
             : {
-                userId: r.left_user,
-                name: r.left_name,
-                leftOn: r.left_on,
-                canSignIn: r.left_can_sign_in,
+                userId: r.person_id,
+                name: r.person_name,
+                leftOn: r.person_left_on,
+                canSignIn: r.person_can_sign_in,
               },
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),

@@ -12,21 +12,27 @@ import { EmployeeDto } from './people';
 /** Whether a person on the staff can still sign in once they are marked as left, for HR. */
 export const EmployeeSignInInput = z.object({ id: IdSchema }).strict();
 export type EmployeeSignInInput = z.input<typeof EmployeeSignInInput>;
-export const EmployeeSignInDto = z.object({ canSignIn: z.boolean() }).strict();
+export const EmployeeSignInDto = z
+  .object({
+    /**
+     * Whether a sign-in is linked to the record. Without one the record says nothing of whether the
+     * person has a sign-in, and nobody is told of it when they leave.
+     */
+    linked: z.boolean(),
+    canSignIn: z.boolean(),
+  })
+  .strict();
 export type EmployeeSignInDto = z.infer<typeof EmployeeSignInDto>;
 
-/**
- * A company the person left, and their last day there: one of the request, or one in the archive
- * where that was the only staff list they were ever on.
- */
+/** A company the person left and their last day there; null for one outside the request. */
 export const LeftCompanyDto = z
-  .object({ entityId: EntityIdSchema, employeeId: IdSchema, leftOn: CalendarDateSchema })
+  .object({ entityId: EntityIdSchema.nullable(), employeeId: IdSchema, leftOn: CalendarDateSchema })
   .strict();
 export type LeftCompanyDto = z.infer<typeof LeftCompanyDto>;
 
 /**
- * A person who left, their last day reached, and can still sign in and open the records of the
- * company they left, or of any other they hold a role in once no staff list has them any more.
+ * A person who can still sign in and open the records of a company of the request which they left,
+ * their last day reached, or in which they hold a role though no staff list has them any more.
  */
 export const LeftSignInDto = z
   .object({
@@ -63,7 +69,7 @@ export type LeftSignInsDto = z.infer<typeof LeftSignInsDto>;
 export const CloseLeftSignInsInput = z.object({ entityId: EntityIdSchema }).strict();
 export type CloseLeftSignInsInput = z.input<typeof CloseLeftSignInsInput>;
 
-/** Whose sign-ins were closed, and whose stayed open because nobody else holds as many companies. */
+/** Whose sign-ins were closed, and whose stayed open because they are Executives. */
 export const CloseLeftSignInsDto = z
   .object({ closedUserIds: z.array(IdSchema), keptUserIds: z.array(IdSchema) })
   .strict();

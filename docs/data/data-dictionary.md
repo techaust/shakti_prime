@@ -5523,6 +5523,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 | `joined_on` | date | no |  |  |
 | `active` | boolean | no | `true` |  |
 | `left_on` | date | yes |  |  |
+| `away_days` | datemultirange | no | `'{}'` |  |
 | `created_at` | timestamp with time zone | no | `now()` |  |
 | `updated_at` | timestamp with time zone | no | `now()` |  |
 | `created_by` | uuid | no |  | → `principals.id` |
