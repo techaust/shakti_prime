@@ -137,8 +137,7 @@ export function ExpensesScreen({
     if (!shown || sending || refusal === undefined) return;
     // A full phone: it stays in Changes to check, and opens at the next reading.
     void openRefusedClaim(engine, refusal.item, { office, waiting }).catch(() => undefined);
-    // The refusal is found anew at each showing; it is another only when its row is.
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- as said above
+    // Found anew at each showing, the refusal is another only when its row is.
   }, [engine, shown, sending, refusal?.item.id]);
 
   // A refused claim opened again takes the place of what this screen showed: a claim left open here

@@ -57,14 +57,12 @@ async function run(seed: number): Promise<void> {
       losePull = false;
       return Promise.resolve({ ok: false, reason: 'offline' });
     },
-    push: async (key, commands) => {
+    push: (key, commands) => {
       const first = commands.find((c) => c.name === 'finance.expense.claim.create');
       if (!refuse || first === undefined || office.records.has(first.id)) {
         return real.push(key, commands);
       }
       refuse = false;
-      const answer = await real.push(key, []);
-      if (!answer.ok) return answer;
       const results = commands.map((c) =>
         c === first
           ? {
@@ -80,7 +78,10 @@ async function run(seed: number): Promise<void> {
               blockedBy: first.idempotencyKey,
             },
       );
-      return { ...answer, data: { ...answer.data, results } };
+      return Promise.resolve({
+        ok: true,
+        data: { serverTime: new Date(office.now()).toISOString(), results },
+      });
     },
   };
   const open = () =>

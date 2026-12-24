@@ -573,12 +573,10 @@ describe('a claim the office has', () => {
   /** The office refuses the next first sending of a claim, and holds what comes behind it. */
   const refuseNext = (reason: string) => {
     const push = mockPhone.api.syncPush;
-    mockPhone.api.syncPush = async (token, key, commands) => {
+    mockPhone.api.syncPush = (token, key, commands) => {
       const refused = commands.find((c) => c.name === 'finance.expense.claim.create');
       if (refused === undefined) return push(token, key, commands);
       mockPhone.api.syncPush = push;
-      const answer = await push(token, key, []);
-      if (!answer.ok) return answer;
       const results = commands.map((c) => {
         const base = { id: c.id, idempotencyKey: c.idempotencyKey };
         return c === refused
@@ -589,7 +587,10 @@ describe('a claim the office has', () => {
             }
           : { ...base, status: 'held' as const, blockedBy: refused.idempotencyKey };
       });
-      return { ...answer, data: { ...answer.data, results } };
+      return Promise.resolve({
+        ok: true,
+        data: { serverTime: new Date().toISOString(), results },
+      });
     };
   };
 

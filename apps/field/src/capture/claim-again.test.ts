@@ -529,8 +529,8 @@ describe('the receipts of a claim nobody goes on with', () => {
     const left = (await gone(p)).map((x) => x.id);
     expect(left).toContain(tea);
     expect(left).not.toContain(parking);
-    const work = claimWork(id, await p.sources());
-    expect(work?.claim?.lines.map((l) => l.description)).toEqual(['Parking']);
+    const goesOn = claimWork(id, await p.sources());
+    expect(goesOn?.claim?.lines.map((l) => l.description)).toEqual(['Parking']);
   });
 
   it('stay while a change already handed over names them', async () => {
