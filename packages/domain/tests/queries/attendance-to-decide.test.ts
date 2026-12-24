@@ -467,8 +467,8 @@ describe('readAttendanceDecision', () => {
     const onTop = await ask(next);
     const shown = await read(onTop);
     const before = {
-      checkInAt: first.checkOut === null ? cameIn : null,
-      checkOutAt: first.checkOut === null ? null : left,
+      checkInAt: 'checkOut' in first ? cameIn : null,
+      checkOutAt: 'checkOut' in first ? null : left,
     };
     expect(shown.accepted).toEqual(before);
     expect(shown.before).toMatchObject({

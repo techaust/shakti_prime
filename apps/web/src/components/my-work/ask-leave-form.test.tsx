@@ -78,7 +78,7 @@ it.each([
 
 it('asks for days that are free, and brings a refusal into sight', async () => {
   answer();
-  actions.requestLeave.mockResolvedValue({ ok: false, error: 'network' });
+  actions.requestLeave.mockResolvedValue({ ok: false, error: 'concurrent_change' });
   await choose('2026-12-29');
   expect(text()).toContain('3 days of your 4 days of Casual leave then remain.');
   const seen: string[] = [];
@@ -88,5 +88,5 @@ it('asks for days that are free, and brings a refusal into sight', async () => {
   await click(button('Ask for 1 day'));
   await settled();
   expect(actions.requestLeave).toHaveBeenCalledOnce();
-  expect(seen).toEqual([en.errors.network]);
+  expect(seen).toEqual([en.errors.concurrent_change]);
 });

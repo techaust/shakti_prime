@@ -155,13 +155,13 @@ export async function ForYouToDo({
             <TodoItem
               key={`${missed.employeeId}/${missed.day.date}`}
               icon={<AttendanceIcon />}
-              title={t('absent', { day: dayWithName(missed.day.date, 'long') })}
+              title={t('missed', { day: dayWithName(missed.day.date, 'long') })}
               detail={
                 <>
-                  {inCompany(missed.entityId, t('absentNote'))}{' '}
+                  {inCompany(missed.entityId, t('missedNote'))}{' '}
                   {missedToo[0] === undefined
                     ? null
-                    : t.rich('absentMore', {
+                    : t.rich('missedMore', {
                         count: missedToo.length,
                         a: (chunks) => (
                           <Link href={daysOf(missedToo[0], read, today)}>{chunks}</Link>

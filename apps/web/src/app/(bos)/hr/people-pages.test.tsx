@@ -257,8 +257,10 @@ describe('Attendance', () => {
     expect(day).toContain('1 has the day off.');
     expect(day).toContain('1 starts later.');
     expect(day).toContain('1 has no shift yet.');
-    expect(day.match(/danger/g)?.length).toBe(day.match(/No check-in yet/g)?.length);
-    expect(day.match(/Not yet/g)?.length).toBe(1);
+    // The page draws the list as a table and, for a phone, as rows.
+    const red = [...day.matchAll(/bg-danger-soft[^>]*>([^<]*)</g)].map(([, words]) => words);
+    expect(new Set(red)).toEqual(new Set(['No check-in yet']));
+    expect(day.match(/Not yet/g)?.length).toBe(red.length);
   });
 
   it('shows a month, and says so with nobody in it', async () => {

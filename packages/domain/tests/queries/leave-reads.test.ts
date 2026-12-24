@@ -269,14 +269,14 @@ describe('readLeavePreview', () => {
   });
 
   it('says which leave has one of the days already, which the command refuses', async () => {
-    await leave(own, '2041-07-08', '2041-07-10');
-    await leave(own, '2041-07-15', '2041-07-16', 'requested');
-    await leave(own, '2041-07-22', '2041-07-23', 'cancelled');
-    await leave(own, '2041-07-22', '2041-07-23', 'rejected');
+    await leave(own, '2042-03-10', '2042-03-12');
+    await leave(own, '2042-03-17', '2042-03-18', 'requested');
+    await leave(own, '2042-03-24', '2042-03-25', 'cancelled');
+    await leave(own, '2042-03-24', '2042-03-25', 'rejected');
     const cases = [
-      ['2041-07-10', '2041-07-12', { fromDate: '2041-07-08', toDate: '2041-07-10' }, 'approved'],
-      ['2041-07-16', '2041-07-16', { fromDate: '2041-07-15', toDate: '2041-07-16' }, 'requested'],
-      ['2041-07-03', '2041-07-31', { fromDate: '2041-07-08', toDate: '2041-07-10' }, 'approved'],
+      ['2042-03-12', '2042-03-14', { fromDate: '2042-03-10', toDate: '2042-03-12' }, 'approved'],
+      ['2042-03-18', '2042-03-18', { fromDate: '2042-03-17', toDate: '2042-03-18' }, 'requested'],
+      ['2042-03-05', '2042-03-31', { fromDate: '2042-03-10', toDate: '2042-03-12' }, 'approved'],
     ] as const;
     for (const [fromDate, toDate, held, state] of cases) {
       const input = { employeeId: own.id, leaveTypeId: casual.id, fromDate, toDate };
@@ -287,8 +287,8 @@ describe('readLeavePreview', () => {
     }
     // The days between, and days taken back or turned down, are free.
     for (const [fromDate, toDate] of [
-      ['2041-07-11', '2041-07-13'],
-      ['2041-07-22', '2041-07-23'],
+      ['2042-03-13', '2042-03-15'],
+      ['2042-03-24', '2042-03-25'],
     ]) {
       const free = { employeeId: own.id, leaveTypeId: casual.id, fromDate, toDate };
       expect((await preview(caller, free)).overlaps).toBeNull();

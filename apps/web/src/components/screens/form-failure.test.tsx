@@ -46,14 +46,14 @@ const alerts = () => [...document.querySelectorAll('[role="alert"]')].map((a) =>
 it('is brought into sight on each failed try, and read out', async () => {
   expect(seen).toEqual([]);
   await click(button('Save'));
-  await save.answer(0, { ok: false, error: 'network' });
+  await save.answer(0, { ok: false, error: 'concurrent_change' });
   await settled();
-  expect(alerts()).toEqual([en.errors.network]);
-  expect(seen).toEqual([en.errors.network]);
+  expect(alerts()).toEqual([en.errors.concurrent_change]);
+  expect(seen).toEqual([en.errors.concurrent_change]);
   await click(button('Save'));
-  await save.answer(1, { ok: false, error: 'network' });
+  await save.answer(1, { ok: false, error: 'concurrent_change' });
   await settled();
-  expect(seen).toEqual([en.errors.network, en.errors.network]);
+  expect(seen).toEqual([en.errors.concurrent_change, en.errors.concurrent_change]);
 });
 
 it('moves nothing when the form was saved', async () => {
