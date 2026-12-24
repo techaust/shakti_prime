@@ -109,7 +109,9 @@ export function OrderActionsBar({
     // stays. Without the link's own `download`, which would save the sign-in page as the file when
     // the sign-in has ended; as it is, that page opens and brings the person back.
     const save = () => {
-      window.location.assign(`/procurement/orders/${orderId}/pdf?download=1`);
+      const link = document.createElement('a');
+      link.href = `/procurement/orders/${orderId}/pdf?download=1`;
+      link.click();
     };
     pdf.run({ purchaseOrderId: orderId }, (answer) => {
       if (answer.ready) {

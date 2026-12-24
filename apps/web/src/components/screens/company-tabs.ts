@@ -31,7 +31,7 @@ export function chooseHere(to: { company: InView } | undefined): void {
 
 /** Whether `company` is what the person chose in this tab, and not in another one. */
 export function choseHere(company: InView): boolean {
-  return choosing !== undefined && choosing.company === company;
+  return choosing?.company === company;
 }
 
 /** What a save that was refused for the company says to the page (`useCommand()`). */

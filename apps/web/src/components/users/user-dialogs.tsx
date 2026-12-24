@@ -31,7 +31,6 @@ import {
 } from '../../actions/admin';
 import { listCallerProfiles, reassignAllLeads } from '../../actions/handover';
 import { countOpenLeads, listTeamOptions } from '../../actions/teams';
-import type { RoleNameKey } from '../../i18n/types';
 import {
   changedMeanwhile,
   choicesAfter,
@@ -280,7 +279,7 @@ function ChangedList({
   if (changes.length === 0) return null;
   const inWords = (row: ChangedMeanwhile['now']) => {
     if (row === undefined) return t('noAccess');
-    const role = roles(row.roleKey as RoleNameKey);
+    const role = roles(row.roleKey);
     const team = teamOptions.teams.find((x) => x.id === row.teamId)?.name;
     return team === undefined ? t('roleAlone', { role }) : t('roleInTeam', { role, team });
   };

@@ -146,4 +146,42 @@ Also on the branch, not part of the early check: the server and stylesheet part 
 3. **The two finds outside this slice belong here after all, since both are about two places at once:** the form for a person's roles gets the fingerprint the role editor has, so that a second save says what changed meanwhile; and a download opened after the sign-in ended leads to the sign-in page and back, never to an empty page.
 4. Report `done` with the journeys, and the pictures that change.
 
+### 24-12-2026, seat 19 (cloud worktree, lane 902): the frame's part, waiting for the three suites and the browser
+
+`main` (at #485) and `feat/vs-shell`'s newest are taken in. The contrast migration is now `0472_contrast_until_chosen`, after `0471_fu_team_day_rls`; it is the same migration as the one the lead read as 0455.
+
+#### Point 1: a tab hears of the company chosen in another one
+- **Hearing:** `company-tabs.ts` tells and listens (`BroadcastChannel`); a tab also looks when it comes back to the front, when Back brings a page as it stood, and when a save is refused for the company. A message only says "look": the answer is asked of the server (`companyInView()` in `actions/company.ts`, which does not extend the sign-in), since the cookie is the truth and no script can read it.
+- **Nothing in hand:** the tab loads its page again in the company now chosen, with the filters that still make sense there (`addressAfterSwitch()`). It is loaded and not only drawn again, because a list or a form would keep what it holds of the company left. It never names two companies.
+- **Work in hand:** the tab stays and asks "Another tab now shows Shakti Motor Pumps". **Go on here** (it has the focus; Escape means the same) puts this tab's company back for every tab (`stayInCompany()`, a company the person holds a role in only) and leaves the page as it is. **Change this tab** goes through `askBeforeLeaving()`, so a guarded page asks its own question first and "Keep editing" loses nothing.
+- **What counts as work in hand** (`work-in-hand.ts`): what a screen guards; a field that holds something else than when the person came to it, also where the form no longer shows it; an open dialog; a live talk (`keepTab()` in `voice-screen.tsx`). A list's search and filters do not count. In doubt it asks. So a form no area guards yet is safe here too.
+- **A question and not a band on the page:** most forms stand in a dialog, and over an open dialog nothing outside it can be pressed, so a band would show the two ways and let nobody take them.
+- One company: `OtherTabCompany` draws nothing, listens to nothing and asks nothing.
+
+#### Point 2: one way out that was still open
+"Leave" in a guarded page's own question went on to the link with no signal, and the browser's error page took the place of the work. The page now stays, says that there is no signal, and stays guarded (`useNoSignal()` in `no-signal.tsx`, `use-leave-guard.tsx`).
+
+#### Point 3: the switch
+Until a contrast is chosen the switch shows what the device asks for, on the profile and in the person's menu, and changes with it; nothing is saved or written to the cookie. From the first press on, the choice wins. A first choice that cannot be saved goes back to following the device.
+
+#### The two finds
+- **A person's roles changed meanwhile:** the form sends the roles and teams it was filled in from (`rolesRead`, required by the action), and `admin.user.role.set` compares them after its lock and refuses with `user_roles_changed_meanwhile`. Nothing is written and nobody signed out. The form then reads the person again and says company by company what was and what is, keeps what was chosen in it, and takes the change over where nothing was chosen; the second press saves. Seen to fail first on Postgres: the second Executive's save went through.
+- **A file opened after the sign-in ended:** both addresses that answer a file on the staff pages (a salary sheet, a purchase order's PDF) go to the sign-in page and back, or to the authenticator page (`download-caller.ts`); a test finds any new one. Seen to fail first: both answered an empty 401. Their links no longer ask for a download themselves, since a browser would then have saved the sign-in page as the file; the address answers a download anyway. A file that is not there answers a sentence in place of an empty page.
+
+#### Assumptions
+- A tab with nothing in hand in front of the person, in a second window, moves too: the company is one for the browser.
+- After a form was saved and stays on the page with its words, the tab still asks. Asking once too often was taken over losing work once.
+- An order's PDF comes back to the PDF itself after signing in, as its address names it whole; a salary sheet comes back to its month.
+- A script that replaces roles without reading them (the demonstration data) leaves `rolesRead` out.
+
+#### Limits
+- `navigator.onLine` can say "online" on a network that is dead; the press then gives the browser's own page as before.
+- What a person has chosen by buttons alone, outside a dialog and on a page that guards nothing, is not seen as work in hand.
+
+#### Pictures that change
+None is expected: no page looks different as it opens. The question, the list of changes in Change roles and the switch on a device set to more contrast are in no picture.
+
+#### Skills
+Loaded: none this time either; the slice adds no table and no command (one command gained an optional field).
+
 ## Review

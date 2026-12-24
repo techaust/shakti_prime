@@ -27,6 +27,15 @@ export function useOtherTab({ shown }: { shown: InView }) {
   const [mine, setMine] = useState(shown);
   const [theirs, setTheirs] = useState<{ company: InView } | undefined>();
   const { run, pending, failure } = useCommand(stayInCompany);
+  const [drawnFor, setDrawnFor] = useState(shown);
+  // Chosen in this tab, so what was in hand has been left for it.
+  if (drawnFor !== shown) {
+    setDrawnFor(shown);
+    if (choseHere(shown)) {
+      setMine(shown);
+      setTheirs(undefined);
+    }
+  }
 
   function change(to: InView) {
     const { pathname: path, search } = window.location;
@@ -59,15 +68,14 @@ export function useOtherTab({ shown }: { shown: InView }) {
     });
   });
 
+  /** The server drew the page, the first time or again. */
   const drawn = useEffectEvent((company: InView) => {
-    if (!choseHere(company)) {
-      inView(company);
-      return;
+    if (choseHere(company)) {
+      chooseHere(undefined);
+      tellTabs(company);
+    } else if (company !== mine || theirs !== undefined) {
+      look();
     }
-    chooseHere(undefined);
-    setMine(company);
-    setTheirs(undefined);
-    tellTabs(company);
   });
 
   useEffect(

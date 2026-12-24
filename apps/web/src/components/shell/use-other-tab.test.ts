@@ -5,8 +5,15 @@ import type { InView } from '../screens/company-tabs';
 // is changed in the other one. The server is what `browser.cookie` says; the journeys
 // (`e2e/two-tabs.spec.ts`) run it in a browser.
 
-const browser = vi.hoisted(() => ({
-  cookie: 1 as number | null,
+interface Browser {
+  cookie: number | null;
+  signedIn: boolean;
+  refuse: boolean;
+  refreshed: number;
+  looks: number;
+}
+const browser = vi.hoisted((): Browser => ({
+  cookie: 1,
   signedIn: true,
   refuse: false,
   refreshed: 0,

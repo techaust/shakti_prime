@@ -38,7 +38,7 @@ async function openSwitch(saved: boolean | null | undefined, onPage?: string) {
   const dataset: { contrast?: string } = onPage === undefined ? {} : { contrast: onPage };
   const written: string[] = [];
   // The page as the browser draws it, before the switch reads it.
-  const drawn = (choice: boolean | null | undefined) => {
+  const useSwitch = ({ saved: choice }: { saved: boolean | null | undefined }) => {
     Object.assign(window, { matchMedia: () => device });
     Object.assign(window.location, { protocol: 'https:' });
     Object.assign(document, { documentElement: { dataset } });
@@ -48,12 +48,7 @@ async function openSwitch(saved: boolean | null | undefined, onPage?: string) {
     });
     return useContrastChoice(choice);
   };
-  const part = await mountHook(
-    (choice: { saved: boolean | null | undefined }) => drawn(choice.saved),
-    {
-      saved,
-    },
-  );
+  const part = await mountHook(useSwitch, { saved });
   return { ...part, dataset, written };
 }
 

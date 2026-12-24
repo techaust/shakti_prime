@@ -2,8 +2,21 @@
 
 import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { leavesFor } from './leaving';
+
+/**
+ * Whether there is no signal to go anywhere with, which it then says. For what opens a page by
+ * itself, as the guard of unsaved work does after Leave.
+ */
+export function useNoSignal(): () => boolean {
+  const t = useTranslations('app');
+  return useCallback(() => {
+    if (window.navigator.onLine) return false;
+    toast.error(t('noSignal'), { id: 'no-signal', description: t('noSignalDetail') });
+    return true;
+  }, [t]);
+}
 
 /**
  * Keeps the page when a link of the app is pressed with no signal, and says so: the browser would
@@ -14,20 +27,19 @@ import { leavesFor } from './leaving';
  * question comes first, and before the link itself, which then goes nowhere.
  */
 export function NoSignalGuard() {
-  const t = useTranslations('app');
+  const noSignal = useNoSignal();
   useEffect(() => {
     const press = (event: MouseEvent) => {
-      if (window.navigator.onLine || event.defaultPrevented) return;
+      if (event.defaultPrevented) return;
       if (!(event.target instanceof Element)) return;
       const link = event.target.closest<HTMLAnchorElement>('a[href]');
       if (link === null || leavesFor(event, link, window.location) === undefined) return;
-      event.preventDefault();
-      toast.error(t('noSignal'), { id: 'no-signal', description: t('noSignalDetail') });
+      if (noSignal()) event.preventDefault();
     };
     document.addEventListener('click', press, true);
     return () => {
       document.removeEventListener('click', press, true);
     };
-  }, [t]);
+  }, [noSignal]);
   return null;
 }
