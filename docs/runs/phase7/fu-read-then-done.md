@@ -5,9 +5,9 @@
 | Branch | `fix/fu-read-then-done` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money, stock and rights |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check by seat 9, Opus 5.6 at high, 24-12-2026 |
-| State | early check reported; nothing built |
-| Next step | the lead's word on the list, the helper and who takes which mend |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check and helper by seat 9, Opus 5.6 at high, 24-12-2026 |
+| State | the shared helper is built and checked (answer 1); answers 2 to 5 wait for their lane |
+| Next step | the lead reviews and merges the helper; then the command side of the 75 |
 
 ## Brief
 **What three reviews found within a day:** a month's claims were paid with another sum than the question named, because a colleague had paid one meanwhile; a payment was matched with an amount that had changed since; *Use again* wrote back the hours of a shift as an older list held them; two Executives editing one person's roles, the second in silence over the first. No lock was missing: each command took its rows properly and then did something the person had never read.
@@ -357,5 +357,50 @@ The most valuable list of this push. **The answers:**
 3. **The screens:** the slices with high rows (`vs-prices`, `vs-sales`, `vs-buying`, `vs-stock`, `vs-visits`, `vs-settings`) wire theirs in their fix round, from this branch; the rest is one last round here once the areas are on `main`. Then the list is empty and `seen` is required of a person.
 4. **`procurement.po.update`:** the trail says that a quantity changed, from what to what, and that a rate changed, never the rate. Here.
 5. **The nine of their own** as you put them, here too.
+
+### 24-12-2026, seat 9: the helper (answer 1)
+
+**What stands.** `main` (7ccf03c51) is in. No migration, no command of the registry and no screen but `/design` changes.
+
+| Part | Where |
+|---|---|
+| The check, `assertAsRead()`, and `markOf()` for facts too long to send back | `packages/domain/src/command/as-read.ts` |
+| `ExpectedUpdatedAtSchema`, `AsReadChange`, `AsReadBy` | `packages/contracts/src/as-read.ts` |
+| The answer's `asRead`, let through only of a `conflict` and only whole, by the strict schema | `apps/web/src/actions/result.ts`, `components/screens/use-command.ts` |
+| What a page sends and says, `useAsRead()` | `apps/web/src/components/screens/use-as-read.ts`, words in `common.changed`, `errors.changed_since_read` |
+| The notice, in a question (`changed` of `Question`) or a form | `packages/ui/src/changed-facts.tsx`, shown on `/design?view=more` |
+| The recipe for the areas | AGENTS §5, "What the page showed"; the notice's row in design system §6 |
+
+```ts
+assertAsRead(ctx, { seen, now, dto, by: { id, at }, reason? }): Promise<void>
+// refuses: conflict, { reason: 'changed_since_read', asRead: { changed: string[], by, at, now } }
+```
+
+**How it decides**
+- `seen` and `now` both pass the page's DTO for this caller. A fact outside it is neither compared, named nor given back, so a rate that changed alone is not told to a person without the rates, and a guessed one gets the same answer as a wrong one.
+- `10`, `"10"` and `"10.000"` are one quantity, read as text and never as a float; an instant is one in any zone; null and a value left out are one; a list keeps its order unless its DTO sorts it. A fact the press did not send is not compared.
+- `by` is a person by name, `self`, `assistant`, `system` or null. It is who saved the record last, which need not be who changed the fact named, so the sentence is "Last changed (when) by (whom)."
+- `now` holds every fact sent, as a valid `seen` of the next press.
+
+**The real use:** a test command only (`test.po.note`, `packages/domain/tests/commands/as-read.test.ts`), on a draft purchase order, changed by the real `procurement.po.update`. A command of the registry would have been one of the 75, and those come next.
+
+**The three branches** can move without sending anything else (tests in `as-read.test.ts`): `vs-settings-people` with a DTO of `updatedAt` alone and its own `reason`; `vs-settings-systems` with cap and autonomies, where none and null are one; `fu-erase-own` with its version and choices, sorted by the DTO. `ExpectedUpdatedAtSchema` is on no `main`, only on `vs-settings-people`: when `main` is taken in there, `hr/people.ts` keeps its import by `export { ExpectedUpdatedAtSchema } from '../as-read'` in place of its own line; two different ones under one name would not compile.
+
+**What will clash**
+- **`feat/vs-settings-work` has built a second helper** for the same idea, `changedMeanwhile()` with `lockSetting()`: `details.changed` names things of a list by name (added, removed, changed, order), and who changed which from the audit trail. The two live beside each other, since mine is under `details.asRead`; the one-line conflict is in `packages/contracts/src/index.ts`. **For the lead:** keep both, a list of named things there and the facts of a record here, or let that one speak through `ChangedFacts` later. Its AGENTS line and this recipe should then name each other.
+- New conflicts against today's branches, by a trial merge: `result.ts` with `vs-people`, `vs-people-hr` and `vs-stock`, `use-command.ts` with the first two (one more field beside theirs: keep both); `question.tsx`, the design system and `en.json` with `fu-early-press`. The others show none beyond what they have with `main` already.
+- `design-more.png` of the three projects needs new Linux pictures (one shelf more). The seat does not run Docker.
+
+**Tests added:** contracts 10; domain 40 without a database and 12 on real Postgres, with the change saved before the press and still open during it, a role without the rates, the audit row, the key sent again; web 11 for the hook and 1 for the answer; kit 2; one journey in three projects (focus, name and description, typed text kept, axe, 320 and 430 px at normal and double text).
+
+**The audit input, looked at again** for the ten: `pricing.list.approve` records only the list's id, so "no price in the trail" stands; the credit release holds reason and ids, `dispatch.ready` no quantity, `slot.confirm` no time. With `seen` in the input the trail will hold what the person had read, but for what `auditInput` leaves out.
+
+**Decided here, for the lead to overrule:** the notice takes the focus and is no alert as well, so it is read once, and a hurried Enter confirms nothing; after a refusal the next press agrees to what the notice says; `seen` that does not fit the DTO is `validation_failed`, a record that does not fit is `internal`, both without a value in the message; text that reads as a number is compared as one, so a clause `1.10` needs a letter before it in its DTO.
+
+**Checks.** The suites, the last lint and their figures follow with the report.
+
+**Left out of the next lane:** the six rows of the price area. The builder of `feat/vs-prices` builds both their command and their screen in its last round, on this helper.
+
+**Not done:** answers 2 to 5. No page but `/design` uses the notice yet, so it is tried with the kit's words and not on a real screen. Skill loaded: `vercel-react-best-practices`.
 
 ## Review
