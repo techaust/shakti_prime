@@ -86,7 +86,7 @@ export async function whatsappCustomer(
   const teamId = newId();
   await asMigrator(
     (m) =>
-      m`insert into teams (id, entity_id, name) values (${teamId}, ${entityId}, 'whatsapp team')`,
+      m`insert into teams (id, entity_id, name) values (${teamId}, ${entityId}, ${`whatsapp team ${testTag(8)}`})`,
   );
   const owner = await createTestPrincipal(options.role ?? 'tele_caller_cc', [entityId], { teamId });
   const accountId = newId();

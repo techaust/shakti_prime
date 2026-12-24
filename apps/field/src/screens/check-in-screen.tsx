@@ -1,37 +1,12 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { Body, Button, Notice, Screen } from '../components/ui';
+import { View } from 'react-native';
+import { Body, Button, Choice, Notice, Screen } from '../components/ui';
 import { measure, recordCheckIn, type TakenPhoto } from '../capture/capture';
 import { deviceCapture, type Capture } from '../capture/device';
 import { usePosition } from '../capture/position';
 import { useCaptureRecords, type CaptureRecords } from '../capture/records';
 import { t } from '../i18n';
 import { useSyncEngine } from '../sync/sync-context';
-
-/** A choice the person taps, read out as selected or not. */
-export function Choice({
-  label,
-  selected,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="radio"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      className={`min-h-control justify-center rounded-md border px-3 ${
-        selected ? 'border-accent bg-accent-soft' : 'border-border-strong bg-surface'
-      }`}
-    >
-      <Text className="text-body-phone text-text">{label}</Text>
-    </Pressable>
-  );
-}
 
 /** A job to choose, with its number: one customer may have several. */
 export const jobChoice = (visit: CaptureRecords['visits'][number]) =>

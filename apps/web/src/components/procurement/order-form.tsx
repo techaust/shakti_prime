@@ -10,7 +10,9 @@ import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { askBeforeLeaving } from '../screens/unsaved';
 import { useCommand, useQuery } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 import type { OrderFormAsks } from './order-form-asks';
 
 /** A line as the form keeps it while the person writes. */
@@ -29,9 +31,6 @@ export interface OrderCompany {
   name: string;
   canRate: boolean;
 }
-
-/** What the form asks about before it throws typed work away. */
-type Asking = { kind: 'vendor'; vendorId: string } | { kind: 'leave'; href: string | undefined };
 
 const QTY = /^\d{1,9}(\.\d{1,3})?$/;
 const RATE = /^\d{1,10}(\.\d{1,4})?$/;
@@ -93,31 +92,23 @@ export function OrderForm({
   const onlyHub = hubs.length === 1 && initial === undefined ? hubs[0]?.id : undefined;
   const startHub = hubs.find((h) => h.id === initial?.hubId)?.id ?? onlyHub ?? '';
   const [touched, setTouched] = useState(false);
-  const [asking, setAsking] = useState<Asking | undefined>();
+  const guard = useLeaveGuard(touched);
+  /** The vendor chosen instead, while the person is asked about the lines it would remove. */
+  const [otherVendor, setOtherVendor] = useState<string | undefined>();
   const [Asks, setAsks] = useState<{ Dialog: typeof OrderFormAsks } | undefined>();
   const vendorSelect = useRef<HTMLSelectElement>(null);
-  const backButton = useRef<HTMLButtonElement>(null);
   const addSelect = useRef<HTMLSelectElement>(null);
   const linesHeading = useRef<HTMLHeadingElement>(null);
 
-  // Once something is typed, leaving asks first. The guard and the questions load then, so the page
-  // carries neither until there is something to lose.
+  // The vendor question loads once something is typed, so the page does not carry it until then.
   useEffect(() => {
     if (!touched) return;
-    let stop: (() => void) | undefined;
     let left = false;
-    void Promise.all([import('./leave-guard'), import('./order-form-asks')]).then(
-      ([guard, asks]) => {
-        if (left) return;
-        setAsks({ Dialog: asks.OrderFormAsks });
-        stop = guard.guardLeaving((href) => {
-          setAsking({ kind: 'leave', href });
-        });
-      },
-    );
+    void import('./order-form-asks').then((asks) => {
+      if (!left) setAsks({ Dialog: asks.OrderFormAsks });
+    });
     return () => {
       left = true;
-      stop?.();
     };
   }, [touched]);
 
@@ -151,7 +142,7 @@ export function OrderForm({
 
   function chooseVendor(id: string) {
     if (id === vendorId) return;
-    if (lines.length > 0) setAsking({ kind: 'vendor', vendorId: id });
+    if (lines.length > 0) setOtherVendor(id);
     else changeVendor(id);
   }
 
@@ -159,12 +150,6 @@ export function OrderForm({
   function changeVendor(id: string) {
     setVendorId(id);
     setLines([]);
-  }
-
-  function leave(href: string | undefined) {
-    setTouched(false);
-    if (href === undefined) router.back();
-    else router.push(href);
   }
 
   /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
@@ -250,212 +235,213 @@ export function OrderForm({
   }
 
   return (
-    <form
-      onSubmit={submit}
-      onChange={() => {
-        setTouched(true);
-        // What was asked for may be put right by this change; saving says what is still missing.
-        setProblem(undefined);
-      }}
-      className="flex max-w-4xl flex-col gap-5"
-      noValidate
-    >
-      <div className="grid gap-4 sm:grid-cols-2">
-        {companies === undefined ? null : (
-          <Field id="order-company" label={t('company')}>
+    <>
+      <form
+        onSubmit={submit}
+        onChange={() => {
+          setTouched(true);
+          // What was asked for may be put right by this change; saving says what is still missing.
+          setProblem(undefined);
+        }}
+        className="flex max-w-4xl flex-col gap-5"
+        noValidate
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          {companies === undefined ? null : (
+            <Field id="order-company" label={t('company')}>
+              <Select
+                name="entityId"
+                required
+                value={companyId}
+                onChange={(e) => {
+                  setCompanyId(e.target.value);
+                }}
+              >
+                <option value="">{t('chooseCompany')}</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field id="order-vendor" label={t('vendor')}>
             <Select
-              name="entityId"
+              ref={vendorSelect}
+              name="vendorId"
               required
-              value={companyId}
+              value={vendorId}
+              disabled={orderId !== undefined}
               onChange={(e) => {
-                setCompanyId(e.target.value);
+                chooseVendor(e.target.value);
               }}
             >
-              <option value="">{t('chooseCompany')}</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
+              <option value="">{t('chooseVendor')}</option>
+              {vendors.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
                 </option>
               ))}
             </Select>
           </Field>
-        )}
-        <Field id="order-vendor" label={t('vendor')}>
-          <Select
-            ref={vendorSelect}
-            name="vendorId"
-            required
-            value={vendorId}
-            disabled={orderId !== undefined}
-            onChange={(e) => {
-              chooseVendor(e.target.value);
-            }}
-          >
-            <option value="">{t('chooseVendor')}</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="order-hub" label={t('hub')}>
-          <Select name="hubId" required defaultValue={startHub}>
-            {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
-            {hubs.map((h) => (
-              <option key={h.id} value={h.id}>
-                {h.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="order-expected" label={t('expected')} helper={t('expectedHelper')}>
-          <DateInput
-            name="expectedAt"
-            {...(initial?.expectedAt ? { defaultValue: initial.expectedAt } : {})}
-          />
-        </Field>
-        <Field id="order-notes" label={t('notes')} helper={t('notesHelper')}>
-          <Textarea name="notes" maxLength={1000} rows={2} defaultValue={initial?.notes ?? ''} />
-        </Field>
-      </div>
-
-      <section aria-labelledby="order-lines" className="flex flex-col gap-3">
-        <h2 id="order-lines" ref={linesHeading} tabIndex={-1} className="text-h3">
-          {t('lines')}
-        </h2>
-        {vendorId === '' ? (
-          <p className="text-text-muted text-sm">{t('vendorFirst')}</p>
-        ) : items.length === 0 && !vendorItems.pending ? (
-          <p className="text-text-muted text-sm">{t('noItems')}</p>
-        ) : (
-          <Field id="order-add-item" label={t('addItem')}>
-            <Select
-              ref={addSelect}
-              value=""
-              onChange={(e) => {
-                addLine(e.target.value);
-              }}
-            >
-              <option value="">{t('chooseItem')}</option>
-              {items
-                .filter((i) => !lines.some((l) => l.itemId === i.itemId))
-                .map((i) => (
-                  <option key={i.itemId} value={i.itemId}>
-                    {`${i.itemName} (${i.sku})`}
-                  </option>
-                ))}
+          <Field id="order-hub" label={t('hub')}>
+            <Select name="hubId" required defaultValue={startHub}>
+              {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
+              {hubs.map((h) => (
+                <option key={h.id} value={h.id}>
+                  {h.name}
+                </option>
+              ))}
             </Select>
           </Field>
-        )}
-        <ul className="flex flex-col gap-3">
-          {lines.map((line, index) => (
-            <li
-              key={line.key}
-              className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
-            >
-              <p className="self-center font-medium">
-                {itemName(line.itemId) || t('lineItem', { n: index + 1 })}
-              </p>
-              <Field id={`line-qty-${line.key}`} label={t('qty')}>
-                <Input
-                  inputMode="decimal"
-                  value={line.qty}
-                  onChange={(e) => {
-                    setLine(line.key, { qty: e.target.value });
-                  }}
-                />
-              </Field>
-              {canRate ? (
-                <Field
-                  id={`line-rate-${line.key}`}
-                  label={t('rate')}
-                  helper={
-                    line.fromQuote
-                      ? t('rateFromQuote')
-                      : orderId === undefined
-                        ? undefined
-                        : t('rateKept')
-                  }
-                >
+          <Field id="order-expected" label={t('expected')} helper={t('expectedHelper')}>
+            <DateInput
+              name="expectedAt"
+              {...(initial?.expectedAt ? { defaultValue: initial.expectedAt } : {})}
+            />
+          </Field>
+          <Field id="order-notes" label={t('notes')} helper={t('notesHelper')}>
+            <Textarea name="notes" maxLength={1000} rows={2} defaultValue={initial?.notes ?? ''} />
+          </Field>
+        </div>
+
+        <section aria-labelledby="order-lines" className="flex flex-col gap-3">
+          <h2 id="order-lines" ref={linesHeading} tabIndex={-1} className="text-h3">
+            {t('lines')}
+          </h2>
+          {vendorId === '' ? (
+            <p className="text-text-muted text-sm">{t('vendorFirst')}</p>
+          ) : items.length === 0 && !vendorItems.pending ? (
+            <p className="text-text-muted text-sm">{t('noItems')}</p>
+          ) : (
+            <Field id="order-add-item" label={t('addItem')}>
+              <Select
+                ref={addSelect}
+                value=""
+                onChange={(e) => {
+                  addLine(e.target.value);
+                }}
+              >
+                <option value="">{t('chooseItem')}</option>
+                {items
+                  .filter((i) => !lines.some((l) => l.itemId === i.itemId))
+                  .map((i) => (
+                    <option key={i.itemId} value={i.itemId}>
+                      {`${i.itemName} (${i.sku})`}
+                    </option>
+                  ))}
+              </Select>
+            </Field>
+          )}
+          <ul className="flex flex-col gap-3">
+            {lines.map((line, index) => (
+              <li
+                key={line.key}
+                className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
+              >
+                <p className="self-center font-medium">
+                  {itemName(line.itemId) || t('lineItem', { n: index + 1 })}
+                </p>
+                <Field id={`line-qty-${line.key}`} label={t('qty')}>
                   <Input
                     inputMode="decimal"
-                    value={line.rate}
-                    disabled={line.fromQuote}
+                    value={line.qty}
                     onChange={(e) => {
-                      setLine(line.key, { rate: e.target.value });
+                      setLine(line.key, { qty: e.target.value });
                     }}
                   />
                 </Field>
-              ) : (
-                <p className="text-text-muted self-center text-sm">{t('rateLater')}</p>
-              )}
-              <div className="flex flex-col justify-center gap-1">
                 {canRate ? (
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={line.fromQuote}
+                  <Field
+                    id={`line-rate-${line.key}`}
+                    label={t('rate')}
+                    helper={
+                      line.fromQuote
+                        ? t('rateFromQuote')
+                        : orderId === undefined
+                          ? undefined
+                          : t('rateKept')
+                    }
+                  >
+                    <Input
+                      inputMode="decimal"
+                      value={line.rate}
+                      disabled={line.fromQuote}
                       onChange={(e) => {
-                        setLine(line.key, { fromQuote: e.target.checked, rate: '' });
+                        setLine(line.key, { rate: e.target.value });
                       }}
                     />
-                    {t('useQuote')}
-                  </label>
-                ) : null}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={(e) => {
-                    removeLine(line.key, e.currentTarget);
-                  }}
-                  aria-label={t('removeLine', { item: itemName(line.itemId) })}
-                >
-                  {t('remove')}
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </section>
-      {problem === undefined ? null : (
-        <p role="alert" className="text-danger text-sm">
-          {problem}
-        </p>
-      )}
-      {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
-      <div className="flex gap-2">
-        <Button type="submit" pending={command.pending}>
-          {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
-        </Button>
-        <Button
-          ref={backButton}
-          variant="secondary"
-          onClick={() => {
-            if (touched) setAsking({ kind: 'leave', href: undefined });
-            else router.back();
-          }}
-        >
-          {t('back')}
-        </Button>
-      </div>
-      {asking === undefined || Asks === undefined ? null : (
-        <Asks.Dialog
-          kind={asking.kind}
-          lineCount={lines.length}
-          returnFocusTo={() => [
-            asking.kind === 'vendor' ? vendorSelect.current : backButton.current,
-          ]}
-          onYes={() => {
-            setAsking(undefined);
-            if (asking.kind === 'vendor') changeVendor(asking.vendorId);
-            else leave(asking.href);
-          }}
-          onClose={() => {
-            setAsking(undefined);
-          }}
-        />
-      )}
-    </form>
+                  </Field>
+                ) : (
+                  <p className="text-text-muted self-center text-sm">{t('rateLater')}</p>
+                )}
+                <div className="flex flex-col justify-center gap-1">
+                  {canRate ? (
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={line.fromQuote}
+                        onChange={(e) => {
+                          setLine(line.key, { fromQuote: e.target.checked, rate: '' });
+                        }}
+                      />
+                      {t('useQuote')}
+                    </label>
+                  ) : null}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => {
+                      removeLine(line.key, e.currentTarget);
+                    }}
+                    aria-label={t('removeLine', { item: itemName(line.itemId) })}
+                  >
+                    {t('remove')}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {problem === undefined ? null : (
+          <p role="alert" className="text-danger text-sm">
+            {problem}
+          </p>
+        )}
+        {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
+        <div className="flex gap-2">
+          <Button type="submit" pending={command.pending}>
+            {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              askBeforeLeaving(() => {
+                // Where there is no page before, the form stays and a further change is asked about.
+                setTouched(false);
+                router.back();
+              });
+            }}
+          >
+            {t('back')}
+          </Button>
+        </div>
+        {otherVendor === undefined || Asks === undefined ? null : (
+          <Asks.Dialog
+            lineCount={lines.length}
+            returnFocusTo={() => [vendorSelect.current]}
+            onYes={() => {
+              setOtherVendor(undefined);
+              changeVendor(otherVendor);
+            }}
+            onClose={() => {
+              setOtherVendor(undefined);
+            }}
+          />
+        )}
+      </form>
+      {guard.question}
+    </>
   );
 }

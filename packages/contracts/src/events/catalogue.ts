@@ -621,6 +621,24 @@ const eventCatalogue = {
     subscribed: false,
     payload: z.object({ roleId: IdSchema, revokedSessions: z.number().int().min(0) }).strict(),
   },
+  'admin.team.created': {
+    meaning: 'A team was made in a company, with nobody in it yet.',
+    emittedBy: ['admin.team.create'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'admin.team.renamed': {
+    meaning: 'A team was given another name, which everything that names it shows at once.',
+    emittedBy: ['admin.team.rename'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
+  'admin.team.archived': {
+    meaning: 'A team with nobody in it was taken off the lists; its past targets keep its name.',
+    emittedBy: ['admin.team.archive'],
+    subscribed: false,
+    payload: z.object({}).strict(),
+  },
   'admin.role.permissions_changed': {
     meaning:
       "A staff role's grants were replaced and its holders signed out, apart from the caller's own session.",

@@ -92,7 +92,22 @@ export const RotateTallyConnectorInput = z
   .strict();
 export type RotateTallyConnectorInput = z.input<typeof RotateTallyConnectorInput>;
 
-/** `tally.connector.retire_key` and `tally.connector.revoke`. */
+/**
+ * `tally.connector.retire_key`: the old key stops working. It names both keys as the person was
+ * shown them, by their last four characters, so a pair changed meanwhile is refused.
+ */
+export const RetireTallyConnectorKeyInput = z
+  .object({
+    connectorId: IdSchema,
+    /** The old key, which is turned off. */
+    keyHint: ConnectorKeyHintSchema,
+    /** The new key, the only one that works afterwards. */
+    nextKeyHint: ConnectorKeyHintSchema,
+  })
+  .strict();
+export type RetireTallyConnectorKeyInput = z.input<typeof RetireTallyConnectorKeyInput>;
+
+/** `tally.connector.revoke`. */
 export const TallyConnectorIdInput = z.object({ connectorId: IdSchema }).strict();
 export type TallyConnectorIdInput = z.input<typeof TallyConnectorIdInput>;
 
