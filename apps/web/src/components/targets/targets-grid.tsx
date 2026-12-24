@@ -1,7 +1,7 @@
 'use client';
 
 import type { TargetMetric, TargetsGridDto } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge, toast } from '@shakti/ui';
+import { Button, EmptyState, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -19,7 +19,7 @@ import {
 import { settle } from '../screens/settle';
 import { leaveIfSignedOut } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
-import { Page } from '../shell/page';
+import { FormPage } from '../shell/form-page';
 import { TargetChoices } from './target-choices';
 import { boxId, TargetRow, type RefusedBoxes } from './target-row';
 
@@ -156,34 +156,29 @@ export function TargetsGrid({
     return t('people', { count, shown: formatCount(count) });
   };
   return (
-    <Page
+    <FormPage
       title={t('title')}
       description={t('about', { company, days: daysWords(t, data) })}
-      stays
-      {...(left === 0
-        ? {}
-        : {
-            badge: (
-              <StatusBadge tone="warning">
-                {t('unsaved', { count: left, shown: formatCount(left) })}
-              </StatusBadge>
-            ),
-            primary: (
-              <Button
-                pending={saving}
-                onClick={() => {
-                  if (removed.length > 0) setAsked('remove');
-                  else send();
-                }}
-              >
-                {t('save', { count: left, shown: formatCount(left) })}
-              </Button>
-            ),
-          })}
+      width="full"
+      changes={left}
+      save={
+        left === 0 ? null : (
+          <Button
+            pending={saving}
+            onClick={() => {
+              if (removed.length > 0) setAsked('remove');
+              else send();
+            }}
+          >
+            {t('save', { count: left, shown: formatCount(left) })}
+          </Button>
+        )
+      }
       {...(rows.length === 0
         ? {}
         : {
-            secondary: (
+            // The header's second place: it fills boxes, and leaves the rest of the form as it is.
+            cancel: (
               <Button
                 variant="secondary"
                 aria-disabled={saving || undefined}
@@ -285,7 +280,7 @@ export function TargetsGrid({
             })}
       />
       {question}
-    </Page>
+    </FormPage>
   );
 }
 

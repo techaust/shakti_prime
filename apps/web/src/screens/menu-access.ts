@@ -119,9 +119,9 @@ export function staffSettings(grants: readonly PermissionGrant[]): StaffSettings
 
 /**
  * The names a person's own menu, tabs and search box can show, for the messages every staff page
- * sends (WEB-1): a tele-caller's page carries the names of their eighteen screens, not of ninety.
- * Whoever reads the Activity log or the feedback of the Help panel is told of any screen by its
- * name, so they get them all.
+ * sends (WEB-1): a tele-caller's page carries the names of their eighteen screens, not of ninety,
+ * and nobody's page names a screen they may not open. What is told of any screen by its name (the
+ * Activity log, feedback) gets the name from the server.
  */
 export function menuWords(grants: readonly PermissionGrant[], menu: StaffMenu): KeptMessages {
   const entries = [
@@ -132,10 +132,8 @@ export function menuWords(grants: readonly PermissionGrant[], menu: StaffMenu): 
     menu.settings,
     menu.myWork,
   ].flatMap((entry) => entry?.key ?? []);
-  const readsOfAny =
-    hasGrant(grants, 'audit.read', 'entity') || hasGrant(grants, 'help.feedback.read', 'entity');
   return {
-    ...(readsOfAny ? {} : { nav: visibleNav(grants).map((item) => item.label) }),
+    nav: visibleNav(grants).map((item) => item.label),
     'shell.menu': entries,
     'shell.menuAreas': menu.areas.map((area) => area.key),
     'shell.phoneBar': [menu.home.key, ...menu.bar.map((entry) => entry.key), 'menu'],

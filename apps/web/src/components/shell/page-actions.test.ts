@@ -3,6 +3,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const bos = join(import.meta.dirname, '..', '..', 'app', '(bos)');
+const components = join(import.meta.dirname, '..');
 
 /**
  * The pages that still hand `Page` their buttons as one lump (`actions`). Each area moves its own
@@ -47,14 +48,33 @@ const pages = (dir: string): string[] =>
     return name.endsWith('.tsx') && !name.includes('.test.') ? [path] : [];
   });
 
+/** And the screens that draw their own `Page` from `components/`. */
+const SCREENS_IN_ONE_LUMP = [
+  'agents/agent-shadow-report-page.tsx',
+  'agents/shadow-review-page.tsx',
+  'customers/account-screen.tsx',
+  'finance/expense-claim-screen.tsx',
+  'inventory/serial-screen.tsx',
+  'inventory/warranty-claim-screen.tsx',
+  'orders/order-screen.tsx',
+  'privacy/privacy-case-screen.tsx',
+  'privacy/privacy-incidents-screen.tsx',
+  'quotes/quote-screen.tsx',
+];
+
+/** The files under a folder that hand `Page` its buttons as one lump. */
+const inOneLump = (dir: string) =>
+  pages(dir)
+    .filter((path) => {
+      const text = readFileSync(path, 'utf8');
+      return text.includes("/shell/page'") && /\bactions(?:=|:)/.test(text);
+    })
+    .map((path) => relative(dir, path).replaceAll('\\', '/'))
+    .sort();
+
 describe("the buttons of a page's header", () => {
   it('stand in their places, but for the pages an area has still to move', () => {
-    const found = pages(bos)
-      .filter((path) => {
-        const text = readFileSync(path, 'utf8');
-        return text.includes("/shell/page'") && /\bactions(?:=|:)/.test(text);
-      })
-      .map((path) => relative(bos, path).replaceAll('\\', '/'));
-    expect(found.sort()).toEqual([...STILL_IN_ONE_LUMP].sort());
+    expect(inOneLump(bos)).toEqual([...STILL_IN_ONE_LUMP].sort());
+    expect(inOneLump(components)).toEqual([...SCREENS_IN_ONE_LUMP].sort());
   });
 });

@@ -130,7 +130,7 @@ export const CLIENT_SCOPES = {
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
-  '/design': ['common', 'design', 'leads'],
+  '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   '/home': [],
   '/imports': ['common', 'files', 'imports', 'leads'],
@@ -199,7 +199,7 @@ export const CLIENT_SCOPES = {
     'whatsappTemplates',
   ],
   // The question before targets typed and not saved are left.
-  '/targets': ['common', 'targets', 'unsaved'],
+  '/targets': ['common', 'formPage', 'targets', 'unsaved'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;

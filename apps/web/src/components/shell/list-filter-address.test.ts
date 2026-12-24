@@ -18,6 +18,14 @@ describe('the address with its filters changed', () => {
     expect(addressWith('/orders', '?mine=1', { mine: '' })).toBe('/orders');
   });
 
+  it('starts a list over that keeps its place in the address', () => {
+    const at = '?view=late&cursor=abc&page=3';
+    expect(addressWith('/orders', at, { mine: '1' }, ['cursor', 'page'])).toBe(
+      '/orders?view=late&mine=1',
+    );
+    expect(addressWith('/orders', at, { mine: '1' })).toBe(`/orders${at}&mine=1`);
+  });
+
   it('writes the words of a search so that they come back as they were typed', () => {
     const address = addressWith('/orders', '', { q: 'Ram & sons 50%' });
     expect(new URL(address, 'http://bos.test').searchParams.get('q')).toBe('Ram & sons 50%');

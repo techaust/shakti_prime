@@ -740,7 +740,7 @@
     "tally_snapshot_part_mismatch": "This part of the daily Tally check does not match the parts before it. The connector will send the check again.",
     "tally_key_not_shown": "This was done, but its key did not reach your screen. Make a new key for the connector in the list below.",
     "content_type_not_json": "This app sent something we can't read. Update the app, then try again.",
-    "session_is_current": "This is the browser you are using. Use Sign out in your profile menu to sign out here.",
+    "session_is_current": "This is the browser you are using. To sign out here, open the menu under your name and choose Sign out.",
     "stock_count_live": "This company already has a stock count under way in this hub. Finish or cancel it before you start another.",
     "stock_count_hub_transit": "Goods in transit can't be counted. Choose a godown or a factory.",
     "stock_count_bin_outside": "That bin isn't part of this count. Choose a bin from the count's list.",
@@ -880,7 +880,7 @@
     "document_request_step_unknown": "This step is not part of this project. Choose one of the project's steps.",
     "document_request_nothing_missing": "Every document this step needs is already filed.",
     "document_request_today": "You already asked the customer for this step's documents today. You can ask again tomorrow.",
-    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › WhatsApp templates.",
+    "document_request_no_template": "No WhatsApp message for asking for documents is set up. Ask an Executive to add one in Settings › Message templates.",
     "document_request_template_waiting": "The WhatsApp message for asking for documents is not approved yet. Try again once it is approved.",
     "document_request_no_chat": "This customer has no WhatsApp chat with us yet, so we cannot ask them there.",
     "document_request_opted_out": "This customer asked us to stop sending WhatsApp messages, so we cannot ask them there.",
@@ -2266,6 +2266,32 @@
       "swapNo": "Keep the item",
       "swapItem": "The new item",
       "swapMissing": "Choose an item from the list."
+    },
+    "viewForm": "A form",
+    "form": {
+      "title": "Opening hours of a hub",
+      "intro": "A form that is saved as a whole. Nothing you change here is kept.",
+      "state": "Open today",
+      "back": "Shared parts",
+      "name": "Name of the hub",
+      "phone": "Phone number of the hub",
+      "nameStart": "Central hub",
+      "days": {
+        "monday": "Monday",
+        "tuesday": "Tuesday",
+        "wednesday": "Wednesday",
+        "thursday": "Thursday",
+        "friday": "Friday",
+        "saturday": "Saturday",
+        "sunday": "Sunday"
+      },
+      "opens": "Opens at",
+      "breakFrom": "Break from",
+      "breakUntil": "Break until",
+      "closes": "Closes at",
+      "cancel": "Undo changes",
+      "save": "Save changes",
+      "saved": "Your changes are saved until you leave this page."
     }
   },
   "errorPage": {
@@ -7495,7 +7521,7 @@
       "pdfHeading": "Quote document",
       "pdfReady": "The quote document is ready.",
       "pdfWaiting": "The quote document is being prepared. This takes a few seconds.",
-      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again from Integration health, then open this quote again.",
+      "pdfLate": "The quote document has not been made. If it is still missing in a few minutes, ask an Executive to send it again: in Settings, under “Is everything working?”. Then open this quote again.",
       "open": "Open the document",
       "send": "Send the quote",
       "sendIntro": "Send this quote to the customer on WhatsApp, or record that you gave them its document.",
@@ -8844,7 +8870,6 @@
     "add": "Add a target",
     "addFor": "Add a target for {name}",
     "wrong": "Enter a number with at most two decimals, such as 40 or 12.5.",
-    "unsaved": "{count, plural, one {1 change not saved} other {{shown} changes not saved}}",
     "save": "{count, plural, one {Save 1 change} other {Save {shown} changes}}",
     "saved": "{count, plural, one {The target is saved.} other {{shown} targets are saved.}}",
     "someLeft": "{saved, plural, =0 {Nothing is saved.} one {1 target is saved.} other {{saved} targets are saved.}} {left, plural, one {1 box is not, and says why.} other {{left} boxes are not, and say why.}}",
@@ -9199,7 +9224,7 @@
     "company": "Company",
     "noCompany": "You do not work for any company yet.",
     "sourcesHeading": "Forms and websites",
-    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. A form not connected here is kept aside on Integration health until it is.",
+    "sourcesIntro": "Leads from these arrive on their own and go to a tele-caller in turn. What a form not connected here sends is kept aside, in Settings under “Is everything working?”, until it is connected.",
     "connect": "Connect a form",
     "noSources": "No forms or websites are connected to this company yet.",
     "provider": {
@@ -9302,7 +9327,7 @@
     "forSite": "For {name}",
     "siteGone": "a website no longer connected",
     "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
     "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "turnOffTitle": "Turn off {label}?",
     "turnOffBody": "Enquiries sent with this key are no longer taken in. The key cannot be turned on again: the website would need a new one."
@@ -15495,5 +15520,8 @@
       "label": "More for this report",
       "adRoi": "Download orders by campaign"
     }
+  },
+  "formPage": {
+    "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
   }
 }

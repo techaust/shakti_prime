@@ -17,6 +17,7 @@ import type { ReactNode } from 'react';
 import { ComponentGallery, type DesignCopy } from '../../../components/design/component-gallery';
 import { contrastRows } from '../../../design/contrast-pairs';
 import { BoardPreview } from '../../../components/design/pattern-previews';
+import { FormPreview } from '../../../components/design/form-preview';
 import { MoreView } from '../../../components/design/more-gallery';
 import { PartsView } from '../../../components/design/parts-view';
 import { PrintPreview } from '../../../components/design/print-preview';
@@ -75,7 +76,7 @@ const MOTIONS = Object.entries(scale.motion);
  * contrast on a card, the status scales, type sizes, spacing, corners, shadows, motion and focus,
  * the §2.5 contrast pairs, the kanban column and card, and the print preview, which is light only.
  * `?view=parts` and `?view=more` show the shared parts of §6 instead (`parts-view.tsx`,
- * `more-gallery.tsx`).
+ * `more-gallery.tsx`), and `?view=form` the page of a form (`form-preview.tsx`).
  */
 export default async function DesignPage({
   searchParams,
@@ -87,7 +88,7 @@ export default async function DesignPage({
   const copy: DesignCopy = (await getMessages()).design;
   const { view, reply, sort } = await searchParams;
   const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
-  const shown = view === 'parts' || view === 'more' ? view : 'tokens';
+  const shown = view === 'parts' || view === 'more' || view === 'form' ? view : 'tokens';
   const tabs = (
     <PageTabs label={t('views')}>
       <PageTab current={shown === 'tokens'} asChild>
@@ -99,8 +100,12 @@ export default async function DesignPage({
       <PageTab current={shown === 'more'} asChild>
         <Link href="/design?view=more">{t('viewMore')}</Link>
       </PageTab>
+      <PageTab current={shown === 'form'} asChild>
+        <Link href="/design?view=form">{t('viewForm')}</Link>
+      </PageTab>
     </PageTabs>
   );
+  if (shown === 'form') return <FormPreview tabs={tabs} />;
   if (shown !== 'tokens') {
     return (
       <Page title={t('title')} description={t('parts.intro')}>

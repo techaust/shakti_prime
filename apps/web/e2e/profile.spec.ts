@@ -1,3 +1,4 @@
+import type { Route } from '@playwright/test';
 import {
   accountButton,
   expect,
@@ -66,6 +67,16 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
   await expect(html).toHaveAttribute('data-theme', /dark/);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
+  // A sign-out that gets no answer keeps the page, and the theme with it.
+  const lose = (route: Route) =>
+    route.request().method() === 'POST' ? route.abort() : route.fallback();
+  await page.route('**/settings/profile', lose);
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'went wrong' })).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', /dark/);
+  await page.unroute('**/settings/profile', lose);
   await account.click();
   await expect(page.getByRole('menuitemradio', { name: 'Dark' })).toBeChecked();
   await page.keyboard.press('Escape');
