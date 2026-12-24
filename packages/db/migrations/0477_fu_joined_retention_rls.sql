@@ -107,6 +107,8 @@ $$;
 --    with the platform's own answers (it counts when a person made the change). The register in
 --    packages/db/src/testing/retention-contact.ts says of every table with a customer and a date
 --    whether it counts and why, and its test fails until a new table is on it.
+--    Each source is counted, not asked for with `exists`: for the first row alone the planner reads a
+--    large table from its start, and the nightly look over a company's leads took ten times as long.
 create or replace function app.retention_contact(p_customers uuid[], p_leads uuid[],
                                                  p_since timestamptz) returns text
   language plpgsql stable set search_path = ''
@@ -115,133 +117,133 @@ begin
   return (
     select case
       -- About a lead.
-      when exists (select 1 from public.opportunities x
+      when 0 < (select pg_catalog.count(*) from public.opportunities x
                     where x.id = any (p_leads)
                       and (x.created_at >= p_since or x.updated_at >= p_since
                            or x.state_changed_at >= p_since)) then 'opportunities'
-      when exists (select 1 from public.calls x
+      when 0 < (select pg_catalog.count(*) from public.calls x
                     where x.opportunity_id = any (p_leads)
                       and (x.started_at >= p_since or x.created_at >= p_since)) then 'calls'
-      when exists (select 1 from public.provider_calls x
+      when 0 < (select pg_catalog.count(*) from public.provider_calls x
                     where x.opportunity_id = any (p_leads)
                       and (x.started_at >= p_since or x.created_at >= p_since)) then 'provider_calls'
-      when exists (select 1 from public.tasks x
+      when 0 < (select pg_catalog.count(*) from public.tasks x
                     where x.opportunity_id = any (p_leads)
                       and (x.updated_at >= p_since or x.due_at >= p_since)) then 'tasks'
-      when exists (select 1 from public.lead_qualifications x
+      when 0 < (select pg_catalog.count(*) from public.lead_qualifications x
                     where x.opportunity_id = any (p_leads) and x.updated_at >= p_since)
         then 'lead_qualifications'
-      when exists (select 1 from public.sizings x
+      when 0 < (select pg_catalog.count(*) from public.sizings x
                     where x.opportunity_id = any (p_leads) and x.created_at >= p_since) then 'sizings'
-      when exists (select 1 from public.opportunity_tags x
+      when 0 < (select pg_catalog.count(*) from public.opportunity_tags x
                     where x.opportunity_id = any (p_leads) and x.created_at >= p_since)
         then 'opportunity_tags'
-      when exists (select 1 from public.copilot_notes x
+      when 0 < (select pg_catalog.count(*) from public.copilot_notes x
                     where x.opportunity_id = any (p_leads) and x.created_at >= p_since)
         then 'copilot_notes'
-      when exists (select 1 from public.voice_commands x
+      when 0 < (select pg_catalog.count(*) from public.voice_commands x
                     where x.input_json ->> 'opportunityId'
                           = any (array(select l::text from pg_catalog.unnest(p_leads) l))
                       and x.created_at >= p_since) then 'voice_commands'
       -- About a customer: their own rows, their people, sites and companies.
-      when exists (select 1 from public.accounts x
+      when 0 < (select pg_catalog.count(*) from public.accounts x
                     where x.id = any (p_customers) and x.anonymised_at is null
                       and x.updated_at >= p_since) then 'accounts'
-      when exists (select 1 from public.activities x
+      when 0 < (select pg_catalog.count(*) from public.activities x
                     where x.account_id = any (p_customers) and x.created_at >= p_since)
         then 'activities'
-      when exists (select 1 from public.account_entities x
+      when 0 < (select pg_catalog.count(*) from public.account_entities x
                     where x.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'account_entities'
-      when exists (select 1 from public.customer_sites x
+      when 0 < (select pg_catalog.count(*) from public.customer_sites x
                     where x.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'customer_sites'
-      when exists (select 1 from public.customer_sites s
+      when 0 < (select pg_catalog.count(*) from public.customer_sites s
                      join public.attendance_events x on x.customer_site_id = s.id
                     where s.account_id = any (p_customers)
                       and (x.occurred_at >= p_since or x.created_at >= p_since))
         then 'attendance_events'
-      when exists (select 1 from public.account_contacts x
+      when 0 < (select pg_catalog.count(*) from public.account_contacts x
                     where x.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'account_contacts'
-      when exists (select 1 from public.account_contacts ac
+      when 0 < (select pg_catalog.count(*) from public.account_contacts ac
                      join public.contacts x on x.id = ac.contact_id
                     where ac.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'contacts'
-      when exists (select 1 from public.account_contacts ac
+      when 0 < (select pg_catalog.count(*) from public.account_contacts ac
                      join public.contact_phones x on x.contact_id = ac.contact_id
                     where ac.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'contact_phones'
-      when exists (select 1 from public.account_contacts ac
+      when 0 < (select pg_catalog.count(*) from public.account_contacts ac
                      join public.consents x on x.contact_id = ac.contact_id
                     where ac.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'consents'
       -- A call from or to the person's number that no lead was found for.
-      when exists (select 1 from public.account_contacts ac
+      when 0 < (select pg_catalog.count(*) from public.account_contacts ac
                      join public.contact_phones p on p.contact_id = ac.contact_id
                      join public.provider_calls x on x.contact_phone_id = p.id
                     where ac.account_id = any (p_customers)
                       and (x.started_at >= p_since or x.created_at >= p_since))
         then 'provider_calls'
       -- Their chats: what they wrote, what went to them, and a person's hand on the chat.
-      when exists (select 1 from public.whatsapp_threads x
+      when 0 < (select pg_catalog.count(*) from public.whatsapp_threads x
                     where x.account_id = any (p_customers)
                       and (x.last_inbound_at >= p_since
                            or (x.updated_at >= p_since
                                and exists (select 1 from public.principals p
                                             where p.id = x.updated_by and p.kind = 'user'))))
         then 'whatsapp_threads'
-      when exists (select 1 from public.whatsapp_threads t
+      when 0 < (select pg_catalog.count(*) from public.whatsapp_threads t
                      join public.whatsapp_messages x on x.thread_id = t.id
                     where t.account_id = any (p_customers) and x.created_at >= p_since)
         then 'whatsapp_messages'
       -- Their papers: uploaded, filed, taken off again, sent by chat and passed on, asked for.
-      when exists (select 1 from public.files x
+      when 0 < (select pg_catalog.count(*) from public.files x
                     where x.account_id = any (p_customers) and x.purpose = 'customer_document'
                       and x.created_at >= p_since) then 'files'
-      when exists (select 1 from public.documents x
+      when 0 < (select pg_catalog.count(*) from public.documents x
                     where x.account_id = any (p_customers)
                       and (x.filed_at >= p_since or x.unfiled_at >= p_since)) then 'documents'
-      when exists (select 1 from public.document_intakes x
+      when 0 < (select pg_catalog.count(*) from public.document_intakes x
                     where x.account_id = any (p_customers)
                       and (x.created_at >= p_since
                            or (x.state_changed_at >= p_since and x.decided_by is not null)))
         then 'document_intakes'
-      when exists (select 1 from public.document_requests x
+      when 0 < (select pg_catalog.count(*) from public.document_requests x
                     where x.account_id = any (p_customers) and x.requested_at >= p_since)
         then 'document_requests'
       -- About either: work in the Agent Inbox, an assistant's action, a duplicate card a person
       -- decided on, a request about their data.
-      when exists (select 1 from public.inbox_items x
+      when 0 < (select pg_catalog.count(*) from public.inbox_items x
                     where x.subject_id = any (p_customers || p_leads) and x.updated_at >= p_since)
         then 'inbox_items'
-      when exists (select 1 from public.agent_actions x
+      when 0 < (select pg_catalog.count(*) from public.agent_actions x
                     where x.input_json ->> 'opportunityId'
                           = any (array(select l::text from pg_catalog.unnest(p_leads) l))
                       and (x.created_at >= p_since or x.decided_at >= p_since))
-        or exists (select 1 from public.agent_actions x
+        or 0 < (select pg_catalog.count(*) from public.agent_actions x
                     where x.input_json ->> 'accountId'
                           = any (array(select a::text from pg_catalog.unnest(p_customers) a))
                       and (x.created_at >= p_since or x.decided_at >= p_since))
-        or exists (select 1 from public.agent_actions x
+        or 0 < (select pg_catalog.count(*) from public.agent_actions x
                     where x.input_json ->> 'threadId'
                           = any (array(select t.id::text from public.whatsapp_threads t
                                         where t.account_id = any (p_customers)))
                       and (x.created_at >= p_since or x.decided_at >= p_since))
         then 'agent_actions'
-      when exists (select 1 from public.duplicate_candidates x
+      when 0 < (select pg_catalog.count(*) from public.duplicate_candidates x
                     where x.account_id = any (p_customers) and x.decided_at >= p_since)
-        or exists (select 1 from public.duplicate_candidates x
+        or 0 < (select pg_catalog.count(*) from public.duplicate_candidates x
                     where x.other_account_id = any (p_customers) and x.decided_at >= p_since)
-        or exists (select 1 from public.duplicate_candidates x
+        or 0 < (select pg_catalog.count(*) from public.duplicate_candidates x
                     where x.kind = 'lead' and x.opportunity_id = any (p_leads)
                       and x.decided_at >= p_since)
-        or exists (select 1 from public.duplicate_candidates x
+        or 0 < (select pg_catalog.count(*) from public.duplicate_candidates x
                     where x.other_opportunity_id = any (p_leads) and x.decided_at >= p_since)
         then 'duplicate_candidates'
-      when exists (select 1 from public.privacy_requests x
+      when 0 < (select pg_catalog.count(*) from public.privacy_requests x
                     where x.opportunity_id = any (p_leads) and x.created_at >= p_since)
-        or exists (select 1 from public.account_contacts ac
+        or 0 < (select pg_catalog.count(*) from public.account_contacts ac
                      join public.privacy_requests x on x.contact_id = ac.contact_id
                     where ac.account_id = any (p_customers) and x.created_at >= p_since)
         then 'privacy_requests'
