@@ -223,6 +223,7 @@ test.describe('as Accounts, Tally work', () => {
     await expect(question(page)).toHaveCount(0);
     // The record still waits, beside the sum the order owes now.
     await expect(waiting).toContainText(`owes ${owes}`);
+    await expect(match).toBeFocused();
 
     await other.goto(matched);
     await expect(recordRow(other, MATCHED, receipt.voucherNo)).toHaveCount(0);
