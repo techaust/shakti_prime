@@ -272,4 +272,8 @@ The repeat's failure is `fail-closed.test.ts`, which counts the agent principals
 
 **Unfinished:** nothing of the early check. The screens wait for the lead's word.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the six decisions stand, the last login of a message and the files waiting come when a read of them exists (a follow-up, not here). The screens follow, on `feat/vs-shell` as it stands on the line (its run file, lane 834).
+
 ## Review
