@@ -136,7 +136,12 @@ export { assignOpportunity } from './commands/crm/assign-opportunity';
 export { setCallerProfile, setDialPhone, setPresence } from './commands/crm/caller-profiles';
 export { handOverLead } from './commands/crm/hand-over-lead';
 export { reassignAllLeads, REASSIGN_ALL_LIMIT } from './commands/crm/reassign-all';
-export { listCallerProfiles, loadOwnPresence } from './queries/crm/caller-profiles';
+export {
+  listCallerProfiles,
+  loadOwnPresence,
+  loadOwnPresences,
+  type OwnPresence,
+} from './queries/crm/caller-profiles';
 export { pickCaller, pickConverter, qualifiesAsConverter } from './crm/handover';
 export type { CallerCandidate, ConverterCandidate, HandoverLead } from './crm/handover';
 export { nurtureOpportunity } from './commands/crm/nurture-opportunity';
@@ -213,6 +218,7 @@ export {
   dialNumber,
   listCallQueue,
   listTeamQueues,
+  listTeamQueuesAcross,
   loadCallLead,
 } from './queries/calls/call-queue';
 export { afterUnanswered, callingStartOnDay, nurtureCallTimes } from './telecom/call-schedule';
@@ -222,7 +228,7 @@ export {
   archivePriceList,
   createPriceList,
 } from './commands/pricing/price-lists';
-export { archiveItem, createItem, updateItem } from './commands/catalogue/items';
+export { archiveItem, createItem, restoreItem, updateItem } from './commands/catalogue/items';
 // H1 stock ledger
 export {
   archiveBin,
@@ -464,6 +470,8 @@ export { setCompositeRule } from './commands/tax/set-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
+export { archiveTeam, createTeam, renameTeam } from './commands/admin/teams';
+export { needsTeam } from './auth/needs-team';
 export { suspendUser, reactivateUser } from './commands/admin/user-status';
 export { revokeSession } from './commands/admin/revoke-session';
 export { resetTwoFactor } from './commands/admin/two-factor-reset';
@@ -659,6 +667,7 @@ export {
 export { loadCompanyForPrint } from './queries/org/company-print';
 export type { CompanyForPrint } from './queries/org/company-print';
 export { customerScope, readAcrossCompanies } from './queries/across-companies';
+export type { CompanyRead } from './queries/across-companies';
 export { listLeads, listLeadsAcross, countLeads } from './queries/crm/list-leads';
 export type { LeadPage, ListLeadsOptions } from './queries/crm/list-leads';
 export { listBoardLeads, listBoardStageLeads } from './queries/crm/list-board-leads';
@@ -669,7 +678,7 @@ export { nextBestActions, rulesMet } from './crm/next-best-action';
 export { loadConvertingBoard } from './queries/crm/converting-board';
 export { latestSizing } from './queries/crm/latest-sizing';
 export { listSizingPumps } from './queries/catalogue/list-sizing-pumps';
-export { searchLeads } from './queries/crm/search-leads';
+export { searchLeads, searchLeadsAcross } from './queries/crm/search-leads';
 export { searchRecords, searchRecordsAcross } from './queries/search/records';
 export { recordIsHere } from './queries/shell/record-place';
 export {
@@ -690,6 +699,15 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+// An order without its prices, for whoever dispatches it.
+export {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  orderPageQuery,
+  orderSearchWithoutPricesQuery,
+  searchOrdersWithoutPrices,
+  seesOrdersWithoutPrices,
+} from './queries/sales/orders-without-prices';
 export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
 export {
   dealerCreditHistory,
@@ -701,8 +719,24 @@ export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';
 export { shownQuoteState } from './queries/sales/quote-dto';
 export { priceQuote } from './sales/quote-pricing';
-export { listCustomers, listTimeline, loadAccount360, listMyTasks } from './queries/crm/customers';
-export { listAccountDuplicates, listDuplicates, countMergeMoves } from './queries/crm/duplicates';
+export {
+  listCustomers,
+  listCustomersAcross,
+  listTimeline,
+  loadAccount360,
+  listMyTasks,
+  listMyTasksAcross,
+} from './queries/crm/customers';
+export {
+  countMergeMoves,
+  customerPairScope,
+  dismissScope,
+  leadPairScope,
+  listAccountDuplicates,
+  listAccountDuplicatesAcross,
+  listDuplicates,
+  listDuplicatesAcross,
+} from './queries/crm/duplicates';
 export { searchPeople } from './queries/admin/search-people';
 export { toLeadDto } from './queries/crm/lead-dto';
 export { listItems, listItemsWithCost } from './queries/catalogue/list-items';
@@ -711,6 +745,12 @@ export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
 export { listUsers, listUserSessions } from './queries/admin/list-users';
+export {
+  countOpenLeads,
+  listTeamOptions,
+  listTeamPeople,
+  teamsScreen,
+} from './queries/admin/teams';
 export { getRoleGrants, listRoles } from './queries/admin/roles';
 export { listPipelines, listLeadSources } from './queries/crm/list-pipelines';
 export {
@@ -733,6 +773,7 @@ export {
   IST_OFFSET_MS,
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
+export { readsNoOrderAmounts } from './privacy/order-amounts';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -918,12 +959,15 @@ export {
   rejectFile,
 } from './commands/files/check-file';
 export { recordRenderedFile } from './commands/files/record-rendered';
+export { expirePackageLabels } from './commands/files/expire-package-labels';
 export { recordRetiredFilesDeleted } from './commands/files/record-retired-deleted';
 export { retireRenderedFiles } from './commands/files/retire-rendered';
 export {
   getFile,
   getStoredFile,
+  getStoredFileAcross,
   listCompanyFiles,
+  packageLabelsDue,
   retiredFilesDue,
   staleUploadCompanies,
 } from './queries/files/file-queries';
@@ -1106,7 +1150,7 @@ export {
   subscribePush,
   unsubscribePush,
 } from './commands/notifications/own';
-export { countNotices, listNotices } from './queries/notifications/notices';
+export { countNotices, listNotices, listNoticesAcross } from './queries/notifications/notices';
 export { loadNotificationSettings, loadPushBrowser } from './queries/notifications/settings';
 export {
   choiceFor,
@@ -1117,7 +1161,7 @@ export {
   QUOTE_EXPIRY_NOTICE_MS,
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
-export { countInbox, listInbox } from './queries/agents/inbox';
+export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
 export { listInboxDecided } from './queries/agents/inbox-decided';
 export { countInboxWaiting } from './queries/agents/inbox-waiting';
 // AG1: a suggested quote as its Inbox card and the builder read it.
@@ -1220,14 +1264,17 @@ export { deleteAskConversation, recordAsk } from './commands/knowledge/ask';
 export {
   askConversationListQuery,
   askSourceLabels,
+  askSourceLabelsAcross,
   listAskConversations,
   loadAskConversation,
   readAskConversation,
+  readAskConversationAcross,
 } from './queries/knowledge/ask';
 export { checkZipArchive } from './imports/zip-guard';
 export {
   listAccountThreads,
   listWaitingThreads,
+  listWaitingThreadsAcross,
   activeWhatsAppNumber,
   readSendFacts,
   readWhatsAppCounts,
@@ -1347,6 +1394,7 @@ export {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from './commands/hr/leave';
 export { setHoliday, setLeaveType, setShift } from './commands/hr/settings';
 // F4 attendance and expense capture (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -1449,6 +1497,7 @@ export {
   getEmployee,
   getHrChoices,
   getLeaveScreen,
+  getLeaveWithdrawal,
   listEmployees,
   listHolidays,
   listLeaveTypes,
@@ -1573,7 +1622,11 @@ export {
   recordUnavailability,
   removeUnavailability,
 } from './commands/projects/schedule-unavailability';
-export { recordLeaveUnavailability } from './commands/projects/leave-unavailability';
+export {
+  recordLeaveUnavailability,
+  recordPersonLeaveUnavailability,
+  settleLeaveUnavailability,
+} from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
   suggestSlots,
@@ -1581,6 +1634,7 @@ export {
   type SlotSuggestion,
   type VisitFact,
 } from './projects/schedule';
+export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
   boardSlotsQuery,
   checkScheduleVisit,
@@ -1591,7 +1645,12 @@ export {
   scheduleQueueQuery,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
-export { projectVisits, projectVisitsQuery, visitContact } from './queries/projects/project-visits';
+export {
+  projectVisits,
+  projectVisitsQuery,
+  visitContact,
+  visitsToCome,
+} from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
 export { submitFeedback } from './commands/help/submit-feedback';
 export { requestGuide } from './commands/help/request-guide';

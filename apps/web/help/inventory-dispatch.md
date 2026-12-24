@@ -15,5 +15,6 @@ The orders being picked, ready to leave, on the road and delivered today, for ea
 
 - Make a dispatch from its order's Dispatch tab.
 - A consignment that needs an e-way bill leaves only with a valid one for its vehicle.
+- The file of the package labels is deleted 30 days after it is printed, because it names the customer. While the dispatch is ready to leave or on the road, print the labels again to get a new one.
 - E-way bills about to lapse on the road are listed at the top. Ask Accounts to extend each one.
 - The customer's warranty starts on the day the arrival is recorded.

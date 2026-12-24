@@ -255,7 +255,10 @@ export type AccountLoansInput = z.input<typeof AccountLoansInput>;
 /** The most loans Account 360 lists, newest first. */
 export const ACCOUNT_LOANS_LIMIT = 50;
 
-/** One loan in Account 360's list, with its order's number when the caller reads the order. */
+/**
+ * One loan in Account 360's list, with its order's number when the caller reads the order. Whoever
+ * reads no order's amounts is given neither amount.
+ */
 export const AccountLoanRowDto = z
   .object({
     id: IdSchema,
@@ -263,7 +266,7 @@ export const AccountLoanRowDto = z
     salesOrderId: IdSchema,
     soNo: z.string().nullable(),
     lenderName: z.string(),
-    amount: MoneySchema,
+    amount: MoneySchema.nullable(),
     sanctionedAmount: MoneySchema.nullable(),
     state: CustomerLoanStateSchema,
     stateChangedAt: z.iso.datetime(),

@@ -3,6 +3,7 @@ import {
   ALL_ENTITY_IDS,
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   closeDb,
   createTestMobileDevice,
   createTestPrincipal,
@@ -479,6 +480,7 @@ describe('admin.role.permissions.set: a save over a stale page and holders elsew
       await restore(EDITED);
       await asMigrator(async (m) => {
         await m`delete from user_entity_roles where entity_id = ${archived}`;
+        await m.begin((tx) => clearTeamChanges(tx, tx`entity_id = ${archived}`));
         await m`delete from entities where id = ${archived}`;
       });
     }

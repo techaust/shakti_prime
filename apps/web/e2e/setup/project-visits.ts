@@ -22,6 +22,7 @@ export async function ensureProjectVisitJourneys(people: {
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
       const like = `${P}%`;
+      await tx`delete from notifications where subject_type = 'project' and subject_id::text like ${like}`;
       await tx`delete from schedule_slots where project_id::text like ${like}`;
       await tx`delete from project_assignments where project_id::text like ${like}`;
       await tx`delete from subsidy_gates where project_id::text like ${like}`;

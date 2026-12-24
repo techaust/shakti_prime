@@ -41,11 +41,31 @@ const COUNT_KEYS = [
   'tasks',
   'tags',
   'activities',
+  'quotes',
+  'orders',
+  'projects',
+  'documents',
+  'products',
+  'claims',
 ] as const satisfies readonly (keyof CustomerMergePreviewDto)[];
 
-/** What the merge question counts; archived leads only where there are any. */
+/**
+ * Counted only where the reader sees any: archived leads are rare, and with none of the others
+ * they may just not be theirs to open.
+ */
+const WHERE_ANY = new Set<(typeof COUNT_KEYS)[number]>([
+  'archivedLeads',
+  'quotes',
+  'orders',
+  'projects',
+  'documents',
+  'products',
+  'claims',
+]);
+
+/** What the merge question counts, in order. */
 export function countsShown(moved: CustomerMergePreviewDto): (typeof COUNT_KEYS)[number][] {
-  return COUNT_KEYS.filter((key) => key !== 'archivedLeads' || moved.archivedLeads > 0);
+  return COUNT_KEYS.filter((key) => !WHERE_ANY.has(key) || moved[key] > 0);
 }
 
 /**
@@ -219,6 +239,7 @@ export function MergeDialog({
                   ))}
                 </dl>
               )}
+              <p className="text-text-muted text-sm">{t('movesNote')}</p>
             </section>
           ) : null}
           <FailureMessage failure={customers.failure ?? leads.failure} />

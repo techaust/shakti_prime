@@ -417,6 +417,8 @@ describe('workshop defaults', () => {
         projectYears: 8,
         agentTraceDays: 30,
         chiefBriefingDays: 90,
+        // The owner's decision of 23-12-2026.
+        packageLabelDays: 30,
       },
       // AG3: no cash floor until the client names one.
       briefing: { cashFloorRupeesByCompany: {} },
@@ -426,6 +428,7 @@ describe('workshop defaults', () => {
         exportExpiryDays: 7,
         incidentBoardHours: 72,
         incidentPeopleHours: 72,
+        noticeInForceOn: null,
       },
     });
   });

@@ -105,8 +105,13 @@ export type MobileSecondFactorRequest = z.infer<typeof MobileSecondFactorRequest
 export const MobileRefreshResponse = MobileTokenResponse;
 export type MobileRefreshResponse = MobileTokenResponse;
 
-/** `POST /auth/mobile/revoke`: signs this device out; the bearer names the device. */
-export const MobileRevokeRequest = z.object({}).strict();
+/**
+ * `POST /auth/mobile/revoke`: signs this device out. With a bearer the body is empty, since the
+ * bearer names the device. A phone with no access token to send (its refresh answered
+ * `second_factor_due`) sends the refresh's own body and no bearer: its refresh token names it, and
+ * no code is asked to sign out.
+ */
+export const MobileRevokeRequest = z.union([z.object({}).strict(), MobileRefreshRequest]);
 export type MobileRevokeRequest = z.infer<typeof MobileRevokeRequest>;
 
 export const MobileRevokeResponse = z

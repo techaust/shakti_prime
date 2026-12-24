@@ -194,6 +194,11 @@ describe('the catalogue reads', () => {
     ]) {
       await expect(read()).resolves.toMatchObject({ ok: false, error: 'forbidden' });
     }
+    // A reader of prices, and whoever keeps the catalogue without reading one.
+    request.principal = principalFor('inventory_manager', [1]);
+    expect(ok(await catalogue.listItems({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
+    expect(ok(await catalogue.listKits({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
+    await expect(listPriceLists()).resolves.toEqual({ ok: false, error: 'forbidden' });
     request.principal = principalFor('tele_caller_cc', [1]);
     expect(ok(await catalogue.listItems({ limit: 5 })).items.length).toBeLessThanOrEqual(5);
     expect(ok(await catalogue.listKits({ limit: 5 })).items.length).toBeLessThanOrEqual(5);

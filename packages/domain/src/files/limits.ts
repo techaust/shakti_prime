@@ -69,6 +69,7 @@ export const UPLOAD_LIMITS: Readonly<Partial<Record<FilePurpose, UploadLimit>>> 
   customer_document: { contentTypes: IMAGES_AND_PDF, maxBytes: MAX_UPLOAD_BYTES },
   // Q1: a sheet of up to 500 labels (about 1.3 MB at 50 × 25 mm).
   label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
+  package_label_sheet: { contentTypes: ['application/pdf'], maxBytes: 10 * MB },
   // J6: a quality check's photo, as a phone takes it.
   qc_photo: { contentTypes: IMAGES, maxBytes: MAX_UPLOAD_BYTES },
   // U2: a purchase order of up to 200 lines on the letterhead (well under 2 MB).

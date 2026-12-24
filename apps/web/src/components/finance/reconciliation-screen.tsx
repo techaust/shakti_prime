@@ -34,6 +34,7 @@ import { formatDate, formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
 import { RECON_PAGE_SIZE } from '../../screens/reconciliation';
 import { FailureMessage } from '../screens/failure';
+import { mayBeSaved } from '../screens/settle';
 import { useCommand, useQuery } from '../screens/use-command';
 
 // The questions before a link or an unlink, and the search for an order, load on first use.
@@ -118,7 +119,7 @@ export function ReconciliationScreen({
 
   const refused = link.failure ?? unlink.failure;
   useEffect(() => {
-    if (refused !== undefined && refused.error !== 'internal') reload();
+    if (refused !== undefined && !mayBeSaved(refused)) reload();
   }, [refused, reload]);
 
   const ask = (next: Open) => {

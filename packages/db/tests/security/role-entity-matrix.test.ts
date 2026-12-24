@@ -45,6 +45,7 @@ type Rule =
   | { kind: 'person' }
   | { kind: 'any'; rules: readonly Rule[] }
   | { kind: 'all'; rules: readonly Rule[] }
+  | { kind: 'not'; rule: Rule }
   /** G5: anyone acting in the company but a Tally connector, which reads no table. */
   | { kind: 'notConnector' };
 
@@ -75,6 +76,21 @@ const grant = (key: PermissionKey, scope: Scope): Rule => ({ kind: 'grant', key,
 // The matrix acts as each row's owner, in its team, so `own` is the narrowest scope that reads it.
 const ACCOUNT_READ = grant('crm.account.read', 'own');
 const LEAD_READ = grant('crm.lead.read', 'own');
+/**
+ * A dealer's own order, with its amounts: read with the dealer, but where the dealer is read only
+ * because every customer of the company is, by whoever reads leads too. So the
+ * Inventory Manager, who reads every customer and no lead, reads none.
+ */
+const DEALER_ORDER_READ: Rule = {
+  kind: 'all',
+  rules: [
+    ACCOUNT_READ,
+    {
+      kind: 'any',
+      rules: [LEAD_READ, { kind: 'not', rule: grant('crm.account.read', 'entity') }],
+    },
+  ],
+};
 const IMPORTS = grant('imports.write', 'entity');
 const NEVER: Rule = { kind: 'never' };
 /** Either agent control reads the runs and actions of the company (DATABASE §4.4). */
@@ -254,6 +270,8 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   whatsapp_media: ACCOUNT_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
+  // A sheet of a dispatch's package labels, read as the other labels are.
+  package_label_sheet: grant('inventory.stock.move', 'own'),
   // U2: a purchase order's PDF prints its rates.
   purchase_order_pdf: RATE_READ,
   // FN1: a proforma's PDF, with finance.read (the matrix owns the file).
@@ -340,27 +358,28 @@ const RULES: Record<MatrixTable, TableRule> = {
   quote_lines: { read: LEAD_READ, leak: otherCompany },
   quote_versions: { read: LEAD_READ, leak: otherCompany },
   // An order of a quote, and its line, are read with the lead; a dealer's order without one,
-  // and its line, with the customer in its company (S2).
+  // and its line, with the customer in its company (S2), and not by a reader of every customer
+  // who reads no lead.
   sales_orders: {
     read: LEAD_READ,
-    readRow: (row) => (row.withCustomer === true ? ACCOUNT_READ : LEAD_READ),
+    readRow: (row) => (row.withCustomer === true ? DEALER_ORDER_READ : LEAD_READ),
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
   sales_order_lines: {
     read: LEAD_READ,
-    readRow: (row) => (row.withCustomer === true ? ACCOUNT_READ : LEAD_READ),
+    readRow: (row) => (row.withCustomer === true ? DEALER_ORDER_READ : LEAD_READ),
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
-  // A dealer's credit entries: by Accounts (sales.credit.write) and with the customer.
+  // A dealer's credit entries: by Accounts (sales.credit.write) and as the dealer's order is.
   dealer_terms: {
-    read: { kind: 'any', rules: [ACCOUNT_READ, grant('sales.credit.write', 'entity')] },
+    read: { kind: 'any', rules: [DEALER_ORDER_READ, grant('sales.credit.write', 'entity')] },
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
   dealer_outstanding: {
-    read: { kind: 'any', rules: [ACCOUNT_READ, grant('sales.credit.write', 'entity')] },
+    read: { kind: 'any', rules: [DEALER_ORDER_READ, grant('sales.credit.write', 'entity')] },
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
@@ -635,6 +654,8 @@ const RULES: Record<MatrixTable, TableRule> = {
     readRow: (row) => (row.othersOwn === true ? grant('sales.targets.write', 'team') : CONTEXT),
     leak: otherCompany,
   },
+  // Who was in which team: whoever changes the teams, and no team lead.
+  team_membership_changes: { read: grant('admin.users.write', 'all'), leak: otherCompany },
   // A person's own caller profile, whatever their role; another person's to a manager of the
   // company, or to a team lead of their team (the fixture's other person is in the owner's team).
   caller_profiles: {
@@ -785,6 +806,7 @@ function allows(principal: Principal, rule: Rule | undefined): boolean {
   if (rule === undefined || rule.kind === 'never') return false;
   if (rule.kind === 'any') return rule.rules.some((r) => allows(principal, r));
   if (rule.kind === 'all') return rule.rules.every((r) => allows(principal, r));
+  if (rule.kind === 'not') return !allows(principal, rule.rule);
   if (rule.kind === 'person') {
     return (
       principal.kind === 'user' &&

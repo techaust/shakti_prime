@@ -432,7 +432,16 @@ describe('what a project’s page says of its visits', () => {
       'Site survey: a visit is booked for 02-12-2026, 10:30 to 11:30, with Ravi.',
     );
     expect(left).toContain(
-      'This project has ended, but its visits stay until they are cancelled on the visit schedule.',
+      'This project has ended, but this visit is still on the visit schedule. Cancel it there if nobody is going.',
+    );
+    const two = render(
+      <ProjectVisits
+        ended
+        visits={{ ...page, open: [visit, { ...visit, id: OTHER_SLOT }], lastDone: null }}
+      />,
+    );
+    expect(two).toContain(
+      'This project has ended, but these visits are still on the visit schedule. Cancel them there if nobody is going.',
     );
     const none = render(
       <ProjectVisits ended visits={{ ...page, open: [], lastDone: { ...visit, state: 'done' } }} />,

@@ -1,9 +1,26 @@
 import { DomainError, SendWhatsAppReplyInput, WhatsAppMessageDto } from '@shakti/contracts';
-import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { schema, type RequestTx } from '@shakti/db';
+import { and, eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
 import { queueWhatsAppMessage } from './send-message';
+
+/**
+ * A reply that offers times for a visit, or gives thanks for one, is not sent once the visit's
+ * project has ended: the customer would wait for a visit nobody makes. The project is held first
+ * (`app.hold_visit_reply_project()`), before the chat, so an end at the same moment waits for the
+ * message or is found here.
+ */
+async function refuseReplyOfEndedProject(tx: RequestTx, actionId: string): Promise<void> {
+  const [row] = (await tx.execute(
+    sql`select app.hold_visit_reply_project(${actionId}::uuid) as ended`,
+  )) as unknown as { ended: boolean }[];
+  if (row?.ended === true) {
+    throw new DomainError('conflict', 'the project of the visit has ended', {
+      reason: 'visit_reply_project_ended',
+    });
+  }
+}
 
 /**
  * `messaging.reply.send` (docs/03-roadmap-appendix/phase2.md §7.2, A3): the Concierge's draft of
@@ -14,7 +31,8 @@ import { queueWhatsAppMessage } from './send-message';
  * assistant. The draft must be the Concierge's reply on this thread and still undecided, which
  * the person reads through their own inbox item, so no message is ever marked with a draft that
  * was not this one. Only a person sends it (`peopleOnly`): no agent, the workers or a voice
- * session ever does, whatever their grants.
+ * session ever does, whatever their grants. A reply about a visit of a project that has ended is
+ * refused, as drafted or edited.
  */
 export const sendWhatsAppReply = defineCommand({
   name: 'messaging.reply.send',
@@ -52,6 +70,7 @@ export const sendWhatsAppReply = defineCommand({
         reason: 'agent_draft_missing',
       });
     }
+    await refuseReplyOfEndedProject(ctx.tx, input.draftedByAgentActionId);
     const t = schema.whatsappThreads;
     const [thread] = await ctx.tx
       .select({ accountId: t.accountId })
