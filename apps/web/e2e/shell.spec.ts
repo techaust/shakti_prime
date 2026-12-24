@@ -370,7 +370,7 @@ test.describe('changing company', () => {
     const address = `/orders/${String(SNAPSHOT_COMPANY.entityId)}/${snapshotOrderId}`;
     const title = `This order belongs to ${SNAPSHOT_COMPANY.name}`;
     await page.goto(address);
-    await expect(page.getByRole('heading', { name: snapshotOrderNo, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: SNAPSHOT_DEALER, level: 1 })).toBeVisible();
     await showCompany(page, QUOTE_JOURNEY_COMPANY.name);
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
     await expect(page.getByRole('main')).toHaveCount(1);
@@ -380,7 +380,7 @@ test.describe('changing company', () => {
     await expectNoAxeViolations(page);
 
     await page.getByRole('button', { name: `Back to ${SNAPSHOT_COMPANY.name}` }).click();
-    await expect(page.getByRole('heading', { name: snapshotOrderNo, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: SNAPSHOT_DEALER, level: 1 })).toBeVisible();
     await expect(page).toHaveURL(address);
 
     await showCompany(page, QUOTE_JOURNEY_COMPANY.name);
@@ -396,10 +396,10 @@ test.describe('changing company', () => {
     await showCompany(page, QUOTE_JOURNEY_COMPANY.name);
     await expect(switcher(QUOTE_JOURNEY_COMPANY.name)).toBeFocused();
 
-    const { snapshotOrderId, snapshotOrderNo } = seededUsers().orders;
+    const { snapshotOrderId } = seededUsers().orders;
     await page.goto(`/orders/${String(SNAPSHOT_COMPANY.entityId)}/${snapshotOrderId}`);
     await page.getByRole('button', { name: `Back to ${SNAPSHOT_COMPANY.name}` }).press('Enter');
-    await expect(page.getByRole('heading', { name: snapshotOrderNo, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: SNAPSHOT_DEALER, level: 1 })).toBeVisible();
     await expect(switcher(SNAPSHOT_COMPANY.name)).toBeFocused();
 
     await page.keyboard.press('Enter');

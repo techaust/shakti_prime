@@ -42,7 +42,7 @@ function state(row: Locator, name: string) {
   return row.getByText(name, { exact: true }).and(row.locator('span'));
 }
 
-/** The order's advance on its Payments tab: a row of the table, or a card on a phone. */
+/** The order's advance in its Payments view: a row of the table, or a card on a phone. */
 function advanceRow(page: Page) {
   return rows(page, 'Payments of this order')
     .locator('tbody tr, li')
@@ -63,7 +63,7 @@ test.describe('as Accounts, the review queue', () => {
     const { entityId, receipts } = seededUsers().reconciliation;
     const receipt = receipts[projectName()];
     const queue = `/finance/reconciliation?company=${String(entityId)}`;
-    const order = `/orders/${String(entityId)}/${receipt.orderId}`;
+    const order = `/orders/${String(entityId)}/${receipt.orderId}?view=payments`;
 
     await page.goto(queue);
     await expect(page.getByRole('heading', { level: 1, name: 'Reconciliation' })).toBeVisible();
@@ -100,7 +100,7 @@ test.describe('as Accounts, the review queue', () => {
     await expect(linked.getByRole('link', { name: receipt.soNo })).toBeVisible();
 
     await page.goto(order);
-    await expect(page.getByRole('heading', { level: 1, name: receipt.soNo })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: receipt.dealer })).toBeVisible();
     const advance = advanceRow(page);
     await expect(state(advance, 'Paid')).toBeVisible();
     await expectNoAxeViolations(page);
