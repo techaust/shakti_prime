@@ -73,7 +73,9 @@ function viewerOf({ principal, access }: Access) {
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     // The stock figures answer only where the stock screens open.
-    stock: reach.answers('inventory-home') ? homeCompanies(principal.entityIds, access.entities) : [],
+    stock: reach.answers('inventory-home')
+      ? homeCompanies(principal.entityIds, access.entities)
+      : [],
     reach,
   };
 }
@@ -104,52 +106,88 @@ async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
   );
 }
 
+/** Over both columns. */
+const WIDE = '@min-[46rem]:col-span-2';
+
 /**
- * The day, then what waits with the main part under it and the figures beside: one column where
- * there is less room, counted in the reader's own text size. In one column, as on a phone, a team
- * lead sees what needs them before the team's day (`waitsFirst`).
+ * How the parts of a role's Home stand on a computer. In one column, as on a phone, they stand as
+ * the page itself holds them, which is the order they are read in.
+ */
+const COLUMNS = {
+  /** The person's own day, then what waits for them. */
+  own: { day: WIDE, waits: '', main: '', side: '' },
+  /** A company's day is long and much of it is others' work: what needs a decision comes first. */
+  steers: { day: WIDE, waits: WIDE, main: '', side: '' },
+  /**
+   * What needs a team lead comes first in one column; on a computer the team's day has the room
+   * above it. The last row takes what is left of the figures' height, so nothing stands apart.
+   */
+  lead: {
+    day: `${WIDE} @min-[46rem]:row-start-1`,
+    waits: '@min-[46rem]:row-start-2',
+    main: '@min-[46rem]:row-start-3',
+    side: '@min-[46rem]:col-start-2 @min-[46rem]:row-start-2 @min-[46rem]:row-span-2',
+  },
+} as const;
+
+/** The form each role's Home takes; for a person of several roles, that of the longest day. */
+const FORM: Record<DaySection, keyof typeof COLUMNS> = {
+  caller: 'own',
+  converter: 'own',
+  lead: 'lead',
+  manager: 'steers',
+  executive: 'steers',
+};
+
+/**
+ * The day, what waits, the main part and the figures beside it: one column where there is less
+ * room, counted in the reader's own text size. Where a computer shows a part above the one before
+ * it, `reading-flow` lets the keyboard follow what is seen.
  */
 function Columns({
+  form,
   day,
   waits,
   main,
   side,
-  waitsFirst,
 }: {
+  form: keyof typeof COLUMNS;
   day: ReactNode;
   waits: ReactNode;
   main: ReactNode;
   side: ReactNode;
-  waitsFirst: boolean;
 }) {
+  const at = COLUMNS[form];
+  const parts = 'flex min-w-0 flex-col gap-8';
+  const dayPart = <div className={cn('min-w-0', at.day)}>{day}</div>;
+  const waitsPart = <div className={cn(parts, at.waits)}>{waits}</div>;
+  const mainPart = <div className={cn(parts, 'empty:hidden', at.main)}>{main}</div>;
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]">
-        <div
-          className={cn('min-w-0 @min-[46rem]:col-span-2', waitsFirst && '@max-[46rem]:[order:2]')}
-        >
-          {day}
-        </div>
-        <div className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:contents')}>
-          <div
-            className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:[order:1]')}
-          >
-            {waits}
-          </div>
-          <div
-            className={cn(
-              'flex min-w-0 flex-col gap-8 empty:hidden',
-              waitsFirst && '@max-[46rem]:[order:3]',
-            )}
-          >
-            {main}
-          </div>
-        </div>
-        <aside
-          className={cn('flex min-w-0 flex-col gap-8', waitsFirst && '@max-[46rem]:[order:4]')}
-        >
-          {side}
-        </aside>
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]',
+          form === 'lead' &&
+            '@min-[46rem]:grid-rows-[auto_auto_1fr] @min-[46rem]:[reading-flow:grid-rows]',
+        )}
+      >
+        {form === 'own' ? (
+          <>
+            {dayPart}
+            {/* One column of their own, so that long figures beside them push nothing apart. */}
+            <div className={parts}>
+              {waitsPart}
+              {mainPart}
+            </div>
+          </>
+        ) : (
+          <>
+            {waitsPart}
+            {dayPart}
+            {mainPart}
+          </>
+        )}
+        <aside className={cn(parts, at.side)}>{side}</aside>
       </div>
     </div>
   );
@@ -366,7 +404,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
         </>
       ) : (
         <Columns
-          waitsFirst={first === 'lead'}
+          form={FORM[sections.at(-1) ?? first]}
           day={
             <HomePart part="day">
               <HomeDay sections={sections} reach={reach} />

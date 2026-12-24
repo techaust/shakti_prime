@@ -558,7 +558,9 @@ export function rowHref(
   now: Date,
 ): Route | undefined {
   const rule = WAITING[kind];
-  return reach.opens(row.entityId, rule.screen, rule.reads) ? rule.row(row, istDay(now)) : undefined;
+  return reach.opens(row.entityId, rule.screen, rule.reads)
+    ? rule.row(row, istDay(now))
+    : undefined;
 }
 
 /**

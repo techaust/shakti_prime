@@ -5,6 +5,8 @@ import {
   type HomeLaneDto,
   type HomeWaitingKind,
   type PermissionGrant,
+  type PermissionKey,
+  type Scope,
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
@@ -418,7 +420,28 @@ function screenOf(path: string): string | undefined {
   )[0]?.id;
 }
 
-/** Whether the page at an address answers this person, by what the page itself asks. */
+/** How widely each day role reads the records its Home names. */
+const READS_AT = {
+  tele_caller_cc: 'own',
+  tele_caller_lc: 'own',
+  sales_team_lead: 'team',
+  general_manager: 'entity',
+  executive: 'entity',
+} as const satisfies Record<(typeof ROLES)[number], Scope>;
+
+/** The grant a record's own page reads by (`getCustomer`, `getQuote`, `getOrder`, `getProject`). */
+const RECORD_KEY: Record<string, PermissionKey> = {
+  customers: 'crm.account.read',
+  quotes: 'crm.lead.read',
+  orders: 'crm.account.read',
+  projects: 'projects.read',
+};
+
+/**
+ * Whether the page at an address answers this person, by what the page itself asks. A record of
+ * another person's is read at the scope held in every company viewed: a customer the General
+ * Manager of one company sees is "not found" to somebody who reads only their own in another.
+ */
 function answers(href: string): boolean {
   const { pathname, searchParams } = new URL(href, 'https://x.test');
   const permissions = world.permissions as PermissionGrant[];
@@ -428,10 +451,16 @@ function answers(href: string): boolean {
     const list = homeList(Object.fromEntries(searchParams), held());
     return list === undefined || list.entityIds.length > 0;
   }
+  if (!visibleNav(permissions).some((item) => item.id === screen)) return false;
   const report = REPORT_LIBRARY.find((r) => r.href === pathname);
+  if (report?.requires.some((g) => !hasGrant(permissions, g.key, g.scope))) return false;
+  const key = RECORD_KEY[screen];
+  const record = /0000-7000-8000-0*(\d+)/.exec(pathname);
+  if (key === undefined || record === null) return true;
+  // The ids above carry their company: 3000 to 3999 and 4000 to 4999.
+  const of = held().find((e) => e.entityId === Math.floor(Number(record[1]) / 1000));
   return (
-    visibleNav(permissions).some((item) => item.id === screen) &&
-    (report === undefined || report.requires.every((g) => hasGrant(permissions, g.key, g.scope)))
+    of !== undefined && hasGrant(permissions, key, READS_AT[of.roleKey as keyof typeof READS_AT])
   );
 }
 
@@ -499,6 +528,8 @@ describe('every address on Home answers a page', () => {
     expect(answers('/reports')).toBe(false);
     expect(answers('/home?list=customers_past_due')).toBe(false);
     expect(answers('/leads')).toBe(true);
+    expect(answers(`/customers/${id(ONE * 1000)}`)).toBe(false);
+    expect(answers(`/customers/${id(TWO * 1000)}`)).toBe(true);
     expect(answers('/nowhere')).toBe(false);
   });
 });
@@ -515,8 +546,10 @@ describe('what Home opens', () => {
   it('a screen of one company’s records only where every company viewed opens it', () => {
     as([ONE, 'general_manager'], [TWO, 'tele_caller_cc']);
     expect(reach().opens(ONE, 'projects')).toBe(false);
-    expect(reach().page('projects')).toBe(false);
-    expect(reach().opens(ONE, 'customers')).toBe(true);
+    expect(reach().answers('projects')).toBe(false);
+    // The caller's own customers open; the General Manager's are others' too.
+    expect(reach().opens(ONE, 'customers')).toBe(false);
+    expect(reach().opens(TWO, 'customers')).toBe(true);
     as([ONE, 'general_manager']);
     expect(reach().opens(ONE, 'projects')).toBe(true);
     expect(reach().oneAtATime).toBe(false);

@@ -1,9 +1,4 @@
-import {
-  hasGrant,
-  type PermissionGrant,
-  type RoleKey,
-  type StaffRoleKey,
-} from '@shakti/contracts';
+import { hasGrant, type PermissionGrant, type RoleKey, type StaffRoleKey } from '@shakti/contracts';
 import type {
   StaffMenu,
   StaffMenuEntry,
@@ -191,7 +186,9 @@ export function homeReach(
   const opens: HomeReach['opens'] = (entityId, screen, reads = []) => {
     const item = screens.get(entityId)?.find((i) => i.id === screen);
     if (item === undefined || !answers(screen)) return false;
-    const asked = new Set([...item.requires, ...(item.anyOf ?? [])].map((g) => g.key).concat(reads));
+    const asked = new Set(
+      [...item.requires, ...(item.anyOf ?? [])].map((g) => g.key).concat(reads),
+    );
     return (own.get(entityId) ?? []).every(
       // "All" is every company's, and of one company's records that is all of the company's.
       (g) => !asked.has(g.key) || hasGrant(held, g.key, g.scope === 'all' ? 'entity' : g.scope),

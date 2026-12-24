@@ -101,7 +101,11 @@ export async function ExecutivePart({
       {!cash.ok ? (
         <FailureMessage failure={firstFailure(cash)} />
       ) : cash.data === null ? null : (
-        <CashBlock cash={cash.data} companies={companies} linked={reach.page('executive', 'finance-ageing')} />
+        <CashBlock
+          cash={cash.data}
+          companies={companies}
+          linked={reach.page('executive', 'finance-ageing')}
+        />
       )}
       {!agents.ok ? (
         <FailureMessage failure={firstFailure(agents)} />

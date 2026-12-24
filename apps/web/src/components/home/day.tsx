@@ -287,12 +287,8 @@ export async function HomeDay({
         linkAs={MarkLink}
       />
       {moreCallers > 0 ? (
-        <p className={join('text-accent-text text-body-dense', roomForLinks)}>
-          <ScreenLink
-            opens={reach.page('lead', 'calling')}
-            href="/calling"
-            className="underline-offset-4 hover:underline"
-          >
+        <p className={join('text-text-muted text-body-dense', roomForLinks)}>
+          <ScreenLink opens={reach.page('lead', 'calling')} href="/calling" className={LINK}>
             {t('moreCallers', { count: moreCallers })}
           </ScreenLink>
         </p>
