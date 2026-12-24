@@ -345,7 +345,8 @@ Points 1 to 7 of the checklist pass, but for Lighthouse, which CI runs; 8 waits 
 | `pnpm test` | all passed; web 3,481 and domain 4,481 |
 | `js-budget` | every page within its limit |
 | `pnpm format:check` | clean |
-| `test:security` | not run yet: it waits for a fresh database |
+| `test:security`, db | 121 files, 3,919 passed |
+| `test:security`, domain and web | running |
 
 The slot's database, 54331, was fresh at the start of the lane. The journeys ran on it before any suite, but not on a clean one: it held rows of earlier runs of the same journeys and, between runs, my rows for the pictures, which were taken out before each run. The suites run on a fresh one.
 
