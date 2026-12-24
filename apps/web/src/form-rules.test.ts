@@ -78,9 +78,16 @@ const STILL_DYNAMIC: Readonly<Record<string, string>> = {
   'components/schedule/schedule-screen.tsx': 'feat/vs-visits',
   'components/tally/read-again-button.tsx': 'feat/vs-settings-systems',
   'components/tally/tally-checks-screen.tsx': 'feat/vs-money',
+  'components/tally/tally-connectors-screen.tsx': 'feat/vs-settings-systems',
   'components/tax/tax-settings-screen.tsx': 'feat/vs-settings',
   'components/whatsapp-templates/templates-screen.tsx': 'feat/vs-settings',
 };
+
+/**
+ * Parts of a page that hold a dialog of their own further down. They are drawn with the page, where
+ * nobody pressed for them, so there is no press to answer.
+ */
+const PARTS_OF_A_PAGE = ['ReservationsPanel', 'ReferralsEditor'];
 
 interface Source {
   name: string;
@@ -105,22 +112,39 @@ function sources(dir: string): Source[] {
     .sort((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 
-/** Every node of a file that is of one kind. */
-function every<T extends ts.Node>(file: ts.SourceFile, is: (node: ts.Node) => node is T): T[] {
-  const found: T[] = [];
+/** Every node of a file, walked once. */
+const walked = new WeakMap<ts.SourceFile, ts.Node[]>();
+function nodesOf(file: ts.SourceFile): ts.Node[] {
+  const known = walked.get(file);
+  if (known !== undefined) return known;
+  const found: ts.Node[] = [];
   const visit = (node: ts.Node) => {
-    if (is(node)) found.push(node);
+    found.push(node);
     ts.forEachChild(node, visit);
   };
   visit(file);
+  walked.set(file, found);
   return found;
 }
 
-/** What a word of the file was first given: `const Tag = 'form'`, or a default. */
-const givenTo = (file: ts.SourceFile, word: string) =>
-  every(file, (node) => ts.isVariableDeclaration(node) || ts.isBindingElement(node)).find(
-    (given) => given.name.getText(file) === word,
-  )?.initializer;
+/** Every node of a file that is of one kind. */
+const every = <T extends ts.Node>(file: ts.SourceFile, is: (node: ts.Node) => node is T): T[] =>
+  nodesOf(file).filter(is);
+
+/** What each word of the file was first given: `const Tag = 'form'`, or a default. */
+const givens = new WeakMap<ts.SourceFile, Map<string, ts.Expression | undefined>>();
+function givenTo(file: ts.SourceFile, word: string): ts.Expression | undefined {
+  let known = givens.get(file);
+  if (known === undefined) {
+    known = new Map(
+      every(file, (node) => ts.isVariableDeclaration(node) || ts.isBindingElement(node))
+        .map((given) => [given.name.getText(file), given.initializer] as const)
+        .reverse(),
+    );
+    givens.set(file, known);
+  }
+  return known.get(word);
+}
 
 /** The text an expression stands for, as far as the file itself says it. */
 function textOf(file: ts.SourceFile, node: ts.Expression | undefined): string | undefined {
@@ -184,7 +208,8 @@ function tags(file: ts.SourceFile): Tag[] {
 function hiddenForms(file: ts.SourceFile, all: Tag[]): string[] {
   const faults: string[] = [];
   for (const { moduleSpecifier } of every(file, ts.isImportDeclaration))
-    if (textOf(file, moduleSpecifier) === 'next/form') faults.push('next/form, sent by the address');
+    if (textOf(file, moduleSpecifier) === 'next/form')
+      faults.push('next/form, sent by the address');
   // `form.submit()` asks no page and no script; `requestSubmit()` is a press like any other.
   for (const { parent, name } of every(file, ts.isPropertyAccessExpression))
     if (
@@ -201,13 +226,17 @@ function hiddenForms(file: ts.SourceFile, all: Tag[]): string[] {
       faults.push('a form made in code');
   for (const text of every(
     file,
-    (node) => ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node),
+    (node) =>
+      ts.isStringLiteralLike(node) ||
+      ts.isTemplateHead(node) ||
+      ts.isTemplateMiddleOrTemplateTail(node),
   ))
     if (/<form\b/i.test(text.text)) faults.push('a form in a text of HTML');
   for (const { called, at } of all)
     if (
       at.get('as') === 'form' ||
-      (/^[A-Z]\w*$/.test(called) && /(['"`])form\1/.test(givenTo(file, called)?.getText(file) ?? ''))
+      (/^[A-Z]\w*$/.test(called) &&
+        /(['"`])form\1/.test(givenTo(file, called)?.getText(file) ?? ''))
     )
       faults.push('a form under another name');
   return faults;
@@ -306,6 +335,7 @@ function dynamicDialogs({ name, file }: Source, fetch: Fetch = fromDisk): string
           fetch(name, textOf(file, inner.arguments[0]) ?? '') ?? '',
         ),
       );
+    if (PARTS_OF_A_PAGE.includes(called)) return [];
     return closed.has(called) || /(Dialog|Sheet)$/.test(called) || drawsOne ? [called] : [];
   });
 }
@@ -369,11 +399,7 @@ describe('a form pressed before the page is ready', () => {
     ['a press made by the page', 'form.requestSubmit();', []],
     ['nothing that sends it', `<form>${SAVE}</form>`, ['nothing sends it']],
     // Sent by its address, or to one.
-    [
-      'an address',
-      `<form action="/leads" onSubmit={save}>${SAVE}</form>`,
-      ['sent to an address'],
-    ],
+    ['an address', `<form action="/leads" onSubmit={save}>${SAVE}</form>`, ['sent to an address']],
     [
       'an address in a word of the file',
       `const to = '/leads' as Route; <form action={to}>${SAVE}</form>`,

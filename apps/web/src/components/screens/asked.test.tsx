@@ -12,7 +12,8 @@ vi.mock('@shakti/ui', async (original) => ({
   toast: { error: said },
 }));
 
-const NOT_OPENED = 'The question did not open. Check your signal and try again. If that does not help, refresh the page.';
+const NOT_OPENED =
+  'The question did not open. Check your signal and try again. If that does not help, refresh the page.';
 
 function Lender({ name, onClose }: { name: string; onClose: () => void }) {
   return (

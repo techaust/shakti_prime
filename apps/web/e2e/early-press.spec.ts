@@ -638,7 +638,12 @@ test.describe('the sentence of a press that waits', () => {
         await page.addStyleTag({ content: `html { font-size: ${text} }` });
         await first.fill('98000 00191');
         if (button === undefined) await first.press('Enter');
-        else await page.locator('form').filter({ has: first }).getByRole('button', { name: button }).click();
+        else
+          await page
+            .locator('form')
+            .filter({ has: first })
+            .getByRole('button', { name: button })
+            .click();
         await expect(said(page)).toContainText(WAITS);
         const where = `${address} at ${String(width)}, ${text}`;
         expect(await coveredBy(page), where).toEqual([]);
