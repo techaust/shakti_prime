@@ -109,7 +109,7 @@ describe('whose sign-in the night closed', () => {
         canOpen={canOpen}
       />,
     );
-  const putBack = button('Put Mohan Lal back on the staff list');
+  const putBack = button('Put back Mohan Lal on the staff list');
   const open = button('Reactivate Mohan Lal');
 
   it('lets HR put them back, never open their sign-in', () => {

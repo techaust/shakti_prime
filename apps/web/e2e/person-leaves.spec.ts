@@ -7,7 +7,6 @@ import {
   projectName,
   rowOf,
   savedMessagesGone,
-  showCompany,
   signedInAs,
   snap,
   test,
@@ -136,6 +135,8 @@ test.describe('HR and an Executive', () => {
     await expect(line).toContainText(`${name} left on ${day(-1)}`);
     await expect(line).toContainText(`They still have a role in ${COMPANY}.`);
     await expectNoAxeViolations(exec);
+    const theirs = (await line.getByRole('link').getAttribute('href')) ?? '';
+    expect(theirs).toContain('/admin/users?person=');
     // The name and the day are this run's.
     await snap(exec, 'home-left-sign-in', { element: line, mask: [line.getByRole('link')] });
     await (await hydrated(line.getByRole('button', { name: `Suspend ${name}` }))).click();
@@ -144,8 +145,8 @@ test.describe('HR and an Executive', () => {
     await close.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(exec.getByText(`${name} is suspended.`)).toBeVisible();
     await expect(line).toHaveCount(0);
-    await exec.goto('/admin/users');
-    await showCompany(exec, COMPANY);
+    // Their name led to them alone in Team members.
+    await exec.goto(theirs);
     await expect(rowOf(dataGrid(exec, 'Team members'), name)).toContainText('Left');
     await exec.context().close();
   });

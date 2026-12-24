@@ -15709,7 +15709,7 @@
       "returned": "Back on the staff list. Their sign-in is still closed.",
       "returnedAsk": "Back on the staff list. Ask an Executive to open their sign-in.",
       "putBack": "Put back",
-      "putBackLabel": "Put {name} back on the staff list",
+      "putBackLabel": "Put back {name} on the staff list",
       "open": "Reactivate",
       "openLabel": "Reactivate {name}"
     },
