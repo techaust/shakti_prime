@@ -231,7 +231,7 @@ export function EarlierFigures({
               primary: true,
               cell: (row) =>
                 row.kind === 'terms' ? (
-                  <span className="md:whitespace-nowrap">
+                  <span className="block md:min-w-64">
                     {t('one.termsLine', {
                       limit:
                         row.entry.creditLimit === null
@@ -245,7 +245,7 @@ export function EarlierFigures({
                   </span>
                 ) : (
                   <>
-                    <span className="md:whitespace-nowrap">
+                    <span className="block md:min-w-64">
                       {t('one.duesLine', {
                         amount: formatRupees(row.entry.outstanding),
                         date: formatDate(row.entry.asOf),

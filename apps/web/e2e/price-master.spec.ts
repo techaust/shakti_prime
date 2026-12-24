@@ -167,11 +167,13 @@ test.describe('as an Executive with a new price list', () => {
     await expect(page).toHaveURL(/[?&]q=Solar/);
     const box = (name: string) =>
       page.getByRole('textbox', { name: `New price of ${name}` }).filter({ visible: true });
+    // Not the cable, whose page and its price changes are pictured.
     const panel = 'Solar module 540 Wp';
-    await (await hydrated(box(CABLE))).focus();
-    await page.keyboard.type('95');
+    const pump = 'Solar pump set 5 HP';
+    await (await hydrated(box(panel))).focus();
+    await page.keyboard.type('12400');
     await page.keyboard.press('Enter');
-    await expect(box(panel)).toBeFocused();
+    await expect(box(pump)).toBeFocused();
     await page.keyboard.type('twelve');
     await page.keyboard.press('Enter');
     await expect(
@@ -179,7 +181,7 @@ test.describe('as an Executive with a new price list', () => {
         .getByText('Enter the price in rupees, such as 24750 or 24750.50.')
         .filter({ visible: true }),
     ).toHaveCount(1);
-    await expect(box(panel)).toHaveValue('twelve');
+    await expect(box(pump)).toHaveValue('twelve');
     await expectNoAxeViolations(page);
     // Its start day is another in each project, so each project has its own day in the picture.
     await expect(page.getByText('First price').filter({ visible: true })).toHaveCount(1);
@@ -194,8 +196,8 @@ test.describe('as an Executive with a new price list', () => {
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toBeHidden();
 
-    await box(panel).fill('12500');
-    await box(panel).press('Enter');
+    await box(pump).fill('45000');
+    await box(pump).press('Enter');
     await expect(
       page.getByRole('status').filter({ hasText: /^(1 price|2 prices) saved$/ }),
     ).toBeAttached();
@@ -203,13 +205,13 @@ test.describe('as an Executive with a new price list', () => {
 
     // With no signal the price stays in its box, and Try again saves it.
     await context.setOffline(true);
-    await box(CABLE).fill('96.50');
-    await box(CABLE).press('Enter');
+    await box(panel).fill('12500');
+    await box(panel).press('Enter');
     const again = page
-      .getByRole('button', { name: `Try the price of ${CABLE} again` })
+      .getByRole('button', { name: `Try the price of ${panel} again` })
       .filter({ visible: true });
     await expect(again).toBeVisible();
-    await expect(box(CABLE)).toHaveValue('96.50');
+    await expect(box(panel)).toHaveValue('12500');
     await context.setOffline(false);
     await again.click();
     await expect(again).toBeHidden();
@@ -217,8 +219,8 @@ test.describe('as an Executive with a new price list', () => {
     // Opened again, the two are changes and wait under Not priced no more.
     await views.getByRole('link', { name: /^Changed/ }).click();
     await expect(page).toHaveURL(/view=changed/);
-    await expect(box(CABLE)).toHaveValue('96.50');
     await expect(box(panel)).toHaveValue('12500');
+    await expect(box(pump)).toHaveValue('45000');
 
     await page.getByRole('button', { name: 'Approve the list' }).click();
     const approve = page.getByRole('alertdialog', { name: 'Approve Commercial, All companies?' });
