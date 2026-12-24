@@ -482,7 +482,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     const bad = { ...lead(1), contact: { name: 'Field check customer', phone: '12' } };
     await expect(createLead(bad)).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
+      error: 'phone_invalid',
       field: 'contact.phone',
     });
   });

@@ -1,6 +1,5 @@
 'use client';
 
-import type { Segment } from '@shakti/contracts';
 import { DateInput, Field, Input, Select, toast, type ReturnFocusTo } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
