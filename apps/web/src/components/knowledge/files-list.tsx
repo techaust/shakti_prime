@@ -1,9 +1,10 @@
 'use client';
 
 import type { KnowledgeFileDto, KnowledgeFilePageDto } from '@shakti/contracts';
-import { Button, StatusBadge, type StatusTone } from '@shakti/ui';
+import { Button } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useState, type ReactNode } from 'react';
 import { listKnowledgeFiles, recheckKnowledgeFiles } from '../../actions/knowledge';
@@ -15,14 +16,8 @@ import { useQuery } from '../screens/use-command';
 /** How often the list is read again while a file is being read for search. */
 const REFRESH_MS = 4_000;
 
-/** How each state of a file stands out; a file that is ready says nothing about it. */
-export const FILE_TONE: Readonly<Record<KnowledgeFileDto['state'], StatusTone>> = {
-  waiting: 'info',
-  indexed: 'success',
-  failed: 'danger',
-  unavailable: 'warning',
-  archived: 'neutral',
-};
+/** A file's state, for one that is not simply ready. */
+const FileBadge = dynamic(() => import('./file-standing').then((m) => m.FileBadge));
 
 /** The rows on screen with the first page read again: changed rows updated, new ones first. */
 export function withFirstPage(
@@ -99,9 +94,7 @@ export function FilesList({
           </Link>
           <span className="text-text-muted text-body-dense flex flex-wrap items-center gap-2 font-normal">
             {t(`source.${file.sourceType}`)}
-            {file.state === 'indexed' ? null : (
-              <StatusBadge tone={FILE_TONE[file.state]}>{t(`state.${file.state}`)}</StatusBadge>
-            )}
+            {file.state === 'indexed' ? null : <FileBadge state={file.state} />}
           </span>
         </span>
       ),

@@ -6,7 +6,8 @@ import { getTranslations } from 'next-intl/server';
 import { listKnowledgeFiles } from '../../../actions/knowledge';
 import { RelatedPages } from '../../../components/assistants/related-pages';
 import { FilesList } from '../../../components/knowledge/files-list';
-import { AddFile, FoundInside } from '../../../components/knowledge/later';
+import { AddFileButton } from '../../../components/knowledge/add-file-button';
+import { FoundInside } from '../../../components/knowledge/found-inside';
 import { FailureMessage } from '../../../components/screens/failure';
 import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
@@ -83,7 +84,7 @@ export default async function KnowledgePage({
       {...(canWrite
         ? {
             primary: (
-              <AddFile
+              <AddFileButton
                 writer={{
                   // Who a writer may let find a file: those they are among themselves.
                   sensitivities: KNOWLEDGE_SENSITIVITY_VALUES.filter((s: KnowledgeSensitivity) =>

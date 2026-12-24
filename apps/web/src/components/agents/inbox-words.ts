@@ -53,7 +53,7 @@ export function useInboxWords() {
   const missingOf = (project: NonNullable<InboxItemDto['project']>) =>
     list(project.missing.map(requirement));
   const segmentOf = (item: InboxItemDto) => {
-    const segment = item.segment as One<typeof SEGMENTS> | null;
+    const { segment } = item;
     return segment === null || !segments.has(segment) ? null : segments(segment);
   };
 

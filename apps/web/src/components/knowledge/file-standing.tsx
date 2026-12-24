@@ -1,7 +1,7 @@
 'use client';
 
 import type { KnowledgeFileDto } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
+import { StatusBadge, type StatusTone } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
@@ -26,12 +26,17 @@ export function FileStanding({ file }: { file: KnowledgeFileDto }) {
   );
 }
 
+/** How each state of a file stands out. */
+const FILE_TONE: Readonly<Record<KnowledgeFileDto['state'], StatusTone>> = {
+  waiting: 'info',
+  indexed: 'success',
+  failed: 'danger',
+  unavailable: 'warning',
+  archived: 'neutral',
+};
+
 /** The same in a word, beside the file's name. */
 export function FileBadge({ state }: { state: KnowledgeFileDto['state'] }) {
   const t = useTranslations('knowledge.state');
-  return (
-    <StatusBadge tone={state === 'failed' ? 'danger' : state === 'waiting' ? 'info' : 'neutral'}>
-      {t(state)}
-    </StatusBadge>
-  );
+  return <StatusBadge tone={FILE_TONE[state]}>{t(state)}</StatusBadge>;
 }
