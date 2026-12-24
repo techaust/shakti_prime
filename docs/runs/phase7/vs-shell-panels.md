@@ -238,6 +238,10 @@ The search as this round changes it, staff with their numbers and addresses firs
 
 **With no signal, typing in a list's search loses the page** to the browser's own error screen, on every list with the shared `ListFilters` (`components/shell/list-filters.tsx`; seat 16 ran it on Money's four, `main` too); Customers keeps its page. Mend it here once for all: with no signal the page and what was typed stay, and the sentence says so; when the signal is back the search goes. The same for a filter pressed.
 
+### 25-12-2026, the lead: three of the kit's, from Home's check (N11)
+
+On a phone with the text doubled *Set targets* runs 3 px past its button in the bar at the foot (`ActionBar`); a caller's row with a late call is taller than the others; the sort icons stand away from headings of two lines (`PlainTable`). With the points above.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
