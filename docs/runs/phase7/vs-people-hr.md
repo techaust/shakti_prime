@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay, and personal details of staff |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built on seat 6, lane 900, Opus 5.6 at high |
-| State | briefed |
-| Next step | the build |
+| State | built |
+| Next step | the review |
 
 ## Brief
 Points 18, 19 and 20 of [vs-people](vs-people.md), cut off as its brief allows. That file is the brief: its points 18 to 20, *Beside the drawing*, the shared rules of [visual-build](visual-build.md) with the ten points of 10/10, the lead's answers, and the report's *What points 18 to 20 need*. The reads 14 to 17 stand with their tests; build the pages on them.
@@ -53,5 +53,70 @@ Of a company outside the request nobody is given anything. The Executive and HR 
 New actions, on the reads that stood: `listStaff`, `readPersonFigures`, `readIncentiveMonthSummary`, `listIncentivePayees`, each in `several-company-reads.ts`. The pages' own HTML, page data and files are the journey's, with the screens.
 
 Stands on `feat/vs-people` at `0880a766d`.
+
+### 24-12-2026, seat 6 (lane 900): done
+Points 18, 19 and 20 are built with their states, tests, journeys, help and documents. No migration, no new permission, no wider policy, no change to a command, to a figure's meaning, to the kit or to `components/shell`; no limit raised.
+
+Stands on `feat/vs-people` at `821bc4017`, and through it on what that branch holds: `feat/vs-shell` is 65 commits further, `main` 234, and `fix/fu-leave-cancel` as it is there. None of the three was taken in directly.
+
+#### What is built
+- **Staff** (`/hr/people`): Something missing first for HR and the Executive, each row with the button that settles it; Working here; Left; find by name. The address `?lacks=shift` opens on the people without a shift, for Shifts to lead there. A person's page says what is missing, the month at work, the leave left and what they earned, each only when the read carries it; then the leave, the details and the changes. The form is a page (`/hr/people/new`, `/hr/people/[id]/edit`) that warns before unsaved work is left; manager and shift must be answered, with "Nobody" and "No shift yet" among the answers. The question before approved leave is cancelled is word for word as it was, and so is taking a request back.
+- **Incentives** (`/hr/incentives`): the month and the company in the filter row, a person or partner found by name; what waits for the confirmation; the totals beside the month before's; what each one's money waits for. One statement: the target as a bar with how it was worked out, the orders that wait by number, and a commission a credit note settled first, cancelled under More with a reason.
+- **Salary sheets** (`/hr/salary-sheets`): the month due with its state and one button, then the months before it, a year at a time. A month opens on To look at first, by name, each with its settling button for whoever may settle it; Accounts reads the name and that something waits. Then the month person by person, and the versions with their files. The addresses with `check=1` still open it.
+- Files: `apps/web/src/app/(bos)/hr/{people,incentives,salary-sheets}`, `components/hr/{staff,person,person-more,person-choices,employee-form,give-leave,change-leave-dialog,end-leave,incentive-month,incentive-statement,incentive-questions,salary-sheet-months,salary-sheet-month,salary-sheet-questions}.tsx`, `screens/{staff,incentives,salary-sheets}.ts`, `actions/{hr,incentives}.ts`. The old `people-screen`, `person-screen`, `incentives-screen`, `salary-sheets-screen`, `salary-sheet-month-screen` and `salary-sheet-dialog` are gone. The words of the pages stand in groups of their own (`staff`, `incentiveMonth`, `salarySheet`), so the browser is sent only the questions'.
+
+#### Who sees pay
+- **What each action answers** (`apps/web/tests/who-sees-pay.test.ts`, 12 tests): the early check's table above, eleven roles, one company, another and both.
+- **What the server sends** (`apps/web/e2e/who-sees-pay.spec.ts`, 2 journeys): ten people (the Executive and HR of four companies, a team lead of two, the General Manager and Accounts of company 1 and of company 2, a tele-caller, the Inventory and the Store Manager of one) ask for each of 24 addresses, as HTML and as page data, and each answer is searched for an incentive, the sheet's figures, a phone and the words of refused leave. Each is given exactly what the table allows; HR and the Executive are given all four, so the search finds them, and the HTML and the page data of every address are held to say the same. The download's own server action, sent again from outside the page, gives the figures to HR and the Executive and to none of the others.
+- **The sheet's file** (`salary-sheet.spec.ts`): HR's address of a version answers 404 to the General Managers, Accounts of another company, the team lead, a tele-caller and the Inventory Manager.
+- The BOS holds no date of birth, home address, bank account or identity paper of staff, so there is none to look for.
+
+#### Checks
+@@CHECKS@@
+
+#### Plans
+No read is new here; the reads' plans at 3,058 people, 2.46 million check-ins and 273,985 incentive lines are in [the people reads](../../04-architecture-appendix/hot-reads.md#the-people-reads-vs-people): `listStaff` 29.8 ms and a name 15.5, a person's figures 14.6, the month's incentives 18.9, its payees 24.0, the check 182.6. Salary sheets asks the check once more than before, for the month due alone, to say how much there is to look at; past 50 people a month's page asks it once for every 50 shown.
+
+#### Beside the drawing
+Looked at in light, dark and on a phone, with much, little and nothing on them. What differs, and why:
+- No read holds a job title, the time somebody came in or the hours of a shift on the list; these are not shown. A person's page has no list of their own claims to lead to.
+- A row settles one thing at a time, the shift before the manager before the leave; the person's page has a button for each.
+- "Paid out" stands for "Released", as `visual-borders` §2 rules it.
+- An order that waits goes by its number, with neither the customer nor what is owed, as the brief says. A statement alone has no file, since the audited download gives the month.
+- The tabs of Incentives stand under the title, the layout's one place for them, above the band and the figures.
+- Salary sheets shows one company at a time, as the brief says, and a correction that waits without its day, which the check does not carry. The month's people stand by name; the read has no search and no other order.
+- Amounts carry their paise and "None" or "Nothing" stands for a dash, which a screen reader does not read.
+- A name looked for with no view chosen is looked for among those who work here.
+
+#### Missing in the kit (nothing changed there)
+- `PlainTable` has no one-line form for a phone, so a month of twenty people is a long page there. `Figures` stand one under another on a phone.
+- `PageMore` gives no `buttonRef`, which a question opened from its menu needs to hand the focus back; `MoreMenu` is used directly.
+- Without a user now, and not mine to remove: `LEAVE_STATE_TONE`, `useLeaveRequestStateText` and `useLeaveNote` in `components/hr/hr-text.ts`.
+
+#### Pictures for the prep to make (none is committed from here)
+In the three projects each. **New:** `incentives.spec.ts/incentive-month-hr`. **Changed:** `hr.spec.ts`: `hr-people`, `leave-ask-for-person-dialog`, `leave-asked-by-approver`, `leave-cancel-dialog`, `leave-take-back-dialog`, `person-leave-cut-short`; `incentives.spec.ts`: `incentive-statement-hr`; `salary-sheet.spec.ts`: `salary-sheet-months`, `salary-sheet-check-person`, `salary-sheet-make-dialog`, `salary-sheet-versions`, `leave-cancelled-sheets-dialog`. The three dialogs of leave keep their words; the page behind them is another.
+
+#### Scores
+| Screen | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Staff, the list | yes | yes | yes | yes | yes | yes | yes | yes | yes | 9.2 |
+| A person | yes | yes | yes | yes | yes | yes | yes | yes | yes | 9.1 |
+| Their form | yes | yes | yes | yes | yes | partly | yes | partly | yes | 9.1 |
+| Incentives and a statement | yes | yes | yes | yes | yes | yes | yes | yes | yes | 9.2 |
+| Salary sheets and a month | yes | yes | yes | yes | yes | yes | yes | yes | yes | 9.1 |
+
+Point 6 is axe in light, dark and on a phone in the journeys, with the keyboard's place after each question; point 7 is `js-budget.json`, and Lighthouse is CI's. What keeps each from 10: the long cards on a phone; a list where most people lack the same thing says the same sentence many times; the check's people cannot be ordered by amount.
+
+#### Decisions and assumptions
+- Whoever may make a sheet of a month a payee stops still has the button: the command refuses it and says why, and the list above it names the person.
+- A sheet that still holds good is made again from a quiet button; the main one stands when nobody has made it or somebody changed since.
+- The seed gives one person a phone and leave refused in 2025, for the search alone.
+- `js-budget.json`: a line each for the two form pages (187.0 kB, limit 196); `/hr/people`, `/hr/people/[id]`, `/hr/incentives` and `/hr/salary-sheets` are lowered to what they load plus 5 %.
+
+#### For others
+- The review of `vs-people` finds that `workingDaysIn()` counts the Sundays and holidays inside a leave, and that somebody on leave reads "Not in yet" today. A person's page and Working here show both figures through the same functions, so they are right once those are.
+- An attendance site's name may have 120 letters and a person's place of check-in takes 80.
+
+Skills loaded: `vercel-react-best-practices`, `web-design-guidelines` (its rules are fetched from a site this session may not reach, so `docs/08-design-system.md` and axe stood in).
 
 ## Review

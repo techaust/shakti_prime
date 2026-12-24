@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { SALARY_SHEET_JOURNEY } from './support/salary-sheet';
 import {
   HR_JOURNEY,
   SNAPSHOT_COMPANY,
@@ -598,6 +599,77 @@ test.describe('as HR, holidays', () => {
     await expect(page.locator('button:focus')).toHaveAccessibleName(
       /^(Rename the holiday on |Add a holiday$)/,
     );
+  });
+});
+
+test.describe('as HR, somebody new on the staff', () => {
+  test.use(signedInAs('hrAdmin'));
+
+  test('is added, given a manager from what is missing, and recorded as left', async ({ page }) => {
+    const name = `Journey joiner ${String(Date.now()).slice(-8)}`;
+    // RCREF's own staff: the seed gives it one person, and no leave journey asks there.
+    const { company, person: manager } = SALARY_SHEET_JOURNEY.phone;
+    const today = dmy(new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10));
+
+    await page.goto('/hr/people');
+    await page.getByRole('link', { name: 'Add a person' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Add a person to the staff', level: 1 }),
+    ).toBeVisible();
+    await (
+      await hydrated(page.getByLabel('Company', { exact: true }))
+    ).selectOption({ label: company });
+    await expect(
+      page.getByLabel('Works under').getByRole('option', { name: manager }),
+    ).toBeAttached();
+    await expectNoAxeViolations(page);
+    await snap(page, 'person-new');
+
+    // Nothing is guessed: who they work under and their shift are asked for.
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Add the person' }).click();
+    await expect(page.getByText('Choose who they work under, or Nobody.')).toBeVisible();
+    await expect(page.getByText('Choose a shift, or No shift yet.')).toBeVisible();
+    await expect(page.getByText('Type the day the person joined.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByLabel('Works under').selectOption({ label: 'Nobody' });
+    await page.getByLabel('Shift', { exact: true }).selectOption({ label: 'No shift yet' });
+    await page.getByLabel('Joined on').fill(today);
+    await page.getByRole('button', { name: 'Add the person' }).click();
+
+    // Their page says what is missing, and its button opens the form on that box.
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(page.getByText(`Nobody is set as ${name}'s manager`)).toBeVisible();
+    await expect(page.getByText(`No shift is set for ${name}`)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: `Choose a manager for ${name}` }).click();
+    const under = page.getByLabel('Works under');
+    await expect(under).toBeFocused();
+    await under.selectOption({ label: manager });
+    // Leaving asks first, and keeps what was chosen.
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    const leaving = page.getByRole('alertdialog', { name: 'Leave without saving?' });
+    await leaving.getByRole('button', { name: 'Keep editing' }).click();
+    await page.getByRole('button', { name: 'Save the details' }).click();
+    await expect(page.getByText('Details saved.')).toBeVisible();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(page.getByText(`Nobody is set as ${name}'s manager`)).toHaveCount(0);
+
+    // Their last day is asked for, and they stand under Left from then on.
+    await fromMore(page, name, 'Has left');
+    const question = page.getByRole('alertdialog', { name: `Has ${name} left?` });
+    await question.getByRole('button', { name: 'Yes, has left' }).click();
+    await expect(question.getByText('Type their last day.')).toBeVisible();
+    await question.getByLabel('Last day on the staff').fill(today);
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Yes, has left' }).click();
+    await expect(page.getByText(`${name} is under Left from now on.`)).toBeVisible();
+    await page.goto('/hr/people?view=left');
+    await (
+      await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))
+    ).fill(name);
+    await expect(rowOf(dataGrid(page, 'People who have left'), name)).toContainText(today);
+    await expectNoAxeViolations(page);
   });
 });
 
