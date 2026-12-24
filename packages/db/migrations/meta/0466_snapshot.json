@@ -1,5 +1,5 @@
 {
-  "id": "9b9a0870-229c-4caa-a047-43da0135647c",
+  "id": "d21665b8-d7a8-4a9e-aeaf-abab66a688ad",
   "prevId": "a8d57f1b-0e2a-4b54-b8ae-8b0b750ff876",
   "version": "7",
   "dialect": "postgresql",
@@ -43817,7 +43817,8 @@
           "name": "contrast",
           "type": "text",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true,
+          "default": "'standard'"
         },
         "status": {
           "name": "status",

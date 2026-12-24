@@ -24,10 +24,12 @@ import {
   issueSalarySheet,
   recordSalarySheetFile,
 } from '../../src/commands/hr/salary-sheets';
+import { withdrawLeave } from '../../src/commands/hr/leave';
 import { attendancePerson } from '../../src/hr/attendance-load';
-import { isoWeekday } from '../../src/hr/leave-days';
+import { isoWeekday, spanDays } from '../../src/hr/leave-days';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
+import { getLeaveWithdrawal } from '../../src/queries/hr/hr';
 import {
   checkSalarySheetMonth,
   listSalarySheets,
@@ -743,7 +745,17 @@ describe("the days equal HR2's", () => {
       checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
     );
     expect(after.changedCount).toBe(1);
-    expect(after.lines.find((l) => l.employeeId === worker.employeeId)).toMatchObject({
+    // Every page of the check: the person may stand past its first fifty.
+    const checked = [...after.lines];
+    for (let cursor = after.nextCursor; cursor !== null;) {
+      const at: string = cursor;
+      const page = await asPrincipal(hr, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month: month(M), cursor: at }),
+      );
+      checked.push(...page.lines);
+      cursor = page.nextCursor;
+    }
+    expect(checked.find((l) => l.employeeId === worker.employeeId)).toMatchObject({
       changed: true,
       daysPresent: 4.5,
     });
@@ -793,6 +805,130 @@ describe("the days equal HR2's", () => {
       'Was at the site',
     ])
       expect(text).not.toContain(secret);
+  });
+});
+
+describe('leave cancelled after the month’s sheet was made', () => {
+  // A leave from the last days of M into NEXT; only M's sheet is made.
+  const [M, NEXT] = [1, 2];
+  let person: Staff;
+  let paid: { id: string; first: string; last: string };
+  let unpaid: { id: string; first: string; last: string };
+  // A day off inside a leave is a day of leave on the sheet (leave comes before a day off), so the
+  // days a leave has in M are its calendar days there, whatever weekday the year's dates fall on.
+  let paidInM: number;
+  let unpaidInM: number;
+  const working = (m: number) =>
+    Array.from({ length: daysIn(m) }, (_, i) => dayOf(m, i + 1)).filter((d) => isoWeekday(d) !== 7);
+
+  /** Approved leave with its days taken, the working days among them counted by the shift. */
+  async function leave(type: string, first: string, last: string, days: number) {
+    const id = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
+                   days, state, requested_by, decided_by, decided_at)
+                 values (${id}, ${E}, ${person.employeeId}, ${type}, ${first}, ${last}, ${days},
+                   'approved', ${person.userId}, ${exec.id}, now())`;
+        await tx`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                   leave_request_id, created_by)
+                 values (${newId()}, ${E}, ${person.employeeId}, ${type}, 'use', ${-days}, ${id}, ${exec.id})`;
+      }),
+    );
+    return { id, first, last };
+  }
+
+  const check = (m: number) =>
+    asPrincipal(hr, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(m) }));
+  const checked = async (m: number) => {
+    const answer = await check(m);
+    return answer.lines.find((l) => l.employeeId === person.employeeId);
+  };
+
+  beforeAll(async () => {
+    person = await staff('hr4 changes plans', dayOf(1, 1));
+    const [, unpaidFirst, unpaidLast] = working(M) as [string, string, string];
+    unpaid = await leave(unpaidType, unpaidFirst, unpaidLast, 2);
+    const [lastTwo, inNext] = [working(M).slice(-2), working(NEXT).slice(0, 2)];
+    paid = await leave(paidType, lastTwo[0] ?? '', inNext[1] ?? '', 4);
+    unpaidInM = spanDays(unpaid.first, unpaid.last);
+    paidInM = spanDays(paid.first, dayOf(M, daysIn(M)));
+    // On the last working day of the month they came to work all the same.
+    await worked(person, lastTwo[1] ?? '', '09:30', '18:00');
+  });
+
+  it('keeps the version as it was made, names the person, and the next version has the new days', async () => {
+    const v1 = await issue(hr, M, 0);
+    const line = lineOf(v1, person);
+    expect(line).toMatchObject({
+      daysPresent: 0,
+      paidLeaveDays: paidInM,
+      unpaidLeaveDays: unpaidInM,
+    });
+    const absentBefore = line?.absentDays ?? 0;
+    const read = async () =>
+      JSON.stringify(
+        await asPrincipal(hr, (ctx) =>
+          readSalarySheetContent(ctx, { entityId: E, sheetId: v1.sheet.id }),
+        ),
+      );
+    const made = await read();
+    expect((await check(M)).changedCount).toBe(0);
+
+    // The question names the one month with a cancelled day whose sheet is made.
+    expect(
+      await asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id: paid.id, lastDayKept: null })),
+    ).toMatchObject({
+      daysReturned: 4,
+      daysKept: 0,
+      balanceAfter: 0,
+      sheetMonths: [dayOf(M, daysIn(M))],
+    });
+    // Kept to the end of the month, only days of the month with no sheet are cancelled.
+    expect(
+      (
+        await asPrincipal(hr, (ctx) =>
+          getLeaveWithdrawal(ctx, { id: paid.id, lastDayKept: dayOf(M, daysIn(M)) }),
+        )
+      ).sheetMonths,
+    ).toEqual([]);
+
+    const cancel = (of: { id: string; last: string }) =>
+      run<{ sheetMonths: string[] | null }>(hr, withdrawLeave, {
+        id: of.id,
+        lastDayKept: null,
+        seenToDate: of.last,
+        reason: 'They came to work',
+      });
+    expect((await cancel(paid)).sheetMonths).toEqual([dayOf(M, daysIn(M))]);
+    // The day with check-ins is worked, the one with none absent.
+    const paidGone = {
+      changed: true,
+      daysPresent: 1,
+      paidLeaveDays: 0,
+      unpaidLeaveDays: unpaidInM,
+      absentDays: absentBefore + 1,
+    };
+    expect(await checked(M)).toMatchObject(paidGone);
+    expect((await check(M)).changedCount).toBe(1);
+    await cancel(unpaid);
+    const allGone = {
+      daysPresent: 1,
+      paidLeaveDays: 0,
+      unpaidLeaveDays: 0,
+      absentDays: absentBefore + 3,
+    };
+    expect(await checked(M)).toMatchObject({ changed: true, ...allGone });
+    // No version was made and none changed.
+    expect((await check(M)).currentVersion).toBe(1);
+    expect(await read()).toBe(made);
+
+    const v2 = await issue(hr, M, 1, 'Leave cancelled after the first sheet');
+    expect(lineOf(v2, person)).toMatchObject(allGone);
+    expect(await read()).toBe(made);
+    // The next month's first sheet counts its own days, with no leave.
+    const next = await issue(hr, NEXT, 0);
+    expect(lineOf(next, person)).toMatchObject({ paidLeaveDays: 0, unpaidLeaveDays: 0 });
   });
 });
 
