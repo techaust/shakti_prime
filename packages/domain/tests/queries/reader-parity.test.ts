@@ -683,6 +683,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readOrderWait: (ctx) => readOrderWait(ctx, { entityId: 1, orderId: newId() }),
   readOrderPaid: (ctx) => readOrderPaid(ctx, { entityId: 1, orderId: newId() }),
   readOrderPapers: (ctx) => readOrderPapers(ctx, { entityId: 1, orderId: newId() }),
+  readPressOutcome: (ctx) => readPressOutcome(ctx, { key: newId() }),
   readOrderContact: (ctx) => readOrderContact(ctx, { entityId: 1, orderId: newId() }),
   readOrderViewSizes: (ctx) => readOrderViewSizes(ctx, { entityId: 1, orderId: newId() }),
   readDealerOrderCredit: (ctx) =>
@@ -1301,19 +1302,8 @@ describe('every query reads the same on the reader pool as on app_user', () => {
       .filter(([name, value]) => typeof value === 'function' && QUERY_NAMES.test(name))
       .map(([name]) => name)
       .sort();
-    const covered = Object.keys(QUERIES)
-      .filter((name) => !SEARCH_VARIANTS.has(name))
-      .concat(...WHERE_WRITTEN);
+    const covered = Object.keys(QUERIES).filter((name) => !SEARCH_VARIANTS.has(name));
     expect(exported).toEqual(covered.sort());
-  });
-
-  it('leaves what became of a press to the pool that writes the keys', async () => {
-    const principal = principalFor('executive', [1], { id: newId() });
-    const ask = (ctx: RequestContext) => readPressOutcome(ctx, { key: newId() });
-    expect(await outcome(principal, 'app_user', ask)).toEqual({ ok: { state: 'none' } });
-    expect(await outcome(principal, 'reader', ask)).toEqual({
-      refused: 'permission denied for table idempotency_keys',
-    });
   });
 
   for (const { role, entities } of CALLERS) {
@@ -1342,9 +1332,3 @@ const QUERY_NAMES = /^(list|search|get(?!Command)|count|query|read|load(?!UserDt
 
 /** Further calls of an exported query, with the input that takes another path through it. */
 const SEARCH_VARIANTS = new Set(['searchCustomers', 'searchCustomersByPhone']);
-
-/**
- * What became of a person's own press is asked only where the keys of the presses are written: a copy
- * a moment behind would say that nothing was saved. The reader pool cannot read the keys at all.
- */
-const WHERE_WRITTEN = new Set(['readPressOutcome']);
