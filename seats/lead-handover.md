@@ -254,3 +254,13 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **Joined by hand at the merge:** `app.order_dispatch_payment_gate()` of vs-stock's 0477 and vs-sales' 0462: one body, with the three callers of vs-sales. vs-prices and vs-home-work carry vs-sales' 0461 word for word: one is enough.
 - **Usage limits:** seats 11 to 15 were reset by the owner at 23:00; the account of seats 1, 5, 16 (01Xti3y) was at its limit until 21:20. An account quiet as a whole is at its limit: move only what is urgent, and tell the owner.
 - **While the owner sleeps:** no label comes; what has a checks file waits with its pull request open and is listed for the morning.
+
+## 25-12-2026, 01:55: in the night
+- **On `main`:** #490 (the lists on a phone, small follow-ups), #491 (what a person read is what happens, the shared part; the field app's attendance and claims). `main` green. CHANGELOG holds both. Last migration 0476. 40 pull requests merged since 23-12.
+- **`feat/vs-home`:** its fixes are in, joined with `main` (9a8c88322), no checks file, no label: GitHub's run 51660491189 gives its pictures; seat 20 checks (lane 1057); then its pull request, which merges by itself.
+- **`feat/vs-people` holds My people and Money** on `main` (joined by the lead): run 51655089494 had one test wrong (mended) and new pictures (being fetched: `putpics.py 51655089494`). Seat 3 puts Money's last points on top (lane 1050, `report: vs-people money points`); then one more run and the pull request: **label** (`js-budget.json`).
+- **Being made ready by their seats, each then one run and a pull request with a label:** `feat/vs-leads` (seat 11, also `ci.yml`: `leads-page` in `LOAD_PATHS` and the build's limit 8 to 12 minutes), `feat/vs-projects` (15), `feat/vs-stock` (19; the comma for the whole product), `feat/vs-settings` (16, checked by 4), `feat/vs-settings-work` (14, checked by 3).
+- **Which area stands on which:** `proposal-questions.txt`, "MAP 25-12". `feat/vs-home-work` merges last of the areas.
+- **Seat 18 has stopped** (no push since 23:50, no answer to a probe at 01:14): its pieces are at seats 6 and 14.
+- `chk.sh <branch> <slug> <lane>` reads one lane's section of a run file.
+- **For the owner in the morning:** labels; seat 18 needs `continue`; the legal hold over all clean-ups (advice: yes, never over an erasure asked for); a leaver's sign-in; the auditor.
