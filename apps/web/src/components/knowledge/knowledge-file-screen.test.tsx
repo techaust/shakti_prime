@@ -4,9 +4,7 @@ import {
   type KnowledgeFileFactsDto,
   type KnowledgeFileTextDto,
 } from '@shakti/contracts';
-import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
@@ -66,13 +64,6 @@ const screen = (file: Partial<KnowledgeFileFactsDto> = {}, props: Props = {}) =>
     {...props}
   />
 );
-const render = (file: Partial<KnowledgeFileFactsDto> = {}, props: Props = {}): string =>
-  renderToStaticMarkup(
-    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      {screen(file, props)}
-    </NextIntlClientProvider>,
-  );
-
 /** The page as the browser shows it, with the parts that load when they are used. */
 const shown = async (
   file: Partial<KnowledgeFileFactsDto> = {},
@@ -125,49 +116,49 @@ afterEach(async () => {
 });
 
 describe('a file’s page', () => {
-  it.each(['pdf', 'photo'] as const)('opens a %s in the browser', (sourceType) => {
-    const html = render({ sourceType });
+  it.each(['pdf', 'photo'] as const)('opens a %s in the browser', async (sourceType) => {
+    const html = await shown({ sourceType });
     expect(html).toContain(words.openButton);
     expect(html).not.toContain(words.download);
   });
 
-  it.each(['word', 'excel'] as const)('downloads a file of kind %s', (sourceType) => {
-    const html = render({ sourceType });
+  it.each(['word', 'excel'] as const)('downloads a file of kind %s', async (sourceType) => {
+    const html = await shown({ sourceType });
     expect(html).toContain(words.download);
     expect(html).not.toContain(words.openButton);
   });
 
-  it('offers nothing the server would refuse', () => {
+  it('offers nothing the server would refuse', async () => {
     for (const html of [
-      render({ state: 'archived' }),
-      render({ state: 'failed', errorReason: 'knowledge_file_rejected' }, { keeper: KEEPER }),
+      await shown({ state: 'archived' }),
+      await shown({ state: 'failed', errorReason: 'knowledge_file_rejected' }, { keeper: KEEPER }),
     ]) {
       expect(html).not.toContain(words.openButton);
       expect(html).not.toContain(words.download);
     }
-    expect(render({ state: 'archived' }, { keeper: KEEPER })).toContain(words.openButton);
+    expect(await shown({ state: 'archived' }, { keeper: KEEPER })).toContain(words.openButton);
   });
 
-  it('keeps who can find it, who added it and its changes for those who may change it', () => {
-    const html = render();
+  it('keeps who can find it, who added it and its changes for those who may change it', async () => {
+    const html = await shown();
     expect(html).not.toContain(en.knowledge.list.whoFinds);
     expect(html).not.toContain(words.addedBy);
     expect(html).not.toContain('More actions');
-    const kept = render({ addedByName: 'An Executive' }, { keeper: KEEPER });
+    const kept = await shown({ addedByName: 'An Executive' }, { keeper: KEEPER });
     expect(kept).toContain(en.knowledge.sensitivity.staff_ai_ok);
     expect(kept).toContain('An Executive');
     expect(kept).toContain('More actions');
   });
 
-  it('shows an archived recording’s player and words only to whoever may add files', () => {
+  it('shows an archived recording’s player and words only to whoever may add files', async () => {
     const recording = {
       sourceType: 'audio',
       state: 'archived',
       transcript: 'Pump ki service har chhe mahine.',
     } as const;
     const none = { text: textOf(0, 0, 0) };
-    expect(render(recording, none)).not.toContain('Pump ki service');
-    expect(render(recording, { ...none, keeper: KEEPER })).toContain('Pump ki service');
+    expect(await shown(recording, none)).not.toContain('Pump ki service');
+    expect(await shown(recording, { ...none, keeper: KEEPER })).toContain('Pump ki service');
   });
 
   it('says a recording is archived where its company is out of reach, not that storage failed', async () => {
@@ -337,8 +328,8 @@ describe('archiving a file', () => {
 });
 
 describe('the rules a file gave', () => {
-  it('names each with its state and opens it in the Playbook', () => {
-    const html = render(
+  it('names each with its state and opens it in the Playbook', async () => {
+    const html = await shown(
       {},
       {
         rules: {
@@ -358,6 +349,6 @@ describe('the rules a file gave', () => {
     );
     expect(html).toContain(`/knowledge/playbook?rule=${ID}`);
     expect(html).toContain('No promise about subsidy');
-    expect(render()).not.toContain(words.rules.title);
+    expect(await shown()).not.toContain(words.rules.title);
   });
 });
