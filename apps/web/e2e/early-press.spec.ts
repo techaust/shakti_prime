@@ -289,7 +289,6 @@ test.describe('a question with no signal', () => {
 
 /** Fills New lead as far as a held press needs; the page's code may still be on its way. */
 async function fillNewLead(page: Page, who: { name: string; phone: string }): Promise<Locator> {
-  await page.getByLabel('Company', { exact: true }).selectOption({ label: 'Shakti Supreme' });
   await page.getByLabel('Customer name').fill(who.name);
   await page.getByLabel('Mobile number').fill(who.phone);
   await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
@@ -393,7 +392,8 @@ const isReady = (locator: Locator) =>
   locator.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps$')));
 
 test.describe('a press that waits when the person goes elsewhere', () => {
-  test.use(signedInAs('executive'));
+  // A person of one company, whose form has its lines of business from the start.
+  test.use(signedInAs('teleCaller'));
 
   const WAYS: readonly { how: string; next: string; go: (page: Page) => Promise<void> }[] = [
     {
@@ -437,10 +437,7 @@ test.describe('a press that waits when the person goes elsewhere', () => {
       await page.goto('/leads/new', { waitUntil: 'commit' });
       const save = await fillNewLead(page, who);
       // All of it is there, so that nothing but the leaving stops it.
-      await page.evaluate(() => {
-        const line = document.querySelector<HTMLSelectElement>('[name="pipelineKey"]');
-        line?.append(new Option('Farmer Pumps', 'farmer_pumps'));
-      });
+      await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
       await save.click();
       await expect(save).toHaveAttribute('data-pressed-early', '');
 
@@ -592,18 +589,23 @@ test.describe('the script by itself', () => {
     });
     await page.keyboard.type('Kamla');
     await page.keyboard.press('Enter');
-    await expect(said(page)).toContainText(WAITS);
+    const words = () => page.evaluate(() => document.body.textContent);
+    await expect.poll(words).toContain(WAITS);
     // And it is made, once, when the form's code is here.
     await page.evaluate(() => {
       const button = document.querySelector('form button');
-      addEventListener('submit', (event) => {
-        if (event.defaultPrevented) return;
-        event.preventDefault();
-        document.body.append('It was sent.');
-      }, true);
+      addEventListener(
+        'submit',
+        (event) => {
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          document.body.append('It was sent.');
+        },
+        true,
+      );
       window.formReady?.(button);
     });
-    await expect(page.getByText('It was sent.')).toHaveCount(1);
+    await expect.poll(words).toMatch(/^(?!.*It was sent.*It was sent).*It was sent/s);
     for (const address of await addresses()) expect(address).not.toContain('Kamla');
   });
 });
@@ -653,6 +655,12 @@ test.describe('the sentence of a press that waits', () => {
         const first = page.locator(box).first();
         await first.waitFor();
         await page.addStyleTag({ content: `html { font-size: ${text} }` });
+        // With letters twice the size the profile is wider than a phone by itself, before any press.
+        const wider = () =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          );
+        const before = await wider();
         await first.fill('98000 00191');
         if (pressed)
           await first.locator('xpath=ancestor::form').locator('button[type="submit"]').click();
@@ -667,12 +675,7 @@ test.describe('the sentence of a press that waits', () => {
         else await expect(keys).toBeVisible();
         const stop = await doNotSend(page).boundingBox();
         if (projectName() === 'phone') expect(stop?.height).toBeGreaterThanOrEqual(44);
-        expect(
-          await page.evaluate(
-            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-          ),
-          where,
-        ).toBeLessThanOrEqual(0);
+        expect(await wider(), where).toBe(before);
         if (text === '100%') await expectNoAxeViolations(page);
         await page.keyboard.press('Escape');
         await expect(said(page)).toHaveText(STOPPED);

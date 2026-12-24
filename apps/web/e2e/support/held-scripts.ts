@@ -17,10 +17,10 @@ export async function holdScripts(page: Page): Promise<() => void> {
 }
 
 /**
- * A word of the error screen (`errorPage` in the catalogue). Its code comes with the page and not
- * with the shell, and the page's part waits for it, whichever way the build shares out the rest.
+ * The look of `app/(bos)/error.tsx`, by which its code is known. It comes with the page and not with
+ * the shell, and the page's part waits for it, whichever way the build shares out the rest.
  */
-const OF_THE_PAGE = 'bodyNoReference';
+const OF_THE_PAGE = 'mx-auto flex w-full max-w-form flex-col gap-6';
 
 /**
  * Keeps the scripts back in two parts, as a slow line brings them: the shell first and the page's

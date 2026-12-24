@@ -185,7 +185,14 @@ function earlyPress(words: EarlyPressWords): void {
     ({ key, target }) => {
       // Enter where there is no form chooses a line of a menu or of the search box.
       const inForm = target instanceof Element && target.closest('form,[form]');
-      if (key === 'Escape' || (key === 'Enter' && !inForm)) end();
+      if (!holds.size || (key !== 'Escape' && (key !== 'Enter' || inForm))) return;
+      end();
+      // Escape empties a search box, which would count as typing on and take the sentence away.
+      const said = word;
+      setTimeout(() => {
+        word = said;
+        show();
+      });
     },
     true,
   );
