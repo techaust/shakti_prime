@@ -34,7 +34,8 @@ vi.mock('../src/auth/current-principal', () => ({
 
 const { createLead, leadFormOptions, listBoardStageLeads, listBoardLeads } =
   await import('../src/actions/crm');
-const { readPriceLists } = await import('../src/actions/pricing');
+const pricing = await import('../src/actions/pricing');
+const { readPriceLists } = pricing;
 const catalogue = await import('../src/actions/catalogue');
 
 afterAll(async () => {
@@ -176,6 +177,26 @@ describe('listBoardStageLeads', () => {
     await expect(
       listBoardStageLeads({ pipelineKey: 'farmer_pumps', stageId: more.stageId, cursor: 'x' }),
     ).resolves.toEqual({ ok: false, error: 'unauthorized' });
+  });
+});
+
+describe('the price reads', () => {
+  it('refuse an Inventory Manager whose customised role kept pricing.read, each by its action', async () => {
+    const stock = await createTestPrincipal('inventory_manager', [1]);
+    request.principal = {
+      ...stock,
+      permissions: [...stock.permissions, { key: 'pricing.read', scope: 'entity' }],
+    };
+    for (const [name, read] of Object.entries({
+      listPricedItems: () => pricing.listPricedItems({}),
+      listPricedKits: () => pricing.listPricedKits({}),
+      readPriceLists: () => pricing.readPriceLists({}),
+      readPriceSheet: () => pricing.readPriceSheet({ priceListId: newId() }),
+      readPricesOnLists: () => pricing.readPricesOnLists({ itemId: newId() }),
+      listPriceChanges: () => pricing.listPriceChanges({ itemId: newId() }),
+    })) {
+      await expect(read(), name).resolves.toEqual({ ok: false, error: 'forbidden' });
+    }
   });
 });
 

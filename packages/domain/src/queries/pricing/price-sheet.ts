@@ -109,9 +109,13 @@ export function priceSheetCountsQuery(input: Filter, lists: Lists): SQL {
 }
 
 /** The list on the page, as its state rules read it, with its tier. */
-async function listOf(ctx: Ctx, priceListId: string): Promise<PriceListFacts & { tierId: string }> {
+async function listOf(
+  ctx: Ctx,
+  priceListId: string,
+): Promise<PriceListFacts & { tierId: string; approvedByName: string | null }> {
   const pl = schema.priceLists;
   const t = schema.priceTiers;
+  const p = schema.principals;
   const [list] = await ctx.tx
     .select({
       id: pl.id,
@@ -124,9 +128,11 @@ async function listOf(ctx: Ctx, priceListId: string): Promise<PriceListFacts & {
       effectiveTo: pl.effectiveTo,
       approvedAt: pl.approvedAt,
       archivedAt: pl.archivedAt,
+      approvedByName: p.displayName,
     })
     .from(pl)
     .innerJoin(t, eq(t.id, pl.tierId))
+    .leftJoin(p, eq(p.id, pl.approvedBy))
     .where(eq(pl.id, priceListId))
     .limit(1);
   if (!list) {
@@ -165,6 +171,7 @@ export async function readPriceSheet(
   const last = page.at(-1);
   return PriceSheetDto.parse({
     list: toPriceListDto(list, today),
+    approvedByName: list.approvedByName,
     todayList: inUse satisfies TierListDto | null,
     startPassed: list.effectiveFrom < today,
     counts: counts === undefined ? null : PriceSheetCountsDto.parse(counts),

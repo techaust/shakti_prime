@@ -6,16 +6,15 @@ import {
   createTestPrincipal,
   principalFor,
   testTag,
-  tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { setPrice } from '../../src/commands/pricing/set-price';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue-queries';
 import { listItems } from '../../src/queries/catalogue/list-items';
-import { countUnpriced, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { readTaxSettings } from '../../src/queries/tax/tax-settings';
 
@@ -33,7 +32,12 @@ const ids = {
   kitArchived: newId(),
   sharedList: newId(),
   entity2List: newId(),
+  nextList: newId(),
+  withdrawnList: newId(),
+  draftList: newId(),
 };
+/** A tier of this run's own: only one approved list a tier and company may stand on a day. */
+const tier = { id: newId(), code: `cq_${tag.toLowerCase()}` };
 const PUMP_SPECS = {
   hp: 5,
   kw: 3.7,
@@ -42,11 +46,12 @@ const PUMP_SPECS = {
   outletMm: 65,
   maxHeadM: 90,
 };
-const version = () => Math.floor(Math.random() * 1_000_000_000);
 let exec: Principal;
+let priceReader: Principal;
 
 beforeAll(async () => {
   exec = await createTestPrincipal('executive');
+  priceReader = await createTestPrincipal('tele_caller_cc', [1]);
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into items (id, sku, name, category, hsn, unit, specs_json) values
@@ -63,9 +68,13 @@ beforeAll(async () => {
         (${ids.kitArchived}, ${`Q-${tag}-KZ`}, ${`${tag} old kit`}, now(), false)`;
       await tx`insert into kit_components (id, kit_id, item_id, qty) values
         (${newId()}, ${ids.kit}, ${ids.pumpA}, 1.000), (${newId()}, ${ids.kit}, ${ids.cable}, 30.500)`;
-      await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from) values
-        (${ids.sharedList}, ${tierId('dealer')}, null, ${version()}, '2026-04-01'),
-        (${ids.entity2List}, ${tierId('dealer')}, 2, ${version()}, '2026-04-01')`;
+      await tx`insert into price_tiers (id, code, name) values (${tier.id}, ${tier.code}, ${`Tier ${tag}`})`;
+      await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, effective_to, approved_by, approved_at) values
+        (${ids.sharedList}, ${tier.id}, null, 1, '2026-04-01', '2099-01-01', ${exec.id}, now()),
+        (${ids.nextList}, ${tier.id}, null, 2, '2099-01-01', '2099-06-01', ${exec.id}, now()),
+        (${ids.withdrawnList}, ${tier.id}, null, 3, '2099-06-01', null, ${exec.id}, now()),
+        (${ids.draftList}, ${tier.id}, null, 4, '2099-03-01', null, null, null),
+        (${ids.entity2List}, ${tier.id}, 2, 1, '2026-04-01', null, ${exec.id}, now())`;
     }),
   );
   for (const [priceListId, price] of [
@@ -93,11 +102,15 @@ beforeAll(async () => {
 afterAll(async () => {
   await asMigrator(
     (m) =>
-      m`update price_lists set archived_at = now() where id in (${ids.sharedList}, ${ids.entity2List})`,
+      m`update price_lists set archived_at = now() where tier_id = ${tier.id} and archived_at is null`,
+  );
+  await asMigrator(
+    (m) => m`update price_tiers set is_active = false, archived_at = now() where id = ${tier.id}`,
   );
 });
 
-const reader = () => principalFor('tele_caller_cc', [1]);
+/** Who reads the prices is a person the database knows. */
+const reader = () => priceReader;
 
 describe('listItems (Catalogue › Items)', () => {
   it('filters by part of the name or code and by category, leaving archived items out unless asked', async () => {
@@ -190,61 +203,8 @@ describe('listKitPrices and listPriceChanges (Price Master)', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 
-  it('counts the items and kits a list leaves without a price, as its rows show them', async () => {
-    const count = (priceListId: string) =>
-      asPrincipal(exec, (ctx) => countUnpriced(ctx, { priceListId }));
-    const before = await count(ids.sharedList);
-    // The pump and the kit are priced on it; the other pump and the cable are not.
-    const unpriced = async (priceListId: string) => {
-      const items: string[] = [];
-      const kits: string[] = [];
-      let cursor: string | undefined;
-      do {
-        const page = await asPrincipal(exec, (ctx) =>
-          listPrices(ctx, { priceListId, limit: 200, cursor }),
-        );
-        items.push(...page.items.filter((r) => r.price === null).map((r) => r.itemId));
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor !== undefined);
-      do {
-        const page = await asPrincipal(exec, (ctx) =>
-          listKitPrices(ctx, { priceListId, limit: 200, cursor }),
-        );
-        kits.push(...page.items.filter((r) => r.price === null).map((r) => r.kitId));
-        cursor = page.nextCursor ?? undefined;
-      } while (cursor !== undefined);
-      return { items, kits };
-    };
-    const shared = await unpriced(ids.sharedList);
-    expect(shared.items).toEqual(expect.arrayContaining([ids.pumpB, ids.cable]));
-    expect(shared.items).not.toContain(ids.pumpA);
-    expect(shared.items).not.toContain(ids.archived);
-    expect(before).toEqual({ items: shared.items.length, kits: shared.kits.length });
-    // Pricing one more item takes it off the count.
-    await asPrincipal(exec, (context) =>
-      runCommand(
-        setPrice,
-        { context, audit, outbox },
-        { priceListId: ids.sharedList, itemId: ids.cable, price: '80.00' },
-      ),
-    );
-    expect(await count(ids.sharedList)).toEqual({ items: before.items - 1, kits: before.kits });
-
-    // Another company's list, and a role that reads no prices.
-    await expect(
-      asPrincipal(principalFor('general_manager', [1]), (ctx) =>
-        countUnpriced(ctx, { priceListId: ids.entity2List }),
-      ),
-    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
-    await expect(
-      asPrincipal(principalFor('field_engineer', [1]), (ctx) =>
-        countUnpriced(ctx, { priceListId: ids.sharedList }),
-      ),
-    ).rejects.toMatchObject({ code: 'forbidden' });
-  });
-
   it('shows an item’s changes newest first, only on the lists the reader can see', async () => {
-    const all = await asPrincipal(principalFor('tele_caller_cc', [1, 2]), (ctx) =>
+    const all = await asPrincipal(await createTestPrincipal('tele_caller_cc', [1, 2]), (ctx) =>
       listPriceChanges(ctx, { itemId: ids.pumpA }),
     );
     expect(all.items.map((c) => [c.oldPrice, c.newPrice])).toEqual([
@@ -272,6 +232,29 @@ describe('listKitPrices and listPriceChanges (Price Master)', () => {
         listPriceChanges(ctx, { itemId: ids.pumpA }),
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  it('names the version of the list and the day a change counts from, and no price that never counted', async () => {
+    const set = (priceListId: string, itemId: string, price: string) =>
+      asPrincipal(exec, (context) =>
+        runCommand(setPrice, { context, audit, outbox }, { priceListId, itemId, price }),
+      );
+    // On the list in use, one that starts later, one withdrawn before it started, and a draft.
+    await set(ids.sharedList, ids.pumpB, '10.00');
+    await set(ids.nextList, ids.pumpB, '20.00');
+    await set(ids.withdrawnList, ids.pumpB, '30.00');
+    await set(ids.draftList, ids.pumpB, '40.00');
+    await asMigrator(
+      (m) => m`update price_lists set archived_at = now() where id = ${ids.withdrawnList}`,
+    );
+    const today = istCalendarDate(new Date());
+    const { items } = await asPrincipal(reader(), (ctx) =>
+      listPriceChanges(ctx, { itemId: ids.pumpB }),
+    );
+    expect(items.map((c) => [c.version, c.newPrice, c.countsFrom])).toEqual([
+      [2, '20.00', '2099-01-01'],
+      [1, '10.00', today],
+    ]);
   });
 });
 

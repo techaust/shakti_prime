@@ -7,8 +7,7 @@ import {
   type KitPriceSort,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
-import { checkPermission } from '../../command/run-command';
+import { and, eq, isNotNull, isNull, or, sql, type AnyColumn } from 'drizzle-orm';
 import {
   afterCursor,
   keysetOrder,
@@ -18,6 +17,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
+import { checkPriceReader, readsPrices } from './price-readers';
 
 type PricingContext = Pick<RequestContext, 'tx' | 'principal'>;
 
@@ -40,8 +40,9 @@ export async function listKitPrices(
   ctx: PricingContext,
   rawInput: unknown,
 ): Promise<KitPricePageDto> {
-  const input = parseQueryInput(ListKitPricesInput, rawInput, 'pricing.kit_prices.list');
-  checkPermission(ctx.principal, 'pricing.read', 'entity');
+  const query = 'pricing.kit_prices.list';
+  const input = parseQueryInput(ListKitPricesInput, rawInput, query);
+  checkPriceReader(ctx.principal, query);
   const pl = schema.priceLists;
   const [list] = await ctx.tx
     .select({ id: pl.id })
@@ -70,7 +71,14 @@ export async function listKitPrices(
     })
     .from(k)
     .leftJoin(pli, and(eq(pli.kitId, k.id), eq(pli.priceListId, input.priceListId)))
-    .where(and(isNull(k.archivedAt), eq(k.isActive, true), afterCursor(order, input.cursor)))
+    .where(
+      and(
+        readsPrices,
+        isNull(k.archivedAt),
+        eq(k.isActive, true),
+        afterCursor(order, input.cursor),
+      ),
+    )
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
   const page = rows.slice(0, input.limit);
@@ -101,6 +109,8 @@ const changeOrder = () =>
     direction: 'desc',
   });
 
+const istDate = (at: AnyColumn) => sql`(${at} at time zone 'Asia/Kolkata')::date`;
+
 /** The page read of `listPriceChanges`, one row more than the page; the spike explains it. */
 export function priceChangesQuery(ctx: Pick<RequestContext, 'tx'>, input: ListPriceChangesInput) {
   const log = schema.priceChangeLog;
@@ -119,6 +129,7 @@ export function priceChangesQuery(ctx: Pick<RequestContext, 'tx'>, input: ListPr
       tierName: t.name,
       entityId: pl.entityId,
       version: pl.version,
+      countsFrom: sql<string>`greatest(${pl.effectiveFrom}, ${istDate(log.createdAt)})::text`,
       oldPrice: log.oldPrice,
       newPrice: log.newPrice,
       reason: log.reason,
@@ -131,21 +142,32 @@ export function priceChangesQuery(ctx: Pick<RequestContext, 'tx'>, input: ListPr
     .innerJoin(pl, eq(pl.id, pli.priceListId))
     .innerJoin(t, eq(t.id, pl.tierId))
     .leftJoin(p, eq(p.id, log.changedBy))
-    .where(and(target, afterCursor(order, input.cursor)))
+    .where(
+      and(
+        readsPrices,
+        target,
+        // What stands on a draft waits, and a list withdrawn before its start never counted.
+        isNotNull(pl.approvedAt),
+        or(isNull(pl.archivedAt), sql`${pl.effectiveFrom} <= ${istDate(pl.archivedAt)}`),
+        afterCursor(order, input.cursor),
+      ),
+    )
     .orderBy(...orderTerms(order))
     .limit((input.limit ?? 25) + 1);
 }
 
 /**
  * The change log of one item's or kit's price (`price_change_log`), newest first, on every list
- * the caller can read: the list, the old and new price, the reason and who changed it.
+ * the caller can read: the list and its version, the day the change counts from, the old and new
+ * price, the reason and who changed it. A price on a draft is no change yet and is left out.
  */
 export async function listPriceChanges(
   ctx: PricingContext,
   rawInput: unknown,
 ): Promise<PriceChangePageDto> {
-  const input = parseQueryInput(ListPriceChangesInput, rawInput, 'pricing.changes.list');
-  checkPermission(ctx.principal, 'pricing.read', 'entity');
+  const query = 'pricing.changes.list';
+  const input = parseQueryInput(ListPriceChangesInput, rawInput, query);
+  checkPriceReader(ctx.principal, query);
   const rows = await priceChangesQuery(ctx, input);
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
@@ -157,6 +179,7 @@ export async function listPriceChanges(
       tierName: r.tierName,
       entityId: r.entityId,
       version: r.version,
+      countsFrom: r.countsFrom,
       oldPrice: r.oldPrice,
       newPrice: r.newPrice,
       reason: r.reason,

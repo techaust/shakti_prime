@@ -217,7 +217,7 @@ import { readAlertCounts } from '../../src/queries/platform/alert-counts';
 import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
 import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
-import { countUnpriced, listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
+import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPricedItems, listPricedKits } from '../../src/queries/pricing/priced-items';
 import { readPriceLists, readPricesOnLists } from '../../src/queries/pricing/price-overview';
@@ -703,7 +703,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPriceSheet: (ctx) => readPriceSheet(ctx, { priceListId: newId() }, QUOTES_AT),
   readPriceLists: (ctx) => readPriceLists(ctx, { entityId: 1 }, QUOTES_AT),
   readPricesOnLists: (ctx) => readPricesOnLists(ctx, { itemId: newId(), entityId: 1 }, QUOTES_AT),
-  countUnpriced: (ctx) => countUnpriced(ctx, { priceListId: newId() }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),

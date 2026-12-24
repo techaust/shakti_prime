@@ -49,7 +49,7 @@ const listsOfScope = (entityId: number | undefined): SQL =>
 
 /**
  * The lists, newest start first within each state, those that may still change with how many items
- * and kits sold have no price on them: the rows `countUnpriced()` counts for one, for all at once.
+ * and kits sold have no price on them, for all at once.
  */
 export function priceListsQuery(entityId: number | undefined, today: string): SQL {
   return sql`

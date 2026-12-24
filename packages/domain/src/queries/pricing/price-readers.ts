@@ -1,6 +1,6 @@
 import { DomainError, TierListDto, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission, checkPerson } from '../../command/run-command';
 import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 
@@ -19,6 +19,9 @@ export function checkPriceReader(principal: Principal, query: string): void {
     throw new DomainError('forbidden', `${query} is for people who read their orders' amounts`);
   }
 }
+
+/** The database's own check, for the `where` of a read that goes through no definer. */
+export const readsPrices: SQL = sql`(select app.require_price_reader())`;
 
 export function requireCompany(ctx: Ctx, entityId: number | undefined): void {
   if (entityId !== undefined && !ctx.entityIds.includes(entityId)) {
@@ -49,7 +52,7 @@ export async function ownListCompanies(ctx: Ctx, today: string): Promise<number[
   const rows = (await ctx.tx.execute(sql`
     select distinct pl.entity_id as id
       from price_lists pl join price_tiers t on t.id = pl.tier_id
-     where (select app.require_price_reader())
+     where ${readsPrices}
        and pl.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
        and t.is_active and t.archived_at is null
        and pl.archived_at is null and pl.approved_at is not null

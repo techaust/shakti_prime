@@ -759,7 +759,7 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { listPriceLists, listPrices } from './queries/pricing/list-prices';
 export { readPriceLists, readPricesOnLists } from './queries/pricing/price-overview';
 export { readPriceSheet } from './queries/pricing/price-sheet';
 export { listPricedItems, listPricedKits } from './queries/pricing/priced-items';

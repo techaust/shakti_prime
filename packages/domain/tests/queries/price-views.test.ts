@@ -13,6 +13,8 @@ import {
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { listPrices } from '../../src/queries/pricing/list-prices';
+import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPricedItems, listPricedKits } from '../../src/queries/pricing/priced-items';
 import { readPriceLists, readPricesOnLists } from '../../src/queries/pricing/price-overview';
 import { readPriceSheet } from '../../src/queries/pricing/price-sheet';
@@ -352,7 +354,13 @@ describe('a price list typed down', () => {
     const group = await sheet(exec, lists.aGroupDraft, { view: 'all', category: 'pump' });
     expect(nameOf(group.todayList?.priceListId ?? null)).toBe('aGroup');
     expect(rows(group)).toEqual([['pump', '1000.00', null, null]]);
-    expect(group).toMatchObject({ startPassed: true, list: { state: 'draft' } });
+    expect(group).toMatchObject({
+      startPassed: true,
+      list: { state: 'draft' },
+      approvedByName: null,
+    });
+    // Whoever types on a list approved meanwhile is told by whom.
+    expect(await sheet(exec, lists.aOwn)).toMatchObject({ approvedByName: 'test executive' });
     expect((await sheet(exec, lists.cGroupDraft)).todayList).toBeNull();
     // The list in use is held against itself.
     expect((await sheet(exec, lists.aOwn, { view: 'changed' })).counts?.changed).toBe(0);
@@ -470,7 +478,17 @@ const READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPriceSheet: (ctx) => readPriceSheet(ctx, { priceListId: lists.aGroup, q: tag }, NOW),
   readPriceLists: (ctx) => readPriceLists(ctx, { entityId: E }, NOW),
   readPricesOnLists: (ctx) => readPricesOnLists(ctx, { itemId: items.pump, entityId: E }, NOW),
+  listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: items.pump }),
+  listPrices: (ctx) => listPrices(ctx, { priceListId: lists.aGroup, limit: 1 }),
+  listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: lists.aGroup, limit: 1 }),
 };
+/** These name an item or a list, whose company the rows' own policies ask about. */
+const NAME_NO_COMPANY = new Set([
+  'readPriceSheet',
+  'listPriceChanges',
+  'listPrices',
+  'listKitPrices',
+]);
 
 describe('who reads the prices', () => {
   it('is every person who reads selling prices and their orders’ amounts, one answer for all', async () => {
@@ -555,7 +573,7 @@ describe('who reads the prices', () => {
   it('keeps to the companies of the request', async () => {
     const one = await createTestPrincipal('general_manager', [1]);
     for (const [name, read] of Object.entries(READS)) {
-      if (name === 'readPriceSheet') continue;
+      if (NAME_NO_COMPANY.has(name)) continue;
       await expect(asPrincipal(one, read), name).rejects.toMatchObject({ code: 'forbidden' });
     }
   });

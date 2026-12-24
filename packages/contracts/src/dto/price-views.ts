@@ -150,6 +150,8 @@ export type PriceSheetCountsDto = z.infer<typeof PriceSheetCountsDto>;
 export const PriceSheetDto = pageOf(PriceSheetRowDto)
   .extend({
     list: PriceListDto,
+    /** Who approved the list; null for a draft, or when the reader cannot see who it was. */
+    approvedByName: z.string().nullable(),
     /** The list in use today it is held against; null when none is. */
     todayList: TierListDto.nullable(),
     /** A draft whose start day has passed cannot be approved. */
