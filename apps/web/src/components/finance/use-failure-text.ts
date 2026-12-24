@@ -20,17 +20,14 @@ export function useFailureText(): (failure: CommandFailure) => string {
 
 /**
  * The same while a question renders: undefined with no refusal, and for the moment its sentence
- * may still come. `key` says it with another sentence than its own.
+ * may still come.
  */
-export function useFailureWords(
-  failure: CommandFailure | undefined,
-  key = failure?.error,
-): string | undefined {
-  const words = useErrorWords(key);
+export function useFailureWords(failure: CommandFailure | undefined): string | undefined {
+  const words = useErrorWords(failure?.error);
   const app = useTranslations('app');
-  if (failure === undefined || key === undefined) return undefined;
-  const { reference } = failure;
-  const sentence = words(key, { reference });
+  if (failure === undefined) return undefined;
+  const { error, reference } = failure;
+  const sentence = words(error, { reference });
   return sentence === undefined || reference === undefined
     ? sentence
     : `${sentence} ${app('reference', { reference })}`;

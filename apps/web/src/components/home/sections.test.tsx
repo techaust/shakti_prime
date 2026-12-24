@@ -1,8 +1,14 @@
-import type { LeaderboardRowDto, MyProgressDto, TeamProgressDto } from '@shakti/contracts';
+import type {
+  JobCostGroupDto,
+  LeaderboardRowDto,
+  MyProgressDto,
+  TeamProgressDto,
+} from '@shakti/contracts';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { MarginsBlock } from './margins';
 import { CallerSection, LeadSection } from './sections';
 
 // The server's translator reads the request's catalogue; here it is the English one.
@@ -24,6 +30,48 @@ async function render(section: Promise<React.ReactNode>): Promise<string> {
   await stream.allReady;
   return new Response(stream).text();
 }
+
+describe('the margin on jobs', () => {
+  const period = { from: '2031-04-01', to: '2031-05-20' };
+  const group = (over: Partial<JobCostGroupDto> = {}): JobCostGroupDto => ({
+    key: 'farmer_pumps',
+    name: null,
+    jobs: 5,
+    costs: { material: '0.00', labour: '700.00', expense: '0.00', warranty: '0.00', other: '0.00' },
+    totalCost: '9200.00',
+    budget: '0.00',
+    budgetedMaterial: '0.00',
+    variance: '0.00',
+    revenue: '10500.00',
+    margin: '2100.00',
+    marginShareBp: 2000,
+    noRevenueJobs: 3,
+    creditedJobs: 1,
+    budgetIncompleteJobs: 0,
+    ...over,
+  });
+
+  it('says whose costs stand beside the margin of the billed jobs, and which were credited', async () => {
+    const summary = {
+      entityId: 1,
+      entityIds: [1],
+      ...period,
+      by: 'segment' as const,
+      groups: [group()],
+      total: group({ key: 'total' }),
+    };
+    const html = await render(
+      MarginsBlock({
+        margins: { ...period, group: null, companies: [summary] },
+        companies: COMPANIES,
+      }),
+    );
+    // The cost is of every job, the margin of the billed ones: the column says so.
+    expect(html).toContain('Cost of all jobs');
+    expect(html).not.toContain('Cost of jobs');
+    expect(html).toContain('2 jobs with no revenue yet; 1 job credited in full');
+  });
+});
 
 describe('Home of somebody in no team', () => {
   it('gives a team lead one reason for their team and its queues, never that nobody calls', async () => {

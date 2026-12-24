@@ -27,6 +27,7 @@ function noJobs(key: string): JobCostGroupDto {
     margin: nil,
     marginShareBp: null,
     noRevenueJobs: 0,
+    creditedJobs: 0,
     budgetIncompleteJobs: 0,
   };
 }

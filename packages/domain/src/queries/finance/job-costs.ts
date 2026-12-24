@@ -215,6 +215,7 @@ function rollupDto(r: JobCostRollup): JobCostRollupDto {
     margin: fromPaise(r.margin),
     marginShareBp: r.marginShareBp,
     noRevenue: r.noRevenue,
+    credited: r.credited,
     budgetIncomplete: r.budgetIncomplete,
   };
 }
@@ -233,6 +234,7 @@ function groupDto(g: JobCostGroup, name: string | null): JobCostGroupDto {
     margin: fromPaise(g.margin),
     marginShareBp: g.marginShareBp,
     noRevenueJobs: g.noRevenueJobs,
+    creditedJobs: g.creditedJobs,
     budgetIncompleteJobs: g.budgetIncompleteJobs,
   };
 }
@@ -684,6 +686,7 @@ function emptyGroup(key: string): JobCostGroup {
     margin: 0n,
     marginShareBp: null,
     noRevenueJobs: 0,
+    creditedJobs: 0,
     budgetIncompleteJobs: 0,
   };
 }

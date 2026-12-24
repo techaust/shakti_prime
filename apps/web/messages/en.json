@@ -1058,7 +1058,11 @@
     "reconciliation_record_changed": "This record changed in Tally while this page was open. Look at it again.",
     "reconciliation_order_changed": "What this order owes changed while this page was open. Look at it again.",
     "tally_snapshot_changed": "What this check would mark changed while this page was open. Look at it again.",
-    "stock_value_changed": "The stock value here changed while this page was open. Look at the difference again, then record the month."
+    "stock_value_changed": "The stock value here changed while this page was open. Look at the difference again, then record the month.",
+    "reconciliation_record_matched": "This record is already matched. Close this and look at the list again.",
+    "reconciliation_record_gone": "This record is gone from Tally, so there is nothing to match. Close this and look at the list again.",
+    "stock_check_corrected": "A colleague changed this month's figures while this page was open. Open the month again to see them.",
+    "page_opened_before": "This page was open since before the system was updated. Load it again, then do this once more."
   },
   "auth": {
     "signIn": {
@@ -1610,7 +1614,7 @@
       "allLines": "All business lines",
       "jobs": "Jobs",
       "revenue": "Revenue",
-      "cost": "Cost of jobs",
+      "cost": "Cost of all jobs",
       "margin": "Margin",
       "share": "Margin share",
       "notes": "Notes",
@@ -1622,7 +1626,8 @@
       "material": "Material used on those jobs",
       "variance": "Material against budget",
       "incomplete": "{count, plural, =0 {Every job has a full budget.} one {# job has no budget for some of its items and is not counted.} other {# jobs have no budget for some of their items and are not counted.}}",
-      "openJobCosts": "See each job"
+      "openJobCosts": "See each job",
+      "creditedJobs": "{count, plural, one {# job credited in full} other {# jobs credited in full}}"
     },
     "briefing": {
       "heading": "This morning",
@@ -12601,7 +12606,8 @@
       "title": "Mark the records of {company} as removed?",
       "records": "{count, plural, one {# record will be marked removed.} other {# records will be marked removed.}}",
       "payments": "{count, plural, =0 {None of them pays an order, so no payment changes.} one {# payment made by them will be taken off its order.} other {# payments made by them will be taken off their orders.}}",
-      "submit": "Mark as removed"
+      "submit": "Mark as removed",
+      "listed": "Only {shown} of its {all} records are listed on this page."
     }
   },
   "collections": {
@@ -13057,7 +13063,7 @@
       "allSegments": "All business lines",
       "noSegment": "No business line",
       "noEngineer": "No engineer visited",
-      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs. In the totals, the budget and the material against it count only jobs with a full budget, and the margin only jobs with revenue.",
+      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs. In the totals, the budget and the material against it count only jobs with a full budget, and the revenue and the margin only jobs with revenue.",
       "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
       "caption": {
         "job": "Jobs confirmed in the period, newest first",
@@ -13085,13 +13091,14 @@
         "margin": "Margin",
         "share": "Margin share",
         "notes": "Notes",
-        "noRevenueJobs": "No revenue yet",
+        "noRevenueJobs": "No revenue",
         "budgetIncompleteJobs": "Budget incomplete",
         "budgetedMaterial": "Material of budgeted jobs"
       },
       "flags": {
         "noRevenue": "No revenue yet",
-        "budgetIncomplete": "Budget incomplete"
+        "budgetIncomplete": "Budget incomplete",
+        "credited": "Credited in full"
       }
     },
     "incentiveStatements": {
@@ -16619,7 +16626,9 @@
         "incomplete": "The budget is incomplete",
         "onBudget": "As the budget of {budget}",
         "over": "{by} over the budget of {budget}",
-        "under": "{by} under the budget of {budget}"
+        "under": "{by} under the budget of {budget}",
+        "credited": "Credited in full",
+        "nothingBilled": "Nothing is billed on it now"
       },
       "kinds": {
         "title": "Where the money went",
@@ -16669,7 +16678,11 @@
       "none": "None",
       "incompleteJobs": "{count, plural, one {{shown} job has no budget for some of its items} other {{shown} jobs have no budget for some of their items}}"
     },
-    "totalsNote": "Only jobs with a budget for every item are set against their budget. The margin is what was billed, less the costs of the jobs that were billed."
+    "totalsNote": "Only jobs with a budget for every item are set against their budget. The margin is what was billed, less the costs of the jobs that were billed.",
+    "credited": "Credited in full",
+    "creditedJobs": "{count, plural, one {{shown} credited in full} other {{shown} credited in full}}",
+    "nothingBilled": "Nothing is billed now",
+    "noneBilledNow": "{count, plural, one {{jobs} job, with nothing billed on it now.} other {{jobs} jobs, with nothing billed on them now.}}"
   },
   "pictureViewer": {
     "opening": "The picture is opening.",
@@ -16695,6 +16708,17 @@
     "claim": "{state, select, manager_approved {This claim was approved by {by}, as its manager.} approved {This claim was approved for Accounts by {by}.} rejected {This claim was turned down by {by}.} other {This claim is already paid.}} Nothing was changed now.",
     "records": "{count, plural, =0 {No record is left to mark removed.} one {It would now mark {count, number} record as removed.} other {It would now mark {count, number} records as removed.}}",
     "payments": "{count, plural, =0 {No payment would change.} one {{count, number} payment would come off its order.} other {{count, number} payments would come off their orders.}} Nothing was marked.",
-    "recordNow": "This record is now {amount} in Tally. Nothing was matched."
+    "recordNow": "{same, select, yes {This record was changed in Tally, and still comes to {amount}.} other {This record is now {amount} in Tally.}} Nothing was matched.",
+    "recordMatched": "This record is already matched to {number}{how, select, automatic {, by the order number or GSTIN it has in Tally} other { by {by}}}. Nothing was matched now.",
+    "recordGone": "This record is gone from Tally. Nothing was matched.",
+    "matchUndone": "{how, select, automatic {This match ended when the record changed in Tally.} other {This match was already undone by {by}.}} Nothing was undone now.",
+    "matchMoved": "This record is now matched to {number}{how, select, automatic {, by the order number or GSTIN it has in Tally} other { by {by}}}. Nothing was undone.",
+    "anOrder": "an order",
+    "otherOrders": "These records are matched to other orders than this page shows. Nothing was marked.",
+    "checkConfirmed": "This check was already confirmed by {by}. Nothing was marked now.",
+    "monthRecorded": "This month was recorded by {by} while this page was open: {amount} in Tally. Nothing was saved now.",
+    "monthCorrected": "This month was corrected by {by} while this page was open: it is now {amount} in Tally. Nothing was saved now.",
+    "monthNext": "What you typed is still here. To put your figure in place of this one, say why and save.",
+    "monthNote": "The note with it: “{note}”"
   }
 }

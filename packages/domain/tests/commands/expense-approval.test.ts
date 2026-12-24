@@ -594,10 +594,7 @@ describe('My expenses', () => {
     const second = await submitted(someone);
     await run(gm.principal, managerApproveExpenseClaim, decide(first));
     await run(accounts.principal, accountsApproveExpenseClaim, decide(first));
-    await run(gm.principal, rejectExpenseClaim, {
-      ...decide(second),
-      reason: 'The bill cannot be read',
-    });
+    await run(gm.principal, rejectExpenseClaim, turnedDownAt(second, 'The bill cannot be read'));
     expect((await own()).toPay).toEqual({ claims: 1, total: first.total });
     const mine = (claim: ExpenseClaimDto) =>
       asPrincipal(someone.principal, (context) => readExpenseClaim(context, decide(claim)));
@@ -938,6 +935,32 @@ describe('a month is paid as the page showed it, or not at all', () => {
     );
     return row;
   };
+
+  it('says who paid the month, and what, to the second of two at the same instant', async () => {
+    const [october] = await freeMonths();
+    await settle(`${String(Number(october.slice(0, 4)) - 1).padStart(4, '0')}-12`);
+    await approvedOf('700.25', on(october, 10));
+    const page = await monthShown(accounts, october);
+    const held = await heldCommand<ExpenseReimbursementDto>(
+      accounts2.principal,
+      reimburseExpenses,
+      page,
+      { entityIds: [E] },
+    );
+    let said: unknown;
+    const met = await meets(held, async () => {
+      said = await refusal(accounts.principal, reimburseExpenses, page);
+    });
+    expect(met.waited).toBe(true);
+    const paid = {
+      code: 'conflict',
+      reason: 'expense_month_reimbursed',
+      changed: { what: 'claims_paid', claims: 1, total: '700.25', by: 'fn5 accounts two' },
+    };
+    expect(said).toEqual(paid);
+    // As the one who presses after it is told.
+    expect(await refusal(accounts.principal, reimburseExpenses, page)).toEqual(paid);
+  });
 
   it('pays nothing when a colleague paid one of its claims while the question stood open', async () => {
     const [october, november] = await freeMonths();

@@ -47,7 +47,7 @@ export const RejectExpenseClaimInput = z
     id: IdSchema,
     entityId: EntityIdSchema,
     /** The step the claim stood at when the person was asked; once it has moved on, nothing is done. */
-    step: ExpenseClaimStepSchema,
+    step: z.enum(EXPENSE_CLAIM_STEPS, { error: 'page_opened_before' }),
     reason: z.string().trim().min(EXPENSE_REJECTION_REASON_MIN).max(EXPENSE_REJECTION_REASON_MAX),
   })
   .strict();

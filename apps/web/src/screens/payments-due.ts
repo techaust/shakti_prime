@@ -1,7 +1,7 @@
 import type { AgeingKind, PaymentsDueSort, PaymentsDueView } from '@shakti/contracts';
 import type { Route } from 'next';
 import { AGEING_KINDS, PAYMENTS_DUE_SORTS, PAYMENTS_DUE_VIEWS } from './contract-values';
-import { withQuery } from './grown-list';
+import { searchParam, withQuery } from './grown-list';
 import { oneParam } from './money-company';
 
 // Where Payments due stands in the address (`/finance/ageing`): the tab, the search, the filters
@@ -24,12 +24,11 @@ export interface PaymentsDuePlace {
 export const PAYMENTS_DUE_SEARCH_LEAST = 3;
 
 export function paymentsDuePlace(query: Query): PaymentsDuePlace {
-  const q = oneParam(query.q)?.slice(0, 80);
   return {
     view: PAYMENTS_DUE_VIEWS.find((view) => view === query.view) ?? 'long_late',
     kind: AGEING_KINDS.find((kind) => kind === query.kind) ?? 'all',
     sort: PAYMENTS_DUE_SORTS.find((sort) => sort === query.sort) ?? 'oldest',
-    q: q !== undefined && q.length >= PAYMENTS_DUE_SEARCH_LEAST ? q : undefined,
+    q: searchParam(query.q, PAYMENTS_DUE_SEARCH_LEAST),
     show: oneParam(query.show),
   };
 }

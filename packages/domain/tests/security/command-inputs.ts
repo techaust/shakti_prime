@@ -806,7 +806,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'tally.snapshot.confirm': {
     entityId: 1,
     snapshotId: newId(),
-    shown: { recordsMarked: 1, paymentsUndone: 0 },
+    shown: { recordsMarked: 1, paymentsUndone: 0, mark: 'm'.repeat(43) },
   },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,

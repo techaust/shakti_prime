@@ -31,6 +31,11 @@ describe('what an address searches for', () => {
     expect(searchParam(['asha', 'ravi'], 2)).toBeUndefined();
     expect(searchParam('x'.repeat(200), 2)).toHaveLength(80);
   });
+
+  it('is searched without the character no record can hold', () => {
+    expect(searchParam('as\u0000ha\u0000', 2)).toBe('asha');
+    expect(searchParam('\u0000a', 2)).toBeUndefined();
+  });
 });
 
 describe('a list that grows', () => {

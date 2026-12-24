@@ -43,7 +43,10 @@ export async function MaterialAgainstBudget({
   );
 }
 
-/** A margin with its share of what was billed; none before anything is. */
+/** Whether anything is billed: it is, not yet, or credit notes took all of it back. */
+export type Billing = 'billed' | 'notYet' | 'credited';
+
+/** A margin with its share of what was billed; none before anything is, or once nothing is. */
 export async function Margin({
   margin,
   share,
@@ -51,10 +54,16 @@ export async function Margin({
 }: {
   margin: string;
   share: number | null;
-  billed: boolean;
+  billed: Billing;
 }) {
   const t = await getTranslations('jobCosts');
-  if (!billed) return <span className="text-text-muted">{t('onceBilled')}</span>;
+  if (billed !== 'billed') {
+    return (
+      <span className="text-text-muted">
+        {t(billed === 'credited' ? 'nothingBilled' : 'onceBilled')}
+      </span>
+    );
+  }
   return (
     <span className="flex flex-col @md:items-end">
       <span className="font-semibold">{formatRupees(margin)}</span>
@@ -108,6 +117,7 @@ export async function JobsList({
         {
           id: 'material',
           header: t('columns.material'),
+          phonePlace: 'own',
           cell: (job) => <MaterialAgainstBudget rollup={job.rollup} />,
         },
         {
@@ -124,7 +134,9 @@ export async function JobsList({
           numeric: true,
           cell: (job) =>
             job.rollup.noRevenue ? (
-              <span className="text-text-muted">{t('notBilled')}</span>
+              <span className="text-text-muted">
+                {t(job.rollup.credited ? 'credited' : 'notBilled')}
+              </span>
             ) : (
               formatRupees(job.rollup.revenue)
             ),
@@ -138,7 +150,7 @@ export async function JobsList({
             <Margin
               margin={job.rollup.margin}
               share={job.rollup.marginShareBp}
-              billed={!job.rollup.noRevenue}
+              billed={job.rollup.credited ? 'credited' : job.rollup.noRevenue ? 'notYet' : 'billed'}
             />
           ),
         },

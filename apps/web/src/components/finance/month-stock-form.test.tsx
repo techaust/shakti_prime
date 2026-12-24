@@ -120,6 +120,7 @@ describe('recording a month', () => {
     expect(page()).toContain('₹11,500.00');
     await click(button(words.record));
     expect(held.action.mock.calls[0]?.[0]).toMatchObject({ shownValue: VALUE });
+    await held.answer(0, { ok: true, data: {} });
   });
 
   it('says when our value could not be added up, and asks for it again', async () => {
@@ -189,5 +190,75 @@ describe('correcting a month', () => {
       version: 2,
       reason: 'Figure retyped',
     });
+    await held.answer(0, { ok: true, data: {} });
+  });
+});
+
+describe('a month a colleague changed meanwhile', () => {
+  const theirs = {
+    what: 'month_stock' as const,
+    bosValue: '4862400.00',
+    tallyValue: '4850000.00',
+    note: 'Two pumps not billed',
+    by: 'Lata Soni',
+  };
+  const typedIn = (id: string) =>
+    (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement).value;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('is said with the new figure, keeps what was typed, and is corrected from there', async () => {
+    await mount(form({ version: 2, tallyValue: '4712350.00', note: '' }));
+    await type('tally-value', '48,50,900');
+    await type('reason', 'Figure retyped');
+    await click(button(words.save));
+    await held.answer(0, {
+      ok: false,
+      error: 'stock_check_corrected',
+      changed: { ...theirs, version: 3 },
+    });
+    expect(page()).toContain(
+      'This month was corrected by Lata Soni while this page was open: it is now ₹48,50,000.00 in Tally. Nothing was saved now. The note with it: “Two pumps not billed”',
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect([typedIn('tally-value'), typedIn('reason')]).toEqual(['48,50,900', 'Figure retyped']);
+    // The note, which nobody typed in, says theirs, so that saving does not take it away unseen.
+    expect(typedIn('note')).toBe(theirs.note);
+    await click(button(words.save));
+    expect(actions.reviseStockValuation.mock.calls[1]?.[0]).toMatchObject({
+      version: 3,
+      tallyValue: '4850900.00',
+      note: theirs.note,
+      reason: 'Figure retyped',
+    });
+    await held.answer(1, { ok: true, data: {} });
+  });
+
+  it('turns recording into a correction once a colleague recorded it, and asks why', async () => {
+    await mount(form());
+    await type('tally-value', '48,50,900');
+    await click(button(words.record));
+    await held.answer(0, {
+      ok: false,
+      error: 'stock_check_exists',
+      changed: { ...theirs, version: 1, note: null, by: null },
+    });
+    expect(page()).toContain(
+      'This month was recorded by a colleague while this page was open: ₹48,50,000.00 in Tally. Nothing was saved now. What you typed is still here.',
+    );
+    expect(page()).toContain('Correct November 2026');
+    expect(typedIn('tally-value')).toBe('48,50,900');
+    await click(button(words.save));
+    expect(page()).toContain(words.reasonMissing);
+    expect(actions.reviseStockValuation).not.toHaveBeenCalled();
+    await type('reason', 'Counted again');
+    await click(button(words.save));
+    expect(actions.reviseStockValuation.mock.calls[0]?.[0]).toMatchObject({
+      version: 1,
+      tallyValue: '4850900.00',
+      reason: 'Counted again',
+    });
+    await held.answer(1, { ok: true, data: {} });
   });
 });

@@ -45,6 +45,12 @@ function firstIssuePath(
   return typeof path === 'string' && path !== '' ? path : undefined;
 }
 
+/**
+ * The parts of an input that hold what the page showed. Nobody types them, so one that does not fit
+ * was sent by a page opened before the app was updated: it is to be loaded again, not corrected.
+ */
+const PAGE_FACTS = /^(?:shown|shownValue|seen)(?:\.|$)/;
+
 /** A path into an input as an input problem writes it: names, and positions in a list. */
 const INPUT_PATH = /^[a-z][a-z_]{0,40}(?:\.(?:[a-z][a-z_]{0,40}|\d{1,4})){0,8}$/i;
 
@@ -96,6 +102,12 @@ export function actionFailure(
 ): Extract<ActionResult<never>, { ok: false }> {
   const domain = toDomainError(e);
   const reason = domain.code === 'validation_failed' ? firstIssueReason(domain.details) : undefined;
+  if (
+    domain.code === 'validation_failed' &&
+    PAGE_FACTS.test(firstIssuePath(domain.details) ?? '')
+  ) {
+    return { ok: false, error: 'page_opened_before' };
+  }
   const error = (reason ?? errorKey(domain)) as ErrorKey;
   if (domain.code === 'internal' || domain.code === 'integration_unavailable') {
     return { ok: false, error, reference: reportUnexpected('action.failed', e, { action }) };

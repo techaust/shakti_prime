@@ -21,6 +21,8 @@ import {
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { raced } from '../../command/raced';
+import { principalNames } from '../../queries/finance/expense-approval';
 import type { Actor } from '../../state-machines/define-machine';
 import {
   tallyVoucherMachine,
@@ -34,7 +36,7 @@ import {
   diffSnapshot,
   type StoredVoucher,
 } from '../../tally/sync-rules';
-import { readHeldEffect, readPaymentsOfMarked } from '../../queries/tally/connector';
+import { readHeldEffect, readMarkedNow } from '../../queries/tally/connector';
 import { isDebtorLedgerParent } from '../../tally/ledger-groups';
 import { assertEntityInScope } from '../imports/shared';
 
@@ -601,12 +603,31 @@ export const recordTallySnapshot = defineCommand({
   },
 });
 
+/** The refusal of a snapshot that no longer waits: with who confirmed it, when somebody did. */
+async function notWaiting(ctx: CommandContext, snapshotId: string): Promise<DomainError> {
+  const [snapshot] = (await ctx.tx.execute(sql`
+    select state, confirmed_by::text as by from tally_snapshots
+     where id = ${snapshotId}::uuid`)) as unknown as { state: string; by: string | null }[];
+  const by = snapshot?.by ?? null;
+  return new DomainError('conflict', 'the snapshot is not waiting', {
+    reason: 'tally_snapshot_not_held',
+    ...(snapshot?.state !== 'confirmed'
+      ? {}
+      : {
+          changed: {
+            what: 'check_confirmed',
+            by: (await principalNames(ctx, [by])).get(by ?? '') ?? null,
+          } satisfies MoneyChangeDto,
+        }),
+  });
+}
+
 /**
  * `tally.snapshot.confirm`: Accounts (`finance.recon.write`, a person) confirms a held snapshot of
  * a company of the request; the vouchers it would remove that are still live and were stored
  * before it was taken become tombstones, and the snapshot is confirmed. A snapshot a newer one
- * has superseded, or one already confirmed, is no longer waiting. It marks as many records and
- * undoes as many payments as the person was told (`shown`), or nothing.
+ * has superseded, or one already confirmed, is no longer waiting. It marks the records the person's
+ * page listed, off the orders it named (`shown.mark`), and as many of each as it said, or nothing.
  */
 export const confirmTallySnapshot = defineCommand({
   name: 'tally.snapshot.confirm',
@@ -632,19 +653,18 @@ export const confirmTallySnapshot = defineCommand({
       throw new DomainError('not_found', 'no such snapshot', { reason: 'tally_snapshot_missing' });
     }
     if (held.state !== 'held') {
-      throw new DomainError('conflict', 'the snapshot is not waiting', {
-        reason: 'tally_snapshot_not_held',
-      });
+      throw await notWaiting(ctx, input.snapshotId);
     }
     // The records first, then what the page says of them, then the marking under their locks: a
     // record read from Tally again, or a payment matched, between any two of them shows as a
     // difference, and nothing is marked.
+    ctx.heldToPage?.();
     const known = await knownVouchers(ctx, input.entityId, held.tally_company, held.held_guids);
     const asOf = new Date(held.as_of);
     const markable = known.filter(
       (v) => v.state !== 'tombstoned' && v.state !== 'reversed' && new Date(v.received_at) <= asOf,
     ).length;
-    const { recordsMarked, paymentsUndone } = input.shown;
+    const { recordsMarked, paymentsUndone, mark } = input.shown;
     const changed = async () => {
       const now = await readHeldEffect(ctx, input.snapshotId);
       return new DomainError('conflict', 'the snapshot would mark other records than was shown', {
@@ -656,23 +676,39 @@ export const confirmTallySnapshot = defineCommand({
                 what: 'check',
                 records: now.recordsMarked,
                 payments: now.paymentsUndone,
+                sameCounts:
+                  now.recordsMarked === recordsMarked && now.paymentsUndone === paymentsUndone,
               } satisfies MoneyChangeDto,
             }),
       });
     };
     const effect = await readHeldEffect(ctx, input.snapshotId);
-    if (effect?.recordsMarked !== recordsMarked || effect.paymentsUndone !== paymentsUndone) {
+    if (
+      effect?.recordsMarked !== recordsMarked ||
+      effect.paymentsUndone !== paymentsUndone ||
+      effect.mark !== mark
+    ) {
       throw await changed();
     }
-    const tombstoned = await tombstone(
+    // Two people at once: the second waits for the snapshot, and is told the first confirmed it.
+    const tombstoned = await raced(
       ctx,
-      input.snapshotId,
-      known.map((v) => ({ guid: v.guid, state: v.state })),
-      { kind: 'principal', principal: ctx.principal },
+      'tally_snapshot_not_held',
+      () =>
+        tombstone(
+          ctx,
+          input.snapshotId,
+          known.map((v) => ({ guid: v.guid, state: v.state })),
+          { kind: 'principal', principal: ctx.principal },
+        ),
+      () => notWaiting(ctx, input.snapshotId),
     );
+    const marked =
+      tombstoned > 0 ? await readMarkedNow(ctx, input.snapshotId) : { paymentsUndone, mark };
     if (
       tombstoned !== markable ||
-      (tombstoned > 0 && (await readPaymentsOfMarked(ctx, input.snapshotId)) !== paymentsUndone)
+      marked.paymentsUndone !== paymentsUndone ||
+      marked.mark !== mark
     ) {
       throw await changed();
     }

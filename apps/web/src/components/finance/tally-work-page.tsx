@@ -28,7 +28,7 @@ export async function TallyWorkPage({
   tab,
   months,
   counts: given,
-  search = false,
+  search,
   children,
 }: {
   company: MoneyCompany;
@@ -37,20 +37,29 @@ export async function TallyWorkPage({
   months: boolean;
   /** The counts, for a page that has read them for itself. */
   counts?: ActionResult<TallyWorkCountsDto>;
-  /** The tab's records are found by the party's name or the record's number (`?q=`). */
-  search?: boolean;
+  /**
+   * The tab's records are found by the party's name or the record's number (`?q=`), and what is
+   * searched for now: the two tabs of records count what it finds in each, and keep it.
+   */
+  search?: { q: string | undefined };
   children: ReactNode;
 }) {
   const { entityId, param } = company;
+  const q = search?.q;
   const [t, money, counts, read] = await Promise.all([
     getTranslations('tallyWork'),
     getTranslations('money'),
-    given ?? readTallyWorkCounts({ entityId }),
+    given ?? readTallyWorkCounts({ entityId, ...(q === undefined ? {} : { q }) }),
     readTallyLastRead({ entityId }),
   ]);
   const data = counts.ok ? counts.data : undefined;
   const tabs: { id: TallyWorkTab; href: Route; count: number | undefined; urgent: boolean }[] = [
-    { id: 'toMatch', href: recordsHref(param), count: data?.toMatch, urgent: true },
+    {
+      id: 'toMatch',
+      href: recordsHref(param, 'waiting', { q }),
+      count: data?.toMatch,
+      urgent: true,
+    },
     { id: 'dailyCheck', href: dailyChecksHref(param), count: data?.heldChecks, urgent: true },
     ...(months
       ? [
@@ -62,7 +71,12 @@ export async function TallyWorkPage({
           },
         ]
       : []),
-    { id: 'matched', href: recordsHref(param, 'matched'), count: data?.matched, urgent: false },
+    {
+      id: 'matched',
+      href: recordsHref(param, 'matched', { q }),
+      count: data?.matched,
+      urgent: false,
+    },
   ];
   return (
     <Page
@@ -91,13 +105,13 @@ export async function TallyWorkPage({
         </PageTabs>
       }
     >
-      {company.choice === undefined && !search ? null : (
+      {company.choice === undefined && search === undefined ? null : (
         <ListFilters
-          label={t(search ? 'filters.label' : 'chooseCompany')}
+          label={t(search === undefined ? 'chooseCompany' : 'filters.label')}
           startsOver={['show', 'month']}
-          {...(search
-            ? { search: { param: 'q', label: t('filters.searchBy'), least: SEARCH_MIN_CHARS } }
-            : {})}
+          {...(search === undefined
+            ? {}
+            : { search: { param: 'q', label: t('filters.searchBy'), least: SEARCH_MIN_CHARS } })}
           filters={
             company.choice === undefined
               ? []

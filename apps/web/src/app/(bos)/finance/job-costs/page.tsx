@@ -204,7 +204,10 @@ async function Summary({ summary }: { summary: JobCostSummaryDto }) {
       {total.jobs === 0
         ? null
         : billed === 0
-          ? t('noneBilled', { count: total.jobs, jobs: formatCount(total.jobs) })
+          ? t(total.creditedJobs === 0 ? 'noneBilled' : 'noneBilledNow', {
+              count: total.jobs,
+              jobs: formatCount(total.jobs),
+            })
           : t.rich('billed', {
               // A loss keeps its minus sign beside it.
               sum: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
