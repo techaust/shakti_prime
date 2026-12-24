@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write |
 | Usage | the brief drafted by seat 10 (lane 546) as part 2 of [vs-money](vs-money.md), Opus 5.6; moved here by seat 17 (lane 706) |
-| State | points 12 to 17 complete with their journeys, 24-12-2026 (seat 20, lane 846); 18 Staff, 19 Incentives and 20 Salary sheets not started |
-| Next step | the lead decides whether points 18 to 20 are a lane of this slice or a slice of their own; the review of 12 to 17; the Linux pictures |
+| State | points 12 to 17 complete, seat 19's A to D mended and `main` taken in up to #490 (seat 3, lane 988); 18 Staff, 19 Incentives and 20 Salary sheets not started |
+| Next step | the lead: the run on GitHub, the Linux pictures, the merge; then whether points 18 to 20 are a lane of this slice or a slice of their own |
 
 ## Brief
 This is part 2 of the brief of [vs-money](vs-money.md), moved here word for word; the points and the reads keep their numbers. What both parts share stays in that file and binds this slice too: the approval and what to read first, points 1, 2, 21 and 22, the rules of the reads, what the drawing shows that the product cannot do, the journeys and their weight, what not to touch, the files two slices want, the review checklist and how the slice runs. Its reports are `report: vs-people <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money`, which hold where this brief says otherwise.
@@ -369,7 +369,7 @@ It may merge after four mends, each by the reviewer's smallest fix and with the 
 
 ### 24-12-2026, the last mends, seat 3 (lane 988), a cloud VM shared with the money lane
 
-A to D of seat 19's check are mended on `feat/vs-people`, each with the reviewer's case as its test, and `main` is taken in at `50bb35da5` (#489). No migration of its own, no new package, no limit raised.
+A to D of seat 19's check are mended on `feat/vs-people`, each with the reviewer's case as its test, and `main` is taken in at `50bb35da5` (#489) and, on the lead's word, again at `10c43f0cd` (#490). No migration of its own, no new package, no limit raised.
 
 #### The four mends
 | | Now | Where | Test, and how it was seen to fail on the code of before |
@@ -381,10 +381,13 @@ A to D of seat 19's check are mended on `feat/vs-people`, each with the reviewer
 
 **The night shift:** this branch says *starts later* until today's shift begins, at 11:00 of the morning after a night nobody came too; that hour is now in the test. Home is untouched.
 
+#### For the lead
+**The run on GitHub is the first of the journeys and of the whole security suite with `main`'s new rows** (#490: a table on a phone is compact rows, no cards). A journey of this slice that reads a phone's list may have to follow; I have not seen one fail, and have not run one.
+
 #### For the lead or HR to settle: where such a day still counts as absent
 The older rule stands, by company: **the team's month** (`/hr/attendance/team`, This month, for a manager, HR and the person's own row there), **the team's day** ("No check-in"), **the figures HR reads on a person's page** (`readPersonFigures`), and **the salary sheet**. So somebody in two companies reads "0 absent" on My work where the second company's sheet counts the days. The person's own figures were changed with the days, since a calendar with no absence under "20 absent" would contradict itself; if the lead wants them as the sheet has them, it is the line `const counted` in `readMyAttendanceMonth`.
 
-#### `main` taken in, one merge commit (`cc0ac4721`)
+#### `main` taken in (`cc0ac4721`), up to #489
 Nothing was renumbered: **this slice has no migration of its own.** The four it carried, 0461 to 0464, are the leave cancellation's, on `main` as 0466 to 0469 without a letter changed, so `main`'s folder stands whole, and there is no function, check or key of this slice to compare.
 
 | Conflict | Settled |
@@ -405,33 +408,62 @@ Nothing was renumbered: **this slice has no migration of its own.** The four it 
 
 **One thing seen while looking, not mended:** a day absent in both companies stands once, but "14 other days are like this" counts it once for each company. It is older than A.
 
-#### Checks, on the merged tree
+#### `main` taken in again (`83014b896`), the shared rows (#490)
+On the lead's word of 00:21. #490 brings no migration, and nothing was renumbered.
+
+| Conflict | Settled |
+|---|---|
+| `expense-claims-waiting` (three projects), `job-costs-list` and `job-costs-by-engineer` (phone) | `main`'s pictures, on the list below |
+| `reconciliation-waiting-receipt` (three projects), `collections-ageing` (phone), changed on `main`, gone here | gone: no journey takes them any more |
+| `e2e/support/snap.ts` | `main`'s file whole: it measures the row's button, which this branch did in its own way |
+| `en.json` | key by key; no key was changed by both |
+| `actions/hr.ts` | both types; approving and turning down leave now answer without the approver's note, as on `main` |
+| `components/hr/leave-screen.test.tsx`, changed on `main`, gone here | gone with its screen; this slice's own test says the same of leave that ended early |
+
+**Not marked, but failing:** `main` now holds a date together in an element of its own, so five sentences with a date, in four test files of pages (`reconciliation`, `stock-valuation`, `people-pages`, `my-work`), are looked for with it, as `main` did in its own tests. The words on the screens are the same.
+
+#### Checks
+**After #490, on `83014b896`:**
+
 | Check | Result |
 |---|---|
-| Typecheck, all, nothing from the cache; whole lint; `format:check`; copy lint | passed |
-| Unit tests, every package, forced | passed: domain 4,511; web 3,816 and 1 skipped; field 591; contracts 382; ui 253; db 249; tokens 218; tally-connector 151 and 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
-| `db:generate`; `db:docs`, `machines:docs` | no change; made again |
-| `pnpm build`, `js-budget` | passed, 153 pages inside their limits (`/my-work` 181.3 of 190, attendance 191.2 of 201, a claim 198.5 of 209) |
-| Migrations on an empty database | all 477, `main`'s |
-| Journeys `my-work attendance hr expenses expense-approval incentives salary-sheet`, with `reconciliation` and `stock-valuation`, on a fresh database, `--ignore-snapshots` | **189 passed** (63 in each of the three projects), none tried again |
-| `shell`, whose journey of My work this slice changed, afterwards | 173 cases passed with a trial's own four; two cases of the Tele-Caller failed because my trial had put her on a second company. With that taken out both passed in every project |
+| Typecheck, all 12, nothing from the cache | passed; the five sentences in tests were put right after it, and lint, the unit tests and the build came after them |
+| Whole `pnpm lint`; `format:check`; copy lint | passed |
+| Unit tests, every package, forced | passed: domain 4,511; web 3,829 and 1 skipped; field 591; contracts 382; ui 272; db 249; tokens 218; tally-connector 151 and 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
+| `db:generate`; `db:docs`, `machines:docs` | no change |
+| `pnpm build`, `js-budget` | passed, 153 pages inside their limits (`/my-work` 181.3 of 190, attendance 191.7 of 201, a claim 200.6 of 209) |
+| Six files on Postgres, on the database the journeys had used: `attendance-review` (queries and commands), `attendance-to-decide`, `incentive-payees`, `hr`, `leave-withdrawal` | 118 passed |
 | Document links | one broken, in `fu-label-files.md`, not of this slice |
 
-**Looked at** on the built app at 1280 light and 400 light, in one and in two companies: the Overview, the calendar and the day chosen with a check-in that waits on a holiday, a day in another company, and the team's day.
+**Not run after #490: the full security suite and every journey.** Nothing was opened in a browser on this commit. The full suite did not run on either merged tree. Both are GitHub's.
+
+**Before #490, on the tree of `03bad16ae` (`main` at #489), on a new, empty database:**
+
+| Check | Result |
+|---|---|
+| Migrations on an empty database | all 477, `main`'s |
+| Journeys `my-work attendance hr expenses expense-approval incentives salary-sheet`, with `reconciliation` and `stock-valuation`, `--ignore-snapshots` | **189 passed** (63 in each of the three projects), none tried again |
+| `shell`, whose journey of My work this slice changed, afterwards on the same rows | 147 passed and 5 failed; those 5 passed on a second run (below) |
+
+**The five failures of `shell` were made by my own trial, not by the slice.** To look at A on the screen I had put the Tele-Caller of the seed in a second company, by hand in the database. Two journeys of `main` count on her having one:
+- "is one list, the daily screens first" (both desktops) looks for the name "Shakti Supreme" in the top bar; a person of two companies has the chooser there, "All companies".
+- "says when it could not read or save, and changes nothing" (three projects) looks for the switch "Taking new leads"; with two companies `profile-menu.tsx` names each switch by its company, under that heading.
+
+I took the second company out and changed nothing else in the app: both journeys passed in all three projects at the first try. The seed gives her one company, so GitHub does not meet this.
+
+**Looked at** before #490 on the built app: on a desktop, in light, the Overview and a day in another company for a person of two companies, a check-in that waits on a holiday in the calendar and the day chosen, and the team's day; on a phone the calendar with the same holiday, and the team's day. The trial's file was never committed.
 
 #### Pictures to make on Linux
-None was made here and none compared. In the three projects (desktop-light, desktop-dark, phone) unless said otherwise.
+None was made here and none compared; the list is from what changed. In the three projects (desktop-light, desktop-dark, phone) unless said otherwise.
 
 | Pictures | Why |
 |---|---|
 | `my-work-overview`, `my-work-claims-empty` | new |
-| `attendance-ask-dialog`, `attendance-turn-down-dialog`, `leave-approve-dialog`, `leave-asked-by-approver`, `expenses-new-claim`, `incentive-statement-hr`, `incentive-statement-own` | the screens of this slice in place of the old ones |
-| `expense-claim-waiting`, `expense-claim-turned-down`, `expense-payments` | `main`'s file taken, of the page before; the first two show the receipt's sign too |
-| `job-cost-sheet`, `stock-valuation-month` | `main`'s file taken, of the page before; money's pages |
 | `stock-valuation-record`, phone | there is none; money's page |
-| May change: `tally-connector-card` | `main`'s file taken; the card itself is as on `main` |
-| May change: `expense-claims-waiting`, `job-costs-*`, `payments-due*`, `tally-*` | money's own, made on its branch before this `main` |
-| May change: `leave-cancel-dialog` | the place of its failure alone, which the picture does not show |
+| `attendance-ask-dialog`, `attendance-turn-down-dialog`, `leave-approve-dialog`, `leave-asked-by-approver`, `expenses-new-claim`, `incentive-statement-hr`, `incentive-statement-own` | `main`'s file, of the screen before this slice |
+| `expense-claims-waiting`, `expense-claim-waiting`, `expense-claim-turned-down`, `expense-payments`, `job-cost-sheet`, `stock-valuation-month`; `job-costs-list` and `job-costs-by-engineer` on phone | `main`'s file taken, of the page before; money's pages, and two show the receipt's sign too |
+| May change, most of all on phone: `payments-due`, `payments-due-customer`, `job-costs-over-budget`, `tally-to-match`, `tally-find-order`, `tally-match-question`, `tally-daily-check`, `tally-checks-empty`, `tally-check-confirm`; `job-costs-list`, `job-costs-by-engineer` and `stock-valuation-record` on the desktops; `job-costs-tab` and `tally-connector-key` on phone | made on money's branch before `main`'s new rows, dates and header |
+| May change: `tally-connector-card`, `leave-cancel-dialog` | `main`'s file; the card is as on `main`, and in the dialog only the place of a failure moved |
 
 `feat/vs-money` makes money's pictures itself: whichever merges second takes the first's.
 
