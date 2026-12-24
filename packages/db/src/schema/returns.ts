@@ -114,7 +114,6 @@ export const stockReturns = pgTable(
           and (${t.ewbNo} is null) = (${t.ewbValidUntil} is null)`,
     ),
     // The returns of a company by time, and by kind and state.
-    index('stock_returns_entity_created_idx').on(t.entityId, t.createdAt.desc(), t.id),
     index('stock_returns_entity_kind_state_idx').on(
       t.entityId,
       t.kind,

@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  CUSTOMER_PRODUCT_LIMIT,
   hasGrant,
   newId,
   type Principal,
@@ -259,7 +260,7 @@ describe('With us', () => {
 });
 
 describe('With the vendor', () => {
-  it('counts the days in India since it was sent, and sets no limit', async () => {
+  it('counts the days in India since it was sent', async () => {
     const now = new Date();
     const [row] = (await all(both, { view: 'with_vendor' }, now)).items.filter(
       (r) => r.id === ids.sent,
@@ -281,6 +282,49 @@ describe('With the vendor', () => {
     expect(await days(nextDay)).toBe(1);
     expect(await days(nextDay + 30 * DAY)).toBe(31);
   });
+
+  it('asks for a person on the fifteenth day in India, and not on the fourteenth', async () => {
+    const [row] = (await all(both, { view: 'with_vendor' })).items.filter((r) => r.id === ids.sent);
+    const sent = istCalendarDate(new Date(row?.since ?? ''));
+    // The first moment, in India, of the day this many days after it was sent.
+    const dayAfter = (days: number) =>
+      new Date(Date.parse(`${sent}T00:00:00+05:30`) + days * DAY).getTime();
+    const late = async (at: number) => {
+      const now = new Date(at);
+      const found = (await all(both, { view: 'with_vendor' }, now)).items.find(
+        (r) => r.id === ids.sent,
+      );
+      const page = await asPrincipal(both, (ctx) =>
+        getWarrantyClaim(ctx, { entityId: ONE, claimId: id('sent') }, now),
+      );
+      // The claim's page says what the list says.
+      expect(page.vendorWait).toEqual({ days: found?.days, ask: found?.askVendor });
+      const tabs = await asPrincipal(both, (ctx) => readClaimTabs(ctx, { entityId: ONE }, now));
+      const rows = (await all(both, { view: 'with_vendor', entityId: ONE }, now)).items;
+      expect(tabs.askVendor).toBe(Math.min(rows.filter((r) => r.askVendor).length, 100));
+      // Those that ask stand before those that do not.
+      const order = rows.map((r) => r.askVendor);
+      expect(order).toEqual([...order].sort((a, b) => Number(b) - Number(a)));
+      return [found?.days, found?.askVendor];
+    };
+    expect(await late(dayAfter(14))).toEqual([14, false]);
+    expect(await late(dayAfter(15) - 1000)).toEqual([14, false]);
+    expect(await late(dayAfter(15))).toEqual([15, true]);
+    expect(await late(dayAfter(40))).toEqual([40, true]);
+  });
+
+  it('asks after no claim that is with us or finished, however old', async () => {
+    const now = new Date(Date.now() + 100 * DAY);
+    for (const view of ['with_us', 'finished']) {
+      const { items: rows } = await all(both, { view }, now);
+      expect(rows.length, view).toBeGreaterThan(0);
+      expect(rows.some((r) => r.askVendor), view).toBe(false);
+    }
+    const page = await asPrincipal(both, (ctx) =>
+      getWarrantyClaim(ctx, { entityId: ONE, claimId: id('settled') }, now),
+    );
+    expect(page.vendorWait).toBeNull();
+  });
 });
 
 describe('Finished', () => {
@@ -298,6 +342,74 @@ describe('Finished', () => {
       waitsFor: null,
       days: null,
     });
+  });
+});
+
+describe('the search', () => {
+  const find = async (q: string, view = 'with_us', who = both) =>
+    mine((await all(who, { view, q })).items);
+
+  it('finds a claim by its customer, by any of its serial numbers and by its number', async () => {
+    const tag = worldOf(ONE).f.tag;
+    expect(await find(`reservation farm ${tag}`)).toEqual(['unknown', 'found', 'replaced']);
+    expect(await find(noOf(2).toLowerCase())).toEqual(['found']);
+    // What was given in its place is asked about too.
+    expect(await find(noOf(20))).toEqual(['replaced']);
+    expect(await find(noOf(21), 'with_vendor')).toEqual(['sent']);
+    expect(await find(noOf(5), 'finished')).toEqual(['settled']);
+    const claim = await asPrincipal(both, (ctx) =>
+      getWarrantyClaim(ctx, { entityId: ONE, claimId: id('replaced') }),
+    );
+    expect(await find(claim.claimNo.toLowerCase())).toEqual(['replaced']);
+    const number = String(Number(/\d+$/.exec(claim.claimNo)?.[0]));
+    const byNumber = (await all(both, { view: 'with_us', entityId: ONE, q: number })).items;
+    expect(mine(byNumber)).toContain('replaced');
+    expect(
+      byNumber.every(
+        (r) => new RegExp(`\\D0*${number}$`).test(r.claimNo) || r.serialNo?.includes(number),
+      ),
+    ).toBe(true);
+  });
+
+  it('keeps to the tab, its state and the company, and reads no wildcard', async () => {
+    const tag = worldOf(ONE).f.tag;
+    expect(await find(noOf(2), 'with_vendor')).toEqual([]);
+    const { items } = await all(both, { view: 'with_us', state: 'raised', q: `farm ${tag}` });
+    expect(mine(items)).toEqual(['unknown']);
+    expect((await all(both, { view: 'with_us', entityId: TWO, q: noOf(2) })).items).toEqual([]);
+    expect(await find(`farm%${tag}`)).toEqual([]);
+    expect(await find('____')).toEqual([]);
+    // One letter is in every name: it finds none by it.
+    expect((await all(both, { view: 'with_us', q: 'r' })).items).toEqual([]);
+    expect(await find('No such customer')).toEqual([]);
+  });
+
+  it('pages what it finds, the same on both pools', async () => {
+    const q = `farm ${worldOf(ONE).f.tag}`;
+    for (const pool of ['app_user', 'app_reader'] as const) {
+      const rows = await everyPage((cursor) =>
+        asPrincipalOn(both, pool, (ctx) =>
+          listClaimWork(ctx, { view: 'with_us', q, limit: 1, cursor }),
+        ),
+      );
+      expect(mine(rows), pool).toEqual(['unknown', 'found', 'replaced']);
+    }
+  });
+
+  it('confirms no customer to a role whose rows name none', async () => {
+    const name = `Reservation farm ${worldOf(ONE).f.tag}`;
+    let hidden = 0;
+    for (const role of STAFF_ROLE_KEYS) {
+      const who = principalFor(role, [ONE], { id: exec.id });
+      if (!opens(who)) continue;
+      const named = hasGrant(who.permissions, 'crm.account.read', 'entity');
+      hidden += named ? 0 : 1;
+      expect(await find(name, 'with_us', who), role).toEqual(
+        named ? ['unknown', 'found', 'replaced'] : [],
+      );
+      expect(await find(noOf(2), 'with_us', who), role).toEqual(['found']);
+    }
+    expect(hidden).toBeGreaterThan(0);
   });
 });
 
@@ -405,6 +517,7 @@ describe('the tabs', () => {
       withUs: cap(row?.us),
       withVendor: cap(row?.vendor),
       finished: cap(row?.done),
+      askVendor: expect.any(Number) as number,
     });
   });
 });
@@ -454,6 +567,51 @@ describe('what a claim is started on', () => {
       id: ids.found,
       claimNo: claim.claimNo,
     });
+  });
+
+  it('finds one by its serial number or its name, among however many there are', async () => {
+    const accountId = worldOf(ONE).f.account;
+    const found = async (q: string) =>
+      (await products(both, { accountId, q })).products.map((p) => p.serialNo).sort();
+    expect(await found(noOf(3).toLowerCase())).toEqual([noOf(3)]);
+    const name = (await products(both, { accountId })).products[0]?.itemName ?? '';
+    expect((await found(name.toUpperCase())).length).toBeGreaterThan(3);
+    expect(await found(`${noOf(3)}%`)).toEqual([]);
+
+    // More than are listed, the one looked for last of them all.
+    const many = Array.from({ length: CUSTOMER_PRODUCT_LIMIT + 1 }, (_, n) => ({
+      id: newId(),
+      serial_no: `${noOf(500)}-${String(n).padStart(3, '0')}`,
+    }));
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, delivered_at,
+                                      warranty_until, created_by)
+          select x.id, ${ONE}, ${pump}, x.serial_no, 'with_customer', ${accountId},
+                 now() - interval '900 days' - x.n * interval '1 hour', null, ${exec.id}
+            from unnest(${many.map((x) => x.id)}::uuid[], ${many.map((x) => x.serial_no)}::text[])
+                 with ordinality as x(id, serial_no, n)`;
+      }),
+    );
+    try {
+      const last = many.at(-1)?.serial_no ?? '';
+      const first = await products(both, { accountId });
+      expect(first.more).toBe(true);
+      expect(first.products).toHaveLength(CUSTOMER_PRODUCT_LIMIT);
+      expect(first.products.some((p) => p.serialNo === last)).toBe(false);
+      const searched = await products(both, { accountId, q: last });
+      expect(searched).toMatchObject({ more: false, products: [{ serialNo: last }] });
+      // As many as before: the search does not end a list that has more.
+      expect((await products(both, { accountId, q: noOf(500) })).more).toBe(true);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from serials where id = any(${many.map((x) => x.id)}::uuid[])`;
+        }),
+      );
+    }
   });
 
   it('refuses the products the command that finds the failed one refuses', async () => {

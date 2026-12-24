@@ -17,6 +17,9 @@ import { HiddenHubDto, StockTotalSchema, TabCountSchema } from './stock-work';
  * is held or set aside by it.
  */
 
+/** The words a list of returns, leftover stock or claims is searched by. */
+export const WorkSearchSchema = z.string().trim().min(1).max(80);
+
 /** The returns' tabs: what waits for a person, and what is over. */
 export const RETURN_WORK_VIEWS = ['to_do', 'finished'] as const;
 export const ReturnWorkViewSchema = z.enum(RETURN_WORK_VIEWS);
@@ -38,6 +41,8 @@ export const ListReturnWorkInput = z
     state: ReturnStateSchema.optional(),
     /** The hub the goods come back to, or leave from. */
     hubId: IdSchema.optional(),
+    /** The customer or the vendor, a serial number on the return, or the return's number. */
+    q: WorkSearchSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })
@@ -197,6 +202,8 @@ export const ListLeftoversInput = z
     state: SurplusStateSchema.default('available'),
     hubId: IdSchema.optional(),
     itemId: IdSchema.optional(),
+    /** The item, its serial number, the customer it came back from, or their return's number. */
+    q: WorkSearchSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })

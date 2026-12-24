@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { WorkSearchSchema } from './return-work';
 import { TabCountSchema } from './stock-work';
 import {
   WarrantyClaimStateSchema,
@@ -32,6 +33,8 @@ export const ListClaimWorkInput = z
     view: ClaimWorkViewSchema,
     /** Only the claims of the view in this state. */
     state: WarrantyClaimStateSchema.optional(),
+    /** The customer, the serial number of one of its products, or the claim's number. */
+    q: WorkSearchSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   })
@@ -76,6 +79,8 @@ export const ClaimWorkRowDto = z
     since: z.iso.datetime(),
     /** The days in India from then to today; null once it is finished. */
     days: z.number().int().min(0).nullable(),
+    /** It has waited so long for the vendor's answer that a person has to ask for it. */
+    askVendor: z.boolean(),
   })
   .strict();
 export type ClaimWorkRowDto = z.infer<typeof ClaimWorkRowDto>;
@@ -90,7 +95,13 @@ export const ReadClaimTabsInput = z.object({ entityId: EntityIdSchema.optional()
 export type ReadClaimTabsInput = z.input<typeof ReadClaimTabsInput>;
 
 export const ClaimTabsDto = z
-  .object({ withUs: TabCountSchema, withVendor: TabCountSchema, finished: TabCountSchema })
+  .object({
+    withUs: TabCountSchema,
+    withVendor: TabCountSchema,
+    finished: TabCountSchema,
+    /** Those with the vendor that a person has to ask after. */
+    askVendor: TabCountSchema,
+  })
   .strict();
 export type ClaimTabsDto = z.infer<typeof ClaimTabsDto>;
 
@@ -104,6 +115,8 @@ export const ListCustomerProductsInput = z
     /** One company; left out, every company of the request. */
     entityId: EntityIdSchema.optional(),
     accountId: IdSchema,
+    /** Only the products with this in their serial number or their name. */
+    q: WorkSearchSchema.optional(),
   })
   .strict();
 export type ListCustomerProductsInput = z.input<typeof ListCustomerProductsInput>;
@@ -136,7 +149,7 @@ export const CustomerProductsDto = z
     /** The companies the customer deals with, of those asked for: a claim is one company's. */
     entityIds: z.array(EntityIdSchema),
     products: z.array(CustomerProductDto),
-    /** The customer has more than are listed. */
+    /** There are more than are listed: a search finds the others. */
     more: z.boolean(),
   })
   .strict();
