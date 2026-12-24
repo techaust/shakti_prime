@@ -109,6 +109,9 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   // Once saved, the buttons stay held until the order's page opens, so nothing is received twice.
   const [saved, setSaved] = useState(false);
   const mainButton = useRef<HTMLButtonElement>(null);
+  // What somebody else received is read out as the question closes on it, and not after that.
+  const told = useRef<HTMLDivElement>(null);
+  const telling = useRef(false);
   const resolvers = useMemo(
     () => Object.fromEntries(order.lines.map((l) => [l.id, newSerialResolver(l.serialPattern)])),
     [order.lines],
@@ -153,6 +156,7 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         setMoved({ on: part.movedOn(opened, now), attempt, Notice: part.ReceiveMoved });
         setData(now);
         setChecked(true);
+        telling.current = true;
         setAsking(false);
       },
     );
@@ -178,6 +182,7 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
     if (post.pending || again.pending || saved) return;
     const [first] = read.problems;
     if (first === undefined && !dateWrong) {
+      telling.current = false;
       setAsking(true);
       return;
     }
@@ -434,7 +439,9 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
           })}
         </ul>
         {moved === undefined ? null : (
-          <moved.Notice moved={moved.on} order={order} waits={waits} attempt={moved.attempt} />
+          <div ref={told}>
+            <moved.Notice moved={moved.on} order={order} waits={waits} attempt={moved.attempt} />
+          </div>
         )}
         <div className="border-border rounded-lg border p-4">
           <Facts
@@ -473,7 +480,10 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         pending={post.pending || again.pending || saved}
         error={failureWords(reading)}
         failed={common('openFailed')}
-        returnFocusTo={() => [mainButton.current]}
+        returnFocusTo={() => [
+          telling.current ? told.current?.querySelector<HTMLElement>('[role="group"]') : null,
+          mainButton.current,
+        ]}
         onConfirm={save}
       />
     </FormPage>

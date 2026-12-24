@@ -3,6 +3,7 @@
 import type { ImplementedImportKind } from '@shakti/contracts';
 import { Button, toast, Uploader, type UploadControls } from '@shakti/ui';
 import { DownloadIcon } from '@shakti/ui/icons';
+import { roomForButtons } from '@shakti/ui/join';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -35,7 +36,7 @@ export function ReadyFileButton({ kind }: { kind: ImplementedImportKind }) {
   const t = useTranslations('imports.upload');
   const { load, pending, failure } = useQuery<{ fileName: string; csv: string }>();
   return (
-    <div className="flex flex-col gap-2">
+    <div className={`flex flex-col gap-2 ${roomForButtons}`}>
       <Button
         variant="secondary"
         size="sm"

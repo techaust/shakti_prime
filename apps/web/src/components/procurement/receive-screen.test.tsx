@@ -226,7 +226,11 @@ describe('ReceiveScreen', () => {
     await question();
     await press(words.submit);
     await closed();
-    const notice = document.querySelector('[role="group"][aria-describedby]')?.textContent ?? '';
+    const said = document.querySelector('[role="group"][aria-describedby]');
+    const notice = said?.textContent ?? '';
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(said);
+    });
     expect(notice).toContain(words.moved.title);
     expect(notice).toContain('Mahendra saved SS/GRN/8 on 24-12-2026');
     expect(notice).toContain('Solar cable');
