@@ -103,6 +103,7 @@ test.describe('as Accounts, Tally work', () => {
     if (!(await recordRow(page, MATCHED, receipt.voucherNo).isVisible())) return;
     await askToUndo(page);
     await question(page).getByRole('button', { name: 'Undo the match' }).click();
+    await expect(question(page)).toHaveCount(0);
     await expect(recordRow(page, MATCHED, receipt.voucherNo)).toHaveCount(0);
   }
 
@@ -241,6 +242,7 @@ test.describe('as Accounts, Tally work', () => {
     await other.goto(matched);
     await askToUndo(other);
     await question(other).getByRole('button', { name: 'Undo the match' }).click();
+    await expect(question(other)).toHaveCount(0);
     await expect(recordRow(other, MATCHED, receipt.voucherNo)).toHaveCount(0);
     await matchIt(other);
     await other.close();
@@ -249,6 +251,7 @@ test.describe('as Accounts, Tally work', () => {
     await expect(question(page).getByRole('alert')).toContainText('Someone else has changed');
     await expectNoAxeViolations(page);
     await question(page).getByRole('button', { name: 'Not now' }).click();
+    await expect(question(page)).toHaveCount(0);
     await expect(recordRow(page, MATCHED, receipt.voucherNo)).toBeVisible();
 
     // Asked again, it names the match there is now, with no word of the refusal, and is undone.

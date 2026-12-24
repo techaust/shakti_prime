@@ -57,7 +57,7 @@ test.describe('as Accounts, payments due', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'payments-due', { mask: moving(page) });
 
-    await row.getByRole('link', { name: customer.name }).click();
+    await row.getByRole('link', { name: customer.name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: customer.name })).toBeVisible();
     await expect(
       page.getByText('Owes ₹13,945.00 to Shakti Supreme.', { exact: false }),
