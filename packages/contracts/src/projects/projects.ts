@@ -157,8 +157,8 @@ export const PROJECT_ASSIGNEES_MAX = 20;
 
 /**
  * `projects.project.assign`: who runs the project (its owner, the Project Manager) and the people
- * on it, each a person of the company; the list replaces the one before. With what the page showed
- * (`shown`), it is refused when the people are others by now (`project_people_changed`).
+ * on it, each a person of the company; the list replaces the one before. It carries what the page
+ * showed (`shown`) and is refused when the people are others by now (`project_people_changed`).
  */
 export const AssignProjectInput = z
   .object({
@@ -174,8 +174,7 @@ export const AssignProjectInput = z
         ownerId: IdSchema.nullable(),
         assigneeIds: z.array(IdSchema).max(PROJECT_ASSIGNEES_MAX),
       })
-      .strict()
-      .optional(),
+      .strict(),
   })
   .strict();
 export type AssignProjectInput = z.input<typeof AssignProjectInput>;

@@ -151,7 +151,7 @@ export interface TabWait {
 
 /** The papers to file and the check to sign, on their tabs. */
 export function tabWaits(
-  papers: Pick<ProjectPapersDto, 'neededNow' | 'toFile' | 'mayFile'> | undefined,
+  papers: Pick<ProjectPapersDto, 'neededNow' | 'toFile' | 'mayFile' | 'fileElsewhere'> | undefined,
   row: { waiting: Pick<ProjectBoardRowDto['waiting'], 'kind' | 'action'> } | null | undefined,
   rights: Pick<ProjectRights, 'writes'>,
 ): Record<'papers' | 'checks', TabWait> {
@@ -161,7 +161,11 @@ export function tabWaits(
       count: papers === undefined ? 0 : papers.neededNow.length + papers.toFile,
       mine:
         papers !== undefined &&
-        (papers.mayFile ||
+        ((papers.mayFile &&
+          (papers.toFile > 0 ||
+            papers.neededNow.some(
+              (need) => !papers.fileElsewhere.includes(need.requirementKey),
+            ))) ||
           (rights.writes &&
             papers.neededNow.some((need) => PAPER_GIVERS[need.requirementKey] === 'customer'))),
     },

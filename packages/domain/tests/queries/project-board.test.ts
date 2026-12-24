@@ -1,4 +1,5 @@
 import {
+  hasGrant,
   newId,
   type Principal,
   type ProjectBoardDto,
@@ -823,6 +824,12 @@ describe('who files a project’s papers', () => {
         readProjectPapers(ctx, { entityId: E, projectId: p.id }),
       );
       expect(read.mayFile, `${who.roleKey} ${String(may)}`).toBe(may);
+      // An identity or bank paper is filed by whoever also reads them, as the command has it.
+      expect([...read.fileElsewhere].sort(), who.roleKey).toEqual(
+        hasGrant(who.permissions, 'documents.sensitive.read', 'own')
+          ? []
+          : ['bank_proof', 'identity_proof'],
+      );
       const filing = asPrincipal(who, (ctx) =>
         missingDocuments(ctx.tx, {
           entityId: E,

@@ -77,6 +77,8 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 });
 
 /** The list of people a manager may name holds the company's first 300 by name: this comes first. */
+/** The people of a project nobody was named on, as its page shows them. */
+const NOBODY = { ownerId: null, assigneeIds: [] };
 const ENGINEER_NAME = '00 projects field_engineer';
 
 /** Removes this file's projects, checklists of company 2, orders, quotes, leads and customers. */
@@ -506,6 +508,7 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         ...ref(),
         ownerId: null,
         assigneeIds: [engineer.id],
+        shown: NOBODY,
       }),
     ).toMatchObject({ code: 'forbidden' });
     expect(
@@ -513,12 +516,14 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         ...ref(),
         ownerId: manager.id,
         assigneeIds: [otherManager.id],
+        shown: NOBODY,
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'project_person_outside' });
     const assigned = await run<ProjectDto>(manager, assignProject, {
       ...ref(),
       ownerId: manager.id,
       assigneeIds: [engineer.id],
+      shown: NOBODY,
     });
     expect(assigned).toMatchObject({ ownerId: manager.id, assigneeIds: [engineer.id] });
     expect((await read(engineer, projectId)).id).toBe(projectId);
@@ -568,6 +573,60 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
       await meets(first, () => run(gm, assignProject, { ...ref(), ...now, shown: now })),
     ).toMatchObject({ waited: true, refused: 'project_people_changed' });
     expect(await read(manager, projectId)).toMatchObject(shown);
+  });
+
+  it('names nobody the company has nothing to do with: whoever changed it, and whom', async () => {
+    const id = await draftedId(await makeOrder({ segment: 'farmer_pumps' }));
+    const here = { entityId: E, projectId: id };
+    const left = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
+      name: 'projects who left',
+    });
+    const moved = await createTestUser([{ entityId: E, roleKey: 'general_manager' }], {
+      name: 'projects who moved',
+    });
+    const off = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
+      name: 'projects turned off',
+    });
+    const changers = [
+      [principalFor('project_manager', [E], { id: left.id }), []],
+      [principalFor('general_manager', [E], { id: moved.id }), []],
+      [principalFor('project_manager', [E], { id: off.id }), ['projects turned off']],
+    ] as const;
+    let shown: { ownerId: string | null; assigneeIds: string[] } = NOBODY;
+    const answers: unknown[] = [];
+    // Each puts one of the others on the project and takes the one before off.
+    const joins = [left.id, moved.id, off.id];
+    const saved: (typeof shown)[] = [];
+    for (const [i, [who]] of changers.entries()) {
+      const next = { ownerId: null, assigneeIds: [joins[i] ?? ''] };
+      await run(who, assignProject, { ...here, ...next, shown });
+      shown = next;
+      saved.push(next);
+      // Whoever changed it last, and the one they added, by what they are to the company now.
+      if (who.id === left.id) {
+        await asMigrator((m) => m`delete from user_entity_roles where user_id = ${left.id}`);
+      } else if (who.id === moved.id) {
+        await asMigrator(
+          (m) => m`update user_entity_roles set entity_id = ${OTHER} where user_id = ${moved.id}`,
+        );
+      } else {
+        await asMigrator((m) => m`update users set status = 'offboarded' where id = ${off.id}`);
+      }
+      answers.push(await failure(manager, assignProject, { ...here, ...NOBODY, shown: NOBODY }));
+    }
+    const nameless = { by: [], self: false, things: [{ how: 'added' }] };
+    expect(answers).toMatchObject([
+      { reason: 'project_people_changed', changed: nameless },
+      { reason: 'project_people_changed', changed: nameless },
+      {
+        changed: {
+          by: ['projects turned off'],
+          things: [{ how: 'added', name: 'projects turned off' }],
+        },
+      },
+    ]);
+    expect(JSON.stringify(answers)).not.toMatch(/who left|who moved/);
+    expect(saved).toHaveLength(3);
   });
 
   it('a step is done only in order, by a manager or the engineer on the project', async () => {
@@ -714,7 +773,7 @@ describe('every project command is refused without its grant, and for another co
       [resumeProject, ref, engineer, manager],
       [completeProject, ref, engineer, manager],
       [cancelProject, { ...ref, reason: 'withdrawn' }, engineer, manager],
-      [assignProject, { ...ref, ownerId: null, assigneeIds: [] }, engineer, manager],
+      [assignProject, { ...ref, ownerId: null, assigneeIds: [], shown: NOBODY }, engineer, manager],
       [publishProjectTemplate, { entityId: E, segment: 'commercial_epc', steps }, gm, executive],
     ];
     for (const [command, input, without, holder] of cases) {
@@ -754,6 +813,7 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
       projectId: mine,
       ownerId: manager.id,
       assigneeIds: [strangerEngineer.id],
+      shown: NOBODY,
     });
   });
 
@@ -873,6 +933,7 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
         projectId,
         ownerId: null,
         assigneeIds: [engineer.id],
+        shown: NOBODY,
       });
     }
     for (const key of WORKSHOP_DEFAULTS.projects.standardSteps) {
@@ -987,6 +1048,7 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
       projectId: ownedId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
+      shown: NOBODY,
     });
     const [first] = WORKSHOP_DEFAULTS.projects.standardSteps;
     await run(engineer, completeMilestone, {

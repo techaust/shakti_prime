@@ -62,7 +62,7 @@ const FLOW = {
   gates: [],
 } as unknown as SubsidyFlowDto;
 const STAFF: ProjectStaffDto = {
-  people: [{ id: id(8), name: 'Asha', roleKey: 'field_engineer', projects: 0, away: null }],
+  people: [{ id: id(8), name: 'Asha', roleKey: 'field_engineer', projects: 1, away: null }],
   more: false,
   visitDay: null,
 };
@@ -209,6 +209,8 @@ describe('what a form of a project saves is what its boxes show', () => {
       />,
     );
     expect(shows(words.people.manager)).toBe(words.people.someone);
+    // The count is of the other projects, and says so.
+    expect(document.body.textContent).toContain('Field Engineer, on 1 other project.');
     await click(button(words.people.save));
     await settled();
     expect(sent(assignProject)).toMatchObject({ ownerId: id(9), assigneeIds: [id(8)] });

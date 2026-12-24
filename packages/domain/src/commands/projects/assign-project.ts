@@ -6,7 +6,7 @@ import {
   type ChangedThing,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, exists, inArray } from 'drizzle-orm';
 import { changedMeanwhile } from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
@@ -21,7 +21,8 @@ interface People {
 /**
  * Refuses the change of people whose page no longer shows who is on the project
  * (`project_people_changed`), with who changed them and whom: what another person saved meanwhile
- * is never put back.
+ * is never put back. A person is named by the rule of `changedMeanwhile()`: one with a role in a
+ * company of the request.
  */
 async function requireAsShown(
   ctx: CommandContext,
@@ -34,6 +35,7 @@ async function requireAsShown(
   const other = shown.ownerId !== now.ownerId;
   if (joined.length === 0 && left.length === 0 && !other) return;
   const p = schema.principals;
+  const uer = schema.userEntityRoles;
   const names = new Map(
     joined.length + left.length === 0
       ? []
@@ -41,7 +43,17 @@ async function requireAsShown(
           await ctx.tx
             .select({ id: p.id, name: p.displayName })
             .from(p)
-            .where(inArray(p.id, [...joined, ...left]))
+            .where(
+              and(
+                inArray(p.id, [...joined, ...left]),
+                exists(
+                  ctx.tx
+                    .select({ id: uer.id })
+                    .from(uer)
+                    .where(and(eq(uer.userId, p.id), inArray(uer.entityId, [...ctx.entityIds]))),
+                ),
+              ),
+            )
         ).map((row) => [row.id, row.name] as const),
   );
   const person = (how: ChangedThing['how']) => (id: string) => {
@@ -99,10 +111,7 @@ export const assignProject = defineCommand({
     const before = (
       await ctx.tx.select({ personId: a.personId }).from(a).where(eq(a.projectId, row.id))
     ).map((x) => x.personId);
-    if (input.shown !== undefined) {
-      const now = { ownerId: row.ownerId, assigneeIds: before };
-      await requireAsShown(ctx, row.id, input.shown, now);
-    }
+    await requireAsShown(ctx, row.id, input.shown, { ownerId: row.ownerId, assigneeIds: before });
     const leaving = before.filter((id) => !input.assigneeIds.includes(id));
     const joining = input.assigneeIds.filter((id) => !before.includes(id));
     if (leaving.length > 0) {

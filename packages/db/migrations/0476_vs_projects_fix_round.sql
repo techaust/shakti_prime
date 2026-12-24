@@ -96,3 +96,164 @@ $$;
 revoke execute on function app.project_changed_by(uuid, text, text[]) from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.project_changed_by(uuid, text, text[]) to app_user;
+--> statement-breakpoint
+-- 3. app.subsidy_applications_guard() (0359), with one line more: whoever records an approval writes
+--    its day, though they do not write the project. Everything else is as it was.
+create or replace function app.subsidy_applications_guard() returns trigger
+  language plpgsql security definer set search_path = '' as $$
+declare
+  v_writes boolean;
+  v_edge text;
+  v_today date := (pg_catalog.now() at time zone 'Asia/Kolkata')::date;
+  v_answers boolean;
+begin
+  if not app.request_is_person() then
+    raise exception 'only a person moves a subsidy application' using errcode = '42501';
+  end if;
+  v_edge := old.state || '>' || new.state;
+  if old.state in ('completed', 'cancelled') then
+    raise exception 'the subsidy flow has ended'
+      using errcode = 'check_violation', constraint = 'subsidy_flow_closed';
+  end if;
+  v_writes := app.has_perm('projects.write:entity')
+              or (app.has_perm('projects.write:own') and app.project_is_mine(old.project_id));
+  -- The portal's and the bill's facts are written by whoever writes the project, as
+  -- projects.subsidy.application.update asks; a QC signer alone changes none, and an approver only
+  -- the day of the approval they are recording: that of the stage's own gate, approved in this
+  -- same change, before the flow leaves the stage.
+  v_answers := app.has_perm('projects.gate.approve:entity')
+    and exists (select 1 from public.subsidy_gates g
+                 where g.application_id = old.id and g.gate = old.state and g.state = 'approved')
+    and (new.portal_application_no, new.consumer_no, new.discom, new.sanctioned_load_kw,
+         new.load_enhancement_required, new.inspected_on)
+        is not distinct from
+        (old.portal_application_no, old.consumer_no, old.discom, old.sanctioned_load_kw,
+         old.load_enhancement_required, old.inspected_on)
+    and (old.state = 'portal_registration' or new.registered_on is not distinct from old.registered_on)
+    and (old.state = 'feasibility'
+         or new.feasibility_approved_on is not distinct from old.feasibility_approved_on)
+    and (old.state = 'net_metering'
+         or new.net_meter_installed_on is not distinct from old.net_meter_installed_on);
+  if (new.portal_application_no, new.consumer_no, new.discom, new.sanctioned_load_kw,
+      new.load_enhancement_required, new.registered_on, new.feasibility_approved_on,
+      new.net_meter_installed_on, new.inspected_on)
+     is distinct from
+     (old.portal_application_no, old.consumer_no, old.discom, old.sanctioned_load_kw,
+      old.load_enhancement_required, old.registered_on, old.feasibility_approved_on,
+      old.net_meter_installed_on, old.inspected_on)
+     and not v_writes and not v_answers then
+    raise exception 'projects.write changes the subsidy details' using errcode = '42501';
+  end if;
+  -- The lock: set only by the move out of feasibility; the load never changes once it is set.
+  if old.sanctioned_load_locked_at is not null
+     and new.sanctioned_load_kw is distinct from old.sanctioned_load_kw then
+    raise exception 'the sanctioned load is locked'
+      using errcode = 'check_violation', constraint = 'sanctioned_load_locked';
+  end if;
+  new.sanctioned_load_locked_at := old.sanctioned_load_locked_at;
+  -- Frozen while the feasibility approval is waiting for its decision, so the approver locks the
+  -- load the gate was sent with; a return opens it again.
+  if new.sanctioned_load_kw is distinct from old.sanctioned_load_kw
+     and exists (select 1 from public.subsidy_gates g
+                  where g.application_id = old.id and g.gate = 'feasibility'
+                    and g.state in ('submitted', 'approved')) then
+    raise exception 'the sanctioned load is under review'
+      using errcode = 'check_violation', constraint = 'sanctioned_load_under_review';
+  end if;
+  if new.load_enhancement_required is distinct from old.load_enhancement_required
+     and old.state <> 'survey' then
+    raise exception 'the load increase is decided at the survey'
+      using errcode = 'check_violation', constraint = 'subsidy_load_decided';
+  end if;
+  if (new.registered_on is distinct from old.registered_on and new.registered_on > v_today)
+     or (new.feasibility_approved_on is distinct from old.feasibility_approved_on
+         and new.feasibility_approved_on > v_today)
+     or (new.net_meter_installed_on is distinct from old.net_meter_installed_on
+         and new.net_meter_installed_on > v_today)
+     or (new.inspected_on is distinct from old.inspected_on and new.inspected_on > v_today)
+     or (new.subsidy_credited_on is distinct from old.subsidy_credited_on
+         and new.subsidy_credited_on > v_today) then
+    raise exception 'a date of the subsidy is after today'
+      using errcode = 'check_violation', constraint = 'subsidy_date_in_future';
+  end if;
+  if new.state is not distinct from old.state then
+    return new;
+  end if;
+
+  if new.state = 'cancelled' then
+    if not app.has_perm('projects.write:entity') then
+      raise exception 'projects.write for the company cancels the flow' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if v_edge = 'dbt_tracking>completed' then
+    if not app.has_perm('projects.write:entity') then
+      raise exception 'projects.write for the company records the subsidy' using errcode = '42501';
+    end if;
+  elsif v_edge in ('survey>load_enhancement', 'survey>portal_registration',
+                   'load_enhancement>portal_registration', 'agreement>material',
+                   'material>installation', 'installation>qc') then
+    if not v_writes then
+      raise exception 'projects.write moves the flow' using errcode = '42501';
+    end if;
+  elsif v_edge = 'qc>net_metering' then
+    if not app.has_perm('projects.qc.signoff:entity') then
+      raise exception 'projects.qc.signoff signs off the QC' using errcode = '42501';
+    end if;
+  elsif v_edge in ('portal_registration>feasibility', 'feasibility>agreement',
+                   'net_metering>dbt_tracking') then
+    if not app.has_perm('projects.gate.approve:entity') then
+      raise exception 'projects.gate.approve leaves a gated stage' using errcode = '42501';
+    end if;
+    if not exists (select 1 from public.subsidy_gates g
+                    where g.application_id = old.id and g.gate = old.state and g.state = 'approved') then
+      raise exception 'the stage''s gate is not approved'
+        using errcode = 'check_violation', constraint = 'subsidy_gate_open';
+    end if;
+  else
+    raise exception 'the subsidy flow has no move %', v_edge
+      using errcode = 'check_violation', constraint = 'subsidy_stage_move';
+  end if;
+  if (v_edge = 'survey>load_enhancement' and not new.load_enhancement_required)
+     or (v_edge = 'survey>portal_registration' and new.load_enhancement_required) then
+    raise exception 'the survey decides whether the load is increased first'
+      using errcode = 'check_violation', constraint = 'subsidy_load_decided';
+  end if;
+  -- Every move guarded by the stage's documents, the gated ones included, asks them again.
+  if v_edge in ('survey>load_enhancement', 'survey>portal_registration',
+                'load_enhancement>portal_registration', 'portal_registration>feasibility',
+                'feasibility>agreement', 'agreement>material', 'installation>qc',
+                'qc>net_metering', 'net_metering>dbt_tracking')
+     and exists (select 1 from app.project_missing_documents(old.project_id, old.state)) then
+    raise exception 'the stage''s mandatory documents are not filed'
+      using errcode = 'check_violation', constraint = 'subsidy_documents_missing';
+  end if;
+  -- The order's solar modules: at least one, every one DCR (dcrRule(), question 5 (a)); then each
+  -- serial that went out (J8).
+  if v_edge = 'material>installation' then
+    if not exists (select 1 from app.subsidy_module_lines(old.project_id) m where m.qty > 0) then
+      raise exception 'the order has no solar modules'
+        using errcode = 'check_violation', constraint = 'subsidy_modules_missing';
+    end if;
+    if exists (select 1 from app.subsidy_module_lines(old.project_id) m
+                where m.qty > 0 and not m.is_dcr) then
+      raise exception 'a solar module of the order is not DCR'
+        using errcode = 'check_violation', constraint = 'subsidy_modules_not_dcr';
+    end if;
+    -- J8: every solar module serial that went out on the order's departed and delivered
+    -- dispatches is DCR-valid, and at least one went out (app.dcr_project_check()).
+    if pg_catalog.jsonb_array_length(app.dcr_project_check(old.project_id) -> 'problems') > 0 then
+      raise exception 'a solar module serial of the project is not DCR-valid'
+        using errcode = 'check_violation', constraint = 'dcr_serials_unvalidated';
+    end if;
+  end if;
+  if v_edge = 'feasibility>agreement' then
+    if new.sanctioned_load_kw is null then
+      raise exception 'the sanctioned load is not recorded'
+        using errcode = 'check_violation', constraint = 'sanctioned_load_missing';
+    end if;
+    new.sanctioned_load_locked_at := pg_catalog.now();
+  end if;
+  return new;
+end
+$$;

@@ -11891,7 +11891,7 @@
       "findHelper": "By name, for anyone who is not in the list below.",
       "on": "Who works on it",
       "someone": "Someone",
-      "about": "{role}, on {count, plural, =0 {no other project} one {# project} other {# projects}}.",
+      "about": "{role}, on {count, plural, =0 {no other project} one {# other project} other {# other projects}}.",
       "away": "Away on {date}, the day of the next visit.",
       "none": "Nobody of the company has this name.",
       "more": "More people match. Type a name to find them.",

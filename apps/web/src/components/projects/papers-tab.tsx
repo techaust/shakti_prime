@@ -68,6 +68,8 @@ export function PapersTab({
   const who = useTranslations('projects.waiting.who');
   const place = useStepPlace(flow, steps);
   const canFile = papers.mayFile;
+  /** An identity or bank paper is filed by whoever also reads them. */
+  const files = (key: Requirement) => canFile && !papers.fileElsewhere.includes(key);
   const router = useRouter();
   const [filing, setFiling] = useState<
     { view: CustomerDocumentsDto; requirementKey: Requirement | null } | undefined
@@ -143,7 +145,7 @@ export function PapersTab({
     // The one paper an engineer adds: the site photos, while the survey is not sent in.
     if (key === 'site_photos' && papers.surveyOpen) return t('giver.engineer');
     const from = t(`giver.${PAPER_GIVERS[key]}`);
-    return canFile ? from : `${from} ${t('managerFiles')}`;
+    return files(key) ? from : `${from} ${t('managerFiles')}`;
   };
   const needed = (list: ProjectPapersDto['neededNow'], where: boolean, action: boolean) =>
     list.map(({ requirementKey: key, stepKey }) => (
@@ -155,7 +157,7 @@ export function PapersTab({
           where ? t('laterFrom', { step: place(stepKey) ?? '', who: giver(key) }) : giver(key)
         }
         action={
-          action && canFile
+          action && files(key)
             ? fileButton(key, t('file'), t('fileNamed', { paper: docs(key) }))
             : undefined
         }
