@@ -519,7 +519,7 @@ describe('a check-in', () => {
       });
       const [sent] = [...at.office.checkIns.values()];
       expect(Math.abs(Date.parse(String(sent?.at)) - before)).toBeLessThan(60_000);
-      expect(Math.abs(Date.parse(String(sent?.phoneAt)) - before - hours * HOUR_MS)).toBeLessThan(
+      expect(Math.abs(Date.parse(String(sent?.deviceAt)) - before - hours * HOUR_MS)).toBeLessThan(
         60_000,
       );
       // Sent, it is still today's: the person is not asked to check in again.

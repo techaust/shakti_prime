@@ -27,7 +27,7 @@ const geoOf = ({ lat, lng, accuracyM }: Position) => ({
 /** Keeps the check-in's command, which waits for its photo, and takes its draft away. */
 async function send(
   engine: Engine,
-  { id, type, entityId, at, phoneAt, photoId, visit, position }: CheckInDraft,
+  { id, type, entityId, at, deviceAt, photoId, visit, position }: CheckInDraft,
 ): Promise<void> {
   await engine.enqueue({
     recordId: id,
@@ -38,7 +38,7 @@ async function send(
       entityId,
       type,
       at,
-      ...(phoneAt === undefined ? {} : { phoneAt }),
+      ...(deviceAt === undefined ? {} : { deviceAt }),
       ...(position === undefined ? {} : { geo: geoOf(position) }),
       selfieFileId: photoId,
       ...(visit === undefined ? {} : { projectId: visit.projectId, siteId: visit.siteId }),
@@ -56,16 +56,16 @@ async function send(
  */
 export async function recordCheckIn(
   engine: SyncEngine,
-  args: Omit<CheckInDraft, 'id' | 'photoId' | 'phoneAt' | 'position'> & {
+  args: Omit<CheckInDraft, 'id' | 'photoId' | 'deviceAt' | 'position'> & {
     photo: TakenPhoto;
     position: Position | undefined | Promise<Position | undefined>;
   },
 ): Promise<string> {
-  const { photo, position, at: phoneAt, ...made } = args;
+  const { photo, position, at: deviceAt, ...made } = args;
   const id = engine.newRecordId();
   beingPlaced.add(id);
   try {
-    const at = new Date(await engine.officeTime(Date.parse(phoneAt))).toISOString();
+    const at = new Date(await engine.officeTime(Date.parse(deviceAt))).toISOString();
     const photoId = await engine.addPhoto({
       purpose: 'attendance_selfie',
       entityId: made.entityId,
@@ -74,9 +74,9 @@ export async function recordCheckIn(
       contentType: photo.contentType,
       size: photo.size,
       sha256: photo.sha256,
-      takenAt: phoneAt,
+      takenAt: deviceAt,
     });
-    const draft: CheckInDraft = { ...made, id, at, phoneAt, photoId };
+    const draft: CheckInDraft = { ...made, id, at, deviceAt, photoId };
     changeDraft(engine, formOf(id), () => draft);
     // A place that cannot be read is no place: the check-in still goes.
     const place = await Promise.resolve(position).catch(() => undefined);
