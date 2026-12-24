@@ -59,14 +59,14 @@ import {
   tellAgain,
   notDelivered,
   cancelledWords,
-  useVisitMessages,
+  prepareVisitMessages,
 } from './support/visit-messages';
 
 // A customer hears that their visit is cancelled (docs/runs/phase7/fu-visit-cancelled.md), on real
 // Postgres: each event of a cancelled visit as the outbox wrote it, through the worker the registry
 // names for it, then the messaging worker with a fake client; nothing reaches WhatsApp. Company 4
 // is the suite's. Every name and number here is made up.
-useVisitMessages();
+prepareVisitMessages();
 
 describe('the customer hears of a cancelled visit once', () => {
   it('of one cancelled by hand, with its day, however often the event comes', async () => {

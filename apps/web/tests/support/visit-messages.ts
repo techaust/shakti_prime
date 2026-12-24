@@ -89,7 +89,7 @@ export async function mapTo(milestone: Milestone, made: WhatsAppTemplateDto, isA
 }
 
 /** The suite's people, number and templates, made before its tests and its map taken away after. */
-export function useVisitMessages(): void {
+export function prepareVisitMessages(): void {
   beforeAll(async () => {
     exec = await createTestPrincipal('executive');
     const pm = await createTestUser([{ entityId: E, roleKey: 'project_manager' }]);

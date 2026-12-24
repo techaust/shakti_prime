@@ -37,7 +37,7 @@ import {
   tellAgain,
   toldTo,
   toldVisit,
-  useVisitMessages,
+  prepareVisitMessages,
   visitOf,
   workers,
   writes,
@@ -51,7 +51,7 @@ import {
 // time, each person is told in their own chat, a word WhatsApp never answered for is doubted, and
 // where a customer cannot be told the office is asked to call. The same way through the workers as
 // visit-cancelled.test.ts.
-useVisitMessages();
+prepareVisitMessages();
 
 const words = (visit: Visit) => visitTimeWords(visit.startsAt);
 const timeNotTold = (project: Project) => noticesOf(project, 'visit_time_not_told');
@@ -366,7 +366,9 @@ describe('a move', () => {
     await moveVisit(visit, daysLater(visit.startsAt, 1));
     // The worker has read that the visit moved, and has not refused the message yet.
     const worker = sender(undefined, {
-      checked: async () => void (await moveVisit(visit, visit.startsAt)),
+      checked: async () => {
+        await moveVisit(visit, visit.startsAt);
+      },
     });
     expect(await worker.send(waiting)).toMatchObject({ status: 'sent' });
     expect(worker.sent.map((m) => m.bodyParameters[1])).toEqual([words(visit)]);
