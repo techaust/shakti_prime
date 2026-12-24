@@ -373,7 +373,7 @@ P11 was left to the areas of customers and quotes, as ruled.
 
 **How many questions an ordinary shared customer is** (the erasure's own count went from 2 to 5):
 - An enquiry **saved in the same step as the person** was already shown to be theirs: naming the person changes nothing, it stays 5.
-- An enquiry **made later**, for a customer already known, was nobody's: the lead, its place and everything written on it were asked about. On the same farm that is 8 questions, and **5 once the lead names its person** (a test holds both numbers; it has not run yet). Each further enquiry with its papers adds none, where it added two or more.
+- An enquiry **made later**, for a customer already known, was nobody's: the lead, its place and everything written on it were asked about. On the same farm that is 8 questions, and **6 once the lead names its person** (`shared-erasure.test.ts` holds both numbers). The lead and what is written on it are then theirs; its place is still asked about, since it may be the family's. A further enquiry adds at most its place, where it added two or more.
 - What is left are words, not records: a customer's name and GSTIN, notes on no enquiry, and what names somebody else. This slice cannot lower those.
 - The other way round: where somebody else asked again on the lead, or it named another before, it is asked about on purpose.
 
@@ -425,7 +425,14 @@ On 20,000 leads and a history of 5,000 entries, before the last merges:
 | The leads list, 51 rows | `opportunities_keyset_idx` | 0.14 ms |
 | The queue | `opportunities_entity_owner_idx` | about 0.1 ms |
 
-The search and the people of "Who asked?" have no plan yet: my measuring script asked for a function by a wrong name (`searchCallLeads` in place of `searchLeads`) and stopped there. That was the failed `explain.log`; no code of the slice failed. The script is mended and runs on the fresh database. The queue's new look for a change of person is one read of `activities` by its lead.
+On the new database after the suites, with 932 leads:
+
+| Read | Plan | Time |
+|---|---|---|
+| The search, with who asked beside each lead | `lead_search_ids()`, which this slice does not touch, takes 38.5 of it; then each hit's customer, place and asker by their keys, the asker 0.03 ms | 39.6 ms |
+| The people of "Who asked?" | the lead, its customer's people, their names and main numbers, each by an index | 0.95 ms |
+
+The failed `explain.log` was my measuring script, which asked for a function by a wrong name; no code of the slice failed. The queue's new look for a change of person is one read of `activities` by its lead.
 
 #### Checks
 | Check | On | Result |
