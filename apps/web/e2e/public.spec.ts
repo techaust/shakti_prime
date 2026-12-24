@@ -62,13 +62,17 @@ test('on paper the privacy notice is light, whatever the theme', async ({ page }
         );
         return [color, backgroundColor];
       };
-      return [of('body'), of('h1'), of('#notice-rights p')];
+      // The root's own scheme paints the paper's margins.
+      const { colorScheme: root } = getComputedStyle(document.documentElement);
+      return [of('body'), of('h1'), of('#notice-rights p'), root];
     });
   };
   await page.goto('/privacy');
   const light = await looks('light', 'screen');
   expect(await looks('dark', 'screen')).not.toEqual(light);
-  expect(await looks('dark', 'print')).toEqual(light);
+  await expect.poll(() => looks('dark', 'print')).toEqual(light);
+  // Though the theme script has written the dark scheme into the root's own style.
+  expect(await page.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
 });
 
 test.describe('with scripts off', () => {

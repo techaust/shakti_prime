@@ -3,6 +3,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { leadsTo } from '../../../tests/support/leads-to';
 
 // A file a person downloads by its address, opened after the sign-in ended (docs/07-security.md
 // §2): the browser shows whatever the address answers, so an answer without a page is an empty tab.
@@ -21,6 +22,14 @@ vi.mock('next/headers', () => ({
 vi.mock('../../auth/current-principal', () => ({
   currentPrincipal: () => session.caller(),
 }));
+/** Every way these routes have to the database and to the stored files. */
+const reads = vi.hoisted(() => ({ query: vi.fn(), command: vi.fn(), store: vi.fn() }));
+vi.mock('@shakti/domain', async (original) => ({
+  ...(await original<typeof import('@shakti/domain')>()),
+  executeQuery: reads.query,
+  executeCommand: reads.command,
+}));
+vi.mock('../../files/store', () => ({ fileStore: reads.store }));
 
 const ID = '0190a0b0-0000-7000-8000-000000000001';
 
@@ -45,18 +54,6 @@ const DOWNLOADS = [
   },
 ] as const;
 
-/** Where the answer leads: by its own header, or as Next.js reads the redirect a route throws. */
-async function leadsTo(answer: Promise<Response>): Promise<string | null> {
-  try {
-    const response = await answer;
-    return response.headers.get('location') ?? `answered ${String(response.status)}`;
-  } catch (thrown) {
-    const digest = (thrown as { digest?: unknown }).digest;
-    if (typeof digest !== 'string' || !digest.startsWith('NEXT_REDIRECT;')) throw thrown;
-    return digest.split(';').slice(2, -2).join(';');
-  }
-}
-
 const open = async (download: (typeof DOWNLOADS)[number]) => {
   const { GET } = (await download.load()) as {
     GET: (request: Request, context: { params: Promise<object> }) => Promise<Response>;
@@ -70,7 +67,11 @@ const open = async (download: (typeof DOWNLOADS)[number]) => {
 
 beforeEach(() => {
   session.caller = () => Promise.resolve(undefined);
+  vi.clearAllMocks();
 });
+const nothingRead = () => {
+  for (const read of Object.values(reads)) expect(read).not.toHaveBeenCalled();
+};
 
 describe('a download opened after the sign-in ended', () => {
   it('is one of the routes of the staff pages listed here', () => {
@@ -88,12 +89,14 @@ describe('a download opened after the sign-in ended', () => {
     expect(await open(d)).toBe(
       `/sign-in?reason=session_ended&returnTo=${encodeURIComponent(d.back)}`,
     );
+    nothingRead();
   });
 
   it.each(DOWNLOADS)('leads from $file to the code screen before the app is set up', async (d) => {
     session.caller = () =>
       Promise.reject(new DomainError('unauthorized', 'enrol first', { reason: 'totp_required' }));
     expect(await open(d)).toBe('/two-factor');
+    nothingRead();
   });
 
   it.each(DOWNLOADS)('says from $file when the sign-in could not be looked up', async (d) => {

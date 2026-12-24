@@ -44,6 +44,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leadsTo } from './support/leads-to';
 
 // G3's Phase 3 isolation sweep, the routes' and exports' part (docs/runs/phase3/g3-phase3-exit.md
 // point 1): the purchase order's PDF at its address, H4's report downloads
@@ -277,7 +278,13 @@ describe('the purchase order’s PDF at /procurement/orders/{id}/pdf (G3)', () =
   };
 
   it('answers the file only to a person holding procurement.rate.read in the company', async () => {
-    expect((await download(undefined)).status).toBe(401);
+    // Signed out: led to sign in and back to the file, with nothing of it read or answered.
+    const reads = vi.spyOn(state.store ?? expect.fail('no store'), 'get');
+    expect(await leadsTo(download(undefined))).toBe(
+      `/sign-in?reason=session_ended&returnTo=${encodeURIComponent(`/procurement/orders/${orderId}/pdf`)}`,
+    );
+    expect(reads).not.toHaveBeenCalled();
+    reads.mockRestore();
     const answered: string[] = [];
     for (const { label, principal } of SWEEP) {
       const response = await download(principal);

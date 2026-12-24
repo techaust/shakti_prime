@@ -43,6 +43,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
 import type { PrintRenderer } from '../src/print/renderer';
+import { leadsTo } from './support/leads-to';
 
 // U2's purchase order PDF through the render worker (ADR 0009, review R2): the render route, the
 // loader, the commands, the mail step's reads and the database are real; Chromium is a stand-in
@@ -436,7 +437,16 @@ describe('the order’s PDF a person downloads', () => {
     const elsewhere = await createTestPrincipal('inventory_manager', [3]);
     expect((await download(elsewhere, po.id)).status).toBe(404);
     expect((await download(manager, (await draft()).id)).status).toBe(404);
-    expect((await download(undefined, po.id)).status).toBe(401);
+    // Signed out: led to sign in and back, in the same way for a printed order, a draft and an order
+    // that never was, so that nothing is told of any; and no file is read.
+    const reads = vi.spyOn(state.store ?? expect.fail('no store'), 'get');
+    for (const id of [po.id, (await draft()).id, newId()]) {
+      expect(await leadsTo(download(undefined, id, '?download=1'))).toBe(
+        `/sign-in?reason=session_ended&returnTo=${encodeURIComponent(`/procurement/orders/${id}/pdf`)}`,
+      );
+    }
+    expect(reads).not.toHaveBeenCalled();
+    reads.mockRestore();
   });
 });
 

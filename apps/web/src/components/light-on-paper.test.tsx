@@ -9,7 +9,9 @@ describe('LightOnPaper', () => {
     expect(html).toMatch(/^<style>@media print \{ :root:root:root:root \{ /);
     expect(html).toContain(`--text: ${colors.text.light};`);
     expect(html).toContain(`--surface: ${colors.surface.light};`);
-    expect(html).toContain('color-scheme: light;');
+    // Without it the root's own style, which the theme script writes, would stay dark: seen in a
+    // browser by `e2e/public.spec.ts`.
+    expect(html).toContain('color-scheme: light !important;');
     // As the style's text, React writes a quote as an entity, which a browser would not read.
     expect(html).not.toContain('&');
   });
