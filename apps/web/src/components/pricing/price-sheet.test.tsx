@@ -431,3 +431,57 @@ describe('against what the database holds', () => {
     });
   });
 });
+
+describe('a long list typed down with no pause between the keys and no signal', () => {
+  const many = Array.from({ length: 30 }, (_, n) => ({
+    ...rows[0],
+    id: `019a0000-0000-7000-8000-${String(n).padStart(12, '0')}`,
+    name: `Cable ${String(n)}`,
+  }));
+
+  afterEach(() => {
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+  });
+
+  it('marks every price that did not leave, and leaves none on its way', async () => {
+    let wait = 0;
+    const noSignal = vi.fn(
+      () =>
+        new Promise((_, reject) => {
+          wait += 1;
+          setTimeout(() => {
+            reject(new TypeError('no signal'));
+          }, wait % 7);
+        }),
+    );
+    await unmount();
+    await mount(
+      <TypedPricesHolder priceListId={LIST} counts={sheet(many).counts} asked={{}}>
+        <PriceSheet
+          first={sheet(many)}
+          input={{ priceListId: LIST, view: 'not_priced' }}
+          typing
+          listName="Retail"
+        />
+      </TypedPricesHolder>,
+    );
+    actions.setPrice = noSignal;
+    actions.readPriceSheet = noSignal;
+    // As a browser runs it: a state is drawn, and its effects run a moment after.
+    Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
+    for (const box of table().querySelectorAll('input')) {
+      box.focus();
+      Reflect.set(HTMLInputElement.prototype, 'value', '10', box);
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      // The answers of the boxes above come in between.
+      await new Promise((next) => {
+        setTimeout(next, 0);
+      });
+    }
+    await vi.waitFor(() => {
+      expect(table().querySelectorAll('input[aria-invalid="true"]')).toHaveLength(many.length);
+    }, 5000);
+    expect(table().textContent).not.toContain(words.saving);
+  }, 20_000);
+});

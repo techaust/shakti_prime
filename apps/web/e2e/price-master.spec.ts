@@ -38,6 +38,23 @@ async function openItem(page: Page, base: '/price-master' | '/catalogue', name: 
   await expect(heading(page, name)).toBeVisible();
 }
 
+/** How far each name of two lines or more runs into the line under it, in pixels: none does. */
+const nameOverlaps = (page: Page) =>
+  page.locator('a[data-opens-row]:visible').evaluateAll((links) =>
+    links.flatMap((link) => {
+      const textOf = (node: Element) => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        return text;
+      };
+      const under = link.nextElementSibling;
+      if (under === null || textOf(link).getClientRects().length < 2) return [];
+      const overlap =
+        textOf(link).getBoundingClientRect().bottom - under.getBoundingClientRect().top;
+      return [Math.max(0, Math.round(overlap))];
+    }),
+  );
+
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
@@ -66,6 +83,14 @@ test.describe('as an Executive', () => {
       'In use',
     );
     await expectNoAxeViolations(page);
+    // On a narrow phone a name takes two lines, and the version stays under it.
+    const { width, height } = page.viewportSize() ?? { width: 1280, height: 800 };
+    await page.setViewportSize({ width: 320, height: 700 });
+    await expect(rowOf(page.locator('main'), list).filter({ visible: true })).toBeVisible();
+    const overlaps = await nameOverlaps(page);
+    expect(overlaps.length).toBeGreaterThan(0);
+    expect(Math.max(...overlaps)).toBeLessThanOrEqual(2);
+    await page.setViewportSize({ width, height });
     await page.getByRole('link', { name: list }).filter({ visible: true }).click();
     // A list in use is read here: a slip on it would reach the next quote.
     await expect(heading(page, list)).toBeVisible();
@@ -198,6 +223,15 @@ test.describe('as an Executive with a new price list', () => {
 
     await box(pump).fill('45000');
     await box(pump).press('Enter');
+    // The word that it is saved is read whole, inside its row, on a phone too.
+    const saved = page.getByText('Saved', { exact: true }).filter({ visible: true });
+    await expect(saved).toBeVisible();
+    const past = await saved.evaluate(
+      (word) =>
+        word.getBoundingClientRect().right -
+        (word.closest('li, tr') ?? document.body).getBoundingClientRect().right,
+    );
+    expect(past).toBeLessThanOrEqual(0);
     await expect(
       page.getByRole('status').filter({ hasText: /^(1 price|2 prices) saved$/ }),
     ).toBeAttached();
