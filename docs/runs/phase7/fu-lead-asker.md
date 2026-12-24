@@ -5,9 +5,9 @@
 | Branch | `fix/fu-lead-asker` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every way a lead is made, and whose data it is |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted, for the lead to read and edit; production waits for it |
-| Next step | the lead settles what is marked (lead to confirm) and "For the lead to decide"; the build waits for `fix/fu-erase-own` and `fix/fu-teams` on `main` |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869), Opus 5.6 at high, 24-12-2026 |
+| State | early check built (points 1 to 4 and the erasure's half of 5), waiting for its two reviews |
+| Next step | the two reviews and the lead's answers to the report; then whom to ask for (point 5) and point 6 |
 
 ## Brief
 Found by `fu-erase-own` (its second question): a lead names its customer and not the person of the customer who asked. When several people are on one customer, an erasure or a copy of somebody's data cannot tell whose a lead is, and a caller cannot tell whom to ask for. It is cheapest before the first real lead.
@@ -169,5 +169,66 @@ Any screen or word of `en.json`; which customer or open lead an enquiry goes to,
 ### 24-12-2026, the lead's answers
 
 Every mark (lead to confirm) stands as recommended: no composite key, no command to correct the person, `contactId` on the form's input, the rule for a known number decided in the ingest, a consent to whoever is known, the id in `enquiry_repeated`, the lead that loses its person after an undo, the lead's person first in the erasure, the call to the one who asked, and a message refused rather than sent to somebody else. Tier A, two reviews. The build opens when `fix/fu-erase-own`, `fix/fu-joined-customers` and `fix/fu-teams` are on `main`; point 6 may come last.
+
+### 24-12-2026, seat 16 (lane 869), early check
+
+Points 1 to 4 and the erasure's half of point 5 are built with their tests; stopped as the brief says. Not begun: whom to ask for (`queries/crm/lead-person.ts`, `askedBy`) and point 6. Ran in the cloud VM, worktree on 54331, by Opus 5.6 at high. No skill was loaded: the brief names none, and no table or command was added.
+
+**Merged in**
+- `origin/fix/fu-stock-lists` at `3f5c07889` (it has since reached `main` as #483; not taken again).
+- `origin/fix/fu-erase-own` at `2c0ebc641`, then once more at `27473575e`, which brought `main`'s #481. Its migrations are 0461 and 0462 here, this slice's are 0463 (the column) and 0464 (the functions), journal times rising. Its two commands' new inputs and its new read were set in the suites' lists here (see the runs below). **Not in:** its later `7851ea60b` (one read of `app.privacy_customer_audit()` made faster), `64889f68a` (a page test) and `7b6582548` (lint, a page part, and the same `routed_reason` line), since one more merge was allowed. None touches a function redefined here.
+- A clash no conflict showed: the teams line's `tasks.routed_reason` was missing from the erasure's `PRIVACY_SHARED`; added.
+
+**Built**
+- **Column:** `opportunities.contact_id`, empty allowed, a plain key, no index, no fill. `app.ensure_account_entity()` refuses a person who is not the customer's (`opportunities_contact_account_check`), a stranger and no one alike, when the lead is made and when its person or its customer changes; not when only the site does.
+- **The ways:** `LEAD_MAKERS` in `packages/db/src/testing/lead-makers.ts`. `createLead` and the import batch name the contact they make; `contactId` on the form's input, only with `existingAccountId`; else the customer's only person (`whoAsked()` in `crm/repeat-enquiry.ts`). The intake decides in SQL (`app.ingest_person()`, no request role may run it). Consents, the `enquiry_repeated` row and the audit row follow.
+- **Moves:** an undo moves people before leads, then empties the person of a lead that stays behind. `app.merge_customers()` and `app.merge_leads()` are unchanged.
+- **Erasure:** the person named decides first; another's chat or call counts only against a lead that names nobody; a repeat enquiry by another makes it asked about. A kept lead loses its person, an erased one keeps the link only to the person erased.
+- Documents: DATABASE, SECURITY §5, `phase1.md` §7.4, `docs/data/`.
+
+**Seen to fail first.** With the column there and the old functions and commands: 64 of 105 cases in the four domain files, 3 of 4 in `lead-person.test.ts` (db), 2 of 6 in `lead-makers.test.ts` (db). Some of the 64 fail because the old input refuses `contactId`, not on the rule itself; the breaks below cover those rules.
+
+**Each rule broken once: 30 breaks, all caught.** One was missed at first (the intake not holding its customer: a family's lead landed on a customer joined away); the case was added and catches it. The seven that touch the erasure or that case were run again after the last merge.
+
+**New tests:** db `lead-makers` 6, `lead-person` 4; domain `lead-makers` 12, `lead-person` 35, `lead-person-moves` 14, and 7 in `shared-erasure`.
+
+**Checks**
+
+**The full security suite, three runs on 54340.** No command let an assistant through in any of them.
+
+| Run | On | db | domain | web |
+|---|---|---|---|---|
+| 1 | `c645d9a60` | 3933 passed | **20 failed**, 3571 passed | not started (turbo stops) |
+| 2 | `08914b4b6` | 3933 passed | 3591 passed | **1 failed**, 871 passed, 3 skipped |
+| 3 | `b6b34acda` | 3933 passed | 3591 passed | 872 passed, 3 skipped |
+
+Run 3 ended `INTEGRATION PARTIAL`, security and dbverify rc=0. Runs 2 and 3 ran the same files. Since run 3 one line of one test changed (`1c96d517a`, below) and its own file was run again, 48 passed; the whole suite was **not** run again after it, as the lead allowed.
+
+- **Run 1, 19 of the 20:** two of the erasure's commands without their input in the refusal sweep. `privacy.request.erase` now needs `seen` and `privacy.request.item.choose` needs `recordIds`; `packages/domain/tests/security/command-inputs.ts` still had the old shapes, so they were refused as invalid before the guard was asked. Seat 8's branch has the same gap. With the inputs right, every assistant is refused at the guard.
+- **Run 1, the other one:** the erasure's read `listPrivacyItems` was not in the line's list, `several-company-reads.ts`: a clash of the two branches. It stands now in the group "for the roles as seeded, only a grant over whole companies", since `privacy.write` is the Executive's alone.
+- **Run 2:** `apps/web/tests/actions.test.ts:939`, "search the palette for a stock reader". It expects no customer for its own random tag but searched with six of its letters, and the search takes near spellings (0.4). It met "Farm …" of `erasure-support.ts` and "Ramesh …", which has the form of a name from this slice's `nameOf()`. Order and time play no part. Measured on run 3's own names with 2,500 random tags: 1,218 customers of company 1, a match 10.1 % of the time, 8.5 % without the 54 customers of this slice's tests. So `main` can fail the same way, this slice's test rows make it a little likelier, and its feature has no part in it. The test now asks with all twelve letters (no match in 2,500); every assertion is unchanged.
+
+**Other checks**
+- Typecheck of db, domain and web: passed. Contracts has no run of its own after the last merge.
+- Unit tests: contracts 382, db 242, domain 4440 passed. `web`'s were not run; only a file of its security suite changed.
+- `pnpm format:check`, `pnpm copy-lint`: passed. `pnpm db:generate`: nothing to migrate. `pnpm db:docs`: run and committed.
+- **`pnpm lint` fails:** `packages/domain/src/commands/privacy/requests.ts:467`, and by folder also `shared-erasure.test.ts:1350`. Both are seat 8's lines, put right in its `7b6582548`, which is not in here. The whole-repository run stops at the first, so the parts after it did not run; the folders touched here have no other error.
+- `check-doc-links.py`: 1 bad link, in `docs/runs/phase7/fu-label-files.md`, not this slice's.
+- No build, size budget or journeys: no file of `apps/web/src` was changed by this slice.
+
+**Plans** (5,781 people, 16,469 timeline rows): who holds a number 0.4 ms by `contact_phones_e164_idx`; the repeat rows of a customer with 100 leads 0.3 ms by the customer's timeline index, once for all; the undo's emptying 0.1 ms by `opportunities_account_idx`. `app.privacy_shared_records()` over 800 records: 245 to 270 ms, the old text on the same rows 253 to 282 ms. The page's whole read of them took 647 ms, 380 ms of it in the erasure branch's own join to `accounts` in `queries/privacy/items.ts` (4.5 million pairs compared): for seat 8.
+
+**For the lead to decide**
+1. **A right taken away on `account_contacts`.** `app_user` could move a link to another person or customer, which would leave a lead naming a stranger. It now updates only `role` and the stamps. Nothing in the code used more. The case in `crm-scope.test.ts` that expected the policy's refusal now expects the grant's, so the update policy's own contact clause has no test of its own any more.
+2. **Papers of a project follow the lead's person.** An order and project on a lead that names the asker are the asker's, so the kinds and days of papers filed there are in their copy, though a paper may be another's. The same happened already to a lead shown by its step.
+3. **An erased lead that names someone who stays** (chosen Erase) is emptied. The brief says only that the erased person's leads keep the link.
+4. **`crm.enquiry.route`** (a colleague's customer) takes no `contactId`, so there a consent still goes to the Owner. Nothing sends one until `vs-customers`.
+
+**Assumptions**
+- In the form two records are one person by the same name (`app.match_text()`) and a shared number; in the intake by `app.person_name_key()`, as the brief says. The form's is the stricter, so it can only leave a lead empty.
+- The form's answer shows the person when known, else the Owner; for an attached enquiry it shows the Owner, as before.
+- The intake holds the customer before it writes. A call that arrives during a join is now refused and finds the kept customer when it is tried again; before, its lead could land on the customer joined away.
+- A person already on both customers of an earlier join, undone out of order, could leave a lead emptied. No screen can make that today.
+- `seedPrivacySharedCustomer()`'s lead names nobody, since its case is about records that are both people's.
 
 ## Review
