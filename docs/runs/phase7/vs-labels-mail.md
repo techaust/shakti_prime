@@ -429,3 +429,7 @@ Point 10 asks for 9 or more. The letters reach it with M1 mended and M3 mended o
 - `copy-lint` and Prettier on the slice's folders pass. `check-doc-links.py` names `vs-kit.md` alone, not of this slice.
 
 **What I did not run or could not check:** the security suite in full, typecheck, ESLint and `js-budget` (the builder's results stand, and CI runs them); the dark and phone projects (labels and letters are light only, drawn once); the pictures against baselines, which the prep makes; any real mail program, any real printer, any paper. No email was sent.
+
+### 24-12-2026, seat 1 (lane 827): check of the fixes
+
+Work in progress: read at 5486c1e2f, the checks run now.
