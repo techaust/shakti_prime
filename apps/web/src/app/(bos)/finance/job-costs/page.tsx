@@ -11,13 +11,13 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { ReactNode } from 'react';
 import {
   listJobCosts,
   listJobsOverBudget,
   readJobCostSummary,
 } from '../../../../actions/job-costs';
 import { JobTotals } from '../../../../components/finance/job-totals';
+import { dayValues } from '../../../../components/finance/day';
 import { JobsList } from '../../../../components/finance/jobs-list';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
@@ -190,19 +190,14 @@ export default async function JobCostsPage({
 async function Summary({ summary }: { summary: JobCostSummaryDto }) {
   const t = await getTranslations('jobCosts');
   const { from, to, total } = summary;
-  const day = (value: string) => (chunks: ReactNode) => (
-    <time dateTime={value} className="whitespace-nowrap">
-      {chunks}
-    </time>
-  );
   const billed = total.jobs - total.noRevenueJobs;
   return (
     <>
       {t.rich('period', {
         fromDay: formatDate(from),
         toDay: formatDate(to),
-        from: day(from),
-        to: day(to),
+        from: dayValues(from).time,
+        to: dayValues(to).time,
       })}{' '}
       {total.jobs === 0
         ? null

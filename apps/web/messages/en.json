@@ -15103,7 +15103,8 @@
       "manager": "Manager's approval",
       "accounts": "Accounts' approval",
       "paid": "Paid back",
-      "notYet": "Not yet"
+      "notYet": "Not yet",
+      "taken": "{by}, <time>{when}</time>"
     },
     "band": {
       "you": "This claim waits for you",

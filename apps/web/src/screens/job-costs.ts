@@ -133,7 +133,7 @@ export function jobCostsHref(company: string | undefined, place: Partial<JobCost
     engineer: place.engineerId,
     state: place.state,
     show: place.show,
-  }) as Route;
+  });
 }
 
 /** One job's sheet. */

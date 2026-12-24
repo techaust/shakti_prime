@@ -10,7 +10,10 @@ import { dayValues } from './day';
 import type { AskedWords } from './tally-record-questions';
 
 /** What a record from Tally is called by: its kind and its number there. */
-type Named = { type: TallyVoucherType; voucherNo: string };
+interface Named {
+  type: TallyVoucherType;
+  voucherNo: string;
+}
 
 /** The names of Tally's records as the money screens write them. */
 export async function recordWords() {

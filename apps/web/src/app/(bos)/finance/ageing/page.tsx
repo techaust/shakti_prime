@@ -11,7 +11,7 @@ import { BarChart } from '@shakti/ui/bar-chart';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { WORKSHOP_DEFAULTS } from '@shakti/domain';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { listPaymentsDue, readCustomerReach } from '../../../../actions/collections';
@@ -132,9 +132,7 @@ export default async function PaymentsDuePage({
           detail={t('toMatchNote')}
           action={
             <Button asChild variant="secondary">
-              <Link
-                href={withQuery('/finance/reconciliation', { company: company.param }) as Route}
-              >
+              <Link href={withQuery('/finance/reconciliation', { company: company.param })}>
                 {t('openTallyWork')}
               </Link>
             </Button>

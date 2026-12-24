@@ -8,7 +8,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { readExpenseClaim } from '../../../../../actions/expense-approval';
-import { DateTime } from '../../../../../components/date-time';
+import { DateTime, momentValues } from '../../../../../components/date-time';
 import { ApproveClaim, TurnDownClaim } from '../../../../../components/finance/claim-questions';
 import { ClaimSpends } from '../../../../../components/finance/claim-spends';
 import { dayValues } from '../../../../../components/finance/day';
@@ -81,13 +81,7 @@ export default async function ExpenseClaimPage({
       ? 'accounts'
       : undefined;
   const taken = (at: { by: string; at: string } | null) =>
-    at === null ? (
-      t('claim.notYet')
-    ) : (
-      <>
-        {at.by}, <DateTime value={at.at} />
-      </>
-    );
+    at === null ? t('claim.notYet') : t.rich('claim.taken', { by: at.by, ...momentValues(at.at) });
 
   return (
     <Page

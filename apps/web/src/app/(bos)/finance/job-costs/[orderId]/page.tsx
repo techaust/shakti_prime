@@ -89,13 +89,13 @@ export default async function JobCostPage({
     variance: rollup.variance === null ? null : toPaise(rollup.variance),
     budgetIncomplete: rollup.budgetIncomplete,
   });
-  const about = [
+  const about = `${[
     t('order', { order: sheet.soNo }),
     sheet.segment === null ? null : lines(sheet.segment),
     company.name,
   ]
     .filter((part) => part !== null)
-    .join(', ');
+    .join(', ')}.`;
   return (
     <Page
       width="detail"
@@ -104,7 +104,7 @@ export default async function JobCostPage({
       badge={over ? <StatusBadge tone="danger">{t('over')}</StatusBadge> : undefined}
       description={
         <>
-          {about}.{' '}
+          {about}{' '}
           {sheet.confirmedAt === null
             ? t('notConfirmed')
             : t.rich('confirmed', dayValues(istDay(new Date(sheet.confirmedAt))))}

@@ -73,7 +73,7 @@ const inAddress = (company: string | undefined, place: ClaimsPlace) => ({
 
 /** The list at a place, for a company the address has to name or not (`MoneyCompany.param`). */
 export function expenseClaimsHref(company: string | undefined, place: ClaimsPlace): Route {
-  return withQuery(EXPENSES_PATH, inAddress(company, place)) as Route;
+  return withQuery(EXPENSES_PATH, inAddress(company, place));
 }
 
 /** One claim's page, which leads back to the place it was opened from. */
@@ -82,12 +82,12 @@ export function expenseClaimHref(
   claimId: string,
   place: ClaimsPlace,
 ): Route {
-  return withQuery(`${EXPENSES_PATH}/${claimId}`, inAddress(company, place)) as Route;
+  return withQuery(`${EXPENSES_PATH}/${claimId}`, inAddress(company, place));
 }
 
 /** Pay a month, for a company, with a month chosen when given. */
 export function reimbursementsHref(company: string | undefined, month?: string): Route {
-  return withQuery(`${EXPENSES_PATH}/reimbursements`, { company, month }) as Route;
+  return withQuery(`${EXPENSES_PATH}/reimbursements`, { company, month });
 }
 
 /** How many months back Accounts may pay, newest first. */

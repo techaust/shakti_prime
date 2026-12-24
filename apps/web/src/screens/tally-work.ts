@@ -22,17 +22,17 @@ export function recordsHref(
     company,
     view: view === 'matched' ? view : undefined,
     show,
-  }) as Route;
+  });
 }
 
 /** The page that finds the order of one record. */
 export function findOrderHref(company: string | undefined, voucherId: string): Route {
-  return withQuery(`/finance/reconciliation/${voucherId}`, { company }) as Route;
+  return withQuery(`/finance/reconciliation/${voucherId}`, { company });
 }
 
 /** The daily checks that wait. */
 export function dailyChecksHref(company: string | undefined): Route {
-  return withQuery('/tally-checks', { company }) as Route;
+  return withQuery('/tally-checks', { company });
 }
 
 /** One daily check and the records it found gone. */
@@ -41,7 +41,7 @@ export function dailyCheckHref(
   snapshotId: string,
   show?: string,
 ): Route {
-  return withQuery(`/tally-checks/${snapshotId}`, { company, show }) as Route;
+  return withQuery(`/tally-checks/${snapshotId}`, { company, show });
 }
 
 /** The months of the month-end stock, or one of them. */
@@ -49,10 +49,10 @@ export function monthStockHref(
   company: string | undefined,
   { month, show }: { month?: string; show?: string } = {},
 ): Route {
-  return withQuery('/finance/stock-valuation', { company, month, show }) as Route;
+  return withQuery('/finance/stock-valuation', { company, month, show });
 }
 
 /** The form that records a month's stock. */
 export function recordStockHref(company: string | undefined, month?: string): Route {
-  return withQuery('/finance/stock-valuation/new', { company, month }) as Route;
+  return withQuery('/finance/stock-valuation/new', { company, month });
 }

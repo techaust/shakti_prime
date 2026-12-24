@@ -1,6 +1,7 @@
 // A list that grows in place: "Load more" is a link that asks for more of the same list, so the way
 // back finds it as long as it was, and a filter chosen meanwhile starts nothing over.
 
+import type { Route } from 'next';
 import type { ActionResult } from '../actions/result';
 
 /** How many rows each step adds. */
@@ -50,11 +51,11 @@ export async function readGrown<T, P extends ListPage<T>>(
 export function withQuery(
   pathname: string,
   query: Readonly<Record<string, string | undefined>>,
-): string {
+): Route {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined && value !== '') params.set(name, value);
   }
   const rest = params.toString();
-  return rest === '' ? pathname : `${pathname}?${rest}`;
+  return `${pathname}${rest === '' ? '' : '?'}${rest}` as Route;
 }

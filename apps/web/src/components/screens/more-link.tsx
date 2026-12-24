@@ -6,10 +6,10 @@ import Link, { useLinkStatus } from 'next/link';
 import type { ReactNode } from 'react';
 
 /** Load more, as a link to the longer list: the page stays where it is and says that it works. */
-export function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+export function MoreLink({ href, children }: { href: Route; children: ReactNode }) {
   return (
     <Button asChild variant="secondary" size="sm">
-      <Link href={href as Route} scroll={false} replace prefetch={false}>
+      <Link href={href} scroll={false} replace prefetch={false}>
         <Working>{children}</Working>
       </Link>
     </Button>

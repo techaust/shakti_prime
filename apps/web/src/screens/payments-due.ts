@@ -1,12 +1,6 @@
-import {
-  AgeingKindSchema,
-  PaymentsDueSortSchema,
-  PaymentsDueViewSchema,
-  type AgeingKind,
-  type PaymentsDueSort,
-  type PaymentsDueView,
-} from '@shakti/contracts';
+import type { AgeingKind, PaymentsDueSort, PaymentsDueView } from '@shakti/contracts';
 import type { Route } from 'next';
+import { AGEING_KINDS, PAYMENTS_DUE_SORTS, PAYMENTS_DUE_VIEWS } from './contract-values';
 import { withQuery } from './grown-list';
 import { oneParam } from './money-company';
 
@@ -30,14 +24,11 @@ export interface PaymentsDuePlace {
 export const PAYMENTS_DUE_SEARCH_LEAST = 3;
 
 export function paymentsDuePlace(query: Query): PaymentsDuePlace {
-  const view = PaymentsDueViewSchema.safeParse(query.view);
-  const kind = AgeingKindSchema.safeParse(query.kind);
-  const sort = PaymentsDueSortSchema.safeParse(query.sort);
   const q = oneParam(query.q)?.slice(0, 80);
   return {
-    view: view.success ? view.data : 'long_late',
-    kind: kind.success ? kind.data : 'all',
-    sort: sort.success ? sort.data : 'oldest',
+    view: PAYMENTS_DUE_VIEWS.find((view) => view === query.view) ?? 'long_late',
+    kind: AGEING_KINDS.find((kind) => kind === query.kind) ?? 'all',
+    sort: PAYMENTS_DUE_SORTS.find((sort) => sort === query.sort) ?? 'oldest',
     q: q !== undefined && q.length >= PAYMENTS_DUE_SEARCH_LEAST ? q : undefined,
     show: oneParam(query.show),
   };
@@ -61,7 +52,7 @@ export function paymentsDueHref(
   place: PaymentsDuePlace,
   change: Partial<PaymentsDuePlace> = {},
 ): Route {
-  return withQuery(PAYMENTS_DUE_PATH, inAddress({ ...place, ...change }, company)) as Route;
+  return withQuery(PAYMENTS_DUE_PATH, inAddress({ ...place, ...change }, company));
 }
 
 /** What one customer owes, reached from a place of the list. */
@@ -70,5 +61,5 @@ export function customerDuesHref(
   accountId: string,
   place: PaymentsDuePlace,
 ): Route {
-  return withQuery(`${PAYMENTS_DUE_PATH}/${accountId}`, inAddress(place, company)) as Route;
+  return withQuery(`${PAYMENTS_DUE_PATH}/${accountId}`, inAddress(place, company));
 }
