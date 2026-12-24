@@ -11,11 +11,12 @@ import {
   claimRows,
   claimWork,
   dropReceipt,
-  giveUpClaimChange,
   handOverClaim,
   openRefusedClaim,
   refusedClaim,
   sendClaim,
+  takeOffClaim,
+  waitingClaims,
   type OfficeClaim,
 } from './claims';
 import { keptDrafts } from './drafts';
@@ -116,12 +117,7 @@ function phone() {
     office: (await database.get(SYNC_TABLES.expenseClaims).query().fetch()).map(
       (r) => ({ ...(r as unknown as { record: object }).record, id: r.id }) as OfficeClaim,
     ),
-    waiting: (await engine.unseenCommands()).map(({ name, input, photos, status }) => ({
-      name,
-      input,
-      photos,
-      sent: status === 'sent',
-    })),
+    waiting: await waitingClaims(engine),
     drafts: (await keptDrafts(engine)).map((d) => d.value as ClaimWork),
   });
   const openAgain = async () => {
@@ -416,7 +412,7 @@ describe('the receipts of a claim nobody goes on with', () => {
     await p.engine.syncOnce();
     const [item] = await p.engine.toCheck();
     if (item === undefined) throw new Error('nothing was refused');
-    await giveUpClaimChange(p.engine, item);
+    await takeOffClaim(p.engine, item);
     expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 0 });
     expect((await gone(p)).map((x) => x.id)).toEqual(work.localPhotos);
     // The other claim's receipt is its own.
