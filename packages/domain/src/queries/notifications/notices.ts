@@ -106,12 +106,16 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
          where pr.id = case when p.subject_type = 'project' then p.subject_id
                             else (p.payload_json ->> 'projectId')::uuid end
            and pr.entity_id = p.entity_id
+         -- Read for each row by its key. Without the limit the planner may join the page to the
+         -- whole table, and then asks of every project whether it is the reader's own.
+         limit 1
       ) pj on true
       left join lateral (
         select d.dispatch_no, d.sales_order_id, so.account_id
           from dispatches d
           left join sales_orders so on so.id = d.sales_order_id and so.entity_id = d.entity_id
          where p.subject_type = 'dispatch' and d.id = p.subject_id and d.entity_id = p.entity_id
+         limit 1
       ) dp on true
       left join lateral (
         select po.po_no, v.name as vendor_name
@@ -119,6 +123,7 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join vendors v on v.id = po.vendor_id
          where p.subject_type = 'purchase_order' and po.id = p.subject_id
            and po.entity_id = p.entity_id
+         limit 1
       ) pu on true
      order by p.created_at desc, p.id desc`;
 }

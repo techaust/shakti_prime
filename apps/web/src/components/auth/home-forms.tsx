@@ -27,7 +27,7 @@ export function ChangePasswordForm() {
       onSubmit={blockWhilePending(pending)}
       className="flex flex-col gap-4"
     >
-      <h2 className="font-semibold">{t('title')}</h2>
+      <h2 className="text-h3">{t('title')}</h2>
       <Field label={t('current')} id="currentPassword">
         <PasswordTextInput
           id="currentPassword"
@@ -66,7 +66,7 @@ export function ChangePasswordForm() {
         errorKey={state.error}
         reference={state.reference}
       />
-      <Button type="submit" variant="secondary" pending={pending}>
+      <Button type="submit" variant="secondary" className="self-start" pending={pending}>
         {t('submit')}
       </Button>
     </form>

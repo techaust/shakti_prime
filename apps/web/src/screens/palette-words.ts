@@ -95,7 +95,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'change-password': 'password, new password, forgot password, reset password, security',
   'notification-settings': 'notification, alert, sound, reminder, bell, phone alert, mute',
   // The palette's actions (`PALETTE_ACTIONS`).
-  'new-lead': 'add lead, add customer, new customer, new enquiry, create lead',
+  'new-lead': 'new lead, add lead, add customer, new customer, new enquiry, create lead',
+  'walk-in': 'counter customer, shop customer, showroom, visitor, new customer at the counter',
   'new-import': 'upload, bulk upload, load excel',
   invite: 'add user, new user, add staff, new staff, new employee, add employee, new login',
 };

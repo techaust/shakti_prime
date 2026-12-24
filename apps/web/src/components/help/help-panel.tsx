@@ -15,13 +15,15 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { loadHelp, requestGuide, sendFeedback, type HelpView } from '../../actions/help';
 import { helpScreenOf } from '../../help/registry';
 import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
+import { usesOwnHelpKey } from '../../screens/help';
 import { useOpenFile } from '../files/use-open-file';
 import { waitForFile } from '../files/wait-for-file';
 import { FailureMessage } from '../screens/failure';
+import { ReadFailed } from '../screens/read-failed';
 import { useCommand, useQuery } from '../screens/use-command';
 import { HelpBlocks } from './help-blocks';
 
@@ -49,15 +51,12 @@ export function HelpPanel({
   const help = useQuery<HelpView>();
   const { load } = help;
 
+  const read = useCallback(() => {
+    load(() => loadHelp(pathname), setLoaded);
+  }, [load, pathname]);
   useEffect(() => {
-    if (!open) return;
-    load(
-      () => loadHelp(pathname),
-      (data) => {
-        setLoaded(data);
-      },
-    );
-  }, [open, pathname, load]);
+    if (open) read();
+  }, [open, read]);
 
   const close = () => {
     onOpenChange(false);
@@ -75,21 +74,33 @@ export function HelpPanel({
       >
         <SheetHeader>
           <SheetTitle>{view?.title ?? t('open')}</SheetTitle>
-          <SheetDescription>{t('panelIntro')}</SheetDescription>
+          <SheetDescription>
+            {t(usesOwnHelpKey(pathname) ? 'panelIntroOwnKey' : 'panelIntro')}
+          </SheetDescription>
         </SheetHeader>
-        <FailureMessage failure={help.failure} />
-        {view === undefined ? (
-          help.pending ? (
-            <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-16" />
-              <Skeleton className="h-16" />
-            </div>
-          ) : null
+        {view !== undefined ? null : help.failure === undefined ? (
+          <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
         ) : (
-          <HelpBlocks blocks={view.blocks} onNavigate={close} />
+          <ReadFailed
+            title={t('readFailed')}
+            failure={help.failure}
+            pending={help.pending}
+            onRetry={read}
+          />
         )}
-        {view?.guide === true ? <GuideSection open={open} /> : null}
+        {view === undefined ? null : <HelpBlocks blocks={view.blocks} onNavigate={close} />}
+        {view === undefined ? null : view.guide ? (
+          <GuideSection open={open} />
+        ) : (
+          <section className="border-border flex flex-col gap-2 border-t pt-4">
+            <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
+            <p className="text-text-muted text-sm">{t('noGuide')}</p>
+          </section>
+        )}
         {view === undefined ? null : <FeedbackForm key={view.screen} screen={view.screen} />}
       </SheetContent>
     </Sheet>

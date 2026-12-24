@@ -6,313 +6,227 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetHeader,
   SheetTitle,
   Skeleton,
   toast,
 } from '@shakti/ui';
+import { DoneIcon, NotificationsIcon, SettingsIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   listNotices,
   markAllNoticesRead,
-  markNoticesRead,
   type NoticeView,
+  type NoticeViewPage,
 } from '../../actions/notifications';
-
-/** A page of notices as the centre reads it. */
-interface NoticePage {
-  items: NoticeView[];
-  nextCursor: string | null;
-}
-import type { SlaDismissReason } from '@shakti/contracts';
-import { dismissLateStep } from '../../actions/projects';
-import { noticeHref } from '../../screens/notices';
-import { DateTime } from '../date-time';
-import { PushToggle } from './push-toggle';
 import { FailureMessage } from '../screens/failure';
+import { ReadFailed } from '../screens/read-failed';
 import { useCommand, useQuery } from '../screens/use-command';
+import type { CompanyOption } from '../shell/menu-triggers';
+import { NoticeRow } from './notice-row';
 
 const PAGE_SIZE = 20;
-/** AG2: why a late step's notice is not needed. */
-const NOT_LATE: SlaDismissReason = 'not_late';
-const IN_HAND: SlaDismissReason = 'in_hand';
 
 /**
  * The notification centre (docs/03-roadmap-appendix/phase1.md §8.1), a panel from the right: the caller's
- * notices in the companies being viewed, newest first, a page at a time. Opening a notice takes
- * the person to the screen they act on and marks it read; each unread notice can be marked read
- * where it is, and all of them at once. Loaded when the bell is first pressed; the list is read
- * afresh each time it opens.
+ * notices in the companies being viewed, the new ones and then the earlier ones, newest first, a
+ * page at a time. Opening a notice takes the person to the screen they act on and marks it read;
+ * each new one can be marked read where it is, and all of them at once. An empty centre says what
+ * will come to this person. Loaded when the bell is first pressed; the list is read afresh each
+ * time it opens, and a read that failed says so and offers to read it again.
  */
 export function NotificationPanel({
   open,
   onOpenChange,
   onUnreadChange,
-  pushKey,
+  companies,
 }: {
-  /** The app's public key for alerts; null when alerts are not set up. */
-  pushKey: string | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Tells the bell how its count changed. */
   onUnreadChange: (change: (count: number) => number) => void;
+  /** The person's companies, whose names a notice says. */
+  companies: readonly CompanyOption[];
 }) {
   const t = useTranslations('notifications');
-  const [page, setPage] = useState<NoticePage | undefined>();
-  const first = useQuery<NoticePage>();
-  const more = useQuery<NoticePage>();
+  const shell = useTranslations('shell');
+  const [page, setPage] = useState<NoticeViewPage | undefined>();
+  const list = useRef<HTMLDivElement>(null);
+  const [focusOn, setFocusOn] = useState<string | undefined>();
+  const first = useQuery<NoticeViewPage>();
+  const more = useQuery<NoticeViewPage>();
   const readAll = useCommand(markAllNoticesRead);
   const { load } = first;
 
+  const read = useCallback(() => {
+    load(() => listNotices({ limit: PAGE_SIZE }), setPage);
+  }, [load]);
   useEffect(() => {
-    if (!open) return;
-    load(
-      () => listNotices({ limit: PAGE_SIZE }),
-      (data) => {
-        setPage(data);
-      },
-    );
-  }, [open, load]);
+    if (open) read();
+  }, [open, read]);
 
   const items = page?.items ?? [];
-  const unread = items.filter((n) => n.readAt === null).length;
+  const fresh = items.filter((n) => n.readAt === null);
+  const earlier = items.filter((n) => n.readAt !== null);
+  const close = () => {
+    onOpenChange(false);
+  };
 
+  /** Marks notices read here. The button that did it is gone, so the next notice takes the focus. */
   function markedRead(ids: readonly string[]) {
     const now = new Date().toISOString();
-    setPage((current) =>
-      current === undefined
-        ? current
-        : {
-            ...current,
-            items: current.items.map((n) =>
-              ids.includes(n.id) && n.readAt === null ? { ...n, readAt: now } : n,
-            ),
-          },
+    if (list.current?.contains(document.activeElement) === true) {
+      const at = fresh.findIndex((n) => ids.includes(n.id));
+      setFocusOn((fresh[at + 1] ?? fresh[at - 1] ?? fresh[at])?.id);
+    }
+    setPage(
+      (current) =>
+        current && {
+          ...current,
+          items: current.items.map((n) =>
+            ids.includes(n.id) && n.readAt === null ? { ...n, readAt: now } : n,
+          ),
+        },
     );
   }
+  useEffect(() => {
+    if (focusOn === undefined) return;
+    const row = list.current?.querySelector(`[data-notice="${focusOn}"]`);
+    // Its Mark as read button, or its link once it is read too.
+    (row?.querySelector<HTMLElement>(':scope > button') ?? row?.querySelector('a'))?.focus();
+  }, [focusOn]);
+
+  function loadMore(cursor: string) {
+    more.load(
+      () => listNotices({ limit: PAGE_SIZE, cursor }),
+      (next) => {
+        setPage((current) => ({
+          ...next,
+          items: [
+            ...(current?.items ?? []),
+            ...next.items.filter((n) => !current?.items.some((c) => c.id === n.id)),
+          ],
+        }));
+      },
+    );
+  }
+
+  const rows = (notices: readonly NoticeView[]) =>
+    notices.map((notice) => (
+      <NoticeRow
+        key={notice.id}
+        notice={notice}
+        company={companies.find((c) => c.entityId === notice.entityId)?.label}
+        onOpen={close}
+        onRead={() => {
+          markedRead([notice.id]);
+          onUnreadChange((count) => Math.max(0, count - 1));
+        }}
+      />
+    ));
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
         closeLabel={t('close')}
-        className="flex w-full max-w-md flex-col gap-4 p-4"
+        className="flex w-full max-w-105 flex-col gap-3 px-5 py-3.5 max-md:max-w-none max-md:border-0 max-md:px-4 md:rounded-l-xl"
       >
-        <SheetHeader>
-          <SheetTitle>{t('panelTitle')}</SheetTitle>
-          <SheetDescription>{t('panelIntro')}</SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={unread === 0}
-            pending={readAll.pending}
-            onClick={() => {
-              readAll.run(undefined, () => {
-                markedRead(items.map((n) => n.id));
-                onUnreadChange(() => 0);
-                toast.success(t('allRead'));
-              });
-            }}
-          >
-            {t('markAllRead')}
-          </Button>
-          <Link
-            href="/settings/notifications"
-            className="text-accent-text text-sm underline-offset-4 hover:underline"
-            onClick={() => {
-              onOpenChange(false);
-            }}
-          >
-            {t('openSettings')}
-          </Link>
-        </div>
-        <FailureMessage failure={first.failure ?? readAll.failure ?? more.failure} />
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {page === undefined ? (
-            first.pending ? (
-              <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
-                <Skeleton className="h-16" />
-                <Skeleton className="h-16" />
-                <Skeleton className="h-16" />
-              </div>
-            ) : null
-          ) : items.length === 0 ? (
-            <EmptyState message={t('empty')} />
-          ) : (
-            <ul aria-label={t('panelTitle')} className="flex flex-col gap-2">
-              {items.map((notice) => (
-                <NoticeRow
-                  key={notice.id}
-                  notice={notice}
-                  onOpen={() => {
-                    onOpenChange(false);
-                  }}
-                  onRead={() => {
-                    markedRead([notice.id]);
-                    onUnreadChange((count) => Math.max(0, count - 1));
-                  }}
-                />
-              ))}
-            </ul>
-          )}
-          {page?.nextCursor == null ? null : (
+        <div className="flex min-h-8 items-center gap-2 pr-9 max-md:min-h-11 max-md:pr-11">
+          <SheetTitle className="mr-auto">{t('panelTitle')}</SheetTitle>
+          {fresh.length === 0 ? null : (
             <Button
-              variant="secondary"
               size="sm"
-              className="mt-3"
-              pending={more.pending}
+              variant="ghost"
+              pending={readAll.pending}
               onClick={() => {
-                const cursor = page.nextCursor ?? undefined;
-                more.load(
-                  () => listNotices({ limit: PAGE_SIZE, cursor }),
-                  (next) => {
-                    setPage((current) => ({
-                      items: [
-                        ...(current?.items ?? []),
-                        ...next.items.filter((n) => !current?.items.some((c) => c.id === n.id)),
-                      ],
-                      nextCursor: next.nextCursor,
-                    }));
-                  },
-                );
+                readAll.run(undefined, () => {
+                  markedRead(items.map((n) => n.id));
+                  onUnreadChange(() => 0);
+                  toast.success(t('allRead'));
+                });
               }}
             >
-              {t('loadMore')}
+              {t('markAllRead')}
             </Button>
           )}
         </div>
-        <section className="border-border flex flex-col gap-2 border-t pt-3">
-          <h3 className="text-sm font-medium">{t('settings.browserHeading')}</h3>
-          <PushToggle publicKey={pushKey} />
-        </section>
+        <SheetDescription className="sr-only">{t('panelIntro')}</SheetDescription>
+        <FailureMessage failure={readAll.failure} />
+        {first.failure !== undefined ? (
+          <ReadFailed
+            title={t('readFailed')}
+            failure={first.failure}
+            pending={first.pending}
+            onRetry={read}
+          />
+        ) : page === undefined ? (
+          <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={<NotificationsIcon />}
+            title={t('emptyTitle')}
+            message={page.empty?.text}
+            action={
+              <Button asChild variant="secondary">
+                <Link href="/home" onClick={close}>
+                  {t('goHome')}
+                </Link>
+              </Button>
+            }
+          />
+        ) : (
+          <div ref={list} tabIndex={-1} className="flex flex-col focus:outline-none">
+            {fresh.length === 0 ? (
+              <p className="text-text-muted flex items-center gap-2 pb-2">
+                <DoneIcon aria-hidden className="size-4 shrink-0" />
+                {t('allReadLine')}
+              </p>
+            ) : (
+              <Group title={t('new')}>{rows(fresh)}</Group>
+            )}
+            {earlier.length === 0 ? null : <Group title={t('earlier')}>{rows(earlier)}</Group>}
+            <FailureMessage failure={more.failure} />
+            {page.nextCursor === null ? null : (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-3 self-start"
+                pending={more.pending}
+                onClick={() => {
+                  if (page.nextCursor !== null) loadMore(page.nextCursor);
+                }}
+              >
+                {more.failure === undefined ? t('loadMore') : shell('partRetry')}
+              </Button>
+            )}
+          </div>
+        )}
+        {page !== undefined && (items.length > 0 || page.empty?.choices === true) ? (
+          <Link
+            href="/settings/notifications"
+            className="text-accent-text inline-flex min-h-8 items-center gap-2 self-start underline-offset-4 hover:underline max-md:min-h-11"
+            onClick={close}
+          >
+            <SettingsIcon aria-hidden className="size-4 shrink-0" />
+            {t('openSettings')}
+          </Link>
+        ) : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-/** One notice: its sentence, the customer or quote it is about, when, and whether it was read. */
-function NoticeRow({
-  notice,
-  onOpen,
-  onRead,
-}: {
-  notice: NoticeView;
-  onOpen: () => void;
-  onRead: () => void;
-}) {
-  const t = useTranslations('notifications');
-  const mark = useCommand(markNoticesRead);
-  // AG2: a late step's notice is marked Not needed where it is, with why.
-  const dismiss = useCommand(dismissLateStep);
-  const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
-  const unread = notice.readAt === null;
-  const href = noticeHref(notice);
-  // HP1: who sent the feedback, about which screen.
-  const feedbackScreen = notice.feedback?.screenName ?? '';
-  const feedbackLine =
-    notice.feedback?.from == null
-      ? t('feedbackAbout', { screen: feedbackScreen })
-      : t('feedbackFrom', { name: notice.feedback.from, screen: feedbackScreen });
-  const detail =
-    notice.agentLine ??
-    (notice.projectNo !== null
-      ? t('projectLine', { projectNo: notice.projectNo })
-      : notice.orderNo !== null
-        ? t('orderLine', { orderNo: notice.orderNo })
-        : notice.quoteNo !== null
-          ? t('quoteLine', { quoteNo: notice.quoteNo })
-          : notice.customerName);
-
-  function read() {
-    if (!unread || mark.pending) return;
-    mark.run({ ids: [notice.id] }, onRead);
-  }
-
-  function notNeeded(why: SlaDismissReason) {
-    if (dismiss.pending) return;
-    dismiss.run({ entityId: notice.entityId, alertId: notice.subjectId, reason: why }, () => {
-      setAlertOpen(false);
-      toast.success(t('notNeededDone'));
-      read();
-    });
-  }
-
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <li
-      className={
-        unread
-          ? 'border-accent bg-surface flex flex-col gap-1 rounded-md border p-3'
-          : 'border-border bg-surface flex flex-col gap-1 rounded-md border p-3'
-      }
-    >
-      <Link
-        href={href}
-        className="text-text font-medium underline-offset-4 hover:underline"
-        onClick={() => {
-          read();
-          onOpen();
-        }}
-      >
-        {t(`types.${notice.type}`)}
-      </Link>
-      {detail === null ? null : <p className="text-text text-sm">{detail}</p>}
-      {notice.feedback === null ? null : (
-        // HP1: what the person wrote, and who wrote it about which screen.
-        <>
-          <p className="text-text text-sm whitespace-pre-line">{notice.feedback.text}</p>
-          <p className="text-text-muted text-xs">{feedbackLine}</p>
-        </>
-      )}
-      <p className="text-text-muted flex flex-wrap items-center gap-x-2 text-xs">
-        <DateTime value={notice.createdAt} />
-        {unread ? <span>{t('unread')}</span> : null}
-      </p>
-      {unread ? (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="self-start"
-          aria-label={t('markReadLabel', { notice: t(`types.${notice.type}`) })}
-          pending={mark.pending}
-          onClick={read}
-        >
-          {t('markRead')}
-        </Button>
-      ) : null}
-      {notice.type === 'project_step_late' && alertOpen ? (
-        <div
-          role="group"
-          aria-label={t('notNeededLabel')}
-          className="flex flex-wrap items-center gap-2"
-        >
-          <span className="text-text-muted text-xs">{t('notNeededLabel')}</span>
-          <Button
-            size="sm"
-            variant="secondary"
-            pending={dismiss.pending}
-            onClick={() => {
-              notNeeded(NOT_LATE);
-            }}
-          >
-            {t('notLate')}
-          </Button>
-          <Button
-            size="sm"
-            variant="secondary"
-            disabled={dismiss.pending}
-            onClick={() => {
-              notNeeded(IN_HAND);
-            }}
-          >
-            {t('inHand')}
-          </Button>
-        </div>
-      ) : null}
-      <FailureMessage failure={mark.failure ?? dismiss.failure} />
-    </li>
+    <section aria-label={title} className="pb-4">
+      <h3 className="text-text-muted text-caption font-medium">{title}</h3>
+      <ul>{children}</ul>
+    </section>
   );
 }

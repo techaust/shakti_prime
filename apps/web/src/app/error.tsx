@@ -2,7 +2,9 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { buttonLook } from '../components/button-look';
 import { Button } from '../components/form-button';
+import { ScreenMessage } from '../components/screens/screen-message';
 import { referenceFromDigest } from '../reference';
 
 /**
@@ -24,29 +26,29 @@ export default function ErrorScreen({
   const t = useTranslations('errorPage');
   const app = useTranslations('app');
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-4 py-12">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-h1">{t('title')}</h1>
-        <p className="text-text-muted">
-          {t(error.digest === undefined ? 'bodyNoReference' : 'body')}
-        </p>
-        {error.digest === undefined ? null : (
-          <p className="text-text-muted tabular-nums">
-            {app('reference', { reference: referenceFromDigest(error.digest) })}
-          </p>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={retry ?? reset}>
-          {t('retry')}
-        </Button>
-        <Link
-          href="/home"
-          className="text-accent-text inline-flex min-h-9 items-center underline-offset-4 hover:underline max-md:min-h-11"
-        >
-          {t('home')}
-        </Link>
-      </div>
+    <main className="flex min-h-dvh flex-col justify-center">
+      <ScreenMessage
+        title={t('title')}
+        actions={
+          <>
+            <Button type="button" onClick={retry ?? reset}>
+              {t('retry')}
+            </Button>
+            <Link href="/home" className={`inline-flex items-center ${buttonLook('secondary')}`}>
+              {t('home')}
+            </Link>
+          </>
+        }
+      >
+        <div className="text-text-muted">
+          <p>{t(error.digest === undefined ? 'bodyNoReference' : 'body')}</p>
+          {error.digest === undefined ? null : (
+            <p className="mt-2 tabular-nums">
+              {app('reference', { reference: referenceFromDigest(error.digest) })}
+            </p>
+          )}
+        </div>
+      </ScreenMessage>
     </main>
   );
 }

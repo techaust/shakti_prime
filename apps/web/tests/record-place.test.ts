@@ -109,10 +109,25 @@ beforeEach(() => {
   request.session = undefined;
 });
 
+const missingBody = 'It may have been removed, or it is not one you look after.';
+const missingOrder = {
+  found: false,
+  title: "We couldn't find this order",
+  body: missingBody,
+  list: { href: '/orders', label: 'Go to Orders' },
+};
+const missingCustomer = {
+  found: false,
+  title: "We couldn't find this customer",
+  body: missingBody,
+  list: { href: '/customers', label: 'Go to Customers' },
+};
+
 describe('findRecordElsewhere', () => {
   it('names the company of an order, with the list of the company chosen and the way back', async () => {
     signIn({ 1: 'executive', 2: 'executive' }, 1);
     expect(await ask(`/orders/2/${order}`)).toEqual({
+      found: true,
       title: 'This order belongs to Second Company',
       body: 'You are now viewing First Company. Open its own list, or go back to Second Company.',
       list: { href: '/orders', label: 'Go to Orders' },
@@ -130,6 +145,7 @@ describe('findRecordElsewhere', () => {
   it('with All companies chosen, offers the record in its company', async () => {
     signIn({ 1: 'executive', 2: 'executive' }, 'all');
     expect(await ask(`/customers/${customer}`, 'company=1')).toEqual({
+      found: true,
       title: 'This customer belongs to Second Company',
       body: 'Choose Second Company to see it.',
       list: null,
@@ -151,28 +167,46 @@ describe('findRecordElsewhere', () => {
 
   it('asks with the role and the team the person holds there', async () => {
     signIn({ 1: 'sales_team_lead', 2: 'sales_team_lead' }, 1, { teams: { 2: team } });
-    expect((await ask(`/customers/${customer}`))?.back.entityId).toBe(2);
+    expect(await ask(`/customers/${customer}`)).toMatchObject({
+      found: true,
+      back: { entityId: 2 },
+    });
     signIn({ 1: 'sales_team_lead', 2: 'sales_team_lead' }, 1);
-    expect(await ask(`/customers/${customer}`)).toBeNull();
+    expect(await ask(`/customers/${customer}`)).toEqual(missingCustomer);
   });
 
-  it('says nothing of a record the person could not read, just as of one that is not there', async () => {
+  it('says the same of a record the person could not read as of one that is not there', async () => {
     const nobody = newId();
+    signIn({ 1: 'executive', 2: 'executive' }, 1);
+    expect(await ask(`/orders/2/${nobody}`)).toEqual(missingOrder);
+    // An order's id on another kind of page.
+    expect(await ask(`/customers/${order}`)).toEqual(missingCustomer);
     // No role in the record's company.
     signIn({ 1: 'executive', 3: 'executive' }, 1);
-    expect(await ask(`/orders/2/${order}`)).toBeNull();
+    expect(await ask(`/orders/2/${order}`)).toEqual(missingOrder);
     // A role there that reads only its own.
     signIn({ 1: 'executive', 2: 'tele_caller_cc' }, 1);
-    expect(await ask(`/orders/2/${order}`)).toBeNull();
-    expect(await ask(`/customers/${customer}`)).toBeNull();
+    expect(await ask(`/orders/2/${order}`)).toEqual(missingOrder);
+    expect(await ask(`/customers/${customer}`)).toEqual(missingCustomer);
     // A role there that does not open the page, though row security would show the row.
     signIn({ 1: 'executive', 2: 'accounts' }, 1);
-    expect(await ask(`/inventory/counts/${order}/review`)).toBeNull();
-    signIn({ 1: 'executive', 2: 'executive' }, 1);
-    expect(await ask(`/orders/2/${nobody}`)).toBeNull();
-    // An order's id on another kind of page, and pages of no record.
-    expect(await ask(`/customers/${order}`)).toBeNull();
+    expect(await ask(`/inventory/counts/${order}/review`)).toMatchObject({
+      found: false,
+      title: "We couldn't find this stock count",
+    });
+    // One company, or all of them, has the same words.
+    signIn({ 1: 'executive' }, 1);
+    expect(await ask(`/orders/2/${order}`)).toEqual(missingOrder);
+    signIn({ 1: 'executive', 3: 'executive' }, 'all');
+    expect(await ask(`/orders/2/${order}`)).toEqual(missingOrder);
+  });
+
+  it('names a list only to whoever opens it, and nothing for an address of no record', async () => {
+    // HR opens no orders: the words come from the address, and lead to no list.
+    signIn({ 1: 'hr_admin' }, 1);
+    expect(await ask(`/orders/2/${order}`)).toEqual({ ...missingOrder, list: null });
     expect(await ask('/orders')).toBeNull();
+    expect(await ask('/orders/2/not-an-id')).toBeNull();
   });
 
   it('is refused to nobody signed in, and to an address that is none', async () => {

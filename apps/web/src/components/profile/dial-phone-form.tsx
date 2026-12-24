@@ -1,6 +1,7 @@
 'use client';
 
 import { Button, Field, Input, toast } from '@shakti/ui';
+import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { saveDialPhone } from '../../actions/dialling';
@@ -60,19 +61,18 @@ function DialPhoneField({ row, showCompany }: { row: DialPhoneRow; showCompany: 
 }
 
 /**
- * Profile › Your phone for calls (docs/03-roadmap-appendix/phase2.md §6.3): the phone a call from
+ * Password and devices › Your phone for calls (docs/03-roadmap-appendix/phase2.md §6.3): the phone a call from
  * the screen rings first, in each company the person calls for (`crm.caller_profile.set_dial_phone`).
  * Only the person's own number is ever set here; an empty box clears it.
  */
 export function DialPhoneForm({ rows }: { rows: DialPhoneRow[] }) {
   const t = useTranslations('profile.dialPhone');
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-h3">{t('heading')}</h2>
-      <p className="text-text-muted text-sm">{t('intro')}</p>
+    <Section title={t('heading')}>
+      <p className="text-text-muted">{t('intro')}</p>
       {rows.map((row) => (
         <DialPhoneField key={row.entityId} row={row} showCompany={rows.length > 1} />
       ))}
-    </div>
+    </Section>
   );
 }

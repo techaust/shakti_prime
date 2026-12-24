@@ -14,7 +14,13 @@ export type HelpInline =
 export type HelpBlock =
   | { kind: 'heading'; level: 1 | 2 | 3; content: HelpInline[] }
   | { kind: 'paragraph'; content: HelpInline[] }
-  | { kind: 'list'; ordered: boolean; items: HelpInline[][] };
+  | {
+      kind: 'list';
+      ordered: boolean;
+      items: HelpInline[][];
+      /** For each item, the marks that all must hold for its reader; left out when no item has any. */
+      only?: (readonly string[])[];
+    };
 
 /** A help file read: its title (its one `#` heading), the blocks after it, and what fell outside. */
 export interface HelpDocument {
@@ -31,6 +37,8 @@ export interface HelpParse {
 const HEADING = /^(#{1,3}) (\S.*)$/;
 const BULLET = /^- (\S.*)$/;
 const NUMBERED = /^\d{1,2}\. (\S.*)$/;
+/** An item for some readers alone: `- {finance.cost.read} The margin …`, or two marks and a comma. */
+const ONLY = /^\{([a-z_.]+(?:, [a-z_.]+)*)\} (\S.*)$/;
 /** Marks of Markdown or HTML the subset does not have; in plain text each is a problem. */
 const OUTSIDE = /[*_`<>[\]|\\#~{}]/;
 
@@ -80,7 +88,8 @@ function inline(
 
 /**
  * Reads a help file. The subset: one `#` title first, `##` and `###` headings, paragraphs (lines
- * joined until a blank line), `- ` and `1. ` lists, `**bold**` and links to screens of the menu.
+ * joined until a blank line), `- ` and `1. ` lists, `**bold**` and links to screens of the menu, and
+ * a mark before an item's words for the readers it is for (`helpFor()`).
  * Anything else (an indented line, a deeper heading, a quote, a table, code, HTML) is read as
  * plain text and named in `problems`.
  */
@@ -89,7 +98,7 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
   const blocks: HelpBlock[] = [];
   let paragraph: string[] = [];
   let paragraphStart = 0;
-  let list: { ordered: boolean; items: HelpInline[][] } | undefined;
+  let list: { ordered: boolean; items: HelpInline[][]; only: string[][] } | undefined;
   let lineNo = 0;
   const problem = (why: string) => problems.push(`line ${String(lineNo)}: ${why}`);
 
@@ -104,7 +113,11 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
     paragraph = [];
   };
   const endList = () => {
-    if (list !== undefined) blocks.push({ kind: 'list', ...list });
+    if (list !== undefined) {
+      const { only, ...rest } = list;
+      const marked = only.some((marks) => marks.length > 0);
+      blocks.push({ kind: 'list', ...rest, ...(marked ? { only } : {}) });
+    }
     list = undefined;
   };
 
@@ -129,8 +142,11 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
       endParagraph();
       const ordered = numbered !== null;
       if (list !== undefined && list.ordered !== ordered) endList();
-      list ??= { ordered, items: [] };
-      list.items.push(inline(bullet?.[1] ?? numbered?.[1] ?? '', isRoute, problem));
+      list ??= { ordered, items: [], only: [] };
+      const words = bullet?.[1] ?? numbered?.[1] ?? '';
+      const marked = ONLY.exec(words);
+      list.items.push(inline(marked?.[2] ?? words, isRoute, problem));
+      list.only.push(marked?.[1]?.split(', ') ?? []);
     } else {
       endList();
       // A `+ ` or `* ` list; every other mark is named where it stands.
@@ -156,4 +172,20 @@ export function parseHelp(source: string, isRoute: (href: string) => boolean): H
     },
     problems,
   };
+}
+
+/**
+ * The help with only what is for its reader: an item stays when every mark on it holds, and a list
+ * left with none goes with the marks themselves, so the browser is sent no line about another role.
+ */
+export function helpFor(
+  blocks: readonly HelpBlock[],
+  holds: (mark: string) => boolean,
+): HelpBlock[] {
+  return blocks.flatMap((block): HelpBlock[] => {
+    if (block.kind !== 'list' || block.only === undefined) return [block];
+    const { only, items, ...list } = block;
+    const own = items.filter((_, i) => (only[i] ?? []).every(holds));
+    return own.length === 0 ? [] : [{ ...list, items: own }];
+  });
 }

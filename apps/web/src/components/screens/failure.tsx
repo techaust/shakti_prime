@@ -1,17 +1,30 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Button } from '@shakti/ui';
+import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FormError } from '../form';
 import type { CommandFailure } from './use-command';
 
 /**
  * The sentence for a failed answer, from the catalogue, with the reference of an unexpected one
- * (docs/08-design-system.md §11). Announced as an alert, and again after each further failed try.
+ * (docs/08-design-system.md §11). Announced as an alert, and again after each further failed try. A
+ * page's own read that failed on our side (`firstFailure()`, which brings its sentence) offers to
+ * read the page again.
  */
 export function FailureMessage({ failure }: { failure: CommandFailure | undefined }) {
   const id = useId();
-  return (
+  const message = (
     <FormError
       id={id}
       errorKey={failure?.error}
@@ -19,6 +32,42 @@ export function FailureMessage({ failure }: { failure: CommandFailure | undefine
       reference={failure?.reference}
       attempt={failure?.attempt ?? 0}
     />
+  );
+  // A reference stands for a fault that may pass; a refusal would only be refused again.
+  if (failure?.sentence === undefined || failure.reference === undefined) return message;
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {message}
+      <ReadAgain />
+    </div>
+  );
+}
+
+/** Reads the page again from the server. The button goes with the message, and leaves the focus there. */
+function ReadAgain() {
+  const t = useTranslations('shell');
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const own = button.current;
+    return () => {
+      if (document.activeElement === own) document.getElementById('main-content')?.focus();
+    };
+  }, []);
+  return (
+    <Button
+      ref={button}
+      variant="secondary"
+      pending={pending}
+      onClick={() => {
+        start(() => {
+          router.refresh();
+        });
+      }}
+    >
+      {t('partRetry')}
+    </Button>
   );
 }
 

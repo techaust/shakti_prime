@@ -154,7 +154,6 @@ export function AppShell({
   sidebarCollapsed,
   inboxCount,
   noticeCount,
-  pushKey,
   screenPop,
   children,
 }: {
@@ -183,8 +182,6 @@ export function AppShell({
   inboxCount?: number | null | undefined;
   /** The caller's unread notices, up to 100; null when the count could not be read. */
   noticeCount: number | null;
-  /** The app's public key for alerts (`VAPID_PUBLIC_KEY`); null when alerts are not set up. */
-  pushKey: string | null;
   /** For a person who places calls, what the screen-pop needs; undefined for everyone else. */
   screenPop?: ScreenPopSettings | undefined;
   children: ReactNode;
@@ -297,7 +294,7 @@ export function AppShell({
               {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone
                 and where the box has no room for a word of them. */}
               <span className="flex-1 truncate text-left opacity-0 @min-[8rem]:opacity-100 max-md:sr-only">
-                {t('search')}
+                {t(`search.${reach}`)}
               </span>
               {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
               <kbd
@@ -313,7 +310,7 @@ export function AppShell({
               {inboxCount === undefined ? null : (
                 <InboxLink count={inboxCount} current={at('/inbox')} />
               )}
-              <NotificationBell initial={noticeCount} pushKey={pushKey} />
+              <NotificationBell initial={noticeCount} companies={companies} />
               {/* HP1: the help of this screen, its feedback form and the role's guide. */}
               <HelpButton />
             </div>
@@ -376,6 +373,7 @@ export function AppShell({
           open: palette.open,
           onOpenChange: palette.setOpen,
           nav,
+          work: menu.lines,
           iconSprite,
           actionIds,
           reach,

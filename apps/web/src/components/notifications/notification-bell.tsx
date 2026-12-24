@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { noticeCount } from '../../actions/notifications';
 import { BELL_POLL_MS } from '../../screens/bell';
 import { CountBadge } from '../shell/count-badge';
+import type { CompanyOption } from '../shell/menu-triggers';
 import { ShellIcon } from '../shell/shell-icon';
 import { preload, useShellPart } from '../shell/shell-part';
 
@@ -20,11 +21,11 @@ const preloadPanel = preload(loadPanel);
  */
 export function NotificationBell({
   initial,
-  pushKey,
+  companies,
 }: {
   initial: number | null;
-  /** The app's public key for alerts; null when alerts are not set up. */
-  pushKey: string | null;
+  /** The person's companies, whose names a notice says. */
+  companies: readonly CompanyOption[];
 }) {
   const t = useTranslations('notifications');
   const [count, setCount] = useState(initial);
@@ -82,7 +83,7 @@ export function NotificationBell({
       </Button>
       {draw({
         open,
-        pushKey,
+        companies,
         onOpenChange: setOpen,
         onUnreadChange: (change) => {
           setCount((current) => (current === null ? current : change(current)));

@@ -1,0 +1,222 @@
+'use client';
+
+import type { SlaDismissReason } from '@shakti/contracts';
+import { Button, toast } from '@shakti/ui';
+import {
+  AskIcon,
+  CallingIcon,
+  CustomersIcon,
+  DispatchIcon,
+  InboxIcon,
+  ItemIcon,
+  LeadsIcon,
+  MessagesIcon,
+  MoneyIcon,
+  OrdersIcon,
+  PapersIcon,
+  PlaybookIcon,
+  ProjectsIcon,
+  PurchasingIcon,
+  QuotesIcon,
+  VisitScheduleIcon,
+  WaitsIcon,
+  WarrantyIcon,
+} from '@shakti/ui/icons';
+import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import { useState, type ComponentType } from 'react';
+import { markNoticesRead, type NoticeView } from '../../actions/notifications';
+import { dismissLateStep } from '../../actions/projects';
+import { noticeHref } from '../../screens/notices';
+import { DateTime } from '../date-time';
+import { FailureMessage } from '../screens/failure';
+import { useCommand } from '../screens/use-command';
+
+/** The drawing of the thing each kind of notice is about. */
+const ICONS: Readonly<Record<NoticeView['type'], ComponentType<{ className?: string }>>> = {
+  lead_assigned: LeadsIcon,
+  duplicate_found: CustomersIcon,
+  call_due: CallingIcon,
+  quote_expiring: QuotesIcon,
+  first_call_late: CallingIcon,
+  enquiry_routed: LeadsIcon,
+  order_credit_held: OrdersIcon,
+  whatsapp_reply_waiting: MessagesIcon,
+  quote_accepted: QuotesIcon,
+  whatsapp_quote_expired: QuotesIcon,
+  whatsapp_quote_not_sent: QuotesIcon,
+  missed_call: CallingIcon,
+  enquiry_attached: LeadsIcon,
+  reorder_drafted: PurchasingIcon,
+  po_mail_not_sent: PurchasingIcon,
+  reservation_expiring: ItemIcon,
+  project_order_cancelled: ProjectsIcon,
+  payments_not_planned: MoneyIcon,
+  loan_rejected: MoneyIcon,
+  feedback_received: AskIcon,
+  agent_acted: InboxIcon,
+  agent_demoted: InboxIcon,
+  eway_bill_lapsing: DispatchIcon,
+  eway_bill_lapsed: DispatchIcon,
+  chief_briefing: PlaybookIcon,
+  project_step_late: WaitsIcon,
+  cmc_year_due: WarrantyIcon,
+  cmc_ending: WarrantyIcon,
+  visit_assigned: VisitScheduleIcon,
+  visit_cancelled: VisitScheduleIcon,
+  qc_rejected: PapersIcon,
+  material_dispatched: DispatchIcon,
+};
+
+/**
+ * One notice: what happened, whose it is and its number, when and in which company, with one small
+ * button that marks it read. A late step asks whether it is right that it is late.
+ */
+export function NoticeRow({
+  notice,
+  company,
+  onOpen,
+  onRead,
+}: {
+  notice: NoticeView;
+  /** The name of the notice's company. */
+  company: string | undefined;
+  /** The notice's screen is opened; the centre closes. */
+  onOpen: () => void;
+  onRead: () => void;
+}) {
+  const t = useTranslations('notifications');
+  const mark = useCommand(markNoticesRead);
+  const answer = useCommand(dismissLateStep);
+  const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
+  const unread = notice.readAt === null;
+  const Icon = ICONS[notice.type];
+  const about = useAbout(notice);
+  const title = t(`types.${notice.type}`);
+
+  function read() {
+    if (!unread || mark.pending) return;
+    mark.run({ ids: [notice.id] }, onRead);
+  }
+
+  function late(reason: SlaDismissReason) {
+    if (answer.pending) return;
+    answer.run({ entityId: notice.entityId, alertId: notice.subjectId, reason }, () => {
+      setAlertOpen(false);
+      toast.success(t(reason === 'in_hand' ? 'lateInHandDone' : 'lateNotLateDone'));
+      read();
+    });
+  }
+
+  return (
+    <li data-notice={notice.id} className="border-border flex gap-3 border-b py-3 last:border-b-0">
+      <span
+        aria-hidden
+        className={
+          unread
+            ? 'bg-accent-soft text-accent-text grid size-8 shrink-0 place-items-center rounded-md'
+            : 'bg-surface-3 text-text-muted grid size-8 shrink-0 place-items-center rounded-md'
+        }
+      >
+        <Icon className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <Link
+          href={noticeHref(notice)}
+          className={
+            unread
+              ? 'text-accent-text font-semibold break-words underline-offset-4 hover:underline'
+              : 'text-accent-text break-words underline-offset-4 hover:underline'
+          }
+          onClick={() => {
+            read();
+            onOpen();
+          }}
+        >
+          {title}
+        </Link>
+        {about === null ? null : <p className="break-words">{about}</p>}
+        {notice.feedback === null ? null : (
+          // HP1: what the person wrote, and who wrote it about which screen.
+          <>
+            <p className="break-words whitespace-pre-line">{notice.feedback.text}</p>
+            <p className="text-text-muted text-body-dense">
+              {notice.feedback.from === null
+                ? t('feedbackAbout', { screen: notice.feedback.screenName })
+                : t('feedbackFrom', {
+                    name: notice.feedback.from,
+                    screen: notice.feedback.screenName,
+                  })}
+            </p>
+          </>
+        )}
+        <p className="text-text-muted text-body-dense">
+          <DateTime value={notice.createdAt} />
+          {company === undefined ? null : `, ${company}`}
+        </p>
+        {notice.type === 'project_step_late' && alertOpen ? (
+          <div role="group" aria-label={t('lateQuestion')} className="flex flex-col gap-2 pt-1">
+            <p>{t('lateQuestion')}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="secondary"
+                pending={answer.pending}
+                onClick={() => {
+                  late('in_hand');
+                }}
+              >
+                {t('lateInHand')}
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={answer.pending}
+                onClick={() => {
+                  late('not_late');
+                }}
+              >
+                {t('lateNotLate')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+        <FailureMessage failure={mark.failure ?? answer.failure} />
+      </div>
+      {unread ? (
+        <Button
+          size="icon"
+          variant="ghost"
+          className="-my-1 -mr-2"
+          aria-label={t('markReadLabel', { notice: title, about: about ?? 'none' })}
+          title={t('markRead')}
+          pending={mark.pending}
+          onClick={read}
+        >
+          <span aria-hidden className="bg-accent size-2.5 rounded-full" />
+        </Button>
+      ) : null}
+    </li>
+  );
+}
+
+/** Whose the notice is and its number: "Shree Traders, order SS/SO/2026-27/0042". */
+function useAbout(notice: NoticeView): string | null {
+  const t = useTranslations('notifications');
+  const number =
+    notice.agentLine ??
+    (notice.projectNo !== null
+      ? t('projectLine', { projectNo: notice.projectNo })
+      : notice.dispatchNo !== null
+        ? t('dispatchLine', { dispatchNo: String(notice.dispatchNo) })
+        : notice.poNo !== null
+          ? t('poLine', { poNo: notice.poNo })
+          : notice.orderNo !== null
+            ? t('orderLine', { orderNo: notice.orderNo })
+            : notice.quoteNo !== null
+              ? t('quoteLine', { quoteNo: notice.quoteNo })
+              : null);
+  const who = notice.customerName ?? notice.vendorName;
+  if (who === null || number === null) return who ?? number;
+  return t('aboutLine', { who, number });
+}

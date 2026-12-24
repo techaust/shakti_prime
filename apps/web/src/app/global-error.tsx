@@ -1,5 +1,7 @@
 'use client';
 
+import { buttonLook } from '../components/button-look';
+import { ScreenMessage } from '../components/screens/screen-message';
 import { referenceFromDigest } from '../reference';
 import { GLOBAL_ERROR_COPY as t } from './global-error-copy';
 import './globals.css';
@@ -9,23 +11,42 @@ import './globals.css';
  * takes its few sentences from `global-error-copy.ts`, because the layout that provides
  * translations is what failed, and the whole catalogue would ship with every page.
  */
-export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
+export default function GlobalError({
+  error,
+  reset,
+  retry,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+  /** Reads the page again from the server, then clears the error (Next.js 16). */
+  retry?: () => void;
+}) {
   return (
     <html lang="en">
       <body>
-        <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-4 px-4 py-12">
-          <h1 className="text-h1">{t.title}</h1>
-          <p className="text-text-muted">
-            {error.digest === undefined ? t.bodyNoReference : t.body}
-          </p>
-          {error.digest === undefined ? null : (
-            <p className="text-text-muted tabular-nums">
-              {t.reference.replace('{reference}', referenceFromDigest(error.digest))}
-            </p>
-          )}
-          <a href="/home" className="text-accent-text underline underline-offset-4">
-            {t.home}
-          </a>
+        <main className="flex min-h-dvh flex-col justify-center">
+          <ScreenMessage
+            title={t.title}
+            actions={
+              <>
+                <button type="button" onClick={retry ?? reset} className={buttonLook('primary')}>
+                  {t.retry}
+                </button>
+                <a href="/home" className={`inline-flex items-center ${buttonLook('secondary')}`}>
+                  {t.home}
+                </a>
+              </>
+            }
+          >
+            <div className="text-text-muted">
+              <p>{error.digest === undefined ? t.bodyNoReference : t.body}</p>
+              {error.digest === undefined ? null : (
+                <p className="mt-2 tabular-nums">
+                  {t.reference.replace('{reference}', referenceFromDigest(error.digest))}
+                </p>
+              )}
+            </div>
+          </ScreenMessage>
         </main>
       </body>
     </html>

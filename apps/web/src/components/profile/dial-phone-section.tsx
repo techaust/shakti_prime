@@ -24,11 +24,8 @@ export async function DialPhoneSection() {
   );
   if (rows.length === 0) return null;
   return (
-    <section
-      id="dial-phone"
-      className="bg-surface border-border scroll-mt-20 rounded-lg border p-6"
-    >
+    <div id="dial-phone" className="scroll-mt-20">
       <DialPhoneForm rows={rows} />
-    </section>
+    </div>
   );
 }

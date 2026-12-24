@@ -16,7 +16,6 @@ import {
   type NoticeDto,
   type NoticePageDto,
   type NoticesReadDto,
-  type NoticeType,
   type NotificationSettingsDto,
   type PushSubscriptionDto,
 } from '@shakti/contracts';
@@ -44,6 +43,7 @@ import { helpScreenHref } from '../help/registry';
 import { helpScreenName } from '../help/screen-names';
 import { actionTypeName } from '../screens/agents';
 import { agentNameKey } from '../screens/contract-values';
+import { comingKinds } from '../screens/notice-kinds';
 import { inboxCountKey } from './inbox-count-cache';
 import { noticeCounts } from './notice-count-cache';
 import { toResult, type ActionResult } from './result';
@@ -67,11 +67,27 @@ export type NoticeView = Omit<NoticeDto, 'feedback'> & {
   feedback: (NonNullable<NoticeDto['feedback']> & { screenName: string; href: Route }) | null;
 };
 
-/** A page of notices, and of an empty centre the kinds that will come to this person. */
+/** A page of notices. */
 export interface NoticeViewPage {
   items: NoticeView[];
   nextCursor: string | null;
-  coming: NoticeType[];
+  /**
+   * For a centre with no notice at all: what will come to this person, in words, and whether they
+   * have any kind to choose in the settings.
+   */
+  empty: { text: string; choices: boolean } | null;
+}
+
+/** What will show in an empty centre, by the person's roles in the companies they view. */
+function whatWillCome(roles: readonly EntityGrants[], viewed: readonly number[]) {
+  const kinds = noticeTypesFor(roles.filter((r) => viewed.includes(r.entityId)));
+  const t = createTranslator({ locale: 'en', messages: en, namespace: 'noticesComing' });
+  const named = comingKinds(kinds).map((kind) => t(`kinds.${kind}`));
+  const list = new Intl.ListFormat('en-GB', { type: 'conjunction' }).format(named);
+  return {
+    text: named.length === 0 ? t('none') : t('line', { kinds: list }),
+    choices: kinds.length > 0,
+  };
 }
 
 /** The caller's role and grants in each of their companies, from the session alone. */
@@ -83,8 +99,8 @@ async function rolesHeld(): Promise<readonly EntityGrants[]> {
 
 /**
  * The caller's notices in the companies being viewed, newest first, a page at a time. When there
- * is none at all, the kinds they can be told of in those companies, so the centre says what will
- * show there and never a kind their role does not bring.
+ * is none at all, it says what will come from the kinds they can be told of in those companies,
+ * never a kind their role does not bring.
  */
 export async function listNotices(rawInput: unknown): Promise<ActionResult<NoticeViewPage>> {
   return toResult('listNotices', async () => {
@@ -98,12 +114,9 @@ export async function listNotices(rawInput: unknown): Promise<ActionResult<Notic
     );
     const t = createTranslator({ locale: 'en', messages: en, namespace: 'notifications' });
     const none = page.items.length === 0 && input.cursor === undefined;
-    const viewed = none
-      ? (await rolesHeld()).filter((r) => principal.entityIds.includes(r.entityId))
-      : [];
     return {
       ...page,
-      coming: noticeTypesFor(viewed),
+      empty: none ? whatWillCome(await rolesHeld(), principal.entityIds) : null,
       items: page.items.map((n) => {
         const action = actionTypeName(n.actionType);
         return {

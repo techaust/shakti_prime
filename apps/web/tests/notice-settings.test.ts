@@ -158,17 +158,21 @@ describe('the kinds of notice in a person’s settings', () => {
 describe('an empty notification centre', () => {
   it('says what will come in the companies in view, and nothing once there is a notice', async () => {
     const person = await signIn({ 1: 'inventory_manager', 2: 'accounts' });
-    expect(ok(await listNotices({ limit: 5 }))).toMatchObject({ items: [], nextCursor: null });
+    const both = ok(await listNotices({ limit: 5 }));
+    expect(both).toMatchObject({ items: [], nextCursor: null, empty: { choices: true } });
     view(person.id, [2]);
-    expect(ok(await listNotices({ limit: 5 })).coming).toEqual(['payments_not_planned']);
+    expect(ok(await listNotices({ limit: 5 })).empty).toEqual({
+      text: 'What will show here: payments to plan by hand.',
+      choices: true,
+    });
     view(person.id, [1]);
-    const coming = ok(await listNotices({ limit: 5 })).coming;
-    expect(coming).toContain('eway_bill_lapsing');
-    expect(coming).not.toContain('payments_not_planned');
+    expect(ok(await listNotices({ limit: 5 })).empty?.text).toBe(
+      'What will show here: low stock, e-way bills about to end and held stock about to be released.',
+    );
     await tell(person, 1, 'eway_bill_lapsing');
     const page = ok(await listNotices({ limit: 5 }));
     expect(page.items).toHaveLength(1);
-    expect(page.coming).toEqual([]);
+    expect(page.empty).toBeNull();
   });
 
   it('says none will come to HR, and is refused to nobody signed in', async () => {
@@ -176,7 +180,10 @@ describe('an empty notification centre', () => {
     expect(ok(await listNotices({ limit: 5 }))).toEqual({
       items: [],
       nextCursor: null,
-      coming: [],
+      empty: {
+        text: 'No notice we send today is for your role. What waits for you is on Home.',
+        choices: false,
+      },
     });
     request.principal = undefined;
     expect(await listNotices({ limit: 5 })).toMatchObject({ ok: false, error: 'unauthorized' });

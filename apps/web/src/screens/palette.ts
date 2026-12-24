@@ -1,5 +1,5 @@
-// The ⌘K palette's groups (docs/08-design-system.md §6, Command palette): Go to, Search and Actions.
-// What each group holds, and which comes first, is decided here from the caller's grants, the typed
+// The ⌘K palette's groups (docs/08-design-system.md §6, Command palette): people and dealers, orders,
+// quotes and projects, screens, and what the person can start. What each group holds, and which comes first, is decided here from the caller's grants, the typed
 // text and the search's answer; the shell only adds the words and the icons.
 
 import type {
@@ -34,7 +34,7 @@ export const PALETTE_DEBOUNCE_MS = 250;
 export type PaletteActionLabelKey = keyof (typeof en)['shell']['actions'];
 
 export interface PaletteAction {
-  id: 'new-lead' | 'new-import' | 'invite';
+  id: 'new-lead' | 'walk-in' | 'new-import' | 'invite';
   href: Route;
   label: PaletteActionLabelKey;
   /** Every grant the screen behind the action needs, as the menu's items state them. */
@@ -56,6 +56,15 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
     ],
   },
   {
+    id: 'walk-in',
+    href: '/leads/walk-in',
+    label: 'walkIn',
+    requires: [
+      { key: 'crm.lead.write', scope: 'own' },
+      { key: 'crm.account.write', scope: 'own' },
+    ],
+  },
+  {
     id: 'new-import',
     href: '/imports/new',
     label: 'newImport',
@@ -71,7 +80,7 @@ export const PALETTE_ACTIONS: readonly PaletteAction[] = [
 
 /**
  * The screens everyone signed in has that are not in the menu: the profile menu opens them, and
- * typing finds them. Not listed before anything is typed, when Go to is the menu's own list.
+ * typing finds them.
  */
 export interface OwnScreen {
   id: 'profile' | 'change-password' | 'notification-settings';
@@ -108,7 +117,7 @@ export function vendorHref(vendorId: string): Route {
   return `/procurement/vendors?vendor=${vendorId}` as Route;
 }
 
-/** A screen Go to lists: a menu entry, as `nav.ts` holds it or as the shell receives it. */
+/** A screen the box lists: a menu entry, as `nav.ts` holds it or as the shell receives it. */
 export interface PaletteScreen {
   id: string;
   href: Route;
@@ -135,8 +144,12 @@ export type PageEntry<S extends PaletteScreen = PaletteScreen> =
 export type PaletteEntry<S extends PaletteScreen = PaletteScreen> = PageEntry<S> | FoundEntry;
 
 export interface PaletteSection<S extends PaletteScreen = PaletteScreen> {
-  /** `more`: the pages and actions that only touch on the typed text, below what was found. */
-  id: 'goto' | 'actions' | 'search' | 'more';
+  /**
+   * `goto` and `actions` hold the screens and the actions named by the typed text; `more` and
+   * `moreActions` those that only touch on it, below what was found: `people` (customers,
+   * dealers, vendors and team members) and `records` (everything with a number).
+   */
+  id: 'goto' | 'actions' | 'people' | 'records' | 'more' | 'moreActions';
   entries: PaletteEntry<S>[];
 }
 
@@ -182,12 +195,13 @@ export function pageMatch(typed: string, name: string, words: readonly string[])
 export const NAMED = 2;
 
 /**
- * The palette's sections, best first, so the first entry is what Enter opens. Before anything is
- * typed: Go to, the screens the caller may open less any an action already opens (New lead is an
- * action, not a second page entry), then Actions. Once something is: the pages and actions whose
- * name, or a word of it, starts with the text; then the records found; then the other pages the
+ * What the box holds once something is typed, best first, so the first entry is what Enter opens:
+ * the pages and actions whose name, or a word of it, starts with the text; then the records found,
+ * people before what has a number unless a number answers better; then the other pages and actions the
  * text finds. Those last wait while the search is on its way, so Enter never opens a page that
- * only touches on the text a moment before the customer it names is there.
+ * only touches on the text a moment before the customer it names is there. An action's own page is
+ * listed once, as the action. Nothing is listed for an empty text: the shell then shows the
+ * person's pinned screens and their actions.
  */
 export function paletteSections<S extends PaletteScreen>(input: {
   query: string;
@@ -200,54 +214,69 @@ export function paletteSections<S extends PaletteScreen>(input: {
   /** A page's or an action's name, as the palette shows it. */
   nameOf: (entry: PageEntry<S>) => string;
 }): PaletteSection<S>[] {
+  if (input.query.trim() === '') return [];
   const actionHrefs = new Set<string>(input.actions.map((a) => a.href));
-  const pages: PageEntry<S>[] = input.nav
-    .filter((item) => !actionHrefs.has(item.href))
-    .map((item) => ({ kind: 'page', id: item.id, href: item.href, item }));
-  const actions: PageEntry<S>[] = input.actions.map((action) => ({
-    kind: 'action',
-    id: action.id,
-    href: action.href,
-    action,
-  }));
-  if (input.query.trim() === '') {
-    return [
-      { id: 'goto', entries: pages },
-      { id: 'actions', entries: actions },
-    ];
-  }
-  const own: PageEntry<S>[] = OWN_SCREENS.map((screen) => ({
-    kind: 'own',
-    id: screen.id,
-    href: screen.href,
-    screen,
-  }));
-  const ranked = [...pages, ...own, ...actions]
+  const pages: PageEntry<S>[] = [
+    ...input.nav
+      .filter((item) => !actionHrefs.has(item.href))
+      .map((item) => ({ kind: 'page' as const, id: item.id, href: item.href, item })),
+    ...OWN_SCREENS.map((screen) => ({
+      kind: 'own' as const,
+      id: screen.id,
+      href: screen.href,
+      screen,
+    })),
+    ...actionEntries(input.actions),
+  ];
+  const ranked = pages
     .flatMap((entry) => {
       const match = pageMatch(input.query, input.nameOf(entry), wordsFor(entry.id));
       return match === undefined ? [] : [{ entry, match }];
     })
     .sort((a, b) => a.match - b.match);
-  const named = ranked.filter((r) => r.match <= NAMED);
-  const goto = named.filter((r) => r.entry.kind !== 'action').map((r) => r.entry);
-  const does = named.filter((r) => r.entry.kind === 'action').map((r) => r.entry);
+  const of = (named: boolean, action: boolean) =>
+    ranked
+      .filter((r) => r.match <= NAMED === named && (r.entry.kind === 'action') === action)
+      .map((r) => r.entry);
   const top: PaletteSection<S>[] = [
-    { id: 'goto', entries: goto },
-    { id: 'actions', entries: does },
+    { id: 'goto', entries: of(true, false) },
+    { id: 'actions', entries: of(true, true) },
   ];
   // "Invite" is the action's own word: whichever of the two answers best stands first.
-  if (named[0]?.entry.kind === 'action') top.reverse();
+  if (ranked[0]?.entry.kind === 'action' && ranked[0].match <= NAMED) top.reverse();
   return [
     ...top,
-    {
-      id: 'search',
-      entries: input.found === undefined ? [] : foundEntries(input.query, input.found),
-    },
-    {
-      id: 'more',
-      entries: input.searching ? [] : ranked.filter((r) => r.match > NAMED).map((r) => r.entry),
-    },
+    ...(input.found === undefined ? [] : foundSections(input.query, input.found)),
+    { id: 'more', entries: input.searching ? [] : of(false, false) },
+    { id: 'moreActions', entries: input.searching ? [] : of(false, true) },
   ];
+}
+
+/** The actions as entries of the box, in their own order. */
+export function actionEntries(
+  actions: readonly PaletteAction[],
+): Extract<PageEntry, { kind: 'action' }>[] {
+  return actions.map((action) => ({ kind: 'action', id: action.id, href: action.href, action }));
+}
+
+/** The kinds of record that are a person or a firm; every other kind goes by its number. */
+const PEOPLE: ReadonlySet<FoundEntry['kind']> = new Set(['customer', 'vendor', 'person']);
+
+/**
+ * The records found in their two groups: people first, unless what was typed is a number, or the
+ * start of one, and nobody's name.
+ */
+function foundSections(
+  query: string,
+  found: RecordSearchDto,
+): { id: 'people' | 'records'; entries: FoundEntry[] }[] {
+  const rows = foundRows(query, found);
+  const group = (id: 'people' | 'records') => {
+    const own = rows.filter((r) => PEOPLE.has(r.entry.kind) === (id === 'people'));
+    return { id, entries: own.map((r) => r.entry), tier: own[0]?.tier ?? 0 };
+  };
+  const [people, records] = [group('people'), group('records')];
+  return records.tier > people.tier ? [records, people] : [people, records];
 }
 
 /**
@@ -256,6 +285,10 @@ export function paletteSections<S extends PaletteScreen>(input: {
  * records whose name or number is the text before those that start with it, and those before the rest.
  */
 export function foundEntries(query: string, found: RecordSearchDto): FoundEntry[] {
+  return foundRows(query, found).map((r) => r.entry);
+}
+
+function foundRows(query: string, found: RecordSearchDto): { entry: FoundEntry; tier: number }[] {
   const typed = query.trim().toLowerCase();
   const rows: { entry: FoundEntry; tier: number }[] = [];
   const add = (entry: FoundEntry, ...names: (string | null)[]) => {
@@ -299,7 +332,7 @@ export function foundEntries(query: string, found: RecordSearchDto): FoundEntry[
   for (const hit of found.people) {
     add({ kind: 'person', id: `person-${hit.id}`, href: personHref(hit.id), hit }, hit.displayName);
   }
-  return rows.sort((a, b) => b.tier - a.tier).map((r) => r.entry);
+  return rows.sort((a, b) => b.tier - a.tier);
 }
 
 /** 2 when a record's name or number is the typed text, 1 when it starts with it or its last part is it. */

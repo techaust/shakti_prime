@@ -2,27 +2,52 @@
 
 import type { NoticePreferenceDto, NotificationSettingsDto } from '@shakti/contracts';
 import { Button, Field, Input, toast } from '@shakti/ui';
+import { Checkbox } from '@shakti/ui/checkbox';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { saveNotificationSettings } from '../../actions/notifications';
+import { clockTime } from '../../screens/clock-time';
+import { byGroup } from '../../screens/notice-kinds';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { FormPage } from '../shell/form-page';
 
+const FORM = 'notification-settings';
 const FIELDS = ['quietFrom', 'quietTo'] as const;
 
 /**
- * Settings › Notifications (docs/03-roadmap-appendix/phase1.md §8.1): for each kind of notice, whether it shows
- * in Notifications and whether it also comes as an alert, and the quiet hours in which no alert is
- * sent. Saved together, through `notifications.preferences.set`.
+ * Settings › Notifications (docs/03-roadmap-appendix/phase1.md §8.1): the kinds of notice this person can be
+ * told of, in groups, each with whether it shows under the bell and whether it also comes as an
+ * alert, and the quiet hours in which no alert is sent. Saved together, through
+ * `notifications.preferences.set`, which keeps the kinds not shown here as they were. Save and the
+ * number of changes stay in sight, and leaving with some unsaved asks first.
  */
-export function NotificationSettingsForm({ saved }: { saved: NotificationSettingsDto }) {
+export function NotificationSettingsForm({
+  saved,
+  children,
+}: {
+  saved: NotificationSettingsDto;
+  /** What takes effect at once and is no part of the form: the alerts on this device. */
+  children: ReactNode;
+}) {
   const t = useTranslations('notifications.settings');
   const kinds = useTranslations('notifications.types');
+  const [kept, setKept] = useState(saved);
   const [types, setTypes] = useState<NoticePreferenceDto[]>(saved.types);
-  const [quietFrom, setQuietFrom] = useState(saved.quietFrom ?? '');
-  const [quietTo, setQuietTo] = useState(saved.quietTo ?? '');
+  const [quiet, setQuiet] = useState(timesOf(saved));
+  const [notATime, setNotATime] = useState<(typeof FIELDS)[number] | undefined>();
   const { run, pending, failure } = useCommand(saveNotificationSettings);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
+  const changes = changesOf({ kept, types, quiet });
+  const guard = useLeaveGuard(changes > 0);
+
+  function put(settings: NotificationSettingsDto) {
+    setKept(settings);
+    setTypes(settings.types);
+    setQuiet(timesOf(settings));
+    setNotATime(undefined);
+  }
 
   function toggle(type: NoticePreferenceDto['type'], field: 'inApp' | 'push', value: boolean) {
     setTypes((all) => all.map((row) => (row.type === type ? { ...row, [field]: value } : row)));
@@ -31,116 +56,186 @@ export function NotificationSettingsForm({ saved }: { saved: NotificationSetting
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    run(
-      {
-        types,
-        quietFrom: quietFrom === '' ? null : quietFrom,
-        quietTo: quietTo === '' ? null : quietTo,
-      },
-      (next) => {
-        setTypes(next.types);
-        setQuietFrom(next.quietFrom ?? '');
-        setQuietTo(next.quietTo ?? '');
-        toast.success(t('saved'));
-      },
-    );
+    const times = { quietFrom: clockTime(quiet.quietFrom), quietTo: clockTime(quiet.quietTo) };
+    const wrong = FIELDS.find((name) => times[name] === undefined);
+    setNotATime(wrong);
+    if (wrong !== undefined) {
+      const box = event.currentTarget.elements.namedItem(wrong);
+      if (box instanceof HTMLElement) box.focus();
+      return;
+    }
+    const time = (value: string | undefined) => (value === '' ? null : (value ?? null));
+    run({ types, quietFrom: time(times.quietFrom), quietTo: time(times.quietTo) }, (next) => {
+      put(next);
+      toast.success(t('saved'));
+    });
   }
 
+  /** One of the two times, typed on the 24-hour clock whatever the device shows. */
+  const timeBox = (name: (typeof FIELDS)[number], id: string) => (
+    <Field
+      id={id}
+      label={t(name)}
+      error={notATime === name ? t('quietNotATime') : fieldError(name)}
+    >
+      <Input
+        className="max-w-28"
+        name={name}
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={5}
+        value={quiet[name]}
+        onChange={(e) => {
+          const { value } = e.currentTarget;
+          setQuiet((all) => ({ ...all, [name]: value }));
+        }}
+        // Shown as it will be saved: "930" becomes 09:30 as the box is left.
+        onBlur={() => {
+          const time = clockTime(quiet[name]);
+          if (time !== undefined) setQuiet((all) => ({ ...all, [name]: time }));
+        }}
+      />
+    </Field>
+  );
+
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6" noValidate>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-h3">{t('kindsHeading')}</h2>
-        <div className="border-border overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <caption className="sr-only">{t('kindsCaption')}</caption>
-            <thead className="bg-surface-2">
+    <FormPage
+      title={t('title')}
+      description={t('intro')}
+      changes={changes}
+      save={
+        <Button type="submit" form={FORM} pending={pending}>
+          {t('save')}
+        </Button>
+      }
+      cancel={
+        changes === 0 ? undefined : (
+          <Button
+            variant="secondary"
+            onClick={() => {
+              put(kept);
+            }}
+          >
+            {t('undo')}
+          </Button>
+        )
+      }
+    >
+      {guard.question}
+      <form id={FORM} onSubmit={submit} className="flex flex-col gap-8" noValidate>
+        <table className="w-full">
+          <caption className="sr-only">{t('kindsCaption')}</caption>
+          <thead className="text-text-muted text-body-dense">
+            <tr>
+              <th scope="col" className="py-2 text-left font-medium">
+                <span className="sr-only">{t('kind')}</span>
+              </th>
+              <th scope="col" className="w-20 py-2 text-center font-medium">
+                {t('inApp')}
+              </th>
+              <th scope="col" className="w-20 py-2 text-center font-medium">
+                {t('pushColumn')}
+              </th>
+            </tr>
+          </thead>
+          {byGroup(types).map(({ group, rows }) => (
+            <tbody key={group}>
               <tr>
-                <th scope="col" className="px-3 py-2 text-left font-medium">
-                  {t('kind')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-center font-medium">
-                  {t('inApp')}
-                </th>
-                <th scope="col" className="px-3 py-2 text-center font-medium">
-                  {t('pushColumn')}
+                <th scope="rowgroup" colSpan={3} className="text-h3 pt-4 pb-1.5 text-left">
+                  {t(`groups.${group}`)}
                 </th>
               </tr>
-            </thead>
-            <tbody>
-              {types.map((row) => {
+              {rows.map((row) => {
                 const kind = kinds(row.type);
                 return (
                   <tr key={row.type} className="border-border border-t">
-                    <th scope="row" className="px-3 py-2 text-left font-normal">
+                    <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                       {kind}
                     </th>
-                    <td className="px-3 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        className="accent-accent size-4"
-                        aria-label={t('inAppLabel', { kind })}
-                        checked={row.inApp}
-                        onChange={(e) => {
-                          toggle(row.type, 'inApp', e.currentTarget.checked);
-                        }}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <input
-                        type="checkbox"
-                        className="accent-accent size-4"
-                        aria-label={t('pushLabel', { kind })}
-                        checked={row.push}
-                        onChange={(e) => {
-                          toggle(row.type, 'push', e.currentTarget.checked);
-                        }}
-                      />
-                    </td>
+                    <TickCell
+                      label={t('inAppLabel', { kind })}
+                      checked={row.inApp}
+                      onChange={(value) => {
+                        toggle(row.type, 'inApp', value);
+                      }}
+                    />
+                    <TickCell
+                      label={t('pushLabel', { kind })}
+                      checked={row.push}
+                      onChange={(value) => {
+                        toggle(row.type, 'push', value);
+                      }}
+                    />
                   </tr>
                 );
               })}
             </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-h3">{t('quietHeading')}</h2>
-        <p className="text-text-muted text-sm">{t('quietIntro')}</p>
-        <div className="flex flex-wrap gap-4">
-          <Field
-            id="quiet-from"
-            label={t('quietFrom')}
-            helper={t('quietHelper')}
-            error={fieldError('quietFrom')}
-          >
-            <Input
-              type="time"
-              value={quietFrom}
-              onChange={(e) => {
-                setQuietFrom(e.currentTarget.value);
-              }}
-            />
-          </Field>
-          <Field
-            id="quiet-to"
-            label={t('quietTo')}
-            helper={t('quietHelper')}
-            error={fieldError('quietTo')}
-          >
-            <Input
-              type="time"
-              value={quietTo}
-              onChange={(e) => {
-                setQuietTo(e.currentTarget.value);
-              }}
-            />
-          </Field>
-        </div>
-      </section>
-      <FailureMessage failure={formFailure} />
-      <Button type="submit" className="self-start" pending={pending}>
-        {t('save')}
-      </Button>
-    </form>
+          ))}
+        </table>
+        <section aria-labelledby="quiet-hours" className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1">
+            <h2 id="quiet-hours" className="text-h3">
+              {t('quietHeading')}
+            </h2>
+            <p className="text-text-muted">{t('quietIntro')}</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {timeBox('quietFrom', 'quiet-from')}
+            {timeBox('quietTo', 'quiet-to')}
+          </div>
+        </section>
+        <FailureMessage failure={formFailure} />
+      </form>
+      {children}
+    </FormPage>
+  );
+}
+
+const timesOf = (settings: NotificationSettingsDto) => ({
+  quietFrom: settings.quietFrom ?? '',
+  quietTo: settings.quietTo ?? '',
+});
+
+/** How many switches and times differ from what is kept; a time typed another way does not. */
+function changesOf({
+  kept,
+  types,
+  quiet,
+}: {
+  kept: NotificationSettingsDto;
+  types: readonly NoticePreferenceDto[];
+  quiet: ReturnType<typeof timesOf>;
+}): number {
+  const before = timesOf(kept);
+  const switches = types.flatMap((row) => {
+    const was = kept.types.find((k) => k.type === row.type);
+    return [row.inApp !== was?.inApp, row.push !== was?.push];
+  });
+  const times = FIELDS.map((name) => (clockTime(quiet[name]) ?? quiet[name]) !== before[name]);
+  return [...switches, ...times].filter(Boolean).length;
+}
+
+/** A tick box in its cell; on a phone the whole cell can be pressed. */
+function TickCell({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <td className="p-0">
+      <label className="min-h-control max-md:min-h-control-phone flex cursor-pointer items-center justify-center">
+        <Checkbox
+          aria-label={label}
+          checked={checked}
+          onChange={(e) => {
+            onChange(e.currentTarget.checked);
+          }}
+        />
+      </label>
+    </td>
   );
 }

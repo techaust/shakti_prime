@@ -20,16 +20,26 @@ export interface RecordElsewhere {
   back: { entityId: number; label: string; returnTo: string };
 }
 
+/** What it says of a record that is in none of them: its kind and its list, from the address alone. */
+export interface RecordNowhere {
+  title: string;
+  body: string;
+  /** The list of that kind, when the person may open it. */
+  list: { href: Route; label: string } | null;
+}
+export type RecordPlace = ({ found: true } & RecordElsewhere) | ({ found: false } & RecordNowhere);
+
 /**
  * Whether the address that showed nothing is a record of another company the person works in: they
  * changed company with it open, or followed a link while viewing another. Asked in each of their
  * companies with the role and team they hold there, under row security, and only where that role
- * opens the page; so a record they could not read anywhere is null, exactly as one that does not
- * exist. The sentences are made here, so no page carries them until they are needed.
+ * opens the page; so of a record they could not read anywhere it says exactly what it says of one
+ * that does not exist, with words made from the address alone. Null for an address that names no
+ * record. The sentences are made here, so no page carries them until they are needed.
  */
 export async function findRecordElsewhere(
   rawInput: unknown,
-): Promise<ActionResult<RecordElsewhere | null>> {
+): Promise<ActionResult<RecordPlace | null>> {
   return toResult('findRecordElsewhere', async () => {
     const principal = await signedIn();
     const { pathname, search } = parseInput(PageAddressInput, rawInput);
@@ -56,15 +66,24 @@ export async function findRecordElsewhere(
         }),
     );
     const owner = answers.find((company) => company !== undefined);
-    if (owner === undefined) return null;
     const t = await getTranslations('recordPlace');
     const nav = await getTranslations('nav');
+    const mayList = visibleNav(principal.permissions).some((i) => i.id === asked.list.screen);
+    if (owner === undefined) {
+      return {
+        found: false,
+        title: t(`missing.${asked.kind}`),
+        body: t('missingBody'),
+        list: mayList
+          ? { href: asked.list.href, label: t('toList', { screen: nav(asked.list.label) }) }
+          : null,
+      };
+    }
     const company = owner.entityName;
     const chosen = access.entities.find((e) => e.entityId === viewed)?.entityName;
-    const listed =
-      chosen !== undefined &&
-      visibleNav(principal.permissions).some((item) => item.id === asked.list.screen);
+    const listed = chosen !== undefined && mayList;
     return {
+      found: true,
       title: t(`title.${asked.kind}`, { company }),
       body:
         chosen === undefined

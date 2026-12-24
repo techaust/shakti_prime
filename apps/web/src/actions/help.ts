@@ -6,6 +6,8 @@
 import {
   DomainError,
   guideFor,
+  hasGrant,
+  PermissionKeySchema,
   RequestGuideInput,
   SubmitFeedbackInput,
   type FeedbackSubmittedDto,
@@ -16,11 +18,13 @@ import {
   requestGuide as requestGuideCommand,
   submitFeedback,
 } from '@shakti/domain';
+import { currentSession } from '../auth/current-principal';
 import { requireFileStore } from '../files/uploads';
 import { guideEdition } from '../print/guide-edition';
 import { screenHelp } from '../help/content';
-import type { HelpBlock } from '../help/markdown';
+import { helpFor, type HelpBlock } from '../help/markdown';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
+import { homeSections, type HomeSection } from '../screens/home';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -36,6 +40,7 @@ export interface HelpView {
 /**
  * The help of the screen at `pathname` (its menu item's, or the general help), read from the
  * repository's Markdown and checked on the server; the panel draws its blocks as React elements.
+ * A line that is about another role is left out here, so the browser is never sent it.
  * The path only picks a name of the registry, never a file.
  */
 export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView>> {
@@ -43,10 +48,21 @@ export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView
     const principal = await signedIn();
     const screen = helpScreenOf(typeof pathname === 'string' ? pathname : '');
     const help = await screenHelp(screen);
+    // A mark names a part of Home, which goes by the role in each company viewed, or a grant.
+    const roles = (await currentSession())?.access.entities ?? [];
+    const sections = homeSections(
+      roles.filter((r) => principal.entityIds.includes(r.entityId)).map((r) => r.roleKey),
+    );
+    const holds = (mark: string) => {
+      const key = PermissionKeySchema.safeParse(mark);
+      return key.success
+        ? hasGrant(principal.permissions, key.data, 'own')
+        : sections.includes(mark as HomeSection);
+    };
     return {
       screen,
       title: help.title,
-      blocks: help.blocks,
+      blocks: helpFor(help.blocks, holds),
       guide: guideFor(principal.roleKey) !== undefined,
     };
   });

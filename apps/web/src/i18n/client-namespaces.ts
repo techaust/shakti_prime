@@ -187,6 +187,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'files',
     'finance',
+    // The count of changes not saved, on the notification settings.
+    'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
     'listWait',
