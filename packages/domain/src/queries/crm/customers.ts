@@ -212,14 +212,18 @@ export interface CustomerFilters {
 }
 
 /**
- * The filters of the customers list as one condition on `accounts` and `account_entities`,
- * undefined without any, and whether the search found more than it lists. A search tests every
- * candidate of its lookup again, under the policies.
+ * The filters of the customers list: one condition on `accounts` and `account_entities`, undefined
+ * without any, and whether the search found more than it lists. A search tests every candidate of
+ * its lookup again, under the policies; `candidates` are those, for a read that can start from them.
  */
-export async function customersAmong(
-  ctx: Ctx,
-  filters: CustomerFilters,
-): Promise<{ where: SQL | undefined; truncated: boolean }> {
+export interface CustomersAmong {
+  where: SQL | undefined;
+  candidates: readonly string[] | undefined;
+  truncated: boolean;
+}
+
+/** The filters as `CustomersAmong` has them. */
+export async function customersAmong(ctx: Ctx, filters: CustomerFilters): Promise<CustomersAmong> {
   const a = schema.accounts;
   const ac = schema.accountContacts;
   const c = schema.contacts;
@@ -227,6 +231,7 @@ export async function customersAmong(
   const ph = schema.contactPhones;
   const { q, ownerId, type } = filters;
   let found: SQL | undefined;
+  let candidates: readonly string[] | undefined;
   let truncated = false;
   if (q !== undefined) {
     const pattern = containsPattern(q);
@@ -269,8 +274,9 @@ export async function customersAmong(
     }[];
     const ids = lookup?.ids ?? [];
     truncated = ids.length > CUSTOMER_SEARCH_MAX;
+    candidates = ids.length === 0 ? [NO_CUSTOMER] : ids.slice(0, CUSTOMER_SEARCH_MAX);
     found = and(
-      inArray(a.id, ids.length === 0 ? [NO_CUSTOMER] : ids.slice(0, CUSTOMER_SEARCH_MAX)),
+      inArray(a.id, [...candidates]),
       or(ilike(a.name, pattern), byContact, byVillage, byPhone),
     );
   }
@@ -280,6 +286,7 @@ export async function customersAmong(
       type === undefined ? undefined : eq(a.type, type),
       found,
     ),
+    candidates,
     truncated,
   };
 }

@@ -31,8 +31,14 @@ const uuids = (ids: readonly string[]) => sql`${`{${ids.join(',')}}`}::uuid[]`;
  *
  * An Inventory Manager reads no lead and no order in full, so their orders come from the definer
  * that shows them without a price, which answers for one customer at a time: only with `accounts`.
+ *
+ * Without `times` every `at` is empty, for a count: the calls that are due need not be looked up.
  */
-export function openWorkSql(ctx: Ctx, accounts?: readonly string[]): SQL {
+export function openWorkSql(
+  ctx: Ctx,
+  accounts?: readonly string[],
+  { times = true }: { times?: boolean } = {},
+): SQL {
   const me = ctx.principal.id;
   const among = (column: SQL) =>
     accounts === undefined ? sql`` : sql`and ${column} = any(${uuids(accounts)})`;
@@ -52,20 +58,24 @@ export function openWorkSql(ctx: Ctx, accounts?: readonly string[]): SQL {
                                                       ${ORDERS_WITHOUT_PRICES}::integer))) f
      where ae.account_id = any(${uuids(accounts)}) and ae.entity_id = ${entities}
        and f.state in ${OPEN_ORDERS}`;
-  return sql`
-    select o.account_id, o.entity_id, 'lead' as kind, o.id,
-           coalesce(min(t.due_at),
+  const leads = (at: SQL, calls: SQL, group: SQL) => sql`
+    select o.account_id, o.entity_id, 'lead' as kind, o.id, ${at} as at
+      from opportunities o ${calls}
+     where o.entity_id = ${entities} and o.state in ('open', 'nurture') and o.archived_at is null
+           ${among(sql`o.account_id`)} ${group}`;
+  const leadsWaiting = leads(
+    sql`coalesce(min(t.due_at),
                     case when o.state = 'open'
                               and (o.owner_id is null or o.stage_id = any(${beforeQualified()}))
-                         then o.created_at else o.updated_at end) as at
-      from opportunities o
-      left join tasks t
+                         then o.created_at else o.updated_at end)`,
+    sql`left join tasks t
         on t.opportunity_id = o.id and t.entity_id = o.entity_id and t.state = 'open'
        and (t.kind = 'callback' or (t.kind = 'nurture' and o.state = 'nurture'))
-       and (t.assignee_id = o.owner_id or t.assignee_id = ${me}::uuid)
-     where o.entity_id = ${entities} and o.state in ('open', 'nurture') and o.archived_at is null
-           ${among(sql`o.account_id`)}
-     group by o.id
+       and (t.assignee_id = o.owner_id or t.assignee_id = ${me}::uuid)`,
+    sql`group by o.id`,
+  );
+  return sql`
+    ${times ? leadsWaiting : leads(sql`null::timestamptz`, sql``, sql``)}
     union all
     select so.account_id, so.entity_id, 'order', so.id,
            coalesce(so.credit_held_at, so.state_changed_at)

@@ -75,6 +75,8 @@ interface Person {
   team_id: string;
 }
 
+const NO_FILTER = { where: undefined, candidates: undefined };
+
 const say = (text: string) => process.stdout.write(`${text}\n`);
 const reader =
   (who: Principal): CompanyRead =>
@@ -311,7 +313,7 @@ async function leads(label: string, who: Principal): Promise<void> {
     async () => (await listCustomersWithWork(who, read, { q: VILLAGE }, now)).items.length,
   );
   await explain(`R10 with open work, ${label}`, who, (ctx) =>
-    Promise.resolve(withWorkQuery(ctx, { limit: 25 }, undefined)),
+    Promise.resolve(withWorkQuery(ctx, { limit: 25 }, NO_FILTER)),
   );
   for (const type of [undefined, 'dealer'] as const) {
     await time(
@@ -323,7 +325,7 @@ async function leads(label: string, who: Principal): Promise<void> {
     sum(await countCustomerViews(who, read, {})),
   );
   await explain(`R10 count of with open work, ${label}`, who, (ctx) =>
-    Promise.resolve(countWithWorkQuery(ctx, undefined)),
+    Promise.resolve(countWithWorkQuery(ctx, NO_FILTER)),
   );
   await explain(`R10 count of all and dealers, ${label}`, who, (ctx) =>
     Promise.resolve(customerCountsQuery(ctx, undefined).getSQL()),

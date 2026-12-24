@@ -25,7 +25,14 @@ import {
 import { parseQueryInput } from '../parse-input';
 import { openWorkSql, pressingWorkSql } from './customer-work';
 import { openPairPlaces } from './duplicates';
-import { checkCustomerRead, CUSTOMER_READ, customerRows, customersAmong } from './customers';
+import { seesOrdersWithoutPrices } from '../sales/orders-without-prices';
+import {
+  checkCustomerRead,
+  CUSTOMER_READ,
+  customerRows,
+  customersAmong,
+  type CustomersAmong,
+} from './customers';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -85,8 +92,8 @@ type WorkInput = z.output<typeof ListCustomersWithWorkInput>;
 
 async function readWithWork(ctx: Ctx, input: WorkInput, now: Date) {
   checkCustomerRead(ctx);
-  const { where, truncated } = await customersAmong(ctx, input);
-  const found = (await ctx.tx.execute(withWorkQuery(ctx, input, where))) as unknown as {
+  const among = await customersAmong(ctx, input);
+  const found = (await ctx.tx.execute(withWorkQuery(ctx, input, among))) as unknown as {
     account_id: string;
     entity_id: number;
     id: string;
@@ -129,39 +136,52 @@ async function readWithWork(ctx: Ctx, input: WorkInput, now: Date) {
       item: byCustomer.get(key(r.account_id, r.entity_id)),
     })),
     more: found.length > input.limit,
-    truncated,
+    truncated: among.truncated,
   };
 }
 
-/** The most pressing work of each customer that meets the filters. */
-const pressingAmong = (ctx: Ctx, where: SQL | undefined): SQL =>
+/** A set of `(account_id, entity_id, …)` less the customers that do not meet the filters. */
+const meeting = (work: SQL, where: SQL | undefined): SQL =>
   where === undefined
-    ? pressingWorkSql(openWorkSql(ctx))
-    : sql`select w.* from (${pressingWorkSql(openWorkSql(ctx))}) w
+    ? work
+    : sql`select w.* from (${work}) w
             join account_entities
               on ${schema.accountEntities.accountId} = w.account_id
              and ${schema.accountEntities.entityId} = w.entity_id
             join accounts on ${schema.accounts.id} = w.account_id
            where ${where}`;
 
+/**
+ * The customers a search found, which the work is then read for alone. Not for a reader of orders
+ * without their prices: given customers, `openWorkSql()` adds those orders, which this view lacks.
+ */
+const startFrom = (ctx: Ctx, candidates: readonly string[] | undefined) =>
+  seesOrdersWithoutPrices(ctx.principal) ? undefined : candidates;
+
 /** The statement that finds a page of the view, so its plan can be read. */
 export function withWorkQuery(
   ctx: Ctx,
   input: Pick<WorkInput, 'cursor' | 'limit'>,
-  where: SQL | undefined,
+  { where, candidates }: Pick<CustomersAmong, 'where' | 'candidates'>,
 ): SQL {
   const order = workOrder();
   return sql`
     select v.account_id, v.entity_id, v.id, ${sortText(order)} as place
-      from (${pressingAmong(ctx, where)}) v
+      from (${meeting(pressingWorkSql(openWorkSql(ctx, startFrom(ctx, candidates))), where)}) v
      where ${afterCursor(order, input.cursor) ?? sql`true`}
      order by ${sql.join(orderTerms(order), sql`, `)}
      limit ${input.limit + 1}`;
 }
 
 /** The statement that counts the customers with open work, so its plan can be read. */
-export const countWithWorkQuery = (ctx: Ctx, where: SQL | undefined): SQL =>
-  sql`select count(*)::int as n from (${pressingAmong(ctx, where)}) v`;
+export function countWithWorkQuery(
+  ctx: Ctx,
+  { where, candidates }: Pick<CustomersAmong, 'where' | 'candidates'>,
+): SQL {
+  const work = openWorkSql(ctx, startFrom(ctx, candidates), { times: false });
+  const customers = sql`select distinct x.account_id, x.entity_id from (${work}) x`;
+  return sql`select count(*)::int as n from (${meeting(customers, where)}) v`;
+}
 
 /**
  * The views offered to the reader with how many customers each holds under the filters, one read
@@ -181,15 +201,15 @@ export async function countCustomerViews(
     read,
     async (ctx) => {
       checkCustomerRead(ctx);
-      const { where } = await customersAmong(ctx, input);
+      const among = await customersAmong(ctx, input);
       const counts = new Map<CustomerView, number>();
       if (views.includes('with_work')) {
-        const [row] = (await ctx.tx.execute(countWithWorkQuery(ctx, where))) as unknown as {
+        const [row] = (await ctx.tx.execute(countWithWorkQuery(ctx, among))) as unknown as {
           n: number;
         }[];
         counts.set('with_work', row?.n ?? 0);
       }
-      const [customers] = await customerCountsQuery(ctx, where);
+      const [customers] = await customerCountsQuery(ctx, among.where);
       counts.set('dealers', customers?.dealers ?? 0);
       counts.set('all', customers?.all ?? 0);
       return counts;
