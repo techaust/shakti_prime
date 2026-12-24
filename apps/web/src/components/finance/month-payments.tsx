@@ -19,7 +19,7 @@ import { useCommand } from '../screens/use-command';
 import { saveCsv } from './save-csv';
 import { AskedQuestion } from './asked-question';
 import { useAsking } from './use-asking';
-import { isChanged } from './use-change-words';
+import { isChanged, useChangeWords } from './use-change-words';
 import { useFailureText } from './use-failure-text';
 
 /** A month to be paid as the page shows it. */
@@ -100,12 +100,13 @@ function useSaveMonth() {
 /**
  * The list to pay from, before the month is marked paid (`finance.expense.to_pay.export`): exactly
  * the claims the page shows. Its name holds the same mark as the paid month's file, so the two can
- * be laid side by side. When the claims changed meanwhile nothing is saved and the page is read
- * again.
+ * be laid side by side. When the claims changed meanwhile nothing is saved, the notice says what
+ * changed as the payment does, and the page is read again.
  */
 export function DownloadToPay({ preview }: { preview: ShownMonth }) {
   const t = useTranslations('finance.expenses.payments');
   const failureText = useFailureText();
+  const changeWords = useChangeWords();
   const router = useRouter();
   const save = useSaveMonth();
   const { run, pending } = useCommand(exportExpensesToPay);
@@ -121,7 +122,8 @@ export function DownloadToPay({ preview }: { preview: ShownMonth }) {
           },
           {
             onFailed: (failure) => {
-              toast.error(failureText(failure));
+              const { changed } = failure;
+              toast.error(changed === undefined ? failureText(failure) : changeWords(changed));
               if (isChanged(failure.error)) router.refresh();
             },
           },

@@ -1768,8 +1768,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   HeldTallyVoucherPageDto: {
     slice: 'TC2',
-    fields: words(`guid id items nextCursor order partyName paymentsUndone recordsMarked soNo total
-      type voucherDate voucherNo`),
+    fields: words(`guid id items mark nextCursor order partyName paymentsUndone recordsMarked soNo
+      total type voucherDate voucherNo`),
   },
   TallyWorkCountsDto: {
     slice: 'TC3',
@@ -1903,22 +1903,22 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   JobCostPageDto: {
     slice: 'FN6',
-    fields: words(`budget budgetIncomplete confirmedAt costs customerName entityId expense from
-      items labour margin marginShareBp material nextCursor noRevenue orderId other projectId
+    fields: words(`budget budgetIncomplete confirmedAt costs credited customerName entityId expense
+      from items labour margin marginShareBp material nextCursor noRevenue orderId other projectId
       projectNo revenue rollup segment soNo state to totalCost variance warranty`),
     restricted: { cost: { keys: JOB_COST_FIGURES } },
   },
   JobsOverBudgetPageDto: {
     slice: 'FN6',
-    fields: words(`budget budgetIncomplete confirmedAt costs customerName entityId expense from
-      items jobs jobsOver labour margin marginShareBp material nextCursor noRevenue orderId other
+    fields: words(`budget budgetIncomplete confirmedAt costs credited customerName entityId expense
+      from items jobs jobsOver labour margin marginShareBp material nextCursor noRevenue orderId other
       projectId projectNo revenue rollup segment soNo state to totalCost variance warranty`),
     restricted: { cost: { keys: [...JOB_COST_FIGURES, 'jobsOver'] } },
   },
   JobCostSheetDto: {
     slice: 'FN6',
     fields: words(`amount budget budgetIncomplete chargeKind chargeNote confirmedAt costs
-      customerName dispatchNo engineers entityId entries entriesCut expense expenseCategory
+      credited customerName dispatchNo engineers entityId entries entriesCut expense expenseCategory
       expenseClaimId id incurredOn kind labour margin marginShareBp material name noRevenue orderId
       other projectId projectNo projects revenue reversal rollup segment soNo source sourceId state
       takenAt taxableValue totalCost type uncostedItems variance voucherDate voucherNo vouchers
@@ -1928,8 +1928,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   JobCostSummaryDto: {
     slice: 'FN6',
     fields:
-      words(`budget budgetedMaterial budgetIncompleteJobs by costs entityId entityIds expense from groups jobs
-      key labour margin marginShareBp material name noRevenueJobs other revenue to total totalCost
+      words(`budget budgetedMaterial budgetIncompleteJobs by costs creditedJobs entityId entityIds
+      expense from groups jobs key labour margin marginShareBp material name noRevenueJobs other revenue to total totalCost
       variance warranty`),
     restricted: {
       cost: {

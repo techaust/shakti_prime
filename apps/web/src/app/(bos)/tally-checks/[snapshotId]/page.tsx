@@ -111,7 +111,12 @@ export default async function TallyCheckPage({
       }
       secondary={
         data === undefined ? null : (
-          <MarkRemoved check={check} count={data.recordsMarked} back={list} />
+          <MarkRemoved
+            check={check}
+            shown={data}
+            {...(data.nextCursor === null ? {} : { listed: data.items.length })}
+            back={list}
+          />
         )
       }
     >

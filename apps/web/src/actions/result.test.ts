@@ -1,4 +1,4 @@
-import { DomainError } from '@shakti/contracts';
+import { DomainError, RejectExpenseClaimInput } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { REFERENCE_LENGTH } from '../reference';
 import { actionFailure, toResult } from './result';
@@ -38,6 +38,32 @@ describe('action results (review 3)', () => {
       error: 'validation_failed',
       field: 'textVersion',
     });
+  });
+
+  it('ask for the page again when it was opened before what it showed was sent, never for a detail', () => {
+    const missing = (path: string) =>
+      actionFailure(
+        'x',
+        new DomainError('validation_failed', 'invalid input', {
+          issues: [{ path, message: 'Invalid input: expected object, received undefined' }],
+        }),
+      );
+    for (const path of ['shown', 'shown.mark', 'shownValue', 'seen']) {
+      expect(missing(path), path).toEqual({ ok: false, error: 'page_opened_before' });
+    }
+    expect(missing('shownBy')).toEqual({
+      ok: false,
+      error: 'validation_failed',
+      field: 'shownBy',
+    });
+    // A claim turned down from such a page names no step.
+    const old = RejectExpenseClaimInput.safeParse({
+      id: '01990000-0000-7000-8000-00000000c501',
+      entityId: 1,
+      reason: 'Not ours',
+    });
+    const [issue] = old.error?.issues ?? [];
+    expect([issue?.path, issue?.message]).toEqual([['step'], 'page_opened_before']);
   });
 
   it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {

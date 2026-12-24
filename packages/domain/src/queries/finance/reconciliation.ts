@@ -134,7 +134,7 @@ interface RecordsAsked {
 }
 
 /** The vouchers whose number in Tally, or whose party's name there, holds the text. */
-function namesRecord(voucher: SQL, q: string | undefined): SQL {
+export function namesRecord(voucher: SQL, q: string | undefined): SQL {
   if (q === undefined) return sql``;
   const pattern = containsPattern(q);
   return sql`and (${voucher}.voucher_no ilike ${pattern} or ${voucher}.party_name ilike ${pattern})`;

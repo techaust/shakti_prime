@@ -33,6 +33,7 @@ import {
 import { readStockValuation } from '../../src/queries/inventory/stock';
 import { readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { stockMove } from '../../src/stock/move';
+import { heldCommand, meets } from '../held-command';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3, §13): the BOS
@@ -92,6 +93,25 @@ function run<T>(principal: Principal, command: AnyCommand, input: unknown): Prom
   return asPrincipal(principal, (context) =>
     runCommand(command, { context, audit, outbox }, input),
   ) as Promise<T>;
+}
+
+/** What the page of the month says of a version, which a refusal gives in place of the old one. */
+const asRecorded = (check: StockValuationCheckDto) => ({
+  what: 'month_stock',
+  version: check.version,
+  bosValue: check.bosValue,
+  tallyValue: check.tallyValue,
+  note: check.note,
+  by: check.recordedByName,
+});
+
+/** What a refused call says changed. */
+async function changedOf(principal: Principal, command: AnyCommand, input: unknown) {
+  const error: unknown = await run(principal, command, input).then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  return (error as { details?: { changed?: unknown } } | undefined)?.details?.changed;
 }
 
 async function failure(
@@ -285,6 +305,14 @@ describe('finance.stock_valuation.record', () => {
         tallyValue: '1.00',
       }),
     ).toEqual({ code: 'conflict', reason: 'stock_check_exists' });
+    expect(
+      await changedOf(accounts, recordStockValuation, {
+        entityId: E,
+        month: JUNE,
+        shownValue: '0.00',
+        tallyValue: '1.00',
+      }),
+    ).toEqual(asRecorded(june));
     const thisMonth = istCalendarDate(new Date()).slice(0, 7);
     expect(
       await failure(accounts, recordStockValuation, {
@@ -359,7 +387,23 @@ describe('finance.stock_valuation.record', () => {
           tallyValue: '1.00',
           reason: 'Late correction',
         }),
-      ).toEqual({ code: 'conflict', reason: 'concurrent_change' });
+      ).toEqual({ code: 'conflict', reason: 'stock_check_corrected' });
+      // It says what is recorded now and by whom, which is the version to go on from.
+      const history = await asPrincipal(accounts, (ctx) =>
+        readStockValuationHistory(ctx, { entityId: E, month: JUNE }),
+      );
+      const [now] = history.versions;
+      if (now === undefined) throw new Error('no version of June');
+      expect(now.version).toBe(2);
+      expect(
+        await changedOf(accounts, reviseStockValuation, {
+          entityId: E,
+          month: JUNE,
+          version: 1,
+          tallyValue: '1.00',
+          reason: 'Late correction',
+        }),
+      ).toEqual(asRecorded(now));
       expect(
         await failure(accounts, reviseStockValuation, {
           entityId: E,
@@ -384,6 +428,59 @@ describe('finance.stock_valuation.record', () => {
         code: 'forbidden',
       });
     });
+  });
+});
+
+describe('two people at one month at the same instant', () => {
+  const APRIL = '1995-04';
+
+  it('keeps one record, then one correction, and tells the other what it is', async () => {
+    const colleague = await createTestPrincipal('accounts', [E]);
+    const shownValue = await bosValue(monthEndOf(APRIL));
+    const meet = async (command: AnyCommand, first: object, second: object) => {
+      const month = { entityId: E, month: APRIL };
+      const held = await heldCommand<StockValuationCheckDto>(
+        colleague,
+        command,
+        { ...month, ...first },
+        { entityIds: [E] },
+      );
+      let changed: unknown;
+      const met = await meets(held, async () => {
+        changed = await changedOf(accounts, command, { ...month, ...second });
+      });
+      expect(met.waited).toBe(true);
+      expect(changed).toEqual(asRecorded(met.held));
+      return met.held;
+    };
+    const recorded = await meet(
+      recordStockValuation,
+      { shownValue, tallyValue: '700.00', note: 'As counted' },
+      { shownValue, tallyValue: '800.00' },
+    );
+    expect(recorded).toMatchObject({ version: 1, tallyValue: '700.00' });
+    const corrected = await meet(
+      reviseStockValuation,
+      { version: 1, tallyValue: '710.00', reason: 'Retyped' },
+      { version: 1, tallyValue: '820.00', reason: 'Counted again' },
+    );
+    expect(corrected).toMatchObject({ version: 2, tallyValue: '710.00' });
+    // The version it was told is the one a further press corrects.
+    const kept = await run<StockValuationCheckDto>(accounts, reviseStockValuation, {
+      entityId: E,
+      month: APRIL,
+      version: 2,
+      tallyValue: '820.00',
+      reason: 'Counted again',
+    });
+    expect(kept).toMatchObject({ version: 3, tallyValue: '820.00' });
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`delete from stock_valuation_checks
+                  where entity_id = ${E} and month_end = ${monthEndOf(APRIL)}`;
+      }),
+    );
   });
 });
 

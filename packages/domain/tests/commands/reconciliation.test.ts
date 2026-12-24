@@ -127,6 +127,14 @@ async function failure(
   throw new Error('expected the call to fail');
 }
 
+/** A person as the others read them. */
+async function nameOf({ id }: Principal): Promise<string | undefined> {
+  const [row] = await asMigrator(
+    (m) => m<{ name: string }[]>`select display_name as name from principals where id = ${id}`,
+  );
+  return row?.name;
+}
+
 /** The same, with what the refusal says changed. */
 async function refusal(principal: Principal, command: AnyCommand, input: unknown) {
   try {
@@ -733,10 +741,16 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     expect(linked).toMatchObject({ orderId: o.id, method: 'manual', applied: '6500.00' });
     expect(await voucherState(40)).toMatchObject({ state: 'linked' });
     expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'part_paid 500.00' });
-    // Linked already: linking it again is not a move the voucher has.
-    expect(await failure(accounts, linkVoucher, await input())).toEqual({
+    // Linked already: the refusal says to which order and by whom.
+    expect(await refusal(accounts, linkVoucher, await input())).toEqual({
       code: 'conflict',
-      reason: 'tally_voucher_transition_not_allowed',
+      reason: 'reconciliation_record_matched',
+      changed: {
+        what: 'record_matched',
+        order: o.soNo,
+        by: await nameOf(accounts),
+        automatic: false,
+      },
     });
     await unlinkNow(voucherId);
     expect(await voucherState(40)).toMatchObject({ state: 'unlinked' });
@@ -783,9 +797,11 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     // The colleague moves the receipt to order B, where it belongs.
     await executeCommand(colleague, { entityIds: [E] }, unlinkVoucher, asked);
     const moved = await linkTo(colleague, b.id);
-    expect(await failure(accounts, unlinkVoucher, asked)).toEqual({
+    const by = await nameOf(colleague);
+    expect(await refusal(accounts, unlinkVoucher, asked)).toEqual({
       code: 'conflict',
-      reason: 'concurrent_change',
+      reason: 'reconciliation_link_changed',
+      changed: { what: 'match_moved', order: b.soNo, by, automatic: false },
     });
     expect(await milestones(b)).toMatchObject({ advance: 'part_paid 1000.00' });
     expect((await linkOf(41)).map((l) => l.sales_order_id)).toEqual([b.id]);
@@ -793,9 +809,10 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     // Unlinked by the colleague and linked to nothing yet, it is refused the same way.
     const now = { ...asked, linkId: moved.linkId ?? '' };
     await executeCommand(colleague, { entityIds: [E] }, unlinkVoucher, now);
-    expect(await failure(accounts, unlinkVoucher, now)).toEqual({
+    expect(await refusal(accounts, unlinkVoucher, now)).toEqual({
       code: 'conflict',
-      reason: 'concurrent_change',
+      reason: 'reconciliation_link_changed',
+      changed: { what: 'match_undone', by, automatic: false },
     });
     expect(await paymentsOf(41)).toEqual({ count: 4, sum: '0.00' });
   });
@@ -1080,6 +1097,19 @@ describe('the review queue (finance.recon.write)', () => {
       ),
     );
     expect(counts.heldChecks).toBe((await as((ctx) => listHeldTallySnapshots(ctx))).length);
+
+    // With a search both lists of records count what it finds in them; the checks have none.
+    const q = `TC3-S${RUN}`;
+    await send(
+      voucher(67, 'receipt', '100.00', { buyerOrderNo: o.soNo, voucherNo: `${q}/1` }),
+      voucher(68, 'receipt', '100.00', { voucherNo: `${q}/2` }),
+      voucher(69, 'receipt', '100.00', { partyName: `Dealer ${q.toLowerCase()}` }),
+    );
+    await reconcile();
+    const found = await as((ctx) => readTallyWorkCounts(ctx, { entityId: E, q }));
+    expect(found).toMatchObject({ toMatch: 2, matched: 1, heldChecks: counts.heldChecks });
+    expect((await as((ctx) => listReconQueue(ctx, { entityId: E, q }))).items).toHaveLength(2);
+    expect((await as((ctx) => listLinkedVouchers(ctx, { entityId: E, q }))).items).toHaveLength(1);
   });
 
   it('says when Tally was last read, to whoever matches its records and nobody else', async () => {
@@ -1458,7 +1488,7 @@ describe('a match applies what the page said, or nothing', () => {
     const changed = {
       code: 'conflict',
       reason: 'reconciliation_record_changed',
-      changed: { what: 'record', amount: '1400.00' },
+      changed: { what: 'record', amount: '1400.00', sameSum: false },
     };
     expect(await refusal(accounts, linkVoucher, input)).toEqual(changed);
     // Nor once the platform has: it waits again, at the new sum.
@@ -1483,9 +1513,83 @@ describe('a match applies what the page said, or nothing', () => {
     ]) {
       expect(await refusal(accounts, linkVoucher, { ...input, shown })).toMatchObject({
         reason: 'reconciliation_record_changed',
+        // Altered in Tally and still of the sum shown is not told as another sum.
+        changed: { what: 'record', amount: '500.00', sameSum: shown.amount === '500.00' },
       });
     }
     expect(await voucherState(151)).toMatchObject({ state: 'unlinked' });
+  });
+
+  it('a record matched meanwhile is said to be, with its order and by whom, at the same instant too', async () => {
+    const colleague = await createTestPrincipal('accounts', [E]);
+    const [a, b] = [await order(), await order()];
+    const mine = await waiting(154, '400.00', a);
+    const theirs = { ...mine, refId: b.id, shown: await shownMatch(mine.voucherId, b.id) };
+    const held = await heldCommand<VoucherLinkDto>(colleague, linkVoucher, theirs, {
+      entityIds: [E],
+    });
+    let said: unknown;
+    const met = await meets(held, async () => {
+      said = await refusal(accounts, linkVoucher, mine);
+    });
+    expect(met.waited).toBe(true);
+    const matched = {
+      code: 'conflict',
+      reason: 'reconciliation_record_matched',
+      changed: {
+        what: 'record_matched',
+        order: b.soNo,
+        by: await nameOf(colleague),
+        automatic: false,
+      },
+    };
+    expect(said).toEqual(matched);
+    expect(await refusal(accounts, linkVoucher, mine)).toEqual(matched);
+    expect(await milestones(a)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
+    expect(await milestones(b)).toMatchObject({ advance: 'part_paid 400.00' });
+    // Who may match in another company is told neither the order nor the person.
+    expect(await refusal(accountsOther, linkVoucher, mine)).toMatchObject({
+      code: 'forbidden',
+      changed: undefined,
+    });
+  });
+
+  it('a record the platform matched, or Tally no longer has, is said to be so', async () => {
+    const o = await order();
+    await send(voucher(155, 'receipt', '300.00', { buyerOrderNo: o.soNo }));
+    await reconcile();
+    const voucherId = (await voucherState(155))?.id ?? '';
+    const input = {
+      entityId: E,
+      voucherId,
+      refType: 'sales_order' as const,
+      refId: o.id,
+      shown: await shownMatch(voucherId, o.id),
+    };
+    expect(await refusal(accounts, linkVoucher, input)).toMatchObject({
+      reason: 'reconciliation_record_matched',
+      changed: { order: o.soNo, by: null, automatic: true },
+    });
+    const [live] = await asMigrator(
+      (m) => m<{ id: string }[]>`select app.recon_live_link(${voucherId}::uuid) as id`,
+    );
+    await snapshotWithout(155);
+    // Gone from Tally: before the platform has undone its match, and after.
+    for (const undone of [false, true]) {
+      if (undone) await reconcile();
+      expect(await refusal(accounts, linkVoucher, input)).toEqual({
+        code: 'conflict',
+        reason: 'reconciliation_record_gone',
+        changed: { what: 'record_gone' },
+      });
+    }
+    expect(
+      await refusal(accounts, unlinkVoucher, { entityId: E, voucherId, linkId: live?.id ?? '' }),
+    ).toEqual({
+      code: 'conflict',
+      reason: 'reconciliation_link_changed',
+      changed: { what: 'match_undone', by: null, automatic: true },
+    });
   });
 
   it('waits for a colleague paying the same order, then does nothing and says what it owes', async () => {
@@ -1612,17 +1716,18 @@ describe('a held Tally check says what confirming it does now', () => {
       asPrincipal(accountsOther, (ctx) => listHeldTallyVouchers(ctx, { snapshotId, limit: 50 })),
     ).rejects.toMatchObject({ code: 'not_found' });
 
+    const { mark } = await read(snapshotId);
     // Asked about more records, or about another number of payments, nothing is marked.
     for (const shown of [
-      { recordsMarked: 25, paymentsUndone: 3 },
-      { recordsMarked: 24, paymentsUndone: 2 },
+      { recordsMarked: 25, paymentsUndone: 3, mark },
+      { recordsMarked: 24, paymentsUndone: 2, mark },
     ]) {
       expect(
         await refusal(accounts, confirmTallySnapshot, { entityId: E, snapshotId, shown }),
       ).toEqual({
         code: 'conflict',
         reason: 'tally_snapshot_changed',
-        changed: { what: 'check', records: 24, payments: 3 },
+        changed: { what: 'check', records: 24, payments: 3, sameCounts: false },
       });
     }
     expect(await voucherState(230)).toMatchObject({ state: 'linked' });
@@ -1630,10 +1735,107 @@ describe('a held Tally check says what confirming it does now', () => {
     const done = await executeCommand(accounts, { entityIds: [E] }, confirmTallySnapshot, {
       entityId: E,
       snapshotId,
-      shown: { recordsMarked: 24, paymentsUndone: 3 },
+      shown: { recordsMarked: 24, paymentsUndone: 3, mark },
     });
     expect(done.tombstoned).toBe(24);
     expect(await reconcile()).toMatchObject({ undone: 3, reversed: 24 });
     expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
+  });
+
+  it('marks nothing when a match moved to another order, on a page that was never listed too', async () => {
+    const colleague = await createTestPrincipal('accounts', [E]);
+    const [a, b] = [await order(), await order()];
+    const sales = Array.from({ length: 30 }, (_, i) => 301 + i);
+    await send(
+      ...sales.map((n) => voucher(n, 'sales', '100.00')),
+      voucher(300, 'receipt', '900.00', { buyerOrderNo: a.soNo }),
+    );
+    await reconcile();
+    await snapshotWithout(...sales, 300);
+    const snapshotId = await held();
+    const page = (cursor?: string) =>
+      asPrincipal(accounts, (ctx) =>
+        listHeldTallyVouchers(ctx, {
+          snapshotId,
+          limit: 20,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+    // The first page lists twenty of the thirty-one; the receipt stands on the second.
+    const listed = await page();
+    expect(listed).toMatchObject({ total: 31, recordsMarked: 31, paymentsUndone: 1 });
+    expect(listed.items).toHaveLength(20);
+    expect(listed.items.some((v) => v.guid === guid(300))).toBe(false);
+    const rest = await page(listed.nextCursor ?? undefined);
+    expect(rest.items.find((v) => v.guid === guid(300))?.order).toEqual({ id: a.id, soNo: a.soNo });
+    expect(rest.mark).toBe(listed.mark);
+    const pressed = ({ recordsMarked, paymentsUndone, mark }: typeof listed) => ({
+      entityId: E,
+      snapshotId,
+      shown: { recordsMarked, paymentsUndone, mark },
+    });
+
+    // The colleague moves the receipt to the other order: as many records, as many payments.
+    const receipt = (await voucherState(300))?.id ?? '';
+    await unlinkNow(receipt);
+    await executeCommand(colleague, { entityIds: [E] }, linkVoucher, {
+      entityId: E,
+      voucherId: receipt,
+      refType: 'sales_order',
+      refId: b.id,
+      shown: await shownMatch(receipt, b.id),
+    });
+    expect(await refusal(accounts, confirmTallySnapshot, pressed(listed))).toEqual({
+      code: 'conflict',
+      reason: 'tally_snapshot_changed',
+      changed: { what: 'check', records: 31, payments: 1, sameCounts: true },
+    });
+    expect(await voucherState(300)).toMatchObject({ state: 'linked' });
+    expect(await milestones(b)).toMatchObject({ advance: 'part_paid 900.00' });
+
+    // An invoice, which pays nothing, matched as the press is on its way: found under the locks.
+    const again = await page();
+    expect(again.mark).not.toBe(listed.mark);
+    const invoice = (await voucherState(305))?.id ?? '';
+    const matching = await heldCommand<VoucherLinkDto>(
+      colleague,
+      linkVoucher,
+      {
+        entityId: E,
+        voucherId: invoice,
+        refType: 'sales_order',
+        refId: a.id,
+        shown: await shownMatch(invoice, a.id),
+      },
+      { entityIds: [E] },
+    );
+    let said: unknown;
+    const met = await meets(matching, async () => {
+      said = await refusal(accounts, confirmTallySnapshot, pressed(again));
+    });
+    expect(met.waited).toBe(true);
+    expect(said).toMatchObject({
+      reason: 'tally_snapshot_changed',
+      changed: { records: 31, payments: 1, sameCounts: true },
+    });
+    expect(await voucherState(305)).toMatchObject({ state: 'linked' });
+
+    // Two people confirm what they both read: one does, the other is told by whom.
+    const now = pressed(await page());
+    const first = await heldCommand<{ tombstoned: number }>(colleague, confirmTallySnapshot, now, {
+      entityIds: [E],
+    });
+    const second = await meets(first, async () => {
+      said = await refusal(accounts, confirmTallySnapshot, now);
+    });
+    expect([second.waited, second.held.tombstoned]).toEqual([true, 31]);
+    const confirmed = {
+      code: 'conflict',
+      reason: 'tally_snapshot_not_held',
+      changed: { what: 'check_confirmed', by: await nameOf(colleague) },
+    };
+    expect(said).toEqual(confirmed);
+    expect(await refusal(accounts, confirmTallySnapshot, now)).toEqual(confirmed);
+    await reconcile();
   });
 });

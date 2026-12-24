@@ -61,7 +61,7 @@ export function MatchRecord({
 
 /**
  * Undo a match, under its row's More (`finance.recon.unlink`): it names the payment and the order
- * it is taken off. A match a colleague changed since is not undone.
+ * it is taken off. A match a colleague changed since is not undone, and the question says by whom.
  */
 export function UndoMatch({
   input,
@@ -78,10 +78,7 @@ export function UndoMatch({
   const common = useTranslations('common');
   const shell = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
-  const { ask, run, question } = useAsking(unlinkVoucher, {
-    reason: 'concurrent_change',
-    key: 'reconciliation_link_changed',
-  });
+  const { ask, run, question } = useAsking(unlinkVoucher);
   return (
     <>
       <MoreMenu

@@ -91,7 +91,7 @@ export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
 /**
  * `finance.recon.unlink`: Accounts undo the link `linkId` of a voucher, the one they were shown;
  * the voucher waits in the review queue again. When its live link is another by then (a colleague
- * moved it to another order), the call answers `concurrent_change` and nothing is undone.
+ * moved it to another order), the call answers `reconciliation_link_changed` and nothing is undone.
  */
 export const UnlinkVoucherInput = z
   .object({ entityId: EntityIdSchema, voucherId: IdSchema, linkId: IdSchema })

@@ -108,6 +108,7 @@ describe('one daily check', () => {
       total: items.length,
       recordsMarked: 24,
       paymentsUndone: 1,
+      mark: 'k'.repeat(43),
       items,
       nextCursor: null,
       ...more,

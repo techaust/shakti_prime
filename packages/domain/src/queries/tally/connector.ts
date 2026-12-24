@@ -12,9 +12,10 @@ import {
   type TallyCursorQuery,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { FieldEnvelopeSchema, type FieldEnvelope } from '../../privacy/field-cipher';
+import { markOf } from '../../command/as-read';
 import { readTallyConnector } from '../../commands/tally/connectors';
 import { connectorHealth } from '../../tally/sync-rules';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -328,7 +329,30 @@ export interface HeldEffect {
   recordsMarked: number;
   /** The receipts and credit notes among them that pay an order. */
   paymentsUndone: number;
+  /** Which records and which orders those are: `heldMark()`. */
+  mark: string;
 }
+
+/** A record a check marks removed, with the order it is matched to. */
+interface MarkedRecord {
+  guid: string;
+  order: string | null;
+}
+
+/**
+ * The records a check marks removed and the order each is matched to, in one word. It covers every
+ * record of the check the reader sees, not only those a page of it lists: a match that moves among
+ * the others changes the word too. A purchase the reader cannot see is only in the count.
+ */
+const heldMark = (records: readonly MarkedRecord[]): string =>
+  markOf(records.map(({ guid, order }) => `${guid} ${order ?? '-'}`).sort());
+
+/** The order a voucher is matched to now, over the alias given; at most one row. */
+const liveMatch = (voucherId: SQL): SQL => sql`
+  select l.sales_order_id from reconciliation_links l
+   where l.tally_voucher_id = ${voucherId} and l.reverses_id is null
+     and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)
+   limit 1`;
 
 /**
  * `HeldEffect` of a held snapshot, with how many of its records this viewer can see; undefined when
@@ -346,28 +370,46 @@ export async function readHeldEffect(
     held: number;
   }[];
   if (snapshot === undefined) return undefined;
-  const [counted] = (await ctx.tx.execute(sql`
-    select count(*)::int as total, count(*) filter (where held.spared)::int as spared
-      from (${heldVouchers(snapshotId)}) held`)) as unknown as {
-    total: number;
-    spared: number;
-  }[];
+  const held = (await ctx.tx.execute(sql`
+    select held.guid, held.spared, matched.sales_order_id as "order"
+      from (${heldVouchers(snapshotId)}) held
+      left join lateral (${liveMatch(sql`held.id`)}) matched on not held.spared`)) as unknown as (MarkedRecord & {
+    spared: boolean;
+  })[];
+  const marked = held.filter((v) => !v.spared);
   const [undone] = (await ctx.tx.execute(heldPaymentsQuery(snapshotId))) as unknown as {
     payments: number;
   }[];
   return {
-    total: counted?.total ?? 0,
-    recordsMarked: snapshot.held - (counted?.spared ?? 0),
+    total: held.length,
+    recordsMarked: snapshot.held - (held.length - marked.length),
     paymentsUndone: undone?.payments ?? 0,
+    mark: heldMark(marked),
   };
 }
 
 /**
- * How many receipts and credit notes pay an order among those a confirmation has just marked
- * removed, before the platform undoes them: their rows are locked by then, so no match can be made
- * or undone beside it.
+ * What a confirmation has just marked removed, before the platform undoes it: how many receipts and
+ * credit notes among it pay an order, and `heldMark()` of it. The records are locked by then, so no
+ * match can be made or undone beside it.
  */
-export async function readPaymentsOfMarked(ctx: Pick<Ctx, 'tx'>, snapshotId: string) {
+export async function readMarkedNow(
+  ctx: Pick<Ctx, 'tx'>,
+  snapshotId: string,
+): Promise<Pick<HeldEffect, 'paymentsUndone' | 'mark'>> {
+  const records = (await ctx.tx.execute(sql`
+    with s as (
+      select id, entity_id, tally_company from tally_snapshots where id = ${snapshotId}::uuid),
+    v as (
+      select v.id, v.guid, v.entity_id, v.tally_company from tally_vouchers v
+      union all
+      select p.id, p.guid, p.entity_id, p.tally_company from tally_purchase_vouchers p)
+    select v.guid, matched.sales_order_id as "order"
+      from s
+      join tally_voucher_tombstones b on b.snapshot_id = s.id
+      join v on v.guid = b.voucher_guid and v.entity_id = s.entity_id
+            and v.tally_company = s.tally_company
+      left join lateral (${liveMatch(sql`v.id`)}) matched on true`)) as unknown as MarkedRecord[];
   const [marked] = (await ctx.tx.execute(sql`
     select count(distinct p.tally_voucher_id)::int as payments
       from tally_voucher_tombstones b
@@ -377,7 +419,7 @@ export async function readPaymentsOfMarked(ctx: Pick<Ctx, 'tx'>, snapshotId: str
        and not exists (select 1 from payments u where u.reverses_id = p.id)`)) as unknown as {
     payments: number;
   }[];
-  return marked?.payments ?? 0;
+  return { paymentsUndone: marked?.payments ?? 0, mark: heldMark(records) };
 }
 
 /**
@@ -414,11 +456,7 @@ export async function listHeldTallyVouchers(
     select page.guid, page.type, page.voucher_no, page.voucher_date::text as voucher_date,
            page.party_name, matched.sales_order_id as order_id, so.so_no
       from page
-      left join lateral (
-        select l.sales_order_id from reconciliation_links l
-         where l.tally_voucher_id = page.id and l.reverses_id is null and not page.spared
-           and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)
-         limit 1) matched on true
+      left join lateral (${liveMatch(sql`page.id`)}) matched on not page.spared
       left join sales_orders so on so.id = matched.sales_order_id
      order by page.voucher_date desc, page.guid desc`)) as unknown as {
     guid: string;

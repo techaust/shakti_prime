@@ -18,10 +18,13 @@ type Words = Awaited<ReturnType<typeof getTranslations<'home.margins'>>>;
 
 const number = 'px-3 py-2 text-right tabular-nums';
 
-/** FN6's flags of a group, as one line: the jobs not invoiced yet and those with a budget short. */
+/** FN6's flags of a group, as one line: the jobs without revenue, and those with a budget short. */
 function notes(g: JobCostGroupDto, t: Words): string {
   return [
-    ...(g.noRevenueJobs > 0 ? [t('noRevenueJobs', { count: g.noRevenueJobs })] : []),
+    ...(g.noRevenueJobs > g.creditedJobs
+      ? [t('noRevenueJobs', { count: g.noRevenueJobs - g.creditedJobs })]
+      : []),
+    ...(g.creditedJobs > 0 ? [t('creditedJobs', { count: g.creditedJobs })] : []),
     ...(g.budgetIncompleteJobs > 0
       ? [t('budgetIncompleteJobs', { count: g.budgetIncompleteJobs })]
       : []),

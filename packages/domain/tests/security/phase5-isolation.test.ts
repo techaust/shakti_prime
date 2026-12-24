@@ -487,8 +487,9 @@ const NOT_QUERIES = [
   'monthAccrualsSql',
   'milestoneDto',
   'toReimbursementDto',
-  // The review queue's guard, which Tally work's counts ask too.
+  // The review queue's guard and its search, which Tally work's counts ask too.
   'requireQueue',
+  'namesRecord',
   'salarySheetGuard',
   // Parts of the reads above, given a transaction the read has opened and checked.
   'readClaimants',
@@ -502,7 +503,7 @@ const NOT_QUERIES = [
   'monthChanged',
   'principalNames',
   'readHeldEffect',
-  'readPaymentsOfMarked',
+  'readMarkedNow',
 ];
 
 const QUERY_MODULES = {

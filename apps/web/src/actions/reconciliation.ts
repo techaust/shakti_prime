@@ -11,6 +11,7 @@ import {
   type ReconQueuePageDto,
   type VoucherLinkDto,
   type TallyWorkCountsDto,
+  TallyWorkCountsInput,
   TallyWorkInput,
   type TallyLastReadDto,
   ReadReconVoucherInput,
@@ -109,7 +110,7 @@ export async function readTallyWorkCounts(
 ): Promise<ActionResult<TallyWorkCountsDto>> {
   return toResult('readTallyWorkCounts', async () => {
     const principal = await signedIn();
-    const input = parseInput(TallyWorkInput, rawInput);
+    const input = parseInput(TallyWorkCountsInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,

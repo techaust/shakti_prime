@@ -74,6 +74,7 @@ describe('rollupJobCost', () => {
         input.budget === null ? null : r.costs.material - input.budget.amount,
       );
       expect(r.noRevenue).toBe(revenue <= 0n);
+      expect(r.credited).toBe(revenue <= 0n && input.revenue.some((v) => v < 0n));
       expect(r.budgetIncomplete).toBe(input.budget === null || input.budget.uncostedItems > 0);
       if (revenue > 0n) {
         // Within half a basis point of the exact share.
@@ -96,12 +97,18 @@ describe('rollupJobCost', () => {
       margin: -10_000n,
       marginShareBp: null,
       noRevenue: true,
+      credited: false,
       budgetIncomplete: false,
       variance: 1_000n,
     });
     // A sale wholly credited back.
     const credited = rollupJobCost({ entries: [], budget: null, revenue: [50_000n, -50_000n] });
-    expect(credited).toMatchObject({ revenue: 0n, marginShareBp: null, noRevenue: true });
+    expect(credited).toMatchObject({
+      revenue: 0n,
+      marginShareBp: null,
+      noRevenue: true,
+      credited: true,
+    });
     expect(credited.budgetIncomplete).toBe(true);
   });
 
@@ -197,10 +204,10 @@ describe('rollupJobCosts', () => {
         expect(g.costs[type]).toBe(members.reduce((s, m) => s + m.costs[type], 0n));
       }
       const total = members.reduce((s, m) => s + m.totalCost, 0n);
-      const revenue = members.reduce((s, m) => s + m.revenue, 0n);
+      const billed = members.filter((m) => m.revenue > 0n);
+      const revenue = billed.reduce((s, m) => s + m.revenue, 0n);
       expect(g.totalCost).toBe(total);
       expect(g.revenue).toBe(revenue);
-      const billed = members.filter((m) => m.revenue !== 0n);
       const margin = revenue - billed.reduce((s, m) => s + m.totalCost, 0n);
       expect(g.margin).toBe(margin);
       const full = members.filter((m) => !m.budgetIncomplete);
@@ -211,7 +218,8 @@ describe('rollupJobCosts', () => {
         material,
         material - budget,
       ]);
-      expect(g.noRevenueJobs).toBe(members.filter((m) => m.noRevenue).length);
+      expect(g.jobs - g.noRevenueJobs).toBe(billed.length);
+      expect(g.creditedJobs).toBe(members.filter((m) => m.credited).length);
       expect(g.budgetIncompleteJobs).toBe(members.filter((m) => m.budgetIncomplete).length);
       expect(g.marginShareBp).toBe(marginShareBp(margin, revenue));
     }
@@ -240,7 +248,7 @@ describe('rollupJobCosts', () => {
     });
   });
 
-  it('takes the margin from the jobs the revenue came from', () => {
+  it('takes the revenue and the margin from the jobs it counts as billed', () => {
     const job = (cost: bigint, revenue: bigint[]) => ({
       rollup: rollupJobCost({ entries: [{ type: 'labour', amount: cost }], budget: null, revenue }),
       groups: ['all'],
@@ -250,12 +258,15 @@ describe('rollupJobCosts', () => {
       job(90_000n, []),
       // Billed and then credited in full: it brought in nothing.
       job(500n, [2_000n, -2_000n]),
+      // Credited past what it was billed.
+      job(300n, [1_000n, -2_000n]),
     ]);
     expect(all).toMatchObject({
-      jobs: 3,
-      noRevenueJobs: 2,
+      jobs: 4,
+      noRevenueJobs: 3,
+      creditedJobs: 2,
       revenue: 10_000n,
-      totalCost: 96_500n,
+      totalCost: 96_800n,
       margin: 4_000n,
       marginShareBp: 4_000,
     });

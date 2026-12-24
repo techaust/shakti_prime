@@ -1,24 +1,31 @@
-import { hasGrant, TallyLastReadDto, TallyWorkCountsDto, TallyWorkInput } from '@shakti/contracts';
+import {
+  hasGrant,
+  TallyLastReadDto,
+  TallyWorkCountsDto,
+  TallyWorkCountsInput,
+  TallyWorkInput,
+} from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { parseQueryInput } from '../parse-input';
-import { requireQueue } from './reconciliation';
+import { namesRecord, requireQueue } from './reconciliation';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
  * Tally work's tabs (docs/runs/phase7/vs-money.md point 8): what each of its four screens holds for
  * one company, counted as its own list reads it, under the caller's own policies. A matched record
- * is counted by its state alone: only linking gives it that state, and unlinking takes it away. `at`
- * is the clock: a month is over once the next has begun in India.
+ * is counted by its state alone: only linking gives it that state, and unlinking takes it away. With
+ * a search (`q`) the two lists of records count what it finds in them, as they do. `at` is the
+ * clock: a month is over once the next has begun in India.
  */
 export async function readTallyWorkCounts(
   ctx: Ctx,
   raw: unknown,
   at: Date = new Date(),
 ): Promise<TallyWorkCountsDto> {
-  const input = parseQueryInput(TallyWorkInput, raw, 'finance.tally_work.counts');
+  const input = parseQueryInput(TallyWorkCountsInput, raw, 'finance.tally_work.counts');
   requireQueue(ctx, input.entityId);
   const thisMonth = `${istCalendarDate(at).slice(0, 7)}-01`;
   const months = sql`(
@@ -33,7 +40,8 @@ export async function readTallyWorkCounts(
                             and k.month_end = (m.day + interval '1 month - 1 day')::date))`;
   const [row] = (await ctx.tx.execute(sql`
     select (select count(*)::int from unlinked_vouchers v
-             where v.entity_id = ${input.entityId}) as "toMatch",
+             where v.entity_id = ${input.entityId}
+                   ${namesRecord(sql`v`, input.q)}) as "toMatch",
            (select count(*)::int from tally_snapshots s
              where s.entity_id = ${input.entityId} and s.state = 'held') as "heldChecks",
            ${
@@ -42,7 +50,8 @@ export async function readTallyWorkCounts(
                : sql`null::jsonb`
            } as "monthsToRecord",
            (select count(*)::int from tally_vouchers v
-             where v.entity_id = ${input.entityId} and v.state = 'linked') as matched`)) as unknown as Omit<
+             where v.entity_id = ${input.entityId} and v.state = 'linked'
+                   ${namesRecord(sql`v`, input.q)}) as matched`)) as unknown as Omit<
     TallyWorkCountsDto,
     'entityId'
   >[];

@@ -11,6 +11,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { raced } from '../../command/raced';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { countedClaims, sameClaims } from '../../finance/claims-fingerprint';
 import {
@@ -39,6 +40,9 @@ import { expenseClaimMachine } from '../../state-machines/machines/expense-claim
  * event (HR4 reads the runs).
  */
 
+/** A company's month is paid once: the second of two at once is told what the first paid. */
+const RUN_UNIQUE = 'expense_reimbursements_entity_month_unique';
+
 /** `finance.expense.reimburse` (machine `reimburse`, per claim): a company's month's run. */
 export const reimburseExpenses = defineCommand({
   name: 'finance.expense.reimburse',
@@ -55,7 +59,7 @@ export const reimburseExpenses = defineCommand({
     'state',
     'claimTotal',
   ],
-  constraintReasons: { expense_reimbursements_entity_month_unique: 'expense_month_reimbursed' },
+  constraintReasons: { [RUN_UNIQUE]: 'expense_month_reimbursed' },
   async handler(ctx, input) {
     if (!ctx.entityIds.includes(input.entityId)) {
       throw new DomainError('forbidden', 'company outside the request scope', {
@@ -69,6 +73,14 @@ export const reimburseExpenses = defineCommand({
       });
     }
     const month = { entityId: input.entityId, monthEnd };
+    const paidAlready = async () => {
+      const left = await claimsToPay(ctx, input.entityId, monthEnd);
+      const changed = await claimsPaidMeanwhile(ctx, month, input.shown, left);
+      return new DomainError('conflict', `month ${input.month} is already paid`, {
+        reason: 'expense_month_reimbursed',
+        ...(changed === undefined ? {} : { changed }),
+      });
+    };
     const [already] = await ctx.tx
       .select({ id: schema.expenseReimbursements.id })
       .from(schema.expenseReimbursements)
@@ -79,21 +91,20 @@ export const reimburseExpenses = defineCommand({
         ),
       )
       .limit(1);
-    if (already !== undefined) {
-      const left = await claimsToPay(ctx, input.entityId, monthEnd);
-      const changed = await claimsPaidMeanwhile(ctx, month, input.shown, left);
-      throw new DomainError('conflict', `month ${input.month} is already paid`, {
-        reason: 'expense_month_reimbursed',
-        ...(changed === undefined ? {} : { changed }),
-      });
-    }
+    if (already !== undefined) throw await paidAlready();
     // The definer takes the month's claims under their locks, in the order of their ids, and pays
     // them. What it paid is compared with what the person was shown while it can still be taken
     // back: a claim a colleague's payment took meanwhile is not among them, and nothing stays paid.
-    const paid = (await ctx.tx.execute(sql`
-      select reimbursement_id::text as reimbursement_id, claim_id::text as claim_id
-        from app.expense_reimburse_month(${input.entityId}::smallint, ${monthEnd}::date)
-    `)) as unknown as { reimbursement_id: string; claim_id: string }[];
+    const paid = await raced(
+      ctx,
+      RUN_UNIQUE,
+      async () =>
+        (await ctx.tx.execute(sql`
+          select reimbursement_id::text as reimbursement_id, claim_id::text as claim_id
+            from app.expense_reimburse_month(${input.entityId}::smallint, ${monthEnd}::date)
+        `)) as unknown as { reimbursement_id: string; claim_id: string }[],
+      paidAlready,
+    );
     const runId = paid[0]?.reimbursement_id;
     if (runId === undefined) {
       if (input.shown.claimCount > 0) throw await monthChanged(ctx, month, input.shown, []);

@@ -1,75 +1,69 @@
 'use client';
 
 import type { HeldTallySnapshotDto, HeldTallyVoucherPageDto } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { Button } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
-import { confirmTallySnapshot, listHeldTallyVouchers } from '../../actions/tally';
+import { confirmTallySnapshot } from '../../actions/tally';
+import { formatCount } from '../../screens/format';
 import { AskedQuestion } from '../finance/asked-question';
 import { useAsking } from '../finance/use-asking';
-import { useFailureText } from '../finance/use-failure-text';
-import { useQuery } from '../screens/use-command';
 
 /**
  * Confirm a held daily check (`tally.snapshot.confirm`), on the page that lists its records: they
  * are marked removed here. The question says how many, and how many payments that takes off their
- * orders, both counted again as the button is pressed: a payment matched or a record read from
- * Tally again since the page was opened changes them.
+ * orders, as the page was read; those records and those orders are marked, or nothing is and the
+ * question says what changed. Where the page lists only the first of them it says so, since the
+ * person agrees to all.
  */
 export function MarkRemoved({
   check,
-  count,
+  shown,
+  listed,
   back,
 }: {
-  check: Pick<HeldTallySnapshotDto, 'entityId' | 'snapshotId' | 'tallyCompany'>;
-  /** How many records it marked when the page was read. */
-  count: number;
+  check: Pick<HeldTallySnapshotDto, 'entityId' | 'snapshotId' | 'tallyCompany' | 'wouldRemove'>;
+  /** What marking them does, as the page was read. */
+  shown: Pick<HeldTallyVoucherPageDto, 'recordsMarked' | 'paymentsUndone' | 'mark'>;
+  /** How many of the check's records the page lists, when it does not list them all. */
+  listed?: number;
   /** Where the page goes once it is done: the checks that wait. */
   back: Route;
 }) {
   const t = useTranslations('tallyChecks');
   const common = useTranslations('common');
-  const failureText = useFailureText();
-  const recount = useQuery<HeldTallyVoucherPageDto>();
   const { ask, run, question } = useAsking(confirmTallySnapshot);
-  const [counts, setCounts] = useState({ recordsMarked: count, paymentsUndone: 0 });
-
-  useEffect(() => {
-    if (recount.failure !== undefined) toast.error(failureText(recount.failure));
-  }, [recount.failure, failureText]);
-
+  const { recordsMarked, paymentsUndone, mark } = shown;
   return (
     <>
-      <Button
-        variant="secondary"
-        pending={recount.pending}
-        onClick={() => {
-          if (recount.pending) return;
-          recount.load(
-            () => listHeldTallyVouchers({ snapshotId: check.snapshotId, limit: 1 }),
-            ({ recordsMarked, paymentsUndone }) => {
-              setCounts({ recordsMarked, paymentsUndone });
-              ask();
-            },
-          );
-        }}
-      >
-        {t('markRemoved', { count })}
+      <Button variant="secondary" onClick={ask}>
+        {t('markRemoved', { count: recordsMarked })}
       </Button>
       <AskedQuestion
         {...question}
         serious
         title={t('confirmDialog.title', { company: check.tallyCompany })}
-        detail={`${t('confirmDialog.records', { count: counts.recordsMarked })} ${t(
-          'confirmDialog.payments',
-          { count: counts.paymentsUndone },
-        )}`}
+        detail={[
+          t('confirmDialog.records', { count: recordsMarked }),
+          ...(listed === undefined
+            ? []
+            : [
+                t('confirmDialog.listed', {
+                  shown: formatCount(listed),
+                  all: formatCount(check.wouldRemove),
+                }),
+              ]),
+          t('confirmDialog.payments', { count: paymentsUndone }),
+        ].join(' ')}
         confirmLabel={t('confirmDialog.submit')}
         keepLabel={common('notNow')}
         onConfirm={() => {
           run(
-            { entityId: check.entityId, snapshotId: check.snapshotId, shown: counts },
+            {
+              entityId: check.entityId,
+              snapshotId: check.snapshotId,
+              shown: { recordsMarked, paymentsUndone, mark },
+            },
             (done) => t('confirmed', { count: done.tombstoned }),
             back,
           );

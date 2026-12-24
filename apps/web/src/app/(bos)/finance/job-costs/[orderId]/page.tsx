@@ -155,7 +155,7 @@ export default async function JobCostPage({
 /** The margin, the cost and the material, each with what it is compared with. */
 async function HowItDid({ sheet: { rollup } }: { sheet: JobCostSheetDto }) {
   const t = await getTranslations('jobCosts.job.figures');
-  const { budget, variance, budgetIncomplete, noRevenue, costs } = rollup;
+  const { budget, variance, budgetIncomplete, noRevenue, credited, costs } = rollup;
   const plain = (text: string): NonNullable<FigureProps['comparison']> => ({ text, sense: 'same' });
   const by = variance === null ? 0n : toPaise(variance);
   const material: NonNullable<FigureProps['comparison']> =
@@ -177,10 +177,10 @@ async function HowItDid({ sheet: { rollup } }: { sheet: JobCostSheetDto }) {
     <Figures>
       <Figure
         label={t('margin')}
-        value={noRevenue ? t('notBilled') : formatRupees(rollup.margin)}
+        value={noRevenue ? t(credited ? 'credited' : 'notBilled') : formatRupees(rollup.margin)}
         comparison={plain(
           noRevenue
-            ? t('onceBilled')
+            ? t(credited ? 'nothingBilled' : 'onceBilled')
             : t('share', { share: marginShareText(rollup.marginShareBp) ?? '' }),
         )}
       />

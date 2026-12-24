@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema } from '../ids';
 import { StockCheckMonthSchema } from './stock-valuation';
 
@@ -9,6 +10,10 @@ import { StockCheckMonthSchema } from './stock-valuation';
 
 export const TallyWorkInput = z.object({ entityId: EntityIdSchema }).strict();
 export type TallyWorkInput = z.input<typeof TallyWorkInput>;
+
+/** `q` counts only the records a search of the two lists finds; the other two tabs have no search. */
+export const TallyWorkCountsInput = TallyWorkInput.extend({ q: SearchTextSchema.optional() });
+export type TallyWorkCountsInput = z.input<typeof TallyWorkCountsInput>;
 
 /**
  * What each tab holds for one company, for whoever matches Tally's records (`finance.recon.write`);
