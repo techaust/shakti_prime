@@ -357,6 +357,7 @@ Whoever may make a dealer's order (`sales.order.create`) sees that dealer's cred
 ### 24-12-2026, seat 18, lane 856: where it stands at 09:30 UTC
 - `vs-shell` is taken in; the two migrations stand at 0461 and 0462.
 - The whole security suite passed on it, before any journey used it (33 minutes, 4 tasks of 4): db 122 files, 3,918 tests; domain 215 files, 3,507 tests; web 80 files, 914 passed and 3 skipped. Every page is inside its script limit, and no limit was raised.
+- The journeys of `quotes`, `orders` and `sales-start` in the three projects, a rehearsal on the database the suites had used: 70 passed, 6 failed, all six over the suites' own rows in the lists of the snapshot company. The run that counts follows on a fresh database.
 - Mended since the first look: an order's Payments view opened as an error; a link inside a sentence had no underline; on a phone the lists and the items are short rows with the amount at the right.
 
 ## Review
