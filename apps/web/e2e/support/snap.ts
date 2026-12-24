@@ -36,20 +36,23 @@ function alwaysMasked(page: Page): Locator[] {
  * The places of a mask that a picture shows: all of them on a whole page, and in a picture of one
  * element only those inside it. A mask is drawn over everything, so a time on the page behind a
  * dialog would otherwise stand as a block across the dialog's own words, and move with the page.
+ * What a closed fold holds has a place in the page's layout and is not drawn: its mask would be a
+ * stray strip.
  */
-function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
-  if (element === undefined) return places;
-  return places.map((place) => place.and(element.locator('*')));
+export function shownIn(element: Locator | undefined, places: Locator[]): Locator[] {
+  return places
+    .map((place) => (element === undefined ? place : place.and(element.locator('*'))))
+    .map((place) => place.filter({ visible: true }));
 }
 
 /**
  * Marks the masked values that take their width from their own text: an inline element or a
  * text-only item of a flex row (`data-snap-fixed`), a table cell holding one (`data-snap-cell`)
  * and its table (`data-snap-table`), whose heads keep their columns' minimum widths
- * (`data-snap-width`, the width a head had before). A block, a form field or a region keeps its
+ * and the room of the row's button (`data-snap-width`, the width a head had before). A block, a form field or a region keeps its
  * own size.
  */
-async function markFixedWidths(masks: Locator[]): Promise<void> {
+export async function markFixedWidths(masks: Locator[]): Promise<void> {
   for (const mask of masks) {
     await mask.evaluateAll((elements) => {
       for (const el of elements) {
@@ -63,15 +66,14 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
           const heads = Array.from(table.rows.item(0)?.cells ?? []);
           // A column as narrow as its one button (`w-px`, the plain table's) keeps that width: in
           // equal columns it would be a pixel wide, and the button would hang over the edge.
-          const buttons = heads.map((head) =>
+          const narrow = heads.map((head) =>
             head.classList.contains('w-px') ? head.getBoundingClientRect().width : 0,
           );
-          table.setAttribute('data-snap-table', '');
           // A minimum in pixels only: `auto` sets none, and a share of the cell (`min-w-full`) none
           // of its own.
           const px = (value: string): number => (value.endsWith('px') ? parseFloat(value) : 0);
           heads.forEach((head, i) => {
-            let least = buttons[i] ?? 0;
+            let least = narrow[i] ?? 0;
             for (const row of Array.from(table.rows)) {
               // Only rows laid out column for column; a cell spanning columns sets no minimum.
               const cell = row.cells.length === heads.length ? row.cells.item(i) : null;
@@ -87,12 +89,23 @@ async function markFixedWidths(masks: Locator[]): Promise<void> {
                 const min = px(getComputedStyle(inner).minWidth);
                 if (min > 0) least = Math.max(least, min + inset);
               }
+              // The row's button in the last column sets no minimum of its own: its head is as
+              // narrow as may be, and a fixed layout would draw it over the column before.
+              if (i !== heads.length - 1) continue;
+              const buttons = Array.from(cell.querySelectorAll('button, a.inline-flex')).map(
+                (button) => button.getBoundingClientRect(),
+              );
+              if (buttons.length === 0) continue;
+              const left = Math.min(...buttons.map((box) => box.left));
+              const right = Math.max(...buttons.map((box) => box.right));
+              least = Math.max(least, right - left + inset);
             }
             if (least > 0) {
               head.setAttribute('data-snap-width', head.style.width);
               head.style.width = `${String(Math.ceil(least))}px`;
             }
           });
+          table.setAttribute('data-snap-table', '');
         }
         if (el.tagName === 'TD' || el.tagName === 'TH') {
           el.setAttribute('data-snap-cell', '');

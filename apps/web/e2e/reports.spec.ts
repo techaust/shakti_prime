@@ -108,7 +108,7 @@ test.describe('as a Sales Team Lead, the funnel', () => {
     // Every caller of the rows is one of the team; nobody else's leads are counted.
     const callers = await grid
       .locator('tbody tr td:first-child')
-      .or(grid.locator('li > div:first-child'))
+      .or(grid.locator('li .phone-name'))
       .allInnerTexts();
     expect(callers.length).toBeGreaterThan(0);
     for (const caller of callers) expect(caller.trim()).toMatch(TEAM);
