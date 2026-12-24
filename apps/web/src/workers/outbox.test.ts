@@ -16,6 +16,12 @@ const outbox = vi.hoisted(() => ({
   /** The rows each claim answered with, in order. */
   claims: [] as number[],
 }));
+/**
+ * More claims than any case here makes (the longest makes 7). The stand-ins below never give the
+ * event loop a turn, so a run that never ends would hang vitest, its own time limit with it: the
+ * claim past this many throws, and the case fails by name.
+ */
+const MAX_CLAIMS = vi.hoisted(() => 50);
 const queue = vi.hoisted(() => ({ nudges: 0 }));
 
 vi.mock('./qstash', async (importOriginal) => ({
@@ -32,6 +38,9 @@ vi.mock('@shakti/db/outbox', () => ({
     if (outbox.fail !== undefined) throw outbox.fail;
     const claimed = (outbox.waiting?.() ?? outbox.rows).slice(0, limit);
     outbox.claims.push(claimed.length);
+    if (outbox.claims.length > MAX_CLAIMS) {
+      throw new Error(`the run never ends: it has claimed ${outbox.claims.length} times`);
+    }
     outbox.updates = claimed.length === 0 ? [] : await deliver(claimed);
     return { claimed: claimed.length, deadLettered: outbox.spent };
   }) satisfies ClaimOutbox,

@@ -8,7 +8,7 @@ import {
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AGENT_MATRIX,
   asMigrator,
@@ -80,20 +80,21 @@ async function documentFile(
   return id;
 }
 
-/** A filed document, written as the table owner. */
+/** A filed document, written as the table owner, under the requirement of its kind unless said. */
 async function fileDirectly(
   entityId: number,
   account: string,
   file: string,
   kind: 'electricity_bill' | 'identity_proof',
   filedBy: string,
+  requirement: string | null = kind,
 ): Promise<string> {
   const id = newId();
   const sensitive = kind === 'identity_proof';
   await asMigrator(async (m) => {
     await m`insert into documents (id, entity_id, account_id, requirement_key, kind, file_id,
                                    sensitive, filed_by_kind, filed_by)
-      values (${id}, ${entityId}, ${account}, ${kind}, ${kind}, ${file}, ${sensitive}, 'person',
+      values (${id}, ${entityId}, ${account}, ${requirement}, ${kind}, ${file}, ${sensitive}, 'person',
               ${filedBy})`;
     if (sensitive) {
       await m`insert into identity_documents (id, entity_id, account_id, document_id, kind, last4,
@@ -415,6 +416,59 @@ describe('requirements and the completeness check (PRJ-03)', () => {
     );
     // The General Manager reads no identity paper, yet it counts as filed.
     expect(await missing(principalFor('general_manager', [1]))).toEqual(['site_photos']);
+  });
+
+  describe('counts a filed paper only where it belongs', () => {
+    const SURVEY = ['electricity_bill', 'identity_proof', 'site_photos'];
+    let manager: Principal;
+    let account: string;
+
+    beforeAll(async () => {
+      manager = await createTestPrincipal('project_manager', [1, 2]);
+    });
+
+    // A customer the two companies share, with nothing filed.
+    beforeEach(async () => {
+      account = await customer(manager.id, [1, 2]);
+    });
+
+    const missingIn = (entityId: number) =>
+      asPrincipal(manager, ({ tx }) =>
+        tx.execute(sql`select app.documents_missing(${entityId}::smallint, ${account}::uuid,
+                                                    null::uuid, 'standard', 'survey') as keys`),
+      ).then((rows) => (rows as unknown as { keys: string[] }[])[0]?.keys);
+
+    /** Files a bill in the company, under its own requirement unless said. */
+    const fileBill = async (entityId: number, requirement?: string | null) =>
+      fileDirectly(
+        entityId,
+        account,
+        await documentFile(entityId, account, manager.id),
+        'electricity_bill',
+        manager.id,
+        requirement,
+      );
+
+    it('in the company it was given to, not in another that shares the customer', async () => {
+      await fileBill(2);
+      expect(await missingIn(1)).toEqual(SURVEY);
+      expect(await missingIn(2)).toEqual(['identity_proof', 'site_photos']);
+    });
+
+    it.each([
+      ['another requirement', 'property_papers'],
+      ['no requirement', null],
+    ])('not when a paper of the right kind is filed under %s', async (_what, requirement) => {
+      await fileBill(1, requirement);
+      expect(await missingIn(1)).toEqual(SURVEY);
+      await fileBill(1);
+      expect(await missingIn(1)).toEqual(['identity_proof', 'site_photos']);
+    });
+
+    it('not when the requirement does not accept a paper of its kind', async () => {
+      await fileBill(1, 'identity_proof');
+      expect(await missingIn(1)).toEqual(SURVEY);
+    });
   });
 
   it('refuses the check to a caller with neither documents.read nor projects.read, or in another company', async () => {
