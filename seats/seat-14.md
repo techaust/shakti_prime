@@ -1,6 +1,6 @@
 seat: 14
 max_agents: 2
-updated: 24-12-2026 10:45 UTC
+updated: 24-12-2026 15:15 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 873
@@ -26,3 +26,11 @@ run_file: docs/runs/phase7/vs-settings-work.md
 wait_for: none
 done_when: report: vs-settings-work fixes
 note: Beside the frame's panels. Its builder mends the shared parts now, so this round is yours: the report and the review whole, then finding 1 first.
+
+lane: 984
+role: build
+branch: feat/vs-shell-panels
+run_file: docs/runs/phase7/vs-shell-panels.md
+wait_for: none
+done_when: report: seat 14 alive
+note: Light, at once, beside whatever runs: one line under Report with the time, what runs now in each of your lanes and what each waits for; push it with this subject. Then go on as before.
