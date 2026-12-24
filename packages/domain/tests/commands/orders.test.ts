@@ -921,6 +921,7 @@ describe('the order form and its search', () => {
     expect(await search(lc, 'test mod')).toEqual({
       choices: builder.choices.filter((c) => c.sku === 'OT-MODULE'),
       kitsOffered: false,
+      more: false,
     });
     // A kit is on the same list, and its order line would be refused.
     const kit = newId();
