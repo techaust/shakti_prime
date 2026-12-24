@@ -1,6 +1,6 @@
 import { Button } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
-import type { ListItemsInput } from '@shakti/contracts';
+import type { ItemCategory } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -25,6 +25,14 @@ import { GroupNote } from './group-note';
 
 const PAGE_SIZE = 50;
 
+/** What the address asks of a list; a kit has no category. */
+interface KeptAsked {
+  limit: number;
+  includeArchived: boolean;
+  q?: string;
+  category?: ItemCategory;
+}
+
 /**
  * The items or the kits for whoever keeps the catalogue and reads no selling price: the same page
  * as Prices and items, with what each is and whether it is still sold. Each page brings its own
@@ -38,15 +46,14 @@ export async function KeptListPage<First>({
 }: {
   kind: CatalogueKind;
   searchParams: Promise<AddressParams>;
-  /** The first rows of what was asked for; a kit has no category. */
-  read: (asked: ListItemsInput) => Promise<ActionResult<First>>;
-  list: (first: First, asked: ListItemsInput) => ReactNode;
+  read: (asked: KeptAsked) => Promise<ActionResult<First>>;
+  list: (first: First, asked: KeptAsked) => ReactNode;
 }) {
   const params = await searchParams;
   const { can, write } = await catalogueAccess(kind === 'items' ? '' : '/kits', params);
   const t = await getTranslations('catalogue');
   const { q, category, notSold } = pricedFilters(params);
-  const asked: ListItemsInput = {
+  const asked: KeptAsked = {
     limit: PAGE_SIZE,
     includeArchived: notSold,
     ...(q === undefined ? {} : { q }),
