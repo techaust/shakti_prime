@@ -5,7 +5,6 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
 } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -14,7 +13,6 @@ import {
   inLetters,
   principalFor,
 } from '@shakti/db/testing';
-import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
@@ -25,6 +23,7 @@ import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { reserveOrder } from '../../src/stock/reserve';
+import { holding, waitUntilBlockedBy } from '../fixtures/held-transaction';
 import {
   backordersOf,
   balanceOf,
@@ -76,60 +75,6 @@ function run<T = Record<string, unknown>>(
   return asPrincipal(principal, (context) =>
     runCommand(command, { context, audit, outbox }, input),
   ) as Promise<T>;
-}
-
-interface Held<T> {
-  /** The held transaction's server process. */
-  pid: number;
-  /** Lets the held transaction commit. */
-  release: () => void;
-  /** What the work answered, once it committed. */
-  done: Promise<T>;
-}
-
-/** Runs `work` as `principal` and keeps its transaction open, its locks held, until released. */
-async function holding<T>(
-  principal: Principal,
-  work: (context: RequestContext) => Promise<T>,
-): Promise<Held<T>> {
-  let held!: (pid: number) => void;
-  let release!: () => void;
-  const isHeld = new Promise<number>((resolve) => (held = resolve));
-  const released = new Promise<void>((resolve) => (release = resolve));
-  const done = asPrincipal(principal, async (context) => {
-    const out = await work(context);
-    const [me] = (await context.tx.execute(sql`select pg_backend_pid() as pid`)) as unknown as {
-      pid: number;
-    }[];
-    held(me?.pid ?? 0);
-    await released;
-    return out;
-  });
-  const pid = await Promise.race([
-    isHeld,
-    done.then(() => {
-      throw new Error('the held work finished before it was held');
-    }),
-  ]);
-  return { pid, release, done };
-}
-
-/** Waits until another server process waits on a lock `pid` holds: 50 ms polls, at most 10 s. */
-async function waitUntilBlockedBy(pid: number): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  for (;;) {
-    const [row] = await asMigrator(
-      (m) => m<{ waiting: number }[]>`
-        select count(*)::int as waiting
-          from pg_stat_activity
-         where pid <> ${pid}
-           and wait_event_type = 'Lock'
-           and ${pid} = any (pg_blocking_pids(pid))`,
-    );
-    if ((row?.waiting ?? 0) > 0) return;
-    if (Date.now() > deadline) throw new Error('nothing waited on the held transaction in 10 s');
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
 }
 
 async function freshItem(): Promise<string> {
