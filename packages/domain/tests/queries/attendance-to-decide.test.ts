@@ -636,6 +636,11 @@ describe('readAttendanceDayCounts', () => {
     expect((await day(lead, '2026-11-22T12:00')).counts).toEqual({ day_off: 3 });
     await checkIn(member, '2026-11-22 10:00:00', { distance: 5, within: true, needsReview: false });
     expect((await day(lead, '2026-11-22T12:00')).counts).toEqual({ in: 1, day_off: 2 });
+    // A check-in that waits is said on a day off as on any other day.
+    await checkIn(second, '2026-11-22 10:00:00');
+    const sunday = await day(lead, '2026-11-22T12:00');
+    expect(sunday.counts).toEqual({ in: 1, waiting: 1, day_off: 1 });
+    expect(sunday.of(second)).toBe('waiting');
     // Nobody can say when a person with no shift should have come.
     const setShift = (id: string | null) =>
       asMigrator((m) => m`update employees set shift_id = ${id} where id = ${member.employeeId}`);

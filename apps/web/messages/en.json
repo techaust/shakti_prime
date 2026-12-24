@@ -15956,7 +15956,8 @@
         "regularised": "corrected",
         "outside_geofence": "away from the office",
         "worked_on_day_off": "worked on a day off",
-        "no_place": "the phone sent no place"
+        "no_place": "the phone sent no place",
+        "waiting": "a check-in waits to be accepted"
       },
       "spoken": {
         "in": "came in at {time}",
