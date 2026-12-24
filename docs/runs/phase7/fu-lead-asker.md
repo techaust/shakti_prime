@@ -351,10 +351,25 @@ All of them are right by the brief. That the form makes a new customer for a kno
 - **Two at once, one new number,** six pairs: the second waited each time and nobody was named wrongly. A form after a website lead makes a second customer when the names differ, as on `main`.
 - **While the lead is open:** a contact cannot be deleted (its key), an erased one's lead is archived and blanked, and no request role may delete a link.
 
-#### Rights (run, 21 roles, companies 1, 2 and both, on both pools)
+#### Rights (run, 19 roles, companies 1, 2 and both, on both pools)
 - A stranger of the company, one of another company and an id that does not exist are refused alike by the table, for every role; no role changes a lead's person or moves a link. Company 2 alone sees no lead, person or number of company 1.
 - `account_contacts`: `app_user` may update `role` and the stamps only, and nobody but the owner deletes. Its writers on `main`, here and on `feat/vs-customers` only insert, or are definers, so nothing breaks.
 - The events of a lead hold codes only, no person.
 
 #### Still to run
 Finding 2 against the code before this slice; the call bar and the number shown for each role that works leads, as the lead's owner.
+
+The probes of each way a lead is made, of the rights by role and pool, and of the erasure and the copy are written and wait for the machine's lock. Nothing of them is claimed here yet.
+### Review, people (seat 4, lane 980)
+
+24-12-2026, Opus 5.6 at high, on `37edd9074`, the production build in the cloud VM. Written as it is found; the verdict comes last.
+
+**Found so far** (all confirmed on the screens; numbers and words in the table to come)
+- Calling and Converting head a lead with the customer's name and give the number of the person who asked: the father's name stands over the son's number.
+- Leads of one family are the same line in the queue, the search and the Converting board; the leads list shows the Owner as the contact where nobody is known to have asked.
+- The name a website form gives, when it is not the holder's, is kept nowhere.
+- A privacy case about a lead shows the first person's number whoever the lead names, and its copy holds the brother's notes.
+- The asker's own copy leaves out their own enquiry once a brother has asked again on it, and says nothing of it.
+- A quote on WhatsApp for a person without a chat goes to another of the family, and the dialog does not say so.
+
+**Still to run:** joins undone, a lead given to a colleague, visits, narrow widths and axe, planted names, the journeys and suites.
