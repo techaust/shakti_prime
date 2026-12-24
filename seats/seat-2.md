@@ -1,15 +1,7 @@
 seat: 2
 max_agents: 2
-updated: 24-12-2026 12:41 UTC
+updated: 24-12-2026 13:55 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 887
-role: build
-branch: fix/fu-phone-empty
-run_file: docs/runs/phase7/fu-phone-empty.md
-wait_for: none
-done_when: report: fu-phone-empty done
-note: Continue: the lead's answers stand at the end of the report.
 
 lane: 904
 role: review
@@ -50,3 +42,11 @@ run_file: docs/runs/phase7/fu-told-whatsapp.md
 wait_for: none
 done_when: report: fu-told-whatsapp done
 note: Beside the lost phone. Small gaps, each the customer whom nobody tells. Tests first, each seen to fail.
+
+lane: 965
+role: build
+branch: fix/fu-phone-empty
+run_file: docs/runs/phase7/fu-phone-empty.md
+wait_for: none
+done_when: report: fu-phone-empty done
+note: The app's part, now: fix/fu-phone-keeps is written and pushed, no need to wait for its report. The lead's word stands at the end of the report.
