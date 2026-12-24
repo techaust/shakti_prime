@@ -360,6 +360,21 @@ describe('a check-in at a job, straight through the table', () => {
     return { project, site };
   }
 
+  /** The jobs made here go again, with what was recorded at them: other suites list the company's. */
+  async function removeJobs(): Promise<void> {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        const jobs = tx`select id from projects where project_no like 'SEC/PRJ/2098-99/%'`;
+        await tx`delete from attendance_events where project_id in (${jobs})`;
+        await tx`delete from project_assignments where project_id in (${jobs})`;
+        await tx`delete from projects where project_no like 'SEC/PRJ/2098-99/%'`;
+        await tx`delete from sales_orders where so_no like 'SEC/SO/2098-99/%'`;
+      }),
+    );
+  }
+  afterAll(removeJobs);
+
   /** A row as the caller would write it: at the project and site given, `hours` ago. */
   async function record(
     p: Principal,

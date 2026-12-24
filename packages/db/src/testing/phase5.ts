@@ -1835,7 +1835,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   CheckInsToReviewDto: {
     slice: 'HR2',
-    fields: words(`accuracyM atSite canDecide distanceM employeeId employeeName id nextCursor
+    fields:
+      words(`accuracyM atSite canDecide distanceM employeeId employeeName id nextCursor noJobSite
       occurredAt placeName rows selfieFileId type`),
   },
   RegularisationListDto: {

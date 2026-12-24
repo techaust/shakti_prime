@@ -178,7 +178,25 @@ beforeAll(async () => {
   executive = await person('executive', 'f4 executive');
 });
 
-afterAll(closeDb);
+/** The jobs made here go again, with what was recorded at them: other suites list the company's. */
+async function removeJobs(): Promise<void> {
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      const jobs = tx`select id from projects where project_no like 'F4/PRJ/2098-99/%'`;
+      await tx`delete from attendance_events where project_id in (${jobs})`;
+      await tx`update expense_lines set project_id = null where project_id in (${jobs})`;
+      await tx`delete from project_assignments where project_id in (${jobs})`;
+      await tx`delete from projects where project_no like 'F4/PRJ/2098-99/%'`;
+      await tx`delete from sales_orders where so_no like 'F4/SO/2098-99/%'`;
+    }),
+  );
+}
+
+afterAll(async () => {
+  await removeJobs();
+  await closeDb();
+});
 
 describe('hr.attendance.site.set', () => {
   it('is HR’s: anyone else is refused at the guard', async () => {
