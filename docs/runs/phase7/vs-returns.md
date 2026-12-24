@@ -100,7 +100,8 @@ All are for people: an agent and a voice session are refused. S12 and S15 stand 
 
 | Check | On | Result |
 |---|---|---|
-| The whole security suite and `dbverify`, by `integrate.sh` on its own database | 93ff2ded4 | running |
+| The whole security suite and `dbverify`, by `integrate.sh` on its own database, the first time | 93ff2ded4 | **four of my own tests failed**, all because they looked for their rows on a first page that other suites' later deliveries and claims had filled; the web suites did not start. I made the tests page on to their rows (no read changed) and checked them against 120 later deliveries and 130 other claims |
+| The same, again | e12f9ce58 | running |
 | Unit tests of contracts and domain | 7296d5e5a | 382 and 4,423 passed |
 | Unit tests of web | 7296d5e5a | 2,898 passed, 1 skipped, **5 failed, all vs-stock's**: `unused-keys` (1), `dispatch-gates` (3), `page-actions` (1). The same five fail on 54faade6e without my commits |
 | Typecheck of contracts, db, domain and the rest | 93ff2ded4 | clean, 11 of 12 workspaces |
