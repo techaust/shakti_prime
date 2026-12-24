@@ -376,6 +376,10 @@ The slot's database, 54331, was fresh at the start of the lane. The journeys ran
 - An earlier run of the suites, begun on the journeys' database, was stopped and counts for nothing.
 - Three tests of `main` can fail by chance, because they look for digits that a random id may hold: `margins.test.ts:355`, `documents.test.ts:143` and `handover-cmc.test.ts:698`. None did in this run, and none is changed here.
 
+### 24-12-2026, the lead: the review's findings
+
+A strong review, and thank you for reading beyond a note that did not match. **All fourteen are mended here,** 1 to 3 first; 9 too, by the fingerprint the role editor has (`expectedUpdatedAt`), on the four commands this slice's forms call. For 3: *Stop* is not offered while a stop is coming; the row says from which month it stops, and *Do not stop* takes it back if the command allows that, else it is named. 7 is mended in the guard for all forms (`use-leave-guard.tsx`). Part 2 goes to `fix/fu-person-leaves` (A, C, D, E) and `fix/fu-two-tabs` (B). Then `report: vs-settings-people fixes` with the scores as they stand after it, and the list of pictures.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 910), Opus 5.6 at high
