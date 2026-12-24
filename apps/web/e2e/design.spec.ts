@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { markFixedWidths, shownIn } from './support/snap';
 
 /*
  * The shared parts of docs/08-design-system.md §6 on their view of the design preview: pictured,
@@ -813,6 +814,264 @@ test('the further parts hold on every phone, with large text too', async ({ page
   await holdsOnEveryPhone(page);
   await panel.getByRole('button', { name: 'All replies' }).press('Enter');
   await holdsOnEveryPhone(page);
+});
+
+/** The view of a list's rows on a phone, the boxes with their units and the bigger choices. */
+async function openRows(page: Page): Promise<void> {
+  await page.goto('/design?view=rows');
+  await hydrated(light(page).getByRole('radio', { name: 'This week' }));
+}
+
+const heightOf = async (part: Locator) => (await part.boundingBox())?.height ?? 0;
+
+test('the rows, the units and the bigger choices in the four themes', async ({ page }) => {
+  test.slow();
+  await openRows(page);
+  await expect(page.getByRole('link', { name: 'Lists and boxes' })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await snap(page, 'design-rows');
+  await expectNoAxeViolations(page);
+  const { violations } = await new AxeBuilder({ page }).withRules(['landmark-unique']).analyze();
+  expect(violations.flatMap((v) => v.nodes.map((node) => node.html))).toEqual([]);
+});
+
+test('a row on a phone says each value with its name, and can be pressed by a finger', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await openRows(page);
+  const panel = light(page);
+  const orders = panel.getByRole('list', { name: 'Orders and what they wait for' });
+  await expect(orders.getByRole('listitem')).toHaveCount(3);
+  const first = orders.getByRole('listitem').first();
+  // What shows no name there is still said with its column's own.
+  await expect(first.getByRole('term')).toHaveText(['Order', 'Waits for', 'Waits since', 'Total']);
+  await expect(first.getByRole('definition')).toHaveText([
+    'SO-1184',
+    'Credit decision',
+    '21-12-2026',
+    '₹2,40,000',
+  ]);
+  await expect(first.getByRole('link')).toHaveCount(1);
+  expect(await heightOf(first.getByRole('link'))).toBeGreaterThanOrEqual(44);
+  const name = await first.getByRole('link').boundingBox();
+  const total = await first.getByText('₹2,40,000').boundingBox();
+  expect(total?.x ?? 0).toBeGreaterThan((name?.x ?? 0) + (name?.width ?? 0));
+
+  // A button stands at the right, one with a long name under the row at its full width, and so
+  // does one in a row with a figure.
+  const returns = panel.getByRole('list', { name: 'Returns, oldest first' });
+  const box = async (part: Locator) => {
+    const found = await part.boundingBox();
+    if (found === null) throw new Error('It is not on the screen.');
+    return found;
+  };
+  const row = await box(returns.getByRole('listitem').first());
+  const decide = await box(returns.getByRole('link', { name: 'Decide' }));
+  expect(decide.height).toBeGreaterThanOrEqual(44);
+  expect(decide.x + decide.width).toBeCloseTo(row.x + row.width, 0);
+  expect(decide.width).toBeLessThan(row.width / 2);
+  const send = await box(returns.getByRole('link', { name: 'Send it back to vendor' }));
+  expect(send.width).toBeCloseTo(row.width, 0);
+  const call = panel.getByRole('list', { name: 'What each village owes' }).getByRole('link', {
+    name: 'Call',
+  });
+  expect((await box(call.first())).width).toBeCloseTo(row.width, 0);
+});
+
+test('a list draws its table or its rows, and both once the screen has been both', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 400, height: 860 });
+  await openRows(page);
+  const name = 'Orders on their way, Light';
+  const table = page
+    .getByRole('region', { name, exact: true, includeHidden: true })
+    .locator('table');
+  const rows = page.locator(`ul[aria-label="${name}"]`);
+  await expect(rows).toBeVisible();
+  await expect(table).toHaveCount(0);
+  // Turned on its side the phone shows the table; what was in the rows stays behind it.
+  await page.setViewportSize({ width: 860, height: 400 });
+  await expect(table).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toBeHidden();
+  await page.setViewportSize({ width: 400, height: 860 });
+  await expect(rows).toBeVisible();
+  await expect(table).toBeHidden();
+});
+
+test('a switch and cards are one choice for the keyboard, and a unit is part of the name', async ({
+  page,
+}) => {
+  await openRows(page);
+  const panel = light(page);
+  const today = panel.getByRole('radio', { name: 'Today' });
+  await today.focus();
+  await page.keyboard.press('ArrowRight');
+  const week = panel.getByRole('radio', { name: 'This week' });
+  await expect(week).toBeChecked();
+  await expect(week).toBeFocused();
+  await expect(week.locator('..')).toHaveCSS('outline-style', 'solid');
+  // The whole switch is one stop, and so are the cards.
+  await page.keyboard.press('Tab');
+  await expect(panel.getByRole('radio', { name: 'Mine' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  const shelf = panel.getByRole('radio', { name: 'Back on the shelf' });
+  await expect(shelf).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(panel.getByRole('radio', { name: 'Back to the vendor' })).toBeChecked();
+  // One that cannot be chosen is passed over, and says why.
+  await page.keyboard.press('ArrowDown');
+  await expect(shelf).toBeChecked();
+  await expect(panel.getByRole('radio', { name: 'Written off' })).toHaveAccessibleDescription(
+    'Only an Executive can choose this',
+  );
+
+  const price = panel.getByLabel('Price', { exact: true });
+  await expect(price).toHaveAccessibleName('Price ₹');
+  await price.focus();
+  await expect(price).toHaveCSS('outline-style', 'none');
+  await expect(price.locator('..')).toHaveCSS('outline-style', 'solid');
+  await expect(panel.getByLabel('Depth of the borewell')).toHaveAccessibleDescription(
+    /Write the depth first/,
+  );
+});
+
+test('a contrast theme keeps the chosen part of a switch', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await openRows(page);
+  const part = (name: string) =>
+    light(page).getByRole('radio', { name, exact: true }).locator('..');
+  await expect(part('Today')).toHaveCSS('border-top-width', '1px');
+  await expect(part('This week')).toHaveCSS('border-top-width', '0px');
+});
+
+test('the main button stands before More, and the way back near the title', async ({ page }) => {
+  await openRows(page);
+  const main = await page.getByRole('link', { name: 'Open a form' }).boundingBox();
+  const more = await page.getByRole('button', { name: 'More on the shared parts' }).boundingBox();
+  expect(main?.y).toBeCloseTo(more?.y ?? 0, 0);
+  expect((main?.x ?? 0) + (main?.width ?? 0)).toBeLessThan(more?.x ?? 0);
+  const back = page.getByRole('link', { name: 'Shared parts', exact: true }).first();
+  // From the words of the way back to the title's box, whatever the link's own height is.
+  const gap = await back.evaluate((link) => {
+    const words = document.createRange();
+    words.selectNodeContents(link);
+    const title = document.querySelector('h1')?.getBoundingClientRect().top ?? 0;
+    return title - words.getBoundingClientRect().bottom;
+  });
+  expect(gap).toBeLessThanOrEqual(8);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  if (projectName() !== 'phone') return;
+  expect(await heightOf(back)).toBeGreaterThanOrEqual(44);
+  // Its whole height can be pressed: neither the bar above it nor the title lies over it.
+  const pressed = await back.evaluate((link) => {
+    const { left, top, bottom } = link.getBoundingClientRect();
+    return [top + 1, bottom - 1].every((y) =>
+      link.contains(document.elementFromPoint(left + 20, y)),
+    );
+  });
+  expect(pressed).toBe(true);
+});
+
+test('the rows hold on every phone, with large text too, and break no amount', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRows(page);
+  const panel = light(page);
+  await expect(panel.getByText('₹12,45,67,890').filter({ visible: true }).first()).toBeVisible();
+  await holdsOnEveryPhone(page);
+  // The smallest phone and the largest text, as the last look left them, and once more at 320 px.
+  await page.setViewportSize({ width: 320, height: 700 });
+  const broken = await panel.locator('li dd.tabular-nums').evaluateAll((values) =>
+    values
+      .filter((value) => value.textContent.startsWith('₹') && value.checkVisibility())
+      .filter((value) => {
+        const text = document.createRange();
+        text.selectNodeContents(value);
+        return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size > 1;
+      })
+      .map((value) => value.textContent),
+  );
+  expect(broken).toEqual([]);
+});
+
+test('a picture keeps the room of the button in the last column', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await openParts(page);
+  // The column's heading is as narrow as may be, and its button is the widest thing in it.
+  const table = light(page).getByRole('table', { name: 'Orders by village' });
+  // As `snap()` does for a value that changes from run to run.
+  await markFixedWidths([table.locator('tbody td').first()]);
+  await table.evaluate((el) => {
+    el.style.tableLayout = 'fixed';
+  });
+  const outside = await table.locator('tbody tr').evaluateAll((rows) =>
+    rows.filter((row) => {
+      const cell = row.lastElementChild?.getBoundingClientRect();
+      const button = row.lastElementChild?.querySelector('a')?.getBoundingClientRect();
+      return (
+        cell === undefined ||
+        button === undefined ||
+        button.left < cell.left - 1 ||
+        button.right > cell.right + 1
+      );
+    }),
+  );
+  expect(outside).toHaveLength(0);
+});
+
+test('a picture masks nothing that a closed fold holds', async ({ page }) => {
+  await openMore(page);
+  const fold = light(page).locator('details', { hasText: 'Earlier rates' }).first();
+  await fold.evaluate((el) => {
+    const moment = document.createElement('time');
+    moment.textContent = '24-12-2026 10:42';
+    el.append(moment);
+  });
+  const [masked] = shownIn(undefined, [fold.locator('time')]);
+  if (masked === undefined) throw new Error('One place was given, so one is masked.');
+  await expect(fold).not.toHaveAttribute('open');
+  await expect(masked).toHaveCount(0);
+  await fold.locator('summary').press('Enter');
+  await expect(masked).toHaveCount(1);
+});
+
+test('a date keeps to one line however little room it has', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRows(page);
+  const day = light(page).getByText('21-12-2026').filter({ visible: true }).first();
+  const lines = await day.evaluate((el) => {
+    // As little room as a narrow column gives.
+    const box = el.closest('dd') ?? el;
+    box.style.maxWidth = '3rem';
+    const text = document.createRange();
+    text.selectNodeContents(el);
+    return new Set([...text.getClientRects()].map((line) => Math.round(line.top))).size;
+  });
+  expect(lines).toBe(1);
+});
+
+test('More never stands alone in the bar of a phone', async ({ page }) => {
+  test.skip(projectName() !== 'phone', 'Only a phone has the bar.');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openRows(page);
+  const bar = page.locator('[data-action-bar]');
+  await expect(bar).toHaveCSS('position', 'fixed');
+  // A button that this person does not get draws nothing in its place.
+  await bar.locator('[data-action]').evaluate((place) => {
+    place.replaceChildren();
+  });
+  await expect(bar).toHaveCSS('position', 'static');
+});
+
+test('the list beside an item is as wide as drawn', async ({ page }) => {
+  test.skip(projectName() === 'phone', 'A phone shows one of the two at a time.');
+  await openMore(page);
+  const list = atPageWidth(page).getByRole('region', { name: 'Replies to decide' });
+  expect((await list.boundingBox())?.width).toBeCloseTo(300, 0);
 });
 
 /** Whether what holds the focus is in sight: neither its top nor its foot is under another part. */
