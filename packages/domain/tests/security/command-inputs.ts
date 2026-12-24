@@ -61,7 +61,12 @@ const U2_APPROVE_INPUTS: Record<string, unknown> = {
 
 /** FN4: the monthly stock valuation check, people's only and behind finance.cost.read. */
 const FN4_INPUTS: Record<string, unknown> = {
-  'finance.stock_valuation.record': { entityId: 1, month: '2026-01', tallyValue: '1000.00' },
+  'finance.stock_valuation.record': {
+    entityId: 1,
+    month: '2026-01',
+    shownValue: '0.00',
+    tallyValue: '1000.00',
+  },
   'finance.stock_valuation.revise': {
     entityId: 1,
     month: '2026-01',
@@ -71,12 +76,21 @@ const FN4_INPUTS: Record<string, unknown> = {
   },
 };
 
+/** A month's claims as a page would have shown them. */
+const SHOWN_CLAIMS = { fingerprint: 'abcdefghijkl', claimCount: 1, total: '100.00' };
+
 /** FN5: every step of an expense claim's approval, and the month's reimbursement and its file. */
 const FN5_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.manager_approve': { id: newId(), entityId: 1 },
   'finance.expense.claim.accounts_approve': { id: newId(), entityId: 1 },
-  'finance.expense.claim.reject': { id: newId(), entityId: 1, reason: 'Refused claim' },
-  'finance.expense.reimburse': { entityId: 1, month: '2026-01' },
+  'finance.expense.claim.reject': {
+    id: newId(),
+    entityId: 1,
+    step: 'submitted',
+    reason: 'Refused claim',
+  },
+  'finance.expense.reimburse': { entityId: 1, month: '2026-01', shown: SHOWN_CLAIMS },
+  'finance.expense.to_pay.export': { entityId: 1, month: '2026-01', shown: SHOWN_CLAIMS },
   'finance.expense.reimbursement.export': { id: newId(), entityId: 1 },
 };
 

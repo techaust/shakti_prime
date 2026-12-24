@@ -61,13 +61,29 @@ export const ReconcileVouchersOutcome = z
   .strict();
 export type ReconcileVouchersOutcome = z.infer<typeof ReconcileVouchersOutcome>;
 
-/** `finance.recon.link`: Accounts link a voucher of the review queue to an order, proforma or project. */
+/** What a match was asked about: the record as Tally had it, and what the order still owed. */
+export const ShownMatchSchema = z
+  .object({
+    /** The record's version (Tally's AlterID): Tally gives a changed record a new one. */
+    version: z.number().int().nonnegative(),
+    amount: MoneySchema,
+    owed: MoneySchema,
+  })
+  .strict();
+export type ShownMatch = z.infer<typeof ShownMatchSchema>;
+
+/**
+ * `finance.recon.link`: Accounts link a voucher of the review queue to an order, proforma or
+ * project. When the record or what the order owes is no longer as `shown`, nothing is linked
+ * (`reconciliation_record_changed`, `reconciliation_order_changed`).
+ */
 export const LinkVoucherInput = z
   .object({
     entityId: EntityIdSchema,
     voucherId: IdSchema,
     refType: ReconciliationRefTypeSchema,
     refId: IdSchema,
+    shown: ShownMatchSchema,
   })
   .strict();
 export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
@@ -150,6 +166,8 @@ export const ReconQueueItemDto = z
     partyGstin: z.string().nullable(),
     buyerOrderNo: z.string().nullable(),
     amount: MoneySchema,
+    /** The record's version in Tally, which a match sends back; null for a purchase, never matched. */
+    version: z.number().int().nonnegative().nullable(),
     state: z.enum(['unlinked', 'tombstoned']),
     /** A purchase or debit note, shown only with `procurement.rate.read`; never linked. */
     restricted: z.boolean(),

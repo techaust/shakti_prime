@@ -16,3 +16,4 @@ export * from './payments-due';
 export * from './job-costs';
 // Tally work: its tabs' counts and when Tally was last read.
 export * from './tally-work';
+export * from './what-changed';

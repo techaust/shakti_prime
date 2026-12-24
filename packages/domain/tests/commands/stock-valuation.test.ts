@@ -138,6 +138,7 @@ describe('readMonthStockValue (the form’s value before a month is recorded)', 
     const kept = await run<StockValuationCheckDto>(accounts, recordStockValuation, {
       entityId: E,
       month: march,
+      shownValue: shown.bosValue,
       tallyValue: '1.00',
     });
     expect(kept.bosValue).toBe(shown.bosValue);
@@ -188,7 +189,12 @@ describe('the months still to record (Tally work)', () => {
     expect(await months(accounts, '1995-06-10')).toEqual({ months: 1, oldest: '1995-05' });
     expect(await months(accounts, '1995-01-01')).toEqual({ months: 1, oldest: '1994-12' });
     for (const month of ['1995-02', '1995-04']) {
-      await run(accounts, recordStockValuation, { entityId: E, month, tallyValue: '1.00' });
+      await run(accounts, recordStockValuation, {
+        entityId: E,
+        month,
+        shownValue: await bosValue(monthEndOf(month)),
+        tallyValue: '1.00',
+      });
     }
     // March and May are missing; June is still running.
     expect(await months(accounts, '1995-06-10')).toEqual({ months: 2, oldest: '1995-03' });
@@ -218,6 +224,7 @@ describe('finance.stock_valuation.record', () => {
     june = await executeCommand(accounts, { entityIds: [E], requestId }, recordStockValuation, {
       entityId: E,
       month: JUNE,
+      shownValue: expected,
       tallyValue: '1000.00',
       note: 'Checked against the stock summary',
     });
@@ -252,11 +259,29 @@ describe('finance.stock_valuation.record', () => {
     expect(events).toEqual([]);
   });
 
+  it('records nothing beside another value than the one the person compared', async () => {
+    const input = { entityId: E, month: '1995-02', tallyValue: '1.00' };
+    const now = await bosValue('1995-02-28');
+    expect(
+      await failure(accounts, recordStockValuation, {
+        ...input,
+        shownValue: money(paise(now) + 1n),
+      }),
+    ).toEqual({ code: 'conflict', reason: 'stock_value_changed' });
+    const [kept] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from stock_valuation_checks
+         where entity_id = ${E} and month_end = '1995-02-28'`,
+    );
+    expect(kept?.n).toBe(0);
+  });
+
   it('refuses a second check of the same month, and a month not over yet', async () => {
     expect(
       await failure(accounts, recordStockValuation, {
         entityId: E,
         month: JUNE,
+        shownValue: '0.00',
         tallyValue: '1.00',
       }),
     ).toEqual({ code: 'conflict', reason: 'stock_check_exists' });
@@ -265,6 +290,7 @@ describe('finance.stock_valuation.record', () => {
       await failure(accounts, recordStockValuation, {
         entityId: E,
         month: thisMonth,
+        shownValue: '0.00',
         tallyValue: '1.00',
       }),
     ).toEqual({ code: 'validation_failed', reason: 'stock_check_month_open' });
@@ -276,6 +302,7 @@ describe('finance.stock_valuation.record', () => {
         await failure(principal, recordStockValuation, {
           entityId: E,
           month: MAY,
+          shownValue: '0.00',
           tallyValue: '1.00',
         }),
       ).toMatchObject({ code: 'forbidden' });
@@ -287,6 +314,7 @@ describe('finance.stock_valuation.record', () => {
       await failure(accountsOther, recordStockValuation, {
         entityId: E,
         month: MAY,
+        shownValue: '0.00',
         tallyValue: '1.00',
       }),
     ).toMatchObject({ code: 'forbidden' });
@@ -364,6 +392,7 @@ describe('the stock valuation reads', () => {
     await run<StockValuationCheckDto>(exec, recordStockValuation, {
       entityId: E,
       month: MAY,
+      shownValue: await bosValue(monthEndOf(MAY)),
       tallyValue: '0.00',
     });
     const page = await asPrincipal(accounts, (ctx) =>

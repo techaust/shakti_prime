@@ -9,6 +9,7 @@ import { schema } from '@shakti/db';
 import { and, desc, eq } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand, type Requirement } from '../../command/define-command';
+import { toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { readStockValuation } from '../../queries/inventory/stock';
 import { monthEndOf, readStockValuationHistory } from '../../queries/finance/stock-valuation';
@@ -70,7 +71,8 @@ async function readBack(
 
 /**
  * `finance.stock_valuation.record`: the first check of a company's month, once the month is over.
- * The BOS value is read now, at the close of the month's last day, and kept as read.
+ * The BOS value is read now, at the close of the month's last day, and kept as read; the person set
+ * Tally's figure beside the one they were shown, so another one is refused, not kept.
  */
 export const recordStockValuation = defineCommand({
   name: 'finance.stock_valuation.record',
@@ -92,6 +94,11 @@ export const recordStockValuation = defineCommand({
       });
     }
     const valuation = await readStockValuation(ctx, { entityId: input.entityId, asOf: monthEnd });
+    if (toPaise(valuation.total) !== toPaise(input.shownValue)) {
+      throw new DomainError('conflict', `the stock of ${input.month} is not worth what was shown`, {
+        reason: 'stock_value_changed',
+      });
+    }
     const id = newId();
     await ctx.tx.insert(t).values({
       id,

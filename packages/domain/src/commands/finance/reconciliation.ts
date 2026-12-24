@@ -13,6 +13,7 @@ import {
   UnlinkVoucherInput,
   VoucherLinkDto,
   type Money,
+  type MoneyChangeDto,
   type ReconciliationMethod,
   type ReconciliationRefType,
   type ReconciliationUndoReason,
@@ -334,6 +335,8 @@ async function applyLink(
   actor: Actor,
   voucher: VoucherFacts,
   target: LinkTarget,
+  /** What a person was told the order still owes; the platform's own match was told nothing. */
+  shownOwed?: Money,
 ): Promise<{ linkId: string; applied: Money; paid: PaidInFull | null }> {
   const order = await readOrder(ctx, target.orderId);
   if (order.entityId !== voucher.entityId) {
@@ -344,6 +347,12 @@ async function applyLink(
   if (!OPEN_ORDER_STATES.includes(order.state)) {
     throw new DomainError('conflict', `order ${target.orderId} is not open`, {
       reason: 'reconciliation_order_not_open',
+    });
+  }
+  if (shownOwed !== undefined && owedBy(order) !== toPaise(shownOwed)) {
+    throw new DomainError('conflict', `order ${target.orderId} owes another sum than was shown`, {
+      reason: 'reconciliation_order_changed',
+      changed: { what: 'order', owed: moneyFromPaise(owedBy(order)) } satisfies MoneyChangeDto,
     });
   }
   const pays = voucher.type !== 'sales';
@@ -707,7 +716,9 @@ function linkDto(
  * `finance.recon.link` (docs/03-roadmap-appendix/phase5.md §7.1): Accounts link a voucher waiting
  * in the review queue to an order, one of its proformas or its project. The order must be open,
  * and a receipt or credit note must be at or below what it still owes
- * (`reconciliation_over_balance`). Audited; people only.
+ * (`reconciliation_over_balance`). Both are compared, under their locks, with what the person was
+ * shown (`shown`): a record changed in Tally since, or an order that owes another sum by now, is not
+ * linked. Audited; people only.
  */
 export const linkVoucher = defineCommand({
   name: 'finance.recon.link',
@@ -725,6 +736,17 @@ export const linkVoucher = defineCommand({
   },
   async handler(ctx, input) {
     const voucher = await personsVoucher(ctx, input.entityId, input.voucherId);
+    // Under the voucher's lock: Tally may have changed the record since the person was shown it,
+    // whether or not the platform has taken the change up yet.
+    if (
+      voucher.alterId !== input.shown.version ||
+      toPaise(voucher.amount) !== toPaise(input.shown.amount)
+    ) {
+      throw new DomainError('conflict', `voucher ${voucher.id} is not as it was shown`, {
+        reason: 'reconciliation_record_changed',
+        changed: { what: 'record', amount: voucher.amount } satisfies MoneyChangeDto,
+      });
+    }
     const actor: Actor = { kind: 'principal', principal: ctx.principal };
     transition(
       tallyVoucherMachine,
@@ -759,7 +781,13 @@ export const linkVoucher = defineCommand({
     };
     // The person fires the voucher's link; what it applies to the milestones and the order are
     // the link's effects, which the machines leave to the platform.
-    const { linkId, applied, paid } = await applyLink(ctx, LINK_EFFECTS, voucher, target);
+    const { linkId, applied, paid } = await applyLink(
+      ctx,
+      LINK_EFFECTS,
+      voucher,
+      target,
+      input.shown.owed,
+    );
     if (paid !== null) {
       ctx.emit({
         type: 'finance.order.paid',

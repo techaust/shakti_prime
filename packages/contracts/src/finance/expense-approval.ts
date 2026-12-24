@@ -23,7 +23,15 @@ export type JobCostType = z.infer<typeof JobCostTypeSchema>;
 export const EXPENSE_REJECTION_REASON_MIN = 3;
 export const EXPENSE_REJECTION_REASON_MAX = 300;
 
-/** `finance.expense.claim.manager_approve` and `.accounts_approve`: one claim's next step. */
+/** The two steps a claim waits at: its manager's, then Accounts'. */
+export const EXPENSE_CLAIM_STEPS = ['submitted', 'manager_approved'] as const;
+export const ExpenseClaimStepSchema = z.enum(EXPENSE_CLAIM_STEPS);
+export type ExpenseClaimStep = z.infer<typeof ExpenseClaimStepSchema>;
+
+/**
+ * `finance.expense.claim.manager_approve` and `.accounts_approve`: one claim's next step. Each names
+ * the step the person was asked about by itself.
+ */
 export const DecideExpenseClaimInput = z
   .object({
     id: IdSchema,
@@ -37,6 +45,8 @@ export const RejectExpenseClaimInput = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema,
+    /** The step the claim stood at when the person was asked; once it has moved on, nothing is done. */
+    step: ExpenseClaimStepSchema,
     reason: z.string().trim().min(EXPENSE_REJECTION_REASON_MIN).max(EXPENSE_REJECTION_REASON_MAX),
   })
   .strict();
@@ -64,13 +74,32 @@ export type ExpenseClaimDecisionDto = z.infer<typeof ExpenseClaimDecisionDto>;
 export const ExpenseMonthSchema = StockCheckMonthSchema;
 
 /**
+ * A plain digest of a list of claims, each with its sum (`claimsFingerprint()` in the domain): the
+ * page, the file downloaded from it and the payment work it out alike, so two lists with the same
+ * one are the same claims at the same sums. It is no secret and grants nothing.
+ */
+export const ClaimsFingerprintSchema = z.string().regex(/^[a-p]{12}$/);
+
+/** The claims to be paid as the person was shown them. */
+export const ShownClaimsSchema = z
+  .object({
+    fingerprint: ClaimsFingerprintSchema,
+    claimCount: z.number().int().nonnegative(),
+    total: MoneySchema,
+  })
+  .strict();
+export type ShownClaims = z.infer<typeof ShownClaimsSchema>;
+
+/**
  * `finance.expense.reimburse`: pays a company's month, once it is over in India: every claim
- * approved before the next month began and not yet paid.
+ * approved before the next month began and not yet paid. `shown` only decides whether to go on:
+ * when the claims found are not those, nothing is paid (`expense_month_changed`).
  */
 export const ReimburseExpensesInput = z
   .object({
     entityId: EntityIdSchema,
     month: ExpenseMonthSchema,
+    shown: ShownClaimsSchema,
   })
   .strict();
 export type ReimburseExpensesInput = z.infer<typeof ReimburseExpensesInput>;
@@ -115,10 +144,32 @@ export type ExpenseReimbursementExportRow = z.infer<typeof ExpenseReimbursementE
 export const ExpenseReimbursementExportDto = z
   .object({
     reimbursement: ExpenseReimbursementDto,
+    /** Of the claims the run paid: the one the list held when it was downloaded before. */
+    fingerprint: ClaimsFingerprintSchema,
     rows: z.array(ExpenseReimbursementExportRow),
   })
   .strict();
 export type ExpenseReimbursementExportDto = z.infer<typeof ExpenseReimbursementExportDto>;
+
+/**
+ * `finance.expense.to_pay.export`: the list a month is paid from, before it is paid. The file holds
+ * the claims the person was shown, or none (`expense_month_changed`).
+ */
+export const ExportExpensesToPayInput = ReimburseExpensesInput;
+export type ExportExpensesToPayInput = z.infer<typeof ExportExpensesToPayInput>;
+
+export const ExpensesToPayExportDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: ExpenseMonthSchema,
+    monthEnd: DateOnlySchema,
+    claimCount: z.number().int().positive(),
+    total: MoneySchema,
+    fingerprint: ClaimsFingerprintSchema,
+    rows: z.array(ExpenseReimbursementExportRow),
+  })
+  .strict();
+export type ExpensesToPayExportDto = z.infer<typeof ExpensesToPayExportDto>;
 
 /**
  * Finance › Expense claims (`/finance/expenses`): a company's claims past their draft, by view.
@@ -288,6 +339,8 @@ export const ExpenseReimbursementPreviewDto = z
     paid: z.boolean(),
     claimCount: z.number().int().nonnegative(),
     total: MoneySchema,
+    /** Of all the month's claims to be paid, not only those listed. */
+    fingerprint: ClaimsFingerprintSchema,
     claims: z.array(
       z
         .object({

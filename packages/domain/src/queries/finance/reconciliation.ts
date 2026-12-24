@@ -113,13 +113,17 @@ interface QueueRow {
   party_gstin: string | null;
   buyer_order_no: string | null;
   amount: string;
+  version: string | null;
   state: 'unlinked' | 'tombstoned';
   restricted: boolean;
 }
 
+/** `version` is the voucher's own, looked up for the rows answered; a purchase has none here. */
 const QUEUE_COLUMNS = sql`id, entity_id, tally_company, type, voucher_no,
            voucher_date::text as voucher_date, party_name, party_gstin, buyer_order_no,
-           amount::numeric(14, 2)::text as amount, state, restricted`;
+           amount::numeric(14, 2)::text as amount, state, restricted,
+           (select v.alter_id from tally_vouchers v where v.id = unlinked_vouchers.id)::text
+             as version`;
 
 /**
  * The query `listReconQueue` runs, unexecuted, so the plan can be read: one company's waiting
@@ -167,6 +171,7 @@ async function queueItems(ctx: Ctx, rows: readonly QueueRow[]): Promise<ReconQue
       partyGstin: r.party_gstin,
       buyerOrderNo: r.buyer_order_no,
       amount: r.amount,
+      version: r.version === null ? null : Number(r.version),
       state: r.state,
       restricted: r.restricted,
       candidates: (found.get(r.id) ?? [])

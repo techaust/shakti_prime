@@ -4,13 +4,19 @@ import {
   ExpenseClaimDecisionDto,
   RejectExpenseClaimInput,
   type ExpenseClaimState,
+  type ExpenseClaimStep,
+  type MoneyChangeDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, count, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertManagesEmployee } from '../../hr/approver-scope';
-import { readClaimants, type Claimant } from '../../queries/finance/expense-approval';
+import {
+  principalNames,
+  readClaimants,
+  type Claimant,
+} from '../../queries/finance/expense-approval';
 import { transition } from '../../state-machines/define-machine';
 import {
   expenseClaimMachine,
@@ -24,7 +30,8 @@ import {
  * than the manager approver, which writes the claim's project lines as job cost entries; or its
  * rejection with a reason at either step. Nobody decides their own claim: the machine's claimant
  * is the claim's person (their `employees.user_id`), read here, never the one acting. The whole
- * claim is decided, never one line. The database holds the same rules for any write
+ * claim is decided, never one line, and at the step the person was shown it at: one that has moved
+ * on is refused with where it stands (`expense_claim_moved`), not decided as something else. The database holds the same rules for any write
  * (`app.expense_claims_guard()`). Audited with the claim's state, total and the reason, never a
  * line's amount or a cost. People only; no event.
  */
@@ -66,8 +73,10 @@ interface ClaimForDecision {
 
 /**
  * The claim by its id in the input's company, as the caller reads it, locked when the caller may
- * change it (one they may not is answered as it stands, and the machine or the scope refuses);
- * with its person and its lines' count. A claim the caller does not read is not found.
+ * change it; with its person and its lines' count. A claim the caller does not read is not found.
+ * The lock finds nothing when the caller may not change the claim, and also when a colleague decided
+ * it while the lock was waited for: it is then read again, so the answer goes by what it is now, and
+ * only one who may not decide it is told so.
  */
 async function claimForDecision(
   ctx: CommandContext,
@@ -87,7 +96,7 @@ async function claimForDecision(
     });
   }
   const [locked] = await ctx.tx.select().from(c).where(where).limit(1).for('update');
-  const claim = locked ?? seen;
+  const claim = locked ?? (await ctx.tx.select().from(c).where(where).limit(1))[0] ?? seen;
   const claimant = (await readClaimants(ctx.tx, [claim.id])).get(claim.id);
   if (!claimant) {
     throw new DomainError('not_found', `claim ${input.id} is not readable`, {
@@ -108,6 +117,52 @@ async function claimForDecision(
     lineCount: lines?.lineCount ?? 0,
     receiptsComplete: (lines?.missing ?? 0) === 0,
   };
+}
+
+/** Who took the claim's last step, by its state; a submitted claim has had none. */
+function lastDecidedBy(claim: ClaimRow): string | null {
+  switch (claim.state) {
+    case 'manager_approved':
+      return claim.managerApprovedBy;
+    case 'approved':
+      return claim.approvedBy;
+    case 'rejected':
+      return claim.rejectedBy;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Refuses a decision on a claim that is not at the step the person was shown it at, saying
+ * where it stands now and who took it there: they decided about something else. Nobody is refused
+ * this way who might not have decided it at that step either (`mayDecide`, and never their own).
+ */
+async function assertStep(
+  ctx: CommandContext,
+  found: ClaimForDecision,
+  step: ExpenseClaimStep,
+  mayDecide: () => Promise<void> = () => Promise.resolve(),
+): Promise<void> {
+  const { claim, claimant } = found;
+  if (claim.state === step) return;
+  if ((claimant.userId ?? claim.createdBy) === ctx.principal.id) {
+    throw new DomainError('forbidden', 'nobody decides their own claim', {
+      reason: 'expense_self_approval',
+    });
+  }
+  await mayDecide();
+  const by = lastDecidedBy(claim);
+  const name = by === null ? undefined : (await principalNames(ctx, [by])).get(by);
+  const changed: MoneyChangeDto = {
+    what: 'claim',
+    state: claim.state as ExpenseClaimState,
+    by: name ?? null,
+  };
+  throw new DomainError('conflict', `claim ${claim.id} is not at ${step}`, {
+    reason: 'expense_claim_moved',
+    changed,
+  });
 }
 
 /** Fires `event` through the machine, with the claim's person as its claimant. */
@@ -183,6 +238,7 @@ export const managerApproveExpenseClaim = defineCommand({
   auditFields: DECISION_AUDIT_FIELDS,
   async handler(ctx, input) {
     const found = await claimForDecision(ctx, input);
+    await assertStep(ctx, found, 'submitted', () => assertScope(ctx, found));
     const { to } = fire(ctx, found, 'manager.approve');
     await assertScope(ctx, found);
     const after = await writeDecision(ctx, found.claim, {
@@ -210,6 +266,8 @@ export const accountsApproveExpenseClaim = defineCommand({
   auditFields: DECISION_AUDIT_FIELDS,
   async handler(ctx, input) {
     const found = await claimForDecision(ctx, input);
+    // Before its manager's step the machine refuses it: it has gone past nothing.
+    if (found.claim.state !== 'submitted') await assertStep(ctx, found, 'manager_approved');
     const { to } = fire(ctx, found, 'accounts.approve');
     const after = await writeDecision(ctx, found.claim, {
       state: to,
@@ -236,6 +294,7 @@ export const rejectExpenseClaim = defineCommand({
   auditFields: DECISION_AUDIT_FIELDS,
   async handler(ctx, input) {
     const found = await claimForDecision(ctx, input);
+    await assertStep(ctx, found, input.step, () => assertScope(ctx, found));
     const { to } = fire(ctx, found, 'reject', input.reason);
     await assertScope(ctx, found);
     const after = await writeDecision(ctx, found.claim, {
