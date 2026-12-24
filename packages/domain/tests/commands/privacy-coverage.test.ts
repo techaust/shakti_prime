@@ -373,7 +373,8 @@ describe('the copy of a customer’s person', () => {
       ['aadhaar', '4321'],
       ['PAN', '5678'],
     ]);
-    expect(text).not.toContain('9012');
+    // By itself, masked or not: a time, a phone number or an address may hold the digits by chance.
+    expect(text).not.toMatch(/(?<![0-9a-f.])9012(?![0-9a-f])/);
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(
       expect.arrayContaining(['amount,order,paidOn,source', 'amount,order,remindedOn']),
