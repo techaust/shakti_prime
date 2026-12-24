@@ -1,7 +1,8 @@
 // The plans and times of the reads of the leads and customers screens
 // (docs/runs/phase7/vs-customers.md, R8 to R13):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/customers-area-explain.ts [--plans]`. Fills the
-// local database with 50,000 made-up customers (named `EXPLC customer …`), one lead each, in the
+// local database with 50,000 made-up customers (named
+// `… EXPLC customer`), one lead each, in the
 // four companies, over 80 callers in two teams of ten per company, with their calls, tasks,
 // history, orders, projects, papers and pairs that may be one; `fill()` holds the shares. The Farmer
 // Pumps pipeline is given a limit for its first call, so that part of Needs attention is measured
@@ -60,6 +61,8 @@ const COMPANIES = [1, 2, 3, 4] as const;
 const TEAM_SIZE = 10;
 const HISTORY = 2_000;
 const RUNS = 20;
+/** The village of the customers whose number ends in 004 or 504, `md5('4')` cut: their leads are open. */
+const VILLAGE = 'A87ff679a';
 const PLANS = process.argv.includes('--plans');
 const TARGET_MS = 300;
 const PIPELINES = PIPELINE_SEED.map((p) => p.id);
@@ -158,18 +161,18 @@ async function fill(by: string, people: readonly Person[]): Promise<void> {
                    and archived_at is null) s on s.place = 1 + n % s.stages`;
       await tx`insert into accounts (id, type, name, created_by)
                select account_id, case when n % 50 = 1 then 'dealer' else 'farm' end,
-                      'EXPLC customer ' || md5(n::text), ${by} from explc`;
+                      initcap(left(md5(n::text), 9)) || ' EXPLC customer', ${by} from explc`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
                select app.uuid_v7(), account_id, entity_id, owner_id, team_id, ${by} from explc`;
       await tx`insert into contacts (id, name, created_by)
-               select contact_id, 'EXPLC person ' || n, ${by} from explc`;
+               select contact_id, initcap(left(md5(n::text), 9)) || ' EXPLC person', ${by} from explc`;
       await tx`insert into account_contacts (account_id, contact_id, role, created_by)
                select account_id, contact_id, 'owner', ${by} from explc`;
       await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
                select app.uuid_v7(), contact_id, '+9155' || lpad(n::text, 8, '0'), true, ${by}
                  from explc`;
       await tx`insert into customer_sites (id, account_id, type, village, created_by)
-               select site_id, account_id, 'borewell', 'EXPLC village ' || n % 500, ${by}
+               select site_id, account_id, 'borewell', initcap(left(md5((n % 500)::text), 9)), ${by}
                  from explc`;
       await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id,
                  owner_id, team_id, state, score, created_at, updated_at, state_changed_at, created_by)
@@ -259,7 +262,7 @@ const LEAD_CASES: [string, Partial<ListLeadRowsInput>][] = [
   ['', {}],
   [', one company', { entityId: 1 }],
   [', one stage', { stageKey: 'qualified' }],
-  [', a village searched', { q: 'EXPLC village 77' }],
+  [', a village searched', { q: VILLAGE }],
 ];
 
 async function leads(label: string, who: Principal): Promise<void> {
@@ -272,7 +275,7 @@ async function leads(label: string, who: Principal): Promise<void> {
         return page.items.length;
       });
     }
-    await time(`R8 ${view}, second page, ${label}`, async () => {
+    await time(`R8 ${view}, the first page and the second, ${label}`, async () => {
       const { nextCursor } = await listLeadRows(who, read, { view }, now);
       if (nextCursor === null) return 0;
       return (await listLeadRows(who, read, { view, cursor: nextCursor }, now)).items.length;
@@ -305,8 +308,7 @@ async function leads(label: string, who: Principal): Promise<void> {
   );
   await time(
     `R10 with open work, a village searched, ${label}`,
-    async () =>
-      (await listCustomersWithWork(who, read, { q: 'EXPLC village 77' }, now)).items.length,
+    async () => (await listCustomersWithWork(who, read, { q: VILLAGE }, now)).items.length,
   );
   await explain(`R10 with open work, ${label}`, who, (ctx) =>
     Promise.resolve(withWorkQuery(ctx, { limit: 25 }, undefined)),
@@ -365,7 +367,7 @@ async function onePerson(label: string, who: Principal, accountId: string): Prom
 async function main(): Promise<void> {
   await prepareDatabase();
   const [filled] = await asMigrator(
-    (m) => m<{ id: string }[]>`select id from accounts where name like 'EXPLC customer %' limit 1`,
+    (m) => m<{ id: string }[]>`select id from accounts where name like '% EXPLC customer' limit 1`,
   );
   const exec = await createTestPrincipal('executive');
   if (filled === undefined) await fill(exec.id, await makePeople());
@@ -380,7 +382,7 @@ async function main(): Promise<void> {
   const [second] = await asMigrator(
     (m) => m<{ team_id: string }[]>`
       select ae.team_id from account_entities ae join accounts a on a.id = ae.account_id
-       where ae.entity_id = 2 and a.name like 'EXPLC customer %' limit 1`,
+       where ae.entity_id = 2 and a.name like '% EXPLC customer' limit 1`,
   );
   if (long === undefined || second === undefined || long.entity_id !== 1) {
     throw new Error('the made-up customers are not as expected');
