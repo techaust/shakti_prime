@@ -10,6 +10,7 @@ import {
   type SubmitEvent,
 } from 'react';
 import { Button } from './button';
+import { ChangedFacts } from './changed-facts';
 import {
   Dialog,
   DialogContent,
@@ -40,6 +41,7 @@ function Asked({
   serious = false,
   pending = false,
   error,
+  changed,
   onConfirm,
   field,
   reason,
@@ -89,6 +91,7 @@ function Asked({
         <DialogTitle className="text-question break-words">{title}</DialogTitle>
         <DialogDescription className="break-words">{detail}</DialogDescription>
       </DialogHeader>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       {field === undefined ? null : (
         <div ref={fieldBox}>
           <Field

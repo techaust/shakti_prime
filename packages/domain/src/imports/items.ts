@@ -43,6 +43,8 @@ export interface ExistingItem {
   serialPattern: string | null;
   isStocked: boolean;
   archivedAt: Date | null;
+  /** The import whose undo took it out of sale; null when a person did, or it is sold. */
+  archivedByImport: string | null;
 }
 
 const fold = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -216,13 +218,16 @@ function importField(key: string): ItemImportField {
 export type ItemRowPlan =
   | { kind: 'create'; input: CreateItemInput }
   | { kind: 'update'; input: UpdateItemInput }
+  /** An item an earlier undo took out of sale: put back, then given what the row says. */
+  | { kind: 'restore'; input: UpdateItemInput }
   | { kind: 'refused'; errors: ImportRowErrorDto[] };
 
 /**
  * The command a checked row runs, against the catalogue as it stands: a new code makes an item
  * from the fields given (its name, category, HSN code and unit required, a category whose
  * required details only the item sheet takes refused); a code the catalogue has changes that item,
- * each field given over what it has (an item no longer sold is refused). The whole is checked
+ * each field given over what it has. An item no longer sold is refused, unless the undo of an
+ * earlier items file took it out of sale: the file sent again brings it back. The whole is checked
  * through the command's own input, and each issue is the row's finding on its field.
  */
 export function planItemRow(
@@ -230,7 +235,8 @@ export function planItemRow(
   existing: ExistingItem | undefined,
 ): ItemRowPlan {
   const g = row.given;
-  if (existing?.archivedAt !== undefined && existing.archivedAt !== null) {
+  const archived = existing !== undefined && existing.archivedAt !== null;
+  if (archived && existing.archivedByImport === null) {
     return { kind: 'refused', errors: [{ field: 'sku', code: 'item_archived' }] };
   }
   if (existing === undefined) {
@@ -288,7 +294,7 @@ export function planItemRow(
   };
   const parsed = UpdateItemInput.safeParse(candidate);
   return parsed.success
-    ? { kind: 'update', input: candidate as UpdateItemInput }
+    ? { kind: archived ? 'restore' : 'update', input: candidate as UpdateItemInput }
     : { kind: 'refused', errors: issueErrors(parsed.error.issues, g) };
 }
 

@@ -115,10 +115,15 @@ const FIXTURES: Fixture[] = [
     record: { partner: true, settledByCreditNote: true },
     params: { reason: 'The partner agreed to forgo it' },
   },
-  // HR1: someone else's leave, which the caller asked for.
+  // HR1: someone else's leave, asked for by someone else; HR takes it back or cancels it.
   {
     machine: leaveRequestMachine,
-    record: { employeeUserId: newId(), callerAsked: true },
+    record: {
+      employeeUserId: newId(),
+      askedByCaller: false,
+      soleApprover: false,
+      mayTakeBack: true,
+    },
     params: {},
   },
   // HR2: someone else's day, asked for by someone else; the asker takes it back.

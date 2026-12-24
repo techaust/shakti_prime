@@ -139,6 +139,7 @@
     "code_attempts_exhausted": "Too many wrong codes. Sign in again and try with a fresh code.",
     "code_session_expired": "This sign-in took too long. Please sign in again.",
     "request_refused": "We couldn't do that just now. Refresh the page and try again.",
+    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
     "concurrent_change": "Someone else changed this at the same moment. Refresh the page and try again.",
     "idempotency_mismatch": "This form was already sent with different details. Refresh the page and try again.",
     "database_rejected": "Some details don't fit together. Please check them and try again.",
@@ -636,9 +637,15 @@
     "leave_request_missing": "This leave is no longer on the list. Refresh the page to see the current leave.",
     "leave_outside_scope": "You can decide leave only for the people you manage.",
     "leave_request_decided": "This leave was already decided. Refresh the page to see it.",
+    "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
+    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
+    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
+    "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
+    "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
+    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
     "leave_own_decision": "You cannot decide your own leave. Someone else must approve it.",
-    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back.",
-    "leave_request_transition_not_allowed": "This leave was already decided or taken back. Refresh the page to see it.",
+    "leave_cancel_not_yours": "Only the person who asked for this leave can take it back. HR can take back leave that HR asked for.",
+    "leave_request_transition_not_allowed": "This leave has changed since you opened it. Refresh the page to see how it stands.",
     "employee_own_sign_in": "You cannot change the sign-in on your own staff record. Ask another HR person to change it.",
     "stock_reserved_insufficient": "Part of this item in that bin is set aside for orders. Release or move those holds first, or enter a smaller quantity.",
     "reservation_expiry_invalid": "The hold must end after today. Check the date and try again.",
@@ -702,6 +709,7 @@
     "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
     "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again.",
     "schedule_conflict": "This visit clashes with another booking or someone's time away. Give a reason to book it anyway, or choose another time.",
+    "schedule_conflict_unseen": "Someone on this visit is also away at that time. Check the clashes listed here, then book it again if your reason still holds, or choose another time.",
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
@@ -721,6 +729,7 @@
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
     "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
     "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else.",
+    "crew_schedule_conflict_unseen": "Someone you are adding is also away when this crew has a visit. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
     "cursor_mismatch": "The Tally records arrived out of order. The connector will read them again from where the last ones stopped.",
     "tally_batch_invalid": "Some Tally records in this delivery don't fit together. The connector will read them again.",
     "tally_body_too_large": "This delivery from Tally is too large. The connector will send it again in smaller parts.",
@@ -830,6 +839,7 @@
     "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
     "expense_receipt_used": "A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
@@ -1497,9 +1507,22 @@
       "teamTargets": "Targets of {team}",
       "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
       "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Callers of your team with their {metric} for {period}, each against their target",
+      "leaderboardCaption": "Work done in your team, ranked by {metric} for {period}, with the targets of those who call for it now",
       "rank": "Rank",
       "caller": "Caller",
+      "stayNote": "Each person's figures here are for the time they were in this team.",
+      "stay": {
+        "joined": "Joined on {date}",
+        "left": "Left on {date}",
+        "between": "In the team from {from} to {to}",
+        "oneDay": "In the team on {date}",
+        "cameBack": "Came back on {date}"
+      },
+      "noTarget": {
+        "not_set": "No target set",
+        "cannot_sign_in": "Can't sign in now, so no target is shown",
+        "logs_no_calls": "Doesn't log calls now, so no target is shown"
+      },
       "queuesHeading": "Queues of your team",
       "rankBy": "Rank by"
     },
@@ -1670,49 +1693,100 @@
     }
   },
   "mail": {
+    "foot": "Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.",
+    "ifYou": {
+      "when": "If it was you",
+      "how": "There is nothing to do."
+    },
+    "ifNotYou": {
+      "when": "If it was not you",
+      "how": "Tell your manager today, and choose a new password with \"{forgot}\" on the sign-in page."
+    },
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "intro": "Choose a password, and you can sign in to Shakti Prime.",
+      "unexpectedHow": "You can ignore it."
     },
     "invitation": {
       "subject": "{inviter} invited you to Shakti Prime",
-      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "heading": "{name}, your sign-in is ready",
+      "intro": "{inviter} invited you to Shakti Prime, the system used for the daily work of {companies}.",
+      "role": "{count, plural, one {Your role is {role}.} other {Your role in each of them is {role}.}}",
+      "roles": "Your role in each of them:",
+      "roleIn": "{company}: {role}",
+      "choose": "Choose your password",
+      "until": "This works once, for one day: until {until} (India time).",
+      "later": "When you sign in later",
+      "laterHow": "Open {site}, press \"{signIn}\", and use this email address and the password you chose.",
+      "stopped": "If the link has stopped working",
+      "stoppedHow": "Open {site}, press \"{signIn}\", then \"{forgot}\", and type this email address. A new link comes to you.",
+      "unexpected": "If you did not expect this email",
+      "unexpectedHow": "Ask {inviter}. If you don't know them, you can ignore it."
     },
     "resetPassword": {
       "subject": "Choose a new Shakti Prime password",
-      "body": "Hello {name},\n\nOpen this link to choose a new password for Shakti Prime:\n{url}\n\nThe link works for one hour, and only the newest link works. If you didn't ask for this, you can ignore this email; your password stays as it is.\n\nShakti Prime"
+      "heading": "{name}, choose a new password",
+      "intro": "Someone asked for a new password for your Shakti Prime account on {when} (India time).",
+      "choose": "Choose a new password",
+      "until": "This works once, for one hour: until {until} (India time). Only the newest link works.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "You can ignore this email. Your password stays as it is."
     },
     "signInAttempts": {
-      "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: press your name at the foot of the menu on any screen and choose \"Password and devices\".\n\nShakti Prime"
+      "subject": "Someone typed a wrong password for your Shakti Prime account",
+      "heading": "{name}, was this you?",
+      "intro": "A wrong password was typed several times for your Shakti Prime account. The last time was on {when} (India time). It may have been you.",
+      "changePassword": "Change my password",
+      "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
+      "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
+      "ifNotHow": "Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too. If very many were typed within an hour, you may have to wait as long wherever you sign in.",
+      "find": "To find the box yourself",
+      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
-      "body": "Hello {name},\n\nAn Executive has reset the authenticator app on your Shakti Prime account, and you have been signed out everywhere. Sign in again with your password and set up the authenticator app on your phone when Shakti Prime asks you to. If you didn't ask for this, tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, your authenticator app was reset",
+      "intro": "An Executive reset the authenticator app of your Shakti Prime account on {when} (India time). You have been signed out everywhere, and the earlier codes no longer work.",
+      "next": "What to do now",
+      "nextHow": "Sign in again with your password. Set up the authenticator app on your phone when Shakti Prime asks you to.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "Tell your manager today."
     },
     "passwordChanged": {
       "subject": "Your Shakti Prime password was changed",
-      "body": "Hello {name},\n\nThe password of your Shakti Prime account was changed on {when} (India time). Every other device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't change it, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, your password was changed",
+      "intro": "The password of your Shakti Prime account was changed on {when} (India time) by someone who was signed in to it. Every other device has been signed out, from the website and the field app alike."
     },
     "passwordReset": {
-      "subject": "A new Shakti Prime password was chosen",
-      "body": "Hello {name},\n\nA new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "subject": "A new Shakti Prime password was chosen from a link",
+      "heading": "{name}, a new password was chosen from a link",
+      "intro": "A new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device has been signed out, from the website and the field app alike."
     },
     "authenticatorSetUp": {
       "subject": "An authenticator app was set up for Shakti Prime",
-      "body": "Hello {name},\n\nAn authenticator app was set up for your Shakti Prime account on {when} (India time), with a new set of backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.\n\nIf you didn't do this, tell your manager today, so an Executive can reset the app, and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, an authenticator app was set up",
+      "intro": "An authenticator app was set up for your Shakti Prime account on {when} (India time), with new backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.",
+      "ifNotHow": "Tell your manager today, so an Executive can reset the app. Then choose a new password with \"{forgot}\" on the sign-in page."
     },
     "backupCodesNew": {
       "subject": "New Shakti Prime backup codes were made",
-      "body": "Hello {name},\n\nA new set of backup codes was made for your Shakti Prime account on {when} (India time). The earlier codes no longer work.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, new backup codes were made",
+      "intro": "New backup codes were made for your Shakti Prime account on {when} (India time). The earlier codes no longer work."
     },
     "authenticatorCodeReused": {
       "subject": "A Shakti Prime authenticator code was used twice",
-      "body": "Hello {name},\n\nA code from your authenticator app was used twice within two minutes for your Shakti Prime account on {when} (India time). The second time was refused.\n\nIf you pressed the button twice, there is nothing to do.\n\nIf you didn't, someone may know your password. Choose a new one with \"Forgot your password?\" on the sign-in screen, and tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, an authenticator code was used twice",
+      "intro": "A code from your authenticator app was used twice within two minutes for your Shakti Prime account. The second time was on {when} (India time), and it was refused.",
+      "twice": "If you pressed the button twice",
+      "ifNot": "If you did not",
+      "ifNotHow": "Someone may know your password. Choose a new one with \"{forgot}\" on the sign-in page, and tell your manager today."
     },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
+      "heading": "Purchase order {number}",
+      "greeting": "Hello {name},",
+      "attached": "Our purchase order {number} is attached to this email as a PDF.",
+      "reply": "If you have a question about it, reply to this email."
     }
   },
   "roles": {
@@ -2316,6 +2390,21 @@
       "weight": "Weight of the packages",
       "weightHint": "In kg, with the packing.",
       "weightMissing": "Write the weight first.",
+      "changedSince": "A question about something that changed since",
+      "pump": "Send the pumps",
+      "pumpAsk": "Send the pumps of SO-1184?",
+      "pumpDetail": "The store is told to load {count} pumps today.",
+      "pumpNo": "Not yet",
+      "pumpCount": "Pumps",
+      "pumpPlace": "Goes to",
+      "pumpPlaceWas": "Chomu",
+      "pumpPlaceNow": "Shri Ramdev Ji Ki Dhani, Khatu Shyamji, near the old well on the Ringas road",
+      "pumpBy": "Meera Shekhawat",
+      "pumpSent": "The store has the order for {count} pumps.",
+      "prices": "Start the new prices",
+      "pricesAsk": "Start the new prices for dealers?",
+      "pricesDetail": "Quotes use them from tomorrow.",
+      "pricesFact": "Prices",
       "swap": "Send another item",
       "swapAsk": "Which item goes in its place?",
       "swapDetail": "The order keeps its price.",
@@ -2347,9 +2436,102 @@
       "closes": "Closes at",
       "cancel": "Undo changes",
       "save": "Save changes",
-      "saved": "Your changes are saved until you leave this page."
+      "saved": "Your changes are saved until you leave this page.",
+      "note": "Everyone sees the new hours at once"
     },
-    "viewMore": "More shared parts"
+    "viewMore": "More shared parts",
+    "viewRows": "Lists and boxes",
+    "rows": {
+      "intro": "What a list looks like on a phone, a box with its unit, and a choice drawn as a switch or as cards.",
+      "openForm": "Open a form",
+      "moreName": "More on the shared parts",
+      "phone": "A list on a phone",
+      "chosen": "Each column with its place",
+      "orders": "Orders and what they wait for",
+      "returns": "Returns, oldest first",
+      "all": "Every column in the line",
+      "dealers": "What each village owes",
+      "waiting": "A list on its way, and an empty one",
+      "empty": "No order waits for you. New ones appear here as they come in.",
+      "waitingList": "Orders on their way",
+      "col": {
+        "village": "Village",
+        "number": "Order",
+        "waits": "Waits for",
+        "since": "Since",
+        "sinceShort": "Waits since",
+        "total": "Total",
+        "open": "Open",
+        "why": "Why it comes back",
+        "kind": "Kind",
+        "orders": "Orders",
+        "visits": "Visits this month",
+        "visitsShort": "Visits",
+        "late": "Past 30 days",
+        "last": "Last payment",
+        "state": "State",
+        "due": "Due in all"
+      },
+      "a": {
+        "village": "Chomu",
+        "number": "SO-1184",
+        "waits": "Credit decision",
+        "since": "21-12-2026",
+        "total": "₹2,40,000"
+      },
+      "b": {
+        "village": "Bagru",
+        "number": "SO-1179",
+        "waits": "Second payment",
+        "since": "18-12-2026",
+        "total": "₹3,85,000"
+      },
+      "c": {
+        "village": "Thiruvananthapuram Kazhakkoottam",
+        "number": "SO-1172",
+        "waits": "E-way bill number from the accounts team",
+        "since": "15-12-2026",
+        "total": "₹12,45,67,890"
+      },
+      "glass": "The glass was cracked when the boxes were opened",
+      "bent": "One of the two frames came bent",
+      "size": "They ordered more than they need",
+      "decide": "Decide",
+      "takeIn": "Take in",
+      "send": "Send it back to vendor",
+      "call": "Call",
+      "dealer": "Dealer",
+      "late": "Late",
+      "onTime": "On time",
+      "choice": "Which one to use",
+      "period": "What the figures show",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "leads": "Which leads",
+      "mine": "Mine",
+      "team": "My team",
+      "goes": "Where does this item go?",
+      "shelf": "Back on the shelf",
+      "shelfDetail": "It is whole and can be sold again",
+      "vendor": "Back to the vendor",
+      "vendorDetail": "The vendor takes it back or repairs it",
+      "writeOff": "Written off",
+      "writeOffDetail": "Only an Executive can choose this",
+      "units": "A box with its unit",
+      "price": "Price",
+      "rupee": "₹",
+      "depth": "Depth of the borewell",
+      "metre": "metre",
+      "depthMissing": "Write the depth first",
+      "share": "Part paid first",
+      "percent": "%",
+      "water": "Water needed",
+      "litres": "litre an hour",
+      "fixed": "Working hours",
+      "hours": "hours",
+      "fixedHint": "An Executive changes this in the settings"
+    }
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -2421,6 +2603,7 @@
   },
   "common": {
     "loadMore": "Load more",
+    "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
     "cancel": "Cancel",
     "close": "Close",
     "notSet": "Not set",
@@ -2429,7 +2612,21 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
-    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "changed": {
+      "heading": "This changed while it was open on your screen",
+      "lastAtBy": "Last changed {when} by {who}.",
+      "lastAt": "Last changed {when}.",
+      "lastBy": "Last changed by {who}.",
+      "self": "you",
+      "assistant": "an assistant",
+      "system": "Shakti Prime",
+      "next": "Nothing was saved. Read what is new, then press the button again if it is still right.",
+      "nextOpenAgain": "Nothing was saved. Open this page again to read what is new, then decide.",
+      "openAgain": "Open this page again",
+      "was": "What you read",
+      "now": "Now"
+    },
+    "notNow": "Not now",
     "device": "{browser} on {system}",
     "browser": {
       "chrome": "Chrome",
@@ -2482,8 +2679,7 @@
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
     },
-    "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
-    "notNow": "Not now"
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page."
   },
   "unsaved": {
     "title": "Leave without saving?",
@@ -2996,6 +3192,7 @@
       "offboarded": "Left"
     },
     "roleIn": "{company}: {role}",
+    "roleInTeam": "{company}: {role}, {team}",
     "authenticatorOn": "Set up",
     "authenticatorOff": "Not set up",
     "you": "{name} (you)",
@@ -3028,6 +3225,7 @@
         "joins": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads.}}",
         "moves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.}}",
         "leaves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads leave the team with them. No team lead will see this work.} one {Their 1 open lead leaves the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.} other {Their # open leads leave the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.}}",
+        "leadsNotSeen": "You don't see every lead, so we can't say if they still have open leads in this company. If they do, the leads change team with them.",
         "uncounted": {
           "joins": "Their leads, customers and orders go along, with the tasks and chats about their own leads.",
           "moves": "Their leads, customers and orders go along, with the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.",
@@ -3114,7 +3312,8 @@
       "nobody": "No one else works on leads in this company.",
       "submit": "Move leads",
       "done": "{count, plural, =0 {{name} had no leads to move.} one {# lead moved from {name}.} other {# leads moved from {name}.}}{remaining, plural, =0 {} one { One lead is still with {name}. Run Move all leads again to move it.} other { # leads are still with {name}. Run Move all leads again to move them.}}",
-      "doneTeamOnly": "Leads outside your team stay with {name}."
+      "doneSeenOnly": "Leads you cannot see may still be with {name}.",
+      "noneSeen": "You can see no leads to move from {name}. Leads you cannot see may still be with them."
     },
     "phones": {
       "title": "Phones of {name}",
@@ -3145,8 +3344,7 @@
       "syncFailing": "{count, plural, one {The last try to sync did not get through, at {time}.} other {The last # tries to sync did not get through, since {time}.}}",
       "waiting": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, =0 {no photos} one {# photo} other {# photos}}",
       "waitingOldest": "Waiting on the phone at {time}: {changes, plural, =0 {no changes} one {# change} other {# changes}}, {photos, plural, one {# photo} other {# photos}} (the oldest taken {oldest})"
-    },
-    "roleInTeam": "{company}: {role}, {team}"
+    }
   },
   "activity": {
     "title": "Activity log",
@@ -3255,6 +3453,7 @@
       "itemCreate": "Item added",
       "itemUpdate": "Item changed",
       "itemArchive": "Item no longer sold",
+      "itemRestore": "Item sold again",
       "kitCreate": "Kit added",
       "kitUpdate": "Kit changed",
       "kitArchive": "Kit no longer sold",
@@ -3459,6 +3658,7 @@
       "leaveApprove": "Leave approved",
       "leaveReject": "Leave turned down",
       "leaveCancel": "Leave taken back",
+      "leaveWithdraw": "Approved leave cancelled",
       "leaveAdjust": "Leave balance changed",
       "reservationExtend": "Stock hold extended",
       "reservationRelease": "Stock hold released",
@@ -3493,7 +3693,7 @@
       "slotDone": "Visit done",
       "crewSave": "Crew saved",
       "unavailabilityRecord": "Time away recorded",
-      "unavailabilityRecordLeave": "Time away recorded for approved leave",
+      "unavailabilityRecordLeave": "Time away updated for leave",
       "unavailabilityRemove": "Time away removed",
       "tallyBatchIngest": "Records received from Tally",
       "tallySnapshotRecord": "Daily Tally check received",
@@ -3673,6 +3873,9 @@
       "twoFactorReset": "Authenticator app reset",
       "userReactivated": "Person reactivated",
       "userRolesChanged": "Roles changed",
+      "teamCreated": "Team added",
+      "teamRenamed": "Team renamed",
+      "teamArchived": "Team archived",
       "importCommitted": "Import finished",
       "importFailed": "Import stopped",
       "importRolledBack": "Import undone",
@@ -3741,6 +3944,9 @@
       "projectCancelled": "Project cancelled",
       "projectOrderCancelled": "A project's order was cancelled",
       "leaveApproved": "Leave approved",
+      "leaveChanged": "Approved leave cancelled or shortened",
+      "staffSignInChanged": "Sign-in changed on a staff record",
+      "visitPeopleChanged": "People who go on visits changed",
       "reservationFilled": "Stock set aside for waiting orders",
       "reservationExtended": "Stock hold extended",
       "reservationReleased": "Stock hold released",
@@ -3797,10 +4003,7 @@
       "surplusLogged": "Leftover stock logged",
       "surplusReused": "Leftover stock used on a dispatch",
       "surplusScrapped": "Leftover stock written off",
-      "chiefBriefingRecorded": "Morning briefing ready",
-      "teamCreated": "Team added",
-      "teamRenamed": "Team renamed",
-      "teamArchived": "Team archived"
+      "chiefBriefingRecorded": "Morning briefing ready"
     },
     "sheet": {
       "title": "{action}",
@@ -3890,6 +4093,7 @@
       "failedBatch": "Group that stopped",
       "failedRow": "Row that stopped",
       "refusedRows": "Rows for a colleague's customer",
+      "heldBackRows": "Rows left out to check again",
       "errorCode": "What went wrong",
       "eventType": "Update sent on",
       "attempts": "Tries to send",
@@ -4203,6 +4407,9 @@
       "toDate": "Last day",
       "leaveDays": "Days",
       "decisionNote": "Note on the decision",
+      "decisionNoteGiven": "The approver gave a note",
+      "onlyApprover": "Approved by the only person who could",
+      "cancelReasonGiven": "A reason was given",
       "movementKind": "Change to the balance",
       "adjustReason": "Why the balance changed",
       "hubPinCodes": "PIN codes this hub serves first",
@@ -4581,6 +4788,7 @@
         "dispatched": "Dispatched",
         "visit_booked": "Site visit booked",
         "visit_reminder": "Site visit reminder",
+        "visit_cancelled": "Site visit cancelled",
         "installed": "Installed",
         "payment_due": "Payment due",
         "handover_kit": "Handover documents"
@@ -4669,11 +4877,12 @@
         "requested": "Waiting for approval",
         "approved": "Approved",
         "rejected": "Turned down",
-        "cancelled": "Taken back"
+        "cancelled": "Taken back or cancelled"
       },
       "leaveMovementKind": {
         "grant": "Days given",
         "use": "Days taken",
+        "return": "Days given back",
         "adjust": "Correction"
       },
       "weekday": {
@@ -4944,37 +5153,52 @@
     }
   },
   "print": {
-    "quote": {
-      "title": "Quotation",
-      "number": "Quotation number",
+    "paper": {
+      "number": "Number",
       "date": "Date",
-      "validUntil": "Valid until",
-      "for": "Quotation for",
+      "order": "Order",
+      "for": "For",
       "placeOfSupply": "Place of supply",
-      "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
       "columns": {
         "position": "No.",
         "item": "Item",
         "hsn": "HSN",
-        "quantity": "Qty",
+        "quantity": "Quantity",
         "rate": "Rate (₹)",
         "gst": "GST",
-        "amount": "Amount (₹)"
+        "beforeGst": "Before GST (₹)"
       },
-      "taxable": "Taxable value",
-      "tax": "{tax} at {rate}",
+      "beforeGst": "Before GST",
       "rounding": "Rounding",
       "total": "Total",
-      "inWords": "Amount in words",
+      "inWords": "Total in words",
+      "taxRates": {
+        "rate": "GST rate",
+        "on": "On (₹)",
+        "tax": "{tax} (₹)"
+      },
+      "cancelled": "Cancelled",
+      "cancelledOn": "Cancelled on {date}",
+      "sign": {
+        "for": "For {company}",
+        "signature": "Signature",
+        "name": "Name",
+        "date": "Date",
+        "dateTime": "Date and time",
+        "accepted": "Accepted by the customer"
+      },
+      "foot": "{company} · {paper} {number}",
+      "printedOn": "Printed on {date}",
+      "page": "Page {page} of {total}"
+    },
+    "quote": {
+      "title": "Quotation",
+      "totalWithGst": "Total, with GST",
+      "pricesHold": "Prices hold until",
+      "ask": "To go ahead, or to ask",
       "terms": "Terms",
-      "signatory": "For {entity}",
-      "preparedBy": "Prepared by {name}",
       "scan": "Scan to open this quotation",
-      "page": "Page {page} of {total}",
       "placeOfSupplyState": "{state} ({code})",
-      "taxHead": "{tax}",
       "gstRate": "{rate}%",
       "gstComposite": "{goods}% and {services}%",
       "fileName": "Quotation {number}.pdf",
@@ -4991,26 +5215,25 @@
     },
     "label": {
       "serial": "Serial number",
-      "item": "Item code",
       "hub": "Hub",
-      "challan": "Challan number",
-      "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
-      "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
+      "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
+      "challan": "Challan number"
     },
     "company": {
       "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
-      "website": "Website",
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
+      "bankAndBranch": "{bank}, {branch}",
       "accountName": "Account name",
       "accountNumber": "Account number",
       "ifsc": "IFSC",
-      "branch": "Branch"
+      "branch": "Branch",
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website"
     },
     "proof": {
       "title": "Proof page of {name}",
@@ -5024,8 +5247,8 @@
       "legalName": "Legal name",
       "brandName": "Brand name",
       "address": "Registered address",
-      "printedOn": "Printed on {date}",
-      "fileName": "Proof page of {name}.pdf"
+      "fileName": "Proof page of {name}.pdf",
+      "scan": "Scan this code with a UPI app, and check that the name it shows is the company's."
     },
     "states": {
       "01": "Jammu and Kashmir",
@@ -5107,13 +5330,9 @@
     },
     "proforma": {
       "title": "Proforma invoice",
-      "number": "Proforma number",
-      "date": "Date",
-      "order": "Order number",
-      "for": "Proforma for",
-      "cancelled": "Cancelled",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
+      "upiHeading": "Our UPI ID",
       "schedule": "Payments",
       "scheduleColumns": {
         "payment": "Payment",
@@ -5121,47 +5340,51 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
-      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
         "on_confirmation": "On confirmation",
         "before_dispatch": "Before dispatch",
         "on_installation": "On installation",
         "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
-      }
+      },
+      "cancelledNote": "Please do not pay against this proforma. If you have already paid, tell {company}.",
+      "cancelledCall": "Please do not pay against this proforma. If you have already paid, call {company} on {phone}.",
+      "pay": {
+        "now": "{of, plural, =1 {Pay now} other {Pay now, payment {position} of {of}}}",
+        "several": "Pay now, {count} of the {of} payments",
+        "total": "Total to pay",
+        "asOn": "As on {date}",
+        "received": "Already received: {amount}",
+        "nothing": "Nothing to pay now",
+        "next": "{of, plural, =1 {The payment:} other {Next, payment {position} of {of}:}}",
+        "loan": "{of, plural, =1 {The payment waits until your loan is} other {Payment {position} of {of} waits until your loan is}} {loan, select, sanctioned {sanctioned} other {paid out}}.",
+        "settled": "Every payment of this order is settled."
+      },
+      "scan": "Scan to pay by UPI",
+      "scanOr": "Or scan to pay by UPI",
+      "payment": "{position}. {label}"
     },
     "purchaseOrder": {
       "title": "Purchase order",
-      "number": "Order number",
-      "date": "Date",
-      "expected": "Expected on",
+      "expected": "Deliver by",
+      "ask": "To ask about this order",
       "to": "To",
-      "gstin": "GSTIN",
       "deliverTo": "Deliver to",
-      "placeOfSupply": "Place of supply",
       "state": "{state} ({code})",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "gst": "GST",
-        "rate": "Rate",
-        "amount": "Amount"
-      },
-      "note": "Note",
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
-      "cancelled": "Cancelled",
-      "printed": "Printed on {date}",
-      "fileName": "Purchase order {number}.pdf"
+      "cancelledNote": "Please do not send goods against this order.",
+      "fileName": "Purchase order {number}.pdf",
+      "note": "Note"
     },
     "stockCount": {
       "title": "Stock count sheet",
       "fileTitle": "Stock count sheet, {hub}",
-      "company": "Company",
       "hub": "Hub",
-      "scope": "What was counted",
       "started": "Started",
       "startedBy": "Started by",
       "state": "Status",
@@ -5170,56 +5393,63 @@
       "columns": {
         "bin": "Bin",
         "item": "Item",
-        "serial": "Serial number",
         "atStart": "At the start",
         "moved": "Moved",
         "expected": "Records",
         "counted": "Counted",
         "variance": "Difference",
-        "value": "Value"
+        "value": "Value (₹)"
       },
-      "empty": "The records held no stock here when this count started.",
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
-      "printedOn": "Printed on {date}",
+      "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
-      "print": "Print"
+      "empty": "The records held no stock here when this count started.",
+      "scopeOf": "Counted: {scope}",
+      "differ": "Lines that differ from the records",
+      "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
+      "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
+      "groups": {
+        "differ": "Lines with a difference",
+        "notCounted": "Lines not counted",
+        "agree": "Lines that agree with the records"
+      },
+      "serial": "Serial number:",
+      "foundFrom": "The records had it in bin {bin}, {hub}.",
+      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
-      "titleTransfer": "Delivery challan for stock transfer",
-      "number": "Challan number",
-      "date": "Date",
-      "order": "Order number",
+      "titleTransfer": "Delivery challan, stock transfer",
+      "hub": "{name} ({code})",
       "dispatch": "Dispatch number",
+      "from": "Leaves from",
       "to": "Deliver to",
-      "collect": "Collected at",
-      "collectedBy": "Collected by",
-      "from": "Sent from",
-      "transferTo": "Sent to",
-      "gstin": "GSTIN",
-      "placeOfSupply": "Place of supply",
+      "goesTo": "Goes to",
+      "collectedFrom": "Collected from",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
       "ewayBill": "E-way bill",
       "packages": "Packages",
       "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "value": "Value with GST"
+        "value": "Value with GST (₹)"
       },
-      "kitPart": "Part of this kit",
-      "serials": "Serial numbers: {serials}",
+      "serials": "Serial numbers:",
       "total": "Total value with GST",
-      "transferNote": "Stock moved between the company's own hubs. Not a sale.",
-      "received": "Received in good condition",
-      "printed": "Printed on {date}",
-      "fileName": "Delivery challan {number}.pdf"
+      "transferNote": "Stock moved between the company's own hubs. This is not a sale.",
+      "fileName": "Delivery challan {number}.pdf",
+      "collectedBy": "Collected by",
+      "kitParts": "In this kit:",
+      "cancelledNote": "Please do not send or hand over goods against this challan.",
+      "sign": {
+        "handedOver": "Handed over by",
+        "received": "Received by",
+        "receivedNote": "All came in good condition, except what is written below.",
+        "missing": "Missing or damaged"
+      }
     },
     "discomPack": {
       "title": "Pack for the electricity company",
@@ -5229,7 +5459,6 @@
       "project": "Project number",
       "gate": "Approval",
       "prepared": "Prepared on",
-      "printed": "Printed on {date}",
       "gates": {
         "portal_registration": "Portal registration",
         "feasibility": "Feasibility",
@@ -5260,9 +5489,7 @@
       "suppliedHeading": "System supplied",
       "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
       "columns": {
-        "item": "Item",
         "details": "Details",
-        "quantity": "Quantity",
         "document": "Document",
         "needed": "Needed",
         "filed": "Filed"
@@ -5361,44 +5588,43 @@
       "structureCapacity": "Capacity of the structure",
       "arrayCarried": "Solar array it carries",
       "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
-      "signFor": "For {company}",
-      "signatory": "Authorised signatory",
-      "signature": "Signature",
-      "signName": "Name",
-      "signDate": "Date"
+      "signatory": "Authorised signatory"
     },
     "handoverKit": {
       "title": "Handover kit",
       "project": "Project number",
-      "order": "Order number",
       "handedOver": "Handed over on",
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "cards": "A warranty card for each product with a serial number",
+        "warranty": "The warranty dates of each product with a serial number",
         "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
-      "cardsTitle": "Warranty cards",
-      "noCards": "No product with a serial number was delivered.",
-      "card": {
-        "product": "Product",
-        "serial": "Serial number",
-        "starts": "Warranty starts",
-        "ends": "Warranty ends"
-      },
       "itemsTitle": "Other items delivered",
       "columns": {
-        "item": "Item",
-        "quantity": "Quantity"
+        "product": "Product",
+        "serials": "Serial numbers",
+        "from": "Warranty from",
+        "until": "Warranty until"
       },
       "certificates": {
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "printed": "Printed on {date}",
-      "fileName": "Handover kit {number}.pdf"
+      "fileName": "Handover kit {number}.pdf",
+      "cmcUntil": "Until {end}",
+      "warrantyTitle": "Warranty",
+      "noSerials": "No product with a serial number was delivered.",
+      "callOrWrite": "If a product does not work, call {company} on {phone} or write to {email}. Keep its serial number at hand.",
+      "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
+      "write": "If a product does not work, write to {company} at {email}, with its serial number."
+    },
+    "guide": {
+      "brand": "Shakti Prime, one-page guide",
+      "footer": "For more, open Help on any screen of Shakti Prime.",
+      "fileName": "{title}.pdf"
     },
     "paperGaps": {
       "address": "registered address",
@@ -5407,11 +5633,6 @@
       "sizing": "the system size worked out for the customer",
       "warranty": "warranty months of {product}",
       "warrantyDates": "warranty dates of {product}"
-    },
-    "guide": {
-      "brand": "Shakti Prime, one-page guide",
-      "footer": "For more, open Help on any screen of Shakti Prime.",
-      "fileName": "{title}.pdf"
     }
   },
   "imports": {
@@ -5535,11 +5756,11 @@
       "view": "Show",
       "views": {
         "attention": "Rows that need correcting",
-        "suggested": "Rows that may already be on your list",
         "valid": "Rows ready to add",
         "skipped": "Rows repeated in the file",
         "committed": "Rows added",
-        "all": "All rows"
+        "all": "All rows",
+        "suggested": "Rows that may already be on your list"
       },
       "caption": "Rows of this file",
       "columns": {
@@ -5563,7 +5784,8 @@
         "invalid": "Needs correcting",
         "committed": "Added",
         "skipped": "Repeated",
-        "rolled_back": "Taken back"
+        "rolled_back": "Taken back",
+        "kept": "Kept, because it is in use"
       },
       "finding": {
         "field": "{field}: {sentence}",
@@ -5575,6 +5797,7 @@
         "customerHiddenByPhone": "Same mobile number as a customer you can't see. Ask your manager before adding.",
         "customerHiddenByNameVillage": "Same name and village as a customer you can't see. Ask your manager before adding.",
         "vendor": "Same name as a vendor on your list: {vendor}. If it is the same vendor, take this row out of your file and start the import again, so the vendor is not entered twice.",
+        "vendorArchived": "Same name as an archived vendor: {vendor}. This row adds a new vendor. If it is the same vendor, take this row out of your file and start the import again, so the vendor stays archived.",
         "vendorHidden": "Same name as a vendor you can't see. Ask your manager before adding.",
         "sameNameRow": "Same name as row {row}, and no GSTIN here. This row adds a vendor of its own. If both rows are the same vendor, take one out of your file and start the import again.",
         "vendorGstin": "GSTIN {gstin}"
@@ -5585,6 +5808,12 @@
       "commit": "{kind, select, leads {{count, plural, one {Add {shown} lead} other {Add {shown} leads}}} accounts {{count, plural, one {Add {shown} customer} other {Add {shown} customers}}} vendors {{count, plural, one {Add {shown} vendor} other {Add {shown} vendors}}} opening_stock {{count, plural, one {Add {shown} stock row} other {Add {shown} stock rows}}} installed_base {{count, plural, one {Add {shown} serial} other {Add {shown} serials}}} items {{count, plural, one {Add {shown} item} other {Add {shown} items}}} pin_codes {{count, plural, one {Add {shown} office} other {Add {shown} offices}}} other {{count, plural, one {Add {shown} row} other {Add {shown} rows}}}}",
       "commitHelper": "{count, plural, one {{shown} row that needs correcting or is repeated is left out.} other {{shown} rows that need correcting or are repeated are left out.}}",
       "suggestedHelper": "{count, plural, one {{shown} row ready to add may already be on your list. Under Show, choose “Rows that may already be on your list” to look at it first.} other {{shown} rows ready to add may already be on your list. Under Show, choose “Rows that may already be on your list” to look at them first.}}",
+      "sentBack": {
+        "customer": "A customer who may be in this file came onto your list after the rows were checked. Nothing was added. Look at the rows again before you add them.",
+        "vendor": "A vendor who may be in this file came onto your list after the rows were checked. Nothing was added. Look at the rows again before you add them.",
+        "customerPart": "{count, plural, one {{shown} row was added.} other {{shown} rows were added.}} The rest may be customers who came onto your list in the meantime, so they were not added. Look at them before you add them.",
+        "vendorPart": "{count, plural, one {{shown} row was added.} other {{shown} rows were added.}} The rest may be vendors who came onto your list in the meantime, so they were not added. Look at them before you add them."
+      },
       "openingHelper": "Correct every row in your own file and start the import again before you add any. Once some of the stock is added, the rest can't be added from a file.",
       "correctRows": "Download rows to correct",
       "correctFileName": "{file} rows to correct.csv",
@@ -5607,16 +5836,16 @@
       "title": "{kind, select, leads {Leads added} accounts {Customers added} vendors {Vendors added or updated} opening_stock {Opening stock added} installed_base {Installed base added} items {Items added or changed} pin_codes {PIN codes added} other {Rows added}}",
       "intro": "{kind, select, leads {{count, plural, one {{shown} lead was added from this file.} other {{shown} leads were added from this file.}}} accounts {{count, plural, one {{shown} customer was added from this file, or matched to a customer already in your list.} other {{shown} customers were added from this file, or matched to customers already in your list.}}} installed_base {{count, plural, one {{shown} serial was added to its customer from this file.} other {{shown} serials were added to their customers from this file.}}} items {{count, plural, one {{shown} item was added or changed from this file.} other {{shown} items were added or changed from this file.}}} pin_codes {{count, plural, one {{shown} post office was added or corrected from this file.} other {{shown} post offices were added or corrected from this file.}}} vendors {{count, plural, one {{shown} vendor was added or updated from this file.} other {{shown} vendors were added or updated from this file.}}} opening_stock {{count, plural, one {Stock was added from {shown} row of this file.} other {Stock was added from {shown} rows of this file.}}} other {{count, plural, one {{shown} row was added from this file.} other {{shown} rows were added from this file.}}}}",
       "rolledBackTitle": "Import undone",
-      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay. The vendors it updated have their earlier details back, except any changed or archived since.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
+      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back, except any in use since. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay, and is counted as taken back. The vendors it updated have their earlier details back, except any changed or archived since, which are counted as kept.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
       "another": "Start another import",
       "rollback": "Undo this import",
       "viewAdded": "{kind, select, leads {See the leads} accounts {See the customers} vendors {See the vendors} opening_stock {See the stock} installed_base {See the customers} items {See the catalogue} pin_codes {See the PIN codes} other {See what was added}}"
     },
     "rollbackDialog": {
       "title": "Undo this import?",
-      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added.} other {This takes back the {shown} leads this file added.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. You can't reverse this.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
+      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added, unless it is in use since.} other {This takes back the {shown} leads this file added, except any in use since.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
       "submit": "Undo import",
-      "done": "{kind, select, leads {The leads from {file} were taken back.} accounts {The customers from {file} were taken back.} installed_base {The serials from {file} were taken back.} items {The items from {file} were taken out of sale.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
+      "done": "{kind, select, leads {The leads from {file} were taken back, except any in use since.} accounts {The customers from {file} were taken back, except any in use since.} installed_base {The serials from {file} were taken back, except any with a claim since.} items {The items from {file} were taken out of sale, except any in a kit.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
     },
     "fields": {
       "contactName": "Customer name",
@@ -5707,11 +5936,6 @@
       "date_invalid": "This date can't be read, or it is later than today. Write it as DD-MM-YYYY.",
       "warranty_unknown": "This item has no warranty months in the catalogue. Add a Warranty until column, or set the item's warranty first."
     },
-    "fileErrors": {
-      "required": "This is missing. Add it in your file.",
-      "invalid": "This value is not right. Check it and correct it in your file.",
-      "yesNo": "We don't recognise this value. Write Yes or No in your file."
-    },
     "reconcile": {
       "title": "What happened to each row",
       "intro": "Every row of the file is counted once. The counts add up to the rows in the file, so you can check them against the file you sent.",
@@ -5722,7 +5946,8 @@
         "skipped": "Repeated in the file",
         "refused": "Not added",
         "waiting": "Checked, not added yet",
-        "undone": "Added, then taken back"
+        "undone": "Added, then taken back",
+        "kept": "Kept, because it is in use"
       },
       "reasonsTitle": "Why rows were not added",
       "reasons": {
@@ -5777,6 +6002,11 @@
       "purgedTitle": "This import was left unfinished",
       "purgedIntro": "Nothing was added from it for a long time, so the details in its rows were cleared. Upload the file again to import it.",
       "uploadAgain": "Upload the file again"
+    },
+    "fileErrors": {
+      "required": "This is missing. Add it in your file.",
+      "invalid": "This value is not right. Check it and correct it in your file.",
+      "yesNo": "We don't recognise this value. Write Yes or No in your file."
     }
   },
   "customers": {
@@ -6547,6 +6777,7 @@
       "editCurve": "Edit curve",
       "archive": "Stop selling",
       "archivedNote": "This item is no longer sold. Quotes already made keep it.",
+      "undoneNote": "It went out of sale when an import was undone. A file that names it again puts it back on sale, unless you keep it out.",
       "loading": "Loading the item",
       "stockHeading": "Stock and warranty",
       "isStocked": "Kept in stock",
@@ -6613,6 +6844,12 @@
       "monthsWrong": "Enter whole months from 0 to {max}, or leave it empty.",
       "factorWrong": "Enter how many stock units one bought unit holds, 1 or more, with at most three decimal places."
     },
+    "keepOut": {
+      "title": "Keep {name} out of sale?",
+      "intro": "After this no file puts the item back on sale. Quotes already made keep it.",
+      "submit": "Keep out of sale",
+      "done": "{name} stays out of sale."
+    },
     "archiveItem": {
       "title": "Stop selling {name}",
       "intro": "The item leaves the catalogue and can no longer be priced, put in a kit or quoted. Quotes already made keep it.",
@@ -6666,7 +6903,6 @@
       "saved": "{name} is saved."
     },
     "groupNote": "Items and kits are shared by every company in the group. To add or change them, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them.",
     "quantities": {
       "nos": "{count, plural, one {# piece} other {# pieces}}",
       "set": "{count, plural, one {# set} other {# sets}}",
@@ -6676,7 +6912,8 @@
       "kw": "{count} kW",
       "hour": "{count, plural, one {# hour} other {# hours}}"
     },
-    "importItems": "Import items"
+    "importItems": "Import items",
+    "groupNoteAsk": "Items and kits are shared by every company in the group. Ask an Executive to add or change them."
   },
   "taxSettings": {
     "title": "Tax rates",
@@ -8506,6 +8743,7 @@
       "feedback_received": "Feedback sent about a screen",
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
+      "visit_cancel_not_told": "Call a customer about a cancelled visit",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready"
@@ -8582,26 +8820,10 @@
       "template": "Template: {name}",
       "templateUnnamed": "a template no longer listed",
       "templateValues": "Filled in: {values}",
+      "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
-      "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
-      "fileChecking": "It is being checked. Open the chat again in a few minutes.",
-      "fileRefused": "It did not pass the file checks, so it was not kept. Ask the customer to send it again, or another way.",
       "file": "File from the customer",
       "open": "Open",
-      "play": "Play",
-      "saveFile": "Save the file",
-      "playStopped": "The file stopped loading. Check your connection and press Play again.",
-      "cannotPlay": "This browser cannot play the file. Save it and play it on your device.",
-      "fileKind": {
-        "photo": "Photo from the customer",
-        "pdf": "PDF from the customer",
-        "sound": "Voice note or sound from the customer",
-        "video": "Video from the customer",
-        "sticker": "Sticker from the customer"
-      },
-      "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
-      "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
-      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way.",
       "removed": {
         "summary": "{type} · {size} · {verdict}",
         "notice": "This file was removed after {years, plural, one {# year} other {# years}}. The message stays.",
@@ -8609,15 +8831,15 @@
         "photo": "Photo from the customer",
         "pdf": "PDF from the customer",
         "other": "File from the customer",
-        "sound": "Voice note or sound from the customer",
-        "video": "Video from the customer",
         "kb": "{value} KB",
         "mb": "{value} MB",
         "verdict": {
           "passed": "passed the file checks",
           "refused": "refused by the file checks",
           "unchecked": "not checked"
-        }
+        },
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer"
       },
       "status": {
         "queued": "Waiting to send",
@@ -8632,7 +8854,9 @@
         "window_closed": "The customer last wrote more than 24 hours ago.",
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
-        "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
+        "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -8646,7 +8870,23 @@
       "sent": "Your message is on its way.",
       "takenOver": "You now answer this chat.",
       "givenBack": "The assistant drafts replies in this chat again.",
-      "anAmount": "an amount"
+      "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
+      "fileChecking": "It is being checked. Open the chat again in a few minutes.",
+      "fileRefused": "It did not pass the file checks, so it was not kept. Ask the customer to send it again, or another way.",
+      "play": "Play",
+      "saveFile": "Save the file",
+      "playStopped": "The file stopped loading. Check your connection and press Play again.",
+      "cannotPlay": "This browser cannot play the file. Save it and play it on your device.",
+      "fileKind": {
+        "photo": "Photo from the customer",
+        "pdf": "PDF from the customer",
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer",
+        "sticker": "Sticker from the customer"
+      },
+      "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
+      "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
+      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way."
     },
     "draft": {
       "heading": "Reply drafted by the assistant",
@@ -8801,6 +9041,10 @@
       "title": "Visit cancelled",
       "body": "A visit you were on was cancelled. Tap to open the project."
     },
+    "visit_cancel_not_told": {
+      "title": "Call a customer about a cancelled visit",
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
+    },
     "qc_rejected": {
       "title": "Quality check turned down",
       "body": "A quality check you sent was turned down. Tap to open the project and see what to put right."
@@ -8862,6 +9106,7 @@
     "page": {
       "back": "All orders",
       "madeOn": "Made on",
+      "goesTo": "Goes to",
       "madeBy": "Made by",
       "tier": "Price list",
       "confirmedOn": "Confirmed on",
@@ -8874,11 +9119,19 @@
       "confirmed": "Order confirmed.",
       "release": "Release the hold",
       "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
-      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
       "cancelled": "Order cancelled.",
-      "goesTo": "Goes to"
+      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed."
+    },
+    "waits": {
+      "heading": "What this order waits for",
+      "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
+      "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
+      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
+      "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
+      "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
+      "stock": "Some of the goods are not in stock yet. The items below show which."
     },
     "release": {
       "title": "Release the credit hold",
@@ -8888,7 +9141,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. The customer of a confirmed visit is told on WhatsApp. If they can't be, the people who look after the project are told to call them. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -8937,18 +9190,9 @@
     "search": "Search",
     "clearSearch": "Show all",
     "emptySearch": "No orders have a number like this. Check the number and try again.",
+    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
     "searchTooShort": "Type at least 2 characters of the order number.",
-    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one.",
-    "waits": {
-      "heading": "What this order waits for",
-      "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
-      "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
-      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
-      "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
-      "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
-      "stock": "Some of the goods are not in stock yet. The items below show which."
-    },
-    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders."
+    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one."
   },
   "dealerCredit": {
     "title": "Dealer credit",
@@ -9613,12 +9857,12 @@
       "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
       "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
+      "visit_cancelled": "Sent when a confirmed site visit still to come is cancelled, by a person or with its project. Its blank: the date and time, or several when more visits are cancelled together.",
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
       "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
-    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save.",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
     "save": "Save",
@@ -9683,7 +9927,8 @@
       "blanksNone": "None",
       "changeBack": "Go back to the form",
       "changeIt": "Change it"
-    }
+    },
+    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save."
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",
@@ -9935,6 +10180,7 @@
       "loading": "Opening the vendor",
       "unregistered": "No GSTIN recorded",
       "archivedNote": "This vendor was archived. Its quotes and details stay on record.",
+      "undoneNote": "It was archived when an import was undone. A file with its GSTIN brings it back to the list, unless you keep it archived.",
       "edit": "Edit",
       "archive": "Archive",
       "details": "Details",
@@ -9970,6 +10216,12 @@
       "withdraw": "Withdraw",
       "withdrawFor": "Withdraw the quote for {item}, valid {from} to {until}, for {company}",
       "openDocumentFor": "Open quote for {item}, valid {from} to {until}, for {company}"
+    },
+    "keepArchived": {
+      "title": "Keep {name} archived?",
+      "intro": "After this no file brings the vendor back to the list. Its quotes, people and items stay on record.",
+      "submit": "Keep archived",
+      "done": "{name} stays archived."
     },
     "archiveVendor": {
       "title": "Archive {name}?",
@@ -10209,7 +10461,6 @@
       "expected": "Expected on",
       "expectedHelper": "The order shows as overdue a week after this date.",
       "notes": "Note to the vendor",
-      "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it.",
       "lines": "Lines",
       "vendorFirst": "Choose the vendor first: its items are listed here.",
       "noItems": "This vendor supplies no items yet. Add the items it supplies on the vendor’s page.",
@@ -10241,7 +10492,8 @@
       "hubMissing": "Choose the hub the goods go to.",
       "vendorTitle": "Change the vendor",
       "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
-      "vendorConfirm": "Change vendor"
+      "vendorConfirm": "Change vendor",
+      "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it."
     },
     "receive": {
       "title": "Receive goods",
@@ -10575,12 +10827,6 @@
       "reprintBinIntro": "A new label for this bin of {hub}. Say why it needs one; the reason is kept with the bin's history.",
       "reprintSerialTitle": "New label for {serial}",
       "reprintSerialIntro": "A new label for this serial number. Say why it needs one; the reason is kept with the serial's history.",
-      "packages": "{count, plural, one {Print the label} other {Print labels}}",
-      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
-      "printPackagesTitle": "Package labels for dispatch {number}",
-      "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
-      "reprintPackagesTitle": "New package labels for dispatch {number}",
-      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log.",
       "note": "Why it needs a new label",
       "noteHelper": "Such as a torn, faded or lost label. 3 to 300 characters.",
       "noteInvalid": "Say why in 3 to 300 characters.",
@@ -10589,7 +10835,13 @@
       "working": "Printing {count, plural, one {the label} other {# labels}}. This takes a few seconds.",
       "ready": "{count, plural, one {The label is} other {The labels are}} ready to print.",
       "slow": "The labels are taking longer than usual. Close this and try again in a minute.",
-      "openLabels": "Open the labels"
+      "openLabels": "Open the labels",
+      "packages": "{count, plural, one {Print the label} other {Print labels}}",
+      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
+      "printPackagesTitle": "Package labels for dispatch {number}",
+      "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
+      "reprintPackagesTitle": "New package labels for dispatch {number}",
+      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log."
     },
     "reorderRules": {
       "title": "Reorder rules",
@@ -10789,7 +11041,9 @@
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
           "cancelled": "Count cancelled."
-        }
+        },
+        "foundFrom": "The records had it in bin {bin}, {hub}.",
+        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
       },
       "cancelCount": "Cancel count",
       "cancelFor": "Cancel count: {hub}",
@@ -11149,11 +11403,11 @@
       "next": "Next step",
       "markDone": "Mark done",
       "markedDone": "Step marked done.",
+      "empty": "This project has no steps.",
+      "doneBadge": "Done",
       "doneTitle": "Mark {step} as done",
       "doneIntro": "It is recorded as done today, under your name. It can't be opened again. A visit still booked for this step stays booked.",
-      "doneTellsCustomer": "The customer is then told on WhatsApp, if that message is set up.",
-      "empty": "This project has no steps.",
-      "doneBadge": "Done"
+      "doneTellsCustomer": "The customer is then told on WhatsApp, if that message is set up."
     },
     "actions": {
       "hold": "Put on hold",
@@ -11187,6 +11441,24 @@
       "people": "People on the project",
       "assignSubmit": "Save people",
       "keep": "Keep the project"
+    },
+    "endVisits": {
+      "reading": "Checking which visits are still to come.",
+      "none": "The project has no visits still to come.",
+      "allTold": "{count, plural, one {The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.} other {The # visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.}}",
+      "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
+      "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
+      "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
+    },
+    "customerTold": {
+      "reading": "Checking whether the customer can be told on WhatsApp.",
+      "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
+      "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
+      "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
+      "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",
+      "not_mapped": "The customer is not told: this company has no approved WhatsApp template for a cancelled visit yet. Please call them.",
+      "unknown": "We could not check whether the customer can be told on WhatsApp. If they are not, you get a notification."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -11408,14 +11680,6 @@
         "keep": "Keep as it is",
         "submit": "Renew"
       }
-    },
-    "endVisits": {
-      "reading": "Checking which visits are still to come.",
-      "none": "The project has no visits still to come.",
-      "allTold": "{count, plural, one {The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.} other {The # visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.}}",
-      "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
-      "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
-      "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
     }
   },
   "projectSteps": {
@@ -11457,6 +11721,7 @@
     "wholeGroup": "All companies",
     "archived": "Archived",
     "inUse": "In use",
+    "cutShort": "Ended early, it was to {date}. {reason}",
     "noDaysOff": "None",
     "listSeparator": ", ",
     "weekday": {
@@ -11475,13 +11740,15 @@
     "movement": {
       "grant": "Days given",
       "use": "Days taken",
+      "return": "Days given back",
       "adjust": "Correction"
     },
     "leaveState": {
       "requested": "Waiting",
       "approved": "Approved",
       "rejected": "Turned down",
-      "cancelled": "Taken back"
+      "cancelled": "Taken back",
+      "withdrawn": "Cancelled"
     },
     "people": {
       "title": "People",
@@ -11564,7 +11831,8 @@
         "note": "Note",
         "when": "When",
         "change": "Change",
-        "reason": "Why"
+        "reason": "Why",
+        "actions": "Actions"
       },
       "leftForm": {
         "title": "Mark {name} as left",
@@ -11594,6 +11862,54 @@
         "reasonMissing": "Say why the balance changes.",
         "submit": "Save",
         "saved": "Leave balance changed."
+      },
+      "takeBack": "Take back",
+      "takeBackLabel": "Take back the leave from {from}",
+      "cancelLeave": "Cancel leave",
+      "cancelLeaveLabel": "Cancel leave from {from}",
+      "takeBackForm": {
+        "title": "Take back this leave",
+        "intro": "{type} for {name}, {span}, is still waiting for a decision. Taken back, it is no longer asked for. This can't be undone, but the same days can be asked for again.",
+        "submit": "Take back",
+        "saved": "Leave taken back."
+      },
+      "cancelForm": {
+        "title": "Cancel {name}'s leave",
+        "intro": "{type}, {span}: {days}, already approved.",
+        "part": "How much of it",
+        "all": "All of it",
+        "after": "The days after a date",
+        "lastDayKept": "Last day of leave to keep",
+        "lastDayKeptHelper": "As DD-MM-YYYY, from {from} to {to}.",
+        "lastDayMissing": "Type the last day that stays leave, as DD-MM-YYYY.",
+        "reason": "Why",
+        "reasonHelper": "Kept with the leave. {readers, select, both {The person, their manager, the General Manager, HR and the Executive can read it.} person {The person, the General Manager, HR and the Executive can read it.} manager {Their manager, the General Manager, HR and the Executive can read it.} other {The General Manager, HR and the Executive can read it.}}",
+        "reasonMissing": "Say why the leave is cancelled.",
+        "effect": "What happens",
+        "working": "Counting the days.",
+        "chooseDay": "Type the last day to keep to see what is given back.",
+        "tryAgain": "Try again",
+        "cancelledDays": "Cancelled: {from} to {to}.",
+        "cancelledDay": "Cancelled: {day}.",
+        "returned": "Days given back: {days}. The balance of {type} is then {balance}.",
+        "noneReturned": "Only days off are cancelled, so no day is given back. The balance of {type} stays {balance}.",
+        "kept": "Days that stay leave: {days}.",
+        "attendance": "Attendance then goes by the person's own check-ins on the cancelled days.",
+        "absent": {
+          "gone": "A cancelled day that is over, with no check-in, then shows as Absent, on the salary sheet too.",
+          "today": "Today is cancelled: with no check-in by the end of the day, it shows as Absent, on the salary sheet too.",
+          "gone_and_today": "Today and days that are over are cancelled: each one with no check-in then shows as Absent, on the salary sheet too."
+        },
+        "sheets": "The salary sheet is already made for {months} and does not change by itself. Check it afterwards, and make its next version if the figures changed.",
+        "sheetsUnknown": "A salary sheet already made for these days does not change by itself.",
+        "visits": "The days are free for visits again. A visit already moved stays where it is.",
+        "submit": "Cancel leave",
+        "keep": "Keep the leave",
+        "saved": "Leave cancelled. Days given back: {days}.",
+        "savedNone": "Leave cancelled. No day was given back.",
+        "doneTitle": "Leave cancelled",
+        "doneIntro": "Days given back: {days}. The balance of {type} is now {balance}.",
+        "doneSheets": "The salary sheet of these months is already made. Check each month, and make its next version if the figures changed."
       }
     },
     "leave": {
@@ -11622,7 +11938,7 @@
         "leaveType": "Leave type",
         "days": "Days",
         "state": "Status",
-        "decisionNote": "Note from the approver",
+        "ownNote": "Note",
         "actions": "Actions",
         "person": "Person",
         "balance": "Their balance",
@@ -11653,7 +11969,8 @@
       },
       "takeBackLabel": "Take back the leave from {from}",
       "approveLabel": "Approve {name}'s leave",
-      "rejectLabel": "Turn down {name}'s leave"
+      "rejectLabel": "Turn down {name}'s leave",
+      "someoneElseApproves": "You asked for it, so someone else who approves leave approves it."
     },
     "shifts": {
       "title": "Shifts",
@@ -12704,7 +13021,15 @@
         "other": "Other"
       },
       "away": "{person} is away at this time ({kind}).",
-      "awayNoKind": "{person} is away at this time."
+      "awayNoKind": "{person} is away at this time.",
+      "crew": {
+        "heading": "{count, plural, one {Adding them makes one clash with this crew's visits} other {Adding them makes # clashes with this crew's visits}}",
+        "doubleBooking": "{person} already has a visit when this crew has one.",
+        "doubleBookingProject": "{person} already has a visit for {projectNo} when this crew has one.",
+        "travel": "{person} needs {needed} minutes to travel between this crew's visit and another, and has {gap}.",
+        "away": "{person} is away when this crew has a visit ({kind}).",
+        "awayNoKind": "{person} is away when this crew has a visit."
+      }
     },
     "board": {
       "noEngineers": "No engineers in this company yet. People with the Field Engineer role show here once an administrator adds them.",
@@ -12775,11 +13100,6 @@
       "who": "Who goes",
       "customer": "Customer",
       "noCustomer": "Customer not shown",
-      "project": "Project",
-      "phone": "Phone",
-      "noPhone": "No number saved",
-      "noCalls": "{phone} (asked not to be called)",
-      "phoneLoading": "Getting the number",
       "village": "Village",
       "noVillage": "Not known",
       "status": "Status",
@@ -12801,7 +13121,13 @@
       "confirmVisit": "Confirm visit",
       "proposedBy": "Proposed from",
       "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it.",
-      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it."
+      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it.",
+      "project": "Project",
+      "phone": "Phone",
+      "noPhone": "No number saved",
+      "noCalls": "{phone} (asked not to be called)",
+      "noCallsButVisit": "{phone} (asked not to be called; you may call once, about this visit only)",
+      "phoneLoading": "Getting the number"
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",
@@ -13789,6 +14115,8 @@
       "openPhoto": "Open arrival photo",
       "cancel": "Cancel dispatch",
       "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",
@@ -13862,19 +14190,6 @@
     },
     "gates": {
       "title": "Checks before it leaves",
-      "orderTitle": "What the next dispatch waits for",
-      "ewayLabel": "E-way bill",
-      "eway": {
-        "eway_bill_required": "Waits for the e-way bill number",
-        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
-        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
-        "eway_bill_expired": "Waits: the e-way bill has lapsed"
-      },
-      "paymentLabel": "Payment",
-      "payment": {
-        "waiting": "Waits for a payment due before dispatch",
-        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
-      },
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",
@@ -13909,6 +14224,19 @@
         "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
         "submit": "Save number",
         "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      },
+      "orderTitle": "What the next dispatch waits for",
+      "ewayLabel": "E-way bill",
+      "eway": {
+        "eway_bill_required": "Waits for the e-way bill number",
+        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
+        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
+        "eway_bill_expired": "Waits: the e-way bill has lapsed"
+      },
+      "paymentLabel": "Payment",
+      "payment": {
+        "waiting": "Waits for a payment due before dispatch",
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
       }
     },
     "waiting": {
@@ -15601,13 +15929,15 @@
       "leftBy": "{count, plural, one {# open lead} other {# open leads}}",
       "leftUnnamed": "Someone no longer here",
       "leftNobody": "{count, plural, one {1 open lead has no owner. Give it to someone on Leads.} other {# open leads have no owner. Give each one to someone on Leads.}}",
+      "leftNotSeen": "You don't see every lead, so open leads that people left behind on this team are not listed. Ask a General Manager of the company to give them to someone on Leads.",
       "openLeads": "Open Leads",
       "moveLeads": "Move all leads",
       "moveLeadsOf": "Move all leads of {name}",
       "retry": "Try again"
     },
     "leadInvited": "{name} (invited)",
-    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}"
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}",
+    "leadsNotSeen": "You don't see every lead, so this page can't say if open leads were left behind on a team. If any are in the way when you archive a team, you are told how many."
   },
   "publicPages": {
     "skip": "Skip to the page",

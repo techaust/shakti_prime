@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -97,6 +98,7 @@ test.describe('as the Project Manager, a drafted project', () => {
     await page.evaluate(() => {
       window.scrollTo(0, 0);
     });
+    await savedMessagesGone(page);
     await page.getByRole('button', { name: 'Put on hold' }).click();
     const hold = page.getByRole('dialog', { name: `Put ${projectNo} on hold` });
     await expect(hold).toBeVisible();

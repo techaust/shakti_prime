@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as SecureStore from 'expo-secure-store';
 import { BackHandler, Keyboard, Linking } from 'react-native';
 import type { Api } from '../auth/api';
@@ -11,11 +11,11 @@ import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import { CodeAgainScreen } from './code-again-screen';
 import { SignInScreen } from './sign-in-screen';
 import { UnlockScreen } from './unlock-screen';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { PHOTO_MISSING } from '../auth/api';
 import { createSyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
-import { ENTITY, fakeOffice } from '../test/fake-office';
+import { PERSON, ENTITY, fakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import { keptOnPhone, UpdateScreen } from './update-screen';
 
@@ -208,11 +208,14 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     expect(await screen.findByText(t('errors.totp_invalid'))).toBeTruthy();
 
     // And while the phone signs out, the code cannot be sent.
-    api.refresh.mockImplementation(() => new Promise(() => undefined));
+    const clear = jest.spyOn(tokenStore, 'clear');
+    clear.mockImplementation(() => new Promise(() => undefined));
     await fireEvent.changeText(screen.getByLabelText(t('signIn.code')), '492039');
     await fireEvent.press(button(t('settings.signOut')));
+    await fireEvent.press(button(t('settings.signOutYes')));
     expect(button(t('codeAgain.submit'))).toBeDisabled();
     expect(session.getState()).toEqual({ status: 'codeDue' });
+    clear.mockRestore();
   });
 
   it('closes the keyboard and takes Android’s Back, so neither reaches the app beneath', async () => {
@@ -234,7 +237,15 @@ describe('the authenticator code asked again (SR1-M1)', () => {
     const api = fakeApi({ refresh: jest.fn(() => no('second_factor_due')) });
     const { session, wrap } = await codeDuePhone(api);
     await render(wrap(<CodeAgainScreen />));
-    await fireEvent.press(screen.getByRole('button', { name: t('settings.signOut') }));
+    await fireEvent.press(button(t('settings.signOut')));
+    // It asks first, and nothing happens until the person says so.
+    expect(screen.getByText(t('codeAgain.askSignOutWhy'))).toBeTruthy();
+    // Settings' own promise of a form that is not finished, here without its name.
+    expect(screen.getByText(/A form you have not finished is kept here for 30 days/)).toBeTruthy();
+    await fireEvent.press(button(t('settings.stay')));
+    expect(session.getState()).toEqual({ status: 'codeDue' });
+    await fireEvent.press(button(t('settings.signOut')));
+    await fireEvent.press(button(t('settings.signOutYes')));
     await waitFor(() => {
       expect(session.getState()).toEqual({ status: 'signedOut' });
     });
@@ -242,7 +253,33 @@ describe('the authenticator code asked again (SR1-M1)', () => {
   });
 });
 
+describe('a forgotten password', () => {
+  it("opens the website's own page in the phone's browser", async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const { wrap } = withSession(fakeApi());
+    await render(wrap(<SignInScreen />));
+    await fireEvent.press(screen.getByRole('button', { name: t('signIn.forgot') }));
+    expect(open).toHaveBeenCalledWith(expect.stringMatching(/^https?:\/\/[^/]+\/forgot-password$/));
+    open.mockRestore();
+  });
+});
+
 describe('the unlock screen', () => {
+  it('counts a PIN once, however fast its last digit is typed again', async () => {
+    const { session, wrap } = withSession(fakeApi());
+    await session.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+    await tokenStore.savePin('2468');
+    await render(wrap(<UnlockScreen hasPin biometrics={noBiometrics} />));
+    const pin = screen.getByLabelText(t('unlock.pin'));
+    await act(async () => {
+      const type = pin.props.onChangeText as (value: string) => void;
+      type('1111');
+      type('1111');
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(t('unlock.wrong', { count: 4 }))).toBeTruthy();
+  });
+
   it('has a new PIN chosen and typed again, and starts over when the two differ', async () => {
     const api = fakeApi();
     const { session, wrap } = withSession(api);
@@ -250,20 +287,17 @@ describe('the unlock screen', () => {
     await render(wrap(<UnlockScreen hasPin={false} biometrics={noBiometrics} />));
     expect(screen.getByText(t('unlock.chooseTitle'))).toBeTruthy();
     const pin = () => screen.getByLabelText(t('unlock.pin'));
-    const next = () => fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
+    // The fourth digit goes on by itself; the keyboard's own key before it says what is missing.
     await fireEvent.changeText(pin(), '12');
-    await next();
+    expect(screen.getByText(t('unlock.typed', { count: 2 }))).toBeTruthy();
+    await fireEvent(pin(), 'submitEditing');
     expect(screen.getByText(t('unlock.pinLength'))).toBeTruthy();
     await fireEvent.changeText(pin(), '2468');
-    await next();
     expect(screen.getByText(t('unlock.confirmTitle'))).toBeTruthy();
     await fireEvent.changeText(pin(), '2469');
-    await next();
     expect(screen.getByText(t('unlock.mismatch'))).toBeTruthy();
     await fireEvent.changeText(pin(), '2468');
-    await next();
     await fireEvent.changeText(pin(), '2468');
-    await next();
     await waitFor(() => {
       expect(session.getState()).toMatchObject({ status: 'ready' });
     });
@@ -282,7 +316,6 @@ describe('the unlock screen', () => {
       ),
     );
     await fireEvent.changeText(screen.getByLabelText(t('unlock.pin')), '1111');
-    await fireEvent.press(screen.getByRole('button', { name: t('unlock.submit') }));
     expect(await screen.findByText(t('unlock.wrong', { count: 4 }))).toBeTruthy();
     await fireEvent.press(await screen.findByRole('button', { name: t('unlock.biometric') }));
     await waitFor(() => {
@@ -305,7 +338,9 @@ describe('the update gate', () => {
   });
 
   it('says what is kept on the phone and that it is sent after the update (F5)', async () => {
-    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {});
+    const engine = createSyncEngine(memoryDatabase('update-gate'), fakeOffice().transport(), {
+      owner: PERSON,
+    });
     await recordCheckIn(engine, {
       type: 'office_in',
       entityId: ENTITY,
@@ -324,11 +359,9 @@ describe('the update gate', () => {
   });
 
   it('counts only what is sent after the update: not To check, not a photo gone (F5)', async () => {
-    const engine = createSyncEngine(
-      memoryDatabase('update-gate-sent'),
-      fakeOffice().transport(),
-      {},
-    );
+    const engine = createSyncEngine(memoryDatabase('update-gate-sent'), fakeOffice().transport(), {
+      owner: PERSON,
+    });
     for (const [name, at] of [
       ['first', '2026-12-04T05:00:00.000Z'],
       ['second', '2026-12-04T06:00:00.000Z'],

@@ -8,6 +8,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -147,7 +148,7 @@ describe('documents.document.file', () => {
          where aggregate_id = ${filed.id} and command = 'documents.document.file'`,
     );
     expect(row?.after).toMatchObject({ documentKind: 'identity_proof', identityNumbers: 1 });
-    expect(JSON.stringify(row?.after)).not.toContain('0123');
+    expect(withoutIds(row?.after)).not.toContain('0123');
   });
 
   it('files a bill as an ordinary document, read by the customer’s owner', async () => {

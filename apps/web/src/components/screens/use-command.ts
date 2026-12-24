@@ -1,6 +1,6 @@
 'use client';
 
-import type { ChangedMeanwhile } from '@shakti/contracts';
+import type { AsReadChange, ChangedMeanwhile, ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
@@ -17,6 +17,10 @@ export interface CommandFailure {
   count?: number | undefined;
   /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
   changed?: ChangedMeanwhile | undefined;
+  /** The clashes a visit's or a crew's save was refused for. */
+  conflicts?: ScheduleConflictDto[] | undefined;
+  /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
+  asRead?: AsReadChange | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -144,6 +148,8 @@ export function useCommand<T, I = unknown>(
           field: result.field,
           count: result.count,
           changed: result.changed,
+          conflicts: result.conflicts,
+          asRead: result.asRead,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

@@ -40,6 +40,35 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
+    const clash = {
+      kind: 'unavailable',
+      personId: '01990000-0000-7000-8000-00000000c501',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave',
+      neededMin: null,
+      gapMin: null,
+    };
+    const refusal = (details: Record<string, unknown>) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'clash', { reason: 'schedule_conflict', ...details }),
+      );
+    expect(refusal({ conflicts: [clash], inner: 'kept back' })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+      conflicts: [clash],
+    });
+    // Conflicts of another kind, or a clash with anything beside it, are not answered.
+    expect(refusal({ conflicts: [{ ...clash, startsAt: '2098-12-02' }] })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+    });
+    expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
+  });
+
   it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
@@ -105,6 +134,33 @@ describe('action results (review 3)', () => {
       field: 'contact',
     });
     expect(actionFailure('x', e).field).toBe('contact.phone');
+  });
+
+  it('hand on what changed since the page was read, only of a conflict and only whole', () => {
+    const asRead = {
+      changed: ['qty'],
+      by: { kind: 'person', name: 'Meera' },
+      at: '2026-12-24T11:20:00.000Z',
+      now: { qty: '60.000' },
+    };
+    const refused = (code: 'conflict' | 'forbidden', details: Record<string, unknown>) =>
+      actionFailure('x', new DomainError(code, 'x', { reason: 'changed_since_read', ...details }));
+    expect(refused('conflict', { asRead, unitRate: '88' })).toEqual({
+      ok: false,
+      error: 'changed_since_read',
+      asRead,
+    });
+    const bare = { ok: false, error: 'changed_since_read' };
+    expect(refused('forbidden', { asRead })).toEqual(bare);
+    for (const wrong of [
+      { ...asRead, cost: '88' },
+      { ...asRead, by: { kind: 'system', name: 'system:workers' } },
+      { ...asRead, changed: ['rate'] },
+      { ...asRead, changed: [] },
+      'the rate is 88 now',
+    ]) {
+      expect(refused('conflict', { asRead: wrong }), JSON.stringify(wrong)).toEqual(bare);
+    }
   });
 
   it('hand on no other detail, and no field that is not a path of the input', () => {

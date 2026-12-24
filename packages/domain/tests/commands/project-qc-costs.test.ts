@@ -14,6 +14,7 @@ import {
   createTestUser,
   principalFor,
   tierId,
+  withoutIds,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -65,6 +66,10 @@ async function removeRows(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+      // leave the company, and are never removed themselves: the audit trail names them.
+      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
+                 (select id from users where name = 'qc field_engineer')`;
       const projects = tx`select id from projects where id::text like ${`${P}%`}`;
       await tx`delete from project_cost_lines where project_id in (${projects})`;
       await tx`delete from qc_inspections where project_id in (${projects})`;
@@ -520,7 +525,7 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
         after: { costKind: 'labour' },
       },
     ]);
-    expect(JSON.stringify(rows)).not.toMatch(/1200|3000|2\.5|fitters/);
+    expect(withoutIds(rows)).not.toMatch(/1200|3000|2\.5|fitters/);
   });
 
   it('a contractor’s charge names an active contractor', async () => {
