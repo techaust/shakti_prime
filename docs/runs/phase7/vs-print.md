@@ -5,9 +5,9 @@
 | Branch | `feat/vs-print` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for the papers (part A), B for labels and emails (part B) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)); lead to confirm |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), Opus 5.6 at high |
-| State | part A built, the screen of point 9 open |
-| Next step | the lead reads the report and its four questions; the review; the screen of point 9 once `vs-shell` is in the base |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 20 (lane 550), Opus 5.6 at high; built on seat 3 (lane 735), taken over and finished on seat 14 (lane 791), Opus 5.6 at high |
+| State | part A built and checked; the screen of point 9 waits for `vs-shell` |
+| Next step | the lead reads the report and its five questions; the review; the prep; the screen of point 9 once `vs-shell` is on `main` |
 
 ## Brief
 Every paper, label and email that leaves the system looks like one company's, says first what its reader came for, and can be signed, paid or answered. The owner approved the direction on 23-12-2026. Read `visual-build.md` first (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), then [the audit of the papers and emails](../../14-reviews/2026-12-ux-audit/print-mail.md) whole (its findings are F1 to F43 below), [the design system](../../08-design-system.md) §6 and §11, [ADR 0009](../../adr/0009-chromium-html-pdf-and-print.md) and [the print notes](../../04-architecture-appendix/print.md). The drawing's part is `pages/public.js` and `pages/public.css` in `origin/docs/design-proposal:docs/13-client-packs/design-proposal/`: open `paper-quote`, `paper-proforma`, `paper-challan`, `paper-labels` and `mail-invite`, and read the lane `public` in its report (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`).
@@ -217,7 +217,7 @@ A paper and an email load no page script. The count sheet's page stays inside it
 ### Early check, 23-12-2026, seat 3
 Part A, points 1 to 10. The base is `fix/fu-stock-truth` at `4956db1a2` with `main` at `809114a64`; no other branch is taken in, and that one is not followed if it moves. The migration follows 0445.
 
-- **The figures first.** `print/fixtures/papers.ts` makes 55 papers from records, their amounts worked out by the tax engine: every kind, one line and forty, 5, 12 and 18 %, both places of supply, the solar split, zero values, cancelled, the longest names, nothing recorded. What each printed before anything changed is in `print/fixtures/figures-before.json`; `print/figures.test.ts` holds today's papers to it (every line, total, amount in words, amount, rate, quantity and date). It is kept. The one figure gone is the bank account of a cancelled proforma, as point 6 asks.
+- **The figures first.** `print/fixtures/papers.ts` makes 54 papers from records, their amounts worked out by the tax engine (a challan's values are fixed strings): every kind, one line and forty, 5, 12 and 18 %, both places of supply, the solar split, zero values, cancelled, the longest names, nothing recorded. What each printed before anything changed is in `print/fixtures/figures-before.json`; `print/figures.test.ts` holds today's papers to it (every line, total, amount in words, amount, rate, quantity and date). It is kept. The one figure gone is the bank account of a cancelled proforma, as point 6 asks.
 - **The definers.** `app.proforma_for_print()` answers each payment's `paidAmount` and `dueOn` and the proforma's `cancelledAt`; `app.handover_kit_for_print()` answers the unit of each other item. Guard, company filter, empty `search_path` and grants are as they were. Tests on Postgres, on both request pools: every staff role, every agent, the worker without its permission, the worker of another company, no context, and the exact list of fields answered. Eleven changes were made to the two functions on this slot's database, one at a time (permission check, whole guard, company filter, each field, a leaked cancel reason, the reader's grant); each one failed a test, and the originals were put back.
 - **The pure functions.** `proformaAsk()` (`finance/proforma-ask.ts`), `taxByRate()` (`tax/tax-by-rate.ts`, held over the golden set) and `upiPayeeLink()` (`finance/upi-payee.ts`).
 - **The one style** is `print/paper.ts`; the quotation, the proforma, the challan and the purchase order are made of it, the signing block with it. Seven lines fit one page on the quotation and on a proforma of two payments, with nothing made smaller. What closes a paper (totals, words, terms, signatures) is the last row of the lines' table: Chromium keeps nothing else with the last line once a table has run over a page.
@@ -240,7 +240,7 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 10. **Kit:** one table of warranties, the serials of a product with the same dates in one row, whom to call, units. **Pack:** the shared head on each part, the diagram drawn again so that its words print at 9 pt, serials whole, no row alone. **Proof page:** the shared head and foot and a code that names the payee and asks for no sum. **Guides:** 15 px, one page each. **Renderer:** `--font-render-hinting=none` locally and in CI. **Note of what a paper lacks:** the kit's `NoticeBand`.
 
 **No figure changed**
-- `print/figures.test.ts` compares 55 papers with what the old templates printed from the same records (`figures-before.json`, written before any template changed): the totals, the words, every line and every other figure are equal. The kinds: quotation, proforma, purchase order, challan, count sheet, kit, pack and proof page, with 5, 12 and 18 %, both places of supply, the works contract's split, forty lines, zero, cancelled.
+- `print/figures.test.ts` compares 54 papers with what the old templates printed from the same records (`figures-before.json`, written before any template changed): the totals, the words, every line and every other figure are equal. The kinds: quotation, proforma, purchase order, challan, count sheet, kit, pack and proof page, with 5, 12 and 18 %, both places of supply, the works contract's split, forty lines, zero, cancelled.
 - `e2e/print-pdf.spec.ts` reads the same figures from the printed PDFs. It found one fault in this slice, an account number of 18 digits broken over two lines, which is mended.
 - Gone on purpose: the account number of a cancelled proforma. Changed in form only: the count sheet's values carry ₹ in the heading, and the kit prints a date once for all serials it holds for.
 - The tax for each rate adds up to the value before GST and to each tax on every quotation and proforma.
@@ -253,9 +253,9 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 |---|---|---|---|---|---|
 | Quotation | 10 | 10 | 9 | 9 | the bank account, which the drawing leaves out, makes the foot full; with a letterhead strip seven lines take two pages |
 | Proforma | 10 | 10 | 9 | 9 | dense at seven lines; seven lines and three payments take a second page once some money came in |
-| Delivery challan | 10 | 10 | 9 | 9 | a second page for four lines when it is cancelled; the hub's code stands alone under its address |
+| Delivery challan | 10 | 10 | 9 | 9 | a second page for four lines when it is cancelled; the e-way bill's number is not set in groups of four, as drawn |
 | Purchase order | 10 | 10 | 9 | 9 | not drawn; the lower half is empty on a short order |
-| Count sheet | 10 | 9 | 9 | 8 | many narrow columns; "0 of 0" on an empty count; its screen waits |
+| Count sheet | 10 | 9 | 9 | 8 | many narrow columns; its screen waits |
 | Handover kit | 10 | 10 | 9 | 9 | a product without dates shows two blank cells; the serials take a long column |
 | Pack | 10 | 10 | 9 | 9 | five part pages with little on them, which the parts require; its words are left as they were |
 | Proof page | 10 | 10 | 9 | 9 | the longest names run over to a second page |
@@ -265,14 +265,14 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 
 **Tests seen to fail without their guard:** the eleven changes to the definers (early check), and the one-style rule.
 
-**Checks:** the last ones are running; their counts follow with the final commit.
+**Checks:** this seat stopped before it recorded any of its last ones; those of seat 14 below are the ones that count.
 
 **Decisions the brief did not settle**
 - "As on" is the day the paper is printed, not the day it was issued: the paid sums are read when it prints.
 - A payment partly paid with no day due yet is not asked for, as the reminders do. What came in for the payments asked is said beside the sum.
 - No payment plan: "Total to pay", without a code. Nothing due: "Nothing to pay now", the next payment, the bank account and the UPI ID in letters.
 - The large sums in the bands leave out ".00", as drawn; the totals keep it.
-- The proforma's note that it asks for payment is left off a cancelled one.
+- The proforma's note that it asks for payment is left off a cancelled one; with nothing due it says only that it is not a tax invoice (seat 14).
 - The name under "Handed over by" is the driver's, and a blank line on a collection.
 - The tax for each rate is not on the purchase order: its lines carry no tax split.
 - A company's email and website stand without a label; phone and GSTIN keep theirs.
@@ -293,5 +293,40 @@ Part A, points 1 to 8 and 10, and the paper of point 9. **The screen of point 9 
 - The screen of point 9 (the paper at the width of the screen, "Read it larger", Print in the header, the way back, Try again).
 - Nothing was printed on paper, and no code was scanned with a phone: the codes are read back by `jsqr` from pictures at 300 dpi.
 - Firefox and Safari may print the count sheet without page numbers; only Chromium was tried.
+
+### Done, taken over, 23-12-2026, seat 14 (lane 791)
+Ran in the lead's cloud VM, worktree `vs-print`, Postgres on 54332, on the branch as seat 3 left it (`05fe14b10`). No skill was loaded: the brief names none for part A. What follows is what this seat ran and saw itself; the report above is seat 3's, corrected where its text was untrue (listed below).
+
+**How it stands.** Points 1 to 8 and 10, and the paper of point 9, are built. **The screen of point 9 waits for `vs-shell`,** which was not on `main` at `e3b147768`; nothing of that branch was taken in.
+
+**The papers, printed again and looked at.** All 54 papers and the 7 guides went through the real renderer (`createPrintRenderer(chromiumForRuntime())`) to PDF, 114 pages, 0.11 to 0.25 s each, and every page was opened as a picture: each kind ordinary, long, with the longest names, with nothing recorded and cancelled, the quotation, proforma and challan beside the drawing, and four of them also in black and white. Seat 3's scores are fair and stand, with the changes below.
+
+**Found and mended**
+1. A proforma with nothing due yet said "Nothing to pay now" at the top and "This proforma asks for payment" at the foot. It now says "This is not a tax invoice; the tax invoice follows from our accounts." when nothing is due or everything is settled.
+2. A proforma whose total is zero and that has no payment plan asked for "₹0" and a reference to write with the payment. `proformaAsk()` now answers that nothing is to be paid, as it did already with a plan.
+3. The hub's code stood as a bare "JPR" under the hub's address on a challan, which a customer cannot read. It now follows the hub's name, "Jaipur godown (JPR)", as on the count sheet and the labels' screens.
+4. A date in the kit's maintenance sentence broke over two lines ("28-11-" and "2026"). `datesUnbroken()` in `paper.ts` keeps it whole.
+5. A PIN code on a challan could stand alone on a line; it is tied to the word before it, as in the head.
+6. A count with no lines said "0 of 0"; it says "None".
+
+Each has a test. Seen to fail without its guard: 1, 2 and 4, the cancelled proforma's box in the template, and the cancelled state in `proformaPrintOf()` (which the figures' test catches too, by the bank account).
+
+**The figures.** `figures-before.json` was made again by this seat from the old templates (the tree at `6595a94ca`, where no template differs from the base): it is equal to the one kept, for all 54 papers. Old and new totals, lines and words are equal on every quotation, proforma, purchase order and challan, for example quotation of seven lines ₹3,35,331.00 and ₹3,35,331.00, forty lines ₹26,92,306.00 and ₹26,92,306.00, the largest ₹88,96,99,999.00 and ₹88,96,99,999.00. The count sheet's net value was not set as a total before; it is the same sum.
+
+**A cancelled proforma** shows nowhere to pay: the text of its PDF holds no bank, account number, IFSC or UPI, and the page no picture and no code.
+
+**The definers** were compared with the latest version of each on `main` (`e3b147768`: 0266 and 0428): the only differences are the four fields. Their timings are seat 3's.
+
+**Corrected in the text above:** 54 papers, not 55 (the testing document too); a challan's values in the fixture are fixed strings and do not add up to its total, so its picture shows lines of ₹1,30,200.00 under a total of ₹3,05,172.68; the duplicated checklist, "How this slice runs" and "Report" sections stand once.
+
+**Checks of this seat, on the branch as it is left**
+CHECKS
+
+**For the prep, beside seat 3's list**
+- `main` was not taken in. A dry merge with `e3b147768` clashes in four generated files only: `data-dictionary.md`, `erd.md`, `_journal.json` and `0446_snapshot.json`. `main` holds a 0446 of its own and reaches 0451, so the migration moves after it, and the two rows of `docs/05-database.md` that name 0446 move with it.
+- The mends change `print-challan-delivery` (new) and no other picture's words.
+
+**Questions for the lead:** seat 3's four stand, and this seat adds one.
+5. A proforma with nothing due still shows the bank account and the UPI ID, so that a customer may pay early. Is that wanted, or should the box show them only when something is asked for?
 
 ## Review
