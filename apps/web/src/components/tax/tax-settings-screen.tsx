@@ -241,7 +241,7 @@ export function TaxSettingsScreen({
         <RowsByForce
           rows={settings.rates}
           columns={rateColumns}
-          takeBack={takeBack((r, left) => {
+          takeBack={takeBack<TaxRateListRowDto>((r, left) => {
             const before = settings.rates.find((b) => b.id === left.goesOnId);
             return {
               kind: 'rate',
@@ -268,7 +268,7 @@ export function TaxSettingsScreen({
         <RowsByForce
           rows={settings.compositeRules}
           columns={ruleColumns}
-          takeBack={takeBack((r, left) => {
+          takeBack={takeBack<CompositeRuleListRowDto>((r, left) => {
             const before = settings.compositeRules.find((b) => b.id === left.goesOnId);
             return {
               kind: 'rule',

@@ -6,17 +6,20 @@ import { useState, type ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 import { startsFarAhead } from '../../screens/tax';
 
+/** What is saved, of which only the first day matters here. */
+type Dated = { effectiveFrom: string } & Readonly<Record<string, unknown>>;
+
 /**
  * Asks before a rate or a split is saved whose first day is more than a year ahead: a year typed
  * wrong, such as 2926, would leave everybody waiting for it. The answer runs what was asked.
  */
-export function useFarStart<I extends { effectiveFrom: string }, O>(
+export function useFarStart<O>(
   today: string,
-  run: (input: I, onDone: (saved: O) => void) => void,
-): { ask: (input: I, onDone: (saved: O) => void) => void; question: ReactNode } {
+  run: (input: Dated, onDone: (saved: O) => void) => void,
+): { ask: (input: Dated, onDone: (saved: O) => void) => void; question: ReactNode } {
   const t = useTranslations('taxSettings.farStart');
   const common = useTranslations('common');
-  const [asked, setAsked] = useState<{ input: I; onDone: (saved: O) => void } | undefined>();
+  const [asked, setAsked] = useState<{ input: Dated; onDone: (saved: O) => void } | undefined>();
   return {
     ask: (input, onDone) => {
       if (startsFarAhead(input.effectiveFrom, today)) setAsked({ input, onDone });

@@ -277,6 +277,22 @@ describe('what changed', () => {
     expect(Object.keys(values.screen).sort()).toEqual([...SavedViewScreenSchema.options].sort());
   });
 
+  it('names the parts of a bank account that changed, and never a figure (D8)', () => {
+    expect(
+      auditChanges(
+        { bankRecorded: true },
+        { bankRecorded: true, bankParts: ['ifsc', 'branch'] },
+      ).map((r) => [r.field, r.before, r.after]),
+    ).toEqual([
+      ['bankRecorded', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: true }],
+      [
+        'bankParts',
+        { kind: 'empty' },
+        { kind: 'codes', group: 'bankPart', values: ['ifsc', 'branch'] },
+      ],
+    ]);
+  });
+
   it('reads lead moves, tax rates and import runs as values, not raw data', () => {
     const lead = auditChanges(
       { state: 'open', stageId: 's1', lockedUntil: null },

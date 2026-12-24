@@ -13,6 +13,8 @@ The companies of the group, and what their quotes and other papers still lack.
 ## Good to know
 
 - Print the proof page and check each line before quotes go out.
-- One number belongs to one company at a time.
+- One number belongs to one company at a time. Taking it out of use stops its calls or messages at once, so the page asks first and says which.
+- A GSTIN is checked as you save it: a mistyped letter or digit is refused, and so is the GSTIN of another company of the group.
+- The activity log says which parts of a bank account were changed, and by whom. It never shows the account itself.
 - While calling from the screen is off, callers dial by hand and save each call as usual.
 - Sales calls go out on the 140-series number and service calls on the 160-series number.

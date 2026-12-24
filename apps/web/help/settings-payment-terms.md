@@ -10,4 +10,5 @@ How each company's orders are paid: the advance, the balance and when each is du
 
 ## Good to know
 
+- The percentages must add up to 100, and the last payment is always a percentage: it takes what is left.
 - Orders confirmed from then on follow the new version. Orders already planned keep theirs.

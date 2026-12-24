@@ -1053,6 +1053,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     await expect(inviteUser({ ...invite, email: active.email })).resolves.toEqual({
       ok: false,
       error: 'invite_email_taken',
+      field: 'email',
     });
   });
 

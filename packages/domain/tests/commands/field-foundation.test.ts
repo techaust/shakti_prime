@@ -1,3 +1,4 @@
+import { newId } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,

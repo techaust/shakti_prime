@@ -25,6 +25,10 @@ const NAMES_A_FIELD = [
   'packages/domain/src/files/own-upload.ts: { field }',
   // A claim's line whose receipt is on another spend already.
   'packages/domain/src/commands/finance/expenses.ts: { field }',
+  // An invitation to an email address somebody of the group has already.
+  "packages/domain/src/commands/admin/invite-user.ts: field: 'email'",
+  // A company's GSTIN that another company of the group has.
+  "packages/domain/src/commands/org/update-entity.ts: field: 'gstin'",
   // A claim's line whose project the person does not read.
   'packages/domain/src/commands/finance/expenses.ts: field: `lines.${String(position)}.projectId`',
 ];

@@ -85,13 +85,13 @@ async function assertGstinFree(ctx: CommandContext, entityId: number, gstin: str
 
 /**
  * `org.entity.update`: an Executive changes the brand name, UPI id, GSTIN, registered address,
- * phone, email, website or bank account of an entity in scope (workshop pack SALE-2, docs/03-roadmap-appendix/phase1.md §6.4). The GSTIN
- * must start with the company's GST state code, checked against the stored value of whichever of
+ * phone, email, website or bank account of an entity in scope (workshop pack SALE-2,
+ * docs/03-roadmap-appendix/phase1.md §6.4). The GSTIN must start with the company's GST state code, checked against the stored value of whichever of
  * the two this call leaves alone, and must not be another company's. The bank account is sealed by
  * the runtime's field cipher before it is stored (`integration_unavailable` without one) and is
  * audited as the parts of it that changed, by name and never by value: a new branch or IFSC under
- * the same last digits shows too. RLS hides entities outside the request scope, so the command answers `not_found`
- * there rather than confirming the entity exists.
+ * the same last digits shows too. RLS hides entities outside the request scope, so the command
+ * answers `not_found` there rather than confirming the entity exists.
  */
 export const updateEntity = defineCommand({
   name: 'org.entity.update',

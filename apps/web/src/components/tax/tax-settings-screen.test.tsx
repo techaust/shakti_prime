@@ -46,11 +46,10 @@ const rates = [
 const show = (rows = rates) =>
   mount(
     <TaxSettingsScreen
-      settings={{ rates: rows, compositeRules: [] }}
+      settings={{ rates: rows, compositeRules: [], coversAllCompanies: true }}
       view="rates"
       today={TODAY}
-      canChange
-      askNote={undefined}
+      canChooseAll={false}
     />,
   );
 const text = () => document.body.textContent;

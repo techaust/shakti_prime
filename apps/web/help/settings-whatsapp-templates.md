@@ -5,7 +5,7 @@ What customers get on WhatsApp by itself in each company, and the templates it i
 ## What you can do
 
 - See which messages do not reach customers, and why: no template, or one that waits for WhatsApp or was refused.
-- Open a message to choose its template, or to switch it on or off.
+- Open a message to choose its template, or to switch it on or off. A message you don't want can be switched off without a template.
 - **Register a template** with its name, kind, blanks and buttons, as they are in WhatsApp Manager.
 
 ## Good to know
