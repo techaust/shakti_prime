@@ -315,4 +315,8 @@ Two faults put into `signIn` on purpose (no second look; the rows not held) each
 
 ## Report
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved, the seven decisions too: 6 mends a real fault. **The register:** as you advise, no permission moves. An Executive is offered the entry when they order it; when somebody else does, every Executive of the company gets a notice that a phone is being emptied, by whom and whose, which opens the register with the entry filled in. "Emptied on" closes its step by the link you name. **Phones for a General Manager and a Project Manager:** the narrow read as you describe it, then the page. Then the whole of what is left, the app's part once `fix/fu-phone-keeps` has reported. `origin/main` (#481) is taken in, and `origin/feat/vs-shell` for the page.
+
 ## Review
