@@ -165,4 +165,15 @@ Approved: the definer and its proof stand; go straight on. Point 3 whole, with t
 
 **Ten runs of each unit check,** one file at a time beside the other lane's heavy run (load 1.6 to 3.9 on this VM): all passed. The two long cases took 0.7 to 1.0 s and 0.8 to 1.3 s.
 
+**The journey behind the nudge:** the first case of `handover.spec.ts` alone, on a fresh seed, one worker, no retry, no other journey beside it, `desktop-light`: passed in 7.9 s. The old function was not built again to see it fail there; its unit cases fail.
+
+**On the database, one file at a time:** `tax`, `dcr-loan-gates`, `tax` again: 12, 26 and 12 passed, the quote on the list of its own; web's `handover`, `outbox-route`, `outbox-event-route` and `outbox-replay`: 46 passed.
+
+**Checks on `3ddc335d7`** (the later commits change this file alone): typecheck 12 of 12; eslint clean on what was touched; `format:check` clean; unit suites 12 of 12 (web 2,797 and domain 4,423 passed); `pnpm build`; `js-budget`, every page within it (137); `db:verify`; `check-doc-links.py` names one line, on `main` and not of this slice.
+
+**For the lead**
+- A change in the journeys and on a developer's machine now waits for what its workers write as well, inside the same 10 seconds. Only the handover journey was run here; CI's full run is the first to meet the rest.
+- On a developer's machine Integration Health's "Last run" shows the nudge's last pass, which found nothing. Hosted it is unchanged.
+- `channels.spec.ts` runs once in each project, by the lead, not five times: this slice changes nothing in it.
+
 ## Review
