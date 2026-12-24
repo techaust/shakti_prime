@@ -3,10 +3,10 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { AccountDuplicates } from './account-duplicates';
+import { JoinedRecords } from './joined-records';
 
 vi.mock('../../actions/duplicates', () => ({
-  listAccountDuplicates: vi.fn(),
+  listJoinedRecords: vi.fn(),
   unmergeCustomers: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
@@ -33,7 +33,7 @@ function render(merge: Pick<CustomerMergeSummaryDto, 'mergedAccountName' | 'undo
   };
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
-      <AccountDuplicates
+      <JoinedRecords
         initial={{
           candidates: [],
           canMerge: true,
@@ -48,25 +48,21 @@ function render(merge: Pick<CustomerMergeSummaryDto, 'mergedAccountName' | 'undo
             },
           ],
         }}
-        accountId={accountId}
-        entityId={1}
-        companies={{ 1: 'Shakti Supreme' }}
-        onChanged={() => undefined}
       />
     </NextIntlClientProvider>,
   );
 }
 
-describe('the customers merged into this one', () => {
-  it('are named, each with the button that undoes the merge', () => {
+describe('the records joined with this customer', () => {
+  it('are named, each with the button that takes it back', () => {
     const html = render({ mergedAccountName: 'Ramesh farm', undoable: true });
-    expect(html).toContain('Ramesh farm was merged into this customer on');
+    expect(html).toContain('Ramesh farm was joined with this customer on');
     expect(html).toContain('<button');
   });
 
-  it('are nameless and stay merged once an erasure reached one of the two', () => {
+  it('are nameless and stay joined once an erasure reached one of the two', () => {
     const html = render({ mergedAccountName: null, undoable: false });
-    expect(html).toContain('Another customer was merged into this customer on');
+    expect(html).toContain('Another customer was joined with this customer on');
     expect(html).not.toContain('<button');
   });
 });

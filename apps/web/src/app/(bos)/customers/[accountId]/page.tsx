@@ -1,36 +1,60 @@
-import { hasGrant } from '@shakti/contracts';
+import {
+  hasGrant,
+  TIMELINE_KINDS,
+  type CustomerHeaderDto,
+  type TimelineKind,
+} from '@shakti/contracts';
 import { UPLOAD_LIMITS } from '@shakti/domain';
+import { WaitBand } from '@shakti/ui/wait-band';
+import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { loadAccount360 } from '../../../../actions/crm';
+import type { ReactNode } from 'react';
+import { listTimeline } from '../../../../actions/crm';
+import {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from '../../../../actions/customers';
 import { listAccountDuplicates } from '../../../../actions/duplicates';
-import { accountProjects } from '../../../../actions/projects';
 import { listAccountLoans } from '../../../../actions/loans';
-import { AccountScreen } from '../../../../components/customers/account-screen';
+import { accountProjects } from '../../../../actions/projects';
+import { CustomerScreen } from '../../../../components/customers/customer-screen';
+import { HistoryView } from '../../../../components/customers/history-view';
+import { OpenView } from '../../../../components/customers/open-view';
+import { PeopleView } from '../../../../components/customers/people-view';
+import { SalesView } from '../../../../components/customers/sales-view';
+import { CustomerDocuments } from '../../../../components/documents/customer-documents';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureMessage } from '../../../../components/screens/failure';
+import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam } from '../../../../screens/customers';
+import { SEARCH_MIN_CHARS } from '../../../../screens/contract-values';
+import {
+  companyParam,
+  customerPageView,
+  type CustomerPageView,
+} from '../../../../screens/customers';
+import { pairHref } from '../../../../screens/pairs';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** The rows of the history that Open now shows. */
+const LAST_ROWS = 3;
 
-/** The limits of proof of consent, for the uploader to check before it sends a byte. */
-function proofLimit() {
-  const found = UPLOAD_LIMITS.consent_evidence;
-  if (found === undefined) throw new Error('no upload limits for consent_evidence');
-  return { contentTypes: [...found.contentTypes], maxBytes: found.maxBytes };
-}
+type Query = Readonly<Record<string, string | string[] | undefined>>;
 
-/** J3: the limits of a customer document, for the uploader of the Documents section. */
-function documentLimit() {
-  const found = UPLOAD_LIMITS.customer_document;
-  if (found === undefined) throw new Error('no upload limits for customer_document');
+/** The limits of a kind of file, for the uploader to check before it sends a byte. */
+function limitOf(purpose: 'consent_evidence' | 'customer_document') {
+  const found = UPLOAD_LIMITS[purpose];
+  if (found === undefined) throw new Error(`no upload limits for ${purpose}`);
   return { contentTypes: [...found.contentTypes], maxBytes: found.maxBytes };
 }
 
@@ -39,53 +63,213 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Account 360 (CRM-07): one customer as a company of the request deals with them. A customer the
- * caller may not read, or an address that names none, shows the not-found screen.
+ * A customer's page (docs/runs/phase7/vs-customers.md, point 13): one customer as a company of the
+ * request deals with them, a view at a time (`?view=`), each reading its own part alone. A customer
+ * the person may not read, or an address that names none, shows the not-found screen.
  */
-export default async function AccountPage({
+export default async function CustomerPage({
   params,
   searchParams,
 }: {
   params: Promise<{ accountId: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
   const { access, can, principal } = await screenAccess(navRequires('customers'));
   const [{ accountId }, query] = await Promise.all([params, searchParams]);
   if (!UUID.test(accountId)) notFound();
-  const entityId = companyParam(query.company);
-  const view = await loadAccount360({
+  const asked = companyParam(query.company);
+  const header = await loadCustomerHeader({
     accountId,
-    ...(entityId === undefined ? {} : { entityId }),
+    ...(asked === undefined ? {} : { entityId: asked }),
   });
-  if (!view.ok && view.error === 'account_missing') notFound();
-  // The duplicate cards of the company shown (CRM-03); a page without them still shows the rest.
-  const [duplicates, loans] = view.ok
-    ? await Promise.all([
-        listAccountDuplicates({ entityId: view.data.entityId, accountId }),
-        // J2: its loans in the company shown; a page without them still shows the rest.
-        listAccountLoans({ entityId: view.data.entityId, accountId }),
-      ])
-    : [undefined, undefined];
-  // J1: the customer's projects in that company, for a caller who reads projects.
-  const projects =
-    view.ok && hasGrant(principal.permissions, 'projects.read', 'own')
-      ? await accountProjects({ entityId: view.data.entityId, accountId })
-      : undefined;
-  const t = await getTranslations('customers');
-  return view.ok ? (
-    <AccountScreen
-      initial={view.data}
-      companies={companyNames(access)}
-      {...(view.data.canEdit ? { proofLimit: proofLimit() } : {})}
-      {...(can('documents.read', 'own') ? { documentLimit: documentLimit() } : {})}
-      duplicates={duplicates?.ok === true ? duplicates.data : undefined}
-      canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
-      projects={projects?.ok === true ? <AccountProjects projects={projects.data} /> : undefined}
-      loans={loans?.ok === true ? loans.data : undefined}
+  if (!header.ok) {
+    if (header.error === 'account_missing') notFound();
+    const t = await getTranslations('customers');
+    return (
+      <Page title={t('title')} back={{ href: '/customers', label: t('title') }}>
+        <FailureMessage failure={firstFailure(header)} />
+      </Page>
+    );
+  }
+  const papers = can('documents.read', 'own');
+  const wanted = customerPageView(query.view);
+  const view: CustomerPageView = wanted === 'papers' && !papers ? 'open' : wanted;
+  const companies = companyNames(access);
+  return (
+    <CustomerScreen
+      header={header.data}
+      view={view}
+      companies={companies}
+      showCompany={principal.entityIds.length > 1}
+      rights={{
+        papers,
+        claim: hasGrant(principal.permissions, 'inventory.warranty.write', 'entity'),
+        newLead: can('crm.lead.write', 'own') && can('crm.account.write', 'own'),
+      }}
+      proofLimit={header.data.canEdit ? limitOf('consent_evidence') : undefined}
+    >
+      {view === 'open' ? (
+        <Open header={header.data} mayCompare={can('crm.lead.merge', 'team')} />
+      ) : view === 'orders' ? (
+        <Sales header={header.data} readsProjects={can('projects.read', 'own')} />
+      ) : view === 'papers' ? (
+        <CustomerDocuments
+          entityId={header.data.entityId}
+          accountId={accountId}
+          limit={limitOf('customer_document')}
+        />
+      ) : view === 'people' ? (
+        <People
+          header={header.data}
+          companies={companies}
+          logsCalls={can('calls.log', 'own')}
+        />
+      ) : (
+        <History header={header.data} query={query} />
+      )}
+    </CustomerScreen>
+  );
+}
+
+const here = (header: CustomerHeaderDto) => ({
+  accountId: header.accountId,
+  entityId: header.entityId,
+});
+
+async function Open({
+  header,
+  mayCompare,
+}: {
+  header: CustomerHeaderDto;
+  mayCompare: boolean;
+}): Promise<ReactNode> {
+  const t = await getTranslations('pairs');
+  const [open, history, pairs] = await Promise.all([
+    loadCustomerOpen(here(header)),
+    listTimeline({ ...here(header), limit: LAST_ROWS }),
+    listAccountDuplicates(here(header)),
+  ]);
+  if (!open.ok) return <FailureMessage failure={firstFailure(open)} />;
+  const [pair] = pairs.ok ? pairs.data.candidates : [];
+  const other = pair?.first.accountId === header.accountId ? pair.second : pair?.first;
+  return (
+    <>
+      {pair === undefined || other === undefined ? null : (
+        <WaitBand
+          tone={mayCompare ? 'you' : 'others'}
+          title={t('mayBeSame', { name: other.accountName })}
+          {...(mayCompare
+            ? {
+                action: (
+                  <Button asChild variant="secondary">
+                    <Link href={pairHref(pair.entityId, pair.id)}>{t('compare')}</Link>
+                  </Button>
+                ),
+              }
+            : { who: t('mayBeSameWho') })}
+        />
+      )}
+      <OpenView
+        header={header}
+        view={open.data}
+        history={history.ok ? history.data.items : []}
+        now={new Date().toISOString()}
+      />
+    </>
+  );
+}
+
+async function Sales({
+  header,
+  readsProjects,
+}: {
+  header: CustomerHeaderDto;
+  readsProjects: boolean;
+}): Promise<ReactNode> {
+  const [sales, loans, projects] = await Promise.all([
+    loadCustomerSales(here(header)),
+    listAccountLoans(here(header)),
+    readsProjects ? accountProjects(here(header)) : undefined,
+  ]);
+  if (!sales.ok) return <FailureMessage failure={firstFailure(sales)} />;
+  return (
+    <SalesView
+      header={header}
+      view={sales.data}
+      // A reader of no loans is answered none or refused; the rest of the view stands either way.
+      loans={loans.ok ? loans.data : undefined}
+      projects={
+        projects?.ok === true && projects.data.length > 0 ? (
+          <AccountProjects projects={projects.data} />
+        ) : null
+      }
     />
-  ) : (
-    <Page title={t('title')}>
-      <FailureMessage failure={firstFailure(view)} />
-    </Page>
+  );
+}
+
+async function People({
+  header,
+  companies,
+  logsCalls,
+}: {
+  header: CustomerHeaderDto;
+  companies: Record<number, string>;
+  logsCalls: boolean;
+}): Promise<ReactNode> {
+  const [people, joined] = await Promise.all([
+    loadCustomerPeople(here(header)),
+    listAccountDuplicates(here(header)),
+  ]);
+  if (!people.ok) return <FailureMessage failure={firstFailure(people)} />;
+  return (
+    <PeopleView
+      header={header}
+      view={people.data}
+      companies={companies}
+      logsCalls={logsCalls}
+      joined={joined.ok ? joined.data : undefined}
+    />
+  );
+}
+
+/** The kinds the history is filtered by, as the contract groups its rows. */
+const KINDS = Object.keys(TIMELINE_KINDS) as TimelineKind[];
+
+async function History({
+  header,
+  query,
+}: {
+  header: CustomerHeaderDto;
+  query: Query;
+}): Promise<ReactNode> {
+  const t = await getTranslations('customerPage.history');
+  const kind = KINDS.find((one) => one === query.kind);
+  const q = typeof query.q === 'string' ? query.q.trim() : '';
+  const input = {
+    ...here(header),
+    ...(kind === undefined ? {} : { kind }),
+    ...(q.length < SEARCH_MIN_CHARS || q.length > 100 ? {} : { q }),
+  };
+  const page = await listTimeline(input);
+  return (
+    <>
+      <ListFilters
+        label={t('filters')}
+        search={{ param: 'q', label: t('find'), least: SEARCH_MIN_CHARS }}
+        filters={[
+          {
+            param: 'kind',
+            label: t('kind'),
+            all: t('everything'),
+            options: KINDS.map((one) => ({ value: one, label: t(`kinds.${one}`) })),
+          },
+        ]}
+      />
+      {page.ok ? (
+        <HistoryView initial={page.data} input={input} chats={header.readsLeads} />
+      ) : (
+        <FailureMessage failure={firstFailure(page)} />
+      )}
+    </>
   );
 }
