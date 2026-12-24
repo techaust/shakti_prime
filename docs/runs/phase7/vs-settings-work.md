@@ -662,7 +662,107 @@ Saving a score all companies share took 3.1 s when it reached all 26,009 leads, 
 
 ### Check of the fixes, seat 10 (24-12-2026)
 
-In progress. Judged commit: `60f774834` (the code; the commits after it change no file).
+Lane 1072, Opus 5.6 at high. **Judged commit: `60f774834`** (the fixes with `main` to #491 merged in; the commits after it, up to this one, change no code). Nothing but this section was changed. "Ran" means seen here on this slot's Postgres, through the real commands, the website's route or the browser on a production build. "Read" means the code only.
 
-- Five forms, two people, on the real commands: nothing overwritten, 25 races of 25 each with one saved and one told by name.
-- The website's key: sound. **Found:** a website whose enquiry names its business line still reads "No lead yet" (`ingest-lead.ts:408`, `ingest/routes.ts`), tried.
+**Verdict: not ready, for one number.** The build of this commit is over a page's weight limit, so CI fails (new finding 1). The fixes themselves hold: of the 24 old findings 19 are mended, one is mended in part, and four were left open by the ruling. In every trial of two people nothing was overwritten in silence. No role, company or mixed-role person got past a rule. With finding 1 mended I would merge it; finding 2 is small and belongs in the same push.
+
+#### New findings
+| # | Severity | Where | What is wrong, and how to see it | What it does to the person at work | Smallest mend | How known |
+|---|---|---|---|---|---|---|
+| 1 | High: stops the merge | `apps/web/js-budget.json`, `/settings/lead-sources`; `components/lead-sources/website-keys.tsx` | **Lead sources loads 190.3 kB and its limit is 190.** Build, then `pnpm --filter web js-budget`: "over its budget", exit 1. The builder's check passed on `bcbee3515`, before `main` was merged in. The other pages of this slice are within theirs. | Nothing they would feel. The pull request cannot pass. | Take 0.3 kB off the page, for example by loading the key form's leave question when a key is first shown. Raising the limit needs the owner, who has the eleven new lines to read in any case. | Ran |
+| 2 | Medium: old finding 4 of the second review, mended in part | `apps/web/src/ingest/routes.ts` (`sourceId` is sent only when the enquiry names no line), `commands/crm/ingest-lead.ts:408` | **A website that names the business line in its enquiries still says "No lead yet".** With one key: an enquiry without `segment` wrote the last lead; two with it, one naming the website's own line, made their leads (200) and left it empty. | An Executive looks for a fault in a website that works. | Give the command the key's website apart from the line, and note the last lead by it. | Ran |
+| 3 | Low | the forms' pages after a save (`components/settings-work`) | **The browser's Back after your own save opens the form as it was before it.** Change something and save: "You changed these steps after you opened them on this page." Seen on all five forms. | Nothing is lost, but they are told off for their own change and must refresh and type again. | Read the page again when a form is opened by Back. | Ran |
+| 4 | Low | `components/lead-sources/website-keys.tsx` (`lost`, kept in the page's memory), `help/settings-lead-sources.md`, last line | **"Never copied" is gone after a reload.** The key made while the answer was lost then reads "not used yet", like a good one. With the same name typed twice only the last four characters tell them apart. The help promises the mark without this limit. | They may turn off the wrong key. | In the help: "until you leave or reload the page. After that, look for a key that was never used." | Ran |
+| 5 | Low | `screens/project-steps.ts` (`withKeys`) | A standard step that was renamed, taken out and saved, and typed again later under its new name gets a new key, so it loses its papers and checklist. A step typed again under its standard name, or before the save, keeps them. | Rare: a paper is not asked for at that step. | A follow-up: look the name up in the earlier versions too. | Read |
+
+After a lost answer, typing more and saving is refused with "This form was already sent with different details. Refresh the page and try again." The first save had landed, so nothing is wrong in the data. That is how every form of the app answers, so it is no finding of this slice.
+
+#### The first review's fourteen
+| # | Now | What I ran and saw |
+|---|---|---|
+| 1 | **Mended** | A changed a paper's rule; B, from the page opened before, moved it: the new rule stayed. The other way round the new place stayed. |
+| 2 | **Mended** | Qualified moved to the top: the page says at once that 136 open leads leave the callers' queue and that new leads no longer come into it, and Save asks "Change which leads callers get?" |
+| 3 | **Mended** | Answer cut off: the page says that a key may have been made that nobody has, the list shows it as never copied, and the next press makes a new key. See new finding 4 for after a reload. |
+| 4 | **Mended** | With a key shown, the link to the list and the browser's Back both ask "Leave without copying the key?", and Save stays on the page with the key. |
+| 5 | **Mended** | A caller had a lead open while a result was renamed, and pressed the old one: "The list of call results has changed, so this call is not saved yet. Choose from the new list.", with the new list there. The new result was then saved. The form says it too. |
+| 6 | **Mended** | The sentence names Settings, under Call results and scores (read). |
+| 7 | **Mended** | No sentence in the catalogue says "outcome" any more. The free code is proved by the slice's own test, which I ran. |
+| 8 | **Mended** | Handover taken out: the question adds that the customer cannot sign for the handover in these projects. |
+| 9 | **Mended** | Both times and the score say from when they count. |
+| 10 | **Mended** | An Executive of one company reads "Open leads of" that company, and a sentence above it. |
+| 11 | **Mended** | "Site survey" and "Material dispatched" on all three pages. |
+| 12 | **Mended** | At 400 px with the text twice as large no name or choice of the results is cut. |
+| 13 | **Mended** | 25 pairs at once on the score: one saved and one told, 25 times. |
+| 14 | **Mended** | The next table. |
+
+#### The second review's ten
+| # | Now | What I ran and saw |
+|---|---|---|
+| 1 | **Mended** | Source and partner's code: the second save is refused with the name and the part changed, and what was typed stays. 20 pairs at once of each: one saved, one told. |
+| 2 | **Mended** | All five standard steps taken out and typed again, one with small letters and a space after it: the stored keys are the old ones. New finding 5 is what is left. |
+| 3 | **Mended** | Below, "The last day of a commission rule". |
+| 4 | **In part** | New finding 2. |
+| 5 | **Mended** | A website with nothing matched reads "Connected". |
+| 6 | **Mended** | "…unless the enquiry names another one." (read) |
+| 7, 8, 9, 10 | **Not mended, as ruled** | The report lists them as open. 7 and 8 are one sentence each: Project steps still says "What every new project goes through", and Checklists does not say that a change counts for running projects. |
+
+#### Two people on each of the five forms
+Two Executives, each with the form open. The commands were run in both orders, and the forms in two browsers.
+
+| Form | Different parts, both orders | The same part, both orders | One removes, the other edits, both orders | At the same moment, 25 pairs | In the browser |
+|---|---|---|---|---|---|
+| Call results | second refused, first kept | the same | the same | one saved, one told, 25 of 25 | named, what was typed stayed, saved after a refresh |
+| Lead score | the same | the same | the same | 25 of 25 | the same |
+| Project steps | the same | the same | the same | 25 of 25 | the same |
+| A checklist | the same | the same | the same | 25 of 25 | the same |
+| Papers | rule against rule refused; rule against place both kept | refused | turned off, then changed: refused | 25 of 25, places always 1 to n | the same |
+
+- The refusal says who, and what was changed, added or removed, for example "Removed: Design."
+- The pipeline, a lead source and a partner's code do the same, in the browser and in 20 pairs at once each. A source disconnected while another edits it says that it is no longer connected, and what was typed stays.
+- **Whose name is given:** somebody with a role in the company is named. Somebody who has since moved to another company is not named to those who see only the first one, and is named to an Executive who sees both.
+
+#### The website's key
+| Question | What came back |
+|---|---|
+| Who sees, makes and turns off | The Executive of that company. General Manager, Accounts and tele-caller are refused and get an empty list. An Executive of one company is refused another's key and website. |
+| Different roles in two companies | Executive in one and General Manager in the other: with All companies chosen, no page and no key of either. With the first company chosen, that one alone. |
+| Where the key is after it is made | In none of 222 tables, no log line, no answer of the route, and not in the page, its data, the browser's storage or its address after a reload. Its hash is in `ingest_keys` alone, which the app's role may not read. |
+| The trail | The name, the last four characters and the website; no key and no hash. |
+| No key, a wrong one, an old one | 401, one and the same sentence for all three; the health address says the same for the old one |
+| Another company's key | 403, no lead made |
+| Replaced | the new one works and the old one is refused at once |
+| The website disconnected | an enquiry without a line is refused with 400. One that names a line is still taken, as the first review found and the page says |
+
+#### What the fixes brought
+- **The last day of a commission rule.** "Last day 30-11-2026" pays until midnight in India and nothing after it. One day alone, 29 February and the next rule on the day after are right. A second rule on a shared day is refused. The trail holds the day that was typed; that the page reads it back is proved by the slice's test, which I ran. The slice's test with an order confirmed on the last day passes.
+- **Rights.** Nine sorts of people on the reads and writes, and seven on 21 addresses: "We couldn't find this screen" for everybody but the Executive of that company. No name of the other company's list, source or key was in a page. A person with no right is refused before anything is compared, so a refusal tells them nothing.
+- **Answers that were lost,** on three of the five forms: what was typed stays, and pressing Save again finishes the save.
+- **No migration.** Two quick moves of a paper by one person both land.
+- **Screens.** 15 pages at 1440 px and 400 px light and dark, and 320 px: none scrolls sideways, no target on the phone is under 44 px, axe with WCAG 2.2 AA finds nothing, and the browser reports no error. At 400 px with twice the text, "Material dispatched" is a little too long for its box on the steps form.
+- **Suites, on this commit:** 16 files of domain, 10 of web and 1 of db on Postgres, the unit tests of domain's commands, queries and tax (419) and of web's screens, components and actions (1,443), and the copy lint: green. 14 tests failed at first on rows my own trials had left; with those rows put back, their three files pass.
+
+#### Scores, against the 10/10 checklist
+| Screen | First review | Builder | Here | What keeps it from 10 |
+|---|---|---|---|---|
+| Pipelines and stages | 8.5 | 9 | 9 | nothing of weight |
+| A pipeline's form | 8 | 9 | 9 | its length on a phone |
+| Call results and scores | 9 | 9 | 9 | the chips do not say which lines have a list of their own |
+| Call results, the form | 7.5 | 8.5 | 9 | 3 |
+| Lead score, the form | 7.5 | 9 | 8.5 | 3, and the promise about the system size (second review, 10) |
+| Referral partners, commission rules | 9 | 9 | 9 | a wrong rule cannot be put right (second review, 9) |
+| Lead sources | 8.5 | 8.5 | 8 | 1, 2 |
+| A source and its keys | 7 | 9 | 8.5 | 4 |
+| Project steps, and its form | 8.5, 8 | 9 | 8.5 | the sentence that is untrue for PM Surya Ghar; 3 |
+| Checklists and their form | 8.5 | 9 | 8.5 | it does not say that it counts at once; 3 |
+| Papers to collect | 6.5 | 9 | 9 | nothing of weight |
+| A paper's form | 8 | 9 | 9 | 3 |
+
+With 1 and 2 mended and the two sentences of the second review's 7 and 8 written, I would give every screen but Lead score 9.
+
+#### Not checked
+- **None of the slice's journeys was run.** Signing in works here, with the journeys' own seed, and I used it for scripts of my own. I read `lead-sources`, `settings-pipeline-save` and `settings-safety` in part, and only the test names of `pipelines`, `projects`, `qc-costs` and `documents`. The builder's run of them was before `main` was merged in, so they must run again.
+- No Linux picture was compared, and none was made.
+- The full security suite, typecheck, the whole lint, Lighthouse and the plans of the reads at volume were not run on this commit.
+- A lost answer on the papers form and the score form; the real Turnstile check behind the website's route, which I answered with a stand-in; the field app; a screen reader.
+
+**This slot's database is used up** by my trial rows and people: it needs to be new before a journey runs on it.
