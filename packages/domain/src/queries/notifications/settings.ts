@@ -11,6 +11,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
+type WithCompanies = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
  * The caller's notification settings (Settings › Notifications): every kind of notice with its
@@ -49,11 +50,15 @@ const REACHED_WITHIN_DAYS = 90;
  * crew, or whose role changed while a lead is still theirs, is told of things their role does not
  * bring, and must be able to turn those off too.
  */
-export async function loadNoticeTypesReached(
-  ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
-): Promise<NoticeType[]> {
+export async function loadNoticeTypesReached(ctx: WithCompanies): Promise<NoticeType[]> {
+  const reached = new Set<string>((await noticeTypesReachedQuery(ctx)).map((r) => r.type));
+  return NOTICE_TYPES.filter((type) => reached.has(type));
+}
+
+/** `loadNoticeTypesReached()` as a query, for the notifications spike. */
+export function noticeTypesReachedQuery(ctx: WithCompanies) {
   const n = schema.notifications;
-  const rows = await ctx.tx
+  return ctx.tx
     .selectDistinct({ type: n.type })
     .from(n)
     .where(
@@ -63,8 +68,6 @@ export async function loadNoticeTypesReached(
         sql`${n.createdAt} > now() - make_interval(days => ${REACHED_WITHIN_DAYS})`,
       ),
     );
-  const reached = new Set<string>(rows.map((r) => r.type));
-  return NOTICE_TYPES.filter((type) => reached.has(type));
 }
 
 /**

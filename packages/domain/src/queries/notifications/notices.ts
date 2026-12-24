@@ -63,9 +63,12 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
   return sql`
     select p.id, p.entity_id, p.type, p.subject_type, p.subject_id, p.payload_json, p.created_at,
            p.created_at::text as created_text, p.read_at,
-           (select a.name from accounts a
-             where a.id = coalesce((p.payload_json ->> 'accountId')::uuid, pj.account_id,
-                                   dp.account_id)) as customer_name,
+           -- The customer the notice names, else the project's or the dispatched order's. One read
+           -- each: one read over a coalesce of the three goes through every customer there is.
+           coalesce(
+             (select a.name from accounts a where a.id = (p.payload_json ->> 'accountId')::uuid),
+             (select a.name from accounts a where a.id = pj.account_id),
+             (select a.name from accounts a where a.id = dp.account_id)) as customer_name,
            (select qt.quote_no from quotes qt
              where qt.id = (p.payload_json ->> 'quoteId')::uuid
                and qt.entity_id = p.entity_id) as quote_no,
