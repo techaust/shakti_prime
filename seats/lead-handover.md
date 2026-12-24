@@ -264,3 +264,12 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **Seat 18 has stopped** (no push since 23:50, no answer to a probe at 01:14): its pieces are at seats 6 and 14.
 - `chk.sh <branch> <slug> <lane>` reads one lane's section of a run file.
 - **For the owner in the morning:** labels; seat 18 needs `continue`; the legal hold over all clean-ups (advice: yes, never over an erasure asked for); a leaver's sign-in; the auditor.
+
+## 25-12-2026, 03:25: two accounts at their limit
+- **Seats 1 to 5 (since about 02:00) and 11 to 15 (since 01:48) stand at the usage limit,** seat 18 has stopped by itself. Nine seats work. The owner sleeps and was not woken. Look at 04:00 for seats 11 to 15.
+- **`feat/vs-people` (with Money):** all of Money's last points are in, the lead mended the last tests; run 51672621333 is meant to be the last (blanks for `my-work-overview` and `my-work-claims-empty`: put them in with `putpics.py`, which needs one more round). Then the pull request, **label**.
+- **`feat/vs-prices`** (4388326f1): pictures and blanks in, migrations 0477 to 0479; waits for Home on `main`, then `main` in, one run, pull request, **label**.
+- **`feat/vs-home`:** seat 20's check found N1 and N1b (links that end in "not found" for people of two roles): lane 1063 at seat 6, last look lane 1065 at seat 17. No label. Its pictures are in (8a7834f2a).
+- **`feat/vs-people-hr`:** run 51668694971 read, two tests are its own (told in its run file).
+- **`fix/fu-person-leaves`:** run 51669415537, to be read with `sort.sh 51669415537 <prefix>`.
+- `sort.sh <run> <prefix>`: real failures, changed and missing pictures of an ended run, in one go.
