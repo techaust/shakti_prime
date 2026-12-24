@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | the review's 12 findings are mended (24-12-2026); the security suite and the journeys wait for fresh databases |
-| Next step | the two runs, then seat 1's check of the fixes, then the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | the review's 12 findings are mended (24-12-2026); the security suite is green on a fresh database; the journeys wait for the next one |
+| Next step | the journeys, then seat 1's check of the fixes, then the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -356,32 +356,33 @@ What keeps each from 10:
 **Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`. `web-design-guidelines` and `writing-guidelines` only fetch their rules from a site outside the registries, which a builder may not reach, so they were not applied.
 
 ### 24-12-2026, seat 9: the fix round (in the cloud, worktree `vs-prices`)
-Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each with a test. The tests of 1 to 8, 11 and 12 failed before the change; those of 9 and 10 are measured in a browser, where the old markup, put back on the page, fails the same measure. Their journey itself has not run yet.
+Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each with a test. For 1 to 8, 11 and 12 the test was seen to fail; 9 and 10 are measured in a journey that waits for a fresh database.
 
 **A command takes one more, optional field:** `pricing.price.set` may be told `draftOnly`. It then holds the list's row against an approval in the same transaction, and refuses a list that is a draft no longer (`price_list_not_draft`; `price_list_closed` when it was withdrawn). The typed list sends it, and Set a price for a draft. Without it the command does what it did, for every other caller. Tests: denied, wrong company, saved, approved or withdrawn meanwhile, a shared list, and two sessions at once in both orders.
 
-**The findings**
-| # | What changed | Held by |
-|---|---|---|
-| 1 | After a lost answer a row says "Checking" and asks the database what stands there before it says anything; until it knows, the next price is always sent and Escape reads first. If the read is lost too, the box says the answer did not arrive | `price-sheet.test.tsx`: the server saves, the answer is lost, then the old price is typed back, or Escape pressed; the page is compared with the database |
-| 2 | One key a row, for the last price sent | the same: 901 (lost), 902, 901 |
-| 3 | What is being saved, or being checked, counts as unsaved: for leaving, for closing the tab and for Approve | the same |
-| 4 | A list that is a draft no longer stops being typed on, says who approved it and when, and names each price that was not saved; the page reads itself again. The command closes the last gap (above) | the same, and `price-lists.test.ts` |
-| 5 | Only a space straight after the rupee sign is allowed; "100 200 300" is wrong, and commas group as before | `format` and `typed-price` tests |
-| 6 | `listPriceChanges()`, `listPrices()` and `listKitPrices()` ask `app.require_price_reader()`; `countUnpriced()`, which nothing called, is gone | `price-views.test.ts` with an Inventory Manager whose customised role kept `pricing.read`, on both pools; `list-actions.test.ts` through every server action |
-| 7 | A change names its list, its version and the day it counts from; one on a draft, or on a list withdrawn before its start, is no change | `price-views.test.ts` |
-| 8 | A draft whose start day has passed is left out of Set a price and What waits; its own page says so | `price-views.test.ts`, `lists/[id]/page.test.tsx` |
-| 9 | A name of several lines no longer runs into the line under it | `price-master.spec.ts` measures it at 320 px; with the old markup put back on the page the overlap is 6 px, now 0 |
-| 10 | Saved, Saving and Checking stand under the box on a phone | the same journey: with the old markup "Saved" ends 49 px past the card at 320 px, now inside it |
-| 11 | The effect is gone; the typed state is written in one place | `price-sheet.test.tsx`: thirty prices with no signal and no pause. It fails with the effect put back, which proves the cause the review read from the code |
-| 12 | Approve waits for what is being saved and looks again when it is confirmed | the same |
+**The findings.** Short names: `sheet` is `apps/web/src/components/pricing/price-sheet.test.tsx`, `views` and `catalogue` are `price-views.test.ts` and `catalogue-queries.test.ts` in `packages/domain/tests/queries/`, `journey` is `apps/web/e2e/price-master.spec.ts`.
 
-**The same fault elsewhere in the slice:** Set a price, both forms of Dealer credit, the item's form, the kit's form and the pump curve's form now read again what stands after a lost answer, and ask before they are left (`components/sales-lists/after-lost.ts`, 5 tests).
+| # | What changed | The test's case, and how it failed before the change |
+|---|---|---|
+| 1 | After a lost answer a row says "Checking" and asks the database what stands there before it says anything; until it knows, the next price is always sent and Escape reads first. If the read is lost too, the box says the answer did not arrive | `sheet`: "says Saved after a lost answer once it has seen the price there" (it said the answer did not arrive); "sends the old price typed back over one whose answer was lost" (the database kept 777, not 200); "puts back on Escape what the database holds, and nothing while it cannot be asked" (the box showed 200 over 888) |
+| 2 | One key a row, for the last price sent | `sheet`: "never says Saved over another price: 901 lost, 902, then 901 again" (the database held 902); "says a price is not saved where another stands when a lost one is tried again" (it said Saved) |
+| 3 | What is being saved, or being checked, counts as unsaved: for leaving, for closing the tab and for Approve | `sheet`: "asks before leaving while a price is being saved, and after it failed" (no question); "sends a price typed over one being saved after it, never beside it" (two went at once) |
+| 4 | A list that is a draft no longer stops being typed on, says who approved it and when, and names each price that was not saved; the page reads itself again. The command closes the last gap (above) | `sheet`: "stops the typing once the list is approved, says by whom and what was not saved" (5.00 was saved). `packages/domain/tests/commands/price-lists.test.ts`: "is saved on a draft, and refused once the list is approved or withdrawn", "waits for an approval on its way, and is refused when it goes through", "holds an approval back until it is saved, so the list approved has the price" (the price was taken) |
+| 5 | Only a space straight after the rupee sign is allowed; "100 200 300" is wrong, and commas group as before | `apps/web/src/screens/format.test.ts`: "reads a typed price as a two-decimal amount without rounding it"; `typed-price.test.ts`: '"100 200 300" over "24750.00"' (both read 100200300.00) |
+| 6 | `listPriceChanges()`, `listPrices()` and `listKitPrices()` ask `app.require_price_reader()`; `countUnpriced()`, which nothing called, is gone | `views`: "is never the Inventory Manager, whatever the role is granted, nor another role without" and "is refused by the database too, on both pools, with no check of the query's". `apps/web/tests/list-actions.test.ts`: "refuse an Inventory Manager whose customised role kept pricing.read, each by its action" (the changes were answered) |
+| 7 | A change names its list, its version and the day it counts from; one on a draft, or on a list withdrawn before its start, is no change | `catalogue`: "names the version of the list and the day a change counts from, and no price that never counted" (no day, and the draft's change listed) |
+| 8 | A draft whose start day has passed is left out of Set a price and What waits; its own page says so | `views`: "show one item's price today and on each list that may still change" (nine lists, not eight). `apps/web/src/app/(bos)/price-master/lists/[id]/page.test.tsx`: "is no longer typed on once the start day of the draft has passed, and says so" (fails with the rule taken out) |
+| 9 | A name of several lines no longer runs into the line under it | `journey`: "opens the items, the kits, the lists, one list and one item with their prices", at 320 px. **Not run yet.** The same measure in a browser: 6 px with the old markup put back, 0 now |
+| 10 | Saved, Saving and Checking stand under the box on a phone | `journey`: "types the prices down by keyboard, mends one, approves it and withdraws it", at 320 px. **Not run yet.** The same measure: 49 px past the card with the old markup, inside it now |
+| 11 | The effect is gone; the typed state is written in one place | `sheet`: "marks every price that did not leave, and leaves none on its way", thirty prices with no signal and no pause (fails with the effect put back, which proves the cause the review read from the code) |
+| 12 | Approve waits for what is being saved and looks again when it is confirmed | `sheet`: "waits for a price being saved, and refuses when that fails" (the question was open) |
+
+**The same fault elsewhere in the slice:** Set a price, both forms of Dealer credit, the item's form, the kit's form and the pump curve's form now read again what stands after a lost answer, and ask before they are left (`components/sales-lists/after-lost.ts`; `after-lost.test.tsx`, 5 cases, all seen to fail).
 
 **`moneyFromTyped()` also serves** Loans, a project's costs, Incentive rules, Stock value (2 places), Expense claims, Warranty and Dealer credit (2 places). There too a space inside a number, or a rupee sign after it, is now wrong. Three prices joined by commas alone ("100,200,300") still read as one grouped number, since that is how a number is grouped.
 
 **The Low list**
-- Rules no test held: the three have tests now, with those of findings 1 to 4.
+- Rules no test held: each was taken out again and its test failed. A failed price asks before leaving: `sheet`, "asks before leaving while a price is being saved, and after it failed". Approve refuses while a price is unsaved: `sheet`, "refuses while a price is not saved". A draft past its start day is not typed on: finding 8.
 - The broken days of one dealer: mended in Earlier figures (the day entered and the invoice's) and in Figure from. A day can still break at its dashes in a sentence, as at 320 px under a list's name: that is every screen's, and belongs in the shared date helper.
 - The 36 px link to a waiting draft is 44 px, measured at 400 and 320 px.
 - Differences from the drawing, unnamed before: the notice stands under the views, as on every list; Items, Kits and Price lists carry no counts, there is no In stock filter and no "18 of 45 shown", since no read gives them; a list says how many are not priced, since that is what is left to do.
@@ -399,18 +400,32 @@ Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each
 | Lint of the whole repository, typecheck of the 12 packages, `format:check`, `copy-lint` | clean |
 | Unit tests, all packages, forced | green; `web` 3,219 passed and 1 skipped, `domain` 4,431, `db` 242, `contracts` 382 |
 | `pnpm build` | passes |
-| `js-budget` | **13 pages over by 0.1 to 1.2 kB**; see below |
-| `pnpm test:security`, on a **used** database | `db` 123 files, 3,924 tests, green. `domain` 3,455 of 3,459 and `web` 872 of 874, with 3 skipped; see below. To be run again on a fresh one |
+| `js-budget` | **fails: 13 pages over by 0.1 to 1.2 kB**; see below |
+| `pnpm test:security` on `65f6682c7`, a fresh database with nothing run before it | **green**: `db` 123 files, 3,924 tests; `domain` 211 files, 3,459; `web` 79 files, 874, and 3 skipped. No product code or test has changed since |
 | Journeys | wait for a fresh database |
 | Document links | the one broken link is `main`'s (`fu-label-files.md`) |
 
-**The security suite was not green, and why.** On that database had run before it: single suites, the journeys' seed twice, the rows of the look and the plan script's 5,000 items.
-- `web`, `settings-page.test.ts`: a miss of my merge. The settings list has the line Teams, and the test did not; `feat/vs-shell` has the same line. Mended, 8 passed.
-- `domain`, 4 cases: rows of the journeys' seed stood in the way (a holiday on 06-10-2026, and customers and contacts named Gopal and Bhanwari, for whom two tests search). With those rows moved aside the four pass.
-- **Not proved yet:** `web`, `sync.test.ts` (one case: more than 99 pages of three), and, in a later run alone, `order-views.test.ts` (one case: the 20 s limit, with 1,313 orders read three at a time). Both look like the number of rows; only a fresh database shows it.
-- An earlier try stopped in `db` at `alert-counts.test.ts`, on a setting of the journeys' seed; without that row it passes.
+**An earlier run of the suite, on a used database, found one real fault:** `web`, `settings-page.test.ts` did not know the line Teams, a miss of my merge that `feat/vs-shell` had made good in its own. Its other failures (`alert-counts`, `attendance-review`, `order-views`, `quote-views`, `sync`) came from the journeys' seed and the plan script's 5,000 items on that database, and none came back on the fresh one. So the suite does not pass on a database the journeys were seeded on.
 
-**`js-budget`: no limit moved.** The pages are `/orders/[entityId]/[orderId]`, `/inventory/surplus`, `/converting`, `/calling`, `/catalogue`, `/catalogue/kits`, `/customers/[accountId]`, `/inbox`, `/settings/lead-sources`, `/admin/integrations/tally`, `/admin/privacy/[id]`, `/settings/payment-terms` and `/admin/roles/[roleKey]`. The weight is the frame's, from the merge: `main` and the new shell both added to it. `feat/vs-shell` met the same on eleven pages after its own merge and took 1.4 to 2.2 kB out of the shell. So that branch goes to `main` first, and this one takes it in before its pull request; then measure again.
+**`js-budget`: 13 pages are over, and no limit was moved.** Kilobytes of JavaScript a page first loads, compressed:
+
+| Page | Now | Limit |
+|---|---|---|
+| `/orders/[entityId]/[orderId]` | 212.6 | 212 |
+| `/inventory/surplus` | 210.5 | 210 |
+| `/converting` | 202.2 | 202 |
+| `/calling` | 199.8 | 199 |
+| `/catalogue` | 196.2 | 196 |
+| `/catalogue/kits` | 196.2 | 195 |
+| `/customers/[accountId]` | 193.7 | 193 |
+| `/inbox` | 193.5 | 193 |
+| `/settings/lead-sources` | 190.5 | 190 |
+| `/admin/integrations/tally` | 190.4 | 190 |
+| `/admin/privacy/[id]` | 189.1 | 189 |
+| `/settings/payment-terms` | 188.6 | 188 |
+| `/admin/roles/[roleKey]` | 186.3 | 186 |
+
+The weight is the frame's, from the merge: `main` and the new shell both added to it. `feat/vs-shell` met the same on eleven pages after its own merge, and took 1.4 to 2.2 kB out of the shell. **Advice to the lead on the order:** `feat/vs-shell` goes to `main` first; this branch then takes `main` in and is measured again, before its pull request. The other way round this branch fails its own check. No page is over by more than the shell gave back.
 
 **Plans.** `listPriceChanges()` as an Executive, under row security, over 5,000 items and a list with 40 changes of one item: 26 rows in 4.9 ms. The script's history stood on lists the new rule leaves out, so it now makes one on a list in use. The other reads of Prices and items: 0.1 to 13.3 ms.
 
