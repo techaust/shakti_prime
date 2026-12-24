@@ -6,6 +6,7 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { deactivateEmployee } from '../../actions/hr';
+import { formatDate } from '../../screens/format';
 import { standingLines } from '../../screens/leaving';
 import { useAct } from './use-act';
 
@@ -28,6 +29,7 @@ export interface LeavingFacts {
 export function LeftQuestion({
   employeeId,
   name,
+  leftOn: already = null,
   facts: { leaving, closesItself, standing },
   companies,
   returnFocusTo,
@@ -37,6 +39,8 @@ export function LeftQuestion({
 }: {
   employeeId: string;
   name: string;
+  /** A last day already given that is not over yet, which this gives another. */
+  leftOn?: string | null;
   facts: LeavingFacts;
   companies: Readonly<Record<number, string>>;
   returnFocusTo: ReturnFocusTo;
@@ -49,7 +53,7 @@ export function LeftQuestion({
   const lines = useTranslations('leaving.standing.line');
   const common = useTranslations('leaving');
   const { run, pending, refusal } = useAct(deactivateEmployee);
-  const [leftOn, setLeftOn] = useState<string>();
+  const [leftOn, setLeftOn] = useState<string | undefined>(already ?? undefined);
   const signIn = leaving?.signIn;
   const stands =
     standing === undefined ? { lines: [], unread: false } : standingLines(standing, companies);
@@ -58,10 +62,11 @@ export function LeftQuestion({
       open
       serious
       onOpenChange={onClose}
-      title={t('title', { name })}
+      title={t(already === null ? 'title' : 'titleChange', { name })}
       detail={
         <>
-          <span className="block">{t('record')}</span>
+          <span className="block">{t('until')}</span>
+          <span className="mt-2 block">{t('after')}</span>
           <span className="mt-2 block">
             {signIn === undefined
               ? t('signInUnread')
@@ -90,7 +95,7 @@ export function LeftQuestion({
           {stands.unread ? <span className="mt-2 block">{t('standingUnread')}</span> : null}
         </>
       }
-      confirmLabel={t('submit')}
+      confirmLabel={t(already === null ? 'submit' : 'submitChange')}
       keepLabel={common('cancel')}
       pending={pending}
       error={refusal}
@@ -99,6 +104,7 @@ export function LeftQuestion({
         helper: t('dateHelper'),
         control: (
           <DateInput
+            {...(already === null ? {} : { defaultValue: already })}
             onValueChange={(iso) => {
               setLeftOn(iso);
             }}
@@ -110,7 +116,7 @@ export function LeftQuestion({
       failed={common('openFailed')}
       onConfirm={() => {
         run({ id: employeeId, leftOn }, () => {
-          toast.success(t('saved', { name }));
+          toast.success(t('saved', { name, date: formatDate(leftOn ?? '') }));
           onDone();
         });
       }}

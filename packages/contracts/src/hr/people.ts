@@ -60,6 +60,10 @@ export const DeactivateEmployeeInput = z
   .strict();
 export type DeactivateEmployeeInput = z.input<typeof DeactivateEmployeeInput>;
 
+/** `hr.employee.leaving.cancel`: a last day that is not over yet is taken back. */
+export const CancelLeavingInput = z.object({ id: IdSchema }).strict();
+export type CancelLeavingInput = z.input<typeof CancelLeavingInput>;
+
 /** The longest reason HR gives for putting a person back on the staff list. */
 export const REINSTATE_REASON_MAX = 300;
 /** `hr.employee.reinstate`: back on the staff list from that day, and why. */

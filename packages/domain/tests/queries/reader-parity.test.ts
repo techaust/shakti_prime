@@ -266,7 +266,12 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
-import { readEmployeeSignIn, listLeftSignIns } from '../../src/queries/hr/leaving';
+import {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from '../../src/queries/hr/leaving';
 // HR2 attendance review
 import {
   listAttendanceSites,
@@ -987,7 +992,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
-  readEmployeeSignIn: (ctx) => readEmployeeSignIn(ctx, { id: newId() }),
+  readEmployeeLeaving: (ctx) => readEmployeeLeaving(ctx, { id: newId() }),
+  readPersonStanding: (ctx) => readPersonStanding(ctx, { userId: newId() }),
+  listNightClosed: (ctx) => listNightClosed(ctx),
   listLeftSignIns: (ctx) => listLeftSignIns(ctx),
   getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
   getLeaveScreen: (ctx) => getLeaveScreen(ctx),

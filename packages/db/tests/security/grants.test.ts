@@ -778,6 +778,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.leave_sole_approver(uuid)',
       // The leave a company's schedulers list as time away, from today on.
       'app.leave_under_way(smallint)',
+      // Whose sign-in the last night closed, for the Executives and HR.
+      'app.night_closed_sign_ins(timestamp with time zone)',
+      // Whether a last day leaves a person on the staff list today, which policies ask.
+      'app.on_staff(date)',
       // Who left and can still sign in, for whoever manages people; one of them for a notice.
       'app.left_person(uuid,date)',
       'app.left_sign_ins(date,timestamp with time zone)',

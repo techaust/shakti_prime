@@ -29,6 +29,7 @@ import {
   type AttendanceCheckIn,
   type AttendancePerson,
 } from '../../hr/attendance-load';
+import { onStaffSql } from '../../hr/on-staff';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
@@ -74,7 +75,7 @@ async function ownRecords(ctx: QueryContext): Promise<AttendancePerson[]> {
       shiftId: e.shiftId,
       joinedOn: e.joinedOn,
       leftOn: e.leftOn,
-      active: e.active,
+      active: onStaffSql(e.leftOn),
     })
     .from(e)
     .where(and(eq(e.userId, ctx.principal.id), inArray(e.entityId, [...ctx.entityIds])))

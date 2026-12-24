@@ -8,6 +8,7 @@ import {
   type TestUser,
 } from '@shakti/db/testing';
 import {
+  closeLeftSignIns,
   createEmployee,
   deactivateEmployee,
   executeCommand,
@@ -54,7 +55,7 @@ const statusOf = async (id: string) => {
 };
 
 describe('the night run that closes the sign-ins of people who left', () => {
-  it('does nothing while the Executives are only told', async () => {
+  it('closes nobody while the Executives are only told', async () => {
     const person = await gone(1);
     const forget = vi.fn(() => Promise.resolve());
     expect(await runCloseLeftSignIns({ forget })).toBe(0);
@@ -81,6 +82,35 @@ describe('the night run that closes the sign-ins of people who left', () => {
     forgotten.length = 0;
     await runCloseLeftSignIns({ forget: (id) => Promise.resolve(void forgotten.push(id)) });
     for (const person of people) expect(forgotten).not.toContain(person.id);
+  });
+
+  it('gives every other company its turn when one fails, and then fails the call', async () => {
+    settings.signInAfterLeaving = 'close';
+    const first = await gone(1);
+    const last = await gone(4);
+    const turns: number[] = [];
+    await expect(
+      runCloseLeftSignIns({
+        forget: () => Promise.resolve(),
+        close: async (principal, scope, entityId) => {
+          turns.push(entityId);
+          if (entityId === 1) throw new Error('company 1 broke');
+          return executeCommand(principal, scope, closeLeftSignIns, { entityId });
+        },
+      }),
+    ).rejects.toThrow('company 1 broke');
+    expect(turns).toEqual(expect.arrayContaining([1, 2, 3, 4]));
+    expect(await statusOf(last.id)).toBe('offboarded');
+    expect(await statusOf(first.id)).toBe('active');
+  });
+
+  it('says that somebody suspended has left while the Executives are only told, and closes nobody', async () => {
+    const suspended = await gone(1);
+    const open = await gone(1);
+    await asMigrator((m) => m`update users set status = 'suspended' where id = ${suspended.id}`);
+    expect(await runCloseLeftSignIns({ forget: () => Promise.resolve() })).toBe(0);
+    expect(await statusOf(suspended.id)).toBe('offboarded');
+    expect(await statusOf(open.id)).toBe('active');
   });
 
   it("runs the night's other job whatever becomes of the closing, and then fails the call", async () => {

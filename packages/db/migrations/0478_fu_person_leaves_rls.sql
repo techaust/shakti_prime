@@ -484,7 +484,321 @@ revoke execute on function app.settle_left_statuses(smallint, integer) from publ
 grant execute on function app.settle_left_statuses(smallint, integer) to app_user;
 --> statement-breakpoint
 
--- 12. Whose sign-in the night closed since a moment, for the Executives and HR in the morning (DR9),
+-- 12. Whoever has a last day still to come, today included, is on the staff list and works as before;
+--     the day after, by the date alone and with no job to run, they are not. `active` says only
+--     that no last day is known (`employees_active_check`), so everything that asks who is on the
+--     staff list asks this instead.
+create function app.on_staff(p_left_on date)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select p_left_on is null or p_left_on >= (now() at time zone 'Asia/Kolkata')::date
+$$;
+--> statement-breakpoint
+revoke execute on function app.on_staff(date) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.on_staff(date) to app_user, app_reader;
+--> statement-breakpoint
+-- The functions as they were, but for that question.
+create or replace function app.attendance_covers(p_entity smallint, p_user uuid, p_manager uuid)
+returns boolean
+language sql
+stable
+set search_path = ''
+as $$
+  select app.user_id() is not null
+     and p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))
+     and ((p_user is not null and p_user = app.user_id())
+          or app.has_perm('hr.attendance.manage:all')
+          or app.has_perm('hr.attendance.read:entity')
+          or (app.has_perm('hr.attendance.read:team')
+              and exists (select 1 from public.employees m
+                           where m.id = p_manager and m.entity_id = p_entity
+                             and m.user_id = app.user_id() and app.on_staff(m.left_on))))
+$$;
+--> statement-breakpoint
+create or replace function app.attendance_manages(p_employee uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_employee is null or app.user_id() is null
+     or not app.has_perm('hr.attendance.read:team') then
+    return false;
+  end if;
+  return exists (select 1 from public.employees e
+                   join public.employees m on m.id = e.manager_id and m.entity_id = e.entity_id
+                  where e.id = p_employee
+                    and e.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+                    and m.user_id = app.user_id()
+                    and app.on_staff(m.left_on));
+end
+$$;
+--> statement-breakpoint
+create or replace function app.attendance_people(p_employee_ids uuid[])
+returns TABLE(id uuid, entity_id smallint, name text, user_id uuid, manager_id uuid, shift_id uuid, joined_on date, left_on date, active boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if app.user_id() is null or p_employee_ids is null or cardinality(p_employee_ids) > 500 then
+    return;
+  end if;
+  return query
+    select e.id, e.entity_id, e.name, e.user_id, e.manager_id, e.shift_id, e.joined_on,
+           e.left_on, app.on_staff(e.left_on)
+      from public.employees e
+     where e.id = any (p_employee_ids)
+       and app.attendance_covers(e.entity_id, e.user_id, e.manager_id);
+end
+$$;
+--> statement-breakpoint
+create or replace function app.attendance_person(p_employee uuid)
+returns TABLE(id uuid, entity_id smallint, user_id uuid, manager_id uuid, shift_id uuid, joined_on date, left_on date, active boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if app.user_id() is null or p_employee is null then
+    return;
+  end if;
+  return query
+    select e.id, e.entity_id, e.user_id, e.manager_id, e.shift_id, e.joined_on, e.left_on,
+           app.on_staff(e.left_on)
+      from public.employees e
+     where e.id = p_employee
+       and app.attendance_covers(e.entity_id, e.user_id, e.manager_id);
+end
+$$;
+--> statement-breakpoint
+create or replace function app.attendance_roster(p_entity smallint, p_after_name text, p_after_id uuid, p_limit integer, p_staff_from date default null)
+returns TABLE(id uuid, name text, shift_id uuid, joined_on date, left_on date, active boolean)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := app.user_id();
+  v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 200);
+  v_after uuid := coalesce(p_after_id, '00000000-0000-0000-0000-000000000000'::uuid);
+begin
+  if v_user is null or p_entity is null
+     or not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[])))
+     or not (app.has_perm('hr.attendance.read:team')
+             or app.has_perm('hr.attendance.manage:all')) then
+    return;
+  end if;
+  if app.has_perm('hr.attendance.manage:all') or app.has_perm('hr.attendance.read:entity') then
+    return query
+      select e.id, e.name, e.shift_id, e.joined_on, e.left_on, app.on_staff(e.left_on)
+        from public.employees e
+       where e.entity_id = p_entity
+         and (p_staff_from is null or e.left_on is null or e.left_on >= p_staff_from)
+         and (p_after_name is null or (lower(e.name), e.id) > (lower(p_after_name), v_after))
+       order by lower(e.name), e.id
+       limit v_limit;
+    return;
+  end if;
+  -- Team scope: the caller's own record and the people it manages.
+  return query
+    select e.id, e.name, e.shift_id, e.joined_on, e.left_on, app.on_staff(e.left_on)
+      from public.employees e
+     where e.entity_id = p_entity
+       and (e.user_id = v_user
+            or e.manager_id in (select m.id from public.employees m
+                                 where m.entity_id = p_entity and m.user_id = v_user
+                                   and app.on_staff(m.left_on)))
+       and (p_staff_from is null or e.left_on is null or e.left_on >= p_staff_from)
+       and (p_after_name is null or (lower(e.name), e.id) > (lower(p_after_name), v_after))
+     order by lower(e.name), e.id
+     limit v_limit;
+end
+$$;
+--> statement-breakpoint
+create or replace function app.expense_managed_employees()
+returns SETOF uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if app.user_id() is null or not app.has_perm('finance.expense.approve:team') then
+    return;
+  end if;
+  return query
+    select e.id
+      from public.employees m
+      join public.employees e on e.manager_id = m.id and e.entity_id = m.entity_id
+     where m.user_id = app.user_id()
+       and app.on_staff(m.left_on)
+       and m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+end
+$$;
+--> statement-breakpoint
+create or replace function app.expense_manages(p_employee uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_employee is null or app.user_id() is null
+     or not app.has_perm('finance.expense.approve:team') then
+    return false;
+  end if;
+  return exists (select 1 from public.employees e
+                   join public.employees m on m.id = e.manager_id and m.entity_id = e.entity_id
+                  where e.id = p_employee
+                    and e.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+                    and m.user_id = app.user_id()
+                    and app.on_staff(m.left_on));
+end
+$$;
+--> statement-breakpoint
+create or replace function app.hr_manages(p_manager uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_manager is null or app.user_id() is null
+     or not app.has_perm('hr.leave.approve:team') then
+    return false;
+  end if;
+  return exists (select 1 from public.employees m
+                  where m.id = p_manager and m.user_id = app.user_id() and app.on_staff(m.left_on));
+end
+$$;
+--> statement-breakpoint
+create or replace function app.leave_sole_approver(p_request uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := app.user_id();
+  v_entity smallint;
+  v_employee_user uuid;
+  v_manager uuid;
+begin
+  if v_user is null or not app.has_perm('hr.leave.approve:team') then
+    raise exception 'hr.leave.approve is required' using errcode = '42501';
+  end if;
+  select r.entity_id, e.user_id, e.manager_id into v_entity, v_employee_user, v_manager
+    from public.leave_requests r
+    join public.employees e on e.id = r.employee_id and e.entity_id = r.entity_id
+   where r.id = p_request and r.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+  if not found then
+    raise exception 'the leave is outside the request' using errcode = '42501';
+  end if;
+  if not exists (select 1 from public.user_entity_roles uer
+                   join public.roles ro on ro.id = uer.role_id and ro.archived_at is null
+                  where uer.user_id = v_user and uer.entity_id = v_entity
+                    and ro.key = 'executive') then
+    return false;
+  end if;
+  return not exists (
+    select 1
+      from public.user_entity_roles uer
+      join public.users u on u.id = uer.user_id and u.status = 'active'
+      join public.roles ro on ro.id = uer.role_id and ro.archived_at is null
+      join public.role_permissions rp on rp.role_id = ro.id
+                                     and rp.permission_key = 'hr.leave.approve'
+     where uer.entity_id = v_entity and uer.user_id <> v_user
+       and uer.user_id is distinct from v_employee_user
+       and (rp.scope in ('entity', 'all')
+            or (rp.scope = 'team'
+                and exists (select 1 from public.employees m
+                             where m.id = v_manager and m.user_id = uer.user_id and app.on_staff(m.left_on)))));
+end
+$$;
+--> statement-breakpoint
+drop policy leave_requests_insert on leave_requests;
+--> statement-breakpoint
+create policy leave_requests_insert on leave_requests for insert to app_user with check (
+  entity_id = any ((select app.entity_ids())::int[])
+  and requested_by = (select app.user_id())
+  and state = 'requested'
+  and exists (select 1 from employees e
+               where e.id = leave_requests.employee_id and e.entity_id = leave_requests.entity_id
+                 and app.on_staff(e.left_on)
+                 and ((e.user_id = (select app.user_id())
+                       and (select app.has_perm('hr.leave.request:own')))
+                      or (select app.has_perm('hr.employee.write:all'))))
+  and exists (select 1 from leave_types t
+               where t.id = leave_requests.leave_type_id and t.archived_at is null
+                 and (t.entity_id is null or t.entity_id = leave_requests.entity_id)));
+--> statement-breakpoint
+drop policy attendance_events_insert on attendance_events;
+--> statement-breakpoint
+create policy attendance_events_insert on attendance_events for insert to app_user with check (
+  entity_id = any ((select app.entity_ids())::int[])
+  and (select app.has_perm('hr.attendance.record:own'))
+  and created_by = (select app.user_id())
+  and exists (select 1 from employees e
+               where e.id = attendance_events.employee_id
+                 and e.entity_id = attendance_events.entity_id
+                 and e.user_id = (select app.user_id())
+                 and app.on_staff(e.left_on))
+  and exists (select 1 from files f
+               where f.id = attendance_events.selfie_file_id
+                 and f.entity_id = attendance_events.entity_id
+                 and f.purpose = 'attendance_selfie'
+                 and f.created_by = (select app.user_id())
+                 and f.status not in ('pending', 'rejected')
+                 and f.deleted_at is null)
+  and (project_id is null
+       or exists (select 1 from project_assignments a
+                    join projects p on p.id = a.project_id and p.entity_id = a.entity_id
+                   where a.project_id = attendance_events.project_id
+                     and a.entity_id = attendance_events.entity_id
+                     and a.person_id = (select app.user_id())
+                     and p.site_id = attendance_events.customer_site_id)));
+--> statement-breakpoint
+drop policy expense_claims_insert on expense_claims;
+--> statement-breakpoint
+create policy expense_claims_insert on expense_claims for insert to app_user with check (
+  entity_id = any ((select app.entity_ids())::int[])
+  and (select app.has_perm('finance.expense.submit:own'))
+  and created_by = (select app.user_id())
+  and state = 'draft'
+  and exists (select 1 from employees e
+               where e.id = expense_claims.employee_id
+                 and e.entity_id = expense_claims.entity_id
+                 and e.user_id = (select app.user_id())
+                 and app.on_staff(e.left_on)));
+--> statement-breakpoint
+drop policy regularisations_insert on regularisations;
+--> statement-breakpoint
+create policy regularisations_insert on regularisations for insert to app_user with check (
+  entity_id = any ((select app.entity_ids())::int[])
+  and requested_by = (select app.user_id())
+  and state = 'requested'
+  and exists (select 1 from employees e
+               where e.id = regularisations.employee_id
+                 and e.entity_id = regularisations.entity_id
+                 and ((e.user_id = (select app.user_id()) and app.on_staff(e.left_on)
+                       and (select app.has_perm('hr.attendance.record:own')))
+                      or (select app.has_perm('hr.attendance.manage:all')))));
+--> statement-breakpoint
+
+-- 13. Whose sign-in the night closed since a moment, for the Executives and HR in the morning (DR9),
 --     from the trail: a row for each company of the request that has them on its staff list, or, for
 --     whoever manages people, where they hold a role; with their name, whether that company has put
 --     them back since, and whether the sign-in is still closed. Somebody back on the list who can
@@ -502,7 +816,8 @@ begin
       using errcode = '42501';
   end if;
   return query
-    select c.id::smallint, u.id, coalesce(e.name, u.name), e.id, coalesce(e.active, false),
+    select c.id::smallint, u.id, coalesce(e.name, u.name), e.id,
+           coalesce(e.id is not null and app.on_staff(e.left_on), false),
            u.status not in ('active', 'invited')
       from (select distinct a.aggregate_id::uuid as id
               from public.audit_logs a
@@ -516,7 +831,7 @@ begin
      where (e.id is not null
             or (v_admin and exists (select 1 from public.user_entity_roles r
                                      where r.user_id = u.id and r.entity_id = c.id)))
-       and not (u.status in ('active', 'invited') and coalesce(e.active, true))
+       and not (u.status in ('active', 'invited') and (e.id is null or app.on_staff(e.left_on)))
      order by lower(coalesce(e.name, u.name)), u.id, c.id;
 end
 $$;
@@ -526,7 +841,7 @@ revoke execute on function app.night_closed_sign_ins(timestamptz) from public, r
 grant execute on function app.night_closed_sign_ins(timestamptz) to app_user, app_reader;
 --> statement-breakpoint
 
--- 13. What HR's change of a record's sign-in keeps beside it.
+-- 14. What HR's change of a record's sign-in keeps beside it.
 grant update (former_user_id, former_user_on) on employees to app_user;
 --> statement-breakpoint
 alter table notification_preferences validate constraint notification_preferences_type_check;

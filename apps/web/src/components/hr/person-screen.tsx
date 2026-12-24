@@ -43,6 +43,7 @@ import { leaveNotBack } from '../../screens/leaving';
 import type { LeavingFacts } from '../leaving/left-question';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { LeavesOn } from '../leaving/leaves-on';
 import { useCommand } from '../screens/use-command';
 import {
   companyName,
@@ -182,9 +183,14 @@ export function PersonScreen({
     [t('company'), companyName(companies, employee.entityId)],
     [
       t('status'),
-      <StatusBadge key="status" tone={employee.active ? 'success' : 'neutral'}>
+      <StatusBadge
+        key="status"
+        tone={!employee.active ? 'neutral' : employee.leftOn === null ? 'success' : 'warning'}
+      >
         {employee.active
-          ? hr('onStaff')
+          ? employee.leftOn === null
+            ? hr('onStaff')
+            : hr('leavesOn', { date: formatDate(employee.leftOn) })
           : t('leftOn', { date: formatDate(employee.leftOn ?? employee.joinedOn) })}
       </StatusBadge>,
     ],
@@ -285,6 +291,9 @@ export function PersonScreen({
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
+      {editable && employee.leftOn !== null ? (
+        <LeavesOn employeeId={employee.id} name={employee.name} leftOn={employee.leftOn} />
+      ) : null}
       {editable ? (
         <div className="flex flex-wrap gap-2">
           <Button
@@ -317,7 +326,7 @@ export function PersonScreen({
               ask('left', e.currentTarget);
             }}
           >
-            {t('markLeft')}
+            {t(employee.leftOn === null ? 'markLeft' : 'changeLastDay')}
           </Button>
         </div>
       ) : canEdit ? (
@@ -422,6 +431,7 @@ export function PersonScreen({
         <LeftQuestion
           employeeId={employee.id}
           name={employee.name}
+          leftOn={employee.leftOn}
           facts={leaving ?? { leaving: undefined, closesItself: false, standing: undefined }}
           companies={companyNames}
           returnFocusTo={returnFocusTo}

@@ -391,7 +391,7 @@ const eventCatalogue = {
   'hr.employee.reinstated': {
     meaning:
       'HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed.',
-    emittedBy: ['hr.employee.reinstate'],
+    emittedBy: ['hr.employee.leaving.cancel', 'hr.employee.reinstate'],
     subscribed: false,
     payload: z.object({ employeeId: IdSchema }).strict(),
   },

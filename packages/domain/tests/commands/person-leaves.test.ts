@@ -22,9 +22,12 @@ import {
   createTestMobileDevice,
   createTestTeam,
   createTestUser,
+  inLetters,
   principalFor,
+  testPhone,
   testTag,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { resolvePrincipalFromGrants } from '../../src/auth/resolve-principal';
@@ -34,16 +37,20 @@ import { inviteUser } from '../../src/commands/admin/invite-user';
 import { setUserRoles } from '../../src/commands/admin/set-user-roles';
 import { archiveTeam } from '../../src/commands/admin/teams';
 import { reactivateUser, suspendUser } from '../../src/commands/admin/user-status';
+import { createLead } from '../../src/commands/crm/create-lead';
 import { closeLeftSignIns } from '../../src/commands/hr/close-left-sign-ins';
 import {
+  cancelLeaving,
   createEmployee,
   deactivateEmployee,
   reinstateEmployee,
   updateEmployee,
 } from '../../src/commands/hr/employees';
 import { notifyEvent, scanNotices } from '../../src/commands/notifications/notify';
+import { ownEmployee } from '../../src/hr/own-employee';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { listEmployees } from '../../src/queries/hr/hr';
 import {
   listLeftSignIns,
   listNightClosed,
@@ -125,12 +132,15 @@ async function onStaff(userId: string, name: string, entityId: number): Promise<
 const leaves = (employeeId: string, leftOn: string) =>
   run<EmployeeDto>(hr, deactivateEmployee, { id: employeeId, leftOn });
 
-/** Back on the staff list, from the day after their last one. */
+/** Back on the staff list: a last day not over is taken back, a past one put right from the day after. */
 const takenBack = async (employeeId: string, who: Principal = hr) => {
   const [row] = await asMigrator(
     (m) => m<{ back: string }[]>`
       select (left_on + 1)::text as back from employees where id = ${employeeId}`,
   );
+  if (row !== undefined && row.back > day(0)) {
+    return run<EmployeeDto>(who, cancelLeaving, { id: employeeId });
+  }
   return run<EmployeeDto>(who, reinstateEmployee, {
     id: employeeId,
     backFrom: row?.back,
@@ -1053,7 +1063,7 @@ describe('hr.employee.reinstate: back on the staff list', () => {
     expect(events.map((x) => x.type)).toEqual(['hr.employee.left', 'hr.employee.reinstated']);
   });
 
-  it('takes a day after the last one and not still to come, save for a last day itself to come', async () => {
+  it('takes a day after the last one and not still to come', async () => {
     const p = await staff();
     await expect(back(hr, p.employeeId, day(0))).rejects.toMatchObject({
       details: { reason: 'employee_on_staff' },
@@ -1066,11 +1076,6 @@ describe('hr.employee.reinstate: back on the staff list', () => {
       details: { reason: 'employee_back_ahead' },
     });
     await back(hr, p.employeeId, day(0));
-    await leaves(p.employeeId, day(10));
-    await expect(back(hr, p.employeeId, day(12))).rejects.toMatchObject({
-      details: { reason: 'employee_back_ahead' },
-    });
-    await back(hr, p.employeeId, day(11));
   });
 
   it('is no way back for oneself: not their record, nor another one with their sign-in', async () => {
@@ -1118,6 +1123,129 @@ describe('hr.employee.reinstate: back on the staff list', () => {
       details: { reason: 'employee_missing' },
     });
     expect(await waiting(exec, p.id)).toBeDefined();
+  });
+});
+
+describe('a last day that is not over yet', () => {
+  /** The day goes by: today is the day after the last one. */
+  const passes = (employeeId: string) =>
+    asMigrator((m) => m`update employees set left_on = ${day(-1)} where id = ${employeeId}`);
+  const listed = async (name: string) => {
+    const page = await asPrincipal(hr, (ctx) => listEmployees(ctx, { q: name, limit: 50 }));
+    return page.items.find((i) => i.name === name);
+  };
+
+  it('leaves the person on the staff list and at work until it is over, by the date alone', async () => {
+    const boss = await staff([{ entityId: E, roleKey: 'sales_team_lead' }]);
+    const p = await staff();
+    const answered = await run<EmployeeDto>(hr, deactivateEmployee, {
+      id: p.employeeId,
+      leftOn: day(30),
+    });
+    expect(answered).toMatchObject({ active: true, leftOn: day(30) });
+    expect(await listed(p.name)).toMatchObject({ active: true, leftOn: day(30) });
+    const own = principalFor('store_manager', [E], { id: p.id });
+    const mine = () => asPrincipal(own, (ctx) => ownEmployee(ctx, E));
+    expect((await mine()).id).toBe(p.employeeId);
+    // HR still changes their record, and they may be somebody's manager.
+    await expect(linked(p.employeeId, p.id)).resolves.toMatchObject({ active: true });
+    await run(hr, deactivateEmployee, { id: boss.employeeId, leftOn: day(0) });
+    await expect(
+      run(hr, updateEmployee, {
+        id: p.employeeId,
+        userId: p.id,
+        name: p.name,
+        phone: null,
+        managerId: boss.employeeId,
+        shiftId: null,
+        office: null,
+        joinedOn: '2024-04-01',
+      }),
+    ).resolves.toMatchObject({ managerId: boss.employeeId });
+    const reads = () =>
+      asPrincipal(principalFor('sales_team_lead', [E], { id: boss.id }), async ({ tx }) => {
+        const [row] = (await tx.execute(
+          sql`select app.hr_manages(${boss.employeeId}::uuid) as manages`,
+        )) as unknown as { manages: boolean }[];
+        return row?.manages;
+      });
+    expect(await reads()).toBe(true);
+    // Nobody ran a job.
+    await passes(p.employeeId);
+    await passes(boss.employeeId);
+    expect(await listed(p.name)).toBeUndefined();
+    await expect(mine()).rejects.toMatchObject({ details: { reason: 'own_employee_missing' } });
+    expect(await reads()).toBe(false);
+    await expect(linked(p.employeeId, p.id)).rejects.toMatchObject({
+      details: { reason: 'employee_inactive' },
+    });
+  });
+
+  it('is given another day or taken back until then, and neither once it is over', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(5));
+    expect(
+      await run<EmployeeDto>(hr, deactivateEmployee, { id: p.employeeId, leftOn: day(9) }),
+    ).toMatchObject({ active: true, leftOn: day(9) });
+    await expect(
+      run(hr, updateEmployee, {
+        id: p.employeeId,
+        userId: p.id,
+        name: p.name,
+        phone: null,
+        managerId: null,
+        shiftId: null,
+        office: null,
+        joinedOn: day(10),
+      }),
+    ).rejects.toMatchObject({ details: { reason: 'employee_left_before_joining' } });
+    expect(await run<EmployeeDto>(hr, cancelLeaving, { id: p.employeeId })).toMatchObject({
+      active: true,
+      leftOn: null,
+    });
+    await expect(run(hr, cancelLeaving, { id: p.employeeId })).rejects.toMatchObject({
+      details: { reason: 'employee_on_staff' },
+    });
+    await leaves(p.employeeId, day(0));
+    await passes(p.employeeId);
+    await expect(run(hr, cancelLeaving, { id: p.employeeId })).rejects.toMatchObject({
+      details: { reason: 'employee_leaving_over' },
+    });
+    await expect(
+      run(hr, deactivateEmployee, { id: p.employeeId, leftOn: day(9) }),
+    ).rejects.toMatchObject({ details: { reason: 'employee_inactive' } });
+    expect(await waiting(exec, p.id)).toBeDefined();
+  });
+
+  it('is never put off or taken back by the person themselves', async () => {
+    const person = await createTestUser([{ entityId: E, roleKey: 'hr_admin' }]);
+    const self = principalFor('hr_admin', [E], { id: person.id });
+    const record = await onStaff(person.id, 'HR who leaves', E);
+    // HR may write down its own last day once; after that another person in HR changes it.
+    await run(self, deactivateEmployee, { id: record, leftOn: day(3) });
+    const refused = { code: 'forbidden', details: { reason: 'employee_own_return' } };
+    await expect(run(self, cancelLeaving, { id: record })).rejects.toMatchObject(refused);
+    await expect(
+      run(self, deactivateEmployee, { id: record, leftOn: day(300) }),
+    ).rejects.toMatchObject(refused);
+    await expect(run(hr, cancelLeaving, { id: record })).resolves.toMatchObject({ leftOn: null });
+  });
+
+  it('is taken back only by whoever keeps the staff list, in a company of theirs', async () => {
+    const p = await staff();
+    await leaves(p.employeeId, day(3));
+    for (const who of [
+      gm,
+      workers(),
+      principalFor('agent:chief', [E], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
+    ]) {
+      await expect(run(who, cancelLeaving, { id: p.employeeId })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    await expect(
+      run({ ...hr, entityIds: [OTHER] }, cancelLeaving, { id: p.employeeId }),
+    ).rejects.toMatchObject({ details: { reason: 'employee_missing' } });
   });
 });
 
@@ -1208,8 +1336,8 @@ describe("what still stands in a person's name", () => {
       await asMigrator(async (m) => {
         await m`insert into crews (id, entity_id, name, lead_id, created_by)
                 values (${crew}, ${E}, ${`Crew ${inLetters(crew.slice(-6))}`}, ${p.id}, ${exec.id})`;
-        await m`insert into crew_members (crew_id, person_id, entity_id)
-                values (${crew}, ${p.id}, ${E})`;
+        await m`insert into crew_members (id, crew_id, person_id, entity_id, created_by)
+                values (${newId()}, ${crew}, ${p.id}, ${E}, ${exec.id})`;
       });
       await slot({ engineer: p.id }, 3, 'proposed');
       await slot({ crew }, 4, 'proposed');

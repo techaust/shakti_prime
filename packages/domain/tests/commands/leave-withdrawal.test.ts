@@ -561,10 +561,10 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
   });
 
   it('works for a person who has left', async () => {
-    const { employee, principal } = await staff('field_engineer');
+    const { employee, principal } = await staff('field_engineer', { joinedOn: '2024-01-01' });
     const leave = await approved(employee.id, '2035-07-16', '2035-07-20');
     await follow(leave.id);
-    await run(hr, deactivateEmployee, { id: employee.id, leftOn: '2035-07-17' });
+    await run(hr, deactivateEmployee, { id: employee.id, leftOn: '2025-07-17' });
     const answer = await run<LeaveWithdrawnDto>(hr, withdrawLeave, withdrawal(leave, '2035-07-17'));
     expect(answer).toMatchObject({ daysReturned: 3, daysKept: 2 });
     await follow(leave.id);

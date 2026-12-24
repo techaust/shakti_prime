@@ -411,6 +411,7 @@ const ACTIONS = {
   'hr.employee.update': 'employeeUpdate',
   'hr.employee.deactivate': 'employeeDeactivate',
   'hr.employee.reinstate': 'employeeReinstate',
+  'hr.employee.leaving.cancel': 'employeeLeavingCancel',
   'hr.sign_in.close_left': 'signInCloseLeft',
   'hr.shift.set': 'shiftSet',
   'hr.holiday.set': 'holidaySet',

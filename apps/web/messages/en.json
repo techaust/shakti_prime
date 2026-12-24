@@ -623,7 +623,8 @@
     "employee_manager_cycle": "This manager reports to the person, so they cannot be their manager. Choose another manager.",
     "employee_left_before_joining": "The leaving date is before the joining date. Check both dates.",
     "employee_on_staff": "This person is on the staff list already. Reload the page to see them.",
-    "employee_own_return": "You are marked as left, so you can't put yourself back on a staff list. Ask another person in HR.",
+    "employee_own_return": "Your last day is set, so you can't change it or put yourself back on a staff list. Ask another person in HR.",
+    "employee_leaving_over": "Their last day is over. Reload the page, then put them back on the staff list.",
     "employee_back_before_leaving": "The day they come back must be after their last day. Check the date.",
     "employee_back_ahead": "The day they come back is still to come. Put them back on that day.",
     "shift_missing": "This shift is no longer on the list. Refresh the page to see the current shifts.",
@@ -3602,6 +3603,7 @@
       "employeeUpdate": "Staff details changed",
       "employeeDeactivate": "Person marked as left",
       "employeeReinstate": "Person put back on the staff list",
+      "employeeLeavingCancel": "Last day on the staff taken back",
       "shiftSet": "Shift saved",
       "holidaySet": "Holiday list changed",
       "leaveTypeSet": "Leave type saved",
@@ -11560,6 +11562,7 @@
   },
   "hr": {
     "none": "None",
+    "leavesOn": "Leaves on {date}",
     "onStaff": "On the staff",
     "left": "Left",
     "yes": "Yes",
@@ -11660,6 +11663,7 @@
       "askLeave": "Ask for leave",
       "changeBalance": "Change leave balance",
       "markLeft": "Mark as left",
+      "changeLastDay": "Change last day",
       "putBack": "Put back on the staff list",
       "balances": "Leave balance",
       "balancesCaption": "Days of each leave type",
@@ -15746,7 +15750,9 @@
     },
     "question": {
       "title": "Mark {name} as left?",
-      "record": "Their record and leave history stay. They can no longer ask for leave.",
+      "titleChange": "Change the last day of {name}?",
+      "until": "Until their last day is over they work as before. Until then you can change the day or take it back.",
+      "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but the days between stay without their check-ins.",
       "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
       "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
       "signInClosed": "Their sign-in is closed already.",
@@ -15761,7 +15767,14 @@
       "dateHelper": "As DD-MM-YYYY.",
       "leftOnMissing": "Type the day the person left.",
       "submit": "Mark as left",
-      "saved": "{name} is marked as left."
+      "submitChange": "Change last day",
+      "saved": "The last day of {name} is {date}."
+    },
+    "leavesOn": {
+      "title": "The last day of {name} is {date}",
+      "detail": "Until that day is over they work as before.",
+      "takeBack": "Take it back",
+      "done": "{name} stays on the staff list."
     },
     "reinstate": {
       "title": "Put {name} back on the staff list?",

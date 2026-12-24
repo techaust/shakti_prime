@@ -125,8 +125,8 @@ beforeAll(async () => {
   });
   bEmployee = await employee('Bina', { userId: callerB.id });
   helper = await employee('Chetan', { managerId: leadEmployee.id });
-  left = await employee('Dev', { managerId: leadEmployee.id });
-  await run(hr, deactivateEmployee, { id: left.id, leftOn: '2031-06-30' });
+  left = await employee('Dev', { managerId: leadEmployee.id, joinedOn: '2024-01-01' });
+  await run(hr, deactivateEmployee, { id: left.id, leftOn: '2025-06-30' });
 
   await run(hr, adjustLeave, {
     employeeId: aEmployee.id,

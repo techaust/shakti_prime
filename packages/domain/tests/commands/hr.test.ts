@@ -209,14 +209,17 @@ describe('hr.employee.create, .update and .deactivate', () => {
       graceMinutes: 10,
       weeklyOffDays: [7],
     });
-    const boss = await run<EmployeeDto>(hr, createEmployee, employeeInput({ name: `Boss ${TAG}` }));
+    const boss = await run<EmployeeDto>(hr, createEmployee, {
+      ...employeeInput({ name: `Boss ${TAG}` }),
+      joinedOn: '2024-01-01',
+    });
     const worker = await run<EmployeeDto>(
       hr,
       createEmployee,
       employeeInput({ name: `Worker ${TAG}`, managerId: boss.id, shiftId: oldShift.id }),
     );
     await run(hr, setShift, { ...oldShift, archived: true });
-    await run(hr, deactivateEmployee, { id: boss.id, leftOn: '2031-01-31' });
+    await run(hr, deactivateEmployee, { id: boss.id, leftOn: '2025-01-31' });
     const edited = await run<EmployeeDto>(hr, updateEmployee, {
       id: worker.id,
       userId: null,
@@ -363,19 +366,19 @@ describe('hr.employee.create, .update and .deactivate', () => {
       managerId: leadEmployee.id,
       shiftId: shift.id,
       office: 'Pune',
-      joinedOn: '2030-02-01',
+      joinedOn: '2024-02-01',
     });
-    expect(updated).toMatchObject({ name: `Moved ${TAG}`, office: 'Pune', joinedOn: '2030-02-01' });
+    expect(updated).toMatchObject({ name: `Moved ${TAG}`, office: 'Pune', joinedOn: '2024-02-01' });
     expect(
-      await failure(hr, deactivateEmployee, { id: temp.id, leftOn: '2030-01-15' }),
+      await failure(hr, deactivateEmployee, { id: temp.id, leftOn: '2024-01-15' }),
     ).toMatchObject({ code: 'validation_failed', reason: 'employee_left_before_joining' });
     const left = await run<EmployeeDto>(hr, deactivateEmployee, {
       id: temp.id,
-      leftOn: '2030-12-31',
+      leftOn: '2025-12-31',
     });
-    expect(left).toMatchObject({ active: false, leftOn: '2030-12-31' });
+    expect(left).toMatchObject({ active: false, leftOn: '2025-12-31' });
     expect(
-      await failure(hr, deactivateEmployee, { id: temp.id, leftOn: '2031-01-01' }),
+      await failure(hr, deactivateEmployee, { id: temp.id, leftOn: '2026-01-01' }),
     ).toMatchObject({ code: 'conflict', reason: 'employee_inactive' });
     expect(
       await failure(hr, requestLeave, {

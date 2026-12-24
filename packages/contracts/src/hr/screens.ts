@@ -27,7 +27,10 @@ export const EmployeeRowDto = z
     name: z.string(),
     office: z.string().nullable(),
     joinedOn: CalendarDateSchema,
+    /** On the staff list now: no last day, or one that is not over. */
     active: z.boolean(),
+    /** Their last day, still to come while they are active. */
+    leftOn: CalendarDateSchema.nullable(),
     managerName: z.string().nullable(),
     shiftName: z.string().nullable(),
     /** The person signs in to the BOS. */

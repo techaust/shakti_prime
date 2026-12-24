@@ -3,6 +3,7 @@
 import {
   AdjustLeaveInput,
   CancelLeaveInput,
+  CancelLeavingInput,
   CreateEmployeeInput,
   DeactivateEmployeeInput,
   DecideLeaveInput,
@@ -46,6 +47,7 @@ import {
   adjustLeave as adjustLeaveCommand,
   approveLeave as approveLeaveCommand,
   cancelLeave as cancelLeaveCommand,
+  cancelLeaving as cancelLeavingCommand,
   createEmployee as createEmployeeCommand,
   deactivateEmployee as deactivateEmployeeCommand,
   executeCommand,
@@ -135,6 +137,20 @@ export async function deactivateEmployee(
     'deactivateEmployee',
     DeactivateEmployeeInput,
     deactivateEmployeeCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** A last day that is not over yet is taken back. */
+export async function cancelLeaving(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<EmployeeDto>> {
+  return hrCommand(
+    'cancelLeaving',
+    CancelLeavingInput,
+    cancelLeavingCommand,
     rawInput,
     idempotencyKey,
   );

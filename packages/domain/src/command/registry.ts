@@ -380,6 +380,7 @@ import { draftReorders, removeReorderRule, setReorderRule } from '../commands/pr
 import {
   createEmployee,
   deactivateEmployee,
+  cancelLeaving,
   reinstateEmployee,
   updateEmployee,
 } from '../commands/hr/employees';
@@ -871,6 +872,7 @@ export const commands = Object.freeze({
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,
   [deactivateEmployee.name]: deactivateEmployee,
+  [cancelLeaving.name]: cancelLeaving,
   [reinstateEmployee.name]: reinstateEmployee,
   [closeLeftSignIns.name]: closeLeftSignIns,
   [setShift.name]: setShift,

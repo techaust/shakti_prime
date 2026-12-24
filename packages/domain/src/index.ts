@@ -1390,6 +1390,7 @@ export {
 export {
   createEmployee,
   deactivateEmployee,
+  cancelLeaving,
   reinstateEmployee,
   updateEmployee,
 } from './commands/hr/employees';

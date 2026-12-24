@@ -519,6 +519,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
   'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
   'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -885,6 +886,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     joinedOn: '2030-01-01',
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.leaving.cancel': { id: newId() },
+  'hr.employee.reinstate': { id: newId(), backFrom: '2026-01-02', reason: 'Refused return' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
