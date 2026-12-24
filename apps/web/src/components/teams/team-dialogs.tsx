@@ -7,8 +7,9 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { archiveTeam, createTeam, renameTeam } from '../../actions/teams';
 import type { PageCompany } from '../../screens/company-page';
+import { useFailureSentence } from '../companies/failure-sentence';
 import { FormDialog } from '../companies/form-dialog';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
@@ -126,6 +127,7 @@ export function ArchiveTeamQuestion({
   const t = useTranslations('teams.archiveDialog');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(archiveTeam);
+  const refusal = useFailureSentence(failure);
   const inTheWay = failure === undefined ? undefined : IN_THE_WAY[failure.error];
   return (
     <Question
@@ -144,12 +146,9 @@ export function ArchiveTeamQuestion({
       serious
       pending={pending}
       error={
-        failure === undefined ? undefined : failure.count === undefined ||
-          inTheWay === undefined ? (
-          <FailureMessage failure={failure} />
-        ) : (
-          t(inTheWay, { count: failure.count })
-        )
+        failure?.count === undefined || inTheWay === undefined
+          ? refusal
+          : t(inTheWay, { count: failure.count })
       }
       onConfirm={() => {
         run({ teamId: team.id }, onDone);

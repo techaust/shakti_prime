@@ -1123,7 +1123,7 @@
       "role": "Role: {role}"
     },
     "changePassword": {
-      "title": "Change your password",
+      "title": "Password",
       "current": "Current password",
       "next": "New password",
       "confirm": "Type the new password again",
@@ -1615,24 +1615,18 @@
     }
   },
   "profile": {
-    "title": "Your profile",
-    "intro": "How the screens look for you, your password, where you are signed in and whether you take new leads.",
-    "presence": {
-      "heading": "Taking new leads",
-      "intro": "When you are present, a qualified lead can be given to you if your manager has made you a Lead Converter. Switch to away when you cannot take more.",
-      "label": "I am present in {company}",
-      "present": "You are present in {company}.",
-      "away": "You are away in {company}."
-    },
+    "title": "Password and devices",
+    "intro": "Your password, the phone your calls ring first and where you are signed in.",
     "dialPhone": {
-      "heading": "Your phone for calls",
+      "heading": "Your mobile numbers",
       "intro": "When you call a customer from the screen, this phone rings first. Answer it, and the customer's phone rings next.",
       "label": "Your phone number",
       "labelIn": "Your phone number for {company}",
       "helper": "Your 10-digit mobile number. Leave it empty to stop calling from the screen.",
-      "save": "Save",
-      "saved": "Your phone for calls is saved.",
-      "cleared": "Your phone for calls is removed."
+      "save": "Save numbers",
+      "saved": "{count, plural, one {Your phone for calls is saved.} other {Your phones for calls are saved.}}",
+      "partly": "{saved, plural, =0 {Nothing was saved.} one {# number is saved.} other {# numbers are saved.}} See what is wrong under the others.",
+      "unsaved": "{count, plural, one {# change not saved} other {# changes not saved}}"
     },
     "signIns": {
       "heading": "Where you are signed in",
@@ -1642,20 +1636,21 @@
       "noOtherSessions": "You are signed in on this browser only.",
       "noPhones": "No phone is signed in to the field app.",
       "thisDevice": "This browser",
-      "started": "Signed in <time>{when}</time>",
-      "lastSeen": "Last active <time>{when}</time>",
+      "started": "Since <time>{when}</time>",
       "address": "Network address {address}",
       "phone": "Android phone",
-      "lastUsed": "Last used <time>{when}</time>",
       "signOut": "Sign out",
       "signOutLabel": "Sign out {device}",
-      "confirmTitle": "Sign out {device}",
+      "confirmTitle": "Sign out {device}?",
       "confirmIntro": "Type your password to confirm it is you. The device is signed out straight away.",
       "password": "Your password",
       "submit": "Sign out",
       "doneSession": "That browser is signed out.",
       "donePhone": "That phone is signed out. The field app asks for the email and password the next time it is opened.",
-      "loadFailed": "We couldn't show where you are signed in. Reload the page to try again."
+      "loadFailed": "We couldn't show where you are signed in. Reload the page to try again.",
+      "device": "Device",
+      "lastUse": "Last used",
+      "action": "What to do with it"
     }
   },
   "mail": {

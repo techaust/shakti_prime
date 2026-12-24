@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { revokeMobileDevice } from '../../actions/field';
 import { formatDateTime } from '../../screens/format';
 import { DateTime } from '../date-time';
+import { useFailureSentence } from '../companies/failure-sentence';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
@@ -190,6 +191,7 @@ function SignPhoneOut({
   const common = useTranslations('common');
   const router = useRouter();
   const { run, pending, failure } = useCommand(revokeMobileDevice);
+  const refusal = useFailureSentence(failure);
   return (
     <Question
       open
@@ -201,7 +203,7 @@ function SignPhoneOut({
       confirmLabel={t('signOut')}
       keepLabel={t('keep')}
       pending={pending}
-      error={failure === undefined ? undefined : <FailureMessage failure={failure} />}
+      error={refusal}
       onConfirm={() => {
         run({ id: phone.id }, () => {
           toast.success(t('done'));

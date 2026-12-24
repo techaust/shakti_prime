@@ -6,7 +6,7 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { clearSignInLock, reactivateUser, resetTwoFactor, suspendUser } from '../../actions/admin';
 import type { ActionResult } from '../../actions/result';
-import { FailureMessage } from '../screens/failure';
+import { useFailureSentence } from '../companies/failure-sentence';
 import { useCommand } from '../screens/use-command';
 
 /** What is done to a person's access, each after a question of its own. */
@@ -52,6 +52,7 @@ export function PersonQuestion({
   const t = useTranslations('users');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(ACTIONS[act]);
+  const refusal = useFailureSentence(failure);
   const words = WORDS[act];
   const name = user.displayName;
   return (
@@ -70,7 +71,7 @@ export function PersonQuestion({
       keepLabel={t(`${words}.keep`)}
       serious={act === 'suspend' || act === 'reset'}
       pending={pending}
-      error={failure === undefined ? undefined : <FailureMessage failure={failure} />}
+      error={refusal}
       {...(act === 'suspend'
         ? {
             reason: {

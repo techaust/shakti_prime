@@ -11,6 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { revokeSession } from '../../actions/admin';
 import { DateTime, momentValues } from '../date-time';
+import { useFailureSentence } from '../companies/failure-sentence';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 import { useDeviceName } from './device-name';
@@ -158,6 +159,7 @@ function EndSession({
   const common = useTranslations('common');
   const router = useRouter();
   const { run, pending, failure } = useCommand(revokeSession);
+  const refusal = useFailureSentence(failure);
   return (
     <Question
       open
@@ -169,7 +171,7 @@ function EndSession({
       confirmLabel={t('signOut')}
       keepLabel={t('keep')}
       pending={pending}
-      error={failure === undefined ? undefined : <FailureMessage failure={failure} />}
+      error={refusal}
       onConfirm={() => {
         run({ sessionId: session.id }, () => {
           toast.success(t('done'));
