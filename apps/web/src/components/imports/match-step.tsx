@@ -405,7 +405,7 @@ function GoesInto({
   const note =
     field === undefined ? t('unmatched') : needed.includes(field) ? t('needed') : undefined;
   return (
-    <span className="flex w-full min-w-0 flex-col gap-1 md:w-72">
+    <span className="flex w-full min-w-0 flex-col gap-1 md:w-[min(18rem,30vw)]">
       <Select
         value={field ?? ''}
         aria-label={t('fieldOf', { column })}

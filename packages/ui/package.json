@@ -12,6 +12,7 @@
     "./styles.css": "./src/styles.css",
     "./password-input": "./src/password-input.tsx",
     "./class-rules": "./src/class-rules.ts",
+    "./asked": "./src/asked.tsx",
     "./bar-chart": "./src/bar-chart.tsx",
     "./beside-row": "./src/beside-row.tsx",
     "./changed-facts": "./src/changed-facts.tsx",

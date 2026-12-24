@@ -27,7 +27,7 @@ import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFailureWords } from './failure-words';
-import type { ReceiveMoved } from './receive-moved';
+import type * as Told from './receive-moved';
 
 // J8: a certificate number is checked against its shape as it is scanned or typed.
 const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
@@ -71,13 +71,13 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   const failureWords = useFailureWords();
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
-  const again = useQuery<{ now: ReceiveGoodsDto; part: typeof import('./receive-moved') }>();
+  const again = useQuery<{ now: ReceiveGoodsDto; part: typeof Told }>();
   // The order as the person has it before them: read again once somebody else received goods of it.
   const [data, setData] = useState(opened);
   const [moved, setMoved] = useState<{
     on: MovedOn;
     attempt: number;
-    Notice: typeof ReceiveMoved;
+    Notice: typeof Told.ReceiveMoved;
   }>();
   const { order, bins } = data;
   const waits = order.state === 'sent' || order.state === 'partially_received';

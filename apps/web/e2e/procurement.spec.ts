@@ -166,6 +166,29 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('keeps the page when a form cannot be fetched, and opens it once the signal is back', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/procurement/vendors');
+    const add = await hydrated(button(page, 'Add a vendor'));
+    // The message's own code comes once the page is idle.
+    await page.waitForLoadState('networkidle');
+
+    await context.setOffline(true);
+    await add.click();
+    await expect(
+      page.getByText('The question did not open. Check your signal and try again.'),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vendors', level: 1 })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(add).toBeFocused();
+
+    await context.setOffline(false);
+    await add.click();
+    await expect(page.getByRole('dialog', { name: 'Add a vendor' })).toBeVisible();
+  });
+
   test('warns before a vendor with no GSTIN is added under a name already on the list', async ({
     page,
   }) => {

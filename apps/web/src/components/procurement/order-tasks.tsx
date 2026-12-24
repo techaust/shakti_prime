@@ -5,7 +5,6 @@ import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { DownloadIcon } from '@shakti/ui/icons';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -23,16 +22,17 @@ import { getPurchaseOrder, requestPurchaseOrderPdf } from '../../actions/purchas
 import { orderQuestion } from '../../screens/order-question';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { waitForFile } from '../files/wait-for-file';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import type { AskedOrder, EmailContact } from './order-questions';
 
 // The questions are fetched when the first one is asked, so the page carries none of them.
 const questions = () => import('./order-questions');
-const OrderConfirm = dynamic(() => questions().then((m) => m.OrderConfirm));
-const EmailQuestion = dynamic(() => questions().then((m) => m.EmailQuestion));
-const EndQuestion = dynamic(() => questions().then((m) => m.EndQuestion));
-const ReverseQuestion = dynamic(() => questions().then((m) => m.ReverseQuestion));
+const OrderConfirm = asked(() => questions().then((m) => m.OrderConfirm));
+const EmailQuestion = asked(() => questions().then((m) => m.EmailQuestion));
+const EndQuestion = asked(() => questions().then((m) => m.EndQuestion));
+const ReverseQuestion = asked(() => questions().then((m) => m.ReverseQuestion));
 
 /** What a button of the page does; each one asks first. */
 export type OrderTask =

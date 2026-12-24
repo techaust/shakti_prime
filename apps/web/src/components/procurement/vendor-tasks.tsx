@@ -4,7 +4,6 @@ import type { ItemVendorDto, VendorContactDto, VendorDto, VendorQuoteDto } from 
 import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,20 +18,21 @@ import {
 import { setItemVendor } from '../../actions/procurement';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { useOpenFile } from '../files/use-open-file';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import type { QuoteCompany } from './quote-form';
 import type { OpenOrders } from './vendor-questions';
 
 // The forms and the questions are fetched when the first one is opened, so the page carries none.
-const VendorFormDialog = dynamic(() => import('./vendor-form').then((m) => m.VendorFormDialog));
+const VendorFormDialog = asked(() => import('./vendor-form').then((m) => m.VendorFormDialog));
 const links = () => import('./vendor-links-form');
-const ContactsDialog = dynamic(() => links().then((m) => m.ContactsDialog));
-const ItemLinkDialog = dynamic(() => links().then((m) => m.ItemLinkDialog));
-const QuoteFormDialog = dynamic(() => import('./quote-form').then((m) => m.QuoteFormDialog));
+const ContactsDialog = asked(() => links().then((m) => m.ContactsDialog));
+const ItemLinkDialog = asked(() => links().then((m) => m.ItemLinkDialog));
+const QuoteFormDialog = asked(() => import('./quote-form').then((m) => m.QuoteFormDialog));
 const questions = () => import('./vendor-questions');
-const ArchiveQuestion = dynamic(() => questions().then((m) => m.ArchiveQuestion));
-const WithdrawQuestion = dynamic(() => questions().then((m) => m.WithdrawQuestion));
+const ArchiveQuestion = asked(() => questions().then((m) => m.ArchiveQuestion));
+const WithdrawQuestion = asked(() => questions().then((m) => m.WithdrawQuestion));
 
 /** What a button or a menu of the vendor's page does. */
 export type VendorTask =

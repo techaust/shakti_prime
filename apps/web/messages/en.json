@@ -2515,6 +2515,8 @@
       "was": "When you opened it",
       "now": "Now"
     },
+    "questionComing": "The question is opening",
+    "questionNotOpened": "The question did not open. Check your signal and try again.",
     "notNow": "Not now",
     "device": "{browser} on {system}",
     "browser": {
@@ -10204,7 +10206,7 @@
         "saved": "{number} was saved on {when}.",
         "takenBackBy": "{name} took {number} back on {when}.",
         "takenBack": "{number} was taken back on {when}.",
-        "next": "Nothing of yours is saved yet. Check each count below, so that no goods are counted twice.",
+        "next": "Nothing of yours is saved yet. Check each count, so that no goods are counted twice.",
         "nothingWaits": "Your count was not saved. Open the order to see where it stands.",
         "was": "When you began",
         "now": "In now",
