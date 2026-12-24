@@ -41,7 +41,10 @@ let name = '';
 
 /** The question asked under that title. */
 const question = (page: Page, title: string): Locator =>
-  page.getByRole('alertdialog', { name: title }).or(page.getByRole('dialog', { name: title }));
+  page.getByRole('alertdialog', { name: title });
+
+/** Axe on the open question alone. Each is on the page first, since axe waits only for what is there. */
+const QUESTION_ONLY = { include: '[role="alertdialog"]' };
 
 /** Opens a person's page from the staff list, those who left included when asked. */
 async function openPerson(page: Page, left = false): Promise<void> {
@@ -93,7 +96,7 @@ test.describe('HR and an Executive', () => {
     const leave = question(page, `Mark ${name} as left?`);
     await expect(leave).toContainText('Until their last day is over they work as before.');
     await expect(leave).toContainText('This does not close their sign-in.');
-    await expectNoAxeViolations(page, { include: '[role="alertdialog"], [role="dialog"]' });
+    await expectNoAxeViolations(page, QUESTION_ONLY);
     await snap(page, 'mark-as-left', { element: leave, mask: [leave.getByRole('heading')] });
     await leave.getByRole('button', { name: 'Mark as left' }).click();
     await expect(leave.getByText('Type their last day.')).toBeVisible();
@@ -141,9 +144,9 @@ test.describe('HR and an Executive', () => {
     await snap(exec, 'home-left-sign-in', { element: line, mask: [line.getByRole('link')] });
     await (await hydrated(line.getByRole('button', { name: `Suspend ${name}` }))).click();
     const close = question(exec, `Suspend ${name}`);
-    // The question is fetched when it is asked.
+    // The question is fetched when it is asked, so axe would find the page still before it fades in.
     await expect(close).toBeVisible();
-    await expectNoAxeViolations(exec, { include: '[role="alertdialog"], [role="dialog"]' });
+    await expectNoAxeViolations(exec, QUESTION_ONLY);
     await close.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(exec.getByText(`${name} is suspended.`)).toBeVisible();
     await expect(line).toHaveCount(0);
@@ -158,7 +161,7 @@ test.describe('HR and an Executive', () => {
     await (await hydrated(page.getByRole('button', { name: 'Put back on the list' }))).click();
     const back = question(page, `Put ${name} back on the staff list?`);
     await expect(back).toContainText('an Executive reactivates it on Team members');
-    await expectNoAxeViolations(page, { include: '[role="alertdialog"], [role="dialog"]' });
+    await expectNoAxeViolations(page, QUESTION_ONLY);
     // The day it names is yesterday's.
     await snap(page, 'put-back', {
       element: back,

@@ -199,6 +199,9 @@ GitHub's run of the same commit (51669415537): every check but the second part o
 
 **Pictures to make, and no others:** `mark-as-left`, `home-left-sign-in`, `put-back` and `notification-settings`, in desktop-light, desktop-dark and phone, from `e2e/person-leaves.spec.ts` and `e2e/notifications.spec.ts`. Not run yet.
 
+### 25-12-2026, the lead: what GitHub's run says
+
+Run `51669415537`: every suite, the build, lint and the unit tests passed. Beside pictures (`notification-settings` changed, `mark-as-left` and `home-left-sign-in` new) one journey fails, `person-leaves.spec.ts:58`: on a computer axe measures *Mark as left* while its question still fades in (contrast 4.39 and 2.71 of colours half drawn), and the second try finds no element for `include`. Wait for the question to stand still before axe, as the other journeys do (`support/axe.ts` waits for the animations of what it is given: give it the question that is open). Then `report: fu-person-leaves done`; nothing else is waited for.
 ### 24-12-2026, seat 7 (lane 1024): done
 
 Takes the place of the two reports above where they say "not run". What was built, the rules broken once, EXPLAIN and what was settled without a ruling stand there.
@@ -217,12 +220,12 @@ Takes the place of the two reports above where they say "not run". What was buil
 
 **Checks at `c215631b3`:** `pnpm typecheck` 12 of 12; `pnpm lint` and `pnpm format:check` exit 0; `copy-lint` clean; `pnpm test` 12 of 12 (domain 4,553, web 3,683 passed and 1 skipped); `db:generate`, `db:docs` and `machines:docs` change nothing; `pnpm build` passes; every page is within its budget (139 pages, none raised; `/admin/users` 213.9 of 215, `/hr/people/[id]` 209.0 of 210, `/home` 183.2 of 185).
 
-**The corrected journey** ran on a freshly migrated and seeded database with `e2e/notifications.spec.ts`, in desktop-light, desktop-dark and phone, pictures not compared: 42 passed, 2 skipped (the store manager's journey, which runs in desktop-light alone), none tried twice.
+**The corrected journey** ran on a freshly migrated and seeded database with `e2e/notifications.spec.ts`, in desktop-light, desktop-dark and phone, pictures not compared: 42 passed, 2 skipped (the store manager's journey, which runs in desktop-light alone), none tried twice. After its last change, alone and four times over in each project on that database: 44 passed with the setup, `--retries=0`. Lint of `apps/web/e2e` and web's typecheck passed again.
 
 **GitHub's run 51669415537** (at `d2df0cc0e`): every check passed but the second part of the journeys, in each project, by the same two journeys. No other journey and no other picture failed.
 
 - `notifications.spec.ts`, the picture `notification-settings`: this slice adds a kind of notice, so everybody's list has one line more. Nothing to mend; the picture changes.
-- `person-leaves.spec.ts`: its axe check of *Suspend* ran before the question was fetched, a fault of the journey, mended in `c215631b3`; and its pictures have no baseline.
+- `person-leaves.spec.ts`: a fault of the journey, at line 144, the question before *Suspend* (not *Mark as left*). Axe was started while that question was still being fetched, so it found the page still, and then either no question at all or one half faded in (contrast 4.39 and 2.71). The journey now waits until the question is on the page, from where `support/axe.ts` waits for its fade, and gives axe the open question alone. Run four times in each of the three projects with no second try: all passed. Its pictures also have no baseline.
 
 **The twelve pictures to take**, none made here:
 
