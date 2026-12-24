@@ -29,6 +29,7 @@ import {
   shownRate,
   type DraftLine,
 } from '../../screens/order-draft';
+import { vendorHref } from '../../screens/procurement';
 import { purchaseHref } from '../../screens/purchase-orders';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -499,10 +500,7 @@ export function OrderForm({
             <p className="text-text-muted">
               {t.rich('noItems', {
                 link: (words) => (
-                  <Link
-                    href={`/procurement/vendors/${vendor.id}` as Route}
-                    className="text-accent-text underline"
-                  >
+                  <Link href={vendorHref(vendor.id)} className="text-accent-text underline">
                     {words}
                   </Link>
                 ),

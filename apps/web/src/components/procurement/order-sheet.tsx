@@ -7,21 +7,20 @@ import type {
   PurchaseOrderTotalsDto,
   PurchaseOrderWithRatesDto,
 } from '@shakti/contracts';
-import { Button, StatusBadge, type CardField } from '@shakti/ui';
+import { StatusBadge, type CardField } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';
-import { CallIcon } from '@shakti/ui/icons';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
-import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { formatDate, formatDateTime, formatPhone, formatRupees } from '../../screens/format';
 import { formatQty, serialHref } from '../../screens/inventory';
-import { formatRate } from '../../screens/procurement';
+import { formatRate, vendorHref } from '../../screens/procurement';
 import { quantityWords } from '../../screens/quantity-words';
 import { hasRates, outstanding, plainQty } from '../../screens/purchase-orders';
+import { CallButton } from './call-button';
 
 /** This many serial numbers stand under a line; more are behind their count. */
 const SERIALS_SHOWN = 6;
@@ -317,10 +316,7 @@ async function WhoToCall({
 }) {
   const t = await getTranslations('buying.order.call');
   return (
-    <Section
-      title={t('title')}
-      link={<Link href={`/procurement/vendors/${order.vendorId}` as Route}>{t('vendor')}</Link>}
-    >
+    <Section title={t('title')} link={<Link href={vendorHref(order.vendorId)}>{t('vendor')}</Link>}>
       {person === null ? (
         <p className="text-text-muted">{t('nobody')}</p>
       ) : (
@@ -332,18 +328,12 @@ async function WhoToCall({
           {person.phone === null ? (
             <p className="text-text-muted">{t('noNumber')}</p>
           ) : (
-            <Button asChild size="sm" variant="secondary">
-              <a
-                href={`tel:${person.phone}`}
-                aria-label={t('callPerson', {
-                  name: person.name,
-                  number: formatPhone(person.phone),
-                })}
-              >
-                <CallIcon aria-hidden />
-                <span className="tabular-nums">{formatPhone(person.phone)}</span>
-              </a>
-            </Button>
+            <CallButton
+              phone={person.phone}
+              label={t('callPerson', { name: person.name, number: formatPhone(person.phone) })}
+            >
+              {formatPhone(person.phone)}
+            </CallButton>
           )}
         </div>
       )}

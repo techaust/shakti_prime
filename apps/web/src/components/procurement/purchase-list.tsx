@@ -34,7 +34,7 @@ interface Standing {
  * Where an order stands: what it waits for, who moves it on, and the reader's own button. That a rate
  * is missing is said only from `worth`, which nobody without the right to rates is ever given.
  */
-async function standingOf(
+export async function standingOf(
   row: PurchaseWorkRowDto,
   rights: PurchaseRights,
   worth: PurchaseWorth | undefined,

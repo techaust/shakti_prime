@@ -2,7 +2,16 @@
 // DTO carries: no screen compares or computes a rate; the comparison's lowest mark is the query's.
 
 import type { StatusTone } from '@shakti/ui';
+import type { Route } from 'next';
 import { groupIndian } from '../print/format';
+
+/** Buying › Vendors. */
+export const VENDORS_PATH = '/procurement/vendors' as Route;
+
+/** A vendor's page. */
+export function vendorHref(vendorId: string): Route {
+  return `/procurement/vendors/${vendorId}` as Route;
+}
 
 const RATE = /^(\d+)\.(\d{4})$/;
 

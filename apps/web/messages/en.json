@@ -9630,41 +9630,7 @@
     }
   },
   "procurement": {
-    "title": "Procurement",
-    "intro": "The vendors the group buys from, the people to call there, the items they supply and their quotes.",
-    "sections": "Procurement pages",
-    "vendorsTab": "Vendors",
-    "compareTab": "Compare quotes",
     "wholeGroup": "All companies",
-    "notRecorded": "Not recorded",
-    "days": "{count, plural, =0 {Same day} one {# day} other {# days}}",
-    "search": "Find a vendor",
-    "searchHelper": "Part of the name or the GSTIN.",
-    "showArchived": "Show archived vendors",
-    "addVendor": "Add vendor",
-    "vendorsCaption": "Vendors",
-    "vendorsEmpty": "No vendors yet. Add the first vendor the group buys from.",
-    "vendorsNoMatch": "No vendor matches this search.",
-    "openVendor": "Open {name}",
-    "columns": {
-      "vendor": "Vendor",
-      "gstin": "GSTIN",
-      "city": "Town or city",
-      "terms": "Payment terms",
-      "leadTime": "Delivery time",
-      "items": "Items supplied",
-      "status": "Status"
-    },
-    "status": {
-      "active": "Active",
-      "archived": "Archived"
-    },
-    "quoteStatus": {
-      "live": "Valid",
-      "upcoming": "Starts later",
-      "expired": "Expired",
-      "withdrawn": "Withdrawn"
-    },
     "units": {
       "nos": "pieces",
       "set": "sets",
@@ -9688,8 +9654,8 @@
     },
     "vendorForm": {
       "createTitle": "Add a vendor",
-      "editTitle": "Edit {name}",
-      "intro": "A vendor is shared by all companies. Enter the GSTIN when the vendor has one: the state and PAN are read from it.",
+      "editTitle": "Change {name}",
+      "intro": "A vendor is shared by all companies. With a GSTIN, the state and the PAN are read from it.",
       "name": "Vendor name",
       "gstin": "GSTIN",
       "gstinHelper": "15 characters, as printed on the vendor's invoice. Leave empty if the vendor is not registered for GST.",
@@ -9700,8 +9666,8 @@
       "line2": "Address line 2",
       "city": "Town or city",
       "pin": "PIN code",
-      "paymentTerms": "Payment terms in days",
-      "leadTime": "Delivery time in days",
+      "paymentTerms": "Pay within, in days",
+      "leadTime": "Delivers in, in days",
       "daysHelper": "Whole days, up to 365.",
       "daysWrong": "Enter a whole number of days from 0 to 365.",
       "notes": "Notes",
@@ -9713,67 +9679,29 @@
         "supplier": "Supplier of goods",
         "contractor": "Contractor for labour or installation"
       },
-      "kindHelper": "A contractor's charges are recorded on a project's Costs tab.",
+      "kindHelper": "The charges go in a project’s costs.",
       "namesakes": "{count, plural, one {A vendor of this name is already on the list. Check that it is not the same one before adding.} other {Vendors of this name are already on the list. Check that none is the same one before adding.}}",
       "addAnyway": "Add anyway",
       "namesakeGstin": "GSTIN {gstin}"
     },
-    "sheet": {
-      "loading": "Opening the vendor",
-      "unregistered": "No GSTIN recorded",
-      "archivedNote": "This vendor was archived. Its quotes and details stay on record.",
-      "edit": "Edit",
-      "archive": "Archive",
-      "details": "Details",
-      "gstin": "GSTIN",
-      "pan": "PAN",
-      "address": "Address",
-      "paymentTerms": "Payment terms",
-      "leadTime": "Delivery time",
-      "notes": "Notes",
-      "people": "People",
-      "editPeople": "Edit people",
-      "noPeople": "No people recorded for this vendor.",
-      "items": "Items supplied",
-      "addItem": "Add item",
-      "noItems": "No items recorded for this vendor.",
-      "itemRemoved": "{item} was removed from this vendor's items.",
-      "preferred": "Preferred",
-      "theirCode": "Their code {code}",
-      "removeItem": "Remove",
-      "removeItemFor": "Remove {item}",
-      "quotes": "Quotes",
-      "recordQuote": "Record quote",
-      "noQuotes": "No quotes recorded for this vendor.",
-      "ratePer": "{rate} per {unit}, before GST",
-      "validity": "Valid from <start>{from}</start> to <end>{until}</end>",
-      "forGroup": "For all companies",
-      "forCompany": "For {company}",
-      "oneCompany": "one company",
-      "noMoq": "No minimum order",
-      "moq": "Minimum order {qty}",
-      "noLeadTime": "Delivery time not given",
-      "openDocument": "Open quote",
-      "withdraw": "Withdraw",
-      "withdrawFor": "Withdraw the quote for {item}, valid {from} to {until}, for {company}",
-      "openDocumentFor": "Open quote for {item}, valid {from} to {until}, for {company}"
-    },
     "archiveVendor": {
       "title": "Archive {name}?",
-      "intro": "The vendor leaves the active list and takes no new quotes. Its quotes, people and items stay on record.",
+      "intro": "It moves to Archived and takes no new orders or quotes. Its orders and details stay.",
       "submit": "Archive vendor",
-      "done": "{name} was archived."
+      "done": "{name} was archived.",
+      "keep": "Keep the vendor"
     },
     "withdrawQuote": {
       "title": "Withdraw the quote for {item}?",
-      "intro": "The quote stays on record but no longer counts in the comparison.",
+      "intro": "The rate is not offered in new purchase orders any more. It stays under Earlier quotes.",
       "submit": "Withdraw quote",
-      "done": "The quote for {item} was withdrawn."
+      "done": "The quote for {item} was withdrawn.",
+      "keep": "Keep the quote"
     },
     "peopleForm": {
       "title": "People at {name}",
-      "intro": "The people to call at this vendor. Saving replaces the list.",
-      "none": "No people yet.",
+      "intro": "The first person is the one the lists offer to call.",
+      "none": "Nobody is written down yet.",
       "person": "Person {number}",
       "name": "Name",
       "nameMissing": "Enter the person's name, or remove this person.",
@@ -9789,40 +9717,28 @@
     },
     "itemForm": {
       "title": "An item {name} supplies",
-      "intro": "Choose the item, and give the vendor's own code for it if they use one.",
-      "item": "Item",
-      "itemHelper": "Type at least two letters of the item's name or code.",
-      "noneFound": "No item matches. Check the spelling, or add the item to the catalogue first.",
-      "choose": "Choose",
-      "chooseFor": "Choose {item}",
+      "intro": "A purchase order can then be written for it.",
       "itemMissing": "Choose the item first.",
-      "change": "Change",
       "code": "Vendor's item code",
-      "codeHelper": "Optional. The code on the vendor's own price list.",
-      "preferred": "Preferred vendor for this item",
+      "codeHelper": "As it stands on the vendor’s own price list.",
+      "preferred": "Buy this item here first",
       "submit": "Save item",
       "saved": "{item} was added to {name}."
     },
     "quoteForm": {
-      "title": "Record a quote from {name}",
-      "intro": "Enter the rate as the vendor quoted it, per unit and before GST. Only people who may see supplier rates see it.",
+      "title": "A quote from {name}",
+      "intro": "Enter it as the vendor gave it, before GST. Only people who may see supplier rates see it.",
       "item": "Item",
-      "itemHelper": "One of the items this vendor supplies.",
-      "itemSearchHelper": "Type at least two letters of the item's name or code.",
-      "noneFound": "No item matches. Check the spelling, or add the item to the catalogue first.",
-      "choose": "Choose",
-      "chooseFor": "Choose {item}",
       "itemMissing": "Choose the item first.",
       "company": "Quoted to",
-      "companyHelper": "The company the vendor gave this quote to, or All companies when it was given to the whole group.",
-      "rate": "Rate per unit before GST",
-      "rateHelper": "In rupees, up to four decimal places.",
-      "rateWrong": "Enter the rate in rupees, above zero, with up to four decimal places.",
-      "moq": "Minimum order",
-      "moqHelper": "Optional. In the item's unit.",
-      "moqWrong": "Enter the minimum order as a number above zero, with up to three decimal places.",
-      "leadTime": "Delivery time in days",
-      "leadTimeHelper": "Optional. Whole days, up to 365.",
+      "companyHelper": "Choose All companies when it was given to the whole group.",
+      "rate": "Rate before GST",
+      "rateWrong": "Enter a rate above zero, with up to four decimals.",
+      "moq": "Smallest order",
+      "moqHelper": "Leave empty when any quantity can be ordered.",
+      "moqWrong": "Enter a number above zero, with up to three decimals.",
+      "leadTime": "Delivers in, in days",
+      "leadTimeHelper": "Leave empty when it is not known.",
       "leadTimeWrong": "Enter a whole number of days from 0 to 365.",
       "validFrom": "Valid from",
       "validUntil": "Valid until",
@@ -9834,36 +9750,38 @@
       "ready": "The quote document is ready.",
       "noCompany": "Choose who the quote was given to first.",
       "submit": "Save quote",
-      "saved": "The quote for {item} from {name} was saved."
+      "saved": "The quote for {item} from {name} was saved.",
+      "chooseItem": "Choose an item",
+      "onlyCompany": "Given to {company}."
     },
     "compare": {
       "title": "Compare quotes",
-      "intro": "Items down, vendors across: each vendor's valid rate, minimum order and delivery time, with the lowest valid rate marked.",
+      "intro": "What each vendor asks for the same item, before GST. The lowest rate still valid is marked.",
       "noCompany": "You don't see supplier rates in any of the companies you are working in.",
       "company": "Company",
-      "category": "Category",
-      "allCategories": "All categories",
+      "category": "Kind of goods",
+      "allCategories": "Any goods",
       "asOf": "Quotes valid on <time>{when}</time>.",
-      "empty": "No quotes recorded for this company and category yet.",
+      "empty": "No quote is written down for this company and kind of goods yet.",
       "caption": "Quotes by item and vendor",
       "item": "Item",
-      "perUnit": "Rates per {unit}",
+      "perUnit": "rate {unit}",
       "noQuote": "No quote",
       "lowest": "Lowest",
-      "expired": "Expired",
-      "noMoq": "No minimum order",
-      "moq": "Minimum order {qty}",
+      "expired": "Ended",
+      "noMoq": "Any quantity",
+      "moq": "Smallest order {qty}",
       "noLeadTime": "Delivery time not given",
       "endedOn": "Ended <time>{when}</time>",
       "validUntil": "Valid until <time>{when}</time>",
-      "forGroup": "All companies",
-      "forCompany": "This company",
+      "forGroup": "for all companies",
+      "forCompany": "for this company",
       "openDocument": "Open quote",
       "openDocumentFor": "Open quote for {item} from {vendor}",
-      "loadMore": "Load more items"
+      "loadMore": "Load more items",
+      "days": "{count, plural, =0 {Delivered the same day} one {Delivered in # day} other {Delivered in # days}}",
+      "failed": "The quotes could not be loaded"
     },
-    "ordersTab": "Purchase orders",
-    "receiptsTab": "Goods received",
     "orderPdf": {
       "preparing": "The PDF of this purchase order is being prepared. This page tries again in a few seconds."
     },
@@ -10035,6 +9953,21 @@
       "litre": "per litre",
       "kw": "per kW",
       "hour": "per hour"
+    },
+    "vendorPage": {
+      "takenOff": "{item} was taken off the list."
+    },
+    "itemSearch": {
+      "item": "Item",
+      "helper": "Type at least two letters of its name or code.",
+      "changeItem": "Change the item",
+      "change": "Change",
+      "items": "Items",
+      "looking": "Looking",
+      "nothing": "No item has that name or code. Check the spelling.",
+      "failed": "The search did not work. Check your connection.",
+      "tryAgain": "Try again",
+      "found": "{count, plural, one {# item} other {# items}}"
     }
   },
   "inventory": {
@@ -15428,6 +15361,156 @@
         "nobody": "Nobody is written down for this vendor yet.",
         "noNumber": "No phone number is written down.",
         "callPerson": "Call {name} on {number}"
+      }
+    },
+    "vendors": {
+      "title": "Vendors",
+      "intro": "All companies share this list.",
+      "add": "Add a vendor",
+      "more": "More about vendors",
+      "compare": "Compare quotes",
+      "views": "Kinds of vendors",
+      "failed": "The vendors could not be loaded",
+      "tabs": {
+        "suppliers": "Suppliers",
+        "contractors": "Contractors",
+        "archived": "Archived"
+      },
+      "filters": {
+        "label": "Find vendors",
+        "search": "Name, town or item",
+        "kind": "Kind of goods",
+        "anyKind": "Any goods"
+      },
+      "columns": {
+        "vendor": "Vendor",
+        "person": "Who to call",
+        "goods": "Supplies",
+        "lead": "Delivers in",
+        "orders": "Open orders",
+        "actions": "Call"
+      },
+      "nobody": "Nobody named",
+      "noGoods": "No items yet",
+      "goodsMore": "{kinds} and {count, plural, one {# more} other {# more}}",
+      "noLead": "Not known",
+      "days": "{count, plural, =0 {The same day} one {# day} other {# days}}",
+      "noOrders": "None",
+      "late": "{count, plural, one {# late} other {# late}}",
+      "call": "Call",
+      "callOf": "Call {name} at {vendor} on {number}",
+      "empty": {
+        "suppliers": {
+          "title": "No suppliers yet",
+          "note": "Add whom the companies buy from. Purchase orders and quotes then start from here."
+        },
+        "contractors": {
+          "title": "No contractors yet",
+          "note": "Add whom the companies pay for labour or installation. Their charges go in a project’s costs."
+        },
+        "archived": {
+          "title": "No archived vendors",
+          "note": "A vendor nobody buys from any more is kept here, with its orders."
+        },
+        "noMatch": "No vendor supplies these goods",
+        "noMatchNote": "Choose another kind, or show them all.",
+        "notFound": "“{text}” is not in {tab}",
+        "notFoundNote": "Check the spelling, or search for the town or an item they supply.",
+        "elsewhere": "It is in {tab}.",
+        "openTab": "Open that list",
+        "showAll": "Show them all"
+      }
+    },
+    "vendor": {
+      "title": "Vendor",
+      "failed": "This vendor could not be loaded",
+      "supplier": "Supplier, shared by all companies",
+      "supplierIn": "Supplier in {city}, shared by all companies",
+      "contractor": "Contractor, shared by all companies",
+      "contractorIn": "Contractor in {city}, shared by all companies",
+      "addQuote": "Add a quote",
+      "newOrder": "New purchase order",
+      "more": {
+        "label": "More about {name}",
+        "details": "Change details",
+        "people": "Change the people",
+        "archive": "Archive this vendor"
+      },
+      "archived": {
+        "title": "This vendor is archived",
+        "note": "Nothing more can be ordered from it. Its orders and details are kept here."
+      },
+      "ended": {
+        "title": "{count, plural, one {# quote has ended} other {# quotes have ended}}",
+        "note": "{count, plural, one {The rate for the {item} was valid until {date}.} other {The rate for the {item} was valid until {date}. The others are marked below.}}",
+        "noteAsk": "{count, plural, one {The rate for the {item} was valid until {date}. Ask {person} for a new one.} other {The rate for the {item} was valid until {date}. The others are marked below. Ask {person} for new ones.}}",
+        "add": "Add the new quote"
+      },
+      "orders": {
+        "title": "Open orders",
+        "order": "Order",
+        "items": "{item} and {count, plural, one {# more item} other {# more items}}",
+        "none": "Nothing is open with this vendor.",
+        "seeAll": "See all of them",
+        "past": "What came in before",
+        "failed": "The open orders could not be loaded"
+      },
+      "supplies": {
+        "title": "What they supply",
+        "titleRates": "What they supply, and their rates",
+        "item": "Item",
+        "kind": "Kind of goods",
+        "least": "Smallest order",
+        "any": "Any quantity",
+        "within": "{count, plural, =0 {delivered the same day} one {delivered in # day} other {delivered in # days}}",
+        "validUntil": "Valid until",
+        "rate": "Rate before GST",
+        "noQuote": "No quote yet",
+        "noDay": "No date",
+        "noRate": "No rate",
+        "from": "From <day></day>",
+        "until": "until <day></day>",
+        "ended": "Ended <day></day>",
+        "withdrawn": "Withdrawn",
+        "was": "How it ended",
+        "theirCode": "their code {code}",
+        "preferred": "bought here first",
+        "forAll": "for all companies",
+        "forOne": "for one company",
+        "add": "Add an item",
+        "actions": "More",
+        "earlier": "Earlier quotes",
+        "empty": {
+          "title": "No items written down yet",
+          "next": "Add what this vendor supplies. A purchase order can only be written for items on this list.",
+          "note": "The items this vendor supplies show here."
+        },
+        "more": {
+          "label": "More about {item}",
+          "quote": "Add a quote for this",
+          "document": "Open the quote",
+          "takeOff": "Take off the list",
+          "withdraw": "Withdraw this quote"
+        }
+      },
+      "people": {
+        "title": "Who to call",
+        "nobody": "Nobody is written down yet.",
+        "add": "Add a person",
+        "noNumber": "No number is written down.",
+        "callPerson": "Call {name} on {number}"
+      },
+      "terms": {
+        "title": "Terms",
+        "pay": "Pay within",
+        "lead": "Delivers in",
+        "days": "{count, plural, =0 {The same day} one {# day} other {# days}}",
+        "unknown": "Not written down",
+        "gstin": "GSTIN",
+        "noGstin": "Not registered for GST",
+        "pan": "PAN",
+        "address": "Address",
+        "note": "Note"
       }
     }
   }

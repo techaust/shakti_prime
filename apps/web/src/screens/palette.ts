@@ -25,6 +25,7 @@ import { orderHref } from './orders';
 import { wordsFor } from './palette-words';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { vendorHref } from './procurement';
 
 /** How long typing must pause before the palette searches, so each key press is not a read. */
 export const PALETTE_DEBOUNCE_MS = 250;
@@ -105,11 +106,6 @@ export function searchText(query: string): string | undefined {
 /** The address a team member found opens: Team members, narrowed to them. */
 export function personHref(userId: string): Route {
   return `/admin/users?person=${userId}` as Route;
-}
-
-/** The address a vendor found opens: the vendor list with their sheet open. */
-export function vendorHref(vendorId: string): Route {
-  return `/procurement/vendors?vendor=${vendorId}` as Route;
 }
 
 /** A screen Go to lists: a menu entry, as `nav.ts` holds it or as the shell receives it. */

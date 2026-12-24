@@ -4,13 +4,13 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { compareQuotes } from '../../../../actions/procurement';
 import { CompareScreen } from '../../../../components/procurement/compare-screen';
-import { ProcurementTabs } from '../../../../components/procurement/procurement-tabs';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { ReadAgain } from '../../../../components/procurement/list-parts';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
-import { rateCompanies, orderTabs } from '../companies';
+import { VENDORS_PATH } from '../../../../screens/procurement';
 import { firstFailure } from '../../../../screens/result';
+import { rateCompanies } from '../companies';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,25 +32,28 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ComparePage() {
   const { principal, access, can } = await screenAccess(navRequires('procurement'));
   if (!can('procurement.rate.read', 'entity')) notFound();
-  const t = await getTranslations('procurement');
+  const [t, vendors] = await Promise.all([
+    getTranslations('procurement.compare'),
+    getTranslations('buying.vendors'),
+  ]);
   const companies = rateCompanies(principal, access.entities);
   const first = companies[0];
   const result = first === undefined ? undefined : await compareQuotes({ entityId: first.id });
   return (
-    <Page title={t('compare.title')} description={t('compare.intro')}>
-      <ProcurementTabs
-        current="compare"
-        {...orderTabs(can, t)}
-        label={t('sections')}
-        vendors={t('vendorsTab')}
-        compare={t('compareTab')}
-      />
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      back={{ href: VENDORS_PATH, label: vendors('title') }}
+    >
       {result === undefined ? (
-        <EmptyState message={t('compare.noCompany')} />
+        <EmptyState message={t('noCompany')} />
       ) : result.ok ? (
         <CompareScreen initial={result.data} companies={companies} />
       ) : (
-        <FailureMessage failure={firstFailure(result)} />
+        <ReadAgain
+          title={t('failed')}
+          failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
+        />
       )}
     </Page>
   );
