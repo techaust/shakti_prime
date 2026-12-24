@@ -38,6 +38,7 @@ import {
   cancelLeave,
   rejectLeave,
   requestLeave,
+  withdrawLeave,
 } from '../../src/commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -637,7 +638,11 @@ describe('leave: a person asks, the manager approves, the balance falls', () => 
       id: bAsks.id,
       note: 'Short of staff that day',
     });
-    expect(rejected).toMatchObject({ state: 'rejected', decisionNote: 'Short of staff that day' });
+    expect(rejected).toMatchObject({ state: 'rejected' });
+    const [refused] = await asMigrator(
+      (m) => m`select decision_note as note from leave_requests where id = ${bAsks.id}`,
+    );
+    expect(refused).toEqual({ note: 'Short of staff that day' });
     expect((await balanceAs(callerB, bEmployee.id, casual.id)).movements).toBe(0);
   });
 
@@ -701,7 +706,7 @@ describe('leave: a person asks, the manager approves, the balance falls', () => 
     ).resolves.toMatchObject({ state: 'requested', days: 1 });
   });
 
-  it('keeps the approver’s note on the request alone: the trail says only that one was given', async () => {
+  it('keeps the approver’s note on the request alone, in no other table: the trail says only that one was given', async () => {
     const ask = (day: string) =>
       run<LeaveRequestDto>(callerA, requestLeave, {
         employeeId: aEmployee.id,
@@ -716,10 +721,21 @@ describe('leave: a person asks, the manager approves, the balance falls', () => 
       await ask('2031-05-07'),
       await ask('2031-05-08'),
     ];
-    expect(await run(lead, approveLeave, { id: yes.id, note })).toMatchObject({
-      decisionNote: note,
-    });
-    expect(await run(lead, rejectLeave, { id: no.id, note })).toMatchObject({ decisionNote: note });
+    // As a press sends it, with a key: the answer is kept for the same press sent again.
+    const press = async (who: Principal, command: AnyCommand, input: unknown) => {
+      const send = async (idempotencyKey: string): Promise<unknown> =>
+        executeCommand(who, { entityIds: [E] }, command, input, { idempotencyKey });
+      const key = newId();
+      const first = await send(key);
+      expect(await send(key)).toEqual(first);
+      return first;
+    };
+    const approved = await press(lead, approveLeave, { id: yes.id, note });
+    expect(approved).toMatchObject({ id: yes.id, state: 'approved' });
+    expect(approved).not.toHaveProperty('decisionNote');
+    const rejected = await press(lead, rejectLeave, { id: no.id, note });
+    expect(rejected).toMatchObject({ id: no.id, state: 'rejected' });
+    expect(rejected).not.toHaveProperty('decisionNote');
     await run(lead, approveLeave, { id: plain.id });
     await run(callerA, cancelLeave, { id: back.id });
     // Refused before the decision, and after it: the input of a refusal is kept too.
@@ -728,23 +744,50 @@ describe('leave: a person asks, the manager approves, the balance falls', () => 
         executeCommand(who, { entityIds: [E] }, rejectLeave, { id: yes.id, note }),
       ).rejects.toMatchObject({ code: who === store ? 'forbidden' : 'conflict' });
     }
+    // HR cancels the approved leave: its answer is of the same request, and is kept too.
+    await press(hr, withdrawLeave, {
+      id: yes.id,
+      lastDayKept: null,
+      seenToDate: '2031-05-05',
+      reason: 'The plans changed',
+    });
 
-    const holding = await asMigrator(
-      (m) => m<{ place: string }[]>`
-        select 'audit' as place from audit_logs
-         where created_at > now() - interval '10 minutes' and strpos(audit_logs::text, ${note}) > 0
-        union all select 'outbox' from outbox_events
-         where created_at > now() - interval '10 minutes' and strpos(outbox_events::text, ${note}) > 0
-        union all select 'notice' from notifications
-         where created_at > now() - interval '10 minutes' and strpos(notifications::text, ${note}) > 0
-        union all select 'request' from leave_requests where decision_note = ${note}`,
-    );
-    expect(holding.map((r) => r.place)).toEqual(['request', 'request']);
+    // Every table of the database, each row looked through as text.
+    const holding = await asMigrator(async (m) => {
+      const tables = await m<{ name: string }[]>`
+        select format('%I.%I', n.nspname, c.relname) as name
+          from pg_class c join pg_namespace n on n.oid = c.relnamespace
+         where c.relkind in ('r', 'p') and not c.relispartition
+           and n.nspname in ('public', 'app', 'audit_archive', 'bos_realtime')
+         order by 1`;
+      expect(tables.map((t) => t.name)).toEqual(
+        expect.arrayContaining([
+          'public.audit_logs',
+          'public.idempotency_keys',
+          'public.leave_requests',
+          'public.notifications',
+          'public.outbox_events',
+          'public.unavailability',
+        ]),
+      );
+      const found = await m.unsafe<{ place: string; rows: number }[]>(
+        tables
+          .map(
+            ({ name }) =>
+              `select '${name}' as place, count(*)::int as rows from ${name} as x
+                where strpos(x::text, $1) > 0`,
+          )
+          .join(' union all '),
+        [note],
+      );
+      return found.filter((f) => f.rows > 0).map(({ place, rows }) => ({ place, rows }));
+    });
+    expect(holding).toEqual([{ place: 'public.leave_requests', rows: 2 }]);
     const rows = await asMigrator(
       (m) => m<{ command: string; id: string; after: Record<string, unknown> }[]>`
         select command, aggregate_id as id, after_json as after from audit_logs
          where outcome = 'ok' and aggregate_type = 'leave_request'
-           and command <> 'hr.leave.request'
+           and command not in ('hr.leave.request', 'hr.leave.withdraw')
            and aggregate_id in (${yes.id}, ${no.id}, ${plain.id}, ${back.id})`,
     );
     const after = (id: string) => rows.find((r) => r.id === id)?.after;

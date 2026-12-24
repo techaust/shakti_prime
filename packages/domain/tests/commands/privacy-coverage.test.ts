@@ -374,7 +374,9 @@ describe('the copy of a customer’s person', () => {
       ['aadhaar', '4321'],
       ['PAN', '5678'],
     ]);
-    // By itself, masked or not: a time, a phone number or an address may hold the digits by chance.
+    // In the papers nowhere at all: their rows are codes, times and last digits. Elsewhere by itself,
+    // masked or not: a time, a phone number or an address may hold the digits by chance.
+    expect(withoutIds(JSON.stringify(copy.documents))).not.toContain('9012');
     expect(withoutIds(text)).not.toMatch(/(?<![0-9a-f.])9012(?![0-9a-f])/);
     expect(text).not.toMatch(/"(rate|cost|margin|unitRate|bank|policyLimit|amountCost)"/);
     expect(copy.payments?.map((r) => Object.keys(r).sort().join(','))).toEqual(

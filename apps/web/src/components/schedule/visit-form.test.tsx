@@ -31,13 +31,20 @@ vi.mock('@shakti/ui', async (original) => {
 const ENGINEER = '01990000-0000-7000-8000-00000000f501';
 const MANAGER = '01990000-0000-7000-8000-00000000f502';
 const CREW = '01990000-0000-7000-8000-00000000f503';
+const ARCHIVED = '01990000-0000-7000-8000-00000000f506';
 const PROJECT = '01990000-0000-7000-8000-00000000f504';
 const NAMES = new Map([
   [ENGINEER, 'Ravi Meena'],
   [MANAGER, 'Sanjay Rathi'],
+  [ARCHIVED, 'Crew two'],
 ]);
 
-const move = (who: { engineerId: string | null; crewId: string | null }): VisitTarget => ({
+interface Who {
+  engineerId: string | null;
+  crewId: string | null;
+}
+
+const move = (who: Who, droppedOn?: Who): VisitTarget => ({
   mode: 'move',
   entityId: 1,
   slot: {
@@ -48,6 +55,16 @@ const move = (who: { engineerId: string | null; crewId: string | null }): VisitT
     endsAt: '2098-06-02T05:30:00.000Z',
   },
   label: 'PRJ/0001: Site survey',
+  ...(droppedOn === undefined
+    ? {}
+    : {
+        dropped: {
+          ...droppedOn,
+          startsAt: '2098-06-03T04:30:00.000Z',
+          endsAt: '2098-06-03T05:30:00.000Z',
+          conflicts: [],
+        },
+      }),
 });
 
 /** The people and crews the form's first list offers, in order, the one it shows marked. */
@@ -81,6 +98,36 @@ describe('who goes, in the visit form', () => {
       '> Sanjay Rathi',
       'Crew one',
     ]);
+  });
+
+  it('shows the person a clashing drop asked for, and keeps the visit’s own', () => {
+    const manager = { engineerId: MANAGER, crewId: null };
+    const engineer = { engineerId: ENGINEER, crewId: null };
+    expect(offered(move(engineer, manager))).toEqual([
+      'Choose who goes',
+      'Ravi Meena',
+      '> Sanjay Rathi',
+      'Crew one',
+    ]);
+    expect(offered(move(manager, engineer))).toEqual([
+      'Choose who goes',
+      '> Ravi Meena',
+      'Sanjay Rathi',
+      'Crew one',
+    ]);
+    expect(offered(move(manager, manager))).toEqual([
+      'Choose who goes',
+      'Ravi Meena',
+      '> Sanjay Rathi',
+      'Crew one',
+    ]);
+  });
+
+  it('shows a crew archived since, by the name the board gives', () => {
+    const archived = { engineerId: null, crewId: ARCHIVED };
+    const shown = ['Choose who goes', 'Ravi Meena', 'Crew one', '> Crew two'];
+    expect(offered(move(archived))).toEqual(shown);
+    expect(offered(move({ engineerId: ENGINEER, crewId: null }, archived))).toEqual(shown);
   });
 
   it('offers a visit of an engineer or a crew the same people once', () => {

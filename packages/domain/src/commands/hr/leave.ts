@@ -6,6 +6,7 @@ import {
   hasGrant,
   LEAVE_REQUEST_MAX_DAYS,
   LeaveMovementDto,
+  LeaveDecidedDto,
   LeaveRequestDto,
   LeaveWithdrawnDto,
   newId,
@@ -292,6 +293,10 @@ async function isSoleApprover(ctx: CommandContext, row: LeaveRequestRow): Promis
   return answer?.sole === true;
 }
 
+/** The answer to a decision, without the approver's note: it is kept (`idempotency_keys`). */
+const decidedAnswer = (row: LeaveRequestRow): LeaveDecidedDto =>
+  LeaveDecidedDto.strip().parse(toLeaveRequestDto(row));
+
 /**
  * `hr.leave.approve`: approves a waiting request and takes its days off the balance, once. Whoever
  * typed a request for someone else does not approve it: a second person does. The
@@ -304,7 +309,7 @@ export const approveLeave = defineCommand({
   minScope: 'team',
   peopleOnly: true,
   input: DecideLeaveInput,
-  output: LeaveRequestDto,
+  output: LeaveDecidedDto,
   auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind', 'onlyApprover'],
   auditInput: withoutDecisionNote,
   constraintReasons: { leave_balances_use_unique: 'leave_request_decided' },
@@ -350,7 +355,7 @@ export const approveLeave = defineCommand({
         toDate: row.toDate,
       },
     });
-    return toLeaveRequestDto(row);
+    return decidedAnswer(row);
   },
 });
 
@@ -361,12 +366,12 @@ export const rejectLeave = defineCommand({
   minScope: 'team',
   peopleOnly: true,
   input: DecideLeaveInput,
-  output: LeaveRequestDto,
+  output: LeaveDecidedDto,
   auditFields: DECISION_AUDIT_FIELDS,
   auditInput: withoutDecisionNote,
   async handler(ctx, input) {
     const locked = await lockRequest(ctx, input.id);
-    return toLeaveRequestDto(await decide(ctx, locked, 'reject', input.note));
+    return decidedAnswer(await decide(ctx, locked, 'reject', input.note));
   },
 });
 
@@ -494,7 +499,7 @@ export const withdrawLeave = defineCommand({
       aggregateId: row.id,
       payload: { leaveRequestId: row.id, employeeId: row.employeeId },
     });
-    // Without the reason: the answer is kept for a repeated press (`idempotency_keys`).
+    // Without the reason and the approver's note: the answer is kept for a repeated press (`idempotency_keys`).
     const request = LeaveWithdrawnDto.shape.request.strip().parse(toLeaveRequestDto(row));
     return { ...outcome, request };
   },
