@@ -681,6 +681,31 @@ describe('a lead that names the person who asked', () => {
     },
   );
 
+  it('leaves fewer questions about an ordinary customer: 5 where it would be 8', async () => {
+    /** An enquiry made after the customer was, with its place, on a farm of two of one family. */
+    const questions = async (named: boolean) => {
+      const [family, his, hers] = [testTag(8), `Ram${testTag(6)}`, `Sun${testTag(6)}`];
+      const c = await customer({ personName: `${his} ${family}` });
+      await addPerson(c.account, { name: `${hers} ${family}` });
+      const place = newId();
+      await asMigrator(
+        (m) => m`insert into customer_sites (id, account_id, type, village, created_by)
+          values (${place}, ${c.account}, 'borewell', 'By the canal', ${exec.id})`,
+      );
+      const enquiry = await lead(c.account, place, named ? c.person : null);
+      await note(c.account, 'Wants it by Monday', enquiry);
+      await note(c.account, `Give the keys to ${hers}ji`, enquiry);
+      await task(c.account, `Call ${hers}`, enquiry);
+      await note(c.account, 'Gate is on the left');
+      await note(c.account, `${his} came by`);
+      return (await itemsOf(await inHand('erasure', contact(c.person)))).map((i) => i.kind).sort();
+    };
+    expect(await questions(false)).toEqual(
+      ['customer', 'lead', 'note', 'note', 'note', 'note', 'site', 'task'].sort(),
+    );
+    expect(await questions(true)).toEqual(['customer', 'note', 'note', 'note', 'task'].sort());
+  });
+
   it('is theirs whoever was saved in the same step, and whosever customer it came from', async () => {
     const f = await eachWithALead();
     // Made in the step that saved the first person, for the second.

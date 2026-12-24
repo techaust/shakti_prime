@@ -144,6 +144,17 @@ describe('whose a row is on a shared customer', () => {
     expect(problems(columns, PRIVACY_SHARED), `see ${LIST}`).toEqual([]);
   });
 
+  it('is told by one function of each name, so that no caller reads an older text', async () => {
+    const twice = await asMigrator(
+      (m) => m<{ name: string }[]>`
+        select p.proname::text as name from pg_proc p
+         where p.pronamespace = 'app'::regnamespace
+           and (p.proname like 'privacy\\_%' or p.proname like 'erase\\_privacy\\_%')
+         group by p.proname having count(*) > 1`,
+    );
+    expect(twice).toEqual([]);
+  });
+
   it('fails on a new table and on a new column until each takes its place', async () => {
     let found: string[] = [];
     await asMigrator((m) =>

@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { privacyExportCopy } from './export-event';
+
+// The note a person reads first in the copy of their records: what is not in it is said, without
+// a name (docs/runs/phase7/fu-lead-asker.md, the people's side, P3).
+describe('the note of a copy', () => {
+  const { note } = privacyExportCopy(new Date('2030-03-05T10:00:00.000Z'));
+  const none = 'We hold no other records about you.';
+  const others =
+    'Some enquiries on your phone number were made by somebody else, so they are not here.';
+
+  it('says that enquiries somebody else made are not in it, and never that there is nothing', () => {
+    const said = note({}, { leftOut: false, askedByOthers: true });
+    expect(said).toContain(others);
+    expect(said).not.toContain(none);
+  });
+
+  it('says nothing of the kind when there are none', () => {
+    const said = note({}, { leftOut: false, askedByOthers: false });
+    expect(said).toContain(none);
+    expect(said).not.toContain(others);
+  });
+});
