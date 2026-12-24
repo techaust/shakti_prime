@@ -5,9 +5,9 @@
 | Branch | `feat/vs-kit-rows` on GitHub, from `feat/vs-shell` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): shared parts of the screen, no data |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reports of ten areas |
-| State | briefed |
-| Next step | the parts, in the order below |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reports of ten areas; built by seat 12, Opus 5.6 at high |
+| State | built, first round of journeys running |
+| Next step | the last round of journeys on a fresh seed, then the report `done` |
 
 ## Brief
 Ten areas are drawn by now, and nearly every report says the same: what keeps a screen from 10 is a part of the kit. **Mend each once, here,** in `packages/ui`, `components/screens` and the page header, so that every area gains without a change of its own. This merges right after the menu and before the areas: their pictures are then made once. So it is short, and speed matters: what takes long is named and left.
@@ -46,5 +46,78 @@ The report names, for each point, the areas that gain and whether a page has to 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 12 (Opus 5.6 at high): point by point
+
+*Written while the first whole round of the phone's journeys runs. The table of checks follows with the final code.*
+
+**1. A table on a phone is compact rows with lines.** Built once as `PhoneRow` (`packages/ui/src/phone-rows.tsx`) and drawn alike by `DataGrid`, `PlainTable` and `CardList`. The name; a line under it with the other values, each with its column's name; the figure at the right with its name under it; the button at the right, or under the row at full width where there is a figure or it does not fit.
+- **What a column can say:** `hideOnPhone` (as before), `phonePlace` (`end`, `line`, `own`), `phoneLabel` (a shorter name, or `null` for a value that explains itself, whose name is still read out). For a grid also `rowAction`, the column of the buttons; one with the id `actions`, or a heading that is not words, needs nothing.
+- **Without a word from the page** every value stays, with its name, and the last `numeric` column is the figure. Empty values are left out.
+- **It is read in the order of the columns,** as `dt` and `dd` in a list of rows.
+- **`DataGrid` draws the table or the rows, not both,** once the page works. The server's page holds both, since it does not know the screen, so the list is there before the scripts are. Layout shift measured on Leads, Orders and Team members at 400 px: 0. Elements in the page: 1,893 against 2,812, 1,440 against 2,003, 1,869 against 2,918. A phone turned on its side draws both from then on, so that a question open in a row is not lost. `PlainTable` goes by its own width, on the server, and still draws both.
+- **Tests:** `phone-rows.test.tsx` (new); journeys in `design.spec.ts` for the names said, the places, 44 px, the table or the rows, and 320 to 430 px with text at twice its size. `/design?view=rows` (new) shows it.
+
+**2. The last column keeps room for its button.** In a picture: `snap.ts` gave a fixed layout the width of the head, 1 px for the button's column; it now measures the button. Journey: "a picture keeps the room of the button". In the page I found nothing to mend: `PlainTable`'s button keeps to one line and the table slides.
+
+**3. Text at twice its size.** A label and its value go under each other, an amount gets smaller before it breaks between its digits. `StatusBadge` wraps, word for word from `feat/vs-stock` with its test. Seen on Leads, Orders and Payments due at 400 px, Orders and Team members at 320 px. One consequence to know: a badge now also wraps in a narrow table (Orders at 820 px).
+
+**4. A box with its unit in it.** `UnitInput` (`@shakti/ui/unit-input`), inside a `Field` or with an `aria-label`; `unitFirst` for ₹. The unit is part of the box's name. `NumberStepper` draws its unit with it.
+
+**5. What is pressed is large enough.** The link of a row's name and those among its values are 44 px high; so are the links in `Facts`, the ones beside a record. A score's explanation on Leads (32 px) is the page's own and is left.
+
+**6. A switch of two or three parts.** `RadioField` with `look="switch"`: real radio buttons, one stop for the keyboard, arrow keys. For views with an address of their own, `PageTabs` stays.
+
+**7. The page's header.** The main button already stood before More: `page.tsx`, `buttons`, from `2ccb412fd` on. A unit test and a journey now hold it. The way back stands 8 px or less over the title on a phone, and its 44 px can all be pressed.
+
+**8.** `ListBeside` is 300 px wide, or 264 with `listWidth="narrow"`; `FormPage` takes a `note`; `PageMore` a `buttonRef`; `AssistantIcon` and `PinCodeIcon`.
+
+**9. A choice drawn as cards.** Built, on the radio list: `look="cards"`. One that cannot be chosen says why.
+
+#### Who gains, and what a page chooses
+Every area gains point 1, 3, 5 and 7 without a change. These lists read better once their columns say their place; until then each value stands there with its name:
+
+| Area | Page | To choose |
+|---|---|---|
+| Leads | Leads | Mobile number and Score hold something to press, which makes the row tall: hide one. The figure is Last change |
+| Sales | Orders, Quotes | the customer as the name (`primary`), the number with `phoneLabel: null`, the state on its `own` line, the company hidden |
+| Money | Payments due | the ages in between hidden; Kind |
+| Money | Job costs | 13 columns, and the figure is Margin share: the margin at the right, the kinds of cost hidden |
+| Money | Reconciliation, Dealer credit | which of the amounts is at the right |
+| Stock | Stock | On hand and Reserved beside Free; a bin's kind |
+| Stock | Stock counts | the column Open holds the buttons and is not called `actions`: `rowAction: true` |
+| Prices | Catalogue | the HSN code is the only number, so it stands at the right: `phonePlace: 'line'` |
+| People | Salary sheets, Incentives, Team attendance | six and more figures: which one, the rest hidden |
+| Home | Quotes and orders | "Value of orders confirmed this month" needs a `phoneLabel` |
+| Settings | Team members, Integration health | the roles on their `own` line; which figure |
+
+- **Points 4, 6 and 9** are for the page to take up: buying, stock and settings (units); Messages, Calling and Returns (the switch); Returns (the cards).
+- **Point 8:** Converting takes `narrow`; Messages has 300 px by itself.
+- `feat/vs-settings-work` can drop its `column-name.tsx` for `phoneLabel`.
+
+#### Taken from the neighbours
+`status-badge.tsx` and its test from `feat/vs-stock`, word for word. Its `number-stepper.tsx` and `number-value.ts` change what a typed number may be, which no point here asks, so they are not taken: expect a small conflict in the imports of `number-stepper.tsx`, where `UnitInput` takes the place of `Input`. No other branch changed a part these points touch.
+
+#### Weight
+No limit moved. Against the brief's wish, a list page is 0.1 to 0.4 kB heavier, not lighter (gzip, first load, before and after):
+
+| Page | Before | After | Limit |
+|---|---|---|---|
+| `/leads` | 189.8 | 190.0 | 194 |
+| `/orders` | 187.8 | 188.1 | 193 |
+| `/inventory/stock` | 188.7 | 188.8 | 193 |
+| `/finance/ageing` | 187.5 | 187.7 | 192 |
+| `/admin/users` | 210.5 | 210.7 | 215 |
+| `/admin/teams`, the nearest to its limit | 208.2 | 208.6 | 210 |
+
+The first form was 1.0 kB heavier. The row's looks went to the kit's styles, and what only an open column chooser or a list sorted in memory needs is fetched apart.
+
+#### Tests that named the old look
+- `costs-panel.test.tsx`: the classes of the list. `parts.test.tsx`, `components.test.tsx`, `choices.test.tsx`: the name under the figure, the style of the figure, the classes of the heading and of the tick's label. `data-grid.test.tsx`: two imports. `source-rules.test.ts`: the named exception moved with its class to `styles.css`.
+- `reports.spec.ts`: the name of a row is found by `.phone-name`.
+- `shell.spec.ts`, "ends every page above it": what a closed explanation holds is no longer measured, since it is not drawn. It asks the same of everything that is.
+
+#### For the lead: the last round
+**FRESH DATABASE PLEASE,** one, on 54331. Three servers side by side would not work from this worktree: `e2e/.auth/users.json`, the saved sessions and `next.log` are one file each, so three seeds would write over one another's sign-in secrets.
 
 ## Review
