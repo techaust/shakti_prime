@@ -31,6 +31,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand } from '../../src/command/execute';
+import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import {
   linkVoucher,
   reconcileVouchers,
@@ -453,6 +454,37 @@ describe('finance.recon.match: the platform links only a unique match (question 
     await send(voucher(4, 'receipt', '500.00', { partyGstin: gstin(1) }));
     expect(await reconcile()).toMatchObject({ linked: 0, queued: 1 });
     expect(await voucherState(4)).toMatchObject({ state: 'unlinked' });
+  });
+
+  it("finds a merged customer's order by its own GSTIN, and no order of the customer kept", async () => {
+    const merged = await order({ gstin: gstin(21), name: `Merged dealer ${RUN}` });
+    const kept = await order({ gstin: gstin(22), name: `Kept dealer ${RUN}` });
+    const merge = await executeCommand(exec, { entityIds: [E] }, mergeCustomers, {
+      entityId: E,
+      keptAccountId: kept.accountId,
+      mergedAccountId: merged.accountId,
+    });
+    await send(voucher(210, 'receipt', '500.00', { partyGstin: gstin(21) }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await linkOf(210)).toEqual([
+      { method: 'gstin', ref_type: 'sales_order', sales_order_id: merged.id },
+    ]);
+    // The GSTIN of the customer kept names its own order and the one it was given: a person says.
+    await send(voucher(211, 'receipt', '500.00', { partyGstin: gstin(22) }));
+    expect(await reconcile()).toMatchObject({ linked: 0, queued: 1 });
+    // A later order of the customer kept is not the merged one's.
+    await order({ accountId: kept.accountId });
+    await send(voucher(212, 'receipt', '500.00', { partyGstin: gstin(21) }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await linkOf(212)).toMatchObject([{ sales_order_id: merged.id }]);
+    // Undone, each GSTIN is its own customer's again.
+    await executeCommand(exec, { entityIds: [E] }, unmergeCustomers, {
+      entityId: E,
+      mergeId: merge.id,
+    });
+    await send(voucher(213, 'receipt', '500.00', { partyGstin: gstin(21) }));
+    expect(await reconcile()).toMatchObject({ linked: 1 });
+    expect(await linkOf(213)).toMatchObject([{ sales_order_id: merged.id }]);
   });
 
   it('queues a receipt above what the order still owes, and one that names nothing', async () => {
