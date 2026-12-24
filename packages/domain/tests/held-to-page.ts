@@ -1,7 +1,7 @@
 import type { AsReadChange, Principal } from '@shakti/contracts';
 import { expect } from 'vitest';
 import type { AnyCommand } from '../src/command/define-command';
-import { executeQuery } from '../src/command/execute';
+import type { executeQuery } from '../src/command/execute';
 import { readBefore, toldOf } from './as-read-press';
 import { heldCommand, meets } from './held-command';
 
@@ -16,7 +16,8 @@ interface Change {
  * Step 9 of "What the page showed" (AGENTS.md §5) for one command, on two connections: `reader`'s
  * page is read while `first` stands open, `first` is committed, and the press of what was read is
  * refused and changes nothing. Then a press that agrees to the record as it was told meets `second`
- * still open: it waits, and is told again. The page is read anew, and that press passes.
+ * still open: it waits, and is told again, of the record as `second` left it, for a press that
+ * agrees to that passes.
  */
 export async function expectHeldToPage<F, A>(check: {
   reader: Principal;
@@ -38,10 +39,8 @@ export async function expectHeldToPage<F, A>(check: {
 
   const second = typeof check.second === 'function' ? await check.second() : check.second;
   const held = await heldCommand(second.by, second.command, second.input);
-  expect(await meets(held, () => press(told.now as F))).toMatchObject({
-    waited: true,
-    refused: 'changed_since_read',
-  });
+  const met = await meets(held, () => toldOf(press(told.now as F)));
+  expect(met).toMatchObject({ waited: true, refused: undefined });
   await check.ready?.();
-  return { seen, told, answer: await press(await executeQuery(reader, {}, page)) };
+  return { seen, told, answer: await press(met.other?.now as F) };
 }

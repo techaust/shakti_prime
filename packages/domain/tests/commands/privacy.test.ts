@@ -47,6 +47,8 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getPrivacyContact } from '../../src/queries/privacy/privacy';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import { expectHeldToPage } from '../held-to-page';
 
 afterAll(closeDb);
@@ -1139,7 +1141,20 @@ describe('privacy.contact.set', () => {
       name,
       email: `o-${tag.toLowerCase()}@shakti.test`,
     });
-    await asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
+    const none = () => asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
+    await none();
+    // The first contact named by two at once: there is no row to wait for, and still they take turns.
+    const naming = await heldCommand(other, setPrivacyContact, contact('First officer'));
+    const met = await meets(naming, () =>
+      toldOf(
+        executeCommand(exec, {}, setPrivacyContact, {
+          ...contact('My officer'),
+          seen: { name: null, email: null, phone: null },
+        }),
+      ),
+    );
+    expect(met).toMatchObject({ waited: true, other: { now: { name: 'First officer' } } });
+    await none();
     const { seen, told, answer } = await expectHeldToPage({
       reader: exec,
       page: async (ctx) => {
@@ -1163,6 +1178,6 @@ describe('privacy.contact.set', () => {
       now: { name: 'First officer', phone: '+919800000003' },
     });
     expect(answer.name).toBe('My officer');
-    await asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
+    await none();
   });
 });
