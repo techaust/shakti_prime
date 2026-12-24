@@ -38,7 +38,9 @@ test.describe('the suggestions to review, as an Executive', () => {
     const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
     // Two replies in Shadow (judged by reading them), one refused; the facts and the callback a
     // person bore out after them.
-    await expect(kinds).toContainText('2 recorded while practising, 0 waiting, 0 approved, 0 rejected');
+    await expect(kinds).toContainText(
+      '2 recorded while practising, 0 waiting, 0 approved, 0 rejected',
+    );
     await expect(kinds).toContainText(
       '0 agreed, 0 approved after an edit, 0 differed, 2 not known yet',
     );
@@ -103,11 +105,15 @@ test.describe('the suggestions to review, as an Executive', () => {
     const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
     // Follow-ups: one in Shadow nobody set (not known yet), one a person approved (agreed); a
     // template a person rejected (differed).
-    await expect(kinds).toContainText('1 recorded while practising, 0 waiting, 1 approved, 0 rejected');
+    await expect(kinds).toContainText(
+      '1 recorded while practising, 0 waiting, 1 approved, 0 rejected',
+    );
     await expect(kinds).toContainText(
       '1 agreed, 0 approved after an edit, 0 differed, 1 not known yet',
     );
-    await expect(kinds).toContainText('0 recorded while practising, 0 waiting, 0 approved, 1 rejected');
+    await expect(kinds).toContainText(
+      '0 recorded while practising, 0 waiting, 0 approved, 1 rejected',
+    );
     await expect(kinds).toContainText(
       '0 agreed, 0 approved after an edit, 1 differed, 0 not known yet',
     );
@@ -121,7 +127,7 @@ test.describe('the suggestions to review, as an Executive', () => {
 
     await page.getByRole('link', { name: 'Suggestions to review' }).click();
     await expect(
-      page.getByRole('heading', { name: "Call notes: suggestions to review", level: 1 }),
+      page.getByRole('heading', { name: 'Call notes: suggestions to review', level: 1 }),
     ).toBeVisible();
     const sheet = page.getByTestId('shadow-review');
     await expect(sheet.getByRole('heading', { name: period })).toBeVisible();

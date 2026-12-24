@@ -139,7 +139,9 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
     const ask = copilot.getByRole('button', { name: 'Ask for a brief' });
     await expect(ask).toBeEnabled();
     await ask.click();
-    await expect(page.getByText('The assistant is writing a brief.', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('The assistant is writing a brief.', { exact: true }),
+    ).toBeVisible();
     await expect(ask).toBeDisabled();
     await expectNoAxeViolations(page);
   });

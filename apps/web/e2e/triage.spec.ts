@@ -32,9 +32,7 @@ test.describe('as an Executive', () => {
     await showCompany(page, SNAPSHOT_COMPANY.name);
     // The agents screen offers Shadow, and keeps the pipeline and score in Shadow only.
     const triageActions = page.getByRole('region', { name: 'What Lead sorting may do' });
-    await expect(
-      page.getByRole('heading', { name: 'What Lead sorting may do' }),
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'What Lead sorting may do' })).toBeVisible();
     // Counted in the Triage agent's own section: other agents have shadow-only kinds too (AG3's
     // morning briefing), and their notices show elsewhere on the page.
     await expect(
@@ -94,9 +92,7 @@ test.describe('as an Executive', () => {
     await expect(page.getByRole('heading', { name: 'AI spend' })).toBeVisible();
     const grid = dataGrid(page, 'AI spend by assistant and company');
     await expect(
-      rowsOf(grid)
-        .filter({ hasText: 'Lead sorting' })
-        .filter({ hasText: SNAPSHOT_COMPANY.name }),
+      rowsOf(grid).filter({ hasText: 'Lead sorting' }).filter({ hasText: SNAPSHOT_COMPANY.name }),
     ).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -121,8 +117,6 @@ test.describe('as a tele-caller', () => {
 
   test('the report is not there', async ({ page }) => {
     await page.goto('/admin/agents/shadow');
-    await expect(page.getByRole('heading', { name: 'What Lead sorting proposed' })).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole('heading', { name: 'What Lead sorting proposed' })).toHaveCount(0);
   });
 });

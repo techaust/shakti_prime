@@ -49,7 +49,9 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
     // Two draft quotes in Shadow: one the team made with the same lines, one not quoted yet; one
     // the checks refused.
     const quotes = kind(kinds, 'Make a draft quote from a sizing');
-    await expect(quotes).toContainText('2 recorded while practising, 0 waiting, 0 approved, 0 rejected');
+    await expect(quotes).toContainText(
+      '2 recorded while practising, 0 waiting, 0 approved, 0 rejected',
+    );
     await expect(quotes).toContainText(
       '1 agreed, 0 approved after an edit, 0 differed, 1 not known yet',
     );
@@ -64,7 +66,7 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
     await page.getByRole('link', { name: 'Suggestions to review' }).click();
     await expect(
       page.getByRole('heading', {
-        name: "Draft quotes to review",
+        name: 'Draft quotes to review',
         level: 1,
       }),
     ).toBeVisible();
@@ -98,7 +100,9 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
     // A survey visit the crew was booked for the same day (agreed); papers nobody asked for yet and
     // a late-step alert, both not known.
     const visits = kind(kinds, 'Propose a site visit for a project step');
-    await expect(visits).toContainText('1 recorded while practising, 0 waiting, 0 approved, 0 rejected');
+    await expect(visits).toContainText(
+      '1 recorded while practising, 0 waiting, 0 approved, 0 rejected',
+    );
     await expect(visits).toContainText(
       '1 agreed, 0 approved after an edit, 0 differed, 0 not known yet',
     );
@@ -121,7 +125,7 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
     await page.getByRole('link', { name: 'Suggestions to review' }).click();
     await expect(
       page.getByRole('heading', {
-        name: "Project follow-up: suggestions to review",
+        name: 'Project follow-up: suggestions to review',
         level: 1,
       }),
     ).toBeVisible();

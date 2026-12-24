@@ -85,7 +85,9 @@ test.describe('as an Executive', () => {
 
     // Taken back by hand: Needs approval needs no sign-off.
     await box.selectOption('needs_approval');
-    await expect(page.getByText(`What ${AUTONOMY.agent} may do on its own is saved.`)).toBeVisible();
+    await expect(
+      page.getByText(`What ${AUTONOMY.agent} may do on its own is saved.`),
+    ).toBeVisible();
     await expect(box).toHaveValue('needs_approval');
   });
 });

@@ -207,7 +207,9 @@ test.describe('as an Executive', () => {
     // On a wide screen each action's autonomy box shows the whole of its chosen setting, the
     // longest being "As set for the agent for the group: …".
     if (projectName() !== 'phone') {
-      const boxes = await page.getByRole('combobox', { name: /^What .+ may do on its own for / }).all();
+      const boxes = await page
+        .getByRole('combobox', { name: /^What .+ may do on its own for / })
+        .all();
       expect(boxes.length).toBeGreaterThan(0);
       for (const box of boxes) expect(await cutShort(box)).toBe(false);
     }
@@ -244,9 +246,7 @@ test.describe('as an Executive', () => {
     } finally {
       await page.goto('/admin/agents');
       await showCompany(page, KILL_SWITCH.company.name);
-      await dataGrid(page, AGENTS)
-        .getByRole('button', { name: 'Let it run: Call notes' })
-        .click();
+      await dataGrid(page, AGENTS).getByRole('button', { name: 'Let it run: Call notes' }).click();
       await expect(page.getByText('Call notes may run again.')).toBeVisible();
     }
 
