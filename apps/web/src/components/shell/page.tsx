@@ -43,7 +43,7 @@ export interface FormHeader {
   count: ReactNode;
   /** The same, unseen: it keeps the count's place, so that the first letter typed moves no box. */
   noCount: ReactNode;
-  /** A short line at the buttons; over them on a phone. */
+  /** A short line under the buttons; over them on a phone. */
   note?: ReactNode;
   headerRef: Ref<HTMLDivElement>;
   barRef: Ref<HTMLDivElement>;
@@ -142,7 +142,7 @@ export function PageLayout({
               data-action-bar
               className={cn(
                 'foot-bar:bg-surface foot-bar:border-border flex min-w-0 shrink-0 flex-wrap items-center gap-2 foot-bar:fixed foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
-                form && 'foot-bar:flex-col',
+                form && 'foot-bar:flex-col md:flex-col-reverse md:items-end md:gap-1',
                 // A button may be one that this person does not get and draws nothing: More then
                 // stands beside the title, never alone in the bar.
                 'foot-bar:not-has-[[data-action]:not(:empty)]:static foot-bar:not-has-[[data-action]:not(:empty)]:border-0 foot-bar:not-has-[[data-action]:not(:empty)]:p-0',
@@ -154,7 +154,7 @@ export function PageLayout({
                     {form.count}
                   </span>
                   {drawn(form.note) ? (
-                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-40 md:text-right">
+                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-72 md:text-right">
                       {form.note}
                     </p>
                   ) : null}
