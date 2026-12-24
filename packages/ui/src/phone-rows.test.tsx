@@ -203,6 +203,10 @@ describe('a date', () => {
     expect(html(<p>{keepDates('Held since 24-12-2026, by Kavita')}</p>)).toBe(
       `<p>Held since ${held}, by Kavita</p>`,
     );
+    // The day in a `time`, and not its hour with it.
+    expect(html(<p>{keepDates(<time dateTime="x">24-12-2026 17:18</time>)}</p>)).toBe(
+      `<p><time dateTime="x">${held} 17:18</time></p>`,
+    );
     expect(keepDates('SO-1184')).toBe('SO-1184');
     expect(keepDates(3)).toBe(3);
     expect(html(<PhoneRow title="Chomu" fields={[field('day', '24-12-2026')]} />)).toContain(held);

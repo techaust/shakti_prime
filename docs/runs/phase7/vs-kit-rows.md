@@ -83,7 +83,7 @@ The report names, for each point, the areas that gain and whether a page has to 
 
 **10. What a closed fold holds is not masked** (`shownIn` in `snap.ts`): only a place that is drawn gets a mask. Journey.
 
-**11. A date never breaks at its hyphens.** `keepDates()` (`@shakti/ui/keep-dates`) holds the dates of a sentence together. Rows, tables, `Facts`, the bands, a thing to do and a page's own line do it by themselves, and so does a `time` with a date alone. A page does it for a sentence of its own. Unit test and journey.
+**11. A date never breaks at its hyphens.** `keepDates()` (`@shakti/ui/keep-dates`) holds the dates of a sentence together. Rows, tables, `Facts`, the bands, a thing to do and a page's own line do it by themselves, for the day in a `time` too. A page does it for a sentence of its own. Unit test and journey.
 
 **12. The header of a page and of a form.** The count's empty place was what stood between the title and the line under it: it is beside the title now. More alone stays beside the title at 320 px, however long the line under it is. If every other button draws nothing, a phone's bar is not drawn and More stands in the header. The form's `note` is under the buttons, and over them on a phone; beside them it took the room of a long title, which a journey caught.
 
