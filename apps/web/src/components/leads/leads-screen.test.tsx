@@ -77,6 +77,12 @@ beforeEach(() => {
       disconnect = vi.fn();
     },
   );
+  // A computer's screen, which draws the table.
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
   host = document.createElement('div');
   document.body.append(host);
   host.innerHTML = renderToString(screen);

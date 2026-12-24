@@ -49,9 +49,14 @@ vi.mock('../../actions/messaging', () => ({
   returnThread: vi.fn(),
 }));
 vi.mock('../../actions/files', () => ({}));
-vi.mock('../../actions/agents', () => ({}));
+vi.mock('../../actions/agents', () => ({ rejectSuggestion: vi.fn() }));
 vi.mock('../concierge/draft-line', () => ({
-  useDraft: () => ({ draft: null, drop: () => undefined, failure: undefined, read: () => undefined }),
+  useDraft: () => ({
+    draft: null,
+    drop: () => undefined,
+    failure: undefined,
+    read: () => undefined,
+  }),
 }));
 // The address holds the open chat, as the page's router reads it.
 vi.mock('next/navigation', () => ({
@@ -78,6 +83,8 @@ for (const way of ['pushState', 'replaceState'] as const) {
   };
 }
 
+// The open chat comes beside the page's own code.
+await import('./whatsapp-thread');
 const { MessagesScreen } = await import('./messages-screen');
 
 /** The nth chat of the list, the longest wait first. */

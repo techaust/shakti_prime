@@ -1,6 +1,13 @@
 import { ListChatsInput, type ChatDto, type ChatPageDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { refreshed, readAgain, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
+import {
+  refreshed,
+  readAgain,
+  WAITING_POLL_MS,
+  withNextPage,
+  without,
+  type ChatList,
+} from './waiting';
 
 /** A chat whose customer last wrote at a minute of the day; its id follows the minute. */
 const chat = (minute: number): ChatDto =>

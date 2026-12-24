@@ -910,7 +910,8 @@ describe.each([
       (b) => b.textContent,
     );
   /** The open lead's name with the line under it. */
-  const header = () => host.querySelector('h1')?.parentElement?.parentElement?.textContent;
+  const header = () =>
+    host.querySelector('h1')?.parentElement?.parentElement?.parentElement?.textContent;
 
   it('names the company on each lead found and on the one that opens', async () => {
     await mount(screen(true));
@@ -1106,17 +1107,28 @@ describe('Converting, a lead on its way', () => {
     expect(host.querySelector('nav a[aria-current]')?.textContent).toContain(en.leadPage.tab.size);
   });
 
-  it('keeps the keyboard with the outcomes once one of their buttons is pressed', async () => {
+  it.each([
+    ['at once', true],
+    ['after the question', false],
+  ])('keeps the keyboard with the outcomes whose button saved %s', async (_, called) => {
+    // Everything stands in sight, as far as this page without a layout can say.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 9, 9),
+    ] as unknown as DOMRectList);
+    atOnce.set('dialReadiness', () => NO_LINE);
     await mount(converting());
     await press('l');
+    if (called) {
+      await press('d');
+      await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
+    }
     const pressed = button('Not reachable');
     pressed.focus();
     await click(pressed);
-    await answer(NOT_CALLED.save);
+    if (!called) await answer(NOT_CALLED.save);
     await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
     expect(button('Not reachable').disabled).toBe(true);
-    const list = button('Not reachable').closest('ul');
-    expect(document.activeElement).toBe(list);
+    expect(document.activeElement).toBe(button('Not reachable').closest('ul'));
   });
 
   it('keeps the lead open once its call is saved', async () => {

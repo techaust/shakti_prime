@@ -89,10 +89,13 @@ const SAME_PRESS_MS = 500;
  */
 function NotCalled({
   name,
+  backTo,
   onKeep,
   onLeave,
 }: {
   name: string;
+  /** Where the keyboard goes when the button that asked is off by then. */
+  backTo: () => HTMLElement | null;
   onKeep: () => void;
   onLeave: () => void;
 }) {
@@ -108,6 +111,7 @@ function NotCalled({
       confirmLabel={t('save')}
       keepLabel={t('keep')}
       failed={common('openFailed')}
+      returnFocusTo={() => [backTo()]}
       onConfirm={() => {
         if (performance.now() - askedAt >= SAME_PRESS_MS) onKeep();
       }}
@@ -212,6 +216,7 @@ export function Outcomes({
         <NotCalled
           key={lead.opportunityId}
           name={lead.customerName}
+          backTo={() => list.current}
           onKeep={() => {
             logging.pick(picked.outcome, true);
           }}
