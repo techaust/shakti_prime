@@ -315,3 +315,7 @@ At the same volume, middle and 95th percentile: the bar 38 and 49 ms, a page of 
 - The language a lead is handed over by, the payment reminder, the papers asked for and the visit's number stay the customer's, as the brief says.
 
 ## Review
+
+### Review, people (seat 4, lane 980)
+
+Under way: the production build is made, the database migrated and seeded, and the households made through the commands (four behind one number, a farmer and his son, a dealer's three staff, two people of one name, two brothers).
