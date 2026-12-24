@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) in the cloud, Opus 5.6 at high, 24-12-2026 |
-| State | the early check is built: the read and the pure functions with their tests, 24-12-2026; no screen yet |
+| State | the five pages and the page of a new rule are built, 24-12-2026; the last suites run |
 | Next step | the lead reads the early check; the screens, once `vs-shell`, `vs-money`, `vs-people` and `fu-settings-safety` are on `main` |
 
 ## Brief
@@ -283,5 +283,83 @@ No build, page weight or journey: nothing a page loads has changed yet.
 ### 24-12-2026, the lead's answers to the early check
 
 Approved, the four decisions too. The screens follow now: take in `origin/feat/vs-shell` (it holds `main` with the teams, the error sentences and the settings' safety) and `origin/feat/vs-people` for the calendar; `vs-money` is not needed. `vs-people` exports the number of people without a shift.
+
+### Done, 24-12-2026, seat 5 (lane 875), in the cloud
+All five pages and the new `/hr/incentive-rules/new` are built, with their states, phone, dark, words, help, journeys and pictures. No migration, permission, policy, command or event of this slice's own. No skill was loaded: the brief names none.
+
+**Taken in, by merge commits**
+- `cdcdd08a1`: `feat/vs-shell` at df57628ea. **It does not typecheck by itself:** `print.label.challan` is missing from its catalogue and one key named `empty` stands twice. Mended here in `47d61b0a6`; the lead gives it to vs-shell or lets this branch bring it.
+- `6ea3324ff`: `feat/vs-people` at 7b340aad0. **Its three leave migrations are renumbered here from 0459–0461 to 0461, 0462 and 0463**, after vs-shell's last, with their journal times.
+
+**Built, by point of the brief**
+| Point | Where | What stands now |
+|---|---|---|
+| 1, 2, 4, 5, 6 | `components/hr/setting-{parts,lists,use,table,loading}` | What the five pages share: one row button and the rest under More, *Not in use* with its count, "For" always chosen, a shared row without buttons and why, the form as the frame's `FormPage` at the list's address (`?add=1`, `?change=<id>`) with the question before unsaved work is lost, where the focus goes, and a list that could not be read again kept with *Try again* |
+| 7, 8 | `shifts-screen`, `shift-form` | People on each shift, a failed count said as one and never 0, who has no shift, and what new hours do to past days |
+| 9 | `leave-types-screen`, `leave-type-form` | "Kinds of leave"; paid or unpaid in words; days are given by HR, not by themselves |
+| 10, 11 | `holidays-screen`, `holiday-form`, `screens/holidays.ts` | The next one first, the past ones folded, the year in the address; vs-people's calendar with the days already marked, the typed date following it and it the date; *Save and add another* |
+| 12 | `offices-screen`, `office-form`, `screens/setting-company.ts` | One box for the place, *Swap them*, a place outside India asked about, the link to a map; the companies as tabs |
+| 13, 15 | `incentive-rules-screen`, `incentive-rule-words` | A section for each role; the rule in force, the one coming and the earlier ones as sentences; *Stop* names the role, the measure and the month |
+| 14 | `incentive-rule-form`, `app/(bos)/hr/incentive-rules/new`, `screens/{incentive-rules,rule-effects}.ts` | The new page: levels, both choices as whole sentences, the rule in words, and what it does to the others |
+| 16 | five files of `apps/web/help`, five groups of `en.json` | Rewritten in the same words |
+
+**Nothing is lost.** Every field, check and action of the five old pages has its place. Moved: *Archive* and *Restore* are *Take out of use* and *Use again* under More; an office's two boxes are one; the versions table is the sections with *Earlier versions* folded; the publishing dialog is a page. The old addresses, `?company=` and the names of the help files stay.
+
+**Tests, new or changed**
+- Unit: `settings-screens.test.tsx` 23, `incentive-rules.test.ts`, `rule-effects.test.ts` and `setting-company.test.ts` (new), more cases in `holidays.test.ts`; `confirm-questions.test.ts` now expects these pages' questions in the kit's `Question`.
+- Postgres: `hr-settings.test.ts` has one more: the count of people without a shift is **the same number as vs-people's `counts.missing.shift`**, for each choice of companies.
+- Journeys: `settings-hr.spec.ts`, 9 tests in 3 projects: the tabs by keyboard; a shift; no signal; a shared shift with one company chosen; a kind of leave; a holiday; an office; a rule published, changed and stopped; the converter not let in. The steps moved are gone from `hr`, `attendance` and `incentives.spec.ts`; the balance test of `hr.spec.ts` makes its own kind of leave. axe runs on every page, form and question.
+- `/hr/incentive-rules/new` is in the testing list of pages (`packages/db/src/testing/phase5.ts`).
+
+**Pictures looked at,** beside the drawing's settings pages, on the built app:
+| State | Widths and themes |
+|---|---|
+| Much: 26 shifts with people on them and a long name, 18 kinds, 24 holidays of this year (six for all companies, the past ones unfolded) and 20 of the next, 15 offices with a long name, 12 rules in three roles with versions in force, coming, stopped and earlier, the new rule with four levels | 1280, 400 and 320, each light and dark |
+| Little and nothing: none set up, none in use, no holiday in a year, no rule for a company | 1280 light, 400 dark, 320 light |
+| The forms: empty with their mistakes, filled, and a change with what it does to the past; the questions; numbers the wrong way round, outside India, and read | 1280 light, 400 dark, 320 light; the changes at 1280 light and 320 dark |
+| A failed first read | 1280 dark, 400 light, 320 dark; shifts, holidays and rules, and the other two take the same part |
+| No signal: a refusal in the question, a list that may be out of date | 1280 light, 400 dark, 320 light; shifts only, the others take the same parts |
+| Beside the settings list at 1600, and one company chosen | light |
+
+Found by looking, and mended: a ring stood round a whole form as it opened; a refusal in a question stayed on the page after the question was closed; empty places doubled gaps in four forms; "4 people" and a date broke over two lines; "5000" had no comma. No page scrolls sideways at 320.
+
+**For the prep, pictures to make:** new in `settings-hr.spec.ts`: `settings-shifts-row`, `settings-leave-kind-row`, `settings-holiday-form`, `settings-office-form`, `settings-office-question`, `settings-incentive-rule`, `settings-incentive-form`. Removed, 15 files: `holiday-add-dialog`, `hr-shifts`, `hr-leave-types`, `attendance-office-dialog`, `incentive-rule-publish`. No baseline is committed. In the calendar's picture the month is masked, since it moves with the year.
+
+**Scores against the 10/10 checklist**
+| Page | Score | What keeps it from 10 |
+|---|---|---|
+| Shifts | 9 | At 1280 lunch and late minutes take two lines in each row, so a long list is tall |
+| Kinds of leave | 9 | The heading "Salary sheet" breaks in two at 1280 when a name is long; its line on days given by HR is long on a phone |
+| Holidays | 8.5 | The frame's "Clear them" beside a single year does not say what it clears; on a phone each past holiday is a card, so a full year is a long scroll |
+| Offices | 9 | HR must copy the numbers from another app; on a phone the tabs cut the first company's name at the edge once another is open |
+| Incentive rules | 9 | Many roles make a long page with no way to jump to one |
+| New rule | 9 | Each level repeats its two labels, which is long on a phone with twelve levels |
+
+Points 1 to 7 of the checklist pass, but for Lighthouse, which CI runs; 8 waits for the Linux baselines; 9 is above; 10 is my own critique by the audit's questions, as this session has no `design:design-critique`. I opened the pages as the HR Admin only: an Executive holds the same two rights and has not been looked at apart, and one company only is covered by unit tests and by choosing one company at the top.
+
+**Checks**
+| Check | Result |
+|---|---|
+| The suites on Postgres | running |
+
+The slot's database, 54331, was fresh at the start of the lane. The journeys ran on it before any suite, but not on a clean one: it held rows of earlier runs of the same journeys and, between runs, my rows for the pictures, which were taken out before each run. The suites ran on it afterwards.
+
+**For other seats**
+- **vs-shell:** the catalogue fault above. "Clear them" (`shell.filters.clear` in `components/shell/list-filters.tsx`) reads wrong where a page has one filter. The one word *Leave types* in `shell.spec.ts` is changed to *Kinds of leave* here.
+- **vs-people:** `recordPlace.title.checkIn` fails `copy-lint` (over 24 characters under a button's key); this branch fails `copy-lint` on that line alone until it is mended there. `help/hr-people.md` still says "leave types". Links to people without a shift go to plain `/hr/people` until its staff list can be opened on them.
+- **The kit or the frame:** `FormPage` has no way to be opened with the focus in it but a ring round the form, so the form takes its own ring off.
+- The pull request needs the owner's `checks-ok`: `js-budget.json` has five lines lowered (from 208–210 to 204–207) and one new line of 205.
+
+**Decisions the brief did not settle**
+- A form stands at its list's address, so Back leaves the form and not the page. Only the rule has a route of its own.
+- A new kind of leave starts with neither *Paid* nor *Unpaid* chosen. *Take out of use* is not in the danger colour, since it can be undone; *Remove* is.
+- What a save answered stands in the list at once, and the list is then read again.
+- The years offered are last year, this one and the next, and the one in the address. The calendar goes from January of last year to December of the next. A holiday saved in another year leads to that year.
+- The map opens as Google Maps, as in the field app, with the two numbers and nothing else.
+- A rule starts in this month or any up to December of the year after next. For calls and leads qualified "Paid out" is said as text with its reason, since one choice is no choice. The effects of a new version are worked out on the server for every month offered.
+- Seven new button keys are added to `copy-lint.config.json`, as `CLAUDE.md` asks.
+
+**Unfinished or uncertain**
+- The whole suites run now.
 
 ## Review
