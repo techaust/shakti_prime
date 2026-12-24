@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 24-12-2026 15:38 UTC
+updated: 24-12-2026 15:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 916
-role: review
-branch: feat/vs-insight
-run_file: docs/runs/phase7/vs-insight.md
-wait_for: report: vs-insight done
-done_when: review: vs-insight done
-note: Opens when Reports is reported done. As an Executive before a meeting, a General Manager, Accounts, a Team Lead: is each figure the one the page it leads to shows, for the same days and companies; what a person may not see, by its absence too; a month not closed, a company with nothing, midnight. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
 
 lane: 938
 role: fix
