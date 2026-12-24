@@ -27,10 +27,12 @@ function question(page: Page) {
 const onPhone = () => test.info().project.name === 'phone';
 
 /**
- * Goes from one setting to another inside the app: by the list beside it, or on a phone by the way
- * back to all of them, where each name has its line of explanation after it.
+ * Goes from one setting to another inside the app: by the list beside it on a screen wide enough
+ * for one, or on a phone by the way back to all of them, where each name has its line of
+ * explanation after it.
  */
 async function goToSetting(page: Page, name: string) {
+  if (!onPhone()) await page.setViewportSize({ width: 1536, height: 800 });
   const main = page.getByRole('main');
   if (onPhone()) {
     await (await hydrated(main.getByRole('link', { name: 'Settings', exact: true }))).click();
