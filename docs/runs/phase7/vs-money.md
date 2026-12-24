@@ -365,3 +365,15 @@ The two checks that the entry before this one calls red are settled: vs-shell me
 No skill was loaded: the brief names none.
 
 ## Review
+
+### 24-12-2026, seat 5 (lane 876): the review, **still open**
+Reviewed: `git diff 5935aa194..f55cbe65a`, 233 files (5935aa194 is the merge base with `origin/feat/vs-shell`). Being written as it is proved; the ranked table and the verdict come last.
+
+**Figures against the rows (ran).** My own scripts read each role's answers through `executeQuery()` on the local database and compare them with sums made from the rows by the tables' owner. Added rows: part paid, waived, cancelled, paid, no sum, 1 paisa, days 0, 1, 30, 31, 60, 61, 90, 91 and a day to come, one customer in two companies, a dealer, one customer with orders of three owners, claims at each step for six people, approvals in the last and the first second of a month in India, budgets passed by one paisa.
+- **Payments due:** 561 comparisons (tabs, counts, sums, ages, pages of 7, both orders, three kinds; Executive in two companies, General Manager, Accounts, Sales Lead, Lead Converter), none different. The Lead reads 13 of 29 customers and the Converter 28; no page and no phone number of a hidden customer is given. Tele-caller, Store Manager, Inventory Manager and Project Manager are refused.
+- **Expense claims:** 51 comparisons for seven roles, none different; the tab a claim stands in and the step its page offers agree for each claim; nobody reads a claim they may not.
+- **Job costs:** 45 comparisons over three periods, none different from the rows; two of the figures *say* something that is not so (below).
+
+**Findings so far**
+- *Confirmed, ran:* the budgets in the totals of Job costs count jobs whose budget is incomplete (`components/finance/job-totals.tsx:172`, `packages/domain/src/finance/job-cost.ts:187`). With one such job (budget 100.00, material 50,000.00) December says budget 63,720.00 and **53,700.02 over, in red**; the jobs with a full budget are 3,800.02 over. The comment above the code and the tab Over budget both say such a job is compared with nothing.
+- *Confirmed, ran:* "n of m jobs are billed: revenue, margin" gives the margin of all m jobs (`app/(bos)/finance/job-costs/page.tsx:206`). December: -75,798.29, where the billed jobs made 10,849.48.
