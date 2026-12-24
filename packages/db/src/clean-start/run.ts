@@ -1,7 +1,7 @@
 import type postgres from 'postgres';
 import { LOGIN_ROLES } from '../login-roles';
 import { assertNamed, assertOwnShell, cleanStartTarget, type CleanStartTarget } from './address';
-import { assertWithinTheHour, checkCopy, readKeptLine, type CheckedCopy } from './copy';
+import { assertWithinTheHour, checkCopy, keptUntil, readKeptLine, type CheckedCopy } from './copy';
 import type { CopyStore } from './copy-store';
 import {
   assertCopied,
@@ -11,6 +11,7 @@ import {
   clearNote,
   clockIn,
   lockTables,
+  noteStartedFresh,
   noteUnderWay,
   recordsIn,
   setLogins,
@@ -45,6 +46,8 @@ export interface CleanStartTools {
   work: CleanStartWork;
   /** The app's logins, barred while a clean start is under way; the tests have their own. */
   loginRoles?: readonly string[];
+  /** The tests' alone: a local database called `postgres`, the only one that schedules jobs. */
+  rehearsal?: true;
 }
 
 const TIMES_ASKED = 3;
@@ -68,6 +71,23 @@ export function show(terminal: Terminal, count: DatabaseCount): void {
   terminal.say(`  All records together: ${String(count.total)}`);
 }
 
+/** Until when the copy of a run is kept, by the time in its name; the backup removes it after a day. */
+export function sayWayBack(terminal: Terminal, key: string, now: Date): void {
+  const at = /(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-\d+\.dump$/.exec(key);
+  if (at === null) return;
+  const [, year, month, day, hours, minutes, seconds] = at;
+  const until = keptUntil(
+    new Date(
+      `${year ?? ''}-${month ?? ''}-${day ?? ''}T${hours ?? ''}:${minutes ?? ''}:${seconds ?? ''}Z`,
+    ),
+  );
+  terminal.say(
+    until > now
+      ? `The copy is kept until ${when(until)}; until then it is the way back.`
+      : 'The copy is no longer kept: there is no way back to what stood here before.',
+  );
+}
+
 async function agree(terminal: Terminal, words: string, first = ''): Promise<void> {
   const typed = await terminal.ask(`${first === '' ? '' : `${first}\n`}To go on, type: ${words}`);
   if (typed.trim() !== words) refuse('not-agreed');
@@ -84,7 +104,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
   const { env, terminal, work, loginRoles = LOGIN_ROLES } = tools;
   assertPerson(env, terminal);
   assertOwnShell(env);
-  const target = cleanStartTarget(env);
+  const target = cleanStartTarget(env, tools.rehearsal);
   assertNamed(target, await terminal.ask("Type the reference of this database's project"));
 
   const database = await CleanStartDatabase.open(target.url, env);
@@ -103,7 +123,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       await agree(
         terminal,
         'the files are gone',
-        'Empty the store in the S3 console now, with every earlier version.',
+        'Empty the bucket shakti-prime-production-files in the S3 console now, with every earlier version. The bucket shakti-prime-production-backups beside it holds the way back: leave it alone.',
       );
     }
     const { files: left } = await files.left();
@@ -126,6 +146,8 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       await setLogins(tx, loginRoles, false);
       await working(() => work.empty(tx));
       if ((await recordsIn(tx)) > 0) refuse('records-left');
+      // Read last, so that a mark set while this worked still stops it.
+      await assertPhase(tx, copy === undefined ? 'again' : 'first');
       await noteUnderWay(tx, now, copy);
       // The commit comes next: if its answer is lost, only the database knows.
       standing = 'unknown';
@@ -143,6 +165,7 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
       ...(await database.identity()),
     });
     terminal.say(`The copy opens. It was started on ${when(copy.startedAt)}.`);
+    terminal.say(`It is the only way back, and is kept until ${when(keptUntil(copy.keptAt))}.`);
     await database.assertCopied(copy.contents);
     const count = await database.count();
     show(terminal, count);
@@ -151,8 +174,16 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     await empty(copy);
   };
 
+  const firstDay = async (tx: postgres.TransactionSql) => {
+    await assertPhase(tx, 'again');
+    const problems = await working(() => work.problems(tx));
+    if ((await recordsIn(tx)) > 0) problems.push('it holds records already');
+    if (problems.length > 0) refuse('not-first-day', problems.join('; '));
+  };
+
   const secondTime = async (copy: string) => {
     terminal.say(`An earlier clean start was stopped in the middle. Its copy is ${copy}.`);
+    sayWayBack(terminal, copy, await database.now());
     if ((await database.transaction(recordsIn)) > 0) refuse('records-came-back');
     await agree(terminal, 'finish the clean start');
     await siteShut();
@@ -177,21 +208,26 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     await working(() => work.seed());
     terminal.say('The companies, roles and lists are in place again.');
 
+    // Before the files go, which no copy holds, the database must be known to be good.
+    await database.transaction((tx) => firstDay(tx));
+    terminal.say('The database is as on its first day.');
     await filesGone();
 
     await siteShut();
     await database.transaction(async (tx) => {
-      await assertPhase(tx, 'again');
-      const problems = await working(() => work.problems(tx));
-      if ((await recordsIn(tx)) > 0) problems.push('it holds records already');
-      if (problems.length > 0) refuse('not-first-day', problems.join('; '));
+      await firstDay(tx);
       await clearNote(tx);
+      await noteStartedFresh(tx);
       await setLogins(tx, loginRoles, true);
     });
-    terminal.say('The database is as on its first day, and its mark is gone.');
+    terminal.say('The clean start is done, and its mark is gone: it can never run here again.');
     terminal.say('The site is still shut: open it only once the steps that follow are done.');
   } catch (error) {
-    if (error instanceof CleanStartRefused) throw error.at(standing);
+    if (error instanceof CleanStartRefused) {
+      // That refusal is read from the note of a run that is still open.
+      const early = error.code === 'live-too-early' && standing === 'untouched';
+      throw error.at(early ? 'earlier-run' : standing);
+    }
     throw new CleanStartRefused('work-failed', undefined, standing, { cause: error });
   } finally {
     await database.close();

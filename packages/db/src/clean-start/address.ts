@@ -1,4 +1,4 @@
-import { supabaseProjectRef, THIS_MACHINE } from '../project-address';
+import { plainAddress, supabaseProjectRef, THIS_MACHINE } from '../project-address';
 import { CleanStartRefused, refuse, refuseFirst, type RefusalCode } from './refusal';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -49,20 +49,12 @@ export function assertOwnShell(env: Environment): void {
 
 /** One address read whole: one host, a login, a port and a database, and no settings of its own. */
 function readAddress(address: string): URL | undefined {
-  let url: URL;
-  try {
-    url = new URL(address);
-  } catch {
-    return undefined;
-  }
-  const whole =
-    /^postgres(ql)?:$/.test(url.protocol) &&
-    // postgres.js reads `a,b` as two hosts, and takes a host, a user or a port from the address's
-    // settings or from PGHOST and the like where the address itself leaves them out.
-    !/[?#,\s]/.test(address) &&
-    address.indexOf('@') === address.lastIndexOf('@') &&
-    [url.hostname, url.username, url.port, url.pathname.slice(1)].every((part) => part !== '');
-  return whole ? url : undefined;
+  // The driver takes a user or a port from PGUSER and the like where the address leaves them out.
+  const url = plainAddress(address);
+  return url !== undefined &&
+    [url.hostname, url.username, url.port, url.pathname.slice(1)].every((part) => part !== '')
+    ? url
+    : undefined;
 }
 
 function localSite(env: Environment): string | undefined {
@@ -76,8 +68,19 @@ function localSite(env: Environment): string | undefined {
 
 const LOCAL_FOLDERS = ['CLEAN_START_LOCAL_COPIES', 'CLEAN_START_LOCAL_FILES'] as const;
 
+/**
+ * Whether an address of this computer may be a tunnel to a hosted database: a login of Supabase's
+ * pooler, or the database every hosted project has. A rehearsal by hand has a database of its own
+ * name; the tests alone may use `postgres`, the only one in which the app's jobs can be scheduled.
+ */
+const maybeTunnel = (url: URL, rehearsal: boolean) =>
+  url.username.includes('.') || (!rehearsal && url.pathname === '/postgres');
+
 /** Reads where a run would work from its environment alone, with everything that is wrong in it. */
-export function readTarget(env: Environment): {
+export function readTarget(
+  env: Environment,
+  rehearsal = false,
+): {
   target: CleanStartTarget | undefined;
   problems: CleanStartRefused[];
 } {
@@ -109,6 +112,7 @@ export function readTarget(env: Environment): {
     for (const name of LOCAL_FOLDERS) {
       if (!given(env[name])) wrong('address-mixed', `${name} names no folder`);
     }
+    if (here.some(({ url }) => maybeTunnel(url, rehearsal))) wrong('address-tunnel');
     names.push(...here.map(({ url }) => `127.0.0.1:${url.port}${url.pathname}`));
   } else {
     if (here.length > 0) wrong('address-mixed', here.map(({ name }) => name).join(', '));
@@ -130,8 +134,8 @@ export function readTarget(env: Environment): {
 }
 
 /** Decides where the run works from its environment alone; nothing is opened. */
-export function cleanStartTarget(env: Environment): CleanStartTarget {
-  const { target, problems } = readTarget(env);
+export function cleanStartTarget(env: Environment, rehearsal = false): CleanStartTarget {
+  const { target, problems } = readTarget(env, rehearsal);
   refuseFirst(problems);
   return target ?? refuse('address-missing');
 }

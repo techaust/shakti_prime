@@ -55,7 +55,7 @@ const [refA, refB] = ['a'.repeat(20), 'b'.repeat(20)];
 describe('with every condition met', () => {
   it('empties, starts again as on the first day, takes the mark off and lets the logins back in', async () => {
     await cleanStart(bench.tools);
-    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems']);
+    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems', 'problems']);
     expect(await bench.state()).toEqual({ mark: null, rows: 0, signIn: [true, true] });
     expect(bench.lines.join('\n')).toMatch(/The site is still shut/);
   });
@@ -78,8 +78,24 @@ describe('with every condition met', () => {
   it('cannot run a second time', async () => {
     await cleanStart(bench.tools);
     bench.steps.length = 0;
-    expect((await refusal()).code).toBe('no-mark');
+    expect((await refusal()).code).toBe('live');
     expect(bench.steps).toEqual([]);
+  });
+
+  it('leaves its day behind, so the pre-launch mark set again by hand does not empty real work', async () => {
+    await cleanStart(bench.tools);
+    const [left] = await bench.admin<{ words: string }[]>`
+      select obj_description('public'::regnamespace) as words`;
+    expect(left?.words).toMatch(/^shakti: started fresh on \d{2}-\d{2}-\d{4}$/);
+    await bench.admin`insert into accounts select from generate_series(1, 500)`;
+    await bench.admin.unsafe(
+      `comment on database ${bench.project.split('/')[1] ?? ''} is '${PRE_LAUNCH_MARK}'`,
+    );
+    await bench.makeCopy();
+    bench.steps.length = 0;
+    expect((await refusal()).code).toBe('live');
+    expect(bench.steps).toEqual([]);
+    expect((await bench.state()).rows).toBe(500);
   });
 });
 
@@ -170,6 +186,39 @@ describe('the environment', () => {
   });
 });
 
+describe('a tunnel', () => {
+  it("refuses an address of this computer that may lead to a hosted database: a pooler's login, or its database", async () => {
+    for (const address of [
+      bench.spec.url.replace('//postgres:', `//postgres.${refA}:`),
+      bench.spec.url.replace(/clean_start_\w+$/, 'postgres'),
+    ]) {
+      expect(address).not.toBe(bench.spec.url);
+      setEnv({ DATABASE_URL_MIGRATOR: address });
+      await refusedUntouched('address-tunnel');
+    }
+    expect(bench.questions).toEqual([]);
+  });
+});
+
+describe('the release', () => {
+  const change = (statement: string) => bench.admin.unsafe(statement);
+
+  it('refuses a database that has a migration this folder has not, or lacks one it has', async () => {
+    await change(`insert into drizzle.__drizzle_migrations (hash) values ('${'0'.repeat(64)}')`);
+    expect((await refusedUntouched('other-migrations')).message).toContain(
+      '1 only there, 0 only here',
+    );
+    await change(
+      'delete from drizzle.__drizzle_migrations where id >= (select max(id) - 1 from drizzle.__drizzle_migrations)',
+    );
+    expect((await refusedUntouched('other-migrations')).message).toContain(
+      '0 only there, 1 only here',
+    );
+    await change('drop table drizzle.__drizzle_migrations');
+    await refusedUntouched('not-the-app');
+  });
+});
+
 describe("the project's reference", () => {
   it('refuses when it is not typed, or mistyped, and never says what it should be', async () => {
     for (const [typed, code] of [
@@ -232,7 +281,7 @@ describe('two people at once', () => {
     await cleanStart(bench.tools);
     expect(second?.code).toBe('someone-else');
     expect(second?.message).toContain('Nothing was changed.');
-    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems']);
+    expect(bench.steps).toEqual(['empty', 'migrate', 'seed', 'problems', 'problems']);
   });
 
   it('refuses while the migrations of a release run', async () => {
@@ -351,6 +400,33 @@ describe('the marks', () => {
       await goLive(text);
       await refusedUntouched('live');
     }
+    expect(await bench.state()).toEqual(untouched);
+  });
+
+  it('refuses with the go-live words put in the wrong place: another schema, or a table', async () => {
+    for (const [place, words] of [
+      ['schema app', 'shakti live: the group works here'],
+      ['schema drizzle', 'anything'],
+      ['table accounts', 'Shakti Live'],
+    ]) {
+      await bench.admin.unsafe('create schema if not exists app');
+      await bench.admin.unsafe(`comment on ${place} is '${words}'`);
+      await refusedUntouched('live');
+      await bench.admin.unsafe(`comment on ${place} is null`);
+    }
+  });
+
+  it('refuses, all put back, when a mark of go-live is set while the emptying works', async () => {
+    const empty = bench.tools.work.empty;
+    bench.tools.work.empty = async (tx) => {
+      await empty(tx);
+      const other = postgres(bench.spec.url, { max: 1 });
+      await other.unsafe(`comment on schema public is 'shakti live'`);
+      await other.end();
+    };
+    const error = await refusal();
+    expect(error.code).toBe('live');
+    expect(error.message).toContain('Nothing was changed.');
     expect(await bench.state()).toEqual(untouched);
   });
 

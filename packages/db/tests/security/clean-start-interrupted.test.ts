@@ -70,7 +70,7 @@ describe('stopped before the emptying is kept', () => {
 });
 
 describe('stopped after it', () => {
-  it.each(['emptied', 'signed-out', 'migrate', 'seed', 'files', 'problems'])(
+  it.each(['emptied', 'signed-out', 'migrate', 'seed', 'files', 'problems', 'last'])(
     'leaves the site shut (%s), and a second run ends it',
     async (at) => {
       await runAndKill(at);
@@ -105,9 +105,29 @@ describe('stopped after it', () => {
     bench.hooks.answer = answer;
 
     await bench.admin.unsafe(`comment on schema public is 'shakti live'`);
-    expect((await refused()).code).toBe('live');
+    const early = await refused();
+    expect(early.code).toBe('live-too-early');
+    expect(early.message).toContain('comment on schema public is null');
+    expect(early.message).toContain('An earlier clean start is still to be ended');
     expect(bench.steps).toEqual([]);
     expect(await bench.state()).toEqual(left);
+
+    // What it says to do ends it.
+    await bench.admin.unsafe('comment on schema public is null');
+    await cleanStart(bench.tools);
+    expect((await bench.state()).signIn).toEqual([true, true]);
+  });
+
+  it('refuses the second run from another release than the first', async () => {
+    await runAndKill('seed');
+    const database = bench.project.split('/')[1] ?? '';
+    const [row] = await bench.admin<{ note: string }[]>`
+      select shobj_description(oid, 'pg_database') as note from pg_database
+       where datname = current_database()`;
+    const other = row?.note.replace(/migrations \w{4}/, 'migrations 0000') ?? '';
+    await bench.admin.unsafe(`comment on database ${database} is '${other}'`);
+    expect((await refused()).code).toBe('other-migrations');
+    expect(bench.steps).toEqual([]);
   });
 
   it('refuses the second run when records are there again: a copy was put back', async () => {
@@ -155,6 +175,8 @@ describe('the end of the run', () => {
     const error = await refused();
     expect(error.code).toBe('not-first-day');
     expect(error.message).toContain('the seed is not whole');
+    // The files, which no copy holds, are not asked for before the database is good.
+    expect(bench.questions.join()).not.toContain('files are gone');
     expect(error.message).toContain('The database is emptied, and the site must stay shut');
     expect((await bench.state()).signIn).toEqual([false, false]);
     bench.hooks.problems = () => [];
@@ -210,7 +232,7 @@ describe('the end of the run', () => {
     expect(error.message).toContain('it holds records already');
     await bench.admin`delete from accounts`;
     afterSeed(`comment on schema public is 'shakti live'`);
-    expect((await refused()).code).toBe('live');
+    expect((await refused()).code).toBe('live-too-early');
     expect((await bench.state()).signIn).toEqual([false, false]);
   });
 

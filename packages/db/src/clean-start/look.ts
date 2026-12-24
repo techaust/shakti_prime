@@ -3,6 +3,7 @@ import { assertNamed, readTarget, shellProblems } from './address';
 import {
   assertNobodyElse,
   assertNoStrangers,
+  assertOwnMigrations,
   assertRights,
   CleanStartDatabase,
   clockIn,
@@ -57,7 +58,7 @@ export async function lookAhead(
   };
 
   const starter = starterProblems(env, terminal);
-  const { target, problems } = readTarget(env);
+  const { target, problems } = readTarget(env, tools.rehearsal);
   found.push(...starter, ...shellProblems(env), ...problems);
   await check(() => pgRestore(env));
   // Without a person, or an address that is whole, nothing may be opened.
@@ -84,6 +85,7 @@ export async function lookAhead(
     await check(() => database.look((tx) => assertNobodyElse(tx, 'run')));
     await check(() => database.look((tx) => assertNobodyElse(tx, 'release')));
     const phase = await check(() => database.look(phaseIn));
+    if (phase !== undefined) await check(() => database.look(assertOwnMigrations));
     await check(() => database.look((tx) => assertNoStrangers(tx, loginRoles)));
     await check(() => database.tryOnly((tx) => assertRights(tx, loginRoles)));
     const now = await check(() => database.look(clockIn));

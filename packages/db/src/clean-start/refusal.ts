@@ -37,6 +37,10 @@ const REFUSALS = {
     is: 'Some of the addresses are on this computer and some are not',
     todo: 'Give a database, a site and copies that belong together: all hosted, or all on this computer',
   },
+  'address-tunnel': {
+    is: 'The address is on this computer, but may lead through a tunnel to a hosted database',
+    todo: 'Use the hosted address itself, or for a rehearsal a local database with a name of its own',
+  },
   'project-not-typed': {
     is: 'No project was typed',
     todo: "Start again with the project's reference in front of you",
@@ -88,8 +92,12 @@ const REFUSALS = {
   },
   // The marks.
   live: {
-    is: 'This database carries the mark of go-live: the group works in it',
+    is: 'This database is marked as the one the group works in, or as started fresh already',
     todo: 'Do not go on. Nothing may empty this database',
+  },
+  'live-too-early': {
+    is: 'This database is marked as the one the group works in, while a clean start is still to be ended here',
+    todo: 'Nobody can work in it yet. Take that mark off with: comment on schema public is null; then start again, and set the mark once the run has ended',
   },
   'no-mark': {
     is: 'This database does not say of itself that everything in it is made up',
@@ -98,6 +106,10 @@ const REFUSALS = {
   'other-mark': {
     is: 'The mark on this database is not the one this tool knows, letter for letter',
     todo: 'Do not go on. Ask the lead developer who wrote it, and when',
+  },
+  'other-migrations': {
+    is: "This tool's migrations are not the ones this database has, so it would be made again as another release",
+    todo: 'Start this from the commit that production runs, with nothing changed in the folder',
   },
   // The site.
   'site-serves': {

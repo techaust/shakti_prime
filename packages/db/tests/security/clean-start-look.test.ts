@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { APP_SCHEMAS } from '../../src/clean-start/known';
+import { APP_SCHEMAS } from '../../src/app-schemas';
 import { lookAhead } from '../../src/clean-start/look';
 import { cleanStart } from '../../src/clean-start/run';
 import { requireEnv } from '../../src/env';
@@ -36,6 +36,7 @@ describe('the look on the database the migrations made', () => {
       expect(before.length).toBeGreaterThan(5000);
       // The app's own logins, on a database that carries no mark: that alone would stop a run.
       delete bench.tools.loginRoles;
+      bench.tools.rehearsal = true;
       const found = await look();
       expect(found.filter((code) => code !== 'stranger')).toEqual(['no-mark']);
       expect(spoken().match(/the login \w+/g) ?? []).toEqual(

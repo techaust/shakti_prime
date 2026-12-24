@@ -2,18 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type postgres from 'postgres';
+import { APP_SCHEMAS } from '../app-schemas';
+import { journalProblems, migrationHash, readJournal } from '../journal';
 import { LOGIN_ROLES } from '../login-roles';
-
-/** Every schema the app makes (docs/05-database.md §10); a test holds it to the backup's list. */
-export const APP_SCHEMAS = [
-  'public',
-  'app',
-  'audit_archive',
-  'audit_partitions',
-  'crm_partitions',
-  'messaging_partitions',
-  'drizzle',
-] as const;
 
 /** The schemas Supabase keeps in each of its databases. They are neither dropped nor counted. */
 const SUPABASE_SCHEMAS = [
@@ -76,11 +67,19 @@ export function madeByMigrations(migrations: readonly string[]): ReadonlySet<str
   return made;
 }
 
+const FOLDER = join(dirname(fileURLToPath(import.meta.url)), '../../migrations');
+const migrationFiles = () => readdirSync(FOLDER).filter((file) => file.endsWith('.sql'));
+
 export function migrationTexts(): string[] {
-  const folder = join(dirname(fileURLToPath(import.meta.url)), '../../migrations');
-  return readdirSync(folder)
-    .filter((file) => file.endsWith('.sql'))
-    .map((file) => readFileSync(join(folder, file), 'utf8'));
+  return migrationFiles().map((file) => readFileSync(join(FOLDER, file), 'utf8'));
+}
+
+/** The hash of each migration of this folder, as the migrator records it once it is applied. */
+export function migrationHashes(): string[] {
+  const entries = readJournal(FOLDER);
+  const problems = journalProblems(entries, new Set(migrationFiles()));
+  if (problems.length > 0) throw new Error(`the migrations are not whole: ${problems.join('; ')}`);
+  return entries.map((entry) => migrationHash(FOLDER, entry.tag));
 }
 
 /**

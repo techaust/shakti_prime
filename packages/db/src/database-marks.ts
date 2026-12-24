@@ -1,4 +1,5 @@
 import type postgres from 'postgres';
+import { APP_SCHEMAS } from './app-schemas';
 
 /**
  * The marks a person sets by hand on a database, which say what its rows are
@@ -15,7 +16,8 @@ export const PRE_LAUNCH_MARK = 'shakti pre-launch: made-up data only';
 /**
  * The mark of go-live has a place of its own, so the pre-launch mark set by mistake on a live
  * database does not take it away. Any words there but PostgreSQL's own count, and a copy carries
- * them, so a live database that was put back stays live.
+ * them, so a live database that was put back stays live. So that a slip of the owner's does not
+ * undo it, words on any other of the app's schemas count too, and so do `shakti live` on anything.
  */
 export const GO_LIVE_PLACE = 'the comment on the schema public';
 /**
@@ -23,6 +25,8 @@ export const GO_LIVE_PLACE = 'the comment on the schema public';
  * them letter for letter: a mark meant to stop this tool must not fail over a slip of the pen.
  */
 export const GO_LIVE_MARK = 'shakti live: the group works here';
+/** What the clean start leaves in the same place: from then on nothing may empty this database. */
+export const STARTED_FRESH = 'shakti: started fresh on ';
 /** What PostgreSQL itself writes in the two places when it makes them. */
 const POSTGRES_OWN = {
   database: 'default administrative connection database',
@@ -37,15 +41,18 @@ export interface DatabaseMarks {
 
 /** Reads both marks. An error is the caller's refusal: a mark that cannot be read is not there. */
 export async function readDatabaseMarks(sql: postgres.ISql): Promise<DatabaseMarks> {
-  const [row] = await sql<{ database: string | null; schema: string | null }[]>`
+  const [row] = await sql<{ database: string | null; live: boolean }[]>`
     select shobj_description(d.oid, 'pg_database') as database,
-           (select obj_description(n.oid, 'pg_namespace') from pg_namespace n
-             where n.nspname = 'public') as schema
+           exists (select 1 from pg_namespace n
+                    where n.nspname = any (${[...APP_SCHEMAS]})
+                      and coalesce(obj_description(n.oid, 'pg_namespace'), ${POSTGRES_OWN.schema})
+                          <> ${POSTGRES_OWN.schema})
+             or exists (select 1 from pg_description t where t.description ilike '%shakti live%') as live
       from pg_database d where d.datname = current_database()`;
   if (row === undefined) throw new Error("the database's marks cannot be read");
   return {
     database: row.database === POSTGRES_OWN.database ? null : row.database,
-    live: row.schema !== null && row.schema !== POSTGRES_OWN.schema,
+    live: row.live,
   };
 }
 
