@@ -19,6 +19,7 @@ The decisions that govern day-to-day work now, each with its row below:
 
 | Date | Decision | Decided by | Applied in |
 |---|---|---|---|
+| 24-12-2026 | Production has one database, and no second project is ever opened: all testing (the group's testers, the load test, the pentest) happens on production with made-up data, and then all of it is cleaned out once, before the first real record, so that the group starts fresh. The clean start rebuilds the database in place, and is refused once the group has started | Owner | the go-live plan, `feat/production-only` |
 | 23-12-2026 | A customer who cannot sign may accept a handover with a tick and their name, with the photo and the place kept, once the electricity company and the bank say they accept it; until then the signature stays required | Owner | built after their answer |
 | 23-12-2026 | The Inventory Manager opens every order of their companies without a price, a rate, an amount or a margin, a dealer's own order included, which they opened with its prices before; a delivery's value stays, since the e-way bill needs it | Owner | `fix/fu-orders-without-prices` |
 | 23-12-2026 | A customer's WhatsApp videos are not kept, since one can show an Aadhaar card that masking cannot hide; one switch keeps them | Owner | `fix/fu-messaging-controls` |
