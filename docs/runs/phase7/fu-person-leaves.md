@@ -297,15 +297,83 @@ The first of two reviews of the early check, at `67fde44be`, by data: tried on t
 
 ### 24-12-2026, the check after the build, seat 17 (lane 972)
 
-*Draft, under way: the data is tried, the screens are not yet.* At `4deda4663`, Opus 5.6 at high. The scripts of the first review were run again on fresh copies of a migrated and seeded database, mended where the code moved.
+At `4deda4663`, Opus 5.6 at high. By data on fresh copies of a migrated and seeded database, with the first review's scripts mended where the code moved, and in the browser on the production build.
 
-**DR1 to DR16 by data so far:** DR1 to DR12, DR14 and DR15 no longer happen when tried the way they were found; DR13 and DR16 are words, still to be read on the screen.
+**Verdict**
 
-**New so far**
+- **At `tell` it may merge.** No critical or high finding. PC1 and PC3 are small and worth doing before the merge; if they wait, they are the first follow-ups.
+- **`close` may not be set as the code stands.** PC1 and PC2 come first. The closing itself held in every trial; after those two, only the owner's word is missing.
+- The twelve Linux pictures are still to be made.
 
-| # | Severity | Where | What is wrong, as it was seen |
-|---|---|---|---|
-| PC1 | Medium, *confirmed* | `checkSignIn()` in `commands/hr/employees.ts` | The rule that nobody who left puts their own sign-in back on a staff list looks only at the staff records the request may read. It does not hold for a record that ended in a company outside the request. |
-| PC2 | Medium, for `close`, *confirmed* | `lastNight()` in `hr/leaving.ts` | Whom the night closed is named until midnight of that day alone. A closing of Saturday's or a holiday's night is on nobody's list by the next working morning. |
-| PC3 | Medium, *confirmed* | The six questions of `components/leaving`, loaded with a bare `dynamic()` | On a first press without a signal the whole page, Home included, becomes "Something went wrong on our side". The repository's own `useDeferredPart()` says that it did not open and lets the next press try again. |
-| PC4 | Low, *confirmed* | `users.reactivateDialog.left`; *Left* on Team members | After HR put a person back they still read Left there, and the question before *Reactivate* says that they have left and that HR must put them back. |
+**DR1 to DR16**, each tried the way it was found, unless it says otherwise
+
+| # | Now | Evidence |
+|---|---|---|
+| DR1 | Closed | With the role in the company they left taken away, the person is still listed for the other two companies, each Executive is told once, and the night at `close` closes them |
+| DR2 | Closed | An Executive of one company and one of two, marked as left by HR: open after the night, and named to the Executives |
+| DR3 | Closed | With one Executive of companies 1 and 2 and another of 3 and 4 who left, the second stays open; so does the only one of company 4 |
+| DR4 | Closed | A sign-in taken off before the leaving: HR's question answers that none is linked, the person is listed as "may have left", the Executives are told, and the night leaves them |
+| DR5 | Closed | Suspended first and marked as left afterwards: reads Left after the night's run, at `tell` too |
+| DR6 | Closed | 25 rounds of a way back beside the night: every closing came before the way back. With the second reading of the staff record taken out, its test fails |
+| DR7 | Closed | Not tried by data of mine: the code read, and `left-sign-ins.test.ts`, in which one company fails and the others have their turn, run here |
+| DR8 | Closed | At `close` nobody is told on the day a leaving is entered; the next morning only of those the night left open, once |
+| DR9 | Closed for the morning after | HR and the Executives read who was closed, with *Put back*. What is left of it is PC2 |
+| DR10 | Closed | The website sign-in that was under way at *Suspend* is signed out after *Reactivate* |
+| DR11 | Closed | The roles of somebody who reads Left were changed; the sign-in stayed closed |
+| DR12 | Closed | A record running only in an archived company: listed as left, closed by the night, and *Suspend* reads Left |
+| DR13 | Closed by its first way | Still nobody is told of a company's only Executive; HR's question knows it (`someoneTold` is false) and says to make another person an Executive first |
+| DR14 | Closed | The group's rows of *Suspend* and of the night hold "left" as a yes and no day |
+| DR15 | Closed | `peopleOnly` is there, and its input is in the refusal sweep, which passed |
+| DR16 | Closed | The notice says to suspend them or take away their role |
+
+**New findings**
+
+| # | Severity | Where | What is wrong, as it was seen | Fix |
+|---|---|---|---|---|
+| PC1 | Medium, *confirmed* by data and on the screens | `checkSignIn()` in `commands/hr/employees.ts`; SECURITY §2 | The rule that nobody who left puts their own sign-in back on a staff list reads only the staff records the request shows. It does not hold where the record that ended is outside the request, or where the sign-in was taken off it. The Executives then read that the person "still works in another company", or no longer read of them at all, and `close` would leave the sign-in open for good. Only somebody in HR or an Executive can do it, while their sign-in is open. SECURITY says that it cannot be done. | Ask a definer whether the caller has any record that ended, whatever the company, taken-off ones included. Test it with a request of fewer companies. |
+| PC2 | Medium, for `close`, *confirmed* | `lastNight()` in `hr/leaving.ts`, `listNightClosed()` | Whom the night closed is named until midnight of that day alone. A slip closed in the night to Sunday or a holiday is on nobody's list on the next working day. The same goes for somebody HR put back whose sign-in no Executive opened that day. | Name them until they are put back and open again, or for seven days. |
+| PC3 | Medium, *confirmed* | `person-screen.tsx`, `left-sign-ins.tsx`, `closed-last-night.tsx`: questions loaded with a bare `dynamic()` | Without a signal at the first press, the whole page, Home included, becomes "Something went wrong on our side". Tried on *Mark as left*, *Put back on the list*, *Suspend* on Home and Team members, and *Put back* on Home. On `main`, *Mark as left* needed no fetch. *Change details* has the same fault from before. | `useDeferredPart()`, as the leave questions of the same page use it. |
+| PC4 | Low, *confirmed* | `users.reactivateDialog.left`; the status on Team members | After HR put a person back, Team members still says Left and "Still in the name of", and the question before *Reactivate* says that they have left and that HR must put them back. | Say it only while no staff list has them. |
+| PC5 | Low, *confirmed* | `suspend-question.tsx`, on an old page | Home was open while HR put the person back. The Executive's *Suspend* then closed the sign-in of somebody at work, and nothing said so. | Refuse with "back on the staff list since" when the press comes from this list and the person is no longer on it. |
+| PC6 | Low, *confirmed* | `person-screen.tsx`, `leaves-on.tsx` | After *Mark as left* with a day that has passed, and after *Take it back*, the pressed button goes and the keyboard focus falls to the page's start. After the other presses it is right. | Give the focus to *Put back on the list*, or to the page's heading. |
+| PC7 | Low, *confirmed* | `closed-last-night.tsx` | *Put back* from Home names neither the last day nor the leave that does not come back; from the person's page it does. The lead's answer 2 asks for the leave to be named. | Lead to the person's page, or read both. |
+| PC8 | Low, *confirmed* | `question` of the kit, with this slice's long text | At 320 px wide, and at twice the text size, HR's question opens scrolled down to its buttons, with the title and the first lines out of sight. | Open at the top; the part is the kit's, so one slice for all. |
+| PC9 | Low, *confirmed* | `left-sign-ins.tsx`, `standing.tsx`, on a phone | The names are 19 to 41 px high and "Move their leads" 31, where rule 10 asks for 44. A date breaks in the middle ("24-" and "12-2026"). | A larger area to press; keep the date on one line. |
+| PC10 | Low, words, *confirmed* | `hr` "You are not on the staff list yet"; DATABASE, `app.settle_left_statuses()` | Somebody who left reads that they are not on the staff list "yet" and should ask to be added. DATABASE says that Left comes once the last day is over; the function does it from the last day on. | One sentence for who has left; one line in DATABASE. |
+
+**The way back** (`hr.employee.reinstate`)
+
+| Tried | Result |
+|---|---|
+| The eleven roles, for their company, another and both | The Executive and the HR Admin, in their own companies. The other nine are refused by the command and by the database |
+| Two at once, 25 rounds | One goes through, the other is told that the person is on the list already; one audit row |
+| Beside the night, beside *Suspend*, beside *Mark as left* and *Change last day*, beside a leaving in another company, 25 rounds each | Always one order or the other, nothing half done |
+| Every table before and after | Only `employees`, `audit_logs` and `outbox_events` change: leave and incentives stay as they were |
+| The trail | Before and after, the day and the reason, on the company's own row; a phone number typed in the reason is masked |
+| Back after the sign-in was closed | It stays closed until an Executive reactivates it |
+| On or before the last day, a day still to come, no reason, an invalid day | Refused; the first two in plain words on the screen |
+
+**The night at `close`:** twice at once it closes once; nine days late it catches up; 130 people take two nights; cut off before the commit nothing is half done, and the next run closes them. Executives of one company, of all, and the only one of a company stay open. An Executive whose role is taken down is closed the next night. **At `tell`:** each other Executive once a last day, from 09:00 to 21:00, and not again a day or nine days later. Somebody never on a staff list is neither listed, told of nor closed.
+
+**Rights:** every new function sets an empty search path and is closed to `public` and `readonly_reporter`; the inner ones are open to nobody. No role but HR and the Executive learns a last day, a reason or a role from the new reads. HR sees "null" for what it may not count.
+
+**The screens:** 15 views as HR, an Executive of all and one of one company, each on a computer (light, dark, twice the text) and a phone (400 light and dark, 320, twice the text): 105 in all. Axe finds nothing. Nothing runs past the edge but *Quotes and orders* on Home at twice the text, which this slice did not touch. The focus stays inside the question, Escape gives it back, and the first focus is on *Cancel*. A press without a signal in an open question keeps what was typed and works the second time. Two who press *Take it back*, *Mark as left* or *Suspend* on the same person at once are each answered truly. The person who left: their open page goes to sign-in at the next press, a new sign-in is refused like a wrong password, and the phone's next call and refresh are refused (by the phone's routes, not on a device).
+
+**The 10/10 checklist**
+
+| # | Score | What keeps it from 10 |
+|---|---|---|
+| 1 Tokens and shared parts | 10 | |
+| 2 Layout of its kind | 9 | The person's page is still the old one; `feat/vs-people-hr` draws it anew |
+| 3 Place for actions | 9 | *Mark as left* stands in the row, not under More, as before |
+| 4 Way in and back | 9 | No way back above the person's name, as before |
+| 5 Plain words and states | 7 | PC3, PC4, PC10 |
+| 6 Accessibility | 8 | PC6, PC8, PC9 |
+| 7 Budgets | 10 | By the builder's report; Lighthouse not run here |
+| 8 Journey and pictures | 8 | The Linux pictures are to come |
+| 9 Beside the drawing | Not scored | I did not open the drawing |
+| 10 Critique | 8 | Calm, clear, one button a line; PC3 on Home weighs most |
+
+**Run here:** the slice's files and their neighbours before any seed: db 9 files, 968 passed; domain 16 files, 418 passed; web 9 files, 222 passed. `pnpm build` passes. Journeys `person-leaves`, `notifications`, `hr` and `admin` in the three projects on a fresh seed, pictures not compared: 81 passed, 2 skipped (the store manager's, which runs in desktop-light alone). Three rules broken one at a time on copies of the database (an Executive left open, the second reading, whoever is on no list): each caught by the test that names it. Last night's closings are read in 15 ms beside 60,000 audit rows.
+
+**Read, not run:** the whole suites (the builder's report and GitHub's run) and every other journey. **Not checked:** the push on a real phone, the field app on a device, the Linux pictures.
