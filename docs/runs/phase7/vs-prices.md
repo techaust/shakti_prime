@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 776), Opus 5.6 at high |
-| State | early check being built; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md); moved here whole on 23-12-2026 |
-| Next step | a fresh database on the slot (0452 to 0454 of `main` are older than the 0462 already applied there), then the last tests of the early check, the full security suite and its report (seat 9, lane 776); the screens wait for `vs-shell` and `vs-sales`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | early check built and reported on 24-12-2026; the brief was drafted as part 2 of [vs-sales.md](vs-sales.md) and moved here whole on 23-12-2026 |
+| Next step | the lead's answers to points 1 and 2 of the report, then the review; the screens wait for `vs-shell` and `vs-sales`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -194,5 +194,76 @@ Read on 23-12-2026 on their branches; read them again when you start, because th
 - **The fix slices** of these screens, with what each gives, are the table "What it needs".
 
 ## Report
+
+### 24-12-2026, seat 9: the early check (in the cloud, worktree `vs-prices`)
+Built: one migration of its own, seven reads and their tests, with their plans. No screen, no command, no copy. Skills loaded: none; the brief names none for these reads.
+
+**1. For the lead to decide: R14 is over the brief's stop line of 500 ms.** The read is built and right, and slow when many dealers are judged at once: `app.dealer_credit_position()` runs once a dealer, and every dealer must be judged before a view, an order or a count can be given. The whole answer by the clock, local Postgres 17:
+
+| Dealers in one company | Company that never synced | Company that has synced from Tally |
+|---|---|---|
+| 200, entered by hand | about 130 ms | about 240 ms |
+| 200, with a ledger and ten vouchers each | | about 700 ms |
+| 2,000, entered by hand | about 1.2 s | about 2.1 s |
+| 2,000, with a ledger and ten vouchers each | | about 27 s before `main` was merged; now **cancelled by the application's 30 s limit** |
+
+- **`homeCredit()` has the same cost on `main` already:** Accounts' home made the same call for every dealer before this slice. At that last volume the home's card would not answer.
+- **Why Tally costs more:** each dealer's call reads the company's vouchers by the party's name, and no index serves that.
+- **Two ways out,** each tried at 2,000 Tally dealers in a transaction that was rolled back:
+  - two indexes on `tally_vouchers`, by party name and by GSTIN: the positions go from 27.8 s to 3.3 s, still over the line;
+  - one statement that answers for all the dealers: about 66 ms for the positions. It is a rough prototype and **leaves out sales matched by GSTIN and the invoices linked to unpaid orders**, so the real one will cost more.
+- **Advice:** one definer that answers for many dealers at once, held by a test to `app.dealer_credit_position()` dealer by dealer. It changes the credit rule's own function, which the brief keeps for the lead, so it is not written. Only `dealerPositionsSql()`, and the read of whose figure is Tally's, would change; both reads and Home keep their answers.
+
+**2. Question: where does the Inventory Manager find the catalogue?** They hold `catalogue.write` and read no price. Once `/catalogue` is sent to `/price-master`, which refuses them, they have no catalogue page. Keep `/catalogue` for them, or give them the items and kits without prices?
+
+**3. A clash of numbers:** `fix/fu-stock-lists` carries a migration 0461 too. Ours are kept as told, 0461 (`dealer_order_credit_rls`, from `vs-sales`) and 0462 (`price_readers_rls`); whichever merges second is renumbered.
+
+**What was built**
+| Point | Read or function | Where |
+|---|---|---|
+| Who reads | `app.require_price_reader()`, asked by R10 to R13 in the database; `app.price_lists_in_force()`, the list of each tier on a day by `livePriceList()`'s rule | the migration `price_readers_rls`; `queries/pricing/price-readers.ts` |
+| R10, R11 | `listPricedItems()`, `listPricedKits()`: every tier's price, and whether one is in stock | `queries/pricing/priced-items.ts` |
+| R12 | `readPriceSheet()`: Not priced, Changed and All with counts, today's price and the change | `queries/pricing/price-sheet.ts` |
+| R13 | `readPriceLists()`: the lists with how many are not priced; `readPricesOnLists()`: one item or kit on every open list | `queries/pricing/price-overview.ts` |
+| R14, R15 | `listDealerStandings()`, `readDealerStanding()`; `judgedDealers()` is shared with `homeCredit()` | `queries/sales/{dealer-standings,dealer-credit}.ts` |
+
+Contracts: `dto/{price-views,dealer-standings}.ts`. DATABASE and SECURITY name the two functions. `vs-sales` (`486b7efe2`) and `main` (`4ca005c5c`, #475) are in by merge commits; `app.dealer_credit_position()` in 0461 was compared with `main`'s latest text and is the same rule.
+
+**The Inventory Manager is refused** by every price read, tested against #475 as merged: the seeded role, which no longer holds `pricing.read`; a role that an Executive customised and that kept it; and the two functions called directly on both pools. Agents, voice sessions and the workers are refused too, whatever they are granted. R14 and R15 answer an Executive and Accounts only.
+
+**Tests added: 27.** `price-views` 16, `dealer-standings` 10, and in `apps/web/tests/actions.test.ts` 1: twenty prices sent one by one with their own keys, the tenth refused, nineteen saved, and the same twenty sent again change nothing. `reader-parity` holds each new read on both pools.
+
+**One list of an existing test was added to:** the first full suite failed at `right-deciders.test.ts`, which holds every yes-or-no function of `app` to a list of those that refuse a caller they do not know. `app.require_price_reader()` is such a function and was put on that list, with the refusal it must give. No test was loosened.
+
+**Plans**, `EXPLAIN (ANALYZE)` under `app_user` with row security on, measured again after the suites on the merged code (execution time):
+| Read | Volume | Result |
+|---|---|---|
+| A page of priced items | 5,000 items, two lists in force | first page 1.9 ms, Not priced 9.4 ms, its prices 0.2 ms, the tiers' lists 2.9 ms, one of each of 50 in stock 7.1 ms |
+| A list typed down | 5,000 items | a view 9.5 to 14.2 ms, its counts 11.5 ms |
+| The price lists; one item on every open list | the same | 14.5 ms; 1.8 ms |
+| The dealers' positions | 200 and 2,000, by hand | 126 ms and 1.2 s; their held orders 7 and 10 ms |
+| The dealers' positions | 200 and 2,000, in Tally | 578 ms; cancelled at 30 s |
+| One dealer | among 200 and 2,000 | 1 to 6 ms by hand, 3 to 21 ms in Tally; held orders under 1 ms |
+
+Executive and a Lead Converter differ by under 2 ms on the price reads. Kept in `tests/spike/{catalogue,orders}-explain.ts`, which remove their rows but for the 5,000 items, kept archived. The column of a company that never synced was measured before the merge, on the earlier database.
+
+**Checks,** through the lock
+- `pnpm test:security` in full, 28 minutes: db 121 files, 3,909 passed; domain 206 files, 3,367 passed; web 77 files, 860 passed and 3 skipped (none of them this slice's); 4 tasks of 4. **Before it, on the same database (54332, made fresh for this):** the migrations and the seed; `price-views` twice, `dealer-standings`, `home`, `reader-parity` and the web `actions` file; and a first full run, in which db had 1 failed and 3,908 passed (above) and domain and web did not start; then `right-deciders` alone. After it only the plan script and this page changed.
+- `pnpm lint` over the whole repository: clean, before the last two edits (the list in `right-deciders`, the plan script), whose folders were linted after them. `pnpm typecheck`: 12 of 12 on the merged code, and `db` and `domain` again after those edits.
+- Unit tests, all packages, on the merged code: 12 tasks of 12. `pnpm format:check`, `pnpm copy-lint`: clean. `pnpm db:docs` and `machines:docs`: nothing left to write.
+- `check-doc-links.py`: bad 1, `docs/runs/phase7/fu-label-files.md -> docs/status-23-12`. It comes from `main` and was not touched.
+
+**The owner's to confirm, built by the lead's advice:** question 1, the tier stays Retail.
+
+**Decisions the brief did not settle**
+- Not priced means no price on at least one list in use; a tier with no list in use is not asked, and with no list at all every item is not priced. With every company chosen the group's prices are shown, with the companies that have a list of their own.
+- A company's own list replaces the group's whole, as a quote does: an item missing from it is not priced there, though the group prices it.
+- Changed includes a price where today there is none; the change is then empty. A list in use is held against itself.
+- Stock: how many are free for a reader of stock, whether there is any for a person who may quote, nothing for the others (the cold caller), and nothing with every company chosen. `updated` is the item's own last change, not its price's.
+- The price lists shown are 100 at most, drafts first, and the answer says when there are more; an ended list has no count.
+- No limit set counts while the figure owed is above nothing; confirmed orders alone do not count. The first order is most over, down through the nearest to their limit; no limit comes last. Late days are worked out beside `creditStanding()`'s answer in the query's module, since `credit-check.ts` is not to be changed.
+- A dealer's town is the village, else the district, of the first site that names one. One dealer's page names 20 held orders and counts them all.
+
+**Not done:** every screen, journey and picture, which wait for `vs-shell` and `vs-sales`; the definer of point 1.
 
 ## Review

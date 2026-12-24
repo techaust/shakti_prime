@@ -272,10 +272,23 @@ async function fillTally(by: string): Promise<void> {
   );
 }
 
+/** Runs a measurement; a statement the application's own limit of 30 s cancels is printed as such. */
+async function withinLimit(label: string, measure: () => Promise<void>): Promise<void> {
+  try {
+    await measure();
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    if (!(cause instanceof Error) || !cause.message.includes('statement timeout')) throw error;
+    process.stdout.write(`\n=== ${label} ===\nCancelled by the 30 s statement timeout\n`);
+  }
+}
+
 /** `/dealer-credit` by how the dealers stand: its three reads, and the whole answer by the clock. */
 async function explainStandings(what: string, principal: Principal): Promise<void> {
   const scope = { entityIds: [ENTITY] };
-  await explainSql(`the dealers' positions, ${what}`, principal, () => dealerPositionsSql(scope));
+  await withinLimit(`the dealers' positions, ${what}`, () =>
+    explainSql(`the dealers' positions, ${what}`, principal, () => dealerPositionsSql(scope)),
+  );
   await explainSql(`their held orders, ${what}`, principal, () => heldByDealerSql(scope));
   const ids = await asMigrator(
     (m) => m<{ id: string }[]>`select id from accounts where name like 'EXPLO dealer %'`,
@@ -291,13 +304,16 @@ async function explainStandings(what: string, principal: Principal): Promise<voi
     ['all, by name', { view: 'all', sort: { column: 'name', direction: 'asc' } }],
     ['one searched', { view: 'all', q: 'dealer 0042' }],
   ] as const) {
-    const started = performance.now();
-    const page = await asPrincipal(principal, (ctx) =>
-      listDealerStandings(ctx, { entityId: ENTITY, ...input }),
-    );
-    process.stdout.write(
-      `\n=== the whole answer, ${label}, ${what} ===\n${JSON.stringify(page.counts)}\nWall time: ${(performance.now() - started).toFixed(0)} ms\n`,
-    );
+    const name = `the whole answer, ${label}, ${what}`;
+    await withinLimit(name, async () => {
+      const started = performance.now();
+      const page = await asPrincipal(principal, (ctx) =>
+        listDealerStandings(ctx, { entityId: ENTITY, ...input }),
+      );
+      process.stdout.write(
+        `\n=== ${name} ===\n${JSON.stringify(page.counts)}\nWall time: ${(performance.now() - started).toFixed(0)} ms\n`,
+      );
+    });
   }
   const accountId = ids[0]?.id ?? '';
   await explainSql(`one dealer's position, ${what}`, principal, () =>
