@@ -639,3 +639,9 @@ The one-company readers sit in a company with the same volume, but own few of it
 Beside the drawing, also not named by the builder: late callbacks are one line ("3 callbacks are late") where the drawing names the next customer to call. After H1 to H3 and the medium ones I would give the five homes 9, the team lead 8 until the kit has the callers' short form.
 
 **Not checked:** Lighthouse; a real screen reader (names and roles only, by axe and by reading); the Linux pictures; the whole-repository lint, typecheck and unit tests, which I did not run again; query plans, taken from the builder's report, since the pages' times gave no cause to doubt them. Roles for four companies, mixed roles, the first day, a first-call limit, the group's price list and the weekly targets were set by hand in copies of the database, all dropped since.
+
+### 24-12-2026, seat 20 (lane 1057): the check after the fix round
+Opus 5.6 at high. **Under way.** The code of the fixes is read whole; the database is migrated and seeded; the build waits for the machine's lock. First things to prove by running, from the reading:
+
+- `components/home/lead.tsx` `TeamTargets`: a team with a target of the month alone, looked at on "Today", would read "No target is set for the team yet." (H1 for the team lead).
+- `components/home/day.tsx`: "and n more" of a caller opens the queue, which leaves out callbacks later today.
