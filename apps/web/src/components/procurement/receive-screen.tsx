@@ -2,28 +2,25 @@
 
 import type { GoodsReceiptRefDto, ItemUnit, ReceiveGoodsDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, toast } from '@shakti/ui';
-import { ChangedFacts, type ChangedFactsProps } from '@shakti/ui/changed-facts';
 import { Facts } from '@shakti/ui/facts';
 import { PhotoIcon } from '@shakti/ui/icons';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type SyntheticEvent } from 'react';
+import { useMemo, useRef, useState, type SyntheticEvent } from 'react';
 import { getReceiveGoods, postGoodsReceipt } from '../../actions/purchase-orders';
 import { DCR_CERTIFICATE_PATTERN } from '../../screens/contract-values';
 import { purchaseHref } from '../../screens/buying-links';
-import { formatDateTime } from '../../screens/format';
 import { outstanding, plainQty } from '../../screens/purchase-orders';
 import { quantityWords } from '../../screens/quantity-words';
 import {
-  movedOn,
   readReceipt,
   serialsMissing,
   type LineEntry,
   type LineProblem,
-  type MovedOn,
 } from '../../screens/receive-goods';
+import type { MovedOn } from '../../screens/receive-moved';
 import { ScanField } from '../../screens/scan/scan-field';
 import { newSerialResolver } from '../../screens/scan/scan-state';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -31,6 +28,7 @@ import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFailureWords } from './failure-words';
 import { FailureMessage } from '../screens/failure';
+import type { ReceiveMoved } from './receive-moved';
 
 // J8: a certificate number is checked against its shape as it is scanned or typed.
 const certificateResolver = newSerialResolver(DCR_CERTIFICATE_PATTERN);
@@ -44,10 +42,6 @@ const NOT_AS_SHOWN: ReadonlySet<string> = new Set([
   'purchase_order_not_open',
   'purchase_order_transition_not_allowed',
 ]);
-
-/** How an order that waits for nothing any more has ended. */
-const endedAs = (state: string) =>
-  state === 'received' || state === 'cancelled' || state === 'closed' ? state : 'changed';
 
 /** Quantities added up unit by unit, since pieces and metres make no sum: "32 pieces, 100 metres". */
 function byUnit(lines: readonly { qty: string; unit: ItemUnit }[]): [ItemUnit, string][] {
@@ -78,10 +72,14 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   const failureWords = useFailureWords();
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
-  const again = useQuery<ReceiveGoodsDto>();
+  const again = useQuery<{ now: ReceiveGoodsDto; part: typeof import('./receive-moved') }>();
   // The order as the person has it before them: read again once somebody else received goods of it.
   const [data, setData] = useState(opened);
-  const [moved, setMoved] = useState<MovedOn & { attempt: number }>();
+  const [moved, setMoved] = useState<{
+    on: MovedOn;
+    attempt: number;
+    Notice: typeof ReceiveMoved;
+  }>();
   const { order, bins } = data;
   const waits = order.state === 'sent' || order.state === 'partially_received';
   const receivingBin = bins.find((b) => b.kind === 'receiving')?.id ?? bins[0]?.id ?? '';
@@ -141,21 +139,25 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
 
   const refusal = post.failure;
   const notAsShown = refusal !== undefined && NOT_AS_SHOWN.has(refusal.error);
-  const readAgain = useEffectEvent((attempt: number) => {
+  const readAgain = (attempt: number) => {
+    setAsking(false);
+    // What says it is fetched with it, since goods are seldom received by two people at once.
     again.load(
-      () => getReceiveGoods({ purchaseOrderId: order.id }),
-      (now) => {
-        setMoved({ ...movedOn(data, now), attempt });
+      async () => {
+        const [answer, part] = await Promise.all([
+          getReceiveGoods({ purchaseOrderId: order.id }),
+          import('./receive-moved'),
+        ]);
+        return answer.ok ? { ok: true, data: { now: answer.data, part } } : answer;
+      },
+      ({ now, part }) => {
+        // Told from the page as it was opened, so a second change leaves out nothing of the first.
+        setMoved({ on: part.movedOn(opened, now), attempt, Notice: part.ReceiveMoved });
         setData(now);
         setChecked(true);
-        setAsking(false);
       },
     );
-  });
-  const attempt = notAsShown ? refusal.attempt : undefined;
-  useEffect(() => {
-    if (attempt !== undefined) readAgain(attempt);
-  }, [attempt]);
+  };
 
   /** The next line that waits for a serial: its camera on a phone, its box for a handheld scanner. */
   const scan = () => {
@@ -199,6 +201,11 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
         toast.success(t('posted', { number: ref.grnNo }));
         router.push(purchaseHref(order.id));
         router.refresh();
+      },
+      {
+        onFailed: (failure) => {
+          if (NOT_AS_SHOWN.has(failure.error)) readAgain(failure.attempt);
+        },
       },
     );
   };
@@ -252,53 +259,16 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   ];
 
   // What the count being saved may count twice: a line of it that somebody else received meanwhile.
-  const twice = (moved?.lines ?? []).flatMap((line) =>
+  const twice = (moved?.on.lines ?? []).flatMap((line) =>
     read.lines.some((l) => l.poLineId === line.id) && Number(line.now) > Number(line.was)
       ? [
           t('dueItem', {
             item: line.item,
-            qty: qtyWords(line.now, lineOf(line.id)?.purchaseUnit ?? 'nos'),
+            qty: qtyWords(outstanding(line.now, line.was), lineOf(line.id)?.purchaseUnit ?? 'nos'),
           }),
         ]
       : [],
   );
-  const notice: ChangedFactsProps | undefined =
-    moved === undefined
-      ? undefined
-      : {
-          attempt: moved.attempt,
-          title: t(waits ? 'moved.title' : `moved.ended.${endedAs(order.state)}`),
-          detail: (
-            <>
-              {moved.receipts.map(({ id, grnNo, reversed, byName, at }) => (
-                <span key={id} className="block">
-                  {t(
-                    reversed
-                      ? byName === null
-                        ? 'moved.takenBack'
-                        : 'moved.takenBackBy'
-                      : byName === null
-                        ? 'moved.saved'
-                        : 'moved.savedBy',
-                    { name: byName ?? '', number: grnNo, when: formatDateTime(at) },
-                  )}
-                </span>
-              ))}
-              <span className="block">{t(waits ? 'moved.next' : 'moved.nothingWaits')}</span>
-            </>
-          ),
-          wasLabel: t('moved.was'),
-          nowLabel: t('moved.now'),
-          facts: moved.lines.map(({ id, item, was, now }) => {
-            const unit = order.lines.find((l) => l.id === id)?.purchaseUnit ?? 'nos';
-            return {
-              id,
-              label: item,
-              values: { was: qtyWords(was, unit), now: qtyWords(now, unit) },
-            };
-          }),
-        };
-
   return (
     <FormPage
       title={t('title')}
@@ -461,7 +431,9 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
             );
           })}
         </ul>
-        {notice === undefined ? null : <ChangedFacts {...notice} />}
+        {moved === undefined ? null : (
+          <moved.Notice moved={moved.on} order={order} waits={waits} attempt={moved.attempt} />
+        )}
         {again.failure === undefined ? null : <FailureMessage failure={again.failure} />}
         <div className="border-border rounded-lg border p-4">
           <Facts

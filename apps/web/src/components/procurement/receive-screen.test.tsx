@@ -235,12 +235,30 @@ describe('ReceiveScreen', () => {
     expect(server.push).not.toHaveBeenCalled();
 
     await press(words.submit);
-    expect(await question()).toContain('Already in since you began to count: Solar cable: 70');
+    expect(await question()).toContain(
+      'Already in since you began to count: Solar cable: 30 metres.',
+    );
     expect(server.post).toHaveBeenCalledOnce();
     await press(words.submitOthers);
     expect(server.post.mock.calls[1]?.[0]).toMatchObject({
       seen: { received: [{ poLineId: 'cable', qty: '70.000' }, { poLineId: 'pipe' }] },
     });
+  });
+
+  it('says so when the order could not be read again, and keeps the count', async () => {
+    server.post.mockResolvedValueOnce(changedSinceRead);
+    server.read.mockRejectedValue(new Error('no signal'));
+    show(goods('40.000'));
+    set(box('receive-qty-cable'), '30');
+    await press(words.submit);
+    await question();
+    await press(words.submit);
+    await closed();
+    await vi.waitFor(async () => {
+      await act(() => Promise.resolve());
+      expect(host.querySelector('[role="alert"]')?.textContent).toContain('connection');
+    });
+    expect(box('receive-qty-cable').value).toBe('30');
   });
 
   it('keeps on the page a line that is all in by now, and says so under its count', async () => {

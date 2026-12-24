@@ -2,7 +2,7 @@
 // (docs/03-roadmap-appendix/phase3.md §7.2): which lines go on the receipt, what is short of the
 // order, and the first thing to put right. The command checks all of it again.
 
-import type { PurchaseOrderLineDto, ReceiveGoodsDto } from '@shakti/contracts';
+import type { PurchaseOrderLineDto } from '@shakti/contracts';
 import { compareQty, outstanding, plainQty, unitsToScan } from './purchase-orders';
 
 /** One line as the person fills it; the count starts empty, so only what was counted is saved. */
@@ -127,45 +127,4 @@ export function readReceipt(
     read.problems.push({ id: first.id, box: 'qty', key: 'nothing' });
   }
   return read;
-}
-
-/** A line of which more, or less, is in than when the person began to count. */
-export interface MovedLine {
-  id: string;
-  item: string;
-  was: string;
-  now: string;
-}
-
-/** What somebody else saved, or took back, since the person began to count. */
-export interface MovedOn {
-  lines: MovedLine[];
-  /** By whom and when, the newest first, with the receipt's number. */
-  receipts: { id: string; grnNo: string; reversed: boolean; byName: string | null; at: string }[];
-}
-
-/** Compares the order as the person began to count with the order as it is now. */
-export function movedOn(
-  before: Pick<ReceiveGoodsDto, 'order' | 'receipts'>,
-  now: Pick<ReceiveGoodsDto, 'order' | 'receipts'>,
-): MovedOn {
-  const was = new Map(before.order.lines.map((line) => [line.id, plainQty(line.qtyReceived)]));
-  const stood = new Map(before.receipts.map((receipt) => [receipt.id, receipt.state]));
-  return {
-    lines: now.order.lines.flatMap((line) => {
-      const old = was.get(line.id) ?? '0';
-      const is = plainQty(line.qtyReceived);
-      return old === is ? [] : [{ id: line.id, item: line.itemName, was: old, now: is }];
-    }),
-    receipts: now.receipts
-      .filter((receipt) => stood.get(receipt.id) !== receipt.state)
-      .map(({ id, grnNo, state, byName, at }) => ({
-        id,
-        grnNo,
-        reversed: state === 'reversed',
-        byName,
-        at,
-      }))
-      .toSorted((a, b) => (a.at < b.at ? 1 : -1)),
-  };
 }

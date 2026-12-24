@@ -16,7 +16,6 @@ import {
   lazy,
   Suspense,
   useEffect,
-  useEffectEvent,
   useRef,
   useState,
   type ReactNode,
@@ -216,16 +215,6 @@ export function OrderForm({
       },
     );
   };
-  // A quote that was taken has ended or gone since: its line says so once the quotes are read again.
-  const quoteGone =
-    command.failure?.error === 'po_quote_missing' ? command.failure.attempt : undefined;
-  const readQuotesAgain = useEffectEvent(() => {
-    setChecked(true);
-    if (vendor !== undefined) readVendor(vendor);
-  });
-  useEffect(() => {
-    if (quoteGone !== undefined) readQuotesAgain();
-  }, [quoteGone]);
   const chooseVendor = (chosen: { id: string; name: string }) => {
     setVendor(chosen);
     next.current = 'order-change-vendor';
@@ -273,10 +262,16 @@ export function OrderForm({
       toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
       router.push(purchaseHref(ref.id));
     };
+    // A quote that was taken has ended or gone since: read again, so that its line says so.
+    const onFailed = ({ error }: { error: string }) => {
+      if (error !== 'po_quote_missing' || vendor === undefined) return;
+      setChecked(true);
+      readVendor(vendor);
+    };
     if (draft === undefined) {
-      create.run({ entityId: companyId, vendorId: vendor?.id, ...order }, done);
+      create.run({ entityId: companyId, vendorId: vendor?.id, ...order }, done, { onFailed });
     } else {
-      update.run({ purchaseOrderId: draft.id, ...order }, done);
+      update.run({ purchaseOrderId: draft.id, ...order }, done, { onFailed });
     }
   };
 
