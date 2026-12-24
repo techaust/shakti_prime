@@ -10,7 +10,7 @@ interface SavedMore<F> {
   /** Puts what was typed while the save was on its way on top of what was stored. */
   onto?: (typed: F) => F;
   /** Where to go in place of `back`, such as the page of what was just made. */
-  to?: string;
+  to?: Route;
 }
 
 /**
@@ -28,7 +28,7 @@ export function useSettingForm<F>({
   /** How many changes stand between two states of the form. */
   changesOf: (saved: F, now: F) => number;
   /** Where the setting is read. */
-  back: string;
+  back: Route;
 }): {
   form: F;
   change: (next: (form: F) => F) => void;
@@ -59,7 +59,7 @@ export function useSettingForm<F>({
       now.current = form;
       setState({ form, saved: stored });
       toast.success(message);
-      if (same) router.push(to as Route);
+      if (same) router.push(to);
     },
   };
 }

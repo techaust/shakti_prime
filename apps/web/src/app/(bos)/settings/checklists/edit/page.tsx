@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listChecklists } from '../../../../../actions/project-qc';
@@ -41,7 +41,7 @@ export default async function ChecklistEditPage({
   const checklists = await listChecklists({ entityId });
   if (!checklists.ok) {
     return (
-      <Page title={t('edit')} back={{ href: back as Route, label: t('title') }} width="form">
+      <Page title={t('edit')} back={{ href: back, label: t('title') }} width="form">
         <ReadFailed failure={firstFailure(checklists)} />
       </Page>
     );

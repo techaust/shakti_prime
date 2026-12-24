@@ -64,7 +64,7 @@ export function PipelineForm({
   /** Leads by stage id, the ones to follow up later too; null when they cannot be read. */
   leads: Readonly<Record<string, number>> | null;
   /** The page the pipeline is read on. */
-  back: string;
+  back: Route;
 }) {
   const t = useTranslations('pipelineSettings');
   const shared = useTranslations('settingsWork');
@@ -167,11 +167,11 @@ export function PipelineForm({
     <FormPage
       title={label}
       description={who}
-      back={{ href: back as Route, label: t('title') }}
+      back={{ href: back, label: t('title') }}
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={

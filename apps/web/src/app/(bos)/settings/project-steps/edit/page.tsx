@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listProjectTemplates } from '../../../../../actions/projects';
@@ -40,7 +40,7 @@ export default async function ProjectStepsEditPage({
   const templates = await listProjectTemplates({ entityId });
   if (!templates.ok) {
     return (
-      <Page title={title} back={{ href: back as Route, label: t('title') }} width="form">
+      <Page title={title} back={{ href: back, label: t('title') }} width="form">
         <ReadFailed failure={firstFailure(templates)} />
       </Page>
     );

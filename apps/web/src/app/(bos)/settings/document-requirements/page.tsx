@@ -1,6 +1,6 @@
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { loadDocumentSettings } from '../../../../actions/document-collection';
 import { listDocumentRequirements } from '../../../../actions/documents';
@@ -54,7 +54,7 @@ export default async function DocumentRequirementsPage({
   const shown = papers.ok ? papers.data.filter((p) => p.flow === flow) : [];
   const add = (
     <Button asChild>
-      <PageLink href={settingHref(`${PATH}/new`, { company: entityId, flow }) as Route}>
+      <PageLink href={settingHref(`${PATH}/new`, { company: entityId, flow })}>
         <AddIcon aria-hidden />
         {t('addRequirement')}
       </PageLink>

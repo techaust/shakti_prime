@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { scoreRules } from '../../../../../actions/crm-settings';
 import { ScoreForm } from '../../../../../components/pipelines/score-form';
@@ -36,11 +36,7 @@ export default async function ScoreEditPage({
   const read = await scoreRules({ entityId, segment });
   if (!read.ok || (entityId === null && !read.data.coversAll)) {
     return (
-      <Page
-        title={t('scoring')}
-        back={{ href: back as Route, label: t('resultsTitle') }}
-        width="form"
-      >
+      <Page title={t('scoring')} back={{ href: back, label: t('resultsTitle') }} width="form">
         {read.ok ? (
           <SharedNote canChooseAll={canChooseAllCompanies(screen)} />
         ) : (

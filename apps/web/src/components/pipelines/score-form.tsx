@@ -55,7 +55,7 @@ export function ScoreForm({
   initial: readonly ScoreRuleDto[];
   sources: readonly LeadSourceDto[];
   /** The page the score is read on. */
-  back: string;
+  back: Route;
 }) {
   const t = useTranslations('pipelineSettings');
   const shared = useTranslations('settingsWork');
@@ -89,11 +89,11 @@ export function ScoreForm({
     <FormPage
       title={t('scoring')}
       description={whose}
-      back={{ href: back as Route, label: t('resultsTitle') }}
+      back={{ href: back, label: t('resultsTitle') }}
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={

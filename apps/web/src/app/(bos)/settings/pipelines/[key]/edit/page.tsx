@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { pipelinesToChange } from '../../../../../../actions/crm-settings';
@@ -37,7 +37,7 @@ export default async function PipelineEditPage({ params }: { params: Promise<{ k
   const lines = await getTranslations('activity.values.segment');
   const key = decodeURIComponent((await params).key);
   const back = settingHref('/settings/pipelines', { pipeline: key });
-  const way = { href: back as Route, label: t('title') };
+  const way = { href: back, label: t('title') };
   const read = await pipelinesToChange();
   if (!read.ok) {
     return (

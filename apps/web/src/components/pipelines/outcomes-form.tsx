@@ -46,7 +46,7 @@ export function OutcomesForm({
   whose: string;
   initial: readonly DispositionDto[];
   /** The page the list is read on. */
-  back: string;
+  back: Route;
 }) {
   const t = useTranslations('pipelineSettings');
   const shared = useTranslations('settingsWork');
@@ -97,11 +97,11 @@ export function OutcomesForm({
     <FormPage
       title={t('outcomes')}
       description={whose}
-      back={{ href: back as Route, label: t('resultsTitle') }}
+      back={{ href: back, label: t('resultsTitle') }}
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={

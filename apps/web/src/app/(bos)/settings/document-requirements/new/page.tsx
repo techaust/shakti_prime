@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listDocumentRequirements } from '../../../../../actions/documents';
 import { PaperForm } from '../../../../../components/documents/paper-form';
@@ -36,11 +36,7 @@ export default async function NewPaperPage({
   const papers = await listDocumentRequirements({ entityId });
   if (!papers.ok) {
     return (
-      <Page
-        title={t('addRequirement')}
-        back={{ href: back as Route, label: t('title') }}
-        width="form"
-      >
+      <Page title={t('addRequirement')} back={{ href: back, label: t('title') }} width="form">
         <ReadFailed failure={firstFailure(papers)} />
       </Page>
     );

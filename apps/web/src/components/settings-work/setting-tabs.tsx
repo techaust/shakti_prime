@@ -5,7 +5,7 @@ import type { Route } from 'next';
 import { PageLink } from './page-link';
 
 export interface SettingTab {
-  href: string;
+  href: Route;
   label: string;
   current: boolean;
   /** How many the view holds, as it is written. */
@@ -23,7 +23,7 @@ export function SettingTabs({ label, tabs }: { label: string; tabs: readonly Set
           {...(tab.count === undefined ? {} : { count: tab.count })}
           asChild
         >
-          <PageLink href={tab.href as Route} scroll={false}>
+          <PageLink href={tab.href} scroll={false}>
             {tab.label}
           </PageLink>
         </PageTab>

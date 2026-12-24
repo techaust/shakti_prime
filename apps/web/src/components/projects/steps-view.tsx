@@ -1,7 +1,6 @@
 import type { ProjectSegment, ProjectStep, ProjectTemplatesDto } from '@shakti/contracts';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { DEFAULT_PROJECT_STEPS } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
@@ -50,12 +49,10 @@ export function StepsOfLine({
           })}
       link={
         <PageLink
-          href={
-            settingHref('/settings/project-steps/edit', {
-              company: entityId,
-              line: segment,
-            }) as Route
-          }
+          href={settingHref('/settings/project-steps/edit', {
+            company: entityId,
+            line: segment,
+          })}
           aria-label={t(current === null ? 'setLabel' : 'editLabel', { segment: name })}
         >
           {current === null ? t('set') : t('edit')}
@@ -125,13 +122,11 @@ function StepAsksCell({
       ) : (
         <PageLink
           className={link}
-          href={
-            settingHref('/settings/checklists/edit', {
-              company: entityId,
-              line: segment,
-              step: stepKey,
-            }) as Route
-          }
+          href={settingHref('/settings/checklists/edit', {
+            company: entityId,
+            line: segment,
+            step: stepKey,
+          })}
         >
           {t('checks', { count: checks })}
         </PageLink>
@@ -142,7 +137,7 @@ function StepAsksCell({
       ) : (
         <PageLink
           className={link}
-          href={settingHref('/settings/document-requirements', { company: entityId }) as Route}
+          href={settingHref('/settings/document-requirements', { company: entityId })}
         >
           {t('papers', { count: papers })}
         </PageLink>

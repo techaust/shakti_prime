@@ -84,7 +84,7 @@ export function SourceForm({
   /** The business lines its leads can go to. */
   lines: readonly { id: string; name: string }[];
   /** The company's list. */
-  back: string;
+  back: Route;
   /** What else the page holds of the source: its keys. */
   children?: ReactNode;
 }) {
@@ -118,7 +118,12 @@ export function SourceForm({
       saved(form, stored, t('saved', { name: answer.name }), {
         // A website needs a key next, and what was typed since belongs to what now exists.
         ...(source === undefined && answer.provider === 'website'
-          ? { to: settingHref(`/settings/lead-sources/${answer.id}`, { company: entityId }) }
+          ? {
+              to: settingHref('/settings/lead-sources/edit', {
+                company: entityId,
+                source: answer.id,
+              }),
+            }
           : {}),
       });
     });
@@ -129,7 +134,7 @@ export function SourceForm({
     <FormPage
       title={source === undefined ? t('addSource') : source.name}
       description={t('ofCompany', { company })}
-      back={{ href: back as Route, label: t('title') }}
+      back={{ href: back, label: t('title') }}
       badge={
         state === undefined ? null : (
           <StatusBadge tone={state === 'connected' ? 'success' : 'warning'}>
@@ -140,7 +145,7 @@ export function SourceForm({
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={
@@ -411,7 +416,7 @@ export function SourceForm({
           onDone={() => {
             setAsking(false);
             toast.success(t('disconnected', { name: source.name }));
-            router.push(back as Route);
+            router.push(back);
           }}
           onClose={() => {
             setAsking(false);

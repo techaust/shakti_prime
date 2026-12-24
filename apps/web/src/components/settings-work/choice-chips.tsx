@@ -11,7 +11,7 @@ export interface Choice {
   value: string;
   label: string;
   /** The address that shows it. */
-  href: string;
+  href: Route;
 }
 
 /**
@@ -52,7 +52,7 @@ export function ChoiceChips({
           }
           start(() => {
             show(next);
-            router.push(href as Route, { scroll: false });
+            router.push(href, { scroll: false });
           });
         }}
       />

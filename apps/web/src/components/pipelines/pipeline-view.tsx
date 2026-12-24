@@ -83,7 +83,7 @@ export function PipelineView({
                     ) : (
                       <>
                         <span aria-hidden className="text-text-muted">
-                          –
+                          {'–'}
                         </span>
                         <span className="sr-only">{t('noOpenLeads')}</span>
                       </>

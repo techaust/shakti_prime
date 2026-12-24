@@ -1,7 +1,6 @@
 import type { IngestKeyDto, IngestSourceDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { sourceState } from '../../screens/lead-sources';
 import { settingHref } from '../../screens/setting-address';
@@ -35,7 +34,10 @@ export function SourcesTable({
           cell: (s) => (
             <span className="flex flex-col gap-0.5">
               <PageLink
-                href={settingHref(`/settings/lead-sources/${s.id}`, { company: entityId }) as Route}
+                href={settingHref('/settings/lead-sources/edit', {
+                  company: entityId,
+                  source: s.id,
+                })}
                 className="hover:text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline"
               >
                 {s.name}

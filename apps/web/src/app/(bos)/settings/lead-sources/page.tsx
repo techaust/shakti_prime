@@ -1,6 +1,6 @@
 import { Button, EmptyState } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { leadFormOptions } from '../../../../actions/crm';
 import { listIngestSources } from '../../../../actions/lead-sources';
@@ -50,7 +50,7 @@ export default async function LeadSourcesPage({
   const lines = ready ? await leadSourceLines(options.data.pipelines, company) : [];
   const add = (
     <Button asChild>
-      <PageLink href={settingHref(`${PATH}/new`, { company: entityId }) as Route}>
+      <PageLink href={settingHref(`${PATH}/new`, { company: entityId })}>
         <AddIcon aria-hidden />
         {t('addSource')}
       </PageLink>

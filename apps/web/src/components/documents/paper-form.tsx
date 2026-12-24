@@ -69,7 +69,7 @@ export function PaperForm({
   paper: DocumentRequirementDto | undefined;
   /** The step a new one starts at. */
   firstStep: string;
-  back: string;
+  back: Route;
 }) {
   const t = useTranslations('documents.settings');
   const docs = useTranslations('documents');
@@ -154,11 +154,11 @@ export function PaperForm({
           ? t('addIntro', where)
           : t('changeIntro', { ...where, step: stepName(paper.stepKey) })
       }
-      back={{ href: back as Route, label: t('title') }}
+      back={{ href: back, label: t('title') }}
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={
@@ -229,14 +229,12 @@ export function PaperForm({
                       {i === 0 ? null : ', '}
                       <PageLink
                         className="text-accent-text underline underline-offset-4"
-                        href={
-                          settingHref('/settings/document-requirements/edit', {
-                            company: entityId,
-                            flow,
-                            step: p.stepKey,
-                            paper: p.requirementKey,
-                          }) as Route
-                        }
+                        href={settingHref('/settings/document-requirements/edit', {
+                          company: entityId,
+                          flow,
+                          step: p.stepKey,
+                          paper: p.requirementKey,
+                        })}
                       >
                         {docs(`requirement.${p.requirementKey}`)}
                       </PageLink>

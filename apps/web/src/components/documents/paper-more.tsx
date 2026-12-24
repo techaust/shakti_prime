@@ -5,6 +5,7 @@ import { toast } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { ChangeIcon } from '@shakti/ui/icons';
 import { ArrowDown, ArrowUp } from 'lucide-react';
+import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -30,7 +31,7 @@ export function PaperMore({
   papers: readonly DocumentRequirementDto[];
   index: number;
   name: string;
-  editHref: string;
+  editHref: Route;
 }) {
   const t = useTranslations('documents.settings');
   const common = useTranslations('common');

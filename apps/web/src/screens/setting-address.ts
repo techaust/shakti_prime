@@ -1,3 +1,5 @@
+import type { Route } from 'next';
+
 // Where a setting of one company, business line or step stands: the address holds the choice, so
 // Back, a refresh and a kept link show it again.
 
@@ -5,7 +7,7 @@
 export function settingHref(
   path: string,
   values: Readonly<Record<string, string | number | undefined>>,
-): string {
+): Route {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(values)) {
     if (value !== undefined) query.set(name, String(value));

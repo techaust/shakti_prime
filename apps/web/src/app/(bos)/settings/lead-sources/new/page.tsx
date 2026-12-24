@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { leadFormOptions } from '../../../../../actions/crm';
 import { SourceForm } from '../../../../../components/lead-sources/source-form';
@@ -33,7 +33,7 @@ export default async function NewLeadSourcePage({
   const options = await leadFormOptions();
   if (!options.ok) {
     return (
-      <Page title={t('addSource')} back={{ href: back as Route, label: t('title') }} width="form">
+      <Page title={t('addSource')} back={{ href: back, label: t('title') }} width="form">
         <ReadFailed failure={firstFailure(options)} />
       </Page>
     );

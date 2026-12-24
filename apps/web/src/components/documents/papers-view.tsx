@@ -2,7 +2,6 @@ import type { DocumentFlow, DocumentRequirementDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { DOCUMENT_STEP_KEYS } from '../../screens/document-values';
 import { papersOfStep } from '../../screens/papers';
@@ -53,7 +52,7 @@ export function PapersOfFlow({
                   primary: true,
                   cell: (p) => (
                     <PageLink
-                      href={paperHref(p) as Route}
+                      href={paperHref(p)}
                       className="hover:text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline"
                     >
                       {docs(`requirement.${p.requirementKey}`)}

@@ -54,7 +54,7 @@ export function ChecklistForm({
   step: string;
   title: string;
   items: readonly ChecklistItem[];
-  back: string;
+  back: Route;
 }) {
   const t = useTranslations('checklists');
   const shared = useTranslations('settingsWork');
@@ -119,11 +119,11 @@ export function ChecklistForm({
     <FormPage
       title={title}
       description={t('editIntro', { company })}
-      back={{ href: back as Route, label: t('title') }}
+      back={{ href: back, label: t('title') }}
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={

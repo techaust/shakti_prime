@@ -14,7 +14,7 @@ import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { canChooseAllCompanies, screenAccess, screenTitle } from '../../../../screens/access';
 import { firstFailure } from '../../../../screens/result';
-import { oneParam } from '../../../../screens/setting-address';
+import { oneParam, settingHref } from '../../../../screens/setting-address';
 import { companiesInView } from '../../../../screens/setting-company';
 
 export const dynamic = 'force-dynamic';
@@ -44,8 +44,12 @@ export default async function ReferralsPage({
     <SettingTabs
       label={t('referralTabs')}
       tabs={[
-        { href: PATH, label: t('partnersTab'), current: !commission },
-        { href: `${PATH}?view=commission`, label: t('commission'), current: commission },
+        { href: settingHref(PATH, {}), label: t('partnersTab'), current: !commission },
+        {
+          href: settingHref(PATH, { view: 'commission' }),
+          label: t('commission'),
+          current: commission,
+        },
       ]}
     />
   );

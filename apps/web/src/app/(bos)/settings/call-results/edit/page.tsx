@@ -1,4 +1,4 @@
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listDispositions } from '../../../../../actions/crm-settings';
 import { OutcomesForm } from '../../../../../components/pipelines/outcomes-form';
@@ -36,11 +36,7 @@ export default async function CallResultsEditPage({
   const read = await listDispositions({ entityId, segment });
   if (!read.ok || (entityId === null && !read.data.coversAll)) {
     return (
-      <Page
-        title={t('outcomes')}
-        back={{ href: back as Route, label: t('resultsTitle') }}
-        width="form"
-      >
+      <Page title={t('outcomes')} back={{ href: back, label: t('resultsTitle') }} width="form">
         {read.ok ? (
           <SharedNote canChooseAll={canChooseAllCompanies(screen)} />
         ) : (

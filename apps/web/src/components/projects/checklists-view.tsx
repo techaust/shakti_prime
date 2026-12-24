@@ -1,6 +1,5 @@
 import type { ChecklistsDto } from '@shakti/contracts';
 import { PlainTable } from '@shakti/ui/plain-table';
-import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { CHECKLIST_ITEM_KINDS } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
@@ -34,13 +33,11 @@ export function ChecklistsOfLine({
           primary: true,
           cell: (s) => (
             <PageLink
-              href={
-                settingHref('/settings/checklists/edit', {
-                  company: entityId,
-                  line: segment,
-                  step: s.key,
-                }) as Route
-              }
+              href={settingHref('/settings/checklists/edit', {
+                company: entityId,
+                line: segment,
+                step: s.key,
+              })}
               className="hover:text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline"
             >
               {stepName(s)}

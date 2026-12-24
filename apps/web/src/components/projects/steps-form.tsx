@@ -43,7 +43,7 @@ export function StepsForm({
   steps: readonly ProjectStep[];
   /** Nobody has set this line's steps yet, so the standard ones can be used as they stand. */
   isNew: boolean;
-  back: string;
+  back: Route;
 }) {
   const t = useTranslations('projectSteps');
   const shared = useTranslations('settingsWork');
@@ -102,11 +102,11 @@ export function StepsForm({
     <FormPage
       title={title}
       description={t('editIntro', { company })}
-      back={{ href: back as Route, label: t('title') }}
+      back={{ href: back, label: t('title') }}
       changes={changes}
       cancel={
         <Button variant="secondary" asChild>
-          <PageLink href={back as Route}>{shared('cancel')}</PageLink>
+          <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
       save={

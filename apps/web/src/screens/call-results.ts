@@ -1,4 +1,5 @@
 import type { Segment } from '@shakti/contracts';
+import type { Route } from 'next';
 import { notFound } from 'next/navigation';
 import type { ScreenAccess } from './access';
 import { SEGMENTS } from './contract-values';
@@ -15,7 +16,7 @@ export interface CallResultsPlace {
   segment: Segment | null;
   companies: { id: number; name: string }[];
   /** The address of the same page for another company or business line. */
-  href: (path: string, to?: { entityId?: number | null; segment?: Segment | null }) => string;
+  href: (path: string, to?: { entityId?: number | null; segment?: Segment | null }) => Route;
 }
 
 /**
@@ -28,7 +29,7 @@ export function callResultsPlace(
 ): CallResultsPlace {
   const companies = companiesInView(screen);
   const asked = oneParam(search.company);
-  const wanted = asked ?? (screen.activeEntityId === undefined ? SHARED : screen.activeEntityId);
+  const wanted = asked ?? screen.activeEntityId ?? SHARED;
   const company = companies.find((c) => String(c.id) === String(wanted));
   if (company === undefined && wanted !== SHARED) notFound();
   const entityId = company?.id ?? null;

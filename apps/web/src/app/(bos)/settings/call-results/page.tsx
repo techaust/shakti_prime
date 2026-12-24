@@ -2,7 +2,7 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { Button, EmptyState } from '@shakti/ui';
 import { ChangeIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { callResults } from '../../../../actions/crm-settings';
 import { CallResultsTable, ScoreTable } from '../../../../components/pipelines/call-results-view';
@@ -71,7 +71,7 @@ export default async function CallResultsPage({
       primary={
         mayChange ? (
           <Button asChild>
-            <PageLink href={href(`${PATH}/edit`) as Route}>
+            <PageLink href={href(`${PATH}/edit`)}>
               <ChangeIcon aria-hidden />
               {t('changeOutcomes')}
             </PageLink>
@@ -112,9 +112,7 @@ export default async function CallResultsPage({
             title={t('scoring')}
             {...(mayChange && read.data.rules.length > 0
               ? {
-                  link: (
-                    <PageLink href={href(`${PATH}/score`) as Route}>{t('changeScore')}</PageLink>
-                  ),
+                  link: <PageLink href={href(`${PATH}/score`)}>{t('changeScore')}</PageLink>,
                 }
               : {})}
           >
@@ -131,7 +129,7 @@ export default async function CallResultsPage({
                 action={
                   mayChange ? (
                     <Button asChild variant="secondary">
-                      <PageLink href={href(`${PATH}/score`) as Route}>{t('setScore')}</PageLink>
+                      <PageLink href={href(`${PATH}/score`)}>{t('setScore')}</PageLink>
                     </Button>
                   ) : null
                 }
