@@ -268,7 +268,7 @@ If it was you
 If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.
 
 If it was not you
-Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there.
+Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too.
 
 To find the box yourself
 Open bos.shakti.test, press "${en.app.staffSignIn}" and sign in. Then open the menu of your account and choose "${en.shell.changePassword}".

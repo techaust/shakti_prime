@@ -1618,7 +1618,7 @@
       "changePassword": "Change my password",
       "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
       "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
-      "ifNotHow": "Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there.",
+      "ifNotHow": "Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too.",
       "find": "To find the box yourself",
       "findHow": "Open {site}, press \"{signIn}\" and sign in. Then open the menu of your account and choose \"{change}\"."
     },

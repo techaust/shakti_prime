@@ -8,14 +8,15 @@ import { SYSTEM_TIMERS } from '../src/scheduler';
 import type { Settings } from '../src/settings';
 import { RESTART_EXIT_CODE, type Launch } from '../src/updater';
 import { FixtureTally } from './fixture-tally';
-import { COMPANIES, CONNECTOR_ID, FAST, KEY, tempDir } from './harness';
+import { COMPANIES, CONNECTOR_ID, FAST, KEY, removeInTries, tempDir } from './harness';
 import { ReleaseHost, releaseAnswer, releaseKeys } from './release-host';
 import { StubBos } from './stub-bos';
 
 // TC4 the service with its self-update (docs/03-roadmap-appendix/phase5.md §9.2): a trial run ends
 // once the BOS answered its heartbeat, and only then; the service installs a verified release that
 // passes its trial and ends for WinSW to start it; a release that fails is reported with the next
-// heartbeat while the running version carries on.
+// heartbeat while the running version carries on. A case that starts a service has a limit of its
+// own: it opens SQLite files and may start a Node process, slow on a busy Windows machine.
 
 const OLD_BYTES = Buffer.from('the running connector');
 const NEW_BYTES = Buffer.from('the new connector');
@@ -34,6 +35,9 @@ let bos: StubBos;
 let host: ReleaseHost;
 let dir: { dir: string; remove: () => void };
 let executable: string;
+/** Ends the services a case left running on the usual options, as one that ran out of time does. */
+let endServices: () => void;
+let ended: Promise<void>;
 
 /** GitHub's hosts to the release host, everything else (the stub BOS) as it is. */
 const fetchBoth: typeof fetch = (input, init) => {
@@ -56,7 +60,7 @@ function options(overrides: Partial<ServiceOptions>): ServiceOptions {
     executable: undefined,
     trialMarker: undefined,
     publicKeys: [keys.publicPem],
-    stopped: new Promise<void>(() => undefined),
+    stopped: ended,
     version: '0.1.0',
     fetch: fetchBoth,
     // The temporary folder stands in for the locked install folder.
@@ -76,6 +80,9 @@ const trialPasses: Launch = (_file, env) =>
   );
 
 beforeEach(async () => {
+  ended = new Promise<void>((resolve) => {
+    endServices = resolve;
+  });
   tally = new FixtureTally();
   for (const company of COMPANIES) tally.addCompany(company.name);
   await tally.start();
@@ -90,10 +97,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  endServices();
   await tally.close();
   await bos.close();
   await host.close();
-  dir.remove();
+  await removeInTries(dir.remove);
 });
 
 describe('a trial run', () => {
@@ -103,7 +111,7 @@ describe('a trial run', () => {
     expect(code).toBe(0);
     expect(JSON.parse(readFileSync(marker, 'utf8'))).toEqual({ version: '0.2.0' });
     expect(bos.heartbeats[0]?.connectorVersion).toBe('0.2.0');
-  });
+  }, 30_000);
 
   it('leaves no marker while the BOS does not answer', async () => {
     bos.knobs.down = true;
@@ -115,7 +123,7 @@ describe('a trial run', () => {
     setTimeout(stop, 300);
     expect(await runService(options({ trialMarker: marker, stopped }))).toBe(1);
     expect(existsSync(marker)).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe('the service’s self-update', () => {
@@ -125,7 +133,7 @@ describe('the service’s self-update', () => {
     expect(code).toBe(RESTART_EXIT_CODE);
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
     expect(readFileSync(join(dir.dir, 'shakti-tally-connector.previous.exe'))).toEqual(OLD_BYTES);
-  });
+  }, 30_000);
 
   it('keeps the running version and reports a release whose signature fails', async () => {
     bos.latestRelease = releaseAnswer(releaseKeys(), '0.2.0', NEW_BYTES);
@@ -145,7 +153,7 @@ describe('the service’s self-update', () => {
     });
     expect(readFileSync(executable)).toEqual(OLD_BYTES);
     expect(host.requests).toEqual([]);
-  });
+  }, 30_000);
 
   it('puts the last good version back when the version swapped in runs but never reaches the BOS', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
@@ -175,7 +183,7 @@ describe('the service’s self-update', () => {
       version: '0.2.0',
       problem: 'rolled_back',
     });
-  });
+  }, 30_000);
 
   it('keeps the version swapped in once the BOS answers it within the trial’s time', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
@@ -196,7 +204,7 @@ describe('the service’s self-update', () => {
     );
     expect(code).toBe(0);
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
-  });
+  }, 30_000);
 
   it('never replaces itself when not run as the packaged executable', async () => {
     bos.latestRelease = releaseAnswer(keys, '0.2.0', NEW_BYTES);
@@ -208,7 +216,7 @@ describe('the service’s self-update', () => {
     expect(await runService(options({ stopped, launch: trialPasses }))).toBe(0);
     expect(host.requests).toEqual([]);
     expect(bos.calls).not.toContain('GET /api/v1/connector/tally/release');
-  });
+  }, 30_000);
 });
 
 /** A stop request that counts the listeners attached to it. */
@@ -238,7 +246,7 @@ describe('the update loop’s wait', () => {
     counted.stop();
     expect(await running).toBe(0);
     expect(readFileSync(executable)).toEqual(NEW_BYTES);
-  });
+  }, 30_000);
 
   it('keeps a deadline that passes while the loop is busy, and a cleared one never wakes it', async () => {
     const counted = countedStop();
