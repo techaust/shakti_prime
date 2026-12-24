@@ -1,6 +1,6 @@
 {
-  "id": "fd900fb3-0090-4996-b265-a9ea5179f1b8",
-  "prevId": "cf4a9c06-f609-43d0-a6ed-7b553d6b84cb",
+  "id": "d1140a56-2d7c-4995-aa03-34d0ae98103b",
+  "prevId": "1c614fc7-9fb5-4891-9763-938baead9ac4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -38947,12 +38947,6 @@
         "submitted_by": {
           "name": "submitted_by",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "handed_in_on": {
-          "name": "handed_in_on",
-          "type": "date",
           "primaryKey": false,
           "notNull": false
         },
