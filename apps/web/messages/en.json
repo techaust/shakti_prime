@@ -6160,7 +6160,8 @@
       "failed": "Failed",
       "refused": "Turned away",
       "receivedAt": "Received at",
-      "failedAt": "Failed at"
+      "failedAt": "Failed at",
+      "lastHandled": "Last handled"
     },
     "lastRun": {
       "heading": "Last sending round",
@@ -6275,7 +6276,9 @@
         "page_token_refused": "Facebook turned down the Page connection",
         "lead_unreadable": "Facebook sent a lead we could not read",
         "lead_fetch_refused": "Facebook did not give the lead"
-      }
+      },
+      "neverHandled": "Never",
+      "notSetUp": "Not set up"
     },
     "whatsapp": {
       "heading": "WhatsApp",
@@ -6362,7 +6365,9 @@
         "failed_to_start": "The new version did not start, so the computer kept the version it runs.",
         "no_heartbeat": "The new version did not reach the system, so the computer kept the version it runs.",
         "rolled_back": "The new version stopped working, so the last good version was put back."
-      }
+      },
+      "closed": "Tally is not open there",
+      "closedSince": "Tally is not open there, since <time>{when}</time>"
     },
     "partUnread": "This could not be read just now.",
     "notRead": "Not read"
@@ -12877,14 +12882,18 @@
       "ok": "Working",
       "late": "Late",
       "silent": "Silent",
-      "never_seen": "Not heard yet"
+      "never_seen": "Not heard yet",
+      "closed": "Tally closed",
+      "answers": "Answers"
     },
     "reading": {
       "problem": "Needs a look",
       "behind": "Behind",
       "notKnown": "Not known yet",
       "upToDate": "Up to date",
-      "coming": "{count, plural, one {# change to come} other {# changes to come}}"
+      "coming": "{count, plural, one {# change to come} other {# changes to come}}",
+      "closed": "Tally is not open there",
+      "closedSince": "Since <time>{when}</time>"
     },
     "band": {
       "silent": "{name} has sent nothing since <time>{when}</time>",
@@ -15930,7 +15939,7 @@
         "number_quality_low": "Customers block or report its messages. Send fewer until it goes up, or WhatsApp may stop the number.",
         "budget_nearly_full": "When they run out, no new chat can be started until tomorrow. Answers to customers still go out.",
         "messages_failed": "{connection}, in the last 24 hours. Open the chats to see which, and write again.",
-        "computer_silent": "Records of {companies} are not coming in. Ask the office to switch the computer on and open Tally.",
+        "computer_silent": "{count, plural, =0 {} other {Records of {companies} are not coming in. }}Ask the office to switch the computer on and open Tally.",
         "computer_never_heard": "Finish its setup at the office computer.",
         "company_problem": "It answers, but one Tally company is not read. The Tally page says why.",
         "update_failed": "It goes on with the version it has. The Tally page says why.",

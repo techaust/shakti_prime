@@ -785,8 +785,7 @@ describe('the leads that waited for a form', () => {
     ...overrides,
   });
   // Digits, few enough for a JSON number to hold them.
-  const formId = () =>
-    `${String(Date.now())}${String(Math.floor(Math.random() * 90) + 10)}`;
+  const formId = () => `${String(Date.now())}${String(Math.floor(Math.random() * 90) + 10)}`;
 
   /** A message set aside, as the platform leaves it: `code`, filed under a company or under none. */
   async function setAside(

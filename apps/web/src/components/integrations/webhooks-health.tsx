@@ -37,6 +37,21 @@ export function WebhooksHealth({
   const providerColumns: DataGridColumn<WebhookProviderHealth>[] = [
     { id: 'source', header: t('columns.source'), cell: (r) => source(r.provider), primary: true },
     {
+      id: 'last',
+      header: t('columns.lastHandled'),
+      cell: (r) => (
+        <span data-dynamic>
+          {r.lastProcessedAt !== null ? (
+            <DateTime value={r.lastProcessedAt} />
+          ) : (
+            <span className="text-text-muted">
+              {t(r.configured ? 'webhooks.neverHandled' : 'webhooks.notSetUp')}
+            </span>
+          )}
+        </span>
+      ),
+    },
+    {
       id: 'received',
       header: t('columns.received'),
       cell: (r) => count(r.received24h),

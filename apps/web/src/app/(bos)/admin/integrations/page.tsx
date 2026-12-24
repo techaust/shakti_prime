@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
+import { getFormatter, getTranslations } from 'next-intl/server';
 import { integrationHealth } from '../../../../actions/integrations';
 import { CheckAgain, ConnectionsMore } from '../../../../components/integrations/connection-acts';
 import { ConnectionsOverview } from '../../../../components/integrations/connections-overview';
 import { FailedRead } from '../../../../components/integrations/failed-read';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
-import { connectionsVerdict, type ConnectionsVerdict } from '../../../../observability/connections';
+import {
+  connectionsVerdict,
+  type ConnectionState,
+  type ConnectionsVerdict,
+} from '../../../../observability/connections';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { momentValues } from '../../../../components/date-time';
 import { firstFailure } from '../../../../screens/result';
@@ -44,22 +48,39 @@ export default async function IntegrationsPage() {
   );
 }
 
-/** The answer to the page's own name. A part that could not be read is never a Yes. */
+/**
+ * The answer to the page's own name: Yes only when every connection that is set up works or is
+ * rightly quiet; otherwise it names those that need a person and those nobody can tell of.
+ */
 async function Answer({ verdict }: { verdict: ConnectionsVerdict }) {
-  const t = await getTranslations('systems.connections.answer');
-  const { answer, needPerson, unread, total, checkedAt } = verdict;
+  const t = await getTranslations('systems.connections');
+  const format = await getFormatter();
+  const { answer, named, total, checkedAt } = verdict;
+  const said = (state: ConnectionState) => ({
+    count: named[state].length,
+    names: format.list(
+      named[state].map((c) => t(`names.${c}`)),
+      { type: 'conjunction' },
+    ),
+  });
+  const words = () => {
+    if (checkedAt === null) return [t('answer.notRead')];
+    if (answer === 'none') return [t('answer.none')];
+    if (answer === 'yes') {
+      return named.quiet.length === 0
+        ? [t('answer.yes', { total })]
+        : [t('answer.yesQuiet', { ...said('quiet'), works: named.works.length, total })];
+    }
+    return [
+      ...(named.needs_person.length > 0 ? [t('answer.no', said('needs_person'))] : []),
+      ...(named.cannot_tell.length > 0 ? [t('answer.unknown', said('cannot_tell'))] : []),
+    ];
+  };
   return (
     <span role="status">
-      {answer === 'yes' ? t('yes') : null}
-      {answer === 'no' ? t('no', { count: needPerson, total }) : null}
-      {unread === 0 ? null : (
-        <>
-          {answer === 'no' ? ' ' : null}
-          {t('unread', { count: unread })}
-        </>
-      )}
+      {words().join(' ')}
       {checkedAt === null ? null : (
-        <span data-dynamic> {t.rich('checked', momentValues(checkedAt))}</span>
+        <span data-dynamic> {t.rich('answer.checked', momentValues(checkedAt))}</span>
       )}
     </span>
   );

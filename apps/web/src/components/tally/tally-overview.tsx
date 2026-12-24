@@ -9,6 +9,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { TallyComputers } from '../../actions/tally-computers';
 import { formatCount } from '../../screens/format';
+import { computerStanding, readingOf, type ComputerStanding } from '../../screens/tally-standing';
 import { DateTime, momentValues } from '../date-time';
 import { ComputerMore, LinkMore } from './tally-asks';
 
@@ -16,10 +17,21 @@ type Computer = TallyComputers['computers'][number];
 
 const HEALTH_TONE = {
   ok: 'success',
+  answers: 'neutral',
+  closed: 'neutral',
   late: 'warning',
   silent: 'danger',
   never_seen: 'neutral',
-} as const satisfies Record<Computer['health'], StatusTone>;
+} as const satisfies Record<ComputerStanding, StatusTone>;
+
+const READING_TONE = {
+  problem: 'danger',
+  behind: 'danger',
+  closed: 'warning',
+  notKnown: 'neutral',
+  coming: 'info',
+  upToDate: 'success',
+} as const satisfies Record<ReturnType<typeof readingOf>, StatusTone>;
 
 /** How many computers with one trouble have a band each; more share one, and their cards say which. */
 const BANDS_SHOWN = 2;
@@ -181,12 +193,16 @@ async function Card({
   const reads = connector.companies.length;
   // What is the computer's own stands on each of its companies' rows alike.
   const own = companies.find((r) => r.connectorId === connector.id);
+  const standing = computerStanding(
+    health,
+    companies.filter((r) => r.connectorId === connector.id),
+  );
   const fact = (id: string, label: string, value: ReactNode) => ({ id, label, value });
   return (
     <li className="border-border bg-surface flex min-w-0 flex-col gap-3 rounded-lg border p-4">
       <div className="flex items-center gap-2.5">
         <h2 className="text-h3 min-w-0 break-words">{connector.name}</h2>
-        <StatusBadge tone={HEALTH_TONE[health]}>{t(`health.${health}`)}</StatusBadge>
+        <StatusBadge tone={HEALTH_TONE[standing]}>{t(`health.${standing}`)}</StatusBadge>
         {change ? (
           <span className="ml-auto">
             <ComputerMore connector={connector} />
@@ -254,19 +270,20 @@ async function Card({
 async function Reading({ row }: { row: ConnectorHealth }) {
   const t = await getTranslations('tallyConnectors.reading');
   const tally = await getTranslations('integrations.tally');
-  if (row.problem !== null) {
-    return (
-      <>
-        <StatusBadge tone="danger">{t('problem')}</StatusBadge>
+  const reading = readingOf(row);
+  return (
+    <>
+      <StatusBadge tone={READING_TONE[reading]}>
+        {t(reading, { count: row.lag ?? 0 })}
+      </StatusBadge>
+      {row.problem === null ? null : (
         <span className="text-text-muted block">{tally(`problem.${row.problem}`)}</span>
-      </>
-    );
-  }
-  if (row.silent) return <StatusBadge tone="danger">{t('behind')}</StatusBadge>;
-  if (row.lag === null) return <StatusBadge tone="neutral">{t('notKnown')}</StatusBadge>;
-  return row.lag === 0 ? (
-    <StatusBadge tone="success">{t('upToDate')}</StatusBadge>
-  ) : (
-    <StatusBadge tone="info">{t('coming', { count: row.lag })}</StatusBadge>
+      )}
+      {reading === 'closed' && row.unreachableSince !== null ? (
+        <span className="text-text-muted block" data-dynamic>
+          {t.rich('closedSince', momentValues(row.unreachableSince))}
+        </span>
+      ) : null}
+    </>
   );
 }

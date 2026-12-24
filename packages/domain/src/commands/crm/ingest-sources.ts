@@ -145,8 +145,8 @@ function namesThePerson(map: SetIngestSourceInput['fieldMap']): boolean {
 /**
  * Puts the messages that waited for this form back to be read, in the transaction that connects it
  * (`app.ingest_source_release()`: this form's own, for its own company). Only those this save helps:
- * the ones that came while nobody had connected the form (read with no field map yet, they bring its
- * questions), those a complete field map can now read, and those a Page token sent now can fetch.
+ * when it connects the form, the ones that came while nobody had (read with no field map yet, they
+ * bring its questions); and those a complete field map can now read, and those a Page token sent now can fetch.
  */
 async function releaseWaiting(
   ctx: CommandContext,
@@ -155,10 +155,11 @@ async function releaseWaiting(
 ): Promise<string[]> {
   if (input.provider === 'website') return [];
   const causes = [
-    'form_unmapped',
+    ...(input.sourceId === undefined ? ['form_unmapped'] : []),
     ...(namesThePerson(input.fieldMap) ? ['form_map_incomplete'] : []),
     ...(input.pageToken === undefined ? [] : ['page_token_missing', 'page_token_refused']),
   ];
+  if (causes.length === 0) return [];
   const rows = (await ctx.tx.execute(sql`
     select inbox_id from app.ingest_source_release(${sourceId}::uuid,
                                                    ${`{${causes.join(',')}}`}::text[])`)) as unknown as {

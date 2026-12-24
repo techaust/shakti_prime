@@ -10,7 +10,8 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { formatCount } from '../../screens/format';
-import { DateTime } from '../date-time';
+import { readingOf } from '../../screens/tally-standing';
+import { DateTime, momentValues } from '../date-time';
 
 /** How a connector's heartbeat shows: silent in red, late in amber, checking in in green. */
 const HEALTH_TONES: Record<ConnectorHealth['health'], StatusTone> = {
@@ -51,7 +52,10 @@ export function TallyHealth({
       id: 'health',
       header: t('columns.health'),
       cell: (r) => (
-        <StatusBadge tone={HEALTH_TONES[r.health]}>{t(`health.${r.health}`)}</StatusBadge>
+        // Green says more than "on time": Tally is open there too.
+        <StatusBadge tone={r.health === 'ok' && r.reachable !== true ? 'neutral' : HEALTH_TONES[r.health]}>
+          {t(`health.${r.health}`)}
+        </StatusBadge>
       ),
     },
     {
@@ -128,12 +132,24 @@ export function TallyHealth({
     {
       id: 'problem',
       header: t('columns.problem'),
-      cell: (r) =>
-        r.problem === null ? (
-          <span className="text-text-muted">{t('noProblem')}</span>
-        ) : (
-          t(`problem.${r.problem}`)
-        ),
+      cell: (r) => {
+        if (r.problem !== null) return t(`problem.${r.problem}`);
+        const reading = readingOf(r);
+        if (reading === 'closed') {
+          return (
+            <span data-dynamic>
+              {r.unreachableSince === null
+                ? t('closed')
+                : t.rich('closedSince', momentValues(r.unreachableSince))}
+            </span>
+          );
+        }
+        return (
+          <span className="text-text-muted">
+            {t(reading === 'upToDate' || reading === 'coming' ? 'noProblem' : 'notKnown')}
+          </span>
+        );
+      },
     },
   ];
   return (
