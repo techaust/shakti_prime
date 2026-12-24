@@ -305,7 +305,7 @@ describe('what one customer owes', () => {
     as(OWN);
     const page = await customer();
     expect(page).toContain('Owes ₹70,000.00 to Shakti Supreme on the orders you see.');
-    expect(page).toContain('Owes on the orders you see');
+    expect(page).toContain('On orders you see');
     expect(page).not.toContain('Owes in all');
     due.readCustomerDues.mockReturnValue(
       ok({ ...DUES, owed: '0.00', oldestDueOn: null, daysLate: 0, orders: [], reminders: [] }),

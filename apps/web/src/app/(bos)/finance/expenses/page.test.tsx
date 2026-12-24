@@ -156,7 +156,7 @@ describe('Expense claims', () => {
     expect(page).toContain(`/finance/expenses/${id}?state=rejected&q=vikram`);
     actions.listExpenseClaims.mockReturnValue(ok({ items: [], nextCursor: null }));
     const none = await claims({ q: 'zzz' });
-    expect(none).toContain('No claim found of “zzz”');
+    expect(none).toContain('No claim found for “zzz”');
     expect(none).toContain('Clear the search');
   });
 
@@ -311,7 +311,7 @@ describe('Pay a month', () => {
     expect(page).toContain(
       '5 approved claims, ₹8,160.00, counting those above that are not paid yet.',
     );
-    expect(page).toContain('The month can be paid from 01-01-2027.');
+    expect(page.replaceAll(/<[^>]*>/g, '')).toContain('The month can be paid from 01-01-2027.');
     expect(page).toContain('No month has been paid yet.');
     // The list to pay from is for whoever may take files.
     expect(page).not.toContain('Download');

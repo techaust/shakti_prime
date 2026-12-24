@@ -152,7 +152,11 @@ export default async function PayMonthPage({
               total: formatRupees(soFar.data.total),
               above: toPay ? 'yes' : 'no',
             })}{' '}
-            {t('soFar.from', { day: formatDate(firstDayAfter(running)) })}
+            {t.rich('soFar.from', {
+              // A date stays on one line.
+              day: formatDate(firstDayAfter(running)),
+              nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+            })}
           </p>
         </Section>
       ) : null}

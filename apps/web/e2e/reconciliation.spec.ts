@@ -234,7 +234,7 @@ test.describe('as Accounts, Tally work', () => {
     const { receipt, toMatch } = mine();
     await startAfresh(page);
     await page.goto(toMatch);
-    const search = page.getByRole('searchbox', { name: 'Name or record number' });
+    const search = page.getByRole('searchbox', { name: 'Name or number' });
     await (await hydrated(search)).fill(receipt.partNo.toLowerCase());
     await expect(
       dataGrid(page, TO_MATCH).locator('tbody tr, li').filter({ visible: true }),

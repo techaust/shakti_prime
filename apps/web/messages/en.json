@@ -15272,7 +15272,7 @@
         "soldBy": "Sold by",
         "notKnown": "Not known",
         "company": "Company",
-        "owesSeen": "Owes on the orders you see"
+        "owesSeen": "On orders you see"
       },
       "payments": {
         "title": "Payments due",
@@ -15382,7 +15382,7 @@
         "note": "Choose another state, or go back to one of the tabs."
       },
       "search": {
-        "title": "No claim found of “{text}”",
+        "title": "No claim found for “{text}”",
         "note": "Look under the other tabs, or type less of the name.",
         "clear": "Clear the search"
       }
@@ -15445,7 +15445,7 @@
         "title": "{month} so far",
         "see": "See them",
         "approved": "{count, plural, one {{shown} approved claim, {total}{above, select, yes {, counting those above that are not paid yet} other {}}.} other {{shown} approved claims, {total}{above, select, yes {, counting those above that are not paid yet} other {}}.}}",
-        "from": "The month can be paid from {day}."
+        "from": "The month can be paid from <nowrap>{day}</nowrap>."
       },
       "paid": {
         "title": "Months paid",
@@ -15573,7 +15573,7 @@
     },
     "filters": {
       "label": "Find a record",
-      "searchBy": "Name or record number"
+      "searchBy": "Name or number"
     },
     "clearSearch": "Clear the search",
     "readTodayBook": "{company} keeps several books in Tally. The one furthest behind, {book}, was read today at <time>{when}</time>.",
@@ -15679,7 +15679,7 @@
   "jobCosts": {
     "title": "Job costs",
     "period": "Orders confirmed from <from>{fromDay}</from> to <to>{toDay}</to>.",
-    "billed": "{count, plural, one {{billed} of {jobs} job is billed: {revenue} without GST, with a margin of <sum>{margin}</sum> on it (<sum>{share}</sum>).} other {{billed} of {jobs} jobs are billed: {revenue} without GST, with a margin of <sum>{margin}</sum> on those (<sum>{share}</sum>).}}",
+    "billed": "{billed} of {jobs} {count, plural, one {job} other {jobs}} {done, plural, one {is} other {are}} billed: {revenue} without GST, with a margin of <sum>{margin}</sum> on {done, plural, one {it} other {those}} (<sum>{share}</sum>).",
     "noneBilled": "{count, plural, one {{jobs} job, not billed yet.} other {{jobs} jobs, none billed yet.}}",
     "tabsLabel": "Job costs by view",
     "views": {
@@ -15749,7 +15749,7 @@
       "engineer": "Engineer",
       "allEngineers": "Any engineer",
       "oneEngineer": "One engineer",
-      "searchBy": "Customer or order number"
+      "searchBy": "Customer or number"
     },
     "empty": {
       "over": "No job is over its budget",

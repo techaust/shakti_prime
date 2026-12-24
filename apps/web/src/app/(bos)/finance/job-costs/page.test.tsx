@@ -135,6 +135,17 @@ beforeEach(() => {
 });
 
 describe('job costs', () => {
+  it('says one billed job of many in the singular', async () => {
+    const { ok: done, data } = await summary([]);
+    costs.readJobCostSummary.mockResolvedValue({
+      ok: done,
+      data: { ...data, total: group({ key: 'total', noRevenueJobs: 7 }) },
+    });
+    const text = (await list()).replaceAll(/<[^>]*>/g, '');
+    expect(text).toContain('1 of 8 jobs is billed: ₹20,46,000.00 without GST');
+    expect(text).toContain('margin of ₹3,56,000.00 on it (17.40%)');
+  });
+
   it('opens on the jobs over their budget, under what the whole period made', async () => {
     const text = await list();
     expect(text).toContain('7 of 8 jobs are billed: ₹20,46,000.00 without GST');
@@ -194,7 +205,7 @@ describe('job costs', () => {
     expect(costs.listJobsOverBudget).toHaveBeenLastCalledWith(
       expect.objectContaining({ q: 'lal' }),
     );
-    expect(found).toContain('Customer or order number');
+    expect(found).toContain('Customer or number');
     expect(found).toContain('href="/finance/job-costs?view=jobs&q=lal"');
     costs.listJobCosts.mockReturnValue(page([]));
     const none = await list({ view: 'jobs', q: 'zzz' });
@@ -202,7 +213,7 @@ describe('job costs', () => {
     expect(none).toContain('No job found for “zzz”');
     expect(none).not.toContain('No order was confirmed');
     // The totals hold the whole period, so there is nothing to search there.
-    expect(await list({ view: 'segment', q: 'lal' })).not.toContain('Customer or order number');
+    expect(await list({ view: 'segment', q: 'lal' })).not.toContain('Customer or number');
   });
 
   it('takes an older link that names two days to the same days', async () => {

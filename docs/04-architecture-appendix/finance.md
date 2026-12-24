@@ -148,7 +148,7 @@ The alert's count, `app.finance_alert_counts()` (`finance.recon.queue_old`, read
 | Records matched by number or party, 60,000 | 154.2 | met |
 | When each book of Tally was last read, the one furthest behind | 6.6 | met |
 
-- No plan asked for an index: the jobs are narrowed to the period by `sales_orders`' own index first, the names of people come once per person, and the matched records are read by their state.
+- No plan asked for an index: the jobs are narrowed to the period by `sales_orders`' own index first, the names of people come once per person, and the search over the matched records is one pass over the company's records.
 
 ## Still to measure
 - The same reads on preview, with the hosted pooler and Mumbai's latency, on the owner's go-ahead.

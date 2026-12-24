@@ -209,6 +209,7 @@ async function Summary({ summary }: { summary: JobCostSummaryDto }) {
               // A loss keeps its minus sign beside it.
               sum: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
               count: total.jobs,
+              done: billed,
               billed: formatCount(billed),
               jobs: formatCount(total.jobs),
               revenue: formatRupees(total.revenue),

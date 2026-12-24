@@ -166,7 +166,7 @@ describe('the records to match', () => {
     expect(tally.listReconQueue).toHaveBeenCalledWith(
       expect.objectContaining({ entityId: 1, q: 'asha' }),
     );
-    expect(page).toContain('Name or record number');
+    expect(page).toContain('Name or number');
     queue();
     const none = await records({ q: 'zzz' });
     expect(none).toContain('No record found for “zzz”');
