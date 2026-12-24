@@ -30,6 +30,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // The count of what is not saved, in the header of a form.
+    'formPage',
     'imports',
     'integrations',
     'knowledge',
@@ -46,6 +48,8 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'roles',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'sizing',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.

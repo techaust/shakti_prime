@@ -1,4 +1,4 @@
-import { STAFF_ROLE_KEYS } from '@shakti/contracts';
+import { IdSchema, STAFF_ROLE_KEYS } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -41,11 +41,10 @@ export default async function PersonPage({
 }) {
   const { principal, access, can } = await screenAccess(navRequires('admin-users'));
   const { id } = await params;
+  if (!IdSchema.safeParse(id).success) notFound();
   const { change } = await searchParams;
   const person = await readUser({ userId: id });
-  if (!person.ok && (person.error === 'user_missing' || person.error === 'validation_failed')) {
-    notFound();
-  }
+  if (!person.ok && person.error === 'user_missing') notFound();
   const teams = await listTeamOptions();
   if (!person.ok || !teams.ok) {
     const t = await getTranslations('users');

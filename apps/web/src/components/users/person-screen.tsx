@@ -355,7 +355,8 @@ function RoleThere({
   if (held === undefined) {
     return <span className="text-text-muted font-normal">{p('noAccess')}</span>;
   }
-  const link = 'text-accent-text underline-offset-4 hover:underline';
+  const link =
+    'text-accent-text max-md:min-h-control-phone inline-flex min-h-6 items-center underline-offset-4 hover:underline';
   const team = teamOptions.teams.find((x) => x.id === held.teamId);
   const need = roleNeed(held.roleKey, teamOptions);
   const role = roles(held.roleKey);
@@ -369,12 +370,14 @@ function RoleThere({
         role
       )}
       {team !== undefined ? (
-        <Link
-          href={`/admin/teams?company=${String(held.entityId)}`}
-          className={`${link} text-body-dense block font-normal`}
-        >
-          {p('inTeam', { team: team.name })}
-        </Link>
+        <span className="block">
+          <Link
+            href={`/admin/teams?company=${String(held.entityId)}`}
+            className={`${link} text-body-dense font-normal`}
+          >
+            {p('inTeam', { team: team.name })}
+          </Link>
+        </span>
       ) : need === undefined ? null : (
         <span className="text-text-muted text-body-dense block font-normal">
           {p(`noTeamNeeds.${need}`)}
