@@ -5,9 +5,9 @@
 | Branch | `feat/vs-projects` on GitHub, from `main`; part two on `feat/vs-visits` (confirmed: [borders §2](visual-borders.md#2-the-marked-choices), projects 1) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026; the fix round on seat 15 (lane 938), Opus 5.6 at high, 24-12-2026; the check of the fixes on seat 14 (lane 1006), Opus 5.6 at high, 24-12-2026 |
-| State | part one built, reviewed twice and mended; what each finding became is in the report of the fix round |
-| Next step | seat 2 looks again, and seat 7 at D1 to D6; the prep makes the Linux pictures; the pull request needs the owner's `checks-ok` (`js-budget.json`) |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026; the fix round on seat 15 (lane 938), Opus 5.6 at high, 24-12-2026; the check of the fixes on seat 14 (lane 1006), Opus 5.6 at high, 24-12-2026; the last mends and `main` taken in on seat 15 (lane 1048), then the checks on seat 10 (lane 1062), Opus 5.6 at high, 24-12-2026 |
+| State | part one built, reviewed twice, mended, checked and mended again; `main` at `23547e136` is in it, the migrations stand at 0477 to 0479 |
+| Next step | the lead's look, the Linux pictures and the pull request, whose suites and journeys run on GitHub and which needs the owner's `checks-ok` (`js-budget.json`) |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.
@@ -290,6 +290,63 @@ Then `report: vs-projects fixes` with your scores and the list of pictures; seat
 ### 25-12-2026, the lead: this lane goes on at seat 10
 
 Seat 15's account waits for its usage limit. If its agent comes back, it stops here: seat 10 has the branch.
+
+### 24-12-2026 (UTC), seat 10, lane 1062: the last mends looked at, `main` in, ready
+In a cloud VM, in its own worktree, Postgres on 54332. The mends (`21813d209`) and the merge (`1cd19336d`) are seat 15's; its account stopped before any check ran on them. I read both whole, ran the checks, and took each mend out once to see its test fail. `main` had not moved from `23547e136`, so nothing was taken in again.
+
+| Point | Where it stands | The test that holds it, seen to fail without the mend |
+|---|---|---|
+| C1 | `ProjectPapersDto.fileElsewhere` names the papers that only identity or bank kinds answer, for a reader without `documents.sensitive.read` (`project-papers.ts:265`). The tab offers no *File it* on them and says who files them (`papers-tab.tsx:72`); the red count leaves them out (`project-page.ts:167`) | `project-board.test.ts`, "says so to whoever the filing's own read answers"; `papers-tab.test.tsx`, "leaves an identity paper"; `project-page.test.ts`, "calls nobody to file an identity paper" |
+| C2, and the names in `requireAsShown()` | `changed-meanwhile.ts` is word for word that of `feat/vs-settings-work` in the domain and in the contracts (compared at `60f774834`), and `projectChangedBy()` stays. Whoever was put on or taken off is named by the same rule (`assign-project.ts:49`) | `projects.test.ts`, "names nobody the company has nothing to do with": roles taken away, a role in another company alone, and one turned off, who keeps the name; each as the one who changed it, as the one put on, and the first two as the one taken off |
+| C3 | Only the days that change are checked (`subsidy-flow.ts:665`) | `subsidy.test.ts`, "a day stored before a rule of it" |
+| C4 | `app.subsidy_applications_guard()` lets whoever may approve write the day of the approval they are recording, and nothing else (0479, `v_answers`) | "whoever records an approval gives its day" fails with `main`'s guard put back |
+| C5 | `lockGate()` locks the application after the gate (`subsidy-gates.ts:90`). Nothing takes the two the other way round | "the load stands still while its papers are sent", both orders held |
+| C6 | *Portal details* refuses an answer dated before its papers were handed in (`subsidy-flow.ts:671`), and SECURITY says where the rule holds | "the details take no answer dated before" |
+| C7 | "on # other project", "on # other projects" | `form-boxes.test.tsx` |
+| C8 | Ours while a paper that is not the customer's is missing (`waiting.ts:305`), after the visit and the check, which bring the photos | `waiting.test.ts`, two cases |
+| `shown` required | Both inputs (`projects.ts:172`, `subsidy.ts:146`) | New: `shown.test.ts` in the contracts, one case for each form |
+
+**What was not right yet, and is now:**
+- The test of C1 failed on a new database. It expected *bank proof* among the papers asked for, which only a row left in an older database gave; no company asks for it as seeded. It now reads what the company asks for.
+- No test held `shown` as required, nor the name of somebody taken off a project. Both are there.
+- `radio-field.tsx` ended with an empty line that `format:check` refuses.
+
+**A second safeguard, not proven by a test:** the companies named in the two `exists` over `user_entity_roles`. Without them nothing fails, since row security shows a request only the roles of its own companies. The `exists` itself is what mends C2.
+
+#### The merge of `main`
+- **The files both sides changed,** twenty-one, each read on both sides. In the code: `result.ts` and `use-command.ts` carry both kinds of "changed since" (`changed` of a form saved as a whole, `asRead` of a press), and `index.ts` of the contracts exports both. `en.json` was compared key by key with the two sides and their base: every change of each side is there, none twice, and no key was changed by both.
+- **Not shown as a conflict:** no file `main` changed was one this slice removes, and nothing still names a removed panel.
+- **What the migrations redefine,** compared with `main`'s latest text by a script: `app.subsidy_gates_guard()` (0340), `app.project_search_ids()` (0445) and `app.subsidy_applications_guard()` (0359) differ by this slice's own lines alone. They redefine no check constraint and no foreign key. `main`'s 0474 to 0476 touch the printing functions only. The journal's times come after 0476's.
+- **`/projects`:** the two looks of a chip stand in `packages/ui/src/chip-look.ts`, so a page with a filter alone no longer brings the choices.
+
+#### Checks
+
+| Check | On | Result |
+|---|---|---|
+| `db:generate`; `db:docs`; `machines:docs` | `fc1366198` | nothing to change; both leave the tree as it is |
+| Typecheck, one workspace at a time | contracts and domain `af132a8dd`; ui and web `4caf8e8b0`; db `1be961c14` | contracts, db, domain, ui, web: clean |
+| Lint, one folder at a time | `af132a8dd` to `82ce9c8c9`, contracts and ui again on `6fb6a60d3` | contracts, db, domain, ui, web: clean |
+| `format:check`; `copy-lint` | `6fb6a60d3` | clean; clean |
+| Unit tests | `af132a8dd` to `6fb6a60d3` | contracts 394, ui 275, db 249, domain 4,593, tokens 218, copy-lint 20, web 3,711 and 1 skipped: all passed |
+| Real Postgres, db: `grants`, `enum-sync`, `fail-closed`, `write-policies`, `app-reader`, `role-entity-matrix`, `catalogue-scope`, `backup-login`, `right-deciders`, `shared-writes`, `audit-logs`, `phase4-sweep`, `record-search-candidates` and the twelve of the projects area; 0477 to 0479 applied to an empty database | `1be961c14` | 25 files, 1,716 passed |
+| Real Postgres, domain: the whole `tests/security` with `several-company-reads`, nineteen command suites and nine query suites of the area | `593254fd5` | 37 files, 953 passed and 1 failed: the test of C1 named above |
+| The same after its mend: `project-board`, `projects`, `subsidy`, `several-company-reads` | `4caf8e8b0` | 107 passed |
+| Real Postgres, web: fifteen suites of the area | `4caf8e8b0` | 210 passed, 3 skipped for the English OCR model this VM has not |
+| `build`; `js-budget` | @BUILDSHA@ | @BUILD@ |
+| `check-doc-links.py` | the last commit | the one finding of `main`'s own, `fu-label-files.md` |
+
+**The guard of reads over several companies:** its four new entries (the board, the finished ones, the contracts, the people) stand under "Projects and their papers are read by company or by who works on the project". I read the statements behind each: projects, steps, visits, checks and papers have no team rule, customers' names come from `app.project_customers()` by the project's own rule, and the only read of `account_entities` is of the reader's own customers. The reason is true of all four.
+
+**Not run:** the rest of the security suites, every journey, `pnpm test:security` as a whole and the unit tests of the field app, the voice packages and the connector, whose files this slice does not touch. They run on GitHub.
+
+#### The Linux pictures
+Not made here. The fifteen of the five screens that are gone are deleted. The lists of the two reports before, brought together; the names were compared with what the journeys take, and no other is missing.
+- **New (three each):** `project-send`, `project-papers`, `projects-contracts`, `projects-finished`, `project-people`, `projects-attention`, `projects-nothing-found`, `projects-steps`, `project-answer`, `project-answer-returned`, `subsidy-sent-back`, `subsidy-steps`.
+- **Changed, to make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `project-cancel-visits-dialog`, `project-handover`, `project-handover-before`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `job-costs-tab`, `field-survey`, `field-signature`, `documents-to-check`.
+
+#### For the pull request
+- `apps/web/js-budget.json` is a protected file, so it needs the owner's `checks-ok`: four new addresses, `/projects/cmc` down from 205 to 185, no limit raised. No configuration, workflow or `package.json` changed.
+- **Open:** a mark in the kit for a step not needed; the Orchestrator may still propose an ask the command then refuses; at 400 px with twice the text every page is 4 px too wide by the shell's bell. All three were known and are other slices'.
 
 ## Review
 
