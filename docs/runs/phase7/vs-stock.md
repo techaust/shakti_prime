@@ -722,4 +722,6 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 
 **Low, a test that fails by chance:** `dispatch-work` ("with no value and no amount") looks for `60000` in the whole answer, ids included; an id that held it failed the test on unchanged code. Leave the ids out of what it reads.
 
-Still to come: every road of a counter of two roles in the browser, the rules taken out one at a time (waits for the lock), the journeys, the scores.
+**A counter who is Project Manager of the next company, in the browser** (a whole hub counted in both; 64 addresses, the four reports with their files, the search; with *All companies*, with the one and with the other): no answer held a serial number, a movement or a hold of the counted hub, and the next company's stock of the same hub is shown as before. **Low, older than the slice:** the report *Stock movements* leaves the counted shelves out without saying so, where *Stock on hand* and *Stock ageing* say it.
+
+Still to come: *Count again*, the rules taken out one at a time (waits for the lock), the journeys, the scores.
