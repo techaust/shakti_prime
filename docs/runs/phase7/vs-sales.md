@@ -483,8 +483,50 @@ Understood: the look goes on. Its last commit has the subject `review: vs-sales 
 
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
 
-**This review is still under way. The commit named "review: vs-sales data" (6686d9fbe) was an early state, not the end of it.** The verdict comes in the commit `review: vs-sales data verdict`. Still to come: the broken rules, the credit figure across companies, the order papers and what is left of the brief.
+**Verdict: for the data, yes, it may go to the prep, on one condition.** On this branch no role read an order, a quote, a price, a total or a credit figure it should not, and none was refused one it should have. The condition is finding 1: the prep joins the payment gate with `feat/vs-stock`'s. Findings 2 to 4 are on `main` too and do not hold this slice back; finding 2 has no owner yet. (The commit named "review: vs-sales data", 6686d9fbe, was an early state.)
 
-**High at the merge, run.** `feat/vs-stock` redefines `app.order_dispatch_payment_gate()` in `0477_vs_stock_accounts_hold.sql` with the old rule of who may ask. Applied after this slice's 0462 in a second database: the first page of Orders fails for the Store Manager and the cold caller (`42501`, `order-views.test.ts` "say that a payment is awaited" red), and git shows no conflict. With this slice's three callers in front of `app.order_payment_gate_now()` the five query suites pass (37 of 37).
+| # | Severity | What | On `main` too | Smallest fix |
+|---|---|---|---|---|
+| 1 | **High, at the merge** (run) | `app.order_dispatch_payment_gate()` is redefined by `0462_order_views_without_prices_rls.sql` and by `0477_vs_stock_accounts_hold.sql` of `feat/vs-stock`, which keeps the old rule of who may ask. Git shows no conflict. With 0477 applied after 0462 in a second database, the Store Manager and the cold caller lose the whole page of Orders (`42501`, not one row less), since `PAYMENT_WAITS` (`queries/sales/order-views.ts:57`) asks it of every order still to send. In the other order nothing fails, but the rule is written twice | no | one gate in the later migration: 0462's three callers (sends, pays, reads the order), then `return app.order_payment_gate_now(p_order)`. Run so: the five query suites pass, 37 of 37 |
+| 2 | **Medium** (run) | An order or a quote is made at another total than the one shown. `sales.order.create` (`commands/sales/create-order.ts:24`) and `sales.quote.create` price again at the press, and the forms (`components/orders/order-builder.tsx:76`, `components/quotes/quote-builder.tsx:120`) do not send what they showed. A price list approved in between: shown 67,200.00, made 84,000.00, for both, with no word; the credit box beside it had counted the smaller sum. `fu-read-then-done` lists both commands as safe, so nobody has it. The lead's word of 24-12-2026 is that what a person read is what happens | yes | send the shown grand total with the press and refuse when it differs, with a sentence that asks the person to read the new total |
+| 3 | **Medium** (run) | A credit release covers more than the Executive read. `sales.credit.release` (`commands/sales/release-credit.ts:24`) neither works the figure out again nor takes the dealer's lock. Read 26,880.00 against a limit of 20,000.00; another order was then released and confirmed; the release still passed and the dealer owed 67,200.00. Known, already in this slice's fix round | yes | send the figure read; under the dealer's lock, refuse a larger one |
+| 4 | **Medium** (run) | `sales.order.cancel` cancels an order that was confirmed after the person read it as a draft. Known, already in this slice's fix round | yes | send the state read, refuse another |
+| 5 | **Low** (run) | One page, two credit figures: a held order's band and the release question say the figure of the day it was held (13,440.00), the box beside them says today's (913,440.00). The question an Executive answers has the old one | the band yes, the box is new | the release question uses the box's figure, or names the day of its own |
+| 6 | **Low** (run) | Two company checks are not watched by a test. With `so.entity_id = any (v_entities)` taken out of `app.order_view_counts_without_prices()`, a dispatcher of one company counts every company's orders and 70 of 70 tests stay green; the same check taken out of `app.order_history_without_prices()` is not noticed either (`readOrderHistoryWithoutPrices()` has a second one in front, a direct call has not). The code itself is right | no | `queries/order-views.test.ts:452`: also expect the counts of the one-company manager to equal the rows; one direct call of the history definer for another company's order |
+| 7 | **Low, a question** (run) | A held order carries the dealer's limit and exposure (`creditHold`, `packages/contracts/src/dto/sales-order.ts:84`) to every reader of the order, so also to the Project Manager, the cold caller and the field engineer who owns the dealer. SECURITY allows it ("whoever reads the dealer"); the brief's checklist (line 229) says R6 or `sales.credit.write` only | yes | the lead says which of the two documents holds |
 
-**So far on data:** 193 orders and 48 open quotes of two companies, eleven roles, in one company, the other and both: every answer as the table expected. Two people at once: the second always waits and is refused, or starts again. Totals by a sum of our own, 85 documents: none differs. To come as findings: an order or a quote made at another total than the one shown, when a price list is approved in between.
+**Who sees what** (193 orders and 48 open quotes with sums of their own; quote orders and dealers' orders in each state; own, the team's, another team's, nobody's; two companies, one shared customer; each role in company 1, in 2 and in both). The expected table was written first; no difference was left.
+
+| Role | Orders | Quotes | Paid and to pay | Credit box (R6) |
+|---|---|---|---|---|
+| Executive, General Manager | all of their companies | all | yes | drafts of dealers |
+| Sales Team Lead | the team's | the team's | yes | the team's dealers |
+| Tele-caller, lead conversion | own | own | yes | own dealers |
+| Tele-caller, cold calling | own | own | no | no |
+| Store Manager | own | own | no | own dealers |
+| Project Manager | all of their companies | all | no | no |
+| Accounts | all of their companies | all | yes | no (their own page of dealer credit instead) |
+| Field Engineer | own dealers' alone | none | no | no |
+| Inventory Manager | all of their companies, without prices | none | no | no |
+| HR | none | none | no | no |
+
+The other company's rows were refused or absent every time, and the counts equal the rows listed for each role.
+
+**The Inventory Manager.** All 390 exported reads of the domain whose name says they read were called with the ids of seven orders and their customers, quotes, dispatches and loans; 120 answered, and none holds an order's sum in an answer, a count or an error (the same sweep as an Executive finds them in 18 reads, so it can see one). A search by an amount or by a quote's number finds nothing; the cursor is a time and an id; the wait is a word ("credit", "payment", "loan", "stock"), as the lead ruled; the history leaves the typed reasons out. The value on a consignment for the e-way bill is an older rule and was not judged.
+
+**Agents, workers and a voice session** get none of the slice's new reads, on either pool, except that a voice session with `inventory.dispatch.write` still learns the payment gate's yes or no, as on `main`. With no context each new definer raises; the helpers `order_wait`, `order_person_reads` and `dealer_credit_figures` can be run by no request role. Every new function sets `search_path = ''`.
+
+**Two people in one moment** (two connections, the first held open): confirm twice, cancel then confirm, one limit and two orders (the second is held), release twice, accept twice, accept then withdraw, requote then accept, a dispatch then a cancellation and the other way round. Each time the second waited and was refused, or was held by the limit. Confirm then cancel is finding 4.
+
+**Totals and credit, by a sum of our own in paise.** 85 orders and quotes with 146 lines the suites made (two lines between states, one with the 70:30 split) and eight more with quantities to three decimals: taxable value, each tax, round-off and total agree to the paisa. What a dealer owes was added up from the records for one dealer in two companies: 14,674.56 in one and 68,995.55 in the other, each shown only for its own company; a draft counts only on its own page, a cancelled order never, and another team's caller gets nothing.
+
+**Broken rules** (in a second database or this worktree, each put back): the reach of `dealer_order_credit` (4 tests red), the reader's check in the gate (2), an amount in the history without prices (1), held orders that are not held (1), the confirmed orders left out of the box (2), the customer check of the views (3). Not noticed: finding 6.
+
+**What the prep has to join** (bodies compared line by line; `main` at 50bb35da5)
+1. The payment gate with `feat/vs-stock`'s 0477, as in finding 1. The same file redefines `app.order_loan_gate()`; this slice does not touch that one.
+2. `main` itself has redefined nothing these two migrations redefine: `app.dealer_credit_position()` is still 0326's (its body moved unchanged into `app.dealer_credit_figures()`, its caller check the same) and the gate still 0268's.
+3. 0461 and 0462 are taken on `main`, which stands at 0476: both files move after it, with journal times after `main`'s, or the migrator skips them.
+4. `feat/vs-prices` and `feat/vs-home-work` carry this slice's 0461 word for word under other numbers. One is enough.
+5. Text conflicts with `main`: `en.json`, `docs/07-security.md`, the data dictionary and `erd.md`, the two snapshots, the journal, the copy-lint list. None in the sales reads or commands.
+
+**Not checked:** the screens and their pictures (seat 1); the counts on Home; a dealer whose figure comes from Tally's books (the body is `main`'s, unchanged); the challan and proforma prints; a quote accepted on WhatsApp beside one accepted by a person; the plans under load.
