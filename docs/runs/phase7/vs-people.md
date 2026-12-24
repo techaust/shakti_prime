@@ -245,3 +245,12 @@ Well built, and rightly stopped where the brief says to cut. Points 18 to 20 go 
 From `feat/vs-settings-people`: `recordPlace.title.checkIn` fails `copy-lint` (more than 24 characters under a button's key), and `help/hr-people.md` says "leave types" where the page says *Kinds of leave*. The staff list opens on *people without a shift* by its address, so that Shifts can lead there (`feat/vs-people-hr` builds that list: tell it).
 
 ## Review
+
+### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
+Openness: this seat built `fix/fu-leave-cancel`, which is merged here; the reviewer did not work on it.
+
+**Under way.** Read so far, still to be tried on Postgres and in the app:
+- Today, a person on leave, on a holiday or on their day off is told "You have not checked in yet." and counts for their manager as not checked in yet: `classifyAttendanceDay()` answers `not_due` for an open day with no check-in before it looks at leave and days off (`packages/domain/src/hr/attendance-day.ts`), and `attendancePresence()` turns that into `not_in`.
+- "Working days" of a month counts the Sundays and holidays inside a leave (`workingDaysIn()`).
+- A second correction of one day that names only one time drops the time the first one gave.
+- My work's Overview, for a person on the staff of two companies, shows the first company's month and days alone and does not say so.
