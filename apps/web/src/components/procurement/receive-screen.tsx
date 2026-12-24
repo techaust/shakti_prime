@@ -62,7 +62,7 @@ function byUnit(lines: readonly { qty: string; unit: ItemUnit }[]): [ItemUnit, s
  * saved: the page says of each line what is in now, who saved it and when, keeps what was typed, and
  * asks again before it counts goods that may be in already.
  */
-export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
+export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
   const t = useTranslations('procurement.receive');
   const units = useTranslations('procurement.units');
   const qtyWords = quantityWords(useTranslations('procurement.qty'));
@@ -72,7 +72,9 @@ export function ReceiveScreen({ data: opened }: { data: ReceiveGoodsDto }) {
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
   const again = useQuery<{ now: ReceiveGoodsDto; part: typeof Told }>();
-  // The order as the person has it before them: read again once somebody else received goods of it.
+  // The order as the count began, whatever the page is read again beneath it, and as the person has
+  // it before them: read again once somebody else received goods of it.
+  const [opened] = useState(page);
   const [data, setData] = useState(opened);
   const [moved, setMoved] = useState<{
     on: MovedOn;

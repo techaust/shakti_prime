@@ -249,6 +249,25 @@ describe('ReceiveScreen', () => {
     });
   });
 
+  it('says it also when the page was read again beneath the count', async () => {
+    server.post.mockResolvedValueOnce(changedSinceRead);
+    const now = goods('70.000', { receipts: [mahendras] });
+    server.read.mockResolvedValue({ ok: true, data: now });
+    show(goods('40.000'));
+    set(box('receive-qty-cable'), '30');
+    show(now);
+    await press(words.submit);
+    await question();
+    await press(words.submit);
+    await closed();
+    expect(server.post.mock.calls[0]?.[0]).toMatchObject({
+      seen: { received: [{ poLineId: 'cable', qty: '40.000' }, { poLineId: 'pipe' }] },
+    });
+    const notice = document.querySelector('[role="group"][aria-describedby]')?.textContent ?? '';
+    expect(notice).toContain('Mahendra saved SS/GRN/8 on 24-12-2026');
+    expect(notice).toMatch(/40 metres.*70 metres/);
+  });
+
   it('says so in its question when the order could not be read again', async () => {
     server.post.mockResolvedValueOnce(changedSinceRead);
     server.read.mockRejectedValue(new TypeError('Failed to fetch'));
