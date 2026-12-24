@@ -286,4 +286,8 @@ CHECKS
 
 **Skills:** `vercel-react-best-practices`, `vercel-composition-patterns`; `web-design-guidelines` was loaded, but its rules stand on a site this session may not reach, so they were not checked.
 
+### 24-12-2026, the lead: two on files brought in, for this area
+
+From your check of `fix/fu-calls-lists` (it goes to the merge now), both older than that slice: **A**, a vendor that a person archives between the check and the adding is set aside with its reason, as an item is, and the rest go in; the job does not fail. **B**, an undo and an adding take the vendors in one order (by id), so neither turns the other away. Each with a test seen to fail. Take `fix/fu-calls-lists` in for it.
+
 ## Review
