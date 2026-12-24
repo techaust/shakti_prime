@@ -61,6 +61,8 @@ export function ConfirmButton({
 >) {
   return (
     <ConfirmVisit
+      // What a refused save found belongs to the time it was refused for.
+      key={`${read.visit.startsAt}:${read.visit.engineerId ?? read.visit.crewId ?? ''}`}
       {...props}
       names={namesOf(read.people)}
       conflicts={clashing ? read.visit.conflicts : []}
