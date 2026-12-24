@@ -112,4 +112,28 @@ By seat 1, on `db7c83ae4`, the code of `3df098126`: `pnpm typecheck`, lint of th
 - **A row named by its own id with a person beside it** stands: it is narrower than naming the customer, no request role can write the scope, and the tests hold each side. Seat 20 or another looks at exactly this in the review.
 - The seat session makes the fresh database for the whole run; then `report: fu-erase-own early check`.
 
+### 24-12-2026, seat 8 (cloud worktree): the screen, the journeys, and what the earlier commits held
+
+**Taken over.** Three commits of the seat before had no report (`4f98952c8`, `0dd9c48a5`, `c93e40271`). Read as somebody else's work and kept: the refusal by lead, the asker's own copy, the case's page and its dialogs, the journeys. Two faults in them, both mended:
+- **A case that could never be done.** Every record needs a choice, and only who may open a record could choose. A file uploaded and never filed is its uploader's alone to see (`files_customer_document_read`), so no Executive could choose about one a tele-caller uploaded; a customer joined into another can have no company left of its own (`app.merge_customers()` moves it), so nobody could open its name. The test had missed it: its file was uploaded by the Executive. Now the page names the uploader to ask, or the customer it is joined into, and the handler chooses. A record of a company they do not work in still waits for somebody who does.
+- `errors-catalogue.test.ts` failed: the new screen test wrote why a record is kept as `reason: '…'`, which that scan reads as an error a person meets.
+
+**Migrations:** `main` to #475 is taken in; the slice has two, 0455 and 0456. The third, `0454_fu_erase_own_dev`, was a leftover (it wrote two functions of the second again, with three helpers) and is folded in. `main`'s 0452 to 0454 redefine none of this slice's functions, checks or keys. They bring one column with a place in the list of point 1, `visit_offers.thanks_action_id`, a link beside `action_id`; `agent_actions.overtaken_by` holds a code its check lists, and the orders without prices add no table or column.
+
+**Built for point 4** (`apps/web/src/components/privacy`: `erasure-section.tsx`, `erasure-choices.tsx`, `use-answer-draft.ts`, `use-item-text.ts`)
+- One line for each record, by kind, with what *Erase* takes; its words, a way to open the paper, play the call or open the customer; *Keep* or *Erase*, saved as pressed and changeable until the erasure. *Erase their records* goes to the first record without a choice while there is one.
+- The last question counts what goes and what stays, by kind. What waits for an order is named, with a link where the viewer may open it, and *Erase what is left* once it is closed.
+- The answer to the asker starts with what was erased and each kind kept with why, said to them; what may be somebody else's comes first.
+- An erasure by lead on a customer with several people is refused when it is logged, with the sentence that asks for the person; a case logged before others joined says the same on its page.
+
+**Tests added since the early check:** SUITECOUNTS
+
+**Checks**
+RESULTS
+
+**Assumptions**
+- The answer's box starts with the kinds that were kept and the handler may change it; nothing checks what they leave in it.
+- The seed's customer with a rooftop project now has a dispatched order, not a confirmed one: an order under way makes the case wait, which has a journey of its own.
+- What an open order needs is told before the erasure in general words, not by its number; the page names the order once the rest is erased.
+
 ## Review
