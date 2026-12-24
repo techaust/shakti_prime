@@ -16042,7 +16042,7 @@
       "leave": "No leave given"
     },
     "why": {
-      "shift": "Their days are counted against the usual working day.",
+      "shift": "Days they do not come are not counted as absent until a shift is set.",
       "manager": "Nobody they work under answers their leave.",
       "leave": "They have no days of leave to take."
     },
@@ -16088,7 +16088,7 @@
         "leave": "{name} has been given no leave"
       },
       "missingNote": {
-        "shift": "Until it is, their days are counted against the usual working day, and the salary sheet says so.",
+        "shift": "Days they do not come are not counted as absent until a shift is set, and the salary sheet says so.",
         "manager": "Until somebody is, HR or the General Manager answers their leave.",
         "leave": "Give the days of each kind of leave they may take."
       },

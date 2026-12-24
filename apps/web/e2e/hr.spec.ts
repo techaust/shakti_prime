@@ -662,7 +662,7 @@ test.describe('as HR, somebody new on the staff', () => {
 
     // The Executive saves a phone number on a form of their own while HR's is open: HR's save says
     // so, and undoes nothing.
-    await page.getByRole('link', { name: 'Change their details' }).click();
+    await page.getByRole('link', { name: 'Change', exact: true }).click();
     await hydrated(page.getByLabel('Name', { exact: true }));
     const other = await asRole(browser, 'executive');
     await other.goto(page.url());
