@@ -158,6 +158,7 @@ import {
   PROJECTS,
   REFERRAL_PARTNER,
   WALK_IN_PIN,
+  OTHER_ROLES,
   SIGNED_IN_ROLES,
   SEND_AGAIN_COMPANY,
   SNAPSHOT_COMPANY,
@@ -240,7 +241,14 @@ async function ensureUser(
   roleKey: RoleKey,
   entityIds: readonly number[],
   teamIds: Partial<Record<number, string>> = {},
+  otherRoles: Partial<Record<number, RoleKey>> = {},
 ): Promise<string> {
+  const rolesHeld = [
+    ...entityIds.map((entityId) => [entityId, roleKey] as const),
+    ...Object.entries(otherRoles).flatMap(([entityId, role]) =>
+      role === undefined ? [] : [[Number(entityId), role] as const],
+    ),
+  ];
   const userId = await asMigrator((m) =>
     m.begin(async (tx) => {
       const [existing] = await tx<{ id: string }[]>`select id from users where email = ${email}`;
@@ -255,9 +263,9 @@ async function ensureUser(
                where id = ${id}`;
       await tx`update principals set display_name = ${name} where id = ${id}`;
       await tx`delete from user_entity_roles where user_id = ${id}`;
-      for (const entityId of entityIds) {
+      for (const [entityId, role] of rolesHeld) {
         await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
-                 values (${newId()}, ${id}, ${entityId}, ${roleId(roleKey)},
+                 values (${newId()}, ${id}, ${entityId}, ${roleId(role)},
                          ${teamIds[entityId] ?? null})`;
       }
       return id;
@@ -810,10 +818,19 @@ const TEAMS_OF: Record<string, Partial<Record<number, string>>> = {
   teamDayLead: { [teamDayCompany]: teamDayTeam },
 };
 
+const OTHERS: Partial<Record<string, Partial<Record<number, RoleKey>>>> = OTHER_ROLES;
+
 progress('the people of each role');
 for (const role of SIGNED_IN_ROLES) {
   const email = emailFor(role.key);
-  const id = await ensureUser(email, role.name, role.roleKey, role.entityIds, TEAMS_OF[role.key]);
+  const id = await ensureUser(
+    email,
+    role.name,
+    role.roleKey,
+    role.entityIds,
+    TEAMS_OF[role.key],
+    OTHERS[role.key],
+  );
   await setPassword(email);
   if (role.twoFactor) totpSecrets[role.key] = await enrolAuthenticator(id, email);
   ids[role.key] = id;

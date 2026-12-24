@@ -6,6 +6,7 @@ import {
   type StaffRoleKey,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
+import { intersectGrants } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import { DAY_SECTIONS } from './home';
@@ -58,15 +59,16 @@ const part = (
   };
 };
 
-const reach = (roles: Record<number, StaffRoleKey>, viewed = Object.keys(roles).map(Number)) =>
-  homeReach(
-    Object.entries(roles).map(([id, role]) => ({
-      entityId: Number(id),
-      grants: grantsForRole(role),
-    })),
-    viewed,
-    ME,
-  );
+/** What a person of these roles reaches, viewing all their companies unless told otherwise. */
+const reach = (roles: Record<number, StaffRoleKey>, viewed = Object.keys(roles).map(Number)) => {
+  const entities = Object.entries(roles).map(([id, roleKey]) => ({
+    entityId: Number(id),
+    roleKey,
+    grants: [...grantsForRole(roleKey)],
+  }));
+  const seen = entities.filter((e) => viewed.includes(e.entityId));
+  return homeReach(seen, viewed, ME, intersectGrants(seen));
+};
 
 const only = (parts: WaitingPart[]) => {
   const [line] = waitingLines(parts);
@@ -210,8 +212,8 @@ describe('where a line leads', () => {
   it('opens the area’s own list only where it holds exactly the same records', () => {
     const both = reach({ 2: 'executive', 3: 'executive' });
     expect(lineHref(only(held), both, NOW)).toBe('/orders?show=held');
-    // An Executive of one company and a caller of another: the orders list would show both.
-    const mixed = reach({ 2: 'executive', 3: 'executive', 4: 'tele_caller_lc' });
+    // The orders list would show the third company's too, unless its orders were asked for.
+    const mixed = reach({ 2: 'executive', 3: 'executive', 4: 'general_manager' });
     expect(lineHref(only(held), mixed, NOW)).toBe('/home?list=orders_held');
     expect(lineHref(only([...held, part('orders_held', 4, 0)]), mixed, NOW)).toBe(
       '/orders?show=held',
@@ -239,6 +241,20 @@ describe('where a line leads', () => {
     // A lead whose customer the reader cannot name has no page to open.
     const nameless = only([part('leads_new', 3, 1, { row: { accountId: null } })]);
     expect(lineHref(nameless, caller, NOW)).toBeUndefined();
+  });
+
+  it('opens no record the person reads less widely in another company they view', () => {
+    const roles = { 2: 'general_manager', 4: 'tele_caller_lc' } as const;
+    const one = only([part('orders_held', 2, 1)]);
+    const own = only([part('leads_handed_over', 4, 1)]);
+    // The orders page would go by the narrower of the two: the converter's own customers.
+    expect(rowHref('orders_held', one.rows[0]!, reach(roles), NOW)).toBeUndefined();
+    expect(lineHref(own, reach(roles), NOW)).toContain('/customers/');
+    // Home's own list still opens for several, and each record once the company is chosen.
+    expect(lineHref(only([part('orders_held', 2, 2)]), reach(roles), NOW)).toBe(
+      '/home?list=orders_held',
+    );
+    expect(lineHref(one, reach(roles, [2]), NOW)).toContain('/orders/');
   });
 });
 
@@ -295,20 +311,26 @@ describe('where a caller’s late calls open', () => {
   const id = newId();
   const at = '2026-12-23T03:30:00.000Z';
   const person = { id, name: 'A caller', count: 3, first: 1, at, entityIds: [3] };
+  const lead = reach({ 3: 'sales_team_lead' });
   const queue = { callerId: id, callerName: 'A caller', entityId: 3, waiting: 9, callsToday: 0 };
 
   it('the caller’s queue where it holds just these, and else the list of them', () => {
-    expect(lateCallsHref(person, [{ ...queue, due: 2, late: 1 }])).toEqual({
+    expect(lateCallsHref(person, [{ ...queue, due: 2, late: 1 }], lead)).toEqual({
       href: `/calling?caller=${id}&company=3`,
       queue: true,
     });
     // A Lead Converter's queue leaves the qualified leads out.
     const list = { href: `/home?list=team_calls_late&company=3&person=${id}`, queue: false };
-    expect(lateCallsHref(person, [{ ...queue, due: 0, late: 1 }])).toEqual(list);
-    expect(lateCallsHref(person, [])).toEqual(list);
+    expect(lateCallsHref(person, [{ ...queue, due: 0, late: 1 }], lead)).toEqual(list);
+    expect(lateCallsHref(person, [], lead)).toEqual(list);
     expect(
-      lateCallsHref({ ...person, entityIds: [2, 3] }, [{ ...queue, due: 2, late: 1 }]).href,
+      lateCallsHref({ ...person, entityIds: [2, 3] }, [{ ...queue, due: 2, late: 1 }], lead).href,
     ).toBe(`/home?list=team_calls_late&person=${id}`);
+  });
+
+  it('Home’s list where the queues do not open for every company viewed', () => {
+    const both = reach({ 3: 'sales_team_lead', 4: 'tele_caller_cc' });
+    expect(lateCallsHref(person, [{ ...queue, due: 2, late: 1 }], both).queue).toBe(false);
   });
 });
 
@@ -319,6 +341,8 @@ describe('what a person may do', () => {
     expect(lineButton(line, reach({ 3: 'general_manager' }))).toBe('open');
     // The grant counts in the line's own company alone.
     expect(lineButton(line, reach({ 2: 'executive', 3: 'general_manager' }))).toBe('open');
+    // Nor is there anything to decide on where the order itself does not open.
+    expect(lineButton(line, reach({ 3: 'executive', 4: 'tele_caller_cc' }))).toBe('open');
   });
 
   it('lets a purchase order that answers for itself have the last word', () => {
@@ -327,6 +351,16 @@ describe('what a person may do', () => {
       mayAct(only([part('purchase_orders_to_approve', 3, 1, { row: { mayDecide } })]), exec);
     expect(answer(true)).toBe(true);
     expect(answer(false)).toBe(false);
+  });
+});
+
+describe('the word that some pages open one company at a time', () => {
+  it('is said only where viewing several companies takes a page away', () => {
+    expect(reach({ 2: 'general_manager', 3: 'tele_caller_cc' }).oneAtATime).toBe(true);
+    // Both read reports, but not as widely.
+    expect(reach({ 2: 'general_manager', 3: 'sales_team_lead' }).oneAtATime).toBe(true);
+    expect(reach({ 2: 'general_manager', 3: 'general_manager' }).oneAtATime).toBe(false);
+    expect(reach({ 2: 'general_manager', 3: 'tele_caller_cc' }, [2]).oneAtATime).toBe(false);
   });
 });
 

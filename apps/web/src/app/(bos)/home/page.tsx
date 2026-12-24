@@ -123,7 +123,7 @@ const COLUMNS = {
    * above it. The last row takes what is left of the figures' height, so nothing stands apart.
    */
   lead: {
-    day: `${WIDE} @min-[46rem]:row-start-1`,
+    day: `${WIDE} @min-[46rem]:order-first @min-[46rem]:row-start-1`,
     waits: '@min-[46rem]:row-start-2',
     main: '@min-[46rem]:row-start-3',
     side: '@min-[46rem]:col-start-2 @min-[46rem]:row-start-2 @min-[46rem]:row-span-2',
@@ -168,7 +168,7 @@ function Columns({
         className={cn(
           'grid grid-cols-1 gap-x-9 gap-y-8 @min-[46rem]:grid-cols-[minmax(0,1fr)_20rem]',
           form === 'lead' &&
-            '@min-[46rem]:grid-rows-[auto_auto_1fr] @min-[46rem]:[reading-flow:grid-rows]',
+            '@min-[46rem]:grid-rows-[auto_auto_1fr] @min-[46rem]:[reading-flow:grid-order]',
         )}
       >
         {form === 'own' ? (

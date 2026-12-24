@@ -3,9 +3,11 @@ import {
   HomePastDueDto,
   HomeWeekDto,
   newId,
+  type ConvertingLeadDto,
   type HomeLaneDto,
   type HomeMarkDto,
 } from '@shakti/contracts';
+import { nextBestActions } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import {
   addOrders,
@@ -16,6 +18,7 @@ import {
   callerLanes,
   dayFrame,
   hoursBeside,
+  inThreeRows,
   mergeLanes,
   minutesToday,
   shortRupees,
@@ -341,16 +344,75 @@ it('writes an amount without its paise only where there are none', () => {
 });
 
 describe('stepsOf', () => {
-  it('puts each step beside its lead, and says so where a company has more leads than were read', () => {
-    const board = (id: string, truncated: boolean) => ({
-      actions: [{ opportunityId: id, kind: 'call' }],
-      leads: [{ opportunityId: id, name: `Lead ${id}` }],
-      truncated,
-    });
-    expect(stepsOf([board('a', false), board('b', false)])).toMatchObject({
-      steps: [{ lead: { name: 'Lead a' } }, { lead: { name: 'Lead b' } }],
-      cut: false,
-    });
-    expect(stepsOf([board('a', false), board('b', true)]).cut).toBe(true);
+  const lead = (
+    entityId: number,
+    customerName: string,
+    facts: Partial<ConvertingLeadDto>,
+  ): ConvertingLeadDto =>
+    ({
+      opportunityId: newId(),
+      entityId,
+      accountId: newId(),
+      customerName,
+      segment: 'farmer_pumps',
+      state: 'open',
+      needsQuote: false,
+      sizing: 'current',
+      stageSince: '2026-12-20T05:00:00.000Z',
+      nextCall: null,
+      quote: null,
+      heldOrder: null,
+      ...facts,
+    }) as ConvertingLeadDto;
+  const call = (dueAt: string) => ({ nextCall: { kind: 'callback', dueAt } }) as never;
+  const board = (leads: ConvertingLeadDto[], truncated = false) => ({ leads, truncated });
+
+  it('has the steps of several companies in Converting’s own order, each beside its lead', () => {
+    const sizing = lead(2, 'Sizing', { needsQuote: true, sizing: 'missing' } as never);
+    const later = lead(2, 'Later call', call('2026-12-23T05:00:00.000Z'));
+    const sooner = lead(3, 'Sooner call', call('2026-12-23T04:00:00.000Z'));
+    const boards = [board([sizing, later]), board([sooner])];
+    const { steps, cut } = stepsOf(boards, NOW);
+    // A call that is late in the second company stands before a sizing missing in the first.
+    expect(steps.map((s) => s.lead.customerName)).toEqual(['Sooner call', 'Later call', 'Sizing']);
+    expect(steps.map(({ opportunityId, rule }) => [opportunityId, rule])).toEqual(
+      nextBestActions([sizing, later, sooner], NOW).map((s) => [s.opportunityId, s.rule]),
+    );
+    expect(cut).toBe(false);
+  });
+
+  it('says so where a company has more leads than were read', () => {
+    expect(stepsOf([board([]), board([], true)], NOW).cut).toBe(true);
+  });
+});
+
+describe('inThreeRows', () => {
+  const day = { from: 9 * 60, to: 19 * 60 };
+  type Mark = Parameters<typeof inThreeRows>[0][number];
+  const at = (from: number, state: Mark['state'], to?: number): Mark => ({
+    from,
+    state,
+    ...(to === undefined ? {} : { to }),
+  });
+
+  it('keeps every mark that fits, side by side or in up to three rows', () => {
+    const marks = [at(540, 'done'), at(700, 'next'), at(705, 'next'), at(710, 'next')];
+    expect(inThreeRows(marks, day)).toEqual({ shown: marks, left: 0 });
+  });
+
+  it('gives late ones their place first, then what is to come, in the lane’s own order', () => {
+    const done = at(600, 'done');
+    const next = [at(602, 'next'), at(604, 'next')];
+    const late = at(606, 'late');
+    expect(inThreeRows([done, ...next, late], day)).toEqual({ shown: [...next, late], left: 1 });
+  });
+
+  it('counts what holds for the whole day as one row of three at most', () => {
+    const whole = Array.from({ length: 5 }, (): Mark => ({ state: 'next' }));
+    const timed = [at(600, 'next'), at(601, 'next'), at(602, 'next')];
+    const { shown, left } = inThreeRows([...whole, ...timed], day);
+    expect(shown.filter((m) => m.from === undefined)).toHaveLength(3);
+    expect(shown.filter((m) => m.from !== undefined)).toHaveLength(2);
+    expect(left).toBe(3);
   });
 });

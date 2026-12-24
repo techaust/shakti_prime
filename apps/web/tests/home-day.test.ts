@@ -235,14 +235,11 @@ describe('every line counts what its list shows', () => {
     expect(companies('orders_held')).toEqual([E]);
     expect(companies('callbacks_late')).toEqual([OTHER]);
     // The line's own list, never the orders page that would hold both companies.
-    const reach = homeReach(
-      [
-        { entityId: E, grants: d.both.permissions },
-        { entityId: OTHER, grants: twin.both.permissions },
-      ],
-      [OTHER, E],
-      d.both.id,
-    );
+    const entities = [
+      { entityId: E, roleKey: 'executive', grants: d.both.permissions },
+      { entityId: OTHER, roleKey: 'tele_caller_cc', grants: twin.both.permissions },
+    ] as const;
+    const reach = homeReach(entities, [OTHER, E], d.both.id, intersectGrants(entities));
     const line = lines.find((l) => l.kind === 'orders_held');
     if (line === undefined) throw new Error('no line');
     expect(lineHref(line, reach, NOW)).toBe('/home?list=orders_held');
@@ -287,7 +284,7 @@ describe('a person of two roles in two companies', () => {
     expect(lines.find((l) => l.kind === 'first_calls_late')?.asked).toEqual([OTHER]);
     expect(team?.people.reduce((n, p) => n + p.count, 0)).toBe(team?.count);
     for (const p of team?.people ?? []) {
-      const own = await listAt(lateCallsHref(p, []).href);
+      const own = await listAt(lateCallsHref(p, [], { opens: () => true }).href);
       expect(own.ids).toHaveLength(p.count);
     }
   });
