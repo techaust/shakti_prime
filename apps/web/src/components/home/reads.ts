@@ -18,6 +18,6 @@ export const readTeamQueues = cache(homeTeamQueues);
 
 /** What Converting asks of the person next, with the leads it asks it for. */
 export const readSteps = cache(async () => {
-  const boards = await homeSteps();
-  return boards.ok ? { ok: true as const, data: stepsOf(boards.data) } : boards;
+  const [boards, now] = await Promise.all([homeSteps(), readNow()]);
+  return boards.ok ? { ok: true as const, data: stepsOf(boards.data, now) } : boards;
 });

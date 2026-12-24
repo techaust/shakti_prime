@@ -64,10 +64,9 @@ export function HomeStockHealth({
       ) : null}
       <ul className={TILE_LIST}>
         {figures.map((f) => {
-          const href = hrefs[f];
           const count = answer.data.figures[f];
-          return href === undefined || count === undefined ? null : (
-            <HomeTile key={f} label={labels[f] ?? ''} count={count} href={href} />
+          return count === undefined ? null : (
+            <HomeTile key={f} label={labels[f] ?? ''} count={count} href={hrefs[f]} />
           );
         })}
       </ul>

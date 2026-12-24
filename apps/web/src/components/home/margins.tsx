@@ -3,6 +3,7 @@ import { Button, CardList } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatDate, formatRupees } from '../../screens/format';
+import type { HomeReach } from '../../screens/home-waiting';
 import { marginShareText } from '../../screens/job-costs';
 import { varianceHref } from '../../screens/margins';
 import { HomeBlock, Stat } from './progress';
@@ -125,10 +126,15 @@ function MarginTable({
 export async function MarginsBlock({
   margins,
   companies,
+  reach,
 }: {
   margins: MarginsOverviewDto;
   companies: Record<number, string>;
+  reach: HomeReach;
 }) {
+  // The report asks for the job costs' own grants beside those of the reports.
+  const opensVariance = (entityId: number) =>
+    reach.opens(entityId, 'reports') && reach.opens(entityId, 'finance-job-costs');
   const t = await getTranslations('home.margins');
   const segments = await getTranslations('home.executive.segments');
   const many = margins.companies.length > 1;
@@ -198,16 +204,18 @@ export async function MarginsBlock({
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   {many ? <h3 className="font-semibold">{companyName(summary)}</h3> : <span />}
-                  <Button asChild variant="secondary">
-                    <Link
-                      href={varianceHref(summary.entityId ?? 0, {
-                        from: margins.from,
-                        to: margins.to,
-                      })}
-                    >
-                      {t('openJobCosts')}
-                    </Link>
-                  </Button>
+                  {opensVariance(summary.entityId ?? 0) ? (
+                    <Button asChild variant="secondary">
+                      <Link
+                        href={varianceHref(summary.entityId ?? 0, {
+                          from: margins.from,
+                          to: margins.to,
+                        })}
+                      >
+                        {t('openJobCosts')}
+                      </Link>
+                    </Button>
+                  ) : null}
                 </div>
                 <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-3">
                   <Stat label={t('budget')} value={formatRupees(summary.total.budget)} />

@@ -10,6 +10,7 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../actions/home';
+import type { HomeReach } from '../../screens/home-waiting';
 import { firstFailure } from '../../screens/result';
 import { FailureMessage } from '../screens/failure';
 import { MarginsBlock } from './margins';
@@ -50,10 +51,16 @@ export async function ManagerPart({ companies }: { companies: Companies }) {
 }
 
 /** Accounts' dealer credit. */
-export async function AccountsPart({ companies }: { companies: Companies }) {
+export async function AccountsPart({
+  companies,
+  reach,
+}: {
+  companies: Companies;
+  reach: HomeReach;
+}) {
   const credit = await homeCredit();
   if (!credit.ok) return <FailureMessage failure={firstFailure(credit)} />;
-  return <AccountsSection credit={credit.data} companies={companies} />;
+  return <AccountsSection credit={credit.data} companies={companies} reach={reach} />;
 }
 
 /**
@@ -61,7 +68,13 @@ export async function AccountsPart({ companies }: { companies: Companies }) {
  * the agents (RP1a); each of the last three shows its own failure in its place, and is left out
  * where the person holds its grant in no company.
  */
-export async function ExecutivePart({ companies }: { companies: Companies }) {
+export async function ExecutivePart({
+  companies,
+  reach,
+}: {
+  companies: Companies;
+  reach: HomeReach;
+}) {
   const [sales, pipelines, segments, cash, agents] = await Promise.all([
     homeSales(),
     homePipeline('executive'),
@@ -79,12 +92,16 @@ export async function ExecutivePart({ companies }: { companies: Companies }) {
       {!segments.ok ? (
         <FailureMessage failure={firstFailure(segments)} />
       ) : segments.data === null ? null : (
-        <SalesBySegmentBlock sales={segments.data} companies={companies} />
+        <SalesBySegmentBlock
+          sales={segments.data}
+          companies={companies}
+          linked={reach.page('reports')}
+        />
       )}
       {!cash.ok ? (
         <FailureMessage failure={firstFailure(cash)} />
       ) : cash.data === null ? null : (
-        <CashBlock cash={cash.data} companies={companies} />
+        <CashBlock cash={cash.data} companies={companies} linked={reach.page('finance-ageing')} />
       )}
       {!agents.ok ? (
         <FailureMessage failure={firstFailure(agents)} />
@@ -99,9 +116,15 @@ export async function ExecutivePart({ companies }: { companies: Companies }) {
  * RP1b: the Executive's margin on jobs and project margins, only where the person holds
  * `finance.cost.read` and `finance.read` (null leaves the part out: no tile and no refusal).
  */
-export async function MarginsPart({ companies }: { companies: Companies }) {
+export async function MarginsPart({
+  companies,
+  reach,
+}: {
+  companies: Companies;
+  reach: HomeReach;
+}) {
   const margins = await homeMargins();
   if (!margins.ok) return <FailureMessage failure={firstFailure(margins)} />;
   if (margins.data === null) return null;
-  return <MarginsBlock margins={margins.data} companies={companies} />;
+  return <MarginsBlock margins={margins.data} companies={companies} reach={reach} />;
 }

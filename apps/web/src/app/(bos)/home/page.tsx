@@ -72,7 +72,7 @@ function viewerOf({ principal, access }: Access) {
     held: homeSections(viewed.map((e) => e.roleKey)),
     entitiesOf: (section: HomeSection) => sectionEntities(viewed, section),
     stock: homeCompanies(principal.entityIds, access.entities),
-    reach: homeReach(viewed, principal.entityIds, principal.id),
+    reach: homeReach(viewed, principal.entityIds, principal.id, principal.permissions),
   };
 }
 type Viewer = ReturnType<typeof viewerOf>;
@@ -83,14 +83,23 @@ const VIEW_HREF: Record<HomeView, Route> = {
   inventory: '/home?view=inventory',
 };
 
-/** The line under the title: the day, and whose companies the page is about. */
+/**
+ * The line under the title: the day, and whose companies the page is about; and under it, for a
+ * person of several roles, why some of what they do in one company opens nothing here.
+ */
 async function DayAndCompanies({ viewer, now }: { viewer: Viewer; now: Date }) {
   const t = await getTranslations('home.day');
   const [only, ...others] = viewer.viewed;
   const day = { weekday: weekdayName(now), date: formatDate(istDay(now)) };
-  return others.length === 0
-    ? t('when', { ...day, company: only?.entityName ?? '' })
-    : t('whenAll', { ...day, count: viewer.viewed.length });
+  if (others.length === 0) return t('when', { ...day, company: only?.entityName ?? '' });
+  const line = t('whenAll', { ...day, count: viewer.viewed.length });
+  if (!viewer.reach.oneAtATime) return line;
+  return (
+    <>
+      <span className="block">{line}</span>
+      <span className="block">{t('oneAtATime')}</span>
+    </>
+  );
 }
 
 /**
@@ -200,18 +209,18 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     converter: null,
     lead: (
       <HomePart part="callers">
-        <Callers {...team} />
+        <Callers {...team} reach={reach} />
       </HomePart>
     ),
     manager: (
       <HomePart part="week">
-        <WeekSoFar />
+        <WeekSoFar reach={reach} />
       </HomePart>
     ),
     executive: (
       <>
         <HomePart part="orders" rows={5}>
-          <OrdersConfirmed />
+          <OrdersConfirmed reach={reach} />
         </HomePart>
         <HomePart part="companies">
           <CompaniesTable companies={companies} />
@@ -248,10 +257,10 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     manager: (
       <>
         <HomePart part="open">
-          <OpenLeads />
+          <OpenLeads reach={reach} />
         </HomePart>
         <HomePart part="people">
-          <PeopleToday />
+          <PeopleToday reach={reach} />
         </HomePart>
       </>
     ),
@@ -261,7 +270,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           <MoneyToComeIn />
         </HomePart>
         <HomePart part="stuck">
-          <LateProjects />
+          <LateProjects reach={reach} />
         </HomePart>
       </>
     ),
@@ -289,15 +298,13 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           </Button>
         }
       >
-        <LateQueueButton />
+        <LateQueueButton reach={reach} />
       </Suspense>
     ),
   };
   const opensCalls = first === 'converter' ? 'converting' : 'calling';
-  const mainButton = viewed.some((e) => reach.opens(e.entityId, opensCalls))
-    ? primary[first]
-    : undefined;
-  const setsTargets = first === 'lead' && viewed.some((e) => reach.opens(e.entityId, 'targets'));
+  const mainButton = reach.page(opensCalls) ? primary[first] : undefined;
+  const setsTargets = first === 'lead' && reach.page('targets');
 
   return (
     <Page
@@ -341,6 +348,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           companies={stock}
           noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
           headingLevel={3}
+          linked={reach.page('inventory-home')}
         />
       ) : view === 'figures' ? (
         <>
@@ -348,9 +356,9 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           {steers.includes('manager') ? <ManagerPart companies={companies} /> : null}
           {steers.includes('executive') ? (
             <>
-              <ExecutivePart companies={companies} />
+              <ExecutivePart companies={companies} reach={reach} />
               {/* RP1b: margin on jobs and project margins, beside RP1a's blocks. */}
-              <MarginsPart companies={companies} />
+              <MarginsPart companies={companies} reach={reach} />
             </>
           ) : null}
         </>
@@ -403,10 +411,10 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
 /** Accounts' dealer credit and the Inventory Manager's figures, as they are until Part B. */
 async function OtherRoles({ viewer, level }: { viewer: Viewer; level: 2 | 3 }) {
   const nav = await getTranslations('nav');
-  const { held, companies, stock, entitiesOf } = viewer;
+  const { held, companies, stock, entitiesOf, reach } = viewer;
   return (
     <>
-      {held.includes('accounts') ? <AccountsPart companies={companies} /> : null}
+      {held.includes('accounts') ? <AccountsPart companies={companies} reach={reach} /> : null}
       {held.includes('inventory') ? (
         <section aria-labelledby="home-inventory" className="flex flex-col gap-3">
           <h2 id="home-inventory" className="text-h3">
@@ -416,6 +424,7 @@ async function OtherRoles({ viewer, level }: { viewer: Viewer; level: 2 | 3 }) {
             companies={stock.filter((c) => entitiesOf('inventory').includes(c.entityId))}
             noMovementDays={WORKSHOP_DEFAULTS.stock.noMovementDays}
             headingLevel={level === 2 ? 3 : 2}
+            linked={reach.page('inventory-home')}
           />
         </section>
       ) : null}

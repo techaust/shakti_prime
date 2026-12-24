@@ -9,7 +9,7 @@ import { homePeopleToday, homeWeeks } from '../../actions/home-day';
 import { teamAttendanceHref } from '../../screens/attendance';
 import { formatCount } from '../../screens/format';
 import { addPeople, addStages, addWeeks, beside, weekdayName } from '../../screens/home-day';
-import { homeListHref } from '../../screens/home-waiting';
+import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { istDay } from '../../screens/ist';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
@@ -19,7 +19,7 @@ import { readNow } from './reads';
 // The General Manager's figures (docs/runs/phase7/vs-home.md point 12): this week beside last to the
 // same day, the open leads by stage, and who is at work.
 
-export async function WeekSoFar() {
+export async function WeekSoFar({ reach }: { reach: HomeReach }) {
   const [weeks, now] = await Promise.all([homeWeeks(), readNow()]);
   if (!weeks.ok) return <FailedPart part="week" failure={firstFailure(weeks)} />;
   const t = await getTranslations('home.week');
@@ -43,7 +43,10 @@ export async function WeekSoFar() {
   );
   if (counted.length === 0 && firstCalls === null) return null;
   return (
-    <Section title={t('title')} link={<Link href="/reports">{t('link')}</Link>}>
+    <Section
+      title={t('title')}
+      link={reach.page('reports') ? <Link href="/reports">{t('link')}</Link> : undefined}
+    >
       <Figures>
         {counted.map(({ key, figure }) => (
           <Figure
@@ -68,14 +71,17 @@ export async function WeekSoFar() {
   );
 }
 
-export async function OpenLeads() {
+export async function OpenLeads({ reach }: { reach: HomeReach }) {
   const pipelines = await homePipeline('manager');
   if (!pipelines.ok) return <FailedPart part="open" failure={firstFailure(pipelines)} />;
   const t = await getTranslations('home.open');
   const stages = addStages(pipelines.data);
   const total = stages.reduce((n, s) => n + s.leads, 0);
   return (
-    <Section title={t('title')} link={<Link href="/leads">{t('link')}</Link>}>
+    <Section
+      title={t('title')}
+      link={reach.page('leads') ? <Link href="/leads">{t('link')}</Link> : undefined}
+    >
       <BarChart
         caption={t('caption')}
         summary={t('summary', { count: total })}
@@ -97,7 +103,7 @@ export async function OpenLeads() {
   );
 }
 
-export async function PeopleToday() {
+export async function PeopleToday({ reach }: { reach: HomeReach }) {
   const [people, now] = await Promise.all([homePeopleToday(), readNow()]);
   if (!people.ok) return <FailedPart part="people" failure={firstFailure(people)} />;
   const [company, ...others] = people.data;
@@ -106,7 +112,7 @@ export async function PeopleToday() {
   const sum = addPeople(people.data);
   const day = istDay(now);
   const link =
-    others.length > 0 ? undefined : (
+    others.length > 0 || !reach.opens(company.entityId, 'hr-attendance-team') ? undefined : (
       <Link
         href={teamAttendanceHref({ company: company.entityId, date: day, month: day.slice(0, 7) })}
       >

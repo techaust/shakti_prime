@@ -1,4 +1,6 @@
 import type {
+  ConvertingBoardDto,
+  ConvertingLeadDto,
   HomeLaneDto,
   HomeMarkDto,
   HomeOrdersByDayDto,
@@ -6,9 +8,10 @@ import type {
   HomePeopleDto,
   HomeWaitingRowDto,
   HomeWeekDto,
+  NextActionDto,
   PipelineStagesDto,
 } from '@shakti/contracts';
-import { moneyFromPaise, toPaise } from '@shakti/domain';
+import { moneyFromPaise, nextBestActions, toPaise } from '@shakti/domain';
 import { HOME_LANE_MARKS_MAX, HOME_TEAM_NEXT_MAX } from './contract-values';
 import type { WaitingPerson } from './home-waiting';
 import { IST_OFFSET_MS, istDay } from './ist';
@@ -101,7 +104,6 @@ const MARK_MINUTES = 85;
 /** A caller on a team lead's day line. */
 export interface CallerLane {
   person: { id: string; name: string };
-  entityId: number;
   /** All their late calls as one mark, from when the first began to wait, in minutes of today. */
   late: { from: number; person: WaitingPerson; only: HomeMarkDto | undefined } | undefined;
   /** Whom they call next. */
@@ -145,7 +147,6 @@ export function callerLanes(
     }
     const caller: CallerLane = {
       person: { id, name: lane?.person?.name ?? late?.name ?? '' },
-      entityId: lane?.entityId ?? late?.entityIds[0] ?? 0,
       late:
         late === undefined
           ? undefined
@@ -193,15 +194,28 @@ export function firstOf<T extends Pick<HomeWaitingRowDto, 'at'>>(rows: readonly 
   return [...rows].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))[0] ?? null;
 }
 
-/** What Converting asks for next, with the lead of each step, over the companies' boards. */
-export function stepsOf<A extends { opportunityId: string }, L extends { opportunityId: string }>(
-  boards: readonly { actions: readonly A[]; leads: readonly L[]; truncated: boolean }[],
-): { steps: (A & { lead: L | undefined })[]; cut: boolean } {
-  const leads = new Map(boards.flatMap((b) => b.leads).map((l) => [l.opportunityId, l]));
+/** A step of Converting with the lead it is about. */
+export type HomeStep = NextActionDto & { lead: ConvertingLeadDto };
+
+/**
+ * What Converting asks for next over the companies' boards, with the lead of each step: the leads
+ * of them all under the rules and in the order Converting itself has (`nextBestActions()`), so a
+ * call that is late stands first whichever company it is of.
+ */
+export function stepsOf(
+  boards: readonly Pick<ConvertingBoardDto, 'leads' | 'truncated'>[],
+  now: Date,
+): {
+  steps: HomeStep[];
+  cut: boolean;
+} {
+  const all = boards.flatMap((b) => b.leads);
+  const leads = new Map(all.map((l) => [l.opportunityId, l]));
   return {
-    steps: boards
-      .flatMap((b) => b.actions)
-      .map((a) => ({ ...a, lead: leads.get(a.opportunityId) })),
+    steps: nextBestActions(all, now).flatMap((step) => {
+      const lead = leads.get(step.opportunityId);
+      return lead === undefined ? [] : [{ ...step, lead }];
+    }),
     // Converting reads so many leads and no more, so there may be more steps than it answered.
     cut: boards.some((b) => b.truncated),
   };

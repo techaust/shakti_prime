@@ -5,7 +5,6 @@ import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { callerQueueHref } from '../../screens/calling';
 import { customerHref } from '../../screens/customers';
 import { dispatchHref } from '../../screens/dispatch';
 import { formatCount, formatTime } from '../../screens/format';
@@ -30,13 +29,15 @@ import { quoteHref } from '../../screens/quotes';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
+import { ScreenLink } from './screen-link';
 import { homeWords } from './words';
 
 const STATE = { done: 'done', to_come: 'next', late: 'late', proposed: 'next' } as const;
 
 /** The menu screen that opens a lane's records, and the whole of what the line has no room for. */
 const LANES = {
-  callbacks: { screen: 'customers', all: '/calling', allScreen: 'calling' },
+  // Calling holds what is due now and these come later, so only Converting shows them all.
+  callbacks: { screen: 'customers', all: '/converting', allScreen: 'converting' },
   quotes: { screen: 'quotes', all: homeListHref('quotes_lapsing_today'), allScreen: 'home' },
   visits: { screen: 'projects', all: '/projects/schedule', allScreen: 'projects-schedule' },
   left: {
@@ -168,10 +169,16 @@ export async function HomeDay({
         ...(more === undefined
           ? {}
           : {
-              more: reach.viewed.some((id) => reach.opens(id, rule.allScreen)) ? (
-                <Link href={rule.all as Route}>{more}</Link>
-              ) : (
-                more
+              more: (
+                <ScreenLink
+                  opens={
+                    reach.page(rule.allScreen) &&
+                    (lane.lane !== 'callbacks' || sections.includes('converter'))
+                  }
+                  href={rule.all as Route}
+                >
+                  {more}
+                </ScreenLink>
               ),
             }),
       };
@@ -182,7 +189,7 @@ export async function HomeDay({
   const team = isLead
     ? callerLanes(merged, line('team_calls_late')?.people ?? [], now)
     : { lanes: [], more: 0 };
-  const callers = team.lanes.map(({ person, entityId, late, next, more }): DayLane => {
+  const callers = team.lanes.map(({ person, late, next, more }): DayLane => {
     const items = next.map((m) => toMark('callbacks', m));
     if (late?.only !== undefined) items.unshift(toMark('callbacks', late.only));
     else if (late !== undefined) {
@@ -195,22 +202,15 @@ export async function HomeDay({
         timeText: t('times.since', { from: words.time(at) }),
         from: late.from,
         ...(late.from < nowMinute ? { to: nowMinute } : {}),
-        href: lateCallsHref(late.person, queues?.ok === true ? queues.data : []).href,
+        href: lateCallsHref(late.person, queues?.ok === true ? queues.data : [], reach).href,
       });
     }
     return {
       id: person.id,
       name: person.name,
       items,
-      ...(more === 0
-        ? {}
-        : {
-            more: (
-              <Link href={callerQueueHref(person.id, entityId)}>
-                {t('more', { count: formatCount(more) })}
-              </Link>
-            ),
-          }),
+      // What comes later today is in no queue yet, so the words have no way to go.
+      ...(more === 0 ? {} : { more: t('more', { count: formatCount(more) }) }),
     };
   });
   const moreCallers = team.more + day.data.moreCallers;
@@ -258,9 +258,13 @@ export async function HomeDay({
       />
       {moreCallers > 0 ? (
         <p className={join('text-accent-text text-body-dense', roomForLinks)}>
-          <Link href="/calling" className="underline-offset-4 hover:underline">
+          <ScreenLink
+            opens={reach.page('calling')}
+            href="/calling"
+            className="underline-offset-4 hover:underline"
+          >
             {t('moreCallers', { count: moreCallers })}
-          </Link>
+          </ScreenLink>
         </p>
       ) : null}
     </div>

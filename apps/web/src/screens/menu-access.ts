@@ -161,20 +161,32 @@ export function searchReach(grants: readonly PermissionGrant[]): SearchReach {
     : 'pages';
 }
 
-/** What a person may open and do from Home, by their own grants in each company viewed. */
+/**
+ * What a person may open and do from Home: by their own grants in each company viewed, and, for a
+ * screen, by those they hold in every one of them (`held`, the principal's own), since each page
+ * asks for these (`screenAccess()`). A person of two roles would else be led to pages that answer
+ * "not found" until they choose one company.
+ */
 export function homeReach(
   entities: readonly { entityId: number; grants: readonly PermissionGrant[] }[],
   viewed: readonly number[],
   me: string,
+  held: readonly PermissionGrant[],
 ): HomeReach {
+  const screensOf = (own: readonly PermissionGrant[]) =>
+    new Set(visibleNav(own).map((item) => item.id));
   const grants = new Map(entities.map((e) => [e.entityId, e.grants]));
-  const screens = new Map(
-    entities.map((e) => [e.entityId, new Set(visibleNav(e.grants).map((item) => item.id))]),
-  );
+  const screens = new Map(entities.map((e) => [e.entityId, screensOf(e.grants)]));
+  const everywhere = screensOf(held);
   return {
     me,
     viewed,
-    opens: (entityId, screen) => screens.get(entityId)?.has(screen) === true,
+    page: (screen) => everywhere.has(screen),
+    opens: (entityId, screen) =>
+      everywhere.has(screen) && screens.get(entityId)?.has(screen) === true,
+    oneAtATime:
+      viewed.length > 1 &&
+      viewed.some((id) => [...(screens.get(id) ?? [])].some((screen) => !everywhere.has(screen))),
     may: (entityId, [key, scope]) => hasGrant(grants.get(entityId) ?? [], key, scope),
   };
 }

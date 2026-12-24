@@ -1629,6 +1629,7 @@
       },
       "when": "{weekday} {date}, {company}",
       "whenAll": "{weekday} {date}, {count} companies",
+      "oneAtATime": "Some pages open for one company at a time. Choose the company at the top to open them.",
       "line": "Today, hour by hour",
       "now": "Now {time}",
       "empty": "Nothing is set for an hour of today.",

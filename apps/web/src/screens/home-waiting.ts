@@ -104,7 +104,12 @@ interface KindRule {
    * The area's own list, given only where it shows exactly these records: for one company, or for
    * every company the person views.
    */
-  list?: { one?: (entityId: number) => Route; all?: Route };
+  list?: {
+    one?: (entityId: number) => Route;
+    all?: Route;
+    /** The menu screen of that list, where it is not the record's own. */
+    screen?: string;
+  };
 }
 
 const customer = (row: WaitingRow) =>
@@ -142,7 +147,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     screen: 'procurement',
     row: purchaseOrder,
     button: 'open',
-    list: { one: purchaseReport('overdue') },
+    list: { one: purchaseReport('overdue'), screen: 'inventory-home' },
   },
   projects_late: {
     icon: ProjectsIcon,
@@ -210,7 +215,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     row: purchaseOrder,
     button: 'review',
     needs: ['procurement.po.approve', 'entity'],
-    list: { one: purchaseReport('awaiting_approval') },
+    list: { one: purchaseReport('awaiting_approval'), screen: 'inventory-home' },
   },
   dispatches_without_eway: {
     icon: DispatchIcon,
@@ -508,8 +513,12 @@ export interface HomeReach {
   me: string;
   /** The companies the page shows. */
   viewed: readonly number[];
-  /** Whether the menu opens a screen there. */
+  /** Whether a screen of every company viewed opens, as the page itself will ask. */
+  page: (screen: string) => boolean;
+  /** Whether a screen opens for the records of one company: there, and as the page will ask. */
   opens: (entityId: number, screen: string) => boolean;
+  /** Whether some screens open only while one company is viewed, and not all of them at once. */
+  oneAtATime: boolean;
   may: (entityId: number, grant: readonly [PermissionKey, Scope]) => boolean;
 }
 
@@ -558,7 +567,8 @@ export function lineHref(
   if (line.count === 1 && first !== undefined) return rowHref(line.kind, first, reach, now);
   const [entityId, ...others] = line.entityIds;
   if (entityId === undefined) return undefined;
-  const opens = line.entityIds.every((id) => reach.opens(id, rule.screen));
+  const screen = rule.list?.screen ?? rule.screen;
+  const opens = line.entityIds.every((id) => reach.opens(id, screen));
   if (opens && others.length === 0 && rule.list?.one !== undefined) return rule.list.one(entityId);
   // The area's list holds every company viewed, so it is the same one only if all were asked.
   const whole = reach.viewed.every((id) => line.asked.includes(id));
@@ -567,19 +577,25 @@ export function lineHref(
 }
 
 /**
- * Where a caller's late calls open for their team lead: the caller's own queue where it holds just
- * these, and otherwise Home's list of them, since the queue leaves a Lead Converter's calls out.
+ * Where a caller's late calls open for their team lead: the caller's own queue where it opens and
+ * holds just these, and otherwise Home's list of them, since the queue leaves a Lead Converter's
+ * calls out.
  */
 export function lateCallsHref(
   person: WaitingPerson,
   queues: readonly TeamQueueDto[],
+  reach: Pick<HomeReach, 'opens'>,
 ): { href: Route; queue: boolean } {
   const [entityId, ...others] = person.entityIds;
   const held =
     others.length > 0
       ? undefined
       : queues.find((q) => q.callerId === person.id && q.entityId === entityId);
-  if (held !== undefined && held.due + held.late === person.count) {
+  if (
+    held !== undefined &&
+    held.due + held.late === person.count &&
+    reach.opens(held.entityId, 'calling')
+  ) {
     return { href: callerQueueHref(held.callerId, held.entityId), queue: true };
   }
   return {
@@ -603,10 +619,16 @@ export function mayAct(
   return held && (answers.length === 0 || answers.some((r) => r.mayDecide === true));
 }
 
-/** The word on a line's button: the act for who may do it, "Open" for everybody else. */
+/**
+ * The word on a line's button: the act for who may do it where the record opens, "Open" for
+ * everybody else.
+ */
 export function lineButton(
   line: Pick<WaitingLine, 'kind' | 'entityIds' | 'rows'>,
   reach: HomeReach,
 ): WaitingButton {
-  return mayAct(line, reach) ? WAITING[line.kind].button : 'open';
+  const { button, screen } = WAITING[line.kind];
+  return mayAct(line, reach) && line.entityIds.some((id) => reach.opens(id, screen))
+    ? button
+    : 'open';
 }

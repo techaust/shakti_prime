@@ -99,13 +99,14 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
   return (
     <>
       {steps.data.steps.slice(0, STEPS_SHOWN).map((step, i) => {
-        const who = words.who({ name: step.customerName, place: step.lead?.village ?? null });
+        const who = words.who({ name: step.customerName, place: step.lead.village });
         const late = step.rule === 'callback_due';
         const Icon = STEP_ICONS[step.rule];
-        const href =
-          step.lead !== undefined && reach.opens(step.entityId, 'customers')
-            ? customerHref(step.lead.accountId, step.entityId)
-            : ('/converting' as Route);
+        const href: Route | undefined = reach.opens(step.entityId, 'customers')
+          ? customerHref(step.lead.accountId, step.entityId)
+          : reach.page('converting')
+            ? '/converting'
+            : undefined;
         return (
           <TodoItem
             key={`${step.opportunityId}-${step.rule}`}
@@ -116,14 +117,18 @@ async function Steps({ reach, primary }: { reach: HomeReach; primary: boolean })
               time: step.at === null ? '' : words.time(step.at),
             })}
             {...(late ? { lateText: say('late') } : {})}
-            action={
-              <LineButton
-                href={href}
-                word={say('button.open')}
-                what={who}
-                primary={primary && i === 0}
-              />
-            }
+            {...(href === undefined
+              ? {}
+              : {
+                  action: (
+                    <LineButton
+                      href={href}
+                      word={say('button.open')}
+                      what={who}
+                      primary={primary && i === 0}
+                    />
+                  ),
+                })}
           />
         );
       })}
@@ -138,12 +143,20 @@ async function readTeamCalls(): Promise<WaitingLine | undefined> {
 }
 
 /** The callers with late calls, for a team lead: whose, how many and the way to just those. */
-async function CallersDue({ people }: { people: readonly WaitingPerson[] }) {
+async function CallersDue({
+  people,
+  reach,
+  primary,
+}: {
+  people: readonly WaitingPerson[];
+  reach: HomeReach;
+  primary: boolean;
+}) {
   const [queues, t] = await Promise.all([readTeamQueues(), getTranslations('home.waiting')]);
   const rows = queues.ok ? queues.data : [];
   return (
     <>
-      {people.slice(0, STEPS_SHOWN).map((p) => {
+      {people.slice(0, STEPS_SHOWN).map((p, i) => {
         const name = p.name ?? '';
         const title =
           p.first === p.count
@@ -152,7 +165,7 @@ async function CallersDue({ people }: { people: readonly WaitingPerson[] }) {
               ? t('callbacks', { name, count: p.count })
               : t('both', { name, calls: p.count, first: p.first });
         const calls = rows.filter((q) => q.callerId === p.id);
-        const { href, queue } = lateCallsHref(p, rows);
+        const { href, queue } = lateCallsHref(p, rows, reach);
         return (
           <TodoItem
             key={p.id}
@@ -167,6 +180,7 @@ async function CallersDue({ people }: { people: readonly WaitingPerson[] }) {
                 href={href}
                 word={t(queue ? 'button.queue' : 'button.open')}
                 what={title}
+                primary={primary && i === 0}
               />
             }
           />
@@ -192,7 +206,7 @@ export async function HomeWaits({
   primaryHere: boolean;
 }) {
   const has = (section: DaySection) => sections.includes(section);
-  const suggests = has('executive') && reach.viewed.some((id) => reach.opens(id, 'inbox'));
+  const suggests = has('executive') && reach.page('inbox');
   const [waiting, day, now, caller, queues, steps, inbox] = await Promise.all([
     readWaiting(),
     readLanes(),
@@ -244,13 +258,15 @@ export async function HomeWaits({
           callback ??
           (visit === undefined ? undefined : t('quiet.visit', { time: formatTime(visit.startsAt) }))
         }
-        reports={reach.viewed.some((id) => reach.opens(id, 'reports'))}
+        reports={reach.page('reports')}
         unanswered={sum(lines.filter((l) => l.kind === 'quotes_unanswered').map((l) => l.count))}
       />
     );
   }
 
-  const item = (line: WaitingLine, i: number, lead = primaryHere) => (
+  // The page's main button stands on the first line of all.
+  const linesLead = primaryHere && callersDue.length === 0 && stepCount === 0;
+  const item = (line: WaitingLine, i: number, lead = linesLead) => (
     <WaitingLineItem
       key={line.kind}
       line={line}
@@ -300,7 +316,7 @@ export async function HomeWaits({
           </Link>,
         ]
       : []),
-    ...(stepCount > STEPS_SHOWN && steps?.ok === true
+    ...(stepCount > STEPS_SHOWN && steps?.ok === true && reach.page('converting')
       ? [
           <Link key="steps" href="/converting">
             {t(steps.data.cut ? 'sections.allStepsMore' : 'sections.allSteps', {
@@ -326,8 +342,12 @@ export async function HomeWaits({
     >
       {found + lines.length === 0 && next === null ? null : (
         <TodoList label={t('waiting.label')}>
-          {has('lead') ? <CallersDue people={callersDue} /> : null}
-          {has('converter') ? <Steps reach={reach} primary={false} /> : null}
+          {has('lead') ? (
+            <CallersDue people={callersDue} reach={reach} primary={primaryHere} />
+          ) : null}
+          {has('converter') ? (
+            <Steps reach={reach} primary={primaryHere && callersDue.length === 0} />
+          ) : null}
           {late.map((l, i) => item(l, i))}
           {next === null ? null : (
             <TodoItem
@@ -352,16 +372,20 @@ export async function HomeWaits({
               icon={<CallIcon />}
               title={t('waiting.toCall', { count: toCall })}
               detail={t('waiting.toCallDetail')}
-              action={
-                <LineButton
-                  href="/calling"
-                  word={t('waiting.button.queue')}
-                  what={t('waiting.toCall', { count: toCall })}
-                />
-              }
+              {...(reach.page('calling')
+                ? {
+                    action: (
+                      <LineButton
+                        href="/calling"
+                        word={t('waiting.button.queue')}
+                        what={t('waiting.toCall', { count: toCall })}
+                      />
+                    ),
+                  }
+                : {})}
             />
           ) : null}
-          {other.map((l, i) => item(l, i, primaryHere && late.length === 0))}
+          {other.map((l, i) => item(l, i, linesLead && late.length === 0))}
           {suggestions === 0 ? null : (
             <TodoItem
               icon={<InboxIcon />}
@@ -372,7 +396,7 @@ export async function HomeWaits({
                   href="/inbox"
                   word={t('waiting.button.inbox')}
                   what={asked}
-                  primary={primaryHere && lines.length === 0}
+                  primary={linesLead && lines.length === 0}
                 />
               }
             />
@@ -409,7 +433,7 @@ export async function HomeTitle({ section }: { section: DaySection }) {
 }
 
 /** The team lead's main button: the calls of the caller with the most late ones. */
-export async function LateQueueButton() {
+export async function LateQueueButton({ reach }: { reach: HomeReach }) {
   const t = await getTranslations('home.actions');
   const [team, queues] = await Promise.all([readTeamCalls(), readTeamQueues()]);
   const [worst] = team?.people ?? [];
@@ -420,7 +444,7 @@ export async function LateQueueButton() {
       </Button>
     );
   }
-  const { href, queue } = lateCallsHref(worst, queues.ok ? queues.data : []);
+  const { href, queue } = lateCallsHref(worst, queues.ok ? queues.data : [], reach);
   return (
     <Button asChild>
       <Link href={href}>

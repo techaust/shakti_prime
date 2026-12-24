@@ -9,6 +9,7 @@ import { Button, CardList, EmptyState } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { formatCount, formatRupees } from '../../screens/format';
+import type { HomeReach } from '../../screens/home-waiting';
 import { ordersHref } from '../../screens/order-filter';
 import { ScrollTable } from './scroll-table';
 import { HomeBlock, Stat } from './progress';
@@ -119,9 +120,11 @@ export async function ManagerSection({
 export async function AccountsSection({
   credit,
   companies,
+  reach,
 }: {
   credit: readonly CreditHomeDto[];
   companies: Record<number, string>;
+  reach: HomeReach;
 }) {
   const t = await getTranslations('home.accounts');
   return (
@@ -129,9 +132,11 @@ export async function AccountsSection({
       id="home-accounts-credit"
       title={t('heading')}
       actions={
-        <Button asChild variant="secondary">
-          <Link href="/dealer-credit">{t('open')}</Link>
-        </Button>
+        reach.page('dealer-credit') ? (
+          <Button asChild variant="secondary">
+            <Link href="/dealer-credit">{t('open')}</Link>
+          </Button>
+        ) : undefined
       }
     >
       {credit.map((c) => (
@@ -141,13 +146,17 @@ export async function AccountsSection({
             <Stat
               label={t('held')}
               value={
-                <Link
-                  href={ordersHref('held')}
-                  aria-label={t('openHeld', { count: formatCount(c.heldOrders) })}
-                  className="text-accent-text hover:underline"
-                >
-                  {formatCount(c.heldOrders)}
-                </Link>
+                reach.page('orders') ? (
+                  <Link
+                    href={ordersHref('held')}
+                    aria-label={t('openHeld', { count: formatCount(c.heldOrders) })}
+                    className="text-accent-text hover:underline"
+                  >
+                    {formatCount(c.heldOrders)}
+                  </Link>
+                ) : (
+                  formatCount(c.heldOrders)
+                )
               }
             />
             <Stat label={t('overLimit')} value={formatCount(c.dealersOverLimit)} />
