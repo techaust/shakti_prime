@@ -201,7 +201,7 @@ test.describe('a sales team lead', () => {
     await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
     // A caller's name opens their queue.
     await dataGrid(page, 'Callers of your team, This month')
-      .getByRole('link', { name: worst })
+      .getByRole('link', { name: worst, exact: true })
       .click();
     await expect(page).toHaveURL(/\/calling\?/);
 
