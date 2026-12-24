@@ -1,10 +1,9 @@
 'use client';
 
 import type { TallyConnectorDto } from '@shakti/contracts';
-import { toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
-import { useEffect, useEffectEvent, useState, type ComponentType } from 'react';
 import {
   retireTallyConnectorKey,
   revokeTallyConnector,
@@ -12,44 +11,11 @@ import {
 } from '../../actions/tally';
 import { AskMore, AskQuestion, type AskedBy, type AskItem } from '../integrations/ask';
 
-const linkForm = () => import('./tally-forms').then((m) => m.LinkCompanyDialog);
-const readAgainForm = () => import('./tally-forms').then((m) => m.ReadAgainDialog);
-
-/**
- * A form that More opens, fetched when it is asked for, so the page ships only what it shows.
- * With no signal the page stays as it is and says so, and the next press tries again.
- */
-function Fetched<P extends object>({
-  load,
-  onFailed,
-  props,
-}: {
-  load: () => Promise<ComponentType<P>>;
-  onFailed: () => void;
-  props: P;
-}) {
-  const common = useTranslations('common');
-  const [Form, setForm] = useState<ComponentType<P>>();
-  const failed = useEffectEvent(() => {
-    toast.error(common('openFailed'));
-    onFailed();
-  });
-  useEffect(() => {
-    let current = true;
-    load().then(
-      (part) => {
-        if (current) setForm(() => part);
-      },
-      () => {
-        if (current) failed();
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [load]);
-  return Form === undefined ? null : <Form {...props} />;
-}
+// The two forms are fetched when More first asks for one, so the page ships only what it shows.
+// `fetched` has them here before one is drawn: one drawn with no signal would take the page with it.
+const forms = () => import('./tally-forms');
+const LinkCompanyDialog = dynamic(() => forms().then((m) => m.LinkCompanyDialog));
+const ReadAgainDialog = dynamic(() => forms().then((m) => m.ReadAgainDialog));
 
 /** The computers a Tally company can be linked to, and the companies it can be. */
 export interface LinkChoices {
@@ -74,16 +40,8 @@ export function TallyPageMore({
           id: 'link',
           label: t('linkOpen'),
           ...(choices.computers.length === 0 ? { unavailableBecause: t('noComputerYet') } : {}),
-          question: (by) =>
-            by.open ? (
-              <Fetched
-                load={linkForm}
-                onFailed={() => {
-                  by.onOpenChange(false);
-                }}
-                props={{ ...by, ...choices }}
-              />
-            ) : null,
+          fetched: forms,
+          question: (by) => (by.open ? <LinkCompanyDialog {...by} {...choices} /> : null),
         },
         {
           id: 'versions',
@@ -197,20 +155,15 @@ export function LinkMore({
         {
           id: 'again',
           label: t('readAgain.act'),
+          fetched: forms,
           // G5: Tally restored from a backup, the company read again (INCIDENTS §40).
           question: (by) =>
             by.open ? (
-              <Fetched
-                load={readAgainForm}
-                onFailed={() => {
+              <ReadAgainDialog
+                {...link}
+                {...(by.returnFocusTo === undefined ? {} : { returnFocusTo: by.returnFocusTo })}
+                onClose={() => {
                   by.onOpenChange(false);
-                }}
-                props={{
-                  ...link,
-                  ...(by.returnFocusTo === undefined ? {} : { returnFocusTo: by.returnFocusTo }),
-                  onClose: () => {
-                    by.onOpenChange(false);
-                  },
                 }}
               />
             ) : null,

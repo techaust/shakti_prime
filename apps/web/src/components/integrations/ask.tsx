@@ -125,16 +125,25 @@ export function AskButton<T, I>({
 /** How `AskMore` opens the question of one of its acts. */
 export type AskedBy = Pick<QuestionProps, 'open' | 'onOpenChange' | 'returnFocusTo'>;
 
-/** What More offers: a page to open, or an act, which hands over its question. */
+/**
+ * What More offers: a page to open, or an act, which hands over its question. A question with a
+ * part of its own to fetch names it in `fetched`; the act then waits for it, and with no signal
+ * the page stays and says so.
+ */
 export type AskItem = Pick<MoreItem, 'id' | 'label' | 'icon' | 'serious' | 'unavailableBecause'> &
   (
-    | { href: string; question?: undefined }
-    | { question: (by: AskedBy) => ReactNode; href?: undefined }
+    | { href: string; question?: undefined; fetched?: undefined }
+    | {
+        question: (by: AskedBy) => ReactNode;
+        fetched?: () => Promise<unknown>;
+        href?: undefined;
+      }
   );
 
 /** More, for a page's header, a card or a row: each act asks its question, over the closed menu. */
 export function AskMore({ label, items }: { label: string; items: readonly AskItem[] }) {
   const shell = useTranslations('shell');
+  const common = useTranslations('common');
   const [asking, setAsking] = useState<string>();
   const button = useRef<HTMLButtonElement>(null);
   return (
@@ -144,16 +153,24 @@ export function AskMore({ label, items }: { label: string; items: readonly AskIt
         buttonRef={button}
         failed={shell('moreFailed')}
         linkAs={Link as NonNullable<Parameters<typeof MoreMenu>[0]['linkAs']>}
-        items={items.map(({ question, href, ...item }) =>
-          question === undefined
-            ? { ...item, href }
-            : {
-                ...item,
-                onSelect: () => {
-                  setAsking(item.id);
-                },
-              },
-        )}
+        items={items.map((item) => {
+          const { id, question, fetched, href, ...shown } = item;
+          if (question === undefined) return { ...shown, id, href };
+          const ask = () => {
+            setAsking(id);
+          };
+          return {
+            ...shown,
+            id,
+            onSelect: () => {
+              if (fetched === undefined) ask();
+              else
+                fetched().then(ask, () => {
+                  toast.error(common('openFailed'));
+                });
+            },
+          };
+        })}
       />
       {items.map(({ id, question }) =>
         question === undefined ? null : (
