@@ -148,7 +148,10 @@ export async function readProjectPapers(
     rows.filter((r) => r.sensitive).map((r) => r.id),
   );
   const seen = new Set(rows.map((r) => r.requirementKey));
+  // Only of the steps this project has: a paper of another step was never asked for here, so its
+  // absence from `missing` says nothing.
   const filedUnseen = asked
+    .filter((r) => place(r.stepKey) >= 0)
     .map((r) => DocumentRequirementKeySchema.parse(r.requirementKey))
     .filter((key, at, all) => !seen.has(key) && !missing.has(key) && all.indexOf(key) === at);
 

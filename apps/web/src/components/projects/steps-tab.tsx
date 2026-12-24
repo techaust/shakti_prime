@@ -163,7 +163,8 @@ function StepNeeds({
 
   const flow = subsidy?.flow;
   const gate = flow?.gates.find((g) => g.gate === flow.stage);
-  ticks.push(...useGateTicks(view, gate, { rights, me, from }));
+  const asked = waiting.kind === 'with_authority';
+  ticks.push(...useGateTicks(view, gate, { rights, me, from, asked }));
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <Ticks label={t('needs', { step })} ticks={ticks} />
@@ -245,7 +246,15 @@ function useCheckTicks(
 function useGateTicks(
   { project }: ProjectViewDto,
   gate: SubsidyGateDto | undefined,
-  { rights, me, from }: Pick<StepsTabProps, 'rights' | 'me' | 'from'>,
+  {
+    rights,
+    me,
+    from,
+    asked,
+  }: Pick<StepsTabProps, 'rights' | 'me' | 'from'> & {
+    /** The band above asks for the answer, so its button is there. */
+    asked: boolean;
+  },
 ): Tick[] {
   const t = useTranslations('projects.steps');
   if (gate === undefined) return [];
@@ -284,6 +293,8 @@ function useGateTicks(
       answer,
     ];
   }
+  // Whoever sent the papers may still record that they came back, never that they were allowed.
+  const own = gate.submittedBy === me;
   return [
     {
       id: 'sent',
@@ -299,9 +310,8 @@ function useGateTicks(
     },
     {
       ...answer,
-      // Whoever sent the papers may still record that they came back, never that they were allowed.
-      ...(rights.decides && gate.submittedBy === me
-        ? { action: link('answer', t('sentBack')) }
+      ...(rights.decides && (own || !asked)
+        ? { action: link('answer', t(own ? 'sentBack' : 'recordAnswer')) }
         : {}),
     },
   ];
