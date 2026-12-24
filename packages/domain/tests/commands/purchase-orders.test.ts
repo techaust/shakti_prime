@@ -9,6 +9,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -203,7 +204,7 @@ describe('procurement.po.create / update', () => {
       type: 'procurement.po.drafted',
       payload: { source: 'manual', vendorId: vendor, lineCount: 1 },
     });
-    const told = JSON.stringify([recorded.records, emitted.records]);
+    const told = withoutIds([recorded.records, emitted.records]);
     expect(told).not.toMatch(/1000|"rate"|amount/);
   });
 
@@ -520,7 +521,7 @@ describe('procurement.po.approve: the order the approver was shown', () => {
       runCommand(approvePurchaseOrder, { context, audit: recorded, outbox }, seen),
     );
     expect(recorded.records).toHaveLength(1);
-    expect(JSON.stringify(recorded.records)).not.toMatch(/1180|seenTotal/);
+    expect(withoutIds(recorded.records)).not.toMatch(/1180|seenTotal/);
   });
 });
 
@@ -692,7 +693,7 @@ describe('procurement.grn.post', () => {
       'inventory.stock.moved',
       'procurement.receipt.posted',
     ]);
-    expect(JSON.stringify([emitted.records, recorded.records])).not.toMatch(/20000|cost|rate/i);
+    expect(withoutIds([emitted.records, recorded.records])).not.toMatch(/20000|cost|rate/i);
   });
 
   it('brings every serial in, recorded against its vendor and receipt line', async () => {
@@ -1366,7 +1367,7 @@ describe('the order and receipt reads', () => {
         getPurchaseOrder(context, { purchaseOrderId: po.id }),
       );
       expect(order.poNo).toBe(po.poNo);
-      expect(JSON.stringify(order)).not.toMatch(/unitRate|amount|totals|1000|100\.0000/);
+      expect(withoutIds(order)).not.toMatch(/unitRate|amount|totals|1000|100\.0000/);
     }
     const rated = await asPrincipal(manager, (context) =>
       getPurchaseOrder(context, { purchaseOrderId: po.id }),

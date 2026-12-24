@@ -234,7 +234,7 @@ export {
   archivePriceList,
   createPriceList,
 } from './commands/pricing/price-lists';
-export { archiveItem, createItem, updateItem } from './commands/catalogue/items';
+export { archiveItem, createItem, restoreItem, updateItem } from './commands/catalogue/items';
 // H1 stock ledger
 export {
   archiveBin,
