@@ -38,8 +38,14 @@ export function useLeadCall(
   const stopped = plan.plan !== undefined && callIsStopped(plan.plan);
   const way: CallWay =
     !reachable || stopped ? 'none' : dialling.offered && dialling.ownPhoneSet ? 'line' : 'hand';
-  /** Until the rules were read, Call is there and waits. */
-  const reading = reachable && plan.plan === undefined && plan.failure === undefined;
+  /**
+   * Until the rules were read, and whether there is a line, Call is there and waits: pressed sooner,
+   * it would show a number to dial by hand where the line would have called.
+   */
+  const reading =
+    reachable &&
+    ((plan.plan === undefined && plan.failure === undefined) ||
+      (!dialling.known && dialling.unread === undefined));
 
   const { place, live } = dialling;
   const { showNumber } = logging;

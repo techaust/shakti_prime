@@ -28,7 +28,14 @@ import { formatPhone } from '../format';
 import { isPageKey } from '../page-key';
 import { ChatSkeleton } from './chat-skeleton';
 import { chatHref } from './links';
-import { refreshed, refreshInput, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
+import {
+  readAgain,
+  refreshed,
+  WAITING_POLL_MS,
+  withNextPage,
+  without,
+  type ChatList,
+} from './waiting';
 
 const loadChat = whenHere(() => import('./whatsapp-thread').then((m) => m.WhatsAppThread));
 /** A phone shows the list alone, so a chat's code comes beside the page's own. */
@@ -39,8 +46,8 @@ const WhatsAppThread = dynamic(
 /** A chat opened next must open with the signal gone. */
 const OPENS_LATER = [loadChat];
 
-/** As wide as the list and a chat need beside the menu. */
-const ROOM_FOR_BOTH = '(min-width: 1024px)';
+/** As wide as the list and a chat need beside the menu, by the size of the letters. */
+const ROOM_FOR_BOTH = '(min-width: 64rem)';
 const watchRoom = (told: () => void) => {
   const query = window.matchMedia(ROOM_FOR_BOTH);
   query.addEventListener('change', told);
@@ -222,14 +229,23 @@ export function MessagesScreen({
     [view, wide, chosenId],
   );
 
+  // The chats answered here while the list holds those that wait. One answered while a read of the
+  // list was on its way is still in what that read answers, so it is taken out again.
+  const answered = useRef<string[]>([]);
+
   // The list is read again while the page is in view and when it comes back into view, so an
   // answered chat goes and a new one comes without a reload. A missed read waits for the next one.
-  async function reread() {
+  const refresh = useEffectEvent(async () => {
     if (document.visibilityState !== 'visible' || more.pending) return;
-    const result = await settle(() => recheckChats({ view, ...refreshInput(list) }));
-    if (result.ok) setList((shown) => refreshed(view, shown, result.data));
-  }
-  const refresh = useEffectEvent(reread);
+    const before = answered.current.length;
+    const page = await readAgain(list, async (input) => {
+      const result = await settle(() => recheckChats({ view, ...input }));
+      return result.ok ? result.data : undefined;
+    });
+    if (page === undefined) return;
+    const since = answered.current.slice(before);
+    setList((shown) => since.reduce(without, refreshed(view, shown, page)));
+  });
   useEffect(() => {
     const again = () => void refresh();
     const timer = window.setInterval(again, WAITING_POLL_MS);
@@ -249,13 +265,21 @@ export function MessagesScreen({
     void refresh();
   }, [chosenId]);
 
+  // Where the open chat stands in the list, or stood when it was answered: J and K go on from there.
+  const at = items.findIndex((i) => i.id === chosenId);
+  const place = useRef(0);
+  useEffect(() => {
+    if (at !== -1) place.current = at;
+  }, [at]);
+
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!isPageKey(e)) return;
       const key = e.key.toLowerCase();
-      const at = items.findIndex((i) => i.id === chosenId);
       if (key === 'j' || key === 'k') {
-        const next = items[key === 'j' ? Math.min(at + 1, items.length - 1) : Math.max(at - 1, 0)];
+        const below = at === -1 ? place.current : at + 1;
+        const above = (at === -1 ? place.current : at) - 1;
+        const next = items[key === 'j' ? Math.min(below, items.length - 1) : Math.max(above, 0)];
         if (next === undefined) return;
         e.preventDefault();
         choose(next, () => rows.current.get(next.id)?.focus());
@@ -268,20 +292,25 @@ export function MessagesScreen({
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [items, chosenId, choose]);
+  }, [items, at, choose]);
 
   const several = Object.keys(companies).length > 1;
-  const chat = (at: { threadId: string; entityId: number }) => (
+  const open = asked ?? opened;
+  const chat = open && (
     <WhatsAppThread
-      key={at.threadId}
+      key={open.threadId}
       ref={reply}
-      entityId={at.entityId}
-      threadId={at.threadId}
-      initial={initialThread?.threadId === at.threadId ? initialThread.view : undefined}
-      {...(several ? { company: companies[at.entityId] } : {})}
+      entityId={open.entityId}
+      threadId={open.threadId}
+      initial={initialThread?.threadId === open.threadId ? initialThread.view : undefined}
+      {...(several ? { company: companies[open.entityId] } : {})}
       startsAtEnd
-      heardAt={items.find((item) => item.id === at.threadId)?.lastInboundAt}
-      onAnswered={() => void reread()}
+      onAnswered={() => {
+        // Only those that wait leave with an answer; elsewhere the chat stays in its list.
+        if (view !== 'waiting') return;
+        answered.current.push(open.threadId);
+        setList((shown) => without(shown, open.threadId));
+      }}
     />
   );
   const name = items.find((item) => item.id === asked?.threadId)?.customerName;
@@ -360,7 +389,7 @@ export function MessagesScreen({
                     <h1 data-chat-open className="sr-only md:hidden">
                       {t('title')}
                     </h1>
-                    {chat(asked)}
+                    {chat}
                   </>
                 ),
               }
@@ -380,7 +409,7 @@ export function MessagesScreen({
         }
         nothing={
           wide && opened !== undefined ? (
-            chat(opened)
+            chat
           ) : (
             <EmptyState title={t('noChatTitle')} message={t('noChat')} />
           )

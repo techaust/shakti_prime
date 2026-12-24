@@ -109,12 +109,19 @@ export function ConvertersTable({
               </Link>
             ),
           },
-          { id: 'behind', header: t('behind'), cell: (person) => <Behind person={person} /> },
+          {
+            id: 'behind',
+            header: t('behind'),
+            phonePlace: 'own',
+            phoneLabel: null,
+            cell: (person) => <Behind person={person} />,
+          },
           {
             id: 'quotes',
             header: t('quotesEnding'),
             align: 'end',
             numeric: true,
+            phonePlace: 'end',
             cell: (person) => formatCount(person.quotesEnding),
           },
           {
@@ -122,6 +129,7 @@ export function ConvertersTable({
             header: t('holds'),
             align: 'end',
             numeric: true,
+            phonePlace: 'line',
             cell: (person) => <Holds person={person} />,
           },
         ]}

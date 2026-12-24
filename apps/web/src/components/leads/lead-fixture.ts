@@ -35,7 +35,7 @@ export function leadFixture(over: Partial<LeadPageDto> = {}): LeadPageDto {
     score: 40,
     createdAt: NOW,
     source: null,
-    owner: { id: id('a001'), name: 'Kavita Sharma' },
+    owner: { id: id('a001'), name: 'Kavita Sharma', isReader: false },
     stages: [stage(1, 'New'), stage(2, 'Qualified'), stage(3, 'Quoted')],
     waitsFor: null,
     lostReason: null,

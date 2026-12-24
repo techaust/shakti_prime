@@ -9,7 +9,7 @@ import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { requireEntity } from '../crm/opportunity-shared';
-import { lockPeople, peopleOfCompany } from './schedule-shared';
+import { leaveUnderWay, lockPeople, peopleOfCompany } from './schedule-shared';
 
 /**
  * A person's time away on the scheduling board (J5, docs/03-roadmap-appendix/phase4.md §2,
@@ -108,6 +108,13 @@ export const removeUnavailability = defineCommand({
       .where(and(eq(u.id, input.unavailabilityId), eq(u.entityId, input.entityId)))
       .returning();
     if (!row) {
+      // A scheduler reads no row of leave under way since before today: it is there all the same.
+      const underWay = await leaveUnderWay(ctx.tx, input.entityId);
+      if (underWay.some((away) => away.id === input.unavailabilityId)) {
+        throw new DomainError('validation_failed', 'the time away is an approved leave', {
+          reason: 'unavailability_approved_leave',
+        });
+      }
       throw new DomainError('not_found', 'time away not found', {
         reason: 'unavailability_missing',
       });

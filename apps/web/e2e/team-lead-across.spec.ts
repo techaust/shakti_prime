@@ -109,7 +109,7 @@ for (const workspace of [
       await expectNoAxeViolations(page);
       await hits.filter({ hasText: company }).click();
       // The lead that opens says whose it is, before a number is asked for or a call saved.
-      const header = leadHeading(page, name).locator('xpath=../..');
+      const header = leadHeading(page, name).locator('xpath=../../..');
       await expect(header).toContainText(company);
       const others = Object.values(ACROSS_COMPANIES).filter((c) => c.name !== company);
       for (const other of others) await expect(header).not.toContainText(other.name);

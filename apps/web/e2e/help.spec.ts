@@ -264,7 +264,7 @@ test.describe('the role guides in print (ADR 0009), light only', () => {
       const pdf = await tab.pdf({
         format: 'A4',
         printBackground: true,
-        margin: { top: '14mm', right: '15mm', bottom: '16mm', left: '15mm' },
+        margin: { top: '15mm', right: '15mm', bottom: '18mm', left: '15mm' },
       });
       expect({ guide, pages: pages(pdf) }).toEqual({ guide, pages: 1 });
     }

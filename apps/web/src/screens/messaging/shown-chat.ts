@@ -16,6 +16,30 @@ export const lastOf = (view: ThreadViewDto): string =>
   `${view.messages[0]?.id ?? ''} ${view.thread.lastInboundAt ?? ''}`;
 
 /**
+ * Whether one of our people has answered what a draft would answer: the customer's last words,
+ * whenever the assistant filed it, or, where the customer has written again since, the words before
+ * that reply. An offer sent to many answers nobody, nor does a reply that did not go out.
+ */
+export function isAnswered(
+  { messages }: ThreadViewDto,
+  draft?: { createdAt: string } | null,
+): boolean {
+  const wrote = messages.findIndex((message) => message.direction === 'inbound');
+  const replied = messages.findIndex(
+    ({ direction, sentBy, isOffer, status }) =>
+      direction === 'outbound' &&
+      sentBy !== null &&
+      !isOffer &&
+      status !== 'failed' &&
+      status !== 'refused',
+  );
+  const reply = messages[replied];
+  if (reply === undefined) return false;
+  if (wrote === -1 || replied < wrote) return true;
+  return draft != null && Date.parse(draft.createdAt) < Date.parse(reply.createdAt);
+}
+
+/**
  * The chat after its newest page was read again. The earlier pages a person opened stay, with what
  * a new message pushed off the newest page put on top of them; only when more came than one page
  * holds do they go, since what lies between was not read.

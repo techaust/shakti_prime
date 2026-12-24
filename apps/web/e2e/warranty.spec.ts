@@ -6,6 +6,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -105,6 +106,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expectNoAxeViolations(page);
 
     // The serial whose warranty ended is refused, naming the day it ended.
+    await savedMessagesGone(page);
     await (await hydrated(page.getByRole('button', { name: 'Identify the serial' }))).click();
     const identify = page.getByRole('dialog', { name: 'Identify the faulty serial' });
     const serial = identify.getByLabel('Serial');
@@ -125,6 +127,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expect(page.getByText('Serial identified.')).toBeVisible();
 
     // The replacement from stock; the faulty pump came back with the engineer.
+    await savedMessagesGone(page);
     await (await hydrated(page.getByRole('button', { name: 'Give a replacement' }))).click();
     const replace = page.getByRole('dialog', { name: 'Give a replacement from stock' });
     await replace
@@ -143,6 +146,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expect(page.getByRole('link', { name: replacementNo })).toBeVisible();
 
     // To the supplier with their reference.
+    await savedMessagesGone(page);
     await (await hydrated(page.getByRole('button', { name: 'Send to the supplier' }))).click();
     const rma = page.getByRole('dialog', { name: 'Send the faulty item to the supplier' });
     await rma
@@ -156,6 +160,7 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expect(page.getByText('Sent to the supplier.')).toBeVisible();
 
     // The supplier's credit closes it; the Inventory Manager never sees a cost.
+    await savedMessagesGone(page);
     await (await hydrated(page.getByRole('button', { name: 'Record the credit' }))).click();
     const settle = page.getByRole('dialog', { name: "Record the supplier's credit" });
     await snap(page, 'warranty-settle-dialog', { element: settle });

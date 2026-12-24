@@ -6,7 +6,8 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
+import { forwardRef, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { rejectSuggestion } from '../../actions/agents';
 import { loadThread, recheckThread, returnThread, takeOverThread } from '../../actions/messaging';
 import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { nearDay, useToday } from '../../components/calling/near-time';
@@ -23,7 +24,7 @@ import { formatDate, formatPhone, formatTime } from '../format';
 import { istDay } from '../ist';
 import { ChatSkeleton } from './chat-skeleton';
 import { ReplyBox, ReplyFrame } from './reply-box';
-import { lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
+import { isAnswered, lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
 import { WAITING_POLL_MS } from './waiting';
 
 const loadReady = whenHere(() => import('./ready-message').then((m) => m.ReadyMessage));
@@ -38,6 +39,13 @@ const ReadyMessage = dynamic(loadReady, { loading: () => <Skeleton className="h-
 const CustomerFile = dynamic(loadFile, { loading: () => <Skeleton className="h-9 w-40" /> });
 /** Reads its own offers, and shows nothing until there are any. */
 const VisitOffersLine = dynamic(loadOffers, { loading: () => null });
+
+/** Whether some of a message stands in sight: in the messages' own box, or on the page. */
+function inSight(message: Element, inside: Element | null): boolean {
+  const { top, bottom } = message.getBoundingClientRect();
+  const frame = inside?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  return top < frame.bottom && bottom > frame.top;
+}
 
 /** The messages in order, a line for each day. */
 function byDay(messages: readonly WhatsAppMessageDto[]) {
@@ -87,16 +95,11 @@ export const WhatsAppThread = forwardRef<
     startsAtEnd?: boolean;
     /** The heading's level: 3 under a heading of the page's part. */
     level?: 2 | 3;
-    /**
-     * When the list beside it last heard from the customer: a newer message is then read. Without
-     * it, as no list holds the chat, the chat is read again every 15 seconds.
-     */
-    heardAt?: string | null | undefined;
-    /** Something was sent or decided, so a list of chats beside it is out of date. */
+    /** A read of the chat says that no reply is waited for any more. */
     onAnswered?: () => void;
   }
 >(function WhatsAppThread(
-  { entityId, threadId, initial, company, startsAtEnd = false, level = 2, heardAt, onAnswered },
+  { entityId, threadId, initial, company, startsAtEnd = false, level = 2, onAnswered },
   replyRef,
 ) {
   const t = useTranslations('messaging.thread');
@@ -105,8 +108,10 @@ export const WhatsAppThread = forwardRef<
     initial === undefined ? undefined : { view: initial, earlier: [], cursor: initial.nextCursor },
   );
   const { view, earlier = [], cursor = null } = chat ?? {};
-  // How often the chat was read again: the assistant's draft is read with it.
-  const [reads, setReads] = useState(0);
+  // How often the chat was read, by a person's act or by itself: the assistant's draft is read with it.
+  const [reads, setReads] = useState({ count: 0, quiet: false });
+  // How often something came of that, for the parts that need no look every few seconds.
+  const [changes, setChanges] = useState(0);
   const [ready, setReady] = useState(false);
   const { load, pending, failure } = useQuery<ThreadViewDto>();
   const more = useQuery<ThreadViewDto>();
@@ -126,8 +131,9 @@ export const WhatsAppThread = forwardRef<
           if (turn < answered.current) return;
           answered.current = turn;
           setChat((shown) => readAgain(shown, data));
-          // A chat looked at again by itself, with nothing new in it, has no other draft either.
-          if (by === loadThread || lastOf(data) !== newestRead.current) setReads((n) => n + 1);
+          const quiet = by === recheckThread;
+          setReads(({ count }) => ({ count: count + 1, quiet }));
+          if (!quiet || lastOf(data) !== newestRead.current) setChanges((n) => n + 1);
           newestRead.current = lastOf(data);
         },
       );
@@ -142,20 +148,9 @@ export const WhatsAppThread = forwardRef<
     // Read once for the chat it is given; a new chat mounts afresh (its key).
   }, [initial, reload]);
 
-  // The customer wrote again while the chat stands open; asked for once, whatever comes back.
-  const knownAt = view?.thread.lastInboundAt;
-  const heard = useRef(heardAt);
+  // Read again by itself while the page is in sight: the customer may write, and the assistant
+  // files its draft after that.
   useEffect(() => {
-    if (heardAt == null || knownAt === undefined || heard.current === heardAt) return;
-    heard.current = heardAt;
-    if (knownAt === null || Date.parse(heardAt) > Date.parse(knownAt)) read(recheckThread);
-  }, [heardAt, knownAt, read]);
-
-  // With no list beside it that tells of a new message, or once the chat has left that list, it
-  // is read again by itself while the page is in sight.
-  const alone = heardAt === undefined;
-  useEffect(() => {
-    if (!alone) return undefined;
     const again = () => {
       if (document.visibilityState === 'visible') read(recheckThread);
     };
@@ -165,7 +160,12 @@ export const WhatsAppThread = forwardRef<
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', again);
     };
-  }, [alone, read]);
+  }, [read]);
+
+  const tellAnswered = useEffectEvent(() => onAnswered?.());
+  useEffect(() => {
+    if (view?.thread.needsReply === false) tellAnswered();
+  }, [view]);
 
   const mayAnswer = view?.canSend === true && !view.thread.optedOut;
   const draft = useDraft({ entityId, threadId, reads, off: !mayAnswer });
@@ -174,14 +174,38 @@ export const WhatsAppThread = forwardRef<
   // messages' own box, or of the page where a phone shows them whole.
   const newest = view?.messages[0]?.id;
   const shown = useRef<string>(undefined);
+  /** The newest message as the person sent something of their own; undefined until they do. */
+  const [repliedOn, setRepliedOn] = useState<string | null>();
+  const messagesNow = view?.messages;
   useEffect(() => {
     const list = box.current;
-    if (newest === undefined || list === null) return;
+    if (newest === undefined || list === null || shown.current === newest) return;
+    const before = messagesNow?.findIndex((message) => message.id === shown.current) ?? -1;
     const first = shown.current === undefined;
+    const own = repliedOn === (shown.current ?? null);
     shown.current = newest;
-    if (list.scrollHeight > list.clientHeight) list.scrollTop = list.scrollHeight;
+    const inBox = list.scrollHeight > list.clientHeight;
+    // One that comes by itself moves nobody who reads further up, or elsewhere on the page.
+    const last = list.children[list.children.length - 1 - before];
+    if (!first && !own && !(before !== -1 && last && inSight(last, inBox ? list : null))) return;
+    if (inBox) list.scrollTop = list.scrollHeight;
     else if (startsAtEnd || !first) list.lastElementChild?.scrollIntoView({ block: 'nearest' });
-  }, [newest, startsAtEnd]);
+  }, [newest, messagesNow, repliedOn, startsAtEnd]);
+
+  // What the customer wrote last is answered, or the person's own reply is a moment from standing
+  // here: a draft for it, whenever it was filed, would answer them twice. It is not offered, and
+  // where the person answered here it is set aside, so that nobody else sends it either.
+  const answeredHere = repliedOn !== undefined;
+  const { draft: filed, drop } = draft;
+  const isOver =
+    view !== undefined &&
+    (isAnswered(view, filed) || (answeredHere && repliedOn === (newest ?? null)));
+  const late = isOver && answeredHere && filed?.decidable === true ? filed.itemId : undefined;
+  const { run: setAside } = useCommand(rejectSuggestion, `draft-late:${threadId}`);
+  useEffect(() => {
+    if (late === undefined) return;
+    setAside({ entityId, itemId: late }, drop, { subject: late, onFailed: drop });
+  }, [late, setAside, entityId, drop]);
 
   if (view === undefined) {
     return failure === undefined ? (
@@ -194,13 +218,13 @@ export const WhatsAppThread = forwardRef<
   // The page's newest messages first, then the earlier pages; shown oldest first.
   const messages = [...view.messages, ...earlier].reverse();
   const sent = () => {
+    setRepliedOn(newest ?? null);
     setReady(false);
     reload();
-    onAnswered?.();
   };
   const number = thread.number === null ? undefined : formatPhone(thread.number);
   const name = thread.customerName ?? number ?? t('numberRemoved');
-  const found = draft.draft;
+  const found = isOver ? null : filed;
   const sendable =
     found?.decidable === true && !found.visitEnded && thread.windowOpen ? found : undefined;
 
@@ -295,7 +319,7 @@ export const WhatsAppThread = forwardRef<
       </ol>
       {/* J9: the visit times the assistant offered here, and the customer's pick. */}
       <VisitOffersLine
-        key={`visits:${draftLineKey(view.messages[0]?.id, reads)}`}
+        key={`visits:${draftLineKey(view.messages[0]?.id, changes)}`}
         entityId={entityId}
         threadId={thread.id}
       />

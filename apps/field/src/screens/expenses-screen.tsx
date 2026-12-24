@@ -1,400 +1,425 @@
-import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import {
-  claimUnsaved,
-  draftProblem,
-  EXPENSE_CATEGORIES,
   keepReceipt,
   moneyText,
-  NO_CLAIM,
   rupees,
-  saveClaim,
+  typedDay,
+  untouched,
+  type ClaimWork,
   type DraftLine,
-  type DraftProblem,
   type OpenClaim,
 } from '../capture/capture';
+import { ClaimCrossed } from '../capture/claim-crossed';
+import { ClaimList, isOpen } from '../capture/claim-list';
+import { ClaimPage, spendName } from '../capture/claim-page';
+import {
+  changeClaim,
+  claimRows,
+  claimWork,
+  dropReceipt,
+  dropSpentDrafts,
+  giveUpTyped,
+  handOverClaim,
+  onlyTyped,
+  reviseClaim,
+  sendClaim,
+} from '../capture/claims';
 import { deviceCapture, type Capture } from '../capture/device';
-import { useDraft } from '../capture/drafts';
-import { NotKept } from '../capture/not-kept';
+import { useDraftsOf } from '../capture/drafts';
 import { useCaptureRecords } from '../capture/records';
-import { Body, Button, Field, Notice, Screen } from '../components/ui';
-import { t, type MessageKey } from '../i18n';
-import { PhotoState } from '../uploads/photo-state';
-import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
-import { Choice, jobChoice } from './check-in-screen';
-
-const STATE_KEYS: Record<string, MessageKey> = {
-  draft: 'expenses.states.draft',
-  submitted: 'expenses.states.submitted',
-  manager_approved: 'expenses.states.manager_approved',
-  approved: 'expenses.states.approved',
-  rejected: 'expenses.states.rejected',
-  reimbursed: 'expenses.states.reimbursed',
-};
-
-const PROBLEM_KEYS: Record<DraftProblem, MessageKey> = {
-  noLines: 'expenses.problems.noLines',
-  receiptMissing: 'expenses.problems.receiptMissing',
-  amountInvalid: 'expenses.problems.amountInvalid',
-  detailsMissing: 'expenses.problems.detailsMissing',
-};
-
-const istDay = (at: Date) => new Date(at.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+import { SpendPage } from '../capture/spend-page';
+import { Bones, Page } from '../components/ui';
+import { dayKey, dayOf } from '../dates';
+import { t } from '../i18n';
+import { useJobRecords } from '../jobs/job-records';
+import { jobName } from '../jobs/names';
+import { useOfficeNow } from '../use-now';
+import { usePhoneBack } from '../navigation/use-phone-back';
+import { useSyncEngine } from '../sync/sync-context';
+import { madeAt } from '../sync/uuid';
 
 /**
- * My expenses (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): the person's claims with each
- * one's state, and a claim made or changed while it is a draft: lines with their category, day,
- * amount, job or office spending and receipt photo, then sent for approval, which needs a receipt
- * on every line. A claim names its company, chosen by a person of several before anything else in
- * it. Made with no signal, a claim is kept on the phone and sent later (FLD-01); one being filled
- * stays through a lock, and leaving it unsaved asks first.
+ * My claims (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): what is to be paid back, each
+ * claim with where it stands, and a page for a claim and for each of its spends. A claim names its
+ * company, chosen by a person of several before anything else in it. It is kept on the phone as it
+ * is typed, several at once, and handed over as the person leaves it once each spend is complete;
+ * it is sent for approval with a receipt on every spend, on their press (FLD-01).
  */
-export function ExpensesScreen({ capture = deviceCapture }: { capture?: Capture }) {
+export function ExpensesScreen({
+  capture = deviceCapture,
+  shown = true,
+  onChoose = () => undefined,
+}: {
+  capture?: Capture;
+  /** The router keeps the screen while another shows: what was typed is handed over then. */
+  shown?: boolean;
+  /** Opens Changes to check, where one of two versions of a claim is chosen. */
+  onChoose?: () => void;
+}) {
   const engine = useSyncEngine();
-  const [version, setVersion] = useState(0);
-  const records = useCaptureRecords(engine, version);
-  const status = useSyncStatus(engine);
-  const work = useDraft(engine, 'claim', null, NO_CLAIM);
-  const { claim: draft, localPhotos } = work.value;
-  const [leaving, setLeaving] = useState(false);
-  const [cameraFor, setCameraFor] = useState<string | undefined>(undefined);
-  const [problem, setProblem] = useState<DraftProblem | undefined>(undefined);
-  const [saved, setSaved] = useState<'draft' | 'sent' | undefined>(undefined);
-  const [saving, setSaving] = useState(false);
-  const several = records.companies.length > 1;
-  const companyName = (entityId: number | null) =>
-    records.companies.find((c) => c.entityId === entityId)?.name;
+  const records = useCaptureRecords(engine);
+  const jobs = useJobRecords(engine);
+  const { ready, unkept, values } = useDraftsOf(engine, 'claim');
+  const [claimId, setClaimId] = useState<string | undefined>(undefined);
+  /** A claim begun a moment ago, with nothing in it yet: it is no draft until something is. */
+  const [begun, setBegun] = useState<ClaimWork | undefined>(undefined);
+  const [spendId, setSpendId] = useState<string | undefined>(undefined);
+  const [camera, setCamera] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [sent, setSent] = useState(false);
 
+  const sources = {
+    office: records.claims,
+    waiting: records.waitingClaims,
+    drafts: values as ClaimWork[],
+    before: records.claimDrafts,
+  };
+  const now = useOfficeNow(engine, capture.now);
+  const kept = claimId === undefined ? undefined : claimWork(claimId, sources);
+  // Something of it is on the phone: what the page began with says nothing of it any more.
+  if (begun !== undefined && kept !== undefined) setBegun(undefined);
+  const work = kept ?? (begun?.claim?.id === claimId ? begun : undefined);
+  const claim = work?.claim ?? undefined;
+  const spendAt = claim?.lines.findIndex((l) => l.id === spendId) ?? -1;
+  const spend = claim?.lines[spendAt];
+
+  // Leaving the claim, by the way back, for another place of the app, or with the app itself.
+  const open = useRef(claimId);
+  useEffect(() => {
+    open.current = claimId;
+  });
+  useEffect(() => {
+    const handOver = (left: boolean) => {
+      if (open.current !== undefined) {
+        // A full phone: it stays typed, and goes at the next chance.
+        void handOverClaim(engine, open.current, { left }).catch(() => undefined);
+      }
+    };
+    if (!shown) {
+      setCamera(false);
+      setSent(false);
+      handOver(true);
+      return;
+    }
+    const away = AppState.addEventListener('change', (next) => {
+      if (next !== 'active') handOver(false);
+    });
+    return () => {
+      away.remove();
+    };
+  }, [engine, shown]);
+  // A draft that says no more than what was handed over is over: the office's may be the later one.
+  useEffect(() => {
+    void dropSpentDrafts(engine, open.current).catch(() => undefined);
+  }, [engine, records]);
+  useEffect(
+    () => () => {
+      const id = open.current;
+      if (id !== undefined) void handOverClaim(engine, id, { left: true }).catch(() => undefined);
+    },
+    [engine],
+  );
+
+  const edit = (update: (claim: OpenClaim) => OpenClaim) => {
+    if (work === undefined) return;
+    changeClaim(engine, work, (now) =>
+      now.claim === null ? now : { ...now, claim: update(now.claim) },
+    );
+  };
+  const change = (id: string, patch: Partial<DraftLine>) => {
+    edit((now) => ({
+      ...now,
+      lines: now.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+    }));
+  };
   const newLine = (): DraftLine => ({
     id: engine.newRecordId(),
-    category: 'travel',
-    spentOn: istDay(capture.now()),
+    category: null,
+    spentOn: typedDay(dayKey(now)),
     amount: '',
     description: '',
     receiptFileId: null,
     projectId: null,
   });
-  const edit = (update: (claim: OpenClaim) => OpenClaim) => {
-    work.change((now) => (now.claim === null ? now : { ...now, claim: update(now.claim) }));
+  const leaveClaim = () => {
+    const id = claimId;
+    setClaimId(undefined);
+    setSpendId(undefined);
+    setFailed(false);
+    if (id !== undefined) {
+      void handOverClaim(engine, id, { left: true }).catch(() => undefined);
+    }
   };
-  const change = (id: string, patch: Partial<DraftLine>) => {
-    edit((claim) => ({
-      ...claim,
-      lines: claim.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)),
-    }));
+  const leaveSpend = () => {
+    setSpendId(undefined);
+    if (spend !== undefined && untouched(spend)) {
+      edit((now) => ({ ...now, lines: now.lines.filter((l) => l.id !== spend.id) }));
+    }
   };
-  const open = (claim: OpenClaim) => {
-    setSaved(undefined);
-    setProblem(undefined);
-    setLeaving(false);
-    work.change(() => ({ claim, saved: claim, localPhotos: [] }));
-  };
-  const leave = () => {
-    setLeaving(false);
-    setProblem(undefined);
-    work.clear();
-  };
+  usePhoneBack(
+    !shown || camera || claim === undefined
+      ? undefined
+      : spend === undefined
+        ? leaveClaim
+        : leaveSpend,
+  );
 
-  const save = (submit: boolean) => {
-    if (draft?.entityId == null) return;
-    const claim = { ...draft, entityId: draft.entityId };
-    const found = draftProblem(claim, submit);
-    setProblem(found);
-    setLeaving(false);
-    if (found !== undefined) return;
-    setSaving(true);
-    void saveClaim(engine, claim, { submit, localPhotos: new Set(localPhotos) })
-      .then(() => {
-        setSaved(submit ? 'sent' : 'draft');
-        if (submit) work.clear();
-        else {
-          // What was typed again while it was being saved stays, and is not saved yet.
-          work.change((now) => ({
-            ...now,
-            claim: now.claim === null ? null : { ...now.claim, known: true },
-            saved: { ...claim, known: true },
-          }));
-        }
-        setVersion((v) => v + 1);
-      })
-      .finally(() => {
-        setSaving(false);
-      });
-  };
-
-  if (!work.ready) return <Screen title={t('expenses.title')}>{null}</Screen>;
-
-  if (cameraFor !== undefined && draft?.entityId != null) {
-    const { entityId } = draft;
+  if (!records.read || !jobs.read || !ready) {
     return (
-      <Screen title={t('expenses.receiptTitle')}>
-        <capture.Camera
-          facing="back"
-          onTaken={async (taken) => {
-            const photoId = await keepReceipt(engine, {
-              entityId,
-              photo: taken,
-              at: capture.now().toISOString(),
-            });
-            work.change((now) => ({ ...now, localPhotos: [...now.localPhotos, photoId] }));
-            change(cameraFor, { receiptFileId: photoId });
-            setCameraFor(undefined);
-          }}
-          onCancel={() => {
-            setCameraFor(undefined);
-          }}
-        />
-      </Screen>
+      <Page title={t('expenses.title')}>
+        <Bones label={t('today.reading')} />
+      </Page>
     );
   }
 
-  if (draft !== null) {
-    const name = companyName(draft.entityId);
-    // The receipts are filed under the claim's company as they are taken, so it stays with them.
-    const choosing = several && !draft.known && draft.lines.every((l) => l.receiptFileId === null);
-    const close = leaving ? (
-      <>
-        <Notice>{t('expenses.leaveUnsaved')}</Notice>
-        <Button
-          label={t('expenses.stay')}
-          onPress={() => {
-            setLeaving(false);
-          }}
-        />
-        <Button variant="secondary" label={t('expenses.leave')} onPress={leave} />
-      </>
-    ) : (
-      <Button
-        variant="secondary"
-        label={t('expenses.close')}
-        onPress={() => {
-          if (claimUnsaved(work.value)) setLeaving(true);
-          else leave();
+  // What is open left the phone, or was sent from elsewhere: nothing of it opens again by itself.
+  const row = claimRows(sources).find(({ id }) => id === claimId);
+  const standing = row?.standing;
+  const crossed = row?.crossed === true;
+  if (
+    claimId !== undefined &&
+    !sending &&
+    !crossed &&
+    // A spend being typed is not taken from under the person: its claim closes as they leave it.
+    !(standing === 'toChoose' && spend !== undefined) &&
+    (claim === undefined || (standing !== undefined && !isOpen(standing)))
+  ) {
+    setClaimId(undefined);
+  }
+  if (spendId !== undefined && spend === undefined) setSpendId(undefined);
+  if (camera && spend === undefined) setCamera(false);
+
+  const notKept = failed ? t('drafts.notDone') : unkept ? t('drafts.notKept') : undefined;
+
+  if (claim === undefined) {
+    return (
+      <ClaimList
+        rows={claimRows(sources)}
+        office={records.claims}
+        companies={records.companies}
+        sent={sent}
+        empty={
+          records.companies.length === 0
+            ? { title: t('today.notReachedTitle'), detail: t('expenses.noCompany') }
+            : { title: t('expenses.emptyTitle'), detail: t('expenses.emptyBody') }
+        }
+        onNew={
+          records.companies.length === 0
+            ? undefined
+            : () => {
+                const [company, second] = records.companies;
+                const id = engine.newRecordId();
+                const first = newLine();
+                // One company pays: the first spend at once. Of several, the person chooses first.
+                const only = second === undefined ? company?.entityId : undefined;
+                setSent(false);
+                setBegun({
+                  claim: {
+                    id,
+                    entityId: only ?? null,
+                    known: false,
+                    lines: only === undefined ? [] : [first],
+                  },
+                  saved: null,
+                  localPhotos: [],
+                });
+                setClaimId(id);
+                setSpendId(only === undefined ? undefined : first.id);
+              }
+        }
+        onOpen={(id) => {
+          setSent(false);
+          setClaimId(id);
+        }}
+        onChoose={onChoose}
+      />
+    );
+  }
+
+  const record = records.claims.find((c) => c.id === claim.id);
+  const began = record === undefined ? madeAt(claim.id) : Date.parse(record.createdAt);
+  const claimName = t('expenses.claimOf', { day: dayOf(began) });
+  const { entityId } = claim;
+
+  if (crossed && work !== undefined && record !== undefined) {
+    const mine = onlyTyped(work, record);
+    return (
+      <ClaimCrossed
+        at={began}
+        standing={standing ?? record.state}
+        mine={claim.lines}
+        office={record.lines}
+        left={mine.length}
+        onNewClaim={() => {
+          // Spends of their own, with their receipts: what the office has stays as it is.
+          const id = engine.newRecordId();
+          const next: ClaimWork = {
+            claim: {
+              id,
+              entityId,
+              known: false,
+              lines: mine.map((l) => ({ ...l, id: engine.newRecordId() })),
+            },
+            saved: null,
+            localPhotos: work.localPhotos,
+          };
+          changeClaim(engine, next, (held) => held);
+          void giveUpTyped(engine, { ...work, localPhotos: [] });
+          setClaimId(id);
+        }}
+        onGiveUp={() => {
+          void giveUpTyped(engine, work);
+          leaveClaim();
+        }}
+        onBack={leaveClaim}
+      />
+    );
+  }
+
+  if (spend !== undefined && camera && entityId !== null) {
+    const { id } = spend;
+    return (
+      <capture.Camera
+        key={id}
+        facing="back"
+        onTaken={async (photo, replaces) => {
+          const at = capture.now().toISOString();
+          const local = await keepReceipt(engine, { entityId, photo, at });
+          // An alert may have opened a job meanwhile: the claim is handed over by now, and a spend
+          // with nothing in it but this photo was left out of it.
+          const removed = { meanwhile: false };
+          await reviseClaim(engine, work ?? { claim, saved: null, localPhotos: [] }, (held) => {
+            if (held.claim === null) return held;
+            const { lines } = held.claim;
+            const there = lines.some((l) => l.id === id);
+            // One with something in it is not there because the person removed it meanwhile.
+            removed.meanwhile = !there && !untouched(spend);
+            if (removed.meanwhile) return held;
+            return {
+              ...held,
+              localPhotos: [...held.localPhotos.filter((p) => p !== replaces), local],
+              claim: {
+                ...held.claim,
+                lines: there
+                  ? lines.map((l) => (l.id === id ? { ...l, receiptFileId: local } : l))
+                  : [...lines, { ...spend, receiptFileId: local }],
+              },
+            };
+          });
+          if (removed.meanwhile) await dropReceipt(engine, local);
+          // Taken again: the earlier one goes only once the new one is kept.
+          if (replaces !== undefined) await dropReceipt(engine, replaces);
+          return local;
+        }}
+        onCancel={() => {
+          setCamera(false);
+        }}
+        page={{
+          title: t('expenses.receiptTitle'),
+          who: spendWho(spend, spendAt),
+          note: t('expenses.receiptNote'),
+          place: null,
+          onUse: () => {
+            setCamera(false);
+          },
         }}
       />
     );
-    const company = choosing ? (
-      <View className="gap-2" accessibilityRole="radiogroup">
-        <Body>{t('expenses.whichCompany')}</Body>
-        {records.companies.map((c) => (
-          <Choice
-            key={c.entityId}
-            label={c.name}
-            selected={c.entityId === draft.entityId}
-            onPress={() => {
-              if (c.entityId === draft.entityId) return;
-              // A job is one company's: the spends keep everything but the job of the other.
-              edit((claim) => ({
-                ...claim,
-                entityId: c.entityId,
-                lines: claim.lines.map((l) => ({ ...l, projectId: null })),
-              }));
-            }}
-          />
-        ))}
-      </View>
-    ) : name === undefined ? null : (
-      <Body>{t('expenses.company', { company: name })}</Body>
-    );
-    if (draft.entityId === null) {
-      return (
-        <Screen title={t('expenses.claimTitle')}>
-          {company}
-          {close}
-        </Screen>
-      );
-    }
+  }
+
+  if (spend !== undefined) {
     return (
-      <Screen title={t('expenses.claimTitle')}>
-        {company}
-        {several && !choosing && !draft.known ? (
-          <Body muted>{t('expenses.companyKept')}</Body>
-        ) : null}
-        {problem === undefined ? null : <Notice>{t(PROBLEM_KEYS[problem])}</Notice>}
-        <NotKept draft={work} />
-        {saved === 'draft' ? <Notice tone="info">{t('expenses.savedDraft')}</Notice> : null}
-        {draft.lines.length === 0 ? <Body muted>{t('expenses.noLines')}</Body> : null}
-        {draft.lines.map((line, index) => (
-          <View key={line.id} className="gap-3 rounded-lg border border-border bg-surface p-4">
-            <Body>{t('expenses.lineHeading', { number: index + 1 })}</Body>
-            <View className="gap-2" accessibilityRole="radiogroup">
-              <Body muted>{t('expenses.category')}</Body>
-              {EXPENSE_CATEGORIES.map((category) => (
-                <Choice
-                  key={category}
-                  label={t(`expenses.categories.${category}`)}
-                  selected={line.category === category}
-                  onPress={() => {
-                    change(line.id, { category });
-                  }}
-                />
-              ))}
-            </View>
-            <Field
-              label={t('expenses.spentOn')}
-              hint={t('expenses.spentOnHint')}
-              value={line.spentOn}
-              onChangeText={(spentOn) => {
-                change(line.id, { spentOn });
-              }}
-            />
-            <Field
-              label={t('expenses.amount')}
-              hint={t('expenses.amountHint')}
-              keyboardType="decimal-pad"
-              value={line.amount}
-              onChangeText={(amount) => {
-                change(line.id, { amount });
-              }}
-            />
-            <Field
-              label={t('expenses.description')}
-              value={line.description}
-              onChangeText={(description) => {
-                change(line.id, { description });
-              }}
-            />
-            <View className="gap-2" accessibilityRole="radiogroup">
-              <Body muted>{t('expenses.for')}</Body>
-              <Choice
-                label={t('expenses.overhead')}
-                selected={line.projectId === null}
-                onPress={() => {
-                  change(line.id, { projectId: null });
-                }}
-              />
-              {records.visits
-                .filter((v) => v.entityId === draft.entityId)
-                .map((v) => (
-                  <Choice
-                    key={v.projectId}
-                    label={jobChoice(v)}
-                    selected={line.projectId === v.projectId}
-                    onPress={() => {
-                      change(line.id, { projectId: v.projectId });
-                    }}
-                  />
-                ))}
-            </View>
-            <Body muted={line.receiptFileId === null}>
-              {line.receiptFileId === null ? t('expenses.noReceipt') : t('expenses.receiptAdded')}
-            </Body>
-            {/* F5: where the receipt's photo stands. */}
-            {line.receiptFileId === null ? null : <PhotoState photoId={line.receiptFileId} />}
-            <Button
-              variant="secondary"
-              label={line.receiptFileId === null ? t('expenses.addReceipt') : t('expenses.retake')}
-              onPress={() => {
-                setCameraFor(line.id);
-              }}
-            />
-            <Button
-              variant="secondary"
-              label={t('expenses.removeLine')}
-              onPress={() => {
-                edit((claim) => ({
-                  ...claim,
-                  lines: claim.lines.filter((l) => l.id !== line.id),
-                }));
-              }}
-            />
-          </View>
-        ))}
-        <Button
-          variant="secondary"
-          label={t('expenses.addLine')}
-          onPress={() => {
-            const line = newLine();
-            edit((claim) => ({ ...claim, lines: [...claim.lines, line] }));
-          }}
-        />
-        <Button
-          label={t('expenses.send')}
-          pending={saving}
-          onPress={() => {
-            save(true);
-          }}
-        />
-        <Button
-          variant="secondary"
-          label={t('expenses.saveDraft')}
-          pending={saving}
-          onPress={() => {
-            save(false);
-          }}
-        />
-        {close}
-      </Screen>
+      <SpendPage
+        key={spend.id}
+        line={spend}
+        number={spendAt + 1}
+        claimName={claimName}
+        jobs={jobs.projects
+          .filter((p) => p.entityId === entityId && p.state === 'active')
+          .sort((a, b) => a.projectNo.localeCompare(b.projectNo))
+          .map((p) => ({ id: p.id, label: jobName(p), number: p.projectNo }))}
+        now={now}
+        notKept={notKept}
+        onChange={(patch) => {
+          change(spend.id, patch);
+        }}
+        onPhotograph={() => {
+          setCamera(true);
+        }}
+        onRemoveReceipt={(photoId) => {
+          change(spend.id, { receiptFileId: null });
+          void dropReceipt(engine, photoId);
+        }}
+        onRemove={() => {
+          const photoId = spend.receiptFileId;
+          setSpendId(undefined);
+          edit((now) => ({ ...now, lines: now.lines.filter((l) => l.id !== spend.id) }));
+          if (photoId !== null) void dropReceipt(engine, photoId);
+        }}
+        onBack={leaveSpend}
+      />
     );
   }
 
   return (
-    <Screen title={t('expenses.title')}>
-      {saved === 'sent' ? <Notice tone="info">{t('expenses.sent')}</Notice> : null}
-      {status.waiting > 0 ? (
-        <Body muted>{t('sync.waiting', { count: status.waiting })}</Body>
-      ) : null}
-      <Button
-        label={t('expenses.newClaim')}
-        onPress={() => {
-          const [first] = records.companies;
-          if (first === undefined) return;
-          open({
-            id: engine.newRecordId(),
-            entityId: several ? null : first.entityId,
-            known: false,
-            lines: [newLine()],
+    <ClaimPage
+      key={claim.id}
+      claim={claim}
+      at={began}
+      standing={standing ?? 'onPhone'}
+      today={dayKey(now)}
+      companies={records.companies}
+      placeName={(projectId) => {
+        const project = jobs.projects.find((p) => p.id === projectId);
+        return project === undefined ? t('jobs.aJob') : (project.village ?? jobName(project));
+      }}
+      notKept={notKept}
+      sending={sending}
+      onCompany={(chosen) => {
+        if (chosen === entityId) return;
+        // A job is one company's: the spends keep everything but the job of the other.
+        edit((now) => ({
+          ...now,
+          entityId: chosen,
+          lines: now.lines.map((l) => ({ ...l, projectId: null })),
+        }));
+      }}
+      onSpend={setSpendId}
+      onAdd={() => {
+        const line = newLine();
+        edit((now) => ({ ...now, lines: [...now.lines, line] }));
+        setSpendId(line.id);
+      }}
+      onSend={() => {
+        if (work === undefined) return;
+        setSending(true);
+        setFailed(false);
+        sendClaim(engine, work)
+          .then(
+            (goes) => {
+              setClaimId(undefined);
+              setSent(goes);
+            },
+            () => {
+              setFailed(true);
+            },
+          )
+          .finally(() => {
+            setSending(false);
           });
-        }}
-      />
-      {records.companies.length === 0 ? <Body muted>{t('expenses.noCompany')}</Body> : null}
-      {records.claims.length === 0 ? (
-        <View className="gap-2 rounded-lg border border-border bg-surface p-6">
-          <Body>{t('expenses.emptyTitle')}</Body>
-          <Body muted>{t('expenses.emptyBody')}</Body>
-        </View>
-      ) : null}
-      {records.claims.map((claim) => {
-        const lines = (claim.lines ?? []) as DraftLine[];
-        const state = String(claim.state);
-        const label = t('expenses.claimRow', {
-          day: String(claim.createdAt).slice(0, 10),
-          total: rupees(String(claim.total)),
-          count: lines.length,
-        });
-        const stateText = t(STATE_KEYS[state] ?? 'expenses.states.submitted');
-        const name = several ? companyName(Number(claim.entityId)) : undefined;
-        const caption = name === undefined ? stateText : `${stateText} · ${name}`;
-        const openDraft = () => {
-          open({
-            id: claim.id,
-            entityId: Number(claim.entityId),
-            known: true,
-            lines: lines.map((l) => ({
-              id: l.id,
-              category: l.category,
-              spentOn: l.spentOn,
-              amount: moneyText(l.amount) ?? l.amount,
-              description: l.description,
-              receiptFileId: l.receiptFileId,
-              projectId: l.projectId,
-            })),
-          });
-        };
-        return (
-          <Pressable
-            key={claim.id}
-            accessibilityRole={state === 'draft' ? 'button' : 'text'}
-            accessibilityLabel={`${label} ${caption}`}
-            disabled={state !== 'draft'}
-            onPress={openDraft}
-            className="gap-1 rounded-lg border border-border bg-surface p-4"
-          >
-            <Text className="text-body-phone text-text">{label}</Text>
-            <Text className="text-caption text-text-muted">{caption}</Text>
-          </Pressable>
-        );
-      })}
-    </Screen>
+      }}
+      onBack={leaveClaim}
+    />
   );
+}
+
+/** `Fuel, ₹1,240.00`, as much of it as is typed. */
+function spendWho(line: DraftLine, at: number): string {
+  const amount = moneyText(line.amount);
+  const name = spendName(line, at);
+  return amount === undefined
+    ? name
+    : [name, t('expenses.rupees', { amount: rupees(amount) })].join(', ');
 }

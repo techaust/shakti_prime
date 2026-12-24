@@ -8,6 +8,7 @@ import {
   DecideLeaveInput,
   GetEmployeeInput,
   HrChoicesInput,
+  LeaveWithdrawalInput,
   ListEmployeesInput,
   ListHolidaysInput,
   ListLeaveTypesInput,
@@ -17,6 +18,7 @@ import {
   SetLeaveTypeInput,
   SetShiftInput,
   UpdateEmployeeInput,
+  WithdrawLeaveInput,
   type EmployeeDto,
   type EmployeePageDto,
   type EmployeeSheetDto,
@@ -24,10 +26,13 @@ import {
   type HolidayListDto,
   type HrChoicesDto,
   type LeaveMovementDto,
+  type LeaveDecidedDto,
   type LeaveRequestDto,
   type LeaveScreenDto,
   type LeaveTypeDto,
   type LeaveTypeListDto,
+  type LeaveWithdrawalDto,
+  type LeaveWithdrawnDto,
   type ShiftDto,
   type ShiftListDto,
 } from '@shakti/contracts';
@@ -42,6 +47,7 @@ import {
   getEmployee as getEmployeeQuery,
   getHrChoices as getHrChoicesQuery,
   getLeaveScreen as getLeaveScreenQuery,
+  getLeaveWithdrawal as getLeaveWithdrawalQuery,
   listEmployees as listEmployeesQuery,
   listHolidays as listHolidaysQuery,
   listLeaveTypes as listLeaveTypesQuery,
@@ -52,6 +58,7 @@ import {
   setLeaveType as setLeaveTypeCommand,
   setShift as setShiftCommand,
   updateEmployee as updateEmployeeCommand,
+  withdrawLeave as withdrawLeaveCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -165,14 +172,14 @@ export async function requestLeave(
 export async function approveLeave(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<LeaveRequestDto>> {
+): Promise<ActionResult<LeaveDecidedDto>> {
   return hrCommand('approveLeave', DecideLeaveInput, approveLeaveCommand, rawInput, idempotencyKey);
 }
 
 export async function rejectLeave(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<LeaveRequestDto>> {
+): Promise<ActionResult<LeaveDecidedDto>> {
   return hrCommand('rejectLeave', DecideLeaveInput, rejectLeaveCommand, rawInput, idempotencyKey);
 }
 
@@ -181,6 +188,20 @@ export async function cancelLeave(
   idempotencyKey?: unknown,
 ): Promise<ActionResult<LeaveRequestDto>> {
   return hrCommand('cancelLeave', CancelLeaveInput, cancelLeaveCommand, rawInput, idempotencyKey);
+}
+
+/** HR cancels approved leave, whole or its days after a last day kept. */
+export async function withdrawLeave(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<LeaveWithdrawnDto>> {
+  return hrCommand(
+    'withdrawLeave',
+    WithdrawLeaveInput,
+    withdrawLeaveCommand,
+    rawInput,
+    idempotencyKey,
+  );
 }
 
 export async function adjustLeave(
@@ -233,6 +254,20 @@ export async function getLeaveScreen(): Promise<ActionResult<LeaveScreenDto>> {
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => getLeaveScreenQuery(ctx), {
       name: 'getLeaveScreen',
+    });
+  });
+}
+
+/** What cancelling approved leave would do, shown before HR confirms it. */
+export async function getLeaveWithdrawal(
+  rawInput: unknown,
+): Promise<ActionResult<LeaveWithdrawalDto>> {
+  return toResult('getLeaveWithdrawal', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LeaveWithdrawalInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => getLeaveWithdrawalQuery(ctx, input), {
+      name: 'getLeaveWithdrawal',
     });
   });
 }

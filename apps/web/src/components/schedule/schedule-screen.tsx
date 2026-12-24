@@ -6,6 +6,7 @@ import type {
   ProjectVisitsDto,
   QueueItemDto,
   ScheduleBoardDto,
+  ScheduleConflictDto,
   ScheduleQueueDto,
   UnavailabilityDto,
   VisitCheckDto,
@@ -122,13 +123,18 @@ export function ScheduleScreen({
   const move = useCommand(moveSlot);
 
   const names = useMemo(
-    () => new Map([...people.all, ...(board?.people ?? [])].map((p) => [p.id, p.name])),
-    [people.all, board?.people],
+    () =>
+      new Map(
+        [...people.all, ...(board?.people ?? []), ...(board?.rows ?? []), ...crews].map((p) => [
+          p.id,
+          p.name,
+        ]),
+      ),
+    [people.all, board?.people, board?.rows, crews],
   );
   const nameOf = (id: string) => names.get(id) ?? t('someone');
-  const crewNames = new Map(crews.map((c) => [c.id, c.name]));
   const assigneeName = (s: { engineerId: string | null; crewId: string | null }) =>
-    s.engineerId !== null ? nameOf(s.engineerId) : (crewNames.get(s.crewId ?? '') ?? t('someone'));
+    nameOf(s.engineerId ?? s.crewId ?? '');
   const assignees = { engineers: people.engineers, crews };
 
   /** Closes the visit form; one a project's page opened also leaves the address, so it stays closed. */
@@ -166,6 +172,15 @@ export function ScheduleScreen({
   /** A drop: saved at once when it clashes with nothing, else the visit form asks a reason. */
   function dropped(slot: BoardSlotDto, to: SlotMove) {
     if (sameMove(slot, to)) return;
+    const askReason = (conflicts: ScheduleConflictDto[]) => {
+      setVisit({
+        mode: 'move',
+        entityId: state.entityId,
+        slot,
+        label: slotLabel(slot),
+        dropped: { ...to, conflicts },
+      });
+    };
     check.load(
       () =>
         checkScheduleVisit({
@@ -176,18 +191,20 @@ export function ScheduleScreen({
         }),
       (answer) => {
         if (answer.conflicts.length === 0) {
-          move.run({ entityId: state.entityId, slotId: slot.id, ...to }, () => {
-            refreshed(t('moved'));
-          });
+          move.run(
+            { entityId: state.entityId, slotId: slot.id, ...to },
+            () => {
+              refreshed(t('moved'));
+            },
+            {
+              onFailed: (failure) => {
+                if (failure.conflicts !== undefined) askReason(failure.conflicts);
+              },
+            },
+          );
           return;
         }
-        setVisit({
-          mode: 'move',
-          entityId: state.entityId,
-          slot,
-          label: slotLabel(slot),
-          dropped: { ...to, conflicts: answer.conflicts },
-        });
+        askReason(answer.conflicts);
       },
     );
   }

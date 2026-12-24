@@ -89,10 +89,13 @@ const SAME_PRESS_MS = 500;
  */
 function NotCalled({
   name,
+  backTo,
   onKeep,
   onLeave,
 }: {
   name: string;
+  /** Where the keyboard goes when the button that asked is off by then. */
+  backTo: () => HTMLElement | null;
   onKeep: () => void;
   onLeave: () => void;
 }) {
@@ -108,6 +111,7 @@ function NotCalled({
       confirmLabel={t('save')}
       keepLabel={t('keep')}
       failed={common('openFailed')}
+      returnFocusTo={() => [backTo()]}
       onConfirm={() => {
         if (performance.now() - askedAt >= SAME_PRESS_MS) onKeep();
       }}
@@ -135,6 +139,13 @@ export function Outcomes({
   const t = useTranslations('calling.outcomes');
   useLoadedAhead(OPENS_LATER);
   const suggestedNote = useId();
+  // The button that was pressed goes off with its press, and the keyboard would be left at the
+  // start of the page: it stays with the outcomes.
+  const list = useRef<HTMLUListElement>(null);
+  const waits = call.logging.onItsWay;
+  useEffect(() => {
+    if (waits && list.current?.contains(document.activeElement)) list.current.focus();
+  }, [waits]);
   const { lead, logging } = call;
   if (lead?.canLog !== true) return null;
   const { picked, saving, onItsWay, leaving, failure } = logging;
@@ -161,7 +172,11 @@ export function Outcomes({
         <p className="text-text-muted">{t('none')}</p>
       ) : (
         // Two beside each other, or one where large letters would break a word.
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(8.5rem,50%-0.25rem)),1fr))] gap-2 @2xl:grid-cols-4">
+        <ul
+          ref={list}
+          tabIndex={-1}
+          className="grid outline-none grid-cols-[repeat(auto-fit,minmax(min(100%,max(8.5rem,50%-0.25rem)),1fr))] gap-2 @2xl:grid-cols-4"
+        >
           {outcomes.map((outcome) => {
             const suggested = outcome.id === marked;
             return (
@@ -201,6 +216,7 @@ export function Outcomes({
         <NotCalled
           key={lead.opportunityId}
           name={lead.customerName}
+          backTo={() => list.current}
           onKeep={() => {
             logging.pick(picked.outcome, true);
           }}

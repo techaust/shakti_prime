@@ -197,6 +197,18 @@ describe('Admin › Teams on the first day', () => {
     expect(html).toContain('2 open leads left behind');
     // The people of a team with nobody in it are opened all the same: the leads are moved there.
     expect(html).toContain('No one in North');
+    expect(html).not.toContain('see every lead');
+  });
+
+  it('says in words that leads left behind are not known, for whoever does not see every lead', () => {
+    const html = page([{ ...live, leadsLeft: null }], 0);
+    expect(html).toContain('this page can&#x27;t say if open leads were left behind on a team.');
+    expect(html).not.toContain('left behind</');
+    // The people of the team still open, where it says whom to ask.
+    expect(html).toContain('No one in North');
+    const sheet = render(<LeadsLeft left={null} onMoveLeads={vi.fn()} />);
+    expect(sheet).toContain('open leads that people left behind on this team are not listed.');
+    expect(sheet).toContain('Ask a General Manager');
   });
 });
 
@@ -285,7 +297,7 @@ describe('the team in the invitation and Change roles', () => {
     choices: RoleChoices,
     more: {
       current?: EntityRoleDto[];
-      openLeads?: OpenLeadsDto[];
+      openLeads?: OpenLeadsDto[] | null;
       options?: TeamOptionsDto;
       errorRow?: number;
     } = {},
@@ -355,6 +367,18 @@ describe('the team in the invitation and Change roles', () => {
     expect(field(caller(''), { current: at(TEAM.id), openLeads: none })).toContain(
       'Their customers, their orders, and the tasks and chats about their own leads leave the team with them. No team lead will see this work.',
     );
+  });
+
+  it('gives no number to whoever does not see every lead, and says what it cannot say', () => {
+    const current: EntityRoleDto[] = [{ entityId: 1, roleKey: 'sales_team_lead', teamId: TEAM.id }];
+    const leaves = field(lead(''), { current, openLeads: null });
+    expect(leaves).toContain('Their leads, customers and orders leave the team with them');
+    expect(leaves).not.toContain('open lead');
+    // They have no role there now, and may still own leads from before.
+    const back = field(lead(TEAM.id), { openLeads: null });
+    expect(back).toContain('say if they still have open leads in this company.');
+    expect(field(lead(TEAM.id), { openLeads: [] })).not.toContain('still have open leads');
+    expect(field(lead(TEAM.id))).not.toContain('still have open leads');
   });
 
   it('never says a team lead sees the work where the team has none', () => {

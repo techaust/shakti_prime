@@ -1,0 +1,147 @@
+import type { LeaderboardRowDto, MyProgressDto, TeamProgressDto } from '@shakti/contracts';
+import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { renderToReadableStream } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
+import { CallerSection, LeadSection } from './sections';
+
+// The server's translator reads the request's catalogue; here it is the English one.
+vi.mock('next-intl/server', () => ({
+  getTranslations: (namespace: string) =>
+    Promise.resolve(
+      createTranslator({ locale: 'en', messages: en, namespace: namespace as 'home' }),
+    ),
+}));
+
+const COMPANIES = { 1: 'Shakti Supreme' };
+/** A section and the server components inside it, waited for as the page waits for them. */
+async function render(section: Promise<React.ReactNode>): Promise<string> {
+  const stream = await renderToReadableStream(
+    <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+      {await section}
+    </NextIntlClientProvider>,
+  );
+  await stream.allReady;
+  return new Response(stream).text();
+}
+
+describe('Home of somebody in no team', () => {
+  it('gives a team lead one reason for their team and its queues, never that nobody calls', async () => {
+    const html = await render(
+      LeadSection({
+        teams: [],
+        queues: [],
+        period: 'day',
+        metric: 'calls',
+        companies: COMPANIES,
+      }),
+    );
+    expect(html).toContain(en.common.notInTeam);
+    expect(html).not.toContain(en.calling.team.empty);
+  });
+
+  it('tells a caller why no target is set, by whether they are in a team', async () => {
+    const progress: MyProgressDto[] = [{ entityId: 1, periods: [] }];
+    const home = (inTeam: boolean) =>
+      render(CallerSection({ queue: [], progress, companies: COMPANIES, inTeam }));
+    expect(await home(false)).toContain(en.home.caller.targetsNoTeam);
+    expect(await home(false)).not.toContain(en.home.caller.targetsEmpty);
+    expect(await home(true)).toContain(en.home.caller.targetsEmpty);
+  });
+});
+
+describe('the leaderboard says who came or left in the period', () => {
+  const NOON = (day: string) => `2031-05-${day}T06:30:00.000Z`;
+  const row = (callerName: string, over: Partial<LeaderboardRowDto> = {}): LeaderboardRowDto => ({
+    callerId: callerName,
+    callerName,
+    inTeam: true,
+    joinedAt: null,
+    leftAt: null,
+    whyNoTarget: null,
+    metrics: (['calls', 'qualified', 'orders', 'kw'] as const).map((metric) => ({
+      metric,
+      target: null,
+      actual: 1,
+      fraction: null,
+    })),
+    ...over,
+  });
+  const home = (leaderboard: LeaderboardRowDto[]) => {
+    const team: TeamProgressDto = {
+      entityId: 1,
+      teamId: 'team',
+      teamName: 'North team',
+      period: 'month',
+      startsOn: '2031-05-01',
+      endsOn: '2031-05-31',
+      metric: 'calls',
+      team: [],
+      leaderboard,
+    };
+    return render(
+      LeadSection({
+        teams: [team],
+        queues: [],
+        period: 'month',
+        metric: 'calls',
+        companies: COMPANIES,
+      }),
+    );
+  };
+  /** How often a sentence stands on the page: once on the cards and once in the table. */
+  const times = (html: string, words: string) => html.split(words).length - 1;
+
+  it('under each name, on the cards and in the table, with one note for the team', async () => {
+    const html = await home([
+      row('Joined', { joinedAt: NOON('14') }),
+      row('Left', { inTeam: false, leftAt: NOON('15') }),
+      row('Passing', { inTeam: false, joinedAt: NOON('12'), leftAt: NOON('16') }),
+      row('One day', { inTeam: false, joinedAt: NOON('17'), leftAt: '2031-05-17T10:30:00.000Z' }),
+      row('Back', { joinedAt: NOON('19'), leftAt: NOON('18') }),
+    ]);
+    for (const words of [
+      'Joined on 14-05-2031',
+      'Left on 15-05-2031',
+      'In the team from 12-05-2031 to 16-05-2031',
+      'In the team on 17-05-2031',
+      'Came back on 19-05-2031',
+    ]) {
+      expect({ words, times: times(html, words) }).toEqual({ words, times: 2 });
+    }
+    expect(times(html, 'for the time they were in this team.')).toBe(1);
+  });
+
+  it('nothing of who was there throughout, nor of somebody here whose role logs no calls', async () => {
+    const html = await home([row('Here'), row('Storekeeper', { inTeam: false })]);
+    expect(html).toContain('Storekeeper');
+    expect(html).not.toMatch(/Joined on|Left on|In the team|Came back/);
+    expect(html).not.toContain('for the time they were in this team.');
+  });
+
+  it('a word why somebody has no target there, beside the name, on the cards and in the table', async () => {
+    const html = await home([
+      row('Unset', { whyNoTarget: 'not_set' }),
+      row('Suspended', { inTeam: false, whyNoTarget: 'cannot_sign_in' }),
+      row('Storekeeper', { inTeam: false, whyNoTarget: 'logs_no_calls' }),
+    ]);
+    for (const words of [
+      'No target set',
+      'Can&#x27;t sign in now, so no target is shown',
+      'Doesn&#x27;t log calls now, so no target is shown',
+    ]) {
+      expect({ words, times: times(html, words) }).toEqual({ words, times: 2 });
+    }
+  });
+
+  it('no such word of who left, nor of who has a target; and a caption true of everybody', async () => {
+    const aimed = row('Aimed');
+    aimed.metrics = aimed.metrics.map((m) => ({ ...m, target: 40, fraction: 0.025 }));
+    const html = await home([aimed, row('Left', { inTeam: false, leftAt: NOON('15') })]);
+    expect(html).toContain('of 40 (3%)');
+    expect(html).not.toMatch(/No target set|no target is shown/);
+    // Who left is no caller of the team, and only who is one now has a target beside the figures.
+    expect(times(html, 'Work done in your team, ranked by Calls for This month')).toBe(3);
+    expect(html).not.toContain('each against their target');
+  });
+});

@@ -3,6 +3,7 @@
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import type { Ref } from 'react';
 
 /**
  * What a page offers beside its buttons, for the header's `more` (docs/08-design-system.md §5): the
@@ -12,16 +13,20 @@ import Link from 'next/link';
 export function PageMore({
   label,
   items,
+  buttonRef,
 }: {
   /** The button's name: "More actions for SO-1184". */
   label: string;
   items: readonly MoreItem[];
+  /** The button, for the `returnFocusTo` of a question or a dialog that an item opens. */
+  buttonRef?: Ref<HTMLButtonElement>;
 }) {
   const t = useTranslations('shell');
   return (
     <MoreMenu
       label={label}
       items={items}
+      {...(buttonRef === undefined ? {} : { buttonRef })}
       failed={t('moreFailed')}
       linkAs={Link as NonNullable<Parameters<typeof MoreMenu>[0]['linkAs']>}
     />

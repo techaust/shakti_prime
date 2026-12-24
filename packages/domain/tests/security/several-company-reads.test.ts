@@ -169,6 +169,18 @@ describe('a reason is no wider than it is true', () => {
     }
   });
 
+  it('says of the counts of Teams who is given them', () => {
+    for (const call of [
+      'countOpenLeads countOpenLeads',
+      'listTeamPeople listTeamPeople',
+      'loadTeams teamsScreen',
+    ]) {
+      expect(reasonOf('apps/web/src/actions/teams.ts', call), call).toMatch(
+        /^Open leads are counted only for whoever reads every lead/,
+      );
+    }
+  });
+
   it('holds a member’s queue and board to a company, not to one’s own rows', () => {
     for (const [file, call] of [
       ['apps/web/src/actions/calling.ts', 'queuePage listCallQueue'],

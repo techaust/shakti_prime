@@ -1,6 +1,13 @@
 import { ListChatsInput, type ChatDto, type ChatPageDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { refreshed, refreshInput, WAITING_POLL_MS, withNextPage, type ChatList } from './waiting';
+import {
+  refreshed,
+  readAgain,
+  WAITING_POLL_MS,
+  withNextPage,
+  without,
+  type ChatList,
+} from './waiting';
 
 /** A chat whose customer last wrote at a minute of the day; its id follows the minute. */
 const chat = (minute: number): ChatDto =>
@@ -87,15 +94,41 @@ describe('the pages of a list of chats', () => {
     expect(next.cursor).toBeNull();
   });
 
-  it('asks for as many as it shows, within what one read answers', () => {
-    const of = (n: number): ChatList => ({
-      items: Array.from({ length: n }, () => chat(1)),
-      cursor: null,
-    });
-    expect([0, 25, 40, 90].map((n) => refreshInput(of(n)).limit)).toEqual([25, 25, 40, 50]);
-    for (const n of [0, 90]) {
-      expect(ListChatsInput.safeParse({ view: 'all', ...refreshInput(of(n)) }).success).toBe(true);
+  it('reads as many pages as cover the rows it shows, and at least its own page', async () => {
+    const list = Array.from({ length: 130 }, (_, i) => ({ ...chat(1), id: String(i) }));
+    const reads: { limit: number; cursor?: string }[] = [];
+    const read = (failAt?: number) => (input: { limit: number; cursor?: string }) => {
+      reads.push(input);
+      if (reads.length === failAt) return Promise.resolve(undefined);
+      const from = input.cursor === undefined ? 0 : Number(input.cursor) + 1;
+      const items = list.slice(from, from + input.limit);
+      return Promise.resolve(page(items, items.at(-1)?.id ?? null));
+    };
+    const of = (n: number): ChatList => ({ items: list.slice(0, n), cursor: null });
+    for (const [shown, limits] of [
+      [0, [25]],
+      [40, [40]],
+      [120, [50, 50, 20]],
+    ] as const) {
+      reads.length = 0;
+      const again = await readAgain(of(shown), read());
+      expect(reads.map((r) => r.limit)).toEqual(limits);
+      expect(again?.items.map((t) => t.id)).toEqual(of(Math.max(shown, 25)).items.map((t) => t.id));
+      for (const r of reads) {
+        expect(ListChatsInput.safeParse({ view: 'all', ...r }).success).toBe(true);
+      }
     }
+    // A page that fails leaves what was read before it, and nothing when it is the first.
+    reads.length = 0;
+    expect(await readAgain(of(120), read(2))).toMatchObject({ nextCursor: '49' });
+    reads.length = 0;
+    expect(await readAgain(of(120), read(1))).toBeUndefined();
     expect(WAITING_POLL_MS).toBe(15_000);
+  });
+
+  it('is without a chat that was answered', () => {
+    const list: ChatList = { items: [chat(10), chat(20)], cursor: 'after-20' };
+    expect(minutes(without(list, chat(10).id))).toEqual([20]);
+    expect(without(list, chat(10).id).cursor).toBe('after-20');
   });
 });

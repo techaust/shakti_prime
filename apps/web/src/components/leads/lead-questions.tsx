@@ -53,7 +53,7 @@ export interface AskedLead {
    * Who looks after it now, whom Give to someone else leaves out and whose calls a call back comes
    * up in; null for nobody.
    */
-  owner: { id: string; name?: string | null } | null;
+  owner: { id: string; name?: string | null; isReader?: boolean } | null;
 }
 
 /** What was answered, once the server has taken it, for the sentence that says so. */
@@ -264,7 +264,9 @@ function CallBackQuestion(props: AskProps) {
       detail={
         lead.owner === null
           ? t('introTask')
-          : t('intro', { person: lead.owner.name ?? t('theirPerson') })
+          : lead.owner.isReader === true
+            ? t('introYours')
+            : t('intro', { person: lead.owner.name ?? t('theirPerson') })
       }
       confirmLabel={t('submit')}
       pending={pending}

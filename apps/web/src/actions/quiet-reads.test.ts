@@ -37,6 +37,7 @@ const { noticeCount } = await import('./notifications');
 const { getImportJob } = await import('./imports');
 const { recheckKnowledgeFiles } = await import('./knowledge');
 const { recheckChats } = await import('./messaging');
+const { recheckConciergeDraft } = await import('./concierge');
 const { recheckCallQueue } = await import('./calling');
 const { recheckConvertingBoard } = await import('./converting');
 const { recheckLeadPage } = await import('./leads-page');
@@ -52,6 +53,11 @@ describe('the background reads never extend the session (WEB-8)', () => {
     ['the vault’s re-read', () => recheckKnowledgeFiles()],
     ['the drafted replies’ re-read', () => recheckAnsweredMessages()],
     ['the waiting chats’ re-read', () => recheckChats({ view: 'waiting', limit: 25 })],
+    [
+      'the assistant’s draft on an open chat',
+      () =>
+        recheckConciergeDraft({ entityId: 1, threadId: '01990000-0000-7000-8000-00000000c004' }),
+    ],
     ['the calling queue’s re-read', () => recheckCallQueue({ limit: 50 })],
     ['the converters’ list’s re-read', () => recheckConvertingBoard({})],
     [

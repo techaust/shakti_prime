@@ -18,7 +18,11 @@ vi.mock('../../actions/leads-page', () => ({ listLeadPeople: vi.fn() }));
 const { LeadQuestionDialog } = await import('./lead-questions');
 
 const words = en.leadBoard.callBackDialog;
-const owner = { id: '01990000-0000-7000-8000-00000000a001', name: 'Kavita Sharma' };
+const owner = {
+  id: '01990000-0000-7000-8000-00000000a001',
+  name: 'Kavita Sharma',
+  isReader: false,
+};
 
 /** Asks when to call back, on a lead of `owner`'s. */
 async function ask(over: Parameters<typeof leadFixture>[0] = { owner }): Promise<void> {
@@ -66,6 +70,15 @@ describe('a call back set on a lead', () => {
       dueAt: '2030-03-05T05:30:00.000Z',
       assigneeId: owner.id,
     });
+  });
+
+  it('says that it comes up in their own calls to whoever looks after the lead', async () => {
+    await ask({ owner: { ...owner, isReader: true } });
+    expect(document.body.textContent).toContain(words.introYours);
+    expect(document.body.textContent).not.toContain(owner.name);
+    await at('2030-03-05T11:00');
+    await set();
+    expect(createTask.mock.calls[0]?.[0]).toMatchObject({ assigneeId: owner.id });
   });
 
   it('is a task of the one who sets it while nobody has the lead', async () => {

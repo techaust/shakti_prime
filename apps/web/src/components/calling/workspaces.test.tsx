@@ -111,6 +111,15 @@ const { CallingScreen } = await import('./calling-screen');
 const { ConvertingScreen } = await import('../converting/converting-screen');
 const { READY_RETRY_MS } = await import('./use-dialling');
 const { READ_AGAIN_MS } = await import('./use-read-again');
+// These come beside the page's own code: fetched before the first test, they are there at once in
+// each, on a busy machine too.
+await Promise.all([
+  import('./call-area'),
+  import('./outcomes'),
+  import('./outcome-dialog'),
+  import('./last-call-line'),
+  import('../leads/lead-band'),
+]);
 
 const NOW = '2030-03-05T10:00:00.000Z';
 const id = (tail: string) => `01990000-0000-7000-8000-00000000${tail}`;
@@ -363,7 +372,7 @@ const clockNow = performance.now.bind(performance);
 const asked = () => document.querySelector('[role="alertdialog"]');
 /** The same, once its code is here, which comes when it is first asked. */
 async function question(): Promise<Element | null> {
-  for (let tries = 0; asked() === null && tries < 50; tries += 1) {
+  for (let tries = 0; asked() === null && tries < 1_000; tries += 1) {
     await act(() => new Promise((resolve) => setTimeout(resolve, 5)));
   }
   return asked();
@@ -503,6 +512,24 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(heading()).toContain(NAMES.a);
     await sendNow();
     expect(calls('logCall')).toHaveLength(0);
+    // The result given instead was meant: it is of the same call, and is asked nothing.
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(last('logCall').input.opportunityId).toBe(leadId('a'));
+  });
+
+  it('waits with Call until it is known whether the company has a line', async () => {
+    atOnce.delete('dialReadiness');
+    await start();
+    expect(callButton().disabled).toBe(true);
+    await press('d');
+    expect(calls('dialNumber')).toHaveLength(0);
+    await last('dialReadiness').ok(READY);
+    expect(callButton().disabled).toBe(false);
+    await press('d');
+    expect(calls('dialNumber')).toHaveLength(0);
+    expect(calls('dialCall')).toHaveLength(1);
   });
 
   // An outcome belongs to a customer somebody was called about (the review of vs-leads, finding 1).
@@ -892,7 +919,8 @@ describe.each([
       (b) => b.textContent,
     );
   /** The open lead's name with the line under it. */
-  const header = () => host.querySelector('h1')?.parentElement?.parentElement?.textContent;
+  const header = () =>
+    host.querySelector('h1')?.parentElement?.parentElement?.parentElement?.textContent;
 
   it('names the company on each lead found and on the one that opens', async () => {
     await mount(screen(true));
@@ -1086,6 +1114,30 @@ describe('Converting, a lead on its way', () => {
     expect(calls('loadLeadPage')).toHaveLength(1);
     await arrive('b');
     expect(host.querySelector('nav a[aria-current]')?.textContent).toContain(en.leadPage.tab.size);
+  });
+
+  it.each([
+    ['at once', true],
+    ['after the question', false],
+  ])('keeps the keyboard with the outcomes whose button saved %s', async (_, called) => {
+    // Everything stands in sight, as far as this page without a layout can say.
+    vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 9, 9),
+    ] as unknown as DOMRectList);
+    atOnce.set('dialReadiness', () => NO_LINE);
+    await mount(converting());
+    await press('l');
+    if (called) {
+      await press('d');
+      await last('dialNumber').ok({ e164: '+919800000191', dialledAt: NOW });
+    }
+    const pressed = button('Not reachable');
+    pressed.focus();
+    await click(pressed);
+    if (!called) await answer(NOT_CALLED.save);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    expect(button('Not reachable').disabled).toBe(true);
+    expect(document.activeElement).toBe(button('Not reachable').closest('ul'));
   });
 
   it('keeps the lead open once its call is saved', async () => {

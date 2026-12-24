@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
@@ -17,7 +18,9 @@ import { seededUsers, VISIT_JOURNEY } from './support/users';
 // mapped. The Project Manager books the waiting project's visit from the slot finder's free times
 // and confirms it in the one save; the board shows it booked beside the assistant's proposal,
 // still waiting for a person; the customer's chat then holds the confirmation once, and the
-// assistant's offer with the customer's pick. No name or number here is client data.
+// assistant's offer with the customer's pick. The Project Manager then cancels the booked visit: the
+// question says that the customer is told on WhatsApp, and the chat holds that message once. No name
+// or number here is client data.
 
 function scheduleOf(day: string, tab: 'board' | 'queue') {
   const company = String(VISIT_JOURNEY.entityId);
@@ -86,6 +89,13 @@ test.describe('as the Project Manager, booking a visit', () => {
   });
 });
 
+/** The customer's messages made from one template, in their open chat. */
+const sentOf = (page: Page, label: string) =>
+  page
+    .getByRole('list', { name: /messages/i })
+    .getByRole('listitem')
+    .filter({ hasText: label });
+
 test.describe('as an Executive, the customer’s chat', () => {
   test.use(signedInAs('executive'));
 
@@ -96,11 +106,7 @@ test.describe('as an Executive, the customer’s chat', () => {
     const threadId = seededUsers().visits.threads[project];
     const company = String(VISIT_JOURNEY.entityId);
     const chat = `/messages?company=${company}&thread=${threadId}`;
-    const confirmation = (p: typeof page) =>
-      p
-        .getByRole('list', { name: /messages/i })
-        .getByRole('listitem')
-        .filter({ hasText: VISIT_JOURNEY.template.label });
+    const confirmation = (p: Page) => sentOf(p, VISIT_JOURNEY.template.label);
     // The confirmation is queued by the event worker after the booking's commit.
     await expect
       .poll(
@@ -118,5 +124,52 @@ test.describe('as an Executive, the customer’s chat', () => {
     await expect(offers).toContainText('Waiting for a person');
     await expectNoAxeViolations(page);
     await snap(page, 'visit-chat-offer-and-confirmation', { element: offers });
+  });
+});
+
+test.describe('as the Project Manager, cancelling it', () => {
+  test.use(signedInAs('projectManager'));
+
+  test('reads that the customer is told on WhatsApp, and cancels the visit', async ({ page }) => {
+    const project = projectName();
+    const waiting = VISIT_JOURNEY.waiting[project];
+    await page.goto(scheduleOf(VISIT_JOURNEY.day[project], 'board'));
+    const booked = page
+      .getByRole('region', { name: 'Visit board' })
+      .or(page.getByRole('list', { name: 'Visit board' }))
+      .getByRole('button', { name: new RegExp(`${waiting} .*Booked`) });
+    await (await hydrated(booked)).click();
+    const details = page.getByRole('dialog', { name: new RegExp(`^${waiting}`) });
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(details.getByText('The customer is told on WhatsApp.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'visit-cancel-customer-told', { element: details, screenHeight: 1400 });
+    await details.getByLabel('Why is the visit cancelled').fill('The engineer is on leave');
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(page.getByText('Visit cancelled.')).toBeVisible();
+    await expect(booked).toHaveCount(0);
+  });
+});
+
+test.describe('as an Executive, the customer’s chat after it', () => {
+  test.use(signedInAs('executive'));
+
+  test('holds the cancellation once, with the visit’s day and never the reason', async ({
+    page,
+  }) => {
+    const threadId = seededUsers().visits.threads[projectName()];
+    const chat = `/messages?company=${String(VISIT_JOURNEY.entityId)}&thread=${threadId}`;
+    const cancellation = sentOf(page, VISIT_JOURNEY.cancelTemplate.label);
+    await expect
+      .poll(
+        async () => {
+          await page.goto(chat);
+          return cancellation.count();
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(1);
+    await expect(cancellation).toContainText(/\d{2}-\d{2}-2098, \d{1,2}:\d{2} (am|pm)/);
+    await expect(cancellation).not.toContainText('on leave');
   });
 });
