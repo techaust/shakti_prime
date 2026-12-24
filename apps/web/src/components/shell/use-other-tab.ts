@@ -1,6 +1,6 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { companyInView, stayInCompany } from '../../actions/company';
 import { addressAfterSwitch } from '../../screens/company-switch';
@@ -14,15 +14,14 @@ import {
 import { settle } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
 import { useCommand } from '../screens/use-command';
-import { leftFields, watchFields, workInHand } from '../screens/work-in-hand';
+import { workInHand } from '../screens/work-in-hand';
 
 /**
- * Follows the company the tabs of this browser share (`other-tab-company.tsx`). `shown` is the one
+ * Follows the company the tabs of this browser share (`other-tab-question.tsx`). `shown` is the one
  * the server drew the page for; `mine` the one of what is in hand here, whatever was drawn around
  * it since; and `theirs` the one now chosen in another tab, while the person is asked about it.
  */
 export function useOtherTab({ shown }: { shown: InView }) {
-  const pathname = usePathname();
   const router = useRouter();
   const [mine, setMine] = useState(shown);
   const [theirs, setTheirs] = useState<{ company: InView } | undefined>();
@@ -85,8 +84,6 @@ export function useOtherTab({ shown }: { shown: InView }) {
       }),
     [],
   );
-  useEffect(() => watchFields(document), []);
-  useEffect(() => leftFields, [pathname]);
   useEffect(() => {
     drawn(shown);
   }, [shown]);

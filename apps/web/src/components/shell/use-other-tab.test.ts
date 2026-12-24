@@ -20,7 +20,6 @@ const browser = vi.hoisted((): Browser => ({
   looks: 0,
 }));
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/leads',
   useRouter: () => router,
 }));
 const router = {

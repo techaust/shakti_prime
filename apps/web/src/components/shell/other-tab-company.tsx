@@ -1,11 +1,11 @@
 'use client';
 
-import { Question } from '@shakti/ui/question';
-import { useTranslations } from 'next-intl';
-import { useErrorWords } from '../../i18n/use-error-words';
+import { usePathname } from 'next/navigation';
+import { useEffect, useState, type ComponentType } from 'react';
 import type { InView } from '../screens/company-tabs';
+import { leftFields, watchFields } from '../screens/work-in-hand';
 import type { CompanyOption } from './menu-triggers';
-import { useOtherTab } from './use-other-tab';
+import type { OtherTabProps } from './other-tab-question';
 
 /**
  * Keeps this tab in step when the company is changed in another tab of the browser
@@ -13,6 +13,9 @@ import { useOtherTab } from './use-other-tab';
  * now chosen, so that its top bar and its page never name two. A tab with work in hand stays as it
  * is and asks: go on here, which brings its own company back for every tab, or change this tab too.
  * Somebody who works in one company has nothing to change, and sees nothing of this.
+ *
+ * What is typed is followed from the start, the rest (`other-tab-question.tsx`) comes after the
+ * page, so that no page's first load carries it.
  */
 export function OtherTabCompany({
   companies,
@@ -22,33 +25,31 @@ export function OtherTabCompany({
   /** The one company the page was drawn for; undefined for all of them. */
   shown: number | undefined;
 }) {
-  return companies.length > 1 ? <Watch companies={companies} shown={shown ?? null} /> : null;
+  return companies.length > 1 ? <Follow companies={companies} shown={shown ?? null} /> : null;
 }
 
-function Watch({ companies, shown }: { companies: readonly CompanyOption[]; shown: InView }) {
-  const t = useTranslations('shell.otherTab');
-  const { mine, theirs, pending, failure, stay, follow } = useOtherTab({ shown });
-  const words = useErrorWords(failure?.error);
-  if (theirs === undefined) return null;
-  const name = (company: InView) =>
-    companies.find((c) => c.entityId === company)?.label ?? t('all');
-  return (
-    <Question
-      open
-      title={t('title', { company: name(theirs.company) })}
-      detail={t('detail', { company: name(mine) })}
-      keepLabel={t('stay')}
-      confirmLabel={t('change')}
-      pending={pending}
-      error={
-        failure === undefined ? undefined : words(failure.error, { reference: failure.reference })
-      }
-      failed={t('failed', { company: name(mine) })}
-      // The way out keeps what is in hand, so it needs no second question.
-      onOpenChange={(open) => {
-        if (!open) stay();
-      }}
-      onConfirm={follow}
-    />
-  );
+function Follow({ companies, shown }: { companies: readonly CompanyOption[]; shown: InView }) {
+  const pathname = usePathname();
+  useEffect(() => watchFields(document), []);
+  useEffect(() => leftFields, [pathname]);
+
+  const [Loaded, setLoaded] = useState<ComponentType<OtherTabProps>>();
+  useEffect(() => {
+    if (Loaded !== undefined) return undefined;
+    const load = () => {
+      import('./other-tab-question').then(
+        (m) => {
+          setLoaded(() => m.OtherTabQuestion);
+        },
+        // With no signal it did not come: asked for again when the tab comes back to the front.
+        () => undefined,
+      );
+    };
+    load();
+    document.addEventListener('visibilitychange', load);
+    return () => {
+      document.removeEventListener('visibilitychange', load);
+    };
+  }, [Loaded]);
+  return Loaded === undefined ? null : <Loaded companies={companies} shown={shown} />;
 }
