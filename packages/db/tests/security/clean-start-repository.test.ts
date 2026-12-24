@@ -68,14 +68,11 @@ describe('the pre-launch mark', () => {
     const comments = 'comment\\s+on\\s+database|pg_shdescription|pg_catalog\\.pg_description';
     const files = filesWith(comments).filter((f) => !ownTest(f));
     expect(files).toEqual([...DOCUMENTS, `${TOOL}/database.ts`]);
-    const statements = readFileSync(join(root, TOOL, 'database.ts'), 'utf8').match(
-      /comment on database[^`]*/gi,
-    );
+    const text = readFileSync(join(root, TOOL, 'database.ts'), 'utf8');
+    const statements = text.match(/comment on database( %I is (null|%L))?/gi);
     // The note that a clean start is under way, and its end; never the mark's words.
-    expect(statements?.map((s) => s.replace(/\s+/g, ' '))).toEqual([
-      'comment on database %I is %L',
-      'comment on database %I is null',
-    ]);
+    expect(statements).toEqual(['comment on database %I is %L', 'comment on database %I is null']);
+    expect(text).toContain("const NOTE = 'shakti clean start under way: ';");
   });
 
   it('has no words split over a constant that a writer could join: only its reader imports them', () => {
@@ -106,7 +103,9 @@ describe('what the app has made', () => {
   it('is known whole: on a migrated database nothing is a stranger', async () => {
     const made = madeByMigrations(migrationTexts());
     expect(made.size).toBeGreaterThan(900);
-    expect(await onSuiteDatabase((sql) => strangersIn(sql, made, []))).toEqual([]);
+    const found = await onSuiteDatabase((sql) => strangersIn(sql, made, []));
+    // The bench's own logins, when a run of these tests was stopped, are cleared by the next one.
+    expect(found.filter((name) => !/^the login cs_(app|auth)_/.test(name))).toEqual([]);
     // The list decides: without it everything the app made is one.
     expect(
       (await onSuiteDatabase((sql) => strangersIn(sql, new Set(), []))).length,
@@ -138,7 +137,6 @@ describe('the clean start', () => {
 
   it('is named by no workflow, action, script, seed, migration, setting or app', () => {
     const files = filesWith(names).filter((f) => !ownTest(f) && !inFolder(TOOL)(f));
-    // The error's words in the marks' reader are the one mention in the code outside its folder.
     expect(files).toEqual(DOCUMENTS);
   });
 

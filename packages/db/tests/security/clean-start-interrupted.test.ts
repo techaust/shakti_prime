@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
@@ -24,11 +24,11 @@ afterEach(async () => {
   await bench.close();
 });
 
-function runAndKill(at: string): void {
-  const run = spawnSync(process.execPath, ['--import', 'tsx', child], {
+async function runAndKill(at: string): Promise<void> {
+  // Not `spawnSync`: the stand-in for the site answers from this process.
+  const run = spawn(process.execPath, ['--import', 'tsx', child], {
     cwd: join(here, '../..'),
-    encoding: 'utf8',
-    timeout: 60_000,
+    stdio: ['ignore', 'inherit', 'pipe'],
     env: {
       ...process.env,
       BENCH: JSON.stringify({
@@ -39,7 +39,14 @@ function runAndKill(at: string): void {
       }),
     },
   });
-  expect({ signal: run.signal, stderr: run.stderr }).toEqual({ signal: 'SIGKILL', stderr: '' });
+  let stderr = '';
+  run.stderr.on('data', (chunk: Buffer) => (stderr += chunk.toString()));
+  const signal = await new Promise((done) =>
+    run.on('close', (_code, by) => {
+      done(by);
+    }),
+  );
+  expect({ signal, stderr }).toEqual({ signal: 'SIGKILL', stderr: '' });
 }
 
 const refused = async () => {
@@ -54,7 +61,7 @@ const refused = async () => {
 
 describe('stopped before the emptying is kept', () => {
   it.each(['asked', 'empty'])('changes nothing (%s), and a new run starts over', async (at) => {
-    runAndKill(at);
+    await runAndKill(at);
     expect(await bench.state()).toEqual({ mark: PRE_LAUNCH_MARK, rows: 2, signIn: [true, true] });
     await cleanStart(bench.tools);
     expect(bench.questions).toHaveLength(3);
@@ -66,7 +73,7 @@ describe('stopped after it', () => {
   it.each(['emptied', 'signed-out', 'migrate', 'seed', 'problems'])(
     'leaves the site shut (%s), and a second run ends it',
     async (at) => {
-      runAndKill(at);
+      await runAndKill(at);
       const left = await bench.state();
       expect(left.signIn).toEqual([false, false]);
       expect(left.mark).toMatch(/^shakti clean start under way: /);
@@ -81,7 +88,7 @@ describe('stopped after it', () => {
   );
 
   it('refuses the second run while the site serves, with another project typed, or a mark of go-live', async () => {
-    runAndKill('migrate');
+    await runAndKill('migrate');
     const left = await bench.state();
     const closed = bench.site.reply;
     bench.site.reply = () => ({ status: 200, body: '{}' });
@@ -103,7 +110,7 @@ describe('stopped after it', () => {
   });
 
   it('refuses the second run when records are there again: a copy was put back', async () => {
-    runAndKill('seed');
+    await runAndKill('seed');
     await bench.admin`insert into accounts default values`;
     expect((await refused()).code).toBe('records-came-back');
     expect(bench.steps).toEqual([]);
@@ -111,7 +118,7 @@ describe('stopped after it', () => {
   });
 
   it('refuses the second run when the note is not whole', async () => {
-    runAndKill('migrate');
+    await runAndKill('migrate');
     await bench.admin.unsafe(
       `comment on database ${bench.project.split('/')[1] ?? ''} is 'shakti clean start under way: '`,
     );

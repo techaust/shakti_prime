@@ -89,8 +89,8 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
       async empty(tx) {
         await own(tx);
         await tx.unsafe(
-          `drop table public.audit_logs cascade; drop schema audit_partitions;
-           drop table public.principals, public.entities, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
+          `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions;
+           drop table if exists public.principals, public.entities, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
         );
         await worked('empty');
       },
@@ -153,6 +153,17 @@ export const closedAnswer = (at = new Date()) => ({
   body: JSON.stringify({ status: 'closed', time: at.toISOString() }),
 });
 
+/** What a run of these tests that was stopped left behind: databases and logins of the bench alone. */
+async function clearLeftovers(cluster: postgres.Sql): Promise<void> {
+  const databases = await cluster<{ name: string }[]>`
+    select datname as name from pg_database where datname ~ '^clean_start_[0-9a-f]{10}$'`;
+  const roles = await cluster<{ name: string }[]>`
+    select rolname as name from pg_roles where rolname ~ '^cs_(app|auth)_[0-9a-f]{10}$'`;
+  for (const { name } of roles) await cluster.unsafe(`grant ${name} to current_user with inherit true`);
+  for (const { name } of databases) await cluster.unsafe(`drop database ${name} with (force)`);
+  for (const { name } of roles) await cluster.unsafe(`drop role ${name}`);
+}
+
 const stamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 /** A bench where every condition holds: the clean start would go through. */
@@ -164,6 +175,7 @@ export async function openBench(): Promise<Bench> {
   const password = 'bench-login-password';
   const loginRoles = [`cs_app_${tag}`, `cs_auth_${tag}`];
   const cluster = postgres(base, { max: 1, onnotice: () => undefined });
+  await clearLeftovers(cluster);
   await cluster.unsafe(`create database ${name}`);
   for (const role of loginRoles) {
     await cluster.unsafe(`create role ${role} login password '${password}'`);
@@ -316,8 +328,7 @@ esac
     async close() {
       await admin.end();
       await new Promise((done) => server.close(done));
-      await cluster.unsafe(`drop database if exists ${name} with (force)`);
-      for (const role of loginRoles) await cluster.unsafe(`drop role if exists ${role}`);
+      await clearLeftovers(cluster);
       await cluster.end();
       rmSync(folder, { recursive: true, force: true });
     },

@@ -92,7 +92,7 @@ const REFUSALS = {
     todo: 'Do not go on. Nothing may empty this database',
   },
   'no-mark': {
-    is: 'This database does not say that it holds made-up data only',
+    is: 'This database does not say of itself that everything in it is made up',
     todo: 'Do not go on. If it was emptied already, there is nothing to do; otherwise ask the lead developer',
   },
   'other-mark': {

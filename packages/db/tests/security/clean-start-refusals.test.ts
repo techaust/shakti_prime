@@ -122,7 +122,14 @@ describe('the environment', () => {
       'made up',
       bench.spec.url.replace('127.0.0.1', '127.0.0.1,db.example.com'),
       `${bench.spec.url}?host=db.example.com`,
-      `postgres://postgres:made-up@db.example.com:5432/postgres`,
+    ]) {
+      setEnv({ DATABASE_URL_MIGRATOR: address });
+      await refusedUntouched('address-unreadable');
+    }
+    // Another server than Supabase's, and another login than the owner's.
+    setEnv({ CLEAN_START_LOCAL_SITE: undefined, CLEAN_START_LOCAL_COPIES: undefined });
+    for (const address of [
+      'postgres://postgres:made-up@db.example.com:5432/postgres',
       hosted(refA, 'app_user'),
     ]) {
       setEnv({ DATABASE_URL_MIGRATOR: address });
@@ -233,10 +240,9 @@ describe('the rights', () => {
     expect((await refusedUntouched('rights-missing')).message).toMatch(
       /it may not drop public\.files\)/,
     );
-    await bench.admin.unsafe(`alter table files owner to current_user`).catch(() => undefined);
     await bench.admin.unsafe(`alter database ${database} owner to ${owner}`);
     const { message } = await refusedUntouched('rights-missing');
-    expect(message).toMatch(/make a schema.*change the database's mark/);
+    expect(message).toMatch(/make a schema.*public\.files.*change the database's mark/);
   });
 });
 

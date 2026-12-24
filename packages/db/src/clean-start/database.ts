@@ -189,12 +189,14 @@ async function assertRights(tx: postgres.TransactionSql, logins: readonly string
       union all
       select 'pg_class'::regclass, c.oid, c.relowner, app.nspname || '.' || c.relname
         from pg_class c join app on app.oid = c.relnamespace
+       where c.relkind in ('r', 'p', 'v', 'm', 'S', 'f')
       union all
       select 'pg_proc'::regclass, p.oid, p.proowner, app.nspname || '.' || p.proname
         from pg_proc p join app on app.oid = p.pronamespace
       union all
       select 'pg_type'::regclass, t.oid, t.typowner, app.nspname || '.' || t.typname
         from pg_type t join app on app.oid = t.typnamespace
+       where t.typrelid = 0 and t.typelem = 0
     )
     select distinct name from standing s
      where not pg_has_role(s.owner, 'usage')
