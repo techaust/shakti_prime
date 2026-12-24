@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests alone |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
-| State | briefed |
-| Next step | the search, then the mends |
+| State | the mends are done; the last rounds of the suites and the journeys under load run on a fresh database |
+| Next step | those runs, then the report is completed |
 
 ## Brief
 A run of GitHub takes some 25 minutes, and one test that fails by chance costs the whole line that time. In two days it happened about ten times. **Find what is left, and mend each at its cause.** A mend never asks less of the code: no retry added, no limit raised without a measured reason, no test skipped, no expectation loosened.
@@ -39,5 +39,33 @@ A run of GitHub takes some 25 minutes, and one test that fails by chance costs t
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Done, 24-12-2026, seat 5 (cloud)
+
+Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product code, no migration, no vitest or Playwright config. Skills named by the brief: none. `origin/fix/fu-team-day` was taken in first, then `origin/main` with #485, #486 and #487, each by a merge commit.
+
+**How it was looked for**
+- By reading and by script, in every suite of db, domain and web (413 files) and the 107 journey files: figures and words looked for in text; numbers and names cut from an id (75 places) or drawn at random; `limit 1` with no order (84); days, months and moments computed from the clock (147) and dates of the next months written out; waits, polls and time limits (51 and 21); first presses after `goto` (142 with no `hydrated()`).
+- By measuring: while each suite ran once, every "this text does not hold" check redrew the ids, numbers and times in its own text 20,000 times and noted how often the check would then have failed. That gave the odds below, and named three checks the reading had missed.
+- By clock: see "Point 4".
+
+**What failed or could fail**
+| # | Test | What happened by chance, and how often | Mend |
+|---|---|---|---|
+| 1 | Checks "this figure or word is nowhere in it", in `margins`, `documents`, `procurement`, `hr`, `warranty`, `sizing-agent`, `mobile-auth` and others, 24 places in 18 files (the brief's `handover-cmc` was mended already) | An id held the figure. Four digits: 3 to 4 in 10,000 for each id in the text, so 1.2 in 1,000 for `discom-packs` (db) and 1.7 in 1,000 for `sizing-agent`; `mobile-auth` looks for six-digit codes in some 2,000 audit rows, about 2.5 % a run by a rough count | `withoutIds()`, the one helper, everywhere; a copy in `ask-cost.test.ts` is gone |
+| 2 | The same kind, but in a time: `discom-packs` (db), `privacy-coverage`, `attendance-expenses` | Four digits in the microseconds of a time, or a latitude in its seconds: 0.5 to 3 in 10,000. `privacy-coverage` also met its fixture's phone and consumer numbers: 1.2 in 1,000 in all | The time's part of a second, and only numbers of the exact drawn form, are left out of the text; everything else is still read |
+| 3 | `actions.test.ts`, "search the palette for a stock reader" | Six random letters are spelt like another random name 3 times in 10,000 (3 million draws), so with some 1,000 names on a used database about 1 run in 4, as reported | All twelve letters are searched: no likeness in 3 million draws |
+| 4 | Numbers with the last four characters of an id (`SS/SO/2098-99/xxxx`; 36 lines in 16 files) | 65,536 values: n numbers of one form clash with a chance of n²/131,000, so 30 in one run, once in 146 runs. I did not count how many each suite makes | The last eight |
+| 5 | `field-notices`, `job-costs`: dispatch numbers drawn from the same 90,000 | Two of one company meet, more often with each run | 90 million each, in ranges of their own |
+| 6 | `expense-approval` (domain and db): the month a claim is paid in, drawn blind | A month is paid once; an earlier run's or this file's own is met | The months already paid are read first |
+| 7 | `expenses.spec.ts`: the claim's amount drawn from 800 | Two projects of one run alike: 3 in 800, 1 run in 267 | An amount of its own for each project and second |
+| 8 | `ledger-concurrency`: four races started 100 to 200 ms apart | On a busy machine the second writer comes first | The second starts when the first holds its locks, and the first commits when the database shows the second waiting (`holding()`, `waitUntilBlockedBy()`, taken out of `reservations-concurrency` into `@shakti/db/testing`) |
+| 9 | `outbox-event-route`: 50 ms given to the first delivery | The second claims the event, and the test hangs to its limit | The second is sent once the first's worker runs |
+| 10 | `imports`, "fails the job on the queue's last retry": a row held 11 s against a 10 s lock wait | A start one second late lets the commit through | The 11 s count from the moment the commit waits |
+| 11 | `lead-guard`: two waits judged by the clock (under 2.9 s, 2.5 to 9 s) | A pause of two or three seconds fails them | The claim is held until the answer is there, or until the second wait is seen: a wrong wait now never ends |
+| 12 | `transcript-failures`: a one-second hold must still stand at the next call | A pause over a second fails it | A 90-second hold whose end is checked to lie 90 s ahead by the database's clock, then moved to now |
+| 13 | `serial-pattern`: under 50 ms by the wall clock | Another program's turn of 50 ms is counted | The processor's own time, same 50 ms |
+| 14 | `lead-anonymise`, `fail-closed` (db), in the second round | They met another suite's rows: a quote on this file's price list; agents made by `createTestPrincipal()` | The list stays, as the file's actor does; the seeded agents are counted, still exactly six |
+| 15 | Journeys: `goto` answered before React had the page | A page's own shortcuts were lost: `/` pressed straight after `goto('/calling')` did nothing in 6 of 6, on a slowed browser and on a plain one; two journeys already repeated the key for it. Clicks and typed text I could **not** make fail (0 of 34 with scripts 1.5 s late or a browser 12 times slower), so for those the mend is a precaution | `e2e/support/ready.ts`: `goto` and `reload` answer once every box and button is taken over, in every page a journey opens; no journey had to be edited |
 
 ## Review
