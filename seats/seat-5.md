@@ -1,6 +1,6 @@
 seat: 5
 max_agents: 2
-updated: 24-12-2026 17:01 UTC
+updated: 24-12-2026 17:17 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 914
@@ -18,11 +18,3 @@ run_file: docs/runs/phase7/vs-assistants.md
 wait_for: none
 done_when: report: vs-assistants done
 note: Beside the tests that fail by chance: start now, it has waited long enough. The Agent Inbox, Ask, Talk to Shakti, Files and the Playbook. The early check is seat 14's and excellent; the lead's word at the end of the report opens the screens.
-
-lane: 1005
-role: build
-branch: feat/vs-assistants
-run_file: docs/runs/phase7/vs-assistants.md
-wait_for: none
-done_when: report: seat 5 alive
-note: Light, at once, beside whatever runs: one line under Report with the time, what runs now in each of your lanes and what each waits for; push it with this subject. Then go on as before.

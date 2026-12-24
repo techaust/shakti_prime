@@ -1,7 +1,15 @@
 seat: 7
 max_agents: 2
-updated: 24-12-2026 17:00 UTC
+updated: 24-12-2026 17:17 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1024
+role: build
+branch: fix/fu-person-leaves
+run_file: docs/runs/phase7/fu-person-leaves.md
+wait_for: none
+done_when: report: fu-person-leaves done
+note: URGENT, start now: its early check and the review of data and rights are there and answered; what is left is the mends DR1 to DR16 as the lead ruled them and the screens. Read the reports to their end, take main in, build on. Another seat began this at 19:00 and pushed nothing: if origin/fix/fu-person-leaves has work after bdae7e7e6, go on from it.
 
 lane: 824
 role: build
