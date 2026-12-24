@@ -592,7 +592,7 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 | `nav.ts` | our icons and no groups; their notes; the catalogue by `anyOf`; Teams with our Settings icon |
 | `docs/08-design-system.md` | our rows, with their third view of `/design` and their rule on classes no token makes |
 | `reader-parity.test.ts` | the readers of both |
-| `copy-lint.config.json` | the union of both lists of button keys; ours held nothing theirs lacked |
+| `copy-lint.config.json` | theirs: its list of button keys holds all of ours |
 
 **What no conflict showed.**
 - Teams has its line in the settings, "Teams: Who leads which callers", beside Team members, for the Executive alone (`menu.test.ts`: 24 screens in place of 23), with words for the search.
@@ -601,7 +601,27 @@ M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`
 - Two pages new since then did not keep the header's rules. Teams drew Add a team in the page's body: it is the header's main button now. The order without prices handed over its way back as a button (`actions`): it has the way back above the title and its state beside it, as `/design` shows them. Neither joined the list of pages still to move.
 - The list of reads over several companies (`several-company-reads.ts`, new on their side) lacked our `ownPresences`: it stands under "own rows", beside `ownPresence`.
 
-**Checks so far.** Typecheck of the 12 tasks and the whole lint clean; format and copy lint clean; all unit tests pass (12 tasks, none from the cache; web 3,160 and 1 skipped).
+**The weight.** After the merge eleven pages were over their limit in `js-budget.json` by 0.1 to 1.1 kB: both sides had added to the shell. No limit moved. The shell gives the weight back instead, 2.2 kB on every staff page: its eleven own icons (search, bell, Help, Talk and the rest) come from the sprite the menu's lines already use, and what signing out and changing the company do loads with the menu each stands in. All 139 pages are within their limits; the least room is 0.6 kB, on `/calling`. The lines of `/settings` (177.8 of 183) and `/admin/teams` (208.2 of 210) both stay.
+
+`/leads` for a tele-caller, compressed, limit 55 kB: **20.3 kB** on the fresh seed with 16 leads, **29.0 kB** with a full page of 50. The open point of lanes 692 and 798 is closed.
+
+**What the journeys showed,** which no conflict did:
+- A press whose answer got lost reads "The answer did not arrive" since fu-error-words, also from the shell: three journeys waited for the older words.
+- The list of the settings has 22 lines for the Executive.
+- `purchase-orders.spec.ts` changes the company of an order not saved, and then the top bar's. The shell asks about unsaved work before a change of company, so the journey now answers it. The page does as before.
+
+**Checks,** on `7a9ccdd53` and later commits, which change journeys and this file only:
+
+| Check | Result |
+|---|---|
+| Typecheck, the whole lint, `format:check`, copy lint | clean |
+| Unit tests | run again at the end |
+| `several-company-reads`, `reader-parity`, `own-presences` on Postgres | run again at the end |
+| Build and `js-budget` | 139 pages within their limits |
+| Journeys, `desktop-light`, fresh database | the whole suite, not only the seven asked for: 644 passed, 12 skipped, 5 failed for the three reasons above; the five pass since |
+| Document links | one false alarm, theirs: `fu-label-files.md` names a branch, `docs/status-23-12` |
+
+**Pictures.** In hand.
 
 ## Review
 
