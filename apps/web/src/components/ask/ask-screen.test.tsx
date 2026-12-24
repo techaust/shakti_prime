@@ -193,7 +193,9 @@ describe('Ask shown again by Back, as the server first read it', () => {
     await settled();
     expect(actions.readAskConversation).toHaveBeenCalledExactlyOnceWith({ conversationId: B });
     expect(heading()).toBe('Stock');
-    expect(document.querySelector('nav[aria-label="Earlier questions"]')?.textContent).toContain('Stock');
+    expect(document.querySelector('nav[aria-label="Earlier questions"]')?.textContent).toContain(
+      'Stock',
+    );
     expect(address()).toBe(`/ask?conversation=${B}`);
   });
 
@@ -240,7 +242,8 @@ describe('a conversation of Ask deleted', () => {
     await removal.answer(0, { ok: true, data: { conversationId: A } });
     await settled();
   };
-  const listed = () => document.querySelector('nav[aria-label="Earlier questions"] ul')?.textContent ?? '';
+  const listed = () =>
+    document.querySelector('nav[aria-label="Earlier questions"] ul')?.textContent ?? '';
 
   it('gives its place to a new one, in the address too, when nothing else was done', async () => {
     await deleteLeads();

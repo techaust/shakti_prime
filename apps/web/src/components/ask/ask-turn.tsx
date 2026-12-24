@@ -133,7 +133,8 @@ function Source({
   reader: SourceReader;
 }) {
   const t = useTranslations('ask');
-  const look = 'border-border inline-flex max-w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-2';
+  const look =
+    'border-border inline-flex max-w-full min-w-0 items-center gap-2 rounded-lg border px-3 py-2';
   const count = (
     <span aria-hidden className="text-text-subtle text-caption tabular-nums">
       {number}

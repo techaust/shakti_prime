@@ -210,7 +210,12 @@ export function AskScreen({
         current?.conversation.id === conversation.id ? [...current.messages, message] : [message],
       sources: new Map([...(current?.sources ?? []), ...byId(event.sources)]),
     }));
-    setArrived(t('arrived', { answer: message.outcome === 'no_answer' ? t('answer.noAnswer') : spokenAnswer(message.answer) }));
+    setArrived(
+      t('arrived', {
+        answer:
+          message.outcome === 'no_answer' ? t('answer.noAnswer') : spokenAnswer(message.answer),
+      }),
+    );
     keepInAddress(conversation.id);
   }
 
@@ -431,9 +436,15 @@ export function AskScreen({
                       onClick={() => void ask(t(`start.${key}`))}
                       className="hover:bg-surface-2 max-md:min-h-control-phone flex w-full items-center gap-2.5 rounded-sm px-2 py-2.5 text-left focus-visible:-outline-offset-2"
                     >
-                      <AskIcon aria-hidden className={`${ICON_SIZE.inline} text-text-muted shrink-0`} />
+                      <AskIcon
+                        aria-hidden
+                        className={`${ICON_SIZE.inline} text-text-muted shrink-0`}
+                      />
                       <span className="min-w-0 flex-1 break-words">{t(`start.${key}`)}</span>
-                      <OpenIcon aria-hidden className={`${ICON_SIZE.inline} text-text-muted shrink-0`} />
+                      <OpenIcon
+                        aria-hidden
+                        className={`${ICON_SIZE.inline} text-text-muted shrink-0`}
+                      />
                     </button>
                   </li>
                 ))}
@@ -468,7 +479,8 @@ export function AskScreen({
                 }}
                 onKeyDown={(event) => {
                   // Enter asks, as in a chat; Shift and Enter begin a new line.
-                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                  if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing)
+                    return;
                   event.preventDefault();
                   void ask(question);
                 }}

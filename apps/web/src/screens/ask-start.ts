@@ -30,5 +30,8 @@ export function startQuestions(can: ScreenAccess['can']): StartQuestion[] {
   const open = offered.filter(([, may]) => may).map(([key]) => key);
   // A figure, a list and a paper: the last two places are kept for what stands in the files.
   const papers = open.filter((key) => key === 'rule' || key === 'file');
-  return [...open.filter((key) => !papers.includes(key)).slice(0, OFFERED - papers.length), ...papers];
+  return [
+    ...open.filter((key) => !papers.includes(key)).slice(0, OFFERED - papers.length),
+    ...papers,
+  ];
 }
