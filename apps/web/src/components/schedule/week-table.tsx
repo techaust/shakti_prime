@@ -39,7 +39,7 @@ export function WeekTable({
   return (
     // A computer's: a phone has the visits in order of time in its place (`agenda.tsx`).
     <div className="min-w-3xl">
-      <table className="w-full table-fixed border-separate [border-spacing:0]">
+      <table style={{ borderSpacing: 0 }} className="w-full table-fixed border-separate">
         <caption className="sr-only">{t('weekLabel')}</caption>
         <thead>
           <tr>
