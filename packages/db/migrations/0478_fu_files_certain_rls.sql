@@ -303,12 +303,12 @@ $$;
 
 -- 7. The masked copy of a paper a customer sent. app.document_intake_reserve(): the copy's row,
 --    `pending` and naming its customer, before its bytes, so an erasure takes it with the customer's
---    other papers; `refused` when the paper is no longer being taken in (an erasure deletes it).
+--    other papers; refused when the paper is no longer being taken in (an erasure deletes it).
 --    app.document_intake_masked() makes that row ready.
 create or replace function app.document_intake_reserve(
   p_intake uuid, p_file uuid, p_bucket text, p_key text, p_content_type text, p_size integer,
   p_sha256 text
-) returns text
+) returns void
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_intake public.document_intakes;
@@ -320,7 +320,7 @@ begin
    where i.id = p_intake and i.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
    for update;
   if v_intake.id is null or v_intake.state <> 'scanning' or v_intake.scan_clean is not true then
-    return 'refused';
+    raise exception 'the document moved meanwhile' using errcode = '40001';
   end if;
   if not pg_catalog.starts_with(p_key, v_intake.entity_id::text || '/customer_document/' || p_file::text || '.') then
     raise exception 'a customer''s paper is stored under its own key' using errcode = 'check_violation';
@@ -331,7 +331,6 @@ begin
           case when p_content_type = 'application/pdf' then 'whatsapp-document.pdf'
                else 'whatsapp-document.' || pg_catalog.split_part(p_content_type, '/', 2) end,
           p_content_type, p_size, p_sha256, 'pending', v_intake.account_id, app.user_id());
-  return 'reserved';
 end
 $$;
 --> statement-breakpoint
@@ -645,7 +644,7 @@ $$;
 --> statement-breakpoint
 revoke execute on function app.files_refused(text) from public, readonly_reporter;
 --> statement-breakpoint
-grant execute on function app.files_refused(text) to app_user, app_reader;
+grant execute on function app.files_refused(text) to app_user;
 --> statement-breakpoint
 
 -- 12. The round of stored files: the store's keys held against the rows.

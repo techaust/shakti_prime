@@ -6,7 +6,6 @@ import {
   DocumentRequirementKeySchema,
   DocumentReviewReasonSchema,
   DomainError,
-  FileReservationSchema,
   MaskDocumentIntakeInput,
   ReceiveDocumentIntakeInput,
   ReserveFileDto,
@@ -221,8 +220,8 @@ export const scanDocumentIntake = defineCommand({
 /**
  * `documents.intake.reserve_copy`: the row of the copy a paper being taken in is about to have,
  * `pending` and naming its customer, before the copy's bytes (`app.document_intake_reserve()`), so
- * no copy is ever stored that an erasure of the customer would not find. `refused` when the paper is
- * no longer being taken in.
+ * no copy is ever stored that an erasure of the customer would not find. A paper no longer being
+ * taken in (another delivery did it, or an erasure took it away) is a conflict, and nothing is stored.
  */
 export const reserveIntakeCopy = defineCommand({
   name: 'documents.intake.reserve_copy',
@@ -239,26 +238,22 @@ export const reserveIntakeCopy = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const s = input.stored;
-    const rows = (await ctx.tx.execute(
+    await ctx.tx.execute(
       sql`select app.document_intake_reserve(${input.intakeId}::uuid, ${input.fileId}::uuid, ${s.bucket},
-                                              ${s.key}, ${s.contentType}, ${s.size}::int,
-                                              ${s.sha256}) as reservation`,
-    )) as unknown as { reservation: string }[];
-    const reservation = FileReservationSchema.parse(rows[0]?.reservation);
-    if (reservation === 'reserved') {
-      ctx.audit({
-        aggregateType: 'file',
-        aggregateId: input.fileId,
-        entityId: input.entityId,
-        after: {
-          fileStatus: 'pending',
-          purpose: 'customer_document',
-          contentType: s.contentType,
-          size: s.size,
-        },
-      });
-    }
-    return { fileId: input.fileId, reservation };
+                                             ${s.key}, ${s.contentType}, ${s.size}::int, ${s.sha256})`,
+    );
+    ctx.audit({
+      aggregateType: 'file',
+      aggregateId: input.fileId,
+      entityId: input.entityId,
+      after: {
+        fileStatus: 'pending',
+        purpose: 'customer_document',
+        contentType: s.contentType,
+        size: s.size,
+      },
+    });
+    return { fileId: input.fileId, reservation: 'reserved' as const };
   },
 });
 

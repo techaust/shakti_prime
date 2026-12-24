@@ -1264,6 +1264,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: SHEET_MAKER,
   },
+  'app.salary_sheet_reserve_file(uuid,text,text,text,integer,text)': {
+    slice: 'HR4',
+    kind: 'definer',
+    pools: APP,
+    callers: SHEET_MAKER,
+  },
   'app.salary_sheet_attendance(smallint,date)': {
     slice: 'HR4',
     kind: 'definer',

@@ -663,6 +663,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '40001', message: /the document moved meanwhile/ },
     },
   },
+  'app.document_intake_reserve(uuid,uuid,text,text,text,integer,text)': {
+    of: 'J7',
+    control: {
+      by: 'system:workers',
+      refused: { code: '40001', message: /the document moved meanwhile/ },
+    },
+  },
   'app.document_intake_receive(uuid)': {
     of: 'J7',
     control: { by: 'system:workers' },
@@ -989,6 +996,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     people: true,
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(PHASE5_RECORDS.approvedLeave) }),
+  },
+  'app.quote_erasure_mark(smallint,uuid)': {
+    of: 'the print of a quote',
+    beside: 'it answers when an erasure last reached a quote’s customer',
+    people: true,
+    control: { by: 'system:workers' },
   },
   'app.retired_files_due(text,timestamp with time zone,integer)': {
     of: 'the files’ hourly sweep',

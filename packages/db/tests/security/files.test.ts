@@ -413,6 +413,7 @@ describe('a file changes only through its checks', () => {
     expect(rows.map((r) => r.column_name)).toEqual(
       [
         'content_type',
+        'delete_refused_since',
         'key',
         'scan_result',
         'sha256',

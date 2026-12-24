@@ -835,6 +835,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // asked with no principal.
       'app.published_grievance_contacts()',
       'app.purchase_order_search_ids(text,integer)',
+      // How a quote's customer stood with erasure before the render worker read the quote: on the
+      // same pool as the quote, so it is never newer than what is printed.
+      'app.quote_erasure_mark(smallint,uuid)',
       // The quote print loader of the render worker (0110).
       'app.quote_for_print(uuid)',
       // The ⌘K search's candidate quotes (0110).

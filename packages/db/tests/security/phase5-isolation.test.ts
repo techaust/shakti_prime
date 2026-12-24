@@ -1125,6 +1125,10 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_key: () => sql`${`1/salary_sheet/${SHEET_FILE}.xlsx`}::text`,
     p_sha256: () => sql`${'0'.repeat(64)}::text`,
   },
+  'app.salary_sheet_reserve_file(uuid,text,text,text,integer,text)': {
+    p_key: () => sql`'1/salary_sheet/' || ${PHASE5_RECORDS.sheet} || '.xlsx'`,
+    p_sha256: () => sql`${'0'.repeat(64)}::text`,
+  },
   'app.salary_sheet_issue(smallint,date,integer,text,jsonb)': {
     p_month_end: () => sql`'1990-01-31'::date`,
     p_seen: () => sql`0`,

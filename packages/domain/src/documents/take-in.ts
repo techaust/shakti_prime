@@ -192,7 +192,7 @@ export async function takeInWhatsAppDocument(
       sha256: sha256Hex(bytes),
     };
     const copy = { entityId, intakeId, fileId: copyId, stored };
-    const kept = await storeRowFirst({
+    await storeRowFirst({
       store: deps.store,
       key,
       bytes,
@@ -210,10 +210,6 @@ export async function takeInWhatsAppDocument(
         });
       },
     });
-    // The paper is no longer being taken in: another delivery did it, or an erasure took it away.
-    if (kept.outcome === 'refused') {
-      throw new DomainError('conflict', `the document ${intakeId} moved meanwhile`);
-    }
     current = await facts(intakeId);
   }
 
