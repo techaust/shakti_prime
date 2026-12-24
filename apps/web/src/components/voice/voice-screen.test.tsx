@@ -360,10 +360,10 @@ describe('/voice during a talk', () => {
   });
 
   it('never opens the microphone for a page that was left while the room was opening', async () => {
-    const fake = room();
+    const fake = fakeRoom();
     const connect = window.shaktiVoiceRoom;
     if (connect === undefined) throw new Error('no room');
-    let opens = () => undefined as void;
+    let opens: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
       opens = resolve;
     });
