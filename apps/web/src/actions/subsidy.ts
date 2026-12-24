@@ -1,10 +1,10 @@
 'use server';
 
 import {
+  ApproveSubsidyGateInput,
   CancelSubsidyInput,
   CreditSubsidyInput,
   GetSubsidyFlowInput,
-  ApproveSubsidyGateInput,
   RejectSubsidyGateInput,
   SubsidyGateInput,
   SubsidyProjectInput,

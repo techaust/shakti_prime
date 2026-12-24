@@ -5,7 +5,7 @@ import {
   type ProviderCallDto,
 } from '@shakti/contracts';
 import { executeCommand, executeQuery, type ExecuteOptions } from '../command/execute';
-import { dialCall } from '../commands/calls/dial-call';
+import { assertNumberAsRead, dialCall } from '../commands/calls/dial-call';
 import { recordProviderCall } from '../commands/calls/provider-calls';
 import { recordPhoneDnd } from '../commands/crm/record-phone-dnd';
 import {
