@@ -203,7 +203,9 @@ test.describe('as the Executive, the reports', () => {
     // A last date before the first is the last one's to mend.
     await from.fill('24-12-2025');
     await expect(
-      row.getByText('The last date is before the first. Choose a date from 24-12-2025.'),
+      row
+        .getByText('The last date is before the first. Choose a date from 24-12-2025.')
+        .filter({ visible: true }),
     ).toBeVisible();
     await expect(row.getByLabel('To', { exact: true })).toBeFocused();
 

@@ -105,7 +105,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await qualified.fill('60');
       await kw.fill('12.5');
       await orders.fill('many');
-      await expect(page.getByText('3 changes not saved')).toBeVisible();
+      await expect(page.getByText('3 changes not saved').filter({ visible: true })).toBeVisible();
       await expectNoAxeViolations(page);
       await save(page, 3).click();
       await expect(
@@ -171,7 +171,7 @@ test.describe('a team lead sets a caller’s target and the caller sees the prog
       await copy.getByRole('button', { name: 'Fill the boxes' }).click();
       await expect(calls).toHaveValue('800');
       await expect(page.getByText(/^Was 900$/)).toBeVisible();
-      await expect(page.getByText(/changes? not saved$/)).toBeVisible();
+      await expect(page.getByText(/changes? not saved$/).filter({ visible: true })).toBeVisible();
       // Nothing was saved: a new start shows the target that stands.
       page.once('dialog', (dialog) => void dialog.accept());
       await page.reload();
