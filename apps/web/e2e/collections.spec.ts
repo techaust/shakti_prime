@@ -85,7 +85,7 @@ test.describe('as Accounts, payments due', () => {
     const customer = ME();
     await openPaymentsDue(page, '&kind=customer');
     const download = page.waitForEvent('download');
-    await (await hydrated(page.getByRole('button', { name: 'Download the list' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Download the full list' }))).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^payments-due-\d{2}-\d{2}-\d{4}\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
@@ -121,7 +121,7 @@ test.describe('as a Lead Converter, payments due', () => {
     const customer = ME();
     const list = await openPaymentsDue(page);
     await expect(rowOf(list, customer.name)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Download the list' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download the full list' })).toHaveCount(0);
     // The records waiting in Tally are Accounts' work.
     await expect(page.getByRole('link', { name: 'Open Tally work' })).toHaveCount(0);
     await expect(

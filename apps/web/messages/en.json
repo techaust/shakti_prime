@@ -1042,7 +1042,13 @@
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
     "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
-    "not_saved": "This did not go through, so nothing was saved. Please try again."
+    "not_saved": "This did not go through, so nothing was saved. Please try again.",
+    "expense_month_changed": "The claims to be paid changed while this page was open. Look at the list again.",
+    "expense_claim_moved": "Someone else decided this claim while this page was open. Look at it again.",
+    "reconciliation_record_changed": "This record changed in Tally while this page was open. Look at it again.",
+    "reconciliation_order_changed": "What this order owes changed while this page was open. Look at it again.",
+    "tally_snapshot_changed": "What this check would mark changed while this page was open. Look at it again.",
+    "stock_value_changed": "The stock value here changed while this page was open. Look at the difference again, then record the month."
   },
   "auth": {
     "signIn": {
@@ -3699,7 +3705,8 @@
       "teamRename": "Team renamed",
       "teamArchive": "Team archived",
       "packageLabelsExpired": "Package label file removed from storage",
-      "knowledgeFileView": "Knowledge Vault file opened"
+      "knowledgeFileView": "Knowledge Vault file opened",
+      "expensesToPayExport": "List of claims to pay downloaded"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -4465,7 +4472,8 @@
       "movedDocuments": "Papers moved",
       "movedIdentityDocuments": "Identity papers moved",
       "movedProducts": "Products moved",
-      "movedClaims": "Warranty claims moved"
+      "movedClaims": "Warranty claims moved",
+      "claimsFingerprint": "Mark in the list's name"
     },
     "values": {
       "percent": "{value}%",
@@ -12268,7 +12276,7 @@
         "downloadList": "Download the list",
         "downloadLabel": "Download the list for {month}",
         "downloaded": "The file is in your downloads.",
-        "fileName": "expense-payments-{month}.csv",
+        "fileName": "expense-payments-{month}-{mark}.csv",
         "file": {
           "person": "Person",
           "company": "Company",
@@ -12276,7 +12284,9 @@
           "approved": "Approved on",
           "total": "Total",
           "categories": "Spends"
-        }
+        },
+        "toPayFileName": "expense-claims-to-pay-{month}-{mark}.csv",
+        "downloadToPay": "Download the list"
       },
       "states": {
         "draft": "Not sent yet",
@@ -12334,7 +12344,7 @@
         "question": "Mark {total} for {month} as paid?",
         "detail": "{count, plural, one {{shown} approved claim is marked as paid. This cannot be undone.} other {{shown} approved claims are marked as paid. This cannot be undone.}}",
         "confirmButton": "Mark as paid",
-        "done": "{month} paid"
+        "done": "{total} for {month} marked as paid"
       }
     },
     "jobCosts": {
@@ -12679,8 +12689,8 @@
   },
   "collections": {
     "ageing": {
-      "download": "Download the list",
-      "downloaded": "The file is in your downloads.",
+      "download": "Download the full list",
+      "downloaded": "The file is in your downloads. It lists {kind, select, dealer {every dealer} customer {every customer} other {everyone}} who owes, whatever tab or search is chosen.",
       "fileName": "payments-due-{date}.csv",
       "columns": {
         "customer": "Customer",
@@ -12698,7 +12708,7 @@
       },
       "hidden": "Customer you cannot see",
       "totals": "All customers",
-      "downloadedPart": "The file is in your downloads. It lists the {count} customers who owe the most, and its last line counts everyone."
+      "downloadedPart": "The file is in your downloads. Whatever tab or search is chosen, it lists the {count} customers who owe the most, and its last line counts everyone."
     },
     "reminders": {
       "heading": "Payment reminders",
@@ -12973,7 +12983,17 @@
       "record": "Record the month",
       "save": "Save correction",
       "recorded": "The stock of {month} is recorded.",
-      "corrected": "The stock of {month} is corrected."
+      "corrected": "The stock of {month} is corrected.",
+      "adding": {
+        "value": "Being added up",
+        "note": "The month can be recorded once our stock value is here. You can type meanwhile."
+      },
+      "failed": {
+        "value": "Could not be added up",
+        "note": "The month cannot be recorded without our stock value.",
+        "again": "Try again"
+      },
+      "notYet": "Not known yet"
     }
   },
   "reports": {
@@ -15251,7 +15271,8 @@
         "fellDue": "Falls due on <time>{day}</time>",
         "soldBy": "Sold by",
         "notKnown": "Not known",
-        "company": "Company"
+        "company": "Company",
+        "owesSeen": "Owes on the orders you see"
       },
       "payments": {
         "title": "Payments due",
@@ -15271,7 +15292,12 @@
         "lastWent": "{count, plural, =0 {The last one went on <time>{day}</time>, the day the payment fell due.} one {The last one went on <time>{day}</time>, {count, number} day after the payment fell due.} other {The last one went on <time>{day}</time>, {count, number} days after the payment fell due.}}",
         "noneWent": "None has gone for these payments.",
         "callNext": "A call is the next step.",
-        "rule": "{count, plural, one {None goes later than {count, number} day after a payment falls due.} other {None goes later than {count, number} days after a payment falls due.}}"
+        "rule": "{count, plural, one {None goes later than {count, number} day after a payment falls due.} other {None goes later than {count, number} days after a payment falls due.}}",
+        "noneSent": "No reminder went",
+        "noCall": {
+          "no_number": "No phone number is kept for this customer.",
+          "do_not_call": "This customer is not to be called."
+        }
       },
       "reminders": {
         "title": "Reminders on WhatsApp",
@@ -15283,7 +15309,14 @@
         "amount": "Owed that day",
         "when": "{count, plural, =0 {On the due day, {order}} one {{count, number} day after the due day, {order}} other {{count, number} days after the due day, {order}}}",
         "withLink": "{payment}, with a payment link"
-      }
+      },
+      "owesSeen": "Owes {owed} to {company} on the orders you see.",
+      "owesNothingSeen": "Owes nothing to {company} today on the orders you see."
+    },
+    "ordersYouSee": "This counts only the orders you see.",
+    "noCall": {
+      "no_number": "No phone number",
+      "do_not_call": "Not to be called"
     }
   },
   "expenseClaims": {
@@ -15300,7 +15333,8 @@
       "label": "Which claims to show",
       "state": "State of the claims",
       "byTab": "Claims still open",
-      "company": "Company"
+      "company": "Company",
+      "searchBy": "Name of a person"
     },
     "caption": {
       "waiting": "Claims that wait for you, oldest first",
@@ -15346,6 +15380,11 @@
       "state": {
         "title": "No claim here: {state}",
         "note": "Choose another state, or go back to one of the tabs."
+      },
+      "search": {
+        "title": "No claim found of “{text}”",
+        "note": "Look under the other tabs, or type less of the name.",
+        "clear": "Clear the search"
       }
     },
     "claim": {
@@ -15416,7 +15455,8 @@
         "total": "Total",
         "on": "Paid on",
         "file": "File"
-      }
+      },
+      "paidAbout": "{count, plural, one {{company}. {shown} claim, {total}, paid on <time>{day}</time>.} other {{company}. {shown} claims, {total} in all, paid on <time>{day}</time>.}}"
     }
   },
   "tallyWork": {
@@ -15471,7 +15511,10 @@
       "removedNote": "What it changed here is being taken back. There is nothing to do.",
       "purchase": "A purchase is not matched to an order",
       "empty": "Every record is matched",
-      "emptyNote": "A record from Tally waits here when it names no order we know."
+      "emptyNote": "A record from Tally waits here when it names no order we know.",
+      "nothing": "No record found for “{text}”",
+      "nothingNote": "Only records waiting to be matched are looked through. It may be under Matched.",
+      "owesNothing": "Nothing is owed on it any more."
     },
     "matched": {
       "caption": "Records from Tally matched to an order",
@@ -15480,14 +15523,14 @@
       "on": "On <time>{day}</time>",
       "more": "More about the record",
       "empty": "No record is matched yet",
-      "emptyNote": "Records from Tally come here once they are matched to their order."
+      "emptyNote": "Records from Tally come here once they are matched to their order.",
+      "nothingNote": "Only records already matched are looked through. It may be under To match."
     },
     "match": {
       "open": "Match",
       "label": "Match {record} to order {order}",
       "question": "Match this to order {order}?",
       "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is then matched to order {order} of {customer}.",
-      "effect": "{type, select, receipt {It pays what is owed on that order.} credit_note {It lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
       "confirmButton": "Match",
       "done": "Matched to order {order}."
     },
@@ -15527,7 +15570,15 @@
       "noPayment": "None planned",
       "owes": "Still owes",
       "exact": "Exactly this sum is due"
-    }
+    },
+    "filters": {
+      "label": "Find a record",
+      "searchBy": "Name or record number"
+    },
+    "clearSearch": "Clear the search",
+    "readTodayBook": "{company} keeps several books in Tally. The one furthest behind, {book}, was read today at <time>{when}</time>.",
+    "readOnBook": "{company} keeps several books in Tally. The one furthest behind, {book}, was read on <time>{when}</time>.",
+    "neverReadBook": "{company} keeps several books in Tally. The book {book} has not been read yet."
   },
   "dailyCheck": {
     "caption": "Daily checks waiting for you",
@@ -15697,7 +15748,8 @@
       "allStates": "Any order status",
       "engineer": "Engineer",
       "allEngineers": "Any engineer",
-      "oneEngineer": "One engineer"
+      "oneEngineer": "One engineer",
+      "searchBy": "Customer or order number"
     },
     "empty": {
       "over": "No job is over its budget",
@@ -15707,7 +15759,9 @@
       "filtered": "No job matches",
       "filteredNote": "Choose another business line, status or period.",
       "showAll": "Show all jobs",
-      "lastYear": "Show the last year"
+      "lastYear": "Show the last year",
+      "search": "No job found for “{text}”",
+      "searchNote": "Only orders confirmed in the chosen period are looked through. Choose a longer one, or type less."
     },
     "types": {
       "material": "Material",
@@ -15816,5 +15870,18 @@
     "nextPicture": "Next",
     "seeLarger": "See it larger",
     "position": "Picture {number} of {total}"
+  },
+  "moneyChanged": {
+    "title": "Something changed while this was open",
+    "detail": "Close this to see how it stands now.",
+    "see": "See it now",
+    "close": "Close",
+    "someone": "a colleague",
+    "claimsPaid": "{count, plural, one {{shown} claim of {total} was paid by {by}.} other {{shown} claims, {total} in all, were paid by {by}.}} Nothing was paid now.",
+    "record": "This record is now {amount} in Tally. Nothing was matched.",
+    "order": "{any, select, no {Nothing is owed on this order any more.} other {This order now owes {owed}.}} Nothing was matched.",
+    "claim": "{state, select, manager_approved {This claim was approved by {by}, as its manager.} approved {This claim was approved for Accounts by {by}.} rejected {This claim was turned down by {by}.} other {This claim is already paid.}} Nothing was changed now.",
+    "records": "{count, plural, =0 {No record is left to mark removed.} one {It would now mark {count, number} record as removed.} other {It would now mark {count, number} records as removed.}}",
+    "payments": "{count, plural, =0 {No payment would change.} one {{count, number} payment would come off its order.} other {{count, number} payments would come off their orders.}} Nothing was marked."
   }
 }

@@ -156,7 +156,7 @@ async function ensureTurnedDown(
     principalFor('executive', [COMPANY], { id: spec.by }),
     { entityIds: [COMPANY] },
     rejectExpenseClaim,
-    { id, entityId: COMPANY, reason: J.rejectReason },
+    { id, entityId: COMPANY, step: 'submitted', reason: J.rejectReason },
   );
 }
 

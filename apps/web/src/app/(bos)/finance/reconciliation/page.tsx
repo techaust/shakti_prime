@@ -1,7 +1,13 @@
-import { hasGrant, type LinkedVoucherPageDto, type ReconQueuePageDto } from '@shakti/contracts';
-import { EmptyState } from '@shakti/ui';
+import {
+  hasGrant,
+  SEARCH_MIN_CHARS,
+  type LinkedVoucherPageDto,
+  type ReconQueuePageDto,
+} from '@shakti/contracts';
+import { Button, EmptyState } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 import { listLinkedVouchers, listReconQueue } from '../../../../actions/reconciliation';
 import { ListPlace } from '../../../../components/finance/list-place';
 import { MatchedRecords } from '../../../../components/finance/matched-records';
@@ -11,7 +17,7 @@ import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
-import { readGrown, stepsParam } from '../../../../screens/grown-list';
+import { readGrown, searchParam, stepsParam } from '../../../../screens/grown-list';
 import { visibleNav } from '../../../../screens/menu-access';
 import { moneyCompany } from '../../../../screens/money-company';
 import { firstFailure } from '../../../../screens/result';
@@ -45,26 +51,39 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const { entityId } = company;
   const view = recordsView(query.view);
   const steps = stepsParam(query.show);
+  const q = searchParam(query.q, SEARCH_MIN_CHARS);
+  const searched = q === undefined ? {} : { q };
   const { permissions } = screen.principal;
   const opensOrders = visibleNav(permissions).some((item) => item.id === 'orders');
   const [t, waiting, matched] = await Promise.all([
     getTranslations('tallyWork'),
     view === 'waiting'
       ? readGrown<ReconQueuePageDto['items'][number], ReconQueuePageDto>(steps, (page) =>
-          listReconQueue({ entityId, ...page }),
+          listReconQueue({ entityId, ...searched, ...page }),
         )
       : undefined,
     view === 'matched'
       ? readGrown<LinkedVoucherPageDto['items'][number], LinkedVoucherPageDto>(steps, (page) =>
-          listLinkedVouchers({ entityId, ...page }),
+          listLinkedVouchers({ entityId, ...searched, ...page }),
         )
       : undefined,
   ]);
   const read = waiting ?? matched;
   const failure = read === undefined ? undefined : firstFailure(read);
   const data = read?.ok === true ? read.data : undefined;
+  const tab = view === 'waiting' ? 'toMatch' : 'matched';
   const none =
-    view === 'waiting' ? (
+    q !== undefined ? (
+      <EmptyState
+        title={t('toMatch.nothing', { text: q })}
+        message={t(`${tab}.nothingNote`)}
+        action={
+          <Button asChild variant="secondary">
+            <Link href={recordsHref(company.param, view)}>{t('clearSearch')}</Link>
+          </Button>
+        }
+      />
+    ) : view === 'waiting' ? (
       <EmptyState title={t('toMatch.empty')} message={t('toMatch.emptyNote')} />
     ) : (
       <EmptyState title={t('matched.empty')} message={t('matched.emptyNote')} />
@@ -72,12 +91,13 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   return (
     <TallyWorkPage
       company={company}
-      tab={view === 'waiting' ? 'toMatch' : 'matched'}
+      tab={tab}
+      search
       months={hasGrant(permissions, 'finance.cost.read', 'entity')}
     >
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {data === undefined ? null : (
-        <ListPlace label={t(view === 'waiting' ? 'toMatch.caption' : 'matched.caption')}>
+        <ListPlace label={t(`${tab}.caption`)}>
           {data.items.length === 0 ? none : null}
           {waiting?.ok === true && waiting.data.items.length > 0 ? (
             <RecordsToMatch
@@ -93,7 +113,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
             shown={data.items.length}
             steps={steps}
             more={data.nextCursor !== null}
-            href={recordsHref(company.param, view, String(steps + 1))}
+            href={recordsHref(company.param, view, { q, show: String(steps + 1) })}
           />
         </ListPlace>
       )}

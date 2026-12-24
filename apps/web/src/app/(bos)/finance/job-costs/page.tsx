@@ -1,5 +1,6 @@
 import {
   JOB_COST_PAGE_SIZE,
+  SEARCH_MIN_CHARS,
   type JobCostPageDto,
   type JobCostRowDto,
   type JobCostSummaryDto,
@@ -83,6 +84,7 @@ export default async function JobCostsPage({
     ...(place.segment === undefined ? {} : { segment: place.segment }),
     ...(engineerId === undefined ? {} : { engineerId }),
     ...(place.state === undefined ? {} : { state: place.state }),
+    ...(place.q === undefined ? {} : { q: place.q }),
   };
   // The totals hold the whole period whatever they are grouped by; the engineers' name the one
   // whose jobs are asked for as well.
@@ -296,7 +298,16 @@ async function Filters({
     }
   }
   if (choice !== undefined) filters.push({ param: 'company', label: money('company'), ...choice });
-  return <ListFilters label={t('filters.label')} startsOver={['show']} filters={filters} />;
+  // The totals hold the whole period, so only the lists of jobs are searched.
+  const search = { param: 'q', label: t('filters.searchBy'), least: SEARCH_MIN_CHARS };
+  return (
+    <ListFilters
+      label={t('filters.label')}
+      {...(place.view === 'over' || place.view === 'jobs' ? { search } : {})}
+      startsOver={['show']}
+      filters={filters}
+    />
+  );
 }
 
 /** An empty list says why it is, and where the others are. */
@@ -321,6 +332,21 @@ async function Nothing({
         action={
           <Button asChild variant="secondary">
             <Link href={jobCostsHref(company, { ...place, view: 'jobs' })}>{t('showAll')}</Link>
+          </Button>
+        }
+      />
+    );
+  }
+  if (place.q !== undefined) {
+    return (
+      <EmptyState
+        title={t('search', { text: place.q })}
+        message={t('searchNote')}
+        action={
+          <Button asChild variant="secondary">
+            <Link href={jobCostsHref(company, { ...place, view: 'jobs', q: undefined })}>
+              {t('showAll')}
+            </Link>
           </Button>
         }
       />

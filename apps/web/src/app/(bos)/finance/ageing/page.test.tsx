@@ -52,6 +52,7 @@ const { default: ListPage } = await import('./page');
 const { default: CustomerPage } = await import('./[accountId]/page');
 
 const READS: PermissionGrant[] = [{ key: 'finance.read', scope: 'entity' }];
+const OWN: PermissionGrant[] = [{ key: 'finance.read', scope: 'own' }];
 const MATCHES: PermissionGrant[] = [...READS, { key: 'finance.recon.write', scope: 'entity' }];
 const EXPORTS: PermissionGrant[] = [...READS, { key: 'reports.export', scope: 'team' }];
 
@@ -128,16 +129,35 @@ describe('Payments due', () => {
         {
           accountId: account,
           phone: { e164: '+919800000001', contactName: 'Asha' },
+          noCall: null,
           threadId: null,
         },
       ]),
     );
     expect(await list()).toContain('href="tel:+919800000001"');
+    // A row without the button says why.
+    for (const [noCall, why] of [
+      ['no_number', 'No phone number'],
+      ['do_not_call', 'Not to be called'],
+    ]) {
+      due.readCustomerReach.mockReturnValue(
+        ok([{ accountId: account, phone: null, noCall, threadId: null }]),
+      );
+      const without = await list();
+      expect(without).toContain(why);
+      expect(without).not.toContain('tel:');
+    }
     // Numbers that cannot be read take nothing else away.
     due.readCustomerReach.mockResolvedValue({ ok: false, error: 'forbidden' });
     const page = await list();
     expect(page).toContain('Asha Verma');
     expect(page).not.toContain('tel:');
+  });
+
+  it('says to a reader of a part of the orders that it is a part', async () => {
+    expect(await list()).not.toContain('orders you see');
+    as(OWN);
+    expect(await list()).toContain('This counts only the orders you see.');
   });
 
   it('names the records waiting in Tally only to whoever may match them', async () => {
@@ -150,11 +170,11 @@ describe('Payments due', () => {
   });
 
   it('offers the download to whoever may take it, when something is owed', async () => {
-    expect(await list()).not.toContain('Download the list');
+    expect(await list()).not.toContain('Download the full list');
     as(EXPORTS);
-    expect(await list()).toContain('Download the list');
+    expect(await list()).toContain('Download the full list');
     due.listPaymentsDue.mockReturnValue(ok(NOTHING));
-    expect(await list()).not.toContain('Download the list');
+    expect(await list()).not.toContain('Download the full list');
   });
 
   it('says why a tab is empty, and where the others are', async () => {
@@ -262,6 +282,39 @@ describe('what one customer owes', () => {
     expect(page).toContain('Ravi Kumar');
   });
 
+  it('says that no reminder went when none did, and not that they stopped', async () => {
+    due.readCustomerDues.mockReturnValue(ok({ ...DUES, reminders: [], remindersOver: true }));
+    const page = await customer();
+    expect(page).toContain('No reminder went');
+    expect(page).toContain('None goes later than 7 days after a payment falls due.');
+    expect(page).toContain('A call is the next step.');
+    expect(page).not.toContain('The reminders have stopped');
+    expect(page).not.toContain('None has gone for these payments. A call');
+  });
+
+  it('does not ask for a call that cannot be made', async () => {
+    due.readCustomerReach.mockReturnValue(
+      ok([{ accountId: account, phone: null, noCall: 'do_not_call', threadId: null }]),
+    );
+    const page = await customer();
+    expect(page).toContain('This customer is not to be called.');
+    expect(page).not.toContain('A call is the next step.');
+  });
+
+  it('says to a reader of a part of the orders that the sum is of those', async () => {
+    as(OWN);
+    const page = await customer();
+    expect(page).toContain('Owes ₹70,000.00 to Shakti Supreme on the orders you see.');
+    expect(page).toContain('Owes on the orders you see');
+    expect(page).not.toContain('Owes in all');
+    due.readCustomerDues.mockReturnValue(
+      ok({ ...DUES, owed: '0.00', oldestDueOn: null, daysLate: 0, orders: [], reminders: [] }),
+    );
+    expect(await customer()).toContain(
+      'Owes nothing to Shakti Supreme today on the orders you see.',
+    );
+  });
+
   it('says that a reminder may still go, and until when', async () => {
     due.readCustomerDues.mockReturnValue(ok({ ...DUES, reminders: [], remindersOver: false }));
     const page = await customer();
@@ -281,7 +334,14 @@ describe('what one customer owes', () => {
     expect(without).not.toContain('/messages');
     const threadId = newId();
     due.readCustomerReach.mockReturnValue(
-      ok([{ accountId: account, phone: { e164: '+919800000001', contactName: 'Asha' }, threadId }]),
+      ok([
+        {
+          accountId: account,
+          phone: { e164: '+919800000001', contactName: 'Asha' },
+          noCall: null,
+          threadId,
+        },
+      ]),
     );
     const page = await customer();
     expect(page).toContain('href="tel:+919800000001"');

@@ -1,5 +1,4 @@
 import type { ReconCandidateDto, ReconQueueItemDto } from '@shakti/contracts';
-import { fromPaise, toPaise } from '@shakti/domain';
 import { Button, StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
@@ -7,7 +6,7 @@ import Link from 'next/link';
 import { formatRupees } from '../../screens/format';
 import { findOrderHref } from '../../screens/tally-work';
 import { OrderName } from './order-name';
-import { RecordCell, recordWords } from './tally-record';
+import { isTooMuch, RecordCell, recordWords } from './tally-record';
 import { MatchRecord } from './tally-record-questions';
 
 /** The one order a record seems to belong to, which one press may match: none when several fit. */
@@ -16,10 +15,6 @@ function onlyOrder(v: ReconQueueItemDto): ReconCandidateDto | undefined {
     ? v.candidates[0]
     : undefined;
 }
-
-/** A receipt or a credit note of more than the order still owes, which the command refuses. */
-const isTooMuch = (v: ReconQueueItemDto, order: ReconCandidateDto) =>
-  v.type !== 'sales' && toPaise(v.amount) > toPaise(order.owed);
 
 /**
  * The records from Tally that found no order by themselves, the way each can go: Match where one
@@ -69,7 +64,7 @@ export async function RecordsToMatch({
         cell: (v) => {
           if (v.restricted || v.state === 'tombstoned') return null;
           const order = onlyOrder(v);
-          return order === undefined || isTooMuch(v, order) ? (
+          return order === undefined || v.version === null || isTooMuch(v, order.owed) ? (
             <Button asChild size="sm" variant="secondary">
               <Link
                 href={findOrderHref(company, v.voucherId)}
@@ -86,6 +81,7 @@ export async function RecordsToMatch({
                 voucherId: v.voucherId,
                 refType: order.refType,
                 refId: order.refId,
+                shown: { version: v.version, amount: v.amount, owed: order.owed },
               }}
               {...words.match(v, order)}
             />
@@ -132,7 +128,7 @@ async function BelongsTo({
     );
   }
   const only = onlyOrder(v);
-  const follows = only === undefined ? undefined : await effect(v, only);
+  const { follows } = await recordWords();
   return (
     <span className="flex flex-col">
       {v.candidates.map((order) => (
@@ -143,10 +139,16 @@ async function BelongsTo({
             customer={order.customerName}
             opens={opensOrders}
           />
-          {note(follows ?? t('toMatch.owes', { owed: formatRupees(order.owed) }))}
+          {note(
+            only !== undefined
+              ? follows(v, order.owed)
+              : Number(order.owed) === 0
+                ? t('toMatch.owesNothing')
+                : t('toMatch.owes', { owed: formatRupees(order.owed) }),
+          )}
         </span>
       ))}
-      {only === undefined || isTooMuch(v, only) ? null : (
+      {only === undefined || isTooMuch(v, only.owed) ? null : (
         <Link
           href={findOrderHref(company, v.voucherId)}
           prefetch={false}
@@ -157,15 +159,4 @@ async function BelongsTo({
       )}
     </span>
   );
-}
-
-/** What stands on the order once this record is matched to it. */
-async function effect(v: ReconQueueItemDto, order: ReconCandidateDto): Promise<string> {
-  const t = await getTranslations('tallyWork.toMatch');
-  if (v.type === 'sales') return t('sale');
-  const owed = formatRupees(order.owed);
-  if (isTooMuch(v, order)) return t('tooMuch', { owed });
-  const rest = toPaise(order.owed) - toPaise(v.amount);
-  if (rest === 0n) return t('paysAll');
-  return t('leaves', { owed, rest: formatRupees(fromPaise(rest)) });
 }

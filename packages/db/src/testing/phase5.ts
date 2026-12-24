@@ -1775,7 +1775,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   CustomerReachDto: {
     slice: 'FN3',
-    fields: words('accountId contactName e164 phone threadId'),
+    fields: words('accountId contactName e164 noCall phone threadId'),
   },
   StockValuationCheckPageDto: {
     slice: 'FN4',

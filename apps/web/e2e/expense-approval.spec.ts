@@ -309,7 +309,8 @@ test.describe('the copy of a claim with a receipt that cannot be used', () => {
 test.describe('the monthly payment', () => {
   test.use(signedInAs('accounts'));
 
-  test('Accounts pay last month and download a paid month’s file', async ({ page }) => {
+  test('Accounts pay last month and download a paid month’s file', async ({ page, context }) => {
+    test.setTimeout(120_000);
     const last = before(thisMonth());
     const paid = before(last);
     await page.goto(`/finance/expenses/reimbursements?company=${String(J.entityId)}`);
@@ -323,14 +324,50 @@ test.describe('the monthly payment', () => {
       await expect(rowOf(dataGrid(page, 'Who is paid for the month'), J.claimant)).toContainText(
         shownRupees(J.lastMonth.total),
       );
-      await (await hydrated(page.getByRole('button', { name: /^Pay ₹/ }))).click();
+      // The list to pay from, before the month is marked paid.
+      const list = page.waitForEvent('download');
+      await (await hydrated(page.getByRole('button', { name: 'Download the list' }))).click();
+      const toPay = await list;
+      const mark = /^expense-claims-to-pay-\d{4}-\d{2}-([a-p]{12})\.csv$/.exec(
+        toPay.suggestedFilename(),
+      )?.[1];
+      expect(mark).toBeDefined();
+      expect(await readFile(await toPay.path(), 'utf8')).toContain(`,${J.lastMonth.total},`);
+
+      const pay = page.getByRole('button', { name: /^Pay ₹/ });
+      const sum = ((await pay.textContent()) ?? '').replace('Pay ', '');
+      await pay.click();
       const question = page.getByRole('alertdialog');
-      await expect(question).toContainText(`for ${monthName(last)} as paid?`);
+      await expect(question).toContainText(`Mark ${sum} for ${monthName(last)} as paid?`);
       await expect(question).toContainText('This cannot be undone.');
       await expectNoAxeViolations(page);
+
+      // Somebody else pays it while the question stands open.
+      const other = await context.newPage();
+      await other.goto(page.url());
+      await (await hydrated(other.getByRole('button', { name: `Pay ${sum}` }))).click();
+      const theirs = other.getByRole('alertdialog');
+      await theirs.getByRole('button', { name: 'Mark as paid' }).click();
+      await expect(other.getByText(`${sum} for ${monthName(last)} marked as paid`)).toBeVisible();
+      await expect(other.getByText('This month is paid')).toBeVisible();
+      await other.close();
+
+      // So nothing is paid here, and the question says what was, and by whom.
       await question.getByRole('button', { name: 'Mark as paid' }).click();
-      await expect(page.getByText(`${monthName(last)} paid`)).toBeVisible();
+      await expect(question.getByRole('alert')).toContainText(sum);
+      await expect(question.getByRole('alert')).toContainText('Nothing was paid now.');
+      await expect(question.getByRole('button', { name: 'Mark as paid' })).toHaveCount(0);
+      await expectNoAxeViolations(page);
+      await question.getByRole('button', { name: 'See it now' }).click();
+      await expect(question).toHaveCount(0);
       await expect(page.getByText('This month is paid')).toBeVisible();
+      await expect(page.getByText(`${sum}`).first()).toBeVisible();
+      // The paid month's file holds the same mark as the list it was paid from.
+      const paidFile = page.waitForEvent('download');
+      await page.getByRole('button', { name: 'Download the list', exact: true }).click();
+      expect((await paidFile).suggestedFilename()).toBe(
+        `expense-payments-${last}-${mark ?? ''}.csv`,
+      );
     }
 
     // An earlier month, chosen by its name.
@@ -362,7 +399,9 @@ test.describe('the monthly payment', () => {
       await hydrated(row.getByRole('button', { name: `Download the list for ${monthName(paid)}` }))
     ).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe(`expense-payments-${paid}.csv`);
+    expect(file.suggestedFilename()).toMatch(
+      new RegExp(`^expense-payments-${paid}-[a-p]{12}\\.csv$`),
+    );
     const text = await readFile(await file.path(), 'utf8');
     const rows = text.split('\r\n').filter((r) => r.length > 0);
     expect(rows[0]).toBe('Person,Company,Sent on,Approved on,Total,Spends');

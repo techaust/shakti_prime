@@ -16,10 +16,11 @@ vi.mock('../../actions/reconciliation', () => actions);
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 const id = '01990000-0000-7000-8000-000000000001';
+const shown = { version: 7, amount: '36000.00', owed: '36500.00' };
 const match = (to?: '/finance/reconciliation') => (
   <ListPlace label="Records">
     <MatchRecord
-      input={{ entityId: 1, voucherId: id, refType: 'sales_order', refId: id }}
+      input={{ entityId: 1, voucherId: id, refType: 'sales_order', refId: id, shown }}
       open="Match"
       label="Match Receipt RCT-1"
       words={{ title: 'Match it?', detail: 'What follows.', confirm: 'Yes', done: 'Matched' }}
@@ -50,6 +51,7 @@ describe('a question of the money screens', () => {
     await click(yes);
     await click(yes);
     expect(held.action).toHaveBeenCalledTimes(1);
+    expect(held.action.mock.calls[0]?.[0]).toMatchObject({ shown });
     await held.answer(0, { ok: true, data: {} });
     await settled();
     expect(asked()).toBeNull();

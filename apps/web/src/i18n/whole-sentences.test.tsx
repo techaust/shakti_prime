@@ -31,7 +31,7 @@ describe('a sentence around a moment is one message (docs/08-design-system.md §
     const at = new Date('2026-10-12T04:30:00Z');
     const html = renderToStaticMarkup(<p>{t.rich('heldSince', momentValues(at))}</p>);
     expect(html).toBe(
-      `<p>Held since <time dateTime="2026-10-12T04:30:00.000Z">${momentValues(at).when}</time></p>`,
+      `<p>Held since <time dateTime="2026-10-12T04:30:00.000Z" class="whitespace-nowrap">${momentValues(at).when}</time></p>`,
     );
   });
 });

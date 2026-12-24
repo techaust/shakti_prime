@@ -9,7 +9,8 @@ import { dayValues } from './day';
 
 /**
  * The customers of a tab of Payments due: who owes, how late their oldest payment is, when they
- * were last reminded and how much, with Call on the row where the reader may see the number. The
+ * were last reminded and how much, with Call on the row where the reader may see the number, or why
+ * there is none. The
  * last line adds up the whole tab, shown or not.
  */
 export async function PaymentsDueList({
@@ -17,14 +18,14 @@ export async function PaymentsDueList({
   sum,
   company,
   place,
-  phones,
+  reach,
 }: {
   rows: readonly PaymentsDueRowDto[];
   sum: PaymentsDueSumDto;
   company: string | undefined;
   place: PaymentsDuePlace;
-  /** The number to ring, by customer. */
-  phones: ReadonlyMap<string, NonNullable<CustomerReachDto['phone']>>;
+  /** The number to ring, or why there is none, by customer. */
+  reach: ReadonlyMap<string, Pick<CustomerReachDto, 'phone' | 'noCall'>>;
 }) {
   const t = await getTranslations('paymentsDue');
   const kinds = await getTranslations('leads.accountType');
@@ -97,15 +98,16 @@ export async function PaymentsDueList({
           cell: (row) => <span className="font-semibold">{formatRupees(row.owed)}</span>,
         },
       ]}
-      {...(phones.size === 0
+      {...([...reach.values()].every(({ phone, noCall }) => phone === null && noCall === null)
         ? {}
         : {
             actions: {
               label: t('columns.call'),
               cell: (row: PaymentsDueRowDto) => {
-                const phone = phones.get(row.accountId);
-                return phone === undefined ? null : (
-                  <CallButton e164={phone.e164} name={nameOf(row)} />
+                const { phone = null, noCall = null } = reach.get(row.accountId) ?? {};
+                if (phone !== null) return <CallButton e164={phone.e164} name={nameOf(row)} />;
+                return noCall === null ? null : (
+                  <span className="text-text-muted text-body-dense">{t(`noCall.${noCall}`)}</span>
                 );
               },
             },

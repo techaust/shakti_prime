@@ -16,11 +16,12 @@ export function recordsView(value: string | string[] | undefined): RecordsView {
 export function recordsHref(
   company: string | undefined,
   view: RecordsView = 'waiting',
-  show?: string,
+  { q, show }: { q?: string | undefined; show?: string } = {},
 ): Route {
   return withQuery('/finance/reconciliation', {
     company,
     view: view === 'matched' ? view : undefined,
+    q,
     show,
   });
 }
