@@ -1,23 +1,17 @@
 'use client';
 
 import type { KnowledgeFileDto, KnowledgeFilePageDto } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
-import { listKnowledgeFiles, recheckKnowledgeFiles } from '../../actions/knowledge';
+import { useState, type ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
-import { fileHref, filesOf, type FilesLook } from '../../screens/knowledge';
-import { FailureMessage } from '../screens/failure';
-import { useQuery } from '../screens/use-command';
+import { fileHref, type FilesLook } from '../../screens/knowledge';
 
-/** How often the list is read again while a file is being read for search. */
-const REFRESH_MS = 4_000;
-
-/** A file's state, for one that is not simply ready. */
+// Each only for a list that needs it: a file that is not simply ready, more than one page of files.
 const FileBadge = dynamic(() => import('./file-standing').then((m) => m.FileBadge));
+const FilesMore = dynamic(() => import('./files-more').then((m) => m.FilesMore));
 
 /** The rows on screen with the first page read again: changed rows updated, new ones first. */
 export function withFirstPage(
@@ -49,7 +43,6 @@ export function FilesList({
   empty: ReactNode;
 }) {
   const t = useTranslations('knowledge');
-  const common = useTranslations('common');
   const [read, setRead] = useState(initial);
   const [files, setFiles] = useState(initial.files);
   const [cursor, setCursor] = useState(initial.nextCursor);
@@ -59,23 +52,7 @@ export function FilesList({
     setFiles(initial.files);
     setCursor(initial.nextCursor);
   }
-  const more = useQuery<KnowledgeFilePageDto>();
-  const { load: recheck } = useQuery<KnowledgeFilePageDto>();
   const waiting = files.some((f) => f.state === 'waiting');
-  useEffect(() => {
-    if (!waiting) return;
-    const timer = window.setInterval(() => {
-      recheck(
-        () => recheckKnowledgeFiles(filesOf(look)),
-        (page) => {
-          setFiles((all) => withFirstPage(all, page.files));
-        },
-      );
-    }, REFRESH_MS);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, [waiting, recheck, look]);
 
   if (files.length === 0) return empty;
 
@@ -134,24 +111,19 @@ export function FilesList({
         rows={files}
         rowKey={(file) => file.id}
       />
-      <FailureMessage failure={more.failure} />
-      {cursor === null ? null : (
-        <Button
-          variant="secondary"
-          className="self-start"
-          pending={more.pending}
-          onClick={() => {
-            more.load(
-              () => listKnowledgeFiles({ ...filesOf(look), cursor }),
-              (page) => {
-                setFiles((all) => [...all, ...page.files]);
-                setCursor(page.nextCursor);
-              },
-            );
+      {cursor === null && !waiting ? null : (
+        <FilesMore
+          look={look}
+          waiting={waiting}
+          cursor={cursor}
+          onFirst={(page) => {
+            setFiles((all) => withFirstPage(all, page.files));
           }}
-        >
-          {common('loadMore')}
-        </Button>
+          onNext={(page) => {
+            setFiles((all) => [...all, ...page.files]);
+            setCursor(page.nextCursor);
+          }}
+        />
       )}
     </div>
   );

@@ -7,8 +7,7 @@ import { listKnowledgeFiles } from '../../../actions/knowledge';
 import { RelatedPages } from '../../../components/assistants/related-pages';
 import { FilesList } from '../../../components/knowledge/files-list';
 import { AddFileButton } from '../../../components/knowledge/add-file-button';
-import { FoundInside } from '../../../components/knowledge/found-inside';
-import { FailureMessage } from '../../../components/screens/failure';
+import { FilesFailure, FoundInside } from '../../../components/knowledge/found-inside';
 import { ListFilters } from '../../../components/shell/list-filters';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
@@ -74,7 +73,7 @@ export default async function KnowledgePage({
       }
     />
   ) : (
-    <FailureMessage failure={firstFailure(page)} />
+    <FilesFailure failure={firstFailure(page)} />
   );
   return (
     <Page

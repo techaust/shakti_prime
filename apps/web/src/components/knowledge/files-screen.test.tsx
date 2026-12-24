@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { KnowledgeFileDto, KnowledgeSearchDto } from '@shakti/contracts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
 import { FilesList, withFirstPage } from './files-list';
@@ -43,6 +43,8 @@ const list = (files: KnowledgeFileDto[], props: { tellsWho?: boolean; cursor?: s
   />
 );
 
+// The parts that load when they are used are there at once.
+beforeAll(() => Promise.all([import('./file-standing'), import('./files-more')]));
 beforeEach(() => {
   for (const action of Object.values(actions)) action.mockReset();
 });
@@ -56,6 +58,7 @@ describe('the list of files', () => {
     await mount(list([file(1), file(2, { entityId: null, state: 'failed' })]));
     const table = document.querySelector('table');
     expect(table?.querySelector('a')?.getAttribute('href')).toBe(`/knowledge/files/${id(1)}`);
+    await settled();
     const rows = [...(table?.querySelectorAll('tbody tr') ?? [])].map((r) => r.textContent);
     expect(rows[0]).toBe('Guide 1Word documentShakti Supreme30-11-2026');
     // Only a file that is not ready says where it stands.
@@ -77,6 +80,7 @@ describe('the list of files', () => {
       data: { files: [file(2)], nextCursor: null },
     });
     await mount(list([file(1)], { cursor: 'next-place' }));
+    await settled();
     await click(button(en.common.loadMore));
     await settled();
     expect(actions.listKnowledgeFiles).toHaveBeenCalledWith({
@@ -95,6 +99,7 @@ describe('the list of files', () => {
       data: { files: [file(1)], nextCursor: null },
     });
     await mount(list([file(1, { state: 'waiting' })]));
+    await settled();
     expect(document.body.textContent).toContain(words.state.waiting);
     vi.advanceTimersByTime(4_000);
     await settled();
