@@ -126,7 +126,7 @@ export function ApproveList({
           router.refresh();
           if (showsEach(setByOthersIn(refused), asked)) return;
           setAsked(undefined);
-          toast.error(t('approveQuestion.readAgain'));
+          toast.error(t('approveQuestion.changedMore'));
         },
       },
     );
