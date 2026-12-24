@@ -8662,7 +8662,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### document_requirements
 
-**Catalogue entry** (05-database.md §6.6; created in 0292): `entity_id`, `flow` (`standard`, `surya_ghar`), `step_key`, `requirement_key`, `mandatory`, `accepted_kinds`, `position`, `active`; unique `(entity_id, flow, step_key, requirement_key)`; seeded per company from `WORKSHOP_DEFAULTS.documents.requirements` (keys only, a missing row added, none changed); read by every principal acting in the company; added or changed only with `documents.write:all` (`documents.requirement.set`), never deleted; `app.documents_missing()` answers a step's mandatory keys not yet filed (0289)
+**Catalogue entry** (05-database.md §6.6; created in 0292): `entity_id`, `flow` (`standard`, `surya_ghar`), `step_key`, `requirement_key`, `mandatory`, `accepted_kinds`, `position`, `active`; unique `(entity_id, flow, step_key, requirement_key)`; seeded per company from `WORKSHOP_DEFAULTS.documents.requirements` (keys only, a missing row added, none changed); read by every principal acting in the company; added or changed only with `documents.write:all` (`documents.requirement.set`, whose Add refuses one the step already has, in use or not), never deleted; `app.documents_missing()` answers a step's mandatory keys not yet filed (0289)
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
