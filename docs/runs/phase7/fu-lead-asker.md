@@ -430,5 +430,22 @@ Seat 11's 2 and 3 are not counted again here.
 - **No signal:** pressing D says "The answer did not arrive. Check your connection and try again."; no number is shown.
 - Calling, the leads list and a customer's page at 1280, 400 and 320 px and with text at 200 %, light or dark: axe clean, nothing wider than the page.
 
-#### Still to run
-Planted names, the security files, the journeys.
+- **Two tabs:** when a number is changed elsewhere, D shows the new number under the old "Phone ending 7182" until the lead is opened again. Low, *before*.
+- **A visit:** its details give "Customer Journey schedule customer · Phone +91 … 8872". That customer has no Owner, and the number is another person's, nobody said whose. Low, *before*; the brief leaves the visit's number the customer's. The line by the number that P1 asks for belongs here too.
+
+#### Planted wrong names
+Eight, one at a time, each taken out again; without one, 117 of 117 passed in the six domain files that touch the person. All eight were caught: the Owner said to have asked (1 case failed), the form taking the first person (5), the repeat row naming the Owner (1), the customer's name given for the person's in the call bar (2) and in the list (2), the Owner before the asker (5), the quote to the newest chat (2), the intake guessing in a family (13). They hold what the queries answer. No test on this commit reads a person's name on Calling or Converting, which is why P1 passed.
+
+#### Checks, on `37edd9074`'s code
+- Passed: the build, typecheck, lint of the touched folders of contracts, db, domain and web, `format:check`, copy-lint, the size budget, `pnpm test` (web 3,407 passed, 1 skipped; all 12 tasks). `check-doc-links.py`: 1 bad link, in `fu-label-files.md`, not this slice's.
+- My first eight short browser runs did not go through the machine's lock; all later ones did.
+
+#### Not checked
+- **The slice's journeys and the db, privacy, moves and web security files were not run by me.** The fix round's code reached the branch first, and I was told to stop at that.
+- A real call or message; the field person's day and the notice of a visit, read only; the payment reminder and the prints, but for the quote's name, read; Converting, the messages and the privacy case on narrow or dark pages; the keyboard beyond Calling's keys; the five pictures of the erasure, which are not made; what the fix round has written since.
+
+#### The builder's questions
+1. The list does not say whom it shows: **it must** (P5), and Calling and Converting still more (P1). 2. The quote to another's chat: **right only if the dialog says so** (P8). 3. The sentence about the main number is wrong in two cases, not one (P10). 4. `leadCustomer()` in `vs-leads`: right; until then P1 stands. Point 6's open half: seat 11's 3 stands.
+
+#### Verdict
+**Not ready to merge as reviewed.** P1 first, in this slice or by merging it only together with the screens that say whom to ask for; P2 before any real request for a copy, by whoever owns the page. P3 and P6 go with seat 11's 2 and 4, in the same lines. P4, P5, P7 and P8 are small and belong in the round; P9 needs a home; P10 and P11 can follow. Who is stored on a lead, and the number beside it, were right in every household I tried.
