@@ -1434,10 +1434,11 @@ describe('what the forms of a template and a milestone showed (AGENTS.md §5)', 
 
   it('a message stopped by a colleague is not started again unread', async () => {
     const other = await createTestPrincipal('executive');
-    const set = (isActive: boolean) => ({
+    const rival = await approvedTemplate(`s3_rival_${RUN}`, ['Order', 'Total']);
+    const set = (isActive: boolean, templateId = orderTemplate.id) => ({
       by: other,
       command: setWhatsAppMilestone,
-      input: { entityId: E, milestone: 'order_confirmed', templateId: orderTemplate.id, isActive },
+      input: { entityId: E, milestone: 'order_confirmed', templateId, isActive },
     });
     const start = set(true);
     await run(exec, start.command, start.input);
@@ -1450,7 +1451,8 @@ describe('what the forms of a template and a milestone showed (AGENTS.md §5)', 
         return { templateId: shown?.templateId ?? null, isActive: shown?.isActive ?? false };
       },
       first: set(false),
-      second: set(true),
+      // Another template, so the row waited for no longer fits the one it was joined to.
+      second: set(true, rival.id),
       press: (seen) =>
         executeCommand(exec, {}, setWhatsAppMilestone, {
           entityId: E,

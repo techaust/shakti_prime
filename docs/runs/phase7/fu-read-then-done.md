@@ -637,3 +637,94 @@ The helper merges from `fix/fu-read-then-done` as it stands (checked by seat 6, 
 - **`fix/fu-as-read-b`** (seat 11): Visits first (`projects.slot.confirm` is high), then Customers, Leads, Projects, Settings of the work, Settings of the systems, People and HR, Assistants, the shell. What an area's own branch has mended already is left to it and named in the report.
 
 Sales and Prices are built by their own slices. `seen` stays optional until the screen sends it, and the list of screens that do not send it yet stands in one test in each half. Contracts, `errors.*` and shared lists are append-only, since both halves touch them. Each command has its test on two connections, as step 9 of the recipe says. Reports: `report: fu-as-read-a done`, `report: fu-as-read-b done`, in this file.
+
+### fu-as-read-a, seat 9 (lane 1030)
+
+24-12-2026, Opus 5.6 at high. **The command side of this half stands:** 28 commands of Buying, Stock, Money, Returns and Settings hold a press to what its page showed, and 3 more had a mend of their own; each has a test on two connections, or, where nothing is compared, a plain one. What an area's branch has mended is left to it and named. No screen sends the facts yet, so `seen` stays optional and nothing changes for a person today; two sentences and the kind of one refusal do. [`as-read-list.test.ts`](../../../packages/domain/src/command/as-read-list.test.ts) names every command of the registry. No migration.
+
+#### The rows
+Commits: `799e91bde` to `509ced7ed` are lane 976's, `76f3a227a` and `d95305389` this lane's. High rows are in bold.
+
+| Row | State | What the page sends; who changed it |
+|---|---|---|
+| **`procurement.po.update`** | done, lane 976 | the hub, the date, the note and the lines, with rates only for who reads them. The trail names the items whose quantity or rate changed, never the rate |
+| **`procurement.po.cancel`** | done, lane 976 | how far the order had come |
+| `procurement.po.send` | done, a mend of its own | nothing. A person taken off the vendor's people, or given another address, is refused as gone (`purchase_order_contact_gone`); who stays under the same name and address keeps the id |
+| `procurement.vendor.update` | done | the form's nine fields |
+| `procurement.vendor.contact.set` | done | the people in their order |
+| `procurement.item_vendor.set` | done | supplied or not, the vendor's code, preferred or not |
+| `procurement.reorder_rule.set` | done | level and quantity, or that there was no rule |
+| `procurement.grn.post` | mended by the area: 3c477e67c on `feat/vs-buying`, `receipts.ts` | |
+| `imports.job.commit` | done | how many rows go in, and how the columns were matched |
+| `imports.job.map` | done | how they were matched as the form opened |
+| `imports.job.rollback` | done, a mend of its own | nothing. A record out of reach refuses as `conflict`; the sentence is the same, the trail says failed and not denied |
+| **`inventory.count.post`** | done, lane 976 | what each line with a difference was counted at |
+| **`inventory.dispatch.ready`** | done, lane 976 | what each line had picked; nobody is named |
+| **`inventory.stock.adjust`** | done, lane 976, and in this one for who may not read stock | what the bin held |
+| `inventory.dispatch.cancel` | done | how far it had come; nobody is named |
+| `inventory.count.cancel` | done | how far it had come, and how many lines were still to count; nobody is named |
+| `inventory.hub.update`, `inventory.bin.update` | done | the form's fields |
+| `inventory.count.record` | mended by the area: b2a2d88ba on `feat/vs-stock`, `counts.ts` (`replacedAnother`) | |
+| `inventory.return.update` | done | the reason and the lines, by quantity or by serial |
+| `inventory.return.receive`, `.send` | done | the lines |
+| `inventory.surplus.unhold` | done | how many are held for the line; nobody is named |
+| **`finance.milestone.waive`** | done | where the payment stands, its amount and what is paid of it; nobody is named, since a payment's match writes the row too |
+| `finance.milestone.plan` | done | the company's terms for that kind of order, or that it published none; nobody is named |
+| `finance.terms.publish` | done | the same |
+| `finance.expense.reimburse`, `finance.recon.link`, `finance.stock_valuation.record` | mended by the area: 1ee4d7b57 on `feat/vs-money` (`shown`, `shownValue`) | |
+| `finance.expense.claim.update` | mended by c1c79f6a3 on `fix/fu-field-server`, `expenses.ts` | |
+| **`org.entity.update`** | mended by the area: 76fa91f6c on `feat/vs-settings`, with its form. Mine of lane 976 is taken out | |
+| `org.channel.set` | done | the number in use, its references, checked or not; or that there was none |
+| `crm.caller_profile.set` | done | converter or not, the limit, languages, lines of business. Nobody is named: the person writes the row too; being present or away is no news |
+| `messaging.template.register` | done | the registered template but for Meta's word on it; nobody is named, Meta's word writes the row |
+| `messaging.milestone.set` | done | which template, on or off |
+| `tax.rate.set`, `tax.composite.set` | done | the rate, or the split, that the new one ends, and since when; or that there is none |
+| `admin.user.invite` | done, a mend of its own | nothing. The answer says `alreadyInvited`: only a new link went out, and what was typed was not saved |
+| `admin.user.two_factor.reset` | **open** | the day the app was set up is stored nowhere, and the request may not read the row there is. See *For the lead* |
+| **`sales.credit.release`**, **`sales.order.cancel`** | mended by the area: 326d7abac on `feat/vs-sales`, with its screens. Mine of lane 976 are taken out | |
+| **`projects.slot.confirm`** | done, lane 976 | when, and who goes; the same lines stand on half b |
+
+`admin.user.role.set`, the rows of `feat/vs-settings-people` and of `feat/vs-prices` were given out before. Of those, `hr.incentive.rule.archive` still takes nothing on its branch.
+
+#### Who calls them
+**A person from a page alone:** all but these.
+
+| Command | Also run by, with nothing to send |
+|---|---|
+| `procurement.vendor.update`, `procurement.vendor.contact.set` | an import of vendors, and its undo |
+| `projects.slot.confirm` | `projects.visit.book` |
+| `inventory.stock.adjust`, `inventory.count.post`, `admin.user.invite` | the scripts of the stock rehearsal and of the demonstration data |
+
+For the first three `seen` stays optional for good, and the list says so. The platform plans a confirmed order's payments by a command of its own (`finance.milestone.plan_confirmed`), which takes none.
+
+#### What each area does at its screen
+- **All:** the names of the facts are the contract's (`…AsRead` beside each input). Send them as the form or question was opened, make `seen` required but for the three above, and move the line from `WAITS` to `ASKS` in `as-read-list.test.ts`.
+- **Buying:** `readyRows` is `validRows` less `committedRows`. The page of an import that asks the worker to carry on may send the check it has: a job already adding its rows is not compared.
+- **Stock:** `toCount` is `progress.toCount` of the count's review.
+- **Returns:** a line is its item, quantity, bin code and serial numbers in any order. The quantity held is `held` of the leftovers' list.
+- **Money:** `steps` is null where the standard terms stand, not the standard terms themselves.
+- **Settings:** the rate that a new one ends has no last day and begins before the day typed, so it is chosen when the day is, not when the page opens. A template is sent only when the name is a registered one. A place where no message was chosen is `templateId: null, isActive: false`. The invitation's screen has to say `alreadyInvited`.
+
+#### For the lead
+1. **The two lists: keep `as-read-list.test.ts`.** It holds every command of the registry in four lists, so a new one is decided on; `as-read-waits.test.ts` holds the 23 of half b alone and drops out. At the join its lines that are mended already on a branch leave `WAITS`, `calls.call.dial` and the others keep theirs, `notifications.notice.read_all` goes under `feat/vs-shell-panels`, and the check for the name of the facts takes `seenNewestId` as it stands. `held-to-page.ts` is half b's file, byte for byte, and `as-read-press.ts` is the same on both; `held-command.ts` is theirs, with the cipher.
+2. **The gap in `parseInput()`** that seat 11 named is mended in `apps/web/src/actions/support.ts`, with its test: when every issue lies under `seen`, the person is asked to refresh.
+3. **What will conflict,** by trial merges against what each branch had with `main`. Half b: `schedule.test.ts` alone. `feat/vs-settings`: the contract and command of both tax rates, `tax-rows.ts` (theirs holds mine whole: take theirs), `milestones.ts`, one suite. There the rate that is ended is `cut` of their plan and no longer the open one, so `now` is read from `cut`, after `planPeriod()`. `feat/vs-stock` and `feat/vs-returns`: `counts.ts`, imports alone. `feat/vs-buying`: the imports of `purchase-orders.test.ts`. `feat/vs-sales`, `feat/vs-customers` and `feat/vs-leads`: one suite each. Money, the shell, Visits, `fix/fu-field-server`, `fix/fu-two-tabs`: nothing.
+4. **For `feat/vs-sales`:** its cancellation names whoever changed the order last (`lastChangeOf`), and the platform writes that row without a name (N4): `by: {}`. Its `lockDealerCredit(ctx, row)` and that of `feat/vs-prices`, `lockDealerCredit(ctx, entityId, accountId)`, stand in the same file under the same lock name: one of them stays.
+5. **`admin.user.two_factor.reset`** needs a column for the day (`user_two_factor` has none) and a definer that answers it to whoever may reset: a migration, for a row that is low and takes two resets within one open page. I left it.
+6. **New commands of the branches** that the list will ask about at the join: `imports.job.discard`; `tax.rate.take_back`, `tax.composite.take_back`; `finance.expense.to_pay.export`; `crm.pipeline.save`; `agents.settings.save`; `hr.incentive.rule.resume`; `crm.contact.add`; `privacy.request.item.choose`. `procurement.grn.post` goes to `ASKS` with Buying.
+7. **On `main` already:** somebody who may adjust stock but not read it cannot adjust at all (`internal`, the event has no movements to name). No role as seeded is one.
+
+#### Decided without the brief
+1. Turns of their own (an advisory lock by name) where no row can be locked first, or only a definer may lock it: a company's terms of a kind of order, a return, a caller's profile, the rates of a code or item, the splits of a line of business (under the name `feat/vs-settings` uses).
+2. Where a row that is waited for can drop out of the read, it is read a second time: a number replaced on its channel, a milestone joined to its template. The links of an item are locked together, in one order, since a save for another vendor takes the preferred mark away.
+3. `finance.milestone.plan` does not wait for terms being published. It plans from the terms it read and compared.
+4. `inventory.dispatch.cancel` and `inventory.surplus.unhold` compare after the definer has written, under its lock; a refusal takes that back.
+5. Out of the trail: the reason a return's form opened with. Rates and numbers of the vendors' people were kept out before and are.
+6. An import being added is answered as it was, whatever the page sends: nothing is changed by the press.
+
+#### The tests
+- **New in this lane:** 26 cases in 13 suites on Postgres and 2 of `parseInput()`; with lane 976's, 35 cases rest on the check.
+- **Seen to fail:** with the check made to pass everything, all of them. With a turn of its own or a second read taken out, the case of that command: the terms, the three of a return, the caller's profile, both of the tax rates, the number, the item's vendors and the milestone.
+
+#### Checks
+CHECKS_HERE

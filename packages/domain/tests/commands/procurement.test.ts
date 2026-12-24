@@ -888,9 +888,9 @@ describe('what the forms of a vendor showed (AGENTS.md §5)', () => {
           isPreferred: shown?.isPreferred ?? false,
         };
       },
+      first: link(mine.id, true, 'M-2'),
       // Saved on the other vendor's sheet, which takes the mark from this one.
-      first: link(theirs.id, true, 'T-1'),
-      second: link(mine.id, false, 'M-2'),
+      second: link(theirs.id, true, 'T-1'),
       press: (seen) =>
         executeCommand(manager, {}, setItemVendor, {
           vendorId: mine.id,
@@ -902,8 +902,8 @@ describe('what the forms of a vendor showed (AGENTS.md §5)', () => {
       record: () => asMigrator((m) => m`select * from item_vendors where item_id = ${itemB}`),
     });
     expect(told).toMatchObject({
-      changed: ['isPreferred'],
-      now: { supplies: true, vendorItemCode: 'M-1', isPreferred: false },
+      changed: ['vendorItemCode'],
+      now: { supplies: true, vendorItemCode: 'M-2', isPreferred: true },
       by: { kind: 'person' },
     });
     expect(answer.link).toMatchObject({ vendorItemCode: 'M-3', isPreferred: false });
