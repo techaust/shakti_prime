@@ -325,8 +325,11 @@ async function copyOf(subject: {
     privacyExportRecords({ tx }, 1, requestId, asked.fileId),
   );
   // The parts alone: whether others asked is said beside them.
-  const { askedByOthers: _asked, ...parts } = records ?? {};
-  return parts;
+  return Object.fromEntries(
+    Object.entries(records ?? {}).flatMap(([part, rows]) =>
+      Array.isArray(rows) ? [[part, rows]] : [],
+    ),
+  );
 }
 
 /** The parts the register lists for a side. */

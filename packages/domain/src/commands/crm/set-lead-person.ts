@@ -62,9 +62,9 @@ export const setLeadPerson = defineCommand({
                    ${person.phone ?? null}::text)`,
     )) as unknown as PersonSet[];
     if (set?.outcome === 'held_by_other') throw heldByColleague();
-    if (set === undefined || set.outcome !== 'set' || set.person === null) {
-      const [code, reason] =
-        REFUSED[set === undefined || set.outcome === 'set' ? 'not_theirs' : set.outcome];
+    if (set?.outcome !== 'set' || set.person === null) {
+      const refused = set === undefined || set.outcome === 'set' ? 'not_theirs' : set.outcome;
+      const [code, reason] = REFUSED[refused];
       throw new DomainError(code, `the person of lead ${lead.id} was not set`, { reason });
     }
     const added = { personAdded: person.kind === 'new', numberAdded: person.phone !== undefined };

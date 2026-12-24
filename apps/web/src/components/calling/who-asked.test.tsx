@@ -11,7 +11,7 @@ import type { QuoteSendOptions } from '../../screens/quotes';
 // over a number that may be another person's, so each screen that offers the number or sends to it
 // says whose it is, and that it is not known when it is not.
 
-const answers = vi.hoisted(() => ({ options: undefined as unknown }));
+const answers = vi.hoisted((): { options: unknown } => ({ options: undefined }));
 vi.mock('../../actions/quotes', () => ({
   quoteSendOptions: () => Promise.resolve({ ok: true, data: answers.options }),
   sendQuote: () => new Promise(() => undefined),

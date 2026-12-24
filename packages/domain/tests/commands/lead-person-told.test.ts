@@ -197,7 +197,7 @@ const SUBJECT: Record<Milestone, (w: Work) => Record<string, unknown>> = {
   handover_kit: (w) => ({ subjectKind: 'project', subjectId: w.project }),
 };
 
-const send = (milestone: Milestone, w: Work) =>
+const send = (milestone: Milestone, w: Work): Promise<WhatsAppMilestoneSent> =>
   asPrincipal(workers(), (context) =>
     runCommand(
       sendWhatsAppMilestone,
@@ -209,7 +209,7 @@ const send = (milestone: Milestone, w: Work) =>
         ...SUBJECT[milestone](w),
       },
     ),
-  ) as Promise<WhatsAppMilestoneSent>;
+  );
 
 /** What the question before a cancel says of the project's visits. */
 async function asked(w: Work): Promise<string | null> {
