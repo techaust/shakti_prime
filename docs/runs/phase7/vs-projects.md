@@ -421,3 +421,9 @@ The full security suite is still to run on an empty database.
 |---|---|
 | Whole typecheck; whole lint (`node tools/lint/run.mjs --format json`) | clean; 7 parts, 4,159 files, 0 errors, 0 warnings, an empty error log |
 | Journeys, desktop light, desktop dark and phone, on a new database and a fresh seed, each picture taken anew: the eleven changed specs with `orchestrator`, `schedule`, `visits`, `error-words`, `phase6-reports`, `reports`, `help`, `dispatch`, `content-policy`, `leave-guard`, `uat` and `shell` | 490 passed, 33 skipped (each a case of `shell`, `help`, `content-policy` or `leave-guard` that is for another screen size), none failed, none tried twice |
+| Unit tests of every workspace, forced, on `063bc9a19` | contracts 382, ui 253, tokens 218, copy-lint 20, db 242, tally-connector 148 and 1 skipped, voice 51, voice-agent 71, domain 4,477, web 3,247 and 1 skipped: all passed |
+| `format:check`; `copy-lint`; `db:generate`; `db:docs`; `machines:docs`, on `063bc9a19` | clean; clean; nothing to change; both leave the tree as it is |
+| `build`; `js-budget`, on `063bc9a19` | passed; 143 pages within budget |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names `docs/status-23-12` |
+
+After the journeys only words changed: two sentences of the help page of Subsidy approvals, one error sentence, and documents.
