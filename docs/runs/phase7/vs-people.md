@@ -249,8 +249,63 @@ From `feat/vs-settings-people`: `recordPlace.title.checkIn` fails `copy-lint` (m
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
 Openness: this seat built `fix/fu-leave-cancel`, which is merged here; the reviewer did not work on it.
 
-**Under way.** Proven on Postgres (a throwaway test, clock given to the queries); the app itself is still to be looked at:
-- Today, a person on leave, on a holiday or on their day off is told "You have not checked in yet." and counts for their manager as not checked in yet. On leave, Tuesday 10-11-2026: `{away: 0, not_in: 3}` on the day itself, `{away: 1, not_in: 2}` read a day later. Sunday: `not_in: 3` on the day, `day_off: 2, away: 1` after. `classifyAttendanceDay()` answers `not_due` for an open day with no check-in before it looks at leave and days off (`packages/domain/src/hr/attendance-day.ts`), and `attendancePresence()` turns that into `not_in`.
-- "Working days" of a month counts the Sundays and holidays inside a leave (`workingDaysIn()`): leave from 26-10 to 10-11-2026 is 13 days on the leave page and 16 days "On leave" over the two months, and November up to the 18th has 18 working days for that person and 15 for a colleague of the same shift.
-- A day corrected twice: the first correction (came in 09:30) is accepted; a second that gives only the time left is refused `regularisation_needs_check_in`, though the dialog says "You came in at 09:30" and asks for either time.
-- My work's Overview, for a person on the staff of two companies, shows the first company's month and days alone and does not say so.
+Reviewed at `279577540`. **One finding is high and blocks the merge (1);** 2 to 5 are medium and small enough for the same round; the rest can follow.
+
+| # | Weight | Where | What is wrong, and when | Smallest mend | Proof |
+|---|---|---|---|---|---|
+| 1 | **High** | `packages/domain/src/hr/attendance-day.ts:201-208`, `attendancePresence()` `:244`; shown by `my-work/overview.tsx`, `hr/team-day.tsx` and the staff list's `today` | **On the day itself, leave, a holiday and a day off count as "not checked in yet".** An open day with no check-in is `not_due` before leave and days off are looked at, and `not_due` becomes `not_in`. A person on approved leave today reads "You have not checked in yet." and My attendance offers "Nothing to count yet" with Correct the day. Their manager reads "1 of 5 came in. 4 people have not checked in yet." with a red mark on two people whom Leave to decide draws as away on the same day. Every Sunday and holiday the whole company is red. The sentences "is on leave" and "has the day off" can never show for today; a day later the same day reads right. | Look at `dayOff` before the open-day rule once the day's window has begun, or give the open day its kind of day off and let `attendancePresence()` and the Overview's line read it. The totals of a month and the salary sheet must not change for the open day: give that a test, and one test of `readAttendanceDayCounts` with the clock inside the day (today's tests read only past days). | Confirmed, on Postgres and on screen. Tuesday 10-11-2026 at noon, one of three on leave: `away 0, not_in 3`; read a day later `away 1, not_in 2`. Sunday 08-11: `day_off 0, not_in 3`, later `day_off 2, away 1`. |
+| 2 | Medium | `my-work/correct-day-dialog.tsx`; the rule in `attendance-day.ts` (`newest()`, older than this slice) | **A second correction of a day drops the first.** The first (came in 09:30) is accepted. The dialog then says "You came in at 09:30. Give the time you came in, the time you left, or both". Giving only the time left: with no check-in recorded it is refused, "There is no check-in on this day"; with one recorded at 11:00 it is taken, and once accepted the day goes back to 11:00 and late, 7 h in place of 8 h 30. The decider's page does show 11:00 under "If you accept", but no word that an accepted time goes. The day goes into the salary sheet. | When the day is `regularised` and one time is left empty, the dialog sends the time the day has now. | Confirmed on Postgres, both ways. |
+| 3 | Medium | `workingDaysIn()`, `attendance-day.ts:270` | **"Working days" counts the Sundays and holidays inside a leave**, since leave stands above both. Leave from 26-10 to 10-11-2026, with a holiday and two Sundays, is 13 days on the leave page and 16 "On leave" over the two months; November to the 18th has 18 working days for that person and 15 for a colleague of the same shift. On screen: "14.5 of 22 working days present" on 24-12-2026, when only 21 days so far are not Sundays. That a leave's calendar days go on the sheet is an older rule; the sentence and "Present x of n" are this slice's. | Count the leave days that are not a day off or a holiday for these two figures (the classifier knows both); leave the sheet as it is. | Confirmed, on Postgres and on screen. |
+| 4 | Medium | `my-work/page.tsx:46`, `readMyAttendanceMonth` `queries/hr/attendance.ts:156` | **On the staff of two companies, the Overview reads the first company only** for "came in today", the month so far and the days to correct, and does not say so, while "Leave left" beside it names each company. A forgotten check-out in the second company never shows under "For you to do", which says "Nothing waits for you." On My attendance, "Your corrections" lists both companies' rows under either company, with no name. | Read each record and name the company as Leave left does; at the least, look for days to correct in all of them and name the company in the heading. | Confirmed on screen for the month and the heading (18 absent shown, 20 in the second company not); the forgotten check-out and the corrections read in the code. |
+| 5 | Medium | `hr/leave-to-decide.tsx:119` (`StatusBadge` does not wrap) | **On a phone, a name under "Who else is away" makes the page wider than the screen**, and with it the question: at 400 px "Approve 3 days of leave" opens with its text and buttons cut off on the right. | Plain text in the warning colour, or let this one badge wrap. | Confirmed on screen. |
+| 6 | Low | `expenses/claim-editor.tsx:362-368`, `:481` | Two companies: a receipt is added, then the company is changed. The receipt is rightly let go, but the box still says "Receipt added." in green; Send then shows "Add a photo or PDF of the bill" right above it, and Save for later says nothing of it. | The company in the uploader's `key`. | Confirmed on screen. |
+| 7 | Low | `expenses/claim-editor.tsx:558` | No signal: Save for later is at hand at the foot of a phone, the answer that it failed stands under the last spend. | A toast beside it, or bring the message into view. | To be measured |
+| 8 | Low | `queries/hr/hr.ts:453` | Two waiting requests of one person each say what is left as if the other were not there: 5 left, "2 of 5" and "1 of 5", though both come to 7 days. The person's own form says "7 days you asked for earlier still wait"; the decider is told nothing. | The same sentence on the request's page. | Confirmed, on Postgres and on screen. |
+| 9 | Low | `queries/hr/leave-reads.ts` (`readLeavePreview`) | Days that overlap leave already approved are counted and "You can still ask"; the refusal comes only on sending. | Say it in the preview, which already reads the person's requests. | Confirmed on Postgres. |
+| 10 | Low | `hr/away-strip.tsx` | The strip draws at most 50 people and does not say that there are more, though the read gives the count. | One line, "and n more". | Read. |
+| 11 | Low | `hr/month-calendar.tsx:170` | By keyboard: from the 24th, arrows to the 16th, Tab goes back to the 24th, not on. The one Tab stop does not follow the arrows. | Keep the focused day as the stop. | Confirmed in the app. |
+| 12 | Low | `hr/month-calendar.tsx` | At 320 px "09:28" and "Leave" run a few px over their square into the next. With twice the text on a computer they are cut off ("09:2", "Leav") and the page is 41 px too wide; browser zoom, which gives the phone's layout, is not affected. | Hide the hour under a set width of the square, as the word already does for it on a phone; the day beside it has the time. | Confirmed on screen. |
+| 13 | Low | My attendance | Approved leave to come is not on the calendar: the days are blank. | A word on the day, when next touched. | Confirmed on Postgres. |
+| 14 | Low, for a decision | `my-work/overview.tsx` | "For you to do" is as the brief and the drawing have it: a day with no check-out. A day forgotten whole is not there: "Nothing waits for you." stands above "Absent 18 days". The day is found only under Attendance. | Add the newest absent day, or one line with their number and a link. | Confirmed on screen. |
+
+**For `vs-money`:** on a phone a claim's spend opens its receipt when pressed (`finance/claim-spends.tsx`), and nothing on the page says so; the claimant sees no word of a receipt.
+
+#### The cases asked for
+- **The day forgotten:** corrected from Overview (no check-out) and from Attendance (absent); see 14. **Corrected twice:** see 2. A second request while one waits is refused.
+- **Leave across a holiday and a month's end:** 28-12-2026 to 08-01-2027 is 11 working days in the form, the same in the row and at the decider; the figure is the server's. The month's page does not agree: 3.
+- **Leave taken back while it is decided:** five times at the same moment on Postgres: one of the two wins each time, the loser gets a plain refusal, and days leave the balance only when approved. In the app, the lead's open question says "This leave has changed since you opened it", and on closing the page shows Taken back.
+- **A correction decided by two:** the second is told so; the address then says "This has been decided already".
+- **A claim half typed:** leaving asks first. Save for later wants an amount and what was bought, as before.
+- **A receipt that will not load:** a sentence and Try again in its place; the rest of the claim stands.
+- **No signal:** correcting a day, asking for leave and saving a claim keep what was typed and say that the answer did not arrive (7 for where).
+- **Who reads what:** a colleague's request answers "not found" on Postgres; in the app Accounts and a Store Manager get "We couldn't find this screen" for another person's leave, check-in and claim, a Field Engineer for the team's attendance. The reason for leave is not in the answer of the list, only on the request's own page. Nobody decides their own leave; an Executive decides a lead's.
+
+#### My scores
+| Point | Overview | My attendance | Leave and its form | Claims and their form | Attendance, one decision | Leave to decide |
+|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10 | 9 | 10 | 10 | 10 | 9 |
+| 2 The one layout | 10 | 10 | 10 | 10 | 10 | 10 |
+| 3 One place for actions | 10 | 10 | 9 | 9 | 10 | 10 |
+| 4 The way in and back | 10 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 6 | 7 | 9 | 8 | 5 | 8 |
+| 6 Accessibility | 9 | 8 | 9 | 9 | 9 | 7 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 The drawing | 9 | 9 | 9 | 9 | 8 | 8 |
+| 10 The eye | 9 | 9 | 9 | 8 | 9 | 8 |
+| **All in all** | **9.0** | **8.9** | **9.2** | **9.0** | **8.8** | **8.7** |
+
+Point 8 is the builder's own mark: the Linux pictures are not made and I did not run the journeys. With 1 to 5 mended I would give every screen 9 or more.
+
+Beside the drawing I found the differences the builder names and no other of weight. The strip that does not show Sundays and holidays reads worse than it sounds: a leave over a Sunday looks like one more day away.
+
+#### Found sound
+- Every page reads through `executeQuery()`, writes through `executeCommand()` and has `screenAccess(navRequires())`; the queue leaves out one's own rows and the corrections one asked for oneself.
+- "Money to you" and every balance are the server's; the only sum made in the browser is the claim form's, before it is saved.
+- axe (WCAG 2.2 AA) is clean on 18 pages on the computer in light and dark and at 320 px in dark. No target under 44 px was found on a phone outside lists and sentences.
+- Old addresses lead on. `js-budget`: these pages are inside their limits (`/my-work` 181.3 of 190, a claim 199.6 of 209).
+
+#### What was run, and what not
+Run on this slice's own database: migrations and the journeys' seed, one throwaway test on real Postgres, `pnpm build`, `js-budget`, and a throwaway Playwright script over the built app: 18 pages in six views (1280 light and dark, 400, 320 dark, twice the text at 1280 and 400), 24 pages more in other roles, and the acts above. All of it is out of the tree again; only this section was changed.
+
+Not run: the security suite, the unit tests, lint, typecheck, the repository's journeys, Linux pictures, Lighthouse, the secret scan. Not opened: a real phone, a screen reader, a stored photo or receipt that loads (the made-up files have no picture behind them), My incentives with lines in it (no person I signed in as has any: read in the code only).
