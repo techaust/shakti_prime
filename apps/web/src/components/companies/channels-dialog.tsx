@@ -210,7 +210,7 @@ function ArchiveQuestion({
       detail={`${t(`archiveQuestion.stops.${channel.channel}`, {
         company: company.legalName,
         number: formatPhone(channel.numberE164),
-      })} ${t('archiveQuestion.undo')}`}
+      })} ${t('archiveQuestion.comesBack')}`}
       confirmLabel={t('archive')}
       keepLabel={t('archiveQuestion.keep')}
       serious

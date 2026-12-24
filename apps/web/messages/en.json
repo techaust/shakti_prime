@@ -2613,7 +2613,7 @@
           "ivr": "Calls to {number} no longer reach anyone at {company}, and they start no lead.",
           "missed_call": "A missed call to {number} no longer starts a lead for {company}."
         },
-        "undo": "You can bring the number back at any time.",
+        "comesBack": "You can bring the number back at any time.",
         "keep": "Keep the number"
       },
       "number": "Number",

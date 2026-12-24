@@ -379,17 +379,20 @@ function RoleThere({
   if (held === undefined) {
     return <span className="text-text-muted font-normal">{p('noAccess')}</span>;
   }
-  // As high as a finger needs on a phone, with its words on the line of the company's name: the
-  // room for the finger lies around them and moves nothing.
+  // As high as a finger needs on a phone, with the role on the line of the company's name: the room
+  // for the finger reaches into the space around the two links, never over the other one.
   const link =
-    'text-accent-text max-md:min-h-control-phone max-md:-my-2.5 inline-flex min-h-6 items-center underline-offset-4 hover:underline';
+    'text-accent-text max-md:min-h-control-phone inline-flex min-h-6 items-center underline-offset-4 hover:underline';
   const team = teamOptions.teams.find((x) => x.id === held.teamId);
   const need = roleNeed(held.roleKey, teamOptions);
   const role = roles(held.roleKey);
   return (
     <>
       {canOpenRoles ? (
-        <Link href={`/admin/roles/${held.roleKey}`} className={link}>
+        <Link
+          href={`/admin/roles/${held.roleKey}`}
+          className={`${link} max-md:-mt-2.5 ${team === undefined ? 'max-md:-mb-2.5' : ''}`}
+        >
           {role}
         </Link>
       ) : (
@@ -399,7 +402,7 @@ function RoleThere({
         <span className="block">
           <Link
             href={`/admin/teams?company=${String(held.entityId)}`}
-            className={`${link} text-body-dense font-normal`}
+            className={`${link} text-body-dense font-normal max-md:-mb-2.5`}
           >
             {p('inTeam', { team: team.name })}
           </Link>

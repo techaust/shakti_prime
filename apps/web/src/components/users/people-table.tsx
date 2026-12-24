@@ -1,13 +1,14 @@
 'use client';
 
 import type { PeopleView, PersonNeed, PersonRowDto, UserPageDto } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge, type StatusTone } from '@shakti/ui';
+import { Button, EmptyState, type StatusTone } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { formatDate } from '../../screens/format';
+import { WrappingBadge } from '../screens/wrapping-badge';
 import { rolesHeld, type PeopleFilters } from '../../screens/people';
 import { personHref } from '../../screens/user-roles';
 import { DateTime, momentValues } from '../date-time';
@@ -172,9 +173,9 @@ function About({
         <NeedsTeam person={person} gaps={gaps} companyNames={companyNames} />
       )}
       {said || (person.status === 'active' && person.needs.length > 0) ? null : (
-        <StatusBadge tone={PERSON_STATUS_TONE[person.status]}>
+        <WrappingBadge tone={PERSON_STATUS_TONE[person.status]}>
           {t(`status.${person.status}`)}
-        </StatusBadge>
+        </WrappingBadge>
       )}
     </span>
   );
@@ -194,7 +195,7 @@ function Need({
     case 'sign_in_refused':
       return (
         <span>
-          <StatusBadge tone="danger">{t('need.sign_in_refused')}</StatusBadge>
+          <WrappingBadge tone="danger">{t('need.sign_in_refused')}</WrappingBadge>
           <span className={DETAIL}>
             {t.rich('need.sign_in_refusedDetail', momentValues(need.at))}
           </span>
@@ -203,9 +204,9 @@ function Need({
     case 'leaves_open_leads':
       return (
         <span>
-          <StatusBadge tone={PERSON_STATUS_TONE[person.status]}>
+          <WrappingBadge tone={PERSON_STATUS_TONE[person.status]}>
             {t(`status.${person.status}`)}
-          </StatusBadge>
+          </WrappingBadge>
           <span className={DETAIL}>
             {t(person.status === 'active' ? 'need.leads_elsewhere' : 'need.leaves_open_leads', {
               count: need.leads,
@@ -216,9 +217,9 @@ function Need({
     case 'never_signed_in':
       return (
         <span>
-          <StatusBadge tone="info">
+          <WrappingBadge tone="info">
             {t('need.never_signed_in', { date: formatDate(need.since) })}
-          </StatusBadge>
+          </WrappingBadge>
           <span className={DETAIL}>{t('need.never_signed_inDetail')}</span>
         </span>
       );
@@ -238,7 +239,7 @@ function NeedsTeam({
   const t = useTranslations('users');
   return (
     <span>
-      <StatusBadge tone="warning">{t('need.needs_team')}</StatusBadge>
+      <WrappingBadge tone="warning">{t('need.needs_team')}</WrappingBadge>
       {gaps.map((need) => (
         <span key={need.entityId} className={DETAIL}>
           {t(`need.needs_teamDetail.${need.gap}`, { company: companyNames[need.entityId] ?? '' })}

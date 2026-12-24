@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -250,6 +250,49 @@ test.describe('who needs somebody, and what ends it', () => {
     ).selectOption({ label: 'No access' });
     await page.getByRole('button', { name: 'Save roles' }).click();
     await expect(page.getByText(`Roles changed for ${run.caller}.`)).toBeVisible();
+  });
+});
+
+test.describe('the pages of people on a phone', () => {
+  test.use(signedInAs('executive'));
+
+  test('do not slide sideways with text at twice its size (L6)', async ({ page }) => {
+    test.skip(projectName() !== 'phone', 'the cards of a phone');
+    for (const address of [
+      '/admin/teams',
+      '/settings/whatsapp-templates',
+      '/admin/users?view=all',
+    ]) {
+      await page.goto(address);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ),
+        )
+        .toBe(0);
+    }
+  });
+
+  test('a role stands on the line of its company’s name (L7)', async ({ page }) => {
+    test.skip(projectName() !== 'phone', 'the room for a finger');
+    await page.goto('/admin/users?view=all');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    await dataGrid(page, 'People')
+      .getByRole('link', { name: 'Snapshot Executive', exact: true })
+      .click();
+    const region = page.getByRole('region', { name: 'What they can do' });
+    const role = region.getByRole('link', { name: 'Executive', exact: true });
+    const middle = async (part: Locator) => {
+      const box = await part.boundingBox();
+      if (box === null) throw new Error('nothing is drawn there');
+      return box.y + box.height / 2;
+    };
+    const name = region.getByText(SNAPSHOT_COMPANY.name, { exact: true });
+    expect(Math.abs((await middle(role)) - (await middle(name)))).toBeLessThanOrEqual(2);
+    expect((await role.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   });
 });
 

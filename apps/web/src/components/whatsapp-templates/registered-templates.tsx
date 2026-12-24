@@ -1,8 +1,8 @@
 import type { RegisteredTemplateDto } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import { formatDate } from '../../screens/format';
+import { WrappingBadge } from '../screens/wrapping-badge';
 
 export const REVIEW_TONE = {
   pending: 'warning',
@@ -59,9 +59,9 @@ export function RegisteredTemplates({
           header: t('columns.status'),
           cell: (tpl) => (
             <>
-              <StatusBadge tone={REVIEW_TONE[tpl.status]}>
+              <WrappingBadge tone={REVIEW_TONE[tpl.status]}>
                 {values(`whatsappTemplateStatus.${tpl.status}`)}
-              </StatusBadge>
+              </WrappingBadge>
               {tpl.statusAt === null ? null : (
                 <span className="text-text-muted text-body-dense block">
                   {t('since', { date: formatDate(tpl.statusAt) })}

@@ -1,11 +1,12 @@
 'use client';
 
 import type { TeamRowDto } from '@shakti/contracts';
-import { StatusBadge, type FocusTargets } from '@shakti/ui';
+import type { FocusTargets } from '@shakti/ui';
 import { MoreMenu } from '@shakti/ui/more-menu';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import type { PageCompany } from '../../screens/company-page';
+import { WrappingBadge } from '../screens/wrapping-badge';
 
 /** A company's teams in use: a name opens the team's people, and More renames or archives it. */
 export function TeamsTable({
@@ -56,9 +57,9 @@ export function TeamsTable({
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {t('peopleCount', { count: team.people })}
               {team.leadsLeft === 0 ? null : (
-                <StatusBadge tone="warning">
+                <WrappingBadge tone="warning">
                   {t('leadsLeft', { count: team.leadsLeft })}
-                </StatusBadge>
+                </WrappingBadge>
               )}
             </span>
           ),

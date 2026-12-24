@@ -1,6 +1,7 @@
-import { StatusBadge, type StatusTone } from '@shakti/ui';
+import type { StatusTone } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import type { CompanyMessage, MessageState } from '../../screens/messaging/message-state';
+import { WrappingBadge } from '../screens/wrapping-badge';
 
 const STATE_TONE: Record<MessageState, StatusTone> = {
   on: 'success',
@@ -14,5 +15,5 @@ const STATE_TONE: Record<MessageState, StatusTone> = {
 /** Whether a message reaches customers, in its badge's words. */
 export function MessageStateBadge({ state }: Pick<CompanyMessage, 'state'>) {
   const t = useTranslations('whatsappTemplates');
-  return <StatusBadge tone={STATE_TONE[state]}>{t(`state.${state}`)}</StatusBadge>;
+  return <WrappingBadge tone={STATE_TONE[state]}>{t(`state.${state}`)}</WrappingBadge>;
 }
