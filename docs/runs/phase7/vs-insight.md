@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; the early check built on seat 12 (lane 742), Opus 5.6 at high |
-| State | built and checked; the three suites on fresh databases and the Linux pictures are the seat's to run (seat 19, lane 857) |
-| Next step | the suites, the pictures, then `report: vs-insight done` and the review |
+| State | done on the branch: built, checked, the suites and the Linux pictures run (seat 19, lane 857; what stands and what was not run is in the last report) |
+| Next step | the review, then the lead's prep: `main` and `feat/vs-shell` as they stand by then |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings Reports and Targets to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js` and `pages/insight.css` with the report of the lane `insight`, and the audit's `home` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -409,5 +409,34 @@ The domain suite failed one test of 3,581: `several-company-reads.test.ts` did n
 **For the lead**
 - A report now answers with the person's role in its company. It stands beside the sentence of `docs/07-security.md` §3.2 that viewing several companies gives only what the roles share; that line now names what is asked of one company as the exception.
 - The library and the menu still go by the shared rights, so a report can be hidden that one company alone would list. Not mended here: the menu, the library and the pages of other areas it links to (stock value, payments due, incentive statements) would have to change together, or the library would offer pages that then are not found.
+
+### 24-12-2026, seat 19 (lane 857, Opus 5.6 at high): done
+
+The slice is built as the brief says; the sections above hold what, where and why. The last change to code is `567a2bdea`.
+
+**The seat's runs**, each on its own fresh database
+
+| Run | On | Result |
+|---|---|---|
+| Journeys `reports margins inventory-home` in the Linux image, pictures compared | `567a2bdea` | desktop-light, desktop-dark and phone: 50 passed each; no picture changed |
+| Journeys `targets teams`, the same way | `d0c08a988` | 38 passed in each of the three projects, none on a second try. Since then only the reports' actions, tests and documents changed |
+| `pnpm test:security`, `web` | `567a2bdea` | 81 files: 1,025 passed, 3 skipped |
+| `pnpm test:security`, `@shakti/domain` | `f3be42b47` | 3,581 tests: 3,580 passed, **1 failed**, `several-company-reads.test.ts`. Mended in the web app since, and that file run alone passes (10). **The whole suite was not run again after the mend**; nothing under `packages` has changed since this run |
+| `pnpm test:security`, `@shakti/db` | `451181b85` | 121 files: 3,936 passed. Nothing under `packages` has changed since |
+
+**The builder's last checks:** `pnpm format:check` and `pnpm copy-lint` whole on `567a2bdea`: pass. `check-doc-links.py`: `bad 1`, `main`'s run file of fu-label-files, not this slice's. The checklist's point 8 is 10 now that the pictures are made, looked at and compared; the other scores stand.
+
+**For the lead**
+- **A report answers with the person's role in its company**, not with what their roles share across the companies in view. The line that says so is "Several companies at once" in `docs/07-security.md` §3.2. It gives nobody more than choosing that company at the top does.
+- **The library and the menu go by the shared rights**, so with several companies in view a report can be hidden that one of them alone would list. Mending it means changing the menu, the library and the pages it links to together.
+- **The kit's `returnFocusHandler()`** takes the focus out of a box somebody has just gone to as a dialog closes. The mend and the case that shows it are in the section on the Targets journey; the other points on the kit and the shell are in the section on the screens.
+- **No migration**, so none to renumber.
+- **The trial's limits** (`report-companies.test.ts`): it holds leads, quotes, orders and loans, but no projects, deliveries or costs, so for delivery, steps, subsidies and job costs it proves who is answered or refused, not whose rows are counted.
+
+**Not run**
+- The whole-repository lint, typecheck and unit tests since `394618bde`. The files changed after it are the Targets grid, the reports' actions and tests: each was linted, the web's typecheck passed, and the unit tests of the grid, the actions, `components/reports` and the library passed.
+- `pnpm build` and `js-budget` by themselves since `394618bde`; the grid grew by a few lines after it.
+- Lighthouse; a screen reader; `phase6-reports` and `help` in the Linux image since the pictures were made at `1028069b6`.
+- `main` and `feat/vs-shell` after `394618bde` are not taken in.
 
 ## Review
