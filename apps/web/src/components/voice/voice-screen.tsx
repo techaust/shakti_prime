@@ -139,7 +139,9 @@ export function VoiceScreen({
   useEffect(() => {
     if (shownPhase.current === phase) return;
     shownPhase.current = phase;
-    body.current?.focus();
+    // At the top, where the title says what changed: focused alone, a phone would scroll past it.
+    body.current?.focus({ preventScroll: true });
+    document.documentElement.scrollTop = 0;
   }, [phase]);
 
   function fail(error: string) {
