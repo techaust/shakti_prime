@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; the early check built on seat 12 (lane 742), Opus 5.6 at high |
-| State | early check built; its comparison of a full year is to be read apart |
-| Next step | the lead reads the early check; the screens wait for vs-shell |
+| State | screens built; journeys, pictures and the last checks under way (seat 19, lane 857) |
+| Next step | the journeys and the comparison with the drawing, then the suites |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings Reports and Targets to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js` and `pages/insight.css` with the report of the lane `insight`, and the audit's `home` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -247,5 +247,25 @@ Job costs, their counts and the stock value reach only holders of `finance.cost.
 ### 24-12-2026, the lead's answers to the early check
 
 Read, and very good. **A full year beside a full year** passes 300 ms in two reports: it stands. The page draws the chosen year first and puts the earlier year in as a second read, so nobody waits for both; job costs to the cap of 500 the same, a page at a time. No index is added for it. The figures are noted for the next look at volume. The failing test is mended on `main` (#472). Everything else stands; the screens wait for `vs-shell`, and part 2 (`vs-assistants`) is with seat 14.
+
+### 24-12-2026, seat 19 (lane 857, Opus 5.6 at high): what is built, tested and missing
+
+Written after taking in `feat/vs-shell` (`bfd94f74e`) and `main` (`740c52083`), before any new work. The screens were left without a report; this is from reading the branch.
+
+**Built**
+- Point 1: the one library `/reports` with its search, all roles' lists, the `reports` line of `nav.ts` (the Store Manager's menu has Reports), the old addresses sent on.
+- Points 2 to 5: the one page of a report (choices in one row and in a sheet on a phone, the dates' mistakes, a failed read with Try again, no signal), leads and orders with its four tabs, quotes to orders, time to deliver, customer loans, subsidy applications. The earlier days are a read of their own, so the page's own days come first.
+- Point 6: days for each project step; point 7: job costs against budget; point 8: the five stock reports on the same page.
+- Point 9: Targets as one grid, Copy last month, the question before one is taken away.
+- The help pages, the two acceptance scripts, `docs/07-security.md`.
+
+**Tested:** unit and component tests of all of it; the journeys are written (`reports`, `margins`, `targets`, `inventory-home`), and no run of them is on record.
+
+**Mended while taking the line in:** why nobody is there to set a target for (fu-teams' three sentences) stands in the new grid; the error sentences go through `useErrorWords()` and `useSayError()`; each report's read names its own timing line (`query-names.test.ts` failed).
+
+**Missing**
+- A run of the journeys in the three projects, and every screen looked at beside the drawing: wide and phone, light and dark, with much, little and nothing, and with no signal.
+- The weights since the shell's last change; the three suites on fresh databases; the pictures from the Linux image.
+- The checklist with its scores, and the final report.
 
 ## Review
