@@ -666,7 +666,11 @@ describe('the last question before an erasure', () => {
     const requestId = await inHand('erasure', contact(own.person));
     const page = await pageOf(requestId);
     expect(page).toMatchObject({ items: [], people: 1, others: [], orders: [] });
-    expect(page.own.map((o) => `${o.kind}:${o.count}`).sort()).toEqual(['lead:1', 'site:1']);
+    expect(page.own.map((o) => `${o.kind}:${o.count}`).sort()).toEqual([
+      'customer:1',
+      'lead:1',
+      'site:1',
+    ]);
     expect(await reasonOf(eraseSeen(requestId, null))).toBe('privacy_erasure_changed');
     expect(await accounts(own.account)).toMatchObject([{ name: own.name }]);
     await eraseSeen(requestId, seenOf(page));
@@ -1028,7 +1032,10 @@ describe('a customer called by the asker’s name, with an open order', () => {
     });
     expect(shown.orders).toEqual(own ? [{ id: so.id, no: so.no, entityId: 1 }] : []);
 
-    const answer = await erase(contact(f.first.person), 'erase');
+    // The other person's enquiry stays, and their order with it.
+    const answer = await erase(contact(f.first.person), (i) =>
+      i.kind === 'lead' ? 'keep' : 'erase',
+    );
     expect(answer.waiting.map((w) => [w.record, w.orderId])).toEqual(
       (own ? ['customer', 'documents', 'quotes', 'sites'] : ['customer', 'documents']).map(
         (record) => [record, so.id],
@@ -1215,7 +1222,13 @@ async function projectAt(account: string, orderId: string, site: string): Promis
 
 async function claimAt(account: string, site: string): Promise<string> {
   const id = await claimOf(account);
-  await asMigrator((m) => m`update warranty_claims set site_id = ${site} where id = ${id}`);
+  // Written past the guard of a claim's steps, which no screen lets move its place alone.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update warranty_claims set site_id = ${site} where id = ${id}`;
+    }),
+  );
   return id;
 }
 
@@ -1481,21 +1494,23 @@ describe('what is the asker’s goes, or is told', () => {
     });
   });
 
-  it('a customer with a product of ours loses its name and is not marked as one with nothing left', async () => {
-    const own = await customer();
-    const plain = await customer();
+  it('a customer that only holds a product another one had loses its name, and is not marked as one with nothing left', async () => {
+    const [own, had, plain] = [await customer(), await customer(), await customer()];
     const pump = newId();
     await asMigrator((m) =>
       m.begin(async (tx) => {
         await tx`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked)
           values (${pump}, ${`SE-${pump}`}, ${`Pump ${pump}`}, 'pump', '8413', 'nos', true)`;
         await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, created_by)
-          values (${newId()}, 1, ${pump}, ${testTag(10)}, 'with_customer', ${own.account}, ${exec.id})`;
+          values (${newId()}, 1, ${pump}, ${testTag(10)}, 'with_customer', ${had.account}, ${exec.id})`;
       }),
     );
+    await onePerson(own.person, had.person);
+    await join(own.account, had.account);
     for (const c of [own, plain]) await erase(contact(c.person));
-    expect(await accounts(own.account, plain.account)).toMatchObject([
+    expect(await accounts(own.account, had.account, plain.account)).toMatchObject([
       { name: '', anonymised: false },
+      { name: had.name },
       { name: '', anonymised: true },
     ]);
   });

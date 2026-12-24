@@ -254,7 +254,7 @@ describe('the last question', () => {
     [{ erased: { people: 1, notes: 0 }, waiting: [] }, en.privacy.dialogs.erased],
     [{ erased: {}, waiting: [] }, en.privacy.dialogs.erasedNothing],
   ])('says what came of it: %j', async (erasure, words) => {
-    const said = vi.spyOn(toast, 'success').mockReturnValue(1);
+    const said = vi.spyOn(toast, 'success').mockImplementation(() => undefined);
     const counts = await question();
     await tick();
     await press();

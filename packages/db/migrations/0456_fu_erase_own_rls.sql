@@ -464,6 +464,9 @@ begin
          and (s.kind <> 'lead' or exists (select 1 from public.opportunities o
                                            where o.id = s.record_id and o.anonymised_at is null))
       union all
+      select 'customer', a.id, null, a.created_at, false, 'asker'
+        from public.accounts a where a.id = any (v.full_accounts) and a.name <> ''
+      union all
       -- On any other, by a number that is theirs alone.
       select 'chat', h.id, h.entity_id, coalesce(h.last_inbound_at, h.created_at), false, 'asker'
         from public.whatsapp_threads h
@@ -1826,7 +1829,10 @@ begin
      where a.id = any (v_renamed)
        and (app.privacy_words_name(
               pg_catalog.concat_ws(' ', l.input_json::text, l.before_json::text, l.after_json::text),
-              array[app.person_name_key(a.name)], '{}')
+              -- As app.privacy_telling() has it: a name of two letters tells nothing.
+              array(select k from app.person_name_key(a.name) k where pg_catalog.length(k) >= 3), '{}',
+              array(select app.person_name_key(c.name) from public.contacts c
+                     where c.id = any (app.privacy_people_on(a.id)) and c.name <> ''))
             or pg_catalog.concat_ws(' ', l.input_json::text, l.before_json::text, l.after_json::text)
                  ilike '%' || a.gstin || '%'));
   insert into app.lead_anonymise_scope (tx, subject_id)

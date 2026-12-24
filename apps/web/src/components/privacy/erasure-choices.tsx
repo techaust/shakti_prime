@@ -320,7 +320,7 @@ export function ErasureChoices({
                   </Button>
                 ) : null}
                 {/* Keep alone: what nobody has read is never erased at one press. */}
-                {rest.length > 1 && rest.length < g.items.length ? (
+                {rest.length > 1 && g.items.some((i) => choiceOf(i) !== null) ? (
                   <Button
                     variant="secondary"
                     onClick={() => {

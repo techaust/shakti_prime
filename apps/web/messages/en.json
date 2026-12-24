@@ -4159,6 +4159,7 @@
       "waitingRecords": "Kinds of record waiting for an order",
       "itemKind": "Record",
       "itemChoice": "Choice",
+      "itemCount": "How many records",
       "stepsRecorded": "Steps recorded",
       "bytesPending": "Still to be removed from storage",
       "onDate": "Day",
