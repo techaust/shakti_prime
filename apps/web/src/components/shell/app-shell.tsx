@@ -306,7 +306,10 @@ export function AppShell({
               </kbd>
             </Button>
 
-            <div className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto max-md:[&_a]:min-w-0 max-md:[&_a]:shrink max-md:[&_button]:min-w-0 max-md:[&_button]:shrink [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
+            <div
+              data-bar-icons
+              className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto"
+            >
               {talk === undefined ? null : <TalkLink href={talk} current={at(talk)} />}
               {inboxCount === undefined ? null : (
                 <InboxLink count={inboxCount} current={at('/inbox')} />

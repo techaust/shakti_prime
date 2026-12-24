@@ -39,11 +39,6 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'min-h-[65px]',
     why: "the bot check's own frame is 65 px tall; holding the space keeps the form still",
   },
-  {
-    name: 'components/shell/phone-bar.tsx',
-    value: 'text-[length:min(var(--font-caption-size),3.75vw)]',
-    why: 'the one word of a place in the bar stops growing where a fifth of the phone is full',
-  },
 ];
 
 /**

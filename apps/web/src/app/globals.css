@@ -80,6 +80,35 @@ html:has([data-shell]) {
   }
 }
 
+/* The ways of the top bar at its right: on a small phone they get narrower before one leaves it. */
+@layer utilities {
+  [data-bar-icons] :is(a, button) {
+    @apply max-md:min-w-0 max-md:shrink;
+  }
+
+  [data-bar-icons] :is(a, button) svg {
+    @apply text-text-muted size-4.5;
+  }
+
+  /* One place of the bar at a phone's foot (`PhoneBar`). It is as wide as its own word and an equal
+     share of what is left: with five places of one width, Customers and Converting would touch on a
+     phone of 320 px. */
+  [data-phone-place] {
+    @apply text-text-muted aria-[current=page]:text-accent-text aria-[current=page]:border-accent flex min-w-0 flex-auto flex-col items-center justify-center gap-0.5 border-t-2 border-transparent font-medium focus-visible:-outline-offset-2;
+  }
+
+  [data-phone-place] svg {
+    @apply size-5 shrink-0;
+  }
+
+  /* One word at the caption's size, which stops growing where a fifth of a small phone is full. */
+  [data-phone-place] > span {
+    @apply text-caption leading-tight;
+
+    font-size: min(var(--font-caption-size), 3.75vw);
+  }
+}
+
 /* A count in the top bar of a phone. With large text it stops growing, as the names of the bar at the
    foot do: the last one would reach past the screen, and the page would move sideways. */
 @layer utilities {
@@ -178,7 +207,8 @@ html:has([data-shell]) {
 /* A device's own contrast theme draws a transparent border like any other, so every line of a menu
    and every tab would look like the open one. The open one alone has a line there. */
 @media (forced-colors: active) {
-  nav .border-transparent {
+  nav .border-transparent,
+  nav [data-phone-place] {
     border-color: Canvas;
   }
 
