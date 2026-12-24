@@ -461,3 +461,12 @@ A General Manager and a Project Manager open none of these yet: Phones waits for
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a company's bank account overwritten by an older form (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
 ## Review
+
+### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
+
+Run as people on the production build and a fresh database of its own. **In progress:** findings are added as they are confirmed.
+
+**Confirmed so far**
+
+- **GST: the last day of a rate is shown a day too long** (`apps/web/src/screens/tax.ts:21`). A rate's *until* day is the first day it no longer applies (`packages/domain/src/tax/resolve-rate.ts:18`, `[from, to)`), but `byForce()` keeps it "still its own", and its test says so too.
+- **An Executive of one company reads the sign-ins of a person who works only in another** (`listUserSessions()`, as on `main`), while their page is not found.
