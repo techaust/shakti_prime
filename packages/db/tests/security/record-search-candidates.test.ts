@@ -26,13 +26,15 @@ import {
 
 // The ⌘K search's candidate lookups: app.customer_search_ranked(), app.project_search_ids(),
 // app.dispatch_search_ids() and app.purchase_order_search_ids(), and the Dispatch list's own,
-// app.dispatch_find_ids(): security definers that use the
+// app.dispatch_find_ids(), and what a customer's name finds on Returns and leftovers,
+// app.returned_from_customer(): security definers, most of which use the
 // trigram indexes the policies keep a plain query from using. The oracle is the policies
 // themselves: for every staff role acting in every company, as the person who owns the rows and
 // as one who owns nothing, a lookup answers exactly the rows the same person reads. The rows are
 // the role × company matrix's: one of each kind per company, its numbers under `MX<company>/`.
 
-type Kind = 'customers' | 'projects' | 'dispatches' | 'dispatchList' | 'purchaseOrders';
+type Kind =
+  'customers' | 'projects' | 'dispatches' | 'dispatchList' | 'returnedFrom' | 'purchaseOrders';
 
 const KINDS: Record<
   Kind,
@@ -89,6 +91,22 @@ const KINDS: Record<
       sql`select d.id from dispatches d join delivery_challans c on c.dispatch_id = d.id
            where c.challan_no ilike ${pattern}`,
     text: (e) => (e === undefined ? '/DC/2098-99/0001' : `MX${String(e)}/DC/`),
+    allowed: (p) =>
+      hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
+      hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
+    refusal: /a person with inventory.stock.read or inventory.dispatch.write is required/,
+  },
+  returnedFrom: {
+    signature: 'app.returned_from_customer(text)',
+    lookup: (text) => sql`(select source_id as id from app.returned_from_customer(${text}::text))`,
+    // No more than the lists tell: the customer that the row of each dispatch names to this person.
+    readable: (pattern) =>
+      sql`select f.dispatch_id as id
+            from app.dispatch_order_facts(array(
+                   select dispatch_id from stock_returns where dispatch_id is not null
+                   union select source_id from surplus_pool where source_kind = 'dispatch')) f
+           where f.customer_name ilike ${pattern}`,
+    text: (e) => (e === undefined ? 'matrix account' : `matrix account ${String(e)}`),
     allowed: (p) =>
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'inventory.dispatch.write', 'entity'),
