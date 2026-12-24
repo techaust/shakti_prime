@@ -133,6 +133,7 @@ export const ReplyBox = forwardRef<
         then();
       },
       {
+        subject: item.itemId,
         // It was decided elsewhere: the reply stays in the box, and the next press sends it.
         onFailed: (failure) => {
           if (neverAnswered(failure)) return;
