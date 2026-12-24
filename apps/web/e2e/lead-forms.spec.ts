@@ -76,6 +76,53 @@ for (const form of [
   });
 }
 
+/** Keeps the page's scripts back, as a slow line does, until they are let through. */
+async function holdScripts(page: Page): Promise<() => void> {
+  let letThrough: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    letThrough = resolve;
+  });
+  await page.route('**/_next/static/**/*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  return letThrough;
+}
+
+for (const form of [
+  { path: '/leads/new', title: 'Add a lead', business: 'Line of business' },
+  { path: '/leads/walk-in', title: 'Walk-in customer', business: 'Interested in' },
+]) {
+  test.describe(`${form.title}, on a slow line`, () => {
+    test.use(signedInAs('executive'));
+
+    test('goes by what was chosen and typed before its scripts arrived', async ({ page }) => {
+      test.slow();
+      const letThrough = await holdScripts(page);
+      await page.goto(form.path, { waitUntil: 'commit' });
+      const company = page.getByLabel('Company', { exact: true });
+      const name = page.getByLabel('Customer name');
+      await company.selectOption({ label: 'Shakti Motor Pumps' });
+      await name.fill('Kamla Devi Meena');
+      letThrough();
+
+      await hydrated(company);
+      const business = page.getByLabel(form.business);
+      await expect(business.locator('option', { hasText: 'Residential Rooftop' })).toHaveCount(1);
+      await expect(company.locator('option:checked')).toHaveText('Shakti Motor Pumps');
+      await expect(name).toHaveValue('Kamla Devi Meena');
+      // The person is left where they were typing, and what they typed is asked about.
+      await expect(name).toBeFocused();
+      await page
+        .getByRole('link', { name: 'Leads', exact: true })
+        .filter({ visible: true })
+        .first()
+        .click();
+      await keep(page, name, 'Kamla Devi Meena');
+    });
+  });
+}
+
 test.describe('the size of a lead, half filled', () => {
   test.use(signedInAs('teleCaller'));
 

@@ -11,16 +11,16 @@ import Link from 'next/link';
 import { useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { customerHref } from '../../screens/customers';
 import { CallButton } from '../calling/call-bar';
+import { useLoadedAhead } from '../calling/loaded-ahead';
 import { useNearTime } from '../calling/near-time';
 import type { LeadCall } from '../calling/use-lead-call';
 import { PageMore } from '../shell/page-more';
 import { useAnswerWords } from './answer-words';
 import type { AskedLead, LeadQuestion } from './lead-questions';
 
-const LeadQuestionDialog = dynamic(
-  () => import('./lead-questions').then((m) => m.LeadQuestionDialog),
-  { loading: () => null },
-);
+const loadQuestion = () => import('./lead-questions').then((m) => m.LeadQuestionDialog);
+const LeadQuestionDialog = dynamic(loadQuestion, { loading: () => null });
+const OPENS_LATER = [loadQuestion];
 
 /**
  * The questions of a lead on a page: which one is asked, its dialog, and the sentence once it is
@@ -30,6 +30,7 @@ export function useLeadQuestions(
   lead: (AskedLead & { stages: readonly LeadStageDto[] }) | null,
   onAnswered: (question: LeadQuestion) => void,
 ) {
+  useLoadedAhead(OPENS_LATER);
   const [asked, setAsked] = useState<{ question: LeadQuestion; opportunityId: string }>();
   const moreRef = useRef<HTMLSpanElement>(null);
   const words = useAnswerWords();

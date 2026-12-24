@@ -11,15 +11,17 @@ import { useEffect, useId, useRef } from 'react';
 import type { ErrorKey } from '../../i18n/types';
 import type { CommandFailure } from '../screens/use-command';
 import { Key } from './key';
+import { useLoadedAhead } from './loaded-ahead';
 import { useNearMoment } from './near-time';
 import { neverAnswered } from './signal';
 import type { LeadCall } from './use-lead-call';
 
 // The detail dialog loads when an outcome first needs it. Without a `loading` of its own the whole
 // page would give way to its loading screen meanwhile, the open lead and its call with it.
-const OutcomeDialog = dynamic(() => import('./outcome-dialog').then((m) => m.OutcomeDialog), {
-  loading: () => null,
-});
+const loadDialog = () => import('./outcome-dialog').then((m) => m.OutcomeDialog);
+const OutcomeDialog = dynamic(loadDialog, { loading: () => null });
+/** Asked for while the customer is on the line, so it must be here should the signal go. */
+const OPENS_LATER = [loadDialog];
 
 /** What an outcome does to this lead, as the server worked it out. */
 function Effect({ outcome }: { outcome: CallOutcomeDto }) {
@@ -94,6 +96,7 @@ export function Outcomes({
   suggestedId?: string | null;
 }) {
   const t = useTranslations('calling.outcomes');
+  useLoadedAhead(OPENS_LATER);
   const suggestedNote = useId();
   const { lead, logging } = call;
   if (lead?.canLog !== true) return null;

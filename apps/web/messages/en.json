@@ -7485,7 +7485,7 @@
       "tierMissing": "This customer has no price tier yet. Ask an Executive to set it on the customer's page.",
       "listMissing": "There is no price list in use for this customer's price tier today. Ask an Executive to approve one.",
       "sizing": "Sizing",
-      "sizingNone": "Not sized yet. Size the lead on the customer's page first.",
+      "sizingNone": "Not sized yet. Size the lead first.",
       "sizingStale": "The sizing was worked out with an older method. Size the lead again.",
       "sizingPump": "{hp} HP pump",
       "sizingPumpNoHp": "Pump sizing",

@@ -76,6 +76,13 @@ export function LastContact({ lead }: { lead: LeadPageDto }) {
   );
 }
 
+/** A moment that stands alone: "Today at 09:00". */
+const Moment = ({ value }: { value: string }) => (
+  <span className="inline-block first-letter:uppercase">
+    <NearTime value={value} />
+  </span>
+);
+
 /** This lead: who has it, what it is for, and what is next, beside its size, calls and chats. */
 export function LeadFacts({ lead }: { lead: LeadPageDto }) {
   const t = useTranslations('leadPage.side');
@@ -103,7 +110,7 @@ export function LeadFacts({ lead }: { lead: LeadPageDto }) {
               id: 'nextCall',
               label: t('nextCall'),
               value:
-                lead.nextCall === null ? t('noNextCall') : <NearTime value={lead.nextCall.dueAt} />,
+                lead.nextCall === null ? t('noNextCall') : <Moment value={lead.nextCall.dueAt} />,
             },
             { id: 'source', label: t('source'), value: lead.source ?? t('sourceUnknown') },
             { id: 'speaks', label: t('speaks'), value: languages(lead.language) },
@@ -131,7 +138,7 @@ export function AboutLead({ lead }: { lead: LeadPageDto }) {
         items={[
           { id: 'speaks', label: t('speaks'), value: languages(lead.language) },
           { id: 'source', label: t('source'), value: lead.source ?? t('sourceUnknown') },
-          { id: 'since', label: t('since'), value: <NearTime value={lead.createdAt} /> },
+          { id: 'since', label: t('since'), value: <Moment value={lead.createdAt} /> },
           ...(lead.attempts > 0
             ? [
                 {

@@ -58,7 +58,7 @@ function useMinute(): number | undefined {
 function Waited({ since, now }: { since: string; now: number | undefined }) {
   const t = useTranslations('messaging.waited');
   if (now === undefined) return <ShortTime value={since} />;
-  const minutes = Math.max(Math.floor((now - Date.parse(since)) / MINUTE_MS), 0);
+  const minutes = Math.max(Math.floor((now - Date.parse(since)) / MINUTE_MS), 1);
   const hours = Math.floor(minutes / 60);
   return (
     <time dateTime={since} className="whitespace-nowrap">

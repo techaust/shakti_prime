@@ -4,23 +4,34 @@ import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
 import { Button, Skeleton, StatusBadge, toast } from '@shakti/ui';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { forwardRef, useCallback, useEffect, useRef, useState } from 'react';
 import { loadThread, recheckThread, returnThread, takeOverThread } from '../../actions/messaging';
+import { useLoadedAhead } from '../../components/calling/loaded-ahead';
 import { nearDay, useToday } from '../../components/calling/near-time';
 import { PartFailure } from '../../components/calling/signal';
 import { useCommand, useQuery } from '../../components/screens/use-command';
 import { PageMore } from '../../components/shell/page-more';
 import { EndedDraft, SuggestedDraft, useDraft } from '../concierge/draft-line';
 import { draftLineKey } from '../concierge/keys';
-import { VisitOffersLine } from '../concierge/visit-offers';
 import { MESSAGING_REFUSALS, WHATSAPP_MESSAGE_STATUSES } from '../contract-values';
 import { customerHref, isOneOf } from '../customers';
 import { sizeParts } from '../files';
 import { formatDate, formatPhone, formatTime } from '../format';
 import { istDay } from '../ist';
-import { CustomerFile } from './customer-file';
-import { ReadyMessage, ReplyBox, ReplyFrame } from './reply-box';
+import { ReplyBox, ReplyFrame } from './reply-box';
+
+const loadReady = () => import('./ready-message').then((m) => m.ReadyMessage);
+const loadFile = () => import('./customer-file').then((m) => m.CustomerFile);
+const loadOffers = () => import('../concierge/visit-offers').then((m) => m.VisitOffersLine);
+/** What a chat may show next, which must be here should the signal go. */
+const OPENS_LATER = [loadReady, loadFile];
+
+const ReadyMessage = dynamic(loadReady, { loading: () => <Skeleton className="h-40 w-full" /> });
+const CustomerFile = dynamic(loadFile, { loading: () => <Skeleton className="h-9 w-40" /> });
+/** Reads its own offers, and shows nothing until there are any. */
+const VisitOffersLine = dynamic(loadOffers, { loading: () => null });
 
 /** The shape of a chat while it is read (M7). */
 function ChatSkeleton({ label }: { label: string }) {
@@ -91,6 +102,7 @@ export const WhatsAppThread = forwardRef<
   replyRef,
 ) {
   const t = useTranslations('messaging.thread');
+  useLoadedAhead(OPENS_LATER);
   const [view, setView] = useState<ThreadViewDto | undefined>(initial);
   const [earlier, setEarlier] = useState<WhatsAppMessageDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(initial?.nextCursor ?? null);

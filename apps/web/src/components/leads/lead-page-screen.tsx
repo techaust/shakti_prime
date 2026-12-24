@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { loadLeadPage } from '../../actions/leads-page';
 import { isTypingTarget, outcomeForKey, shortcutFor } from '../../screens/calling';
 import { leadPageHref, type LeadPageTab } from '../../screens/lead-page';
-import { useCopilot } from '../../screens/copilot/copilot-panel';
+import { useCopilot } from '../../screens/copilot/use-copilot';
 import { callableOf } from '../calling/callable-lead';
 import { LastCallLine } from '../calling/last-call-line';
 import { PartFailure, SignalPlace } from '../calling/signal';

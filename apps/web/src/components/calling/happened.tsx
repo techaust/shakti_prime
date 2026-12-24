@@ -11,14 +11,13 @@ function Row({ item }: { item: ActivityDto }) {
   const t = useTranslations('customers.timeline');
   const { payload } = item;
   const call = item.type === 'call_logged';
-  const outcome =
-    call && typeof payload.outcomeName === 'string' ? payload.outcomeName : undefined;
+  const outcome = call && typeof payload.outcomeName === 'string' ? payload.outcomeName : undefined;
   const transcript = call ? transcriptStateOf(payload) : undefined;
   const providerCallId =
     call && typeof payload.providerCallId === 'string' ? payload.providerCallId : undefined;
   return (
     <li className="border-border flex min-w-0 flex-col gap-x-4 gap-y-0.5 border-b py-2.5 first:pt-0 @md:flex-row">
-      <span className="text-text-muted shrink-0 tabular-nums @md:w-32">
+      <span className="text-text-muted block shrink-0 tabular-nums first-letter:uppercase @md:w-32">
         <NearTime value={item.createdAt} />
       </span>
       <span className="flex min-w-0 flex-col items-start gap-1">

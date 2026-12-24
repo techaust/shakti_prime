@@ -29,6 +29,25 @@ export function keepMessages(
   return kept;
 }
 
+/** The groups named, and of a group named by its parts (`calling.near`) those parts alone. */
+export function pickMessages(
+  all: AbstractIntlMessages,
+  names: readonly string[],
+): AbstractIntlMessages {
+  const picked: AbstractIntlMessages = {};
+  for (const name of names) {
+    const [ns = '', part] = name.split('.');
+    const group = all[ns];
+    if (group === undefined || typeof group === 'string') continue;
+    const before = picked[ns];
+    if (part === undefined) picked[ns] = group;
+    else if (before !== group) {
+      picked[ns] = { ...(typeof before === 'object' ? before : {}), [part]: group[part] ?? {} };
+    }
+  }
+  return picked;
+}
+
 /**
  * The message groups of one part of the app, for its client components (WEB-1, `CLIENT_SCOPES`).
  * The root layout's provider starts the set; every other scope adds its own groups to it. The
@@ -47,14 +66,7 @@ export async function ClientMessages({
   const namespaces: readonly string[] = CLIENT_SCOPES[scope];
   if (namespaces.length === 0) return children;
   const all = (await getMessages()) as AbstractIntlMessages;
-  const picked: AbstractIntlMessages = Object.fromEntries(
-    namespaces.flatMap((name) => {
-      const [ns = '', part] = name.split('.');
-      const group = all[ns] as AbstractIntlMessages | undefined;
-      if (group === undefined) return [];
-      return [[ns, part === undefined ? group : { [part]: group[part] ?? {} }]];
-    }),
-  );
+  const picked = pickMessages(all, namespaces);
   if (scope === 'public') {
     const errors = all.errors as Record<string, string>;
     picked.errors = Object.fromEntries(
