@@ -1,0 +1,285 @@
+import type { Browser, Page } from '@playwright/test';
+import {
+  dataGrid,
+  expect,
+  expectNoAxeViolations,
+  hydrated,
+  projectName,
+  rowOf,
+  showCompany,
+  signedInAs,
+  signedOut,
+  snap,
+  test,
+} from './support/fixtures';
+import { setPasswordLinkFor } from './support/mail';
+import { runLetters } from './support/run-letters';
+import { chooseFromMore } from './support/settings';
+import { signInThroughScreens, submitSignIn } from './support/sign-in';
+import { standInForTurnstile } from './support/turnstile';
+import { E2E_PASSWORD, SNAPSHOT_COMPANY } from './support/users';
+
+// Admin › People (docs/runs/phase7/vs-settings.md, points 6 and 7): the four things that make a
+// person need somebody, each made and ended through the screens alone, and a person's own page. The
+// people are this run's own and work in RCREF, whose people stand in no picture.
+
+const COMPANY = 'RCREF';
+interface Run {
+  caller: string;
+  other: string;
+  team: string;
+}
+let run: Run;
+
+const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '-')}@shakti.test`;
+const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+const octet = () => String(1 + Math.floor(Math.random() * 250));
+
+/** People, narrowed to the company and to one person, in a view. */
+async function find(page: Page, name: string, view = 'all') {
+  await page.goto(`/admin/users?view=${view}&q=${encodeURIComponent(name)}`);
+  const showing = page.getByRole('button', { name: `Showing ${COMPANY}. Choose a company` });
+  if (!(await showing.isVisible())) await showCompany(page, COMPANY);
+  return rowOf(dataGrid(page, 'People'), name);
+}
+
+async function openPerson(page: Page, name: string): Promise<void> {
+  await (await find(page, name)).getByRole('link', { name, exact: true }).click();
+  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+async function invite(page: Page, name: string): Promise<void> {
+  await find(page, name);
+  await page.getByRole('link', { name: 'Invite a person' }).click();
+  await (await hydrated(page.getByLabel('Full name'))).fill(name);
+  await page.getByLabel('Work email').fill(emailOf(name));
+  await page
+    .getByLabel(COMPANY, { exact: true })
+    .selectOption({ label: 'Tele-Caller (Cold Calling)' });
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText(`Invitation sent to ${emailOf(name)}.`)).toBeVisible();
+}
+
+/** A visitor with an address of their own, whose sign-ins count apart from every other's. */
+async function visitor(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({
+    ...signedOut,
+    extraHTTPHeaders: { 'x-forwarded-for': `10.${octet()}.${octet()}.${octet()}` },
+  });
+  await standInForTurnstile(context);
+  return context.newPage();
+}
+
+async function firstSignIn(browser: Browser, name: string): Promise<Page> {
+  const page = await visitor(browser);
+  await page.goto(await setPasswordLinkFor(emailOf(name)));
+  await page.getByLabel('New password').fill(E2E_PASSWORD);
+  await page.getByLabel('Type it again').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Save password' }).click();
+  await expect(page.getByRole('heading', { name: 'Your password is saved' })).toBeVisible();
+  await signInThroughScreens(page, emailOf(name));
+  return page;
+}
+
+test.describe('who needs somebody, and what ends it', () => {
+  // Each goes on with the first one's people; a mailed link works once.
+  test.describe.configure({ mode: 'serial', retries: 0 });
+  test.use(signedInAs('executive'));
+
+  test('an invitation nobody used, and the team a caller’s role wants', async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const tag = runLetters(String(Date.now()).slice(-7));
+    const mine = (what: string) => `${what} ${projectName().replace('-', ' ')} ${tag}`;
+    run = { caller: mine('Asha'), other: mine('Binod'), team: mine('Crew') };
+
+    await invite(page, run.caller);
+    const row = await find(page, run.caller, 'needs_you');
+    await expect(row).toContainText('Not signed in yet');
+    await expect(row).toContainText(`At ${COMPANY} no target can be set for them`);
+    await expect(page.getByRole('link', { name: /^Needs you 1/ })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // Signed in, the invitation is no longer asked about; the team still is.
+    await (await firstSignIn(browser, run.caller)).context().close();
+    await find(page, run.caller, 'needs_you');
+    await expect(row).toContainText('Needs a team');
+    await expect(row).not.toContainText('Not signed in yet');
+
+    // A team made for the company, then chosen from the row itself.
+    await page.goto('/admin/teams');
+    await (await hydrated(page.getByRole('button', { name: 'Add a team' }).first())).click();
+    const add = page.getByRole('dialog', { name: 'Add a team' });
+    await add.getByLabel('Team name').fill(run.team);
+    await add.getByRole('button', { name: 'Add the team' }).click();
+    await expect(page.getByText(`${run.team} is added.`)).toBeVisible();
+    await find(page, run.caller, 'needs_you');
+    await row.getByRole('link', { name: `Choose a team for ${run.caller}` }).click();
+    const team = await hydrated(page.getByLabel(`Team in ${COMPANY}`));
+    await team.selectOption({ label: run.team });
+    // The count stands in the header, or in the bar on a phone, and leaving asks.
+    await expect(page.getByText('1 change not saved').filter({ visible: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Save roles' }).click();
+    await expect(page.getByRole('link', { name: `In the team ${run.team}` })).toBeVisible();
+    await find(page, run.caller, 'needs_you');
+    await expect(row).toHaveCount(0);
+    await expect(page.getByText('Nobody matches.', { exact: false })).toBeVisible();
+  });
+
+  test('a person the sign-in turned away is let in again', async ({ page, browser }) => {
+    test.setTimeout(180_000);
+    const caller = await visitor(browser);
+    const email = emailOf(run.caller);
+    // Five wrong passwords from one place, and the sixth try is not looked at any more.
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      await submitSignIn(caller, email, 'not the password at all');
+      await expect(caller.getByRole('alert').filter({ hasText: /\S/ }).first()).toBeVisible();
+    }
+    const row = await find(page, run.caller, 'needs_you');
+    await expect(row).toContainText('Could not sign in');
+    await row.getByRole('link', { name: run.caller, exact: true }).click();
+    await expect(
+      page.getByText('Sign-in was refused after too many wrong passwords'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    const letIn = await hydrated(page.getByRole('button', { name: 'Let them try again' }));
+    await letIn.click();
+    const question = page.getByRole('alertdialog', { name: `Have you spoken to ${run.caller}?` });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await question.getByRole('button', { name: 'Not yet' }).click();
+    await expect(letIn).toBeFocused();
+    await letIn.click();
+    await question.getByRole('button', { name: 'Let them try again' }).click();
+    await expect(page.getByText(`${run.caller} can try signing in again.`)).toBeVisible();
+    await expect(page.getByText('Sign-in was refused after too many wrong passwords')).toHaveCount(
+      0,
+    );
+    // From the same place, with the right password.
+    await signInThroughScreens(caller, email);
+    await caller.context().close();
+  });
+
+  test('a suspended person’s leads are moved, and they work again', async ({ page, browser }) => {
+    test.setTimeout(240_000);
+    await invite(page, run.other);
+    await (await firstSignIn(browser, run.other)).context().close();
+    const caller = await visitor(browser);
+    await signInThroughScreens(caller, emailOf(run.caller));
+    await caller.goto('/leads/new');
+    await caller.getByLabel('Customer name').fill(`Kheti ${run.caller}`);
+    await caller.getByLabel('Mobile number').fill(freshMobile());
+    await caller.getByLabel('Line of business').selectOption({ index: 1 });
+    await caller.getByLabel('Type of customer').selectOption({ label: 'Farm' });
+    await caller.getByRole('button', { name: 'Save lead' }).click();
+    await expect(caller.getByText(/^Lead saved for/)).toBeVisible();
+
+    await openPerson(page, run.caller);
+    await expect(page.getByText(/, with 1 open lead$/)).toBeVisible();
+    await chooseFromMore(page, 'Suspend');
+    const suspend = page.getByRole('alertdialog', { name: `Suspend ${run.caller}?` });
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await suspend.getByRole('button', { name: 'Suspend', exact: true }).click();
+    await expect(page.getByText(`${run.caller} is suspended.`)).toBeVisible();
+    // Signed out everywhere, and the leads are what is left to do.
+    await expect(page.getByText('Not signed in on any browser now.')).toBeVisible();
+    const band = page.getByText(`1 open lead is still with ${run.caller}`);
+    await expect(band).toBeVisible();
+    await caller.goto('/home');
+    await caller.waitForURL(/\/sign-in/);
+    await caller.context().close();
+
+    await (await hydrated(page.getByRole('button', { name: 'Move all leads' }))).click();
+    const move = page.getByRole('dialog', { name: `Move all leads from ${run.caller}` });
+    await move.getByLabel('Give the leads to').selectOption({ label: run.other });
+    await move.getByRole('button', { name: 'Move leads' }).click();
+    await expect(page.getByText(`1 lead moved from ${run.caller}.`)).toBeVisible();
+    await expect(band).toHaveCount(0);
+
+    await chooseFromMore(page, 'Let them work again');
+    const again = page.getByRole('alertdialog', { name: `Let ${run.caller} work again?` });
+    await again.getByRole('button', { name: 'Let them work again' }).click();
+    await expect(page.getByText(`${run.caller} can sign in again.`)).toBeVisible();
+    await expect(page.getByRole('main').getByText('Suspended', { exact: true })).toHaveCount(0);
+  });
+
+  test('from one of their two companies nothing is offered that would be refused', async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await openPerson(page, run.caller);
+    const change = page.getByRole('link', { name: 'Change roles' });
+    const note = page.getByRole('note').filter({ hasText: 'also works in a company' });
+    await expect(change).toBeVisible();
+    await expect(note).toHaveCount(0);
+
+    await showCompany(page, 'All companies');
+    await change.click();
+    await (
+      await hydrated(page.getByLabel('Shakti Supreme', { exact: true }))
+    ).selectOption({ label: 'Accounts' });
+    await page.getByRole('button', { name: 'Save roles' }).click();
+    await expect(page.getByText(`Roles changed for ${run.caller}.`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: run.caller, level: 1 })).toBeVisible();
+
+    await showCompany(page, COMPANY);
+    await expect(note).toContainText('choose All companies at the top of the screen first');
+    await expect(change).toHaveCount(0);
+    // The other company is named nowhere on the page, nor in what the page was sent.
+    const role = 'Accounts';
+    await expect(page.getByRole('main').getByText(role)).toHaveCount(0);
+    // Asked for by its address, the form is not there either.
+    await page.goto(`${new URL(page.url()).pathname}?change=roles`);
+    await expect(page.getByRole('heading', { name: run.caller, level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Save roles' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+
+    // Back to one company, so that nothing of this run stands in another.
+    await showCompany(page, 'All companies');
+    await change.click();
+    await (
+      await hydrated(page.getByLabel('Shakti Supreme', { exact: true }))
+    ).selectOption({ label: 'No access' });
+    await page.getByRole('button', { name: 'Save roles' }).click();
+    await expect(page.getByText(`Roles changed for ${run.caller}.`)).toBeVisible();
+  });
+});
+
+test.describe('the pictures of People, in the snapshot company', () => {
+  test.use(signedInAs('executive'));
+
+  // Only the seed writes to this company (users.ts).
+  test('who needs somebody, a person’s page and the two forms', async ({ page }) => {
+    await page.goto('/admin/users');
+    await showCompany(page, SNAPSHOT_COMPANY.name);
+    const people = dataGrid(page, 'People');
+    await expect(people).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'people-needs-you');
+
+    await page.goto('/admin/users?view=all');
+    await people.getByRole('link', { name: 'Geeta Kumari' }).click();
+    await expect(page.getByRole('heading', { name: 'Geeta Kumari', level: 1 })).toBeVisible();
+    await expectNoAxeViolations(page);
+    // Her sign-ins are the journeys' own, so the picture ends above them.
+    await snap(page, 'person', { element: page.getByRole('region', { name: 'What they can do' }) });
+    await page.getByRole('link', { name: 'Change roles' }).click();
+    await hydrated(page.getByLabel(SNAPSHOT_COMPANY.name, { exact: true }));
+    await expectNoAxeViolations(page);
+    await snap(page, 'person-roles');
+
+    // An invitation with no role says so on the box, and nothing is sent.
+    await page.goto('/admin/users?invite=1');
+    await (await hydrated(page.getByLabel('Full name'))).fill('Someone New');
+    await page.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(page.getByText('Give this person a role in at least one company.')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'invite-error');
+  });
+});
