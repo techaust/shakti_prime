@@ -79,9 +79,9 @@ const bar = () => screen.queryAllByRole('tab').length;
 
 describe('the bar at the foot of the app', () => {
   it('keeps Today marked while a job or its work is open', () => {
-    expect(['index', 'job/[id]', 'job/material/[id]', 'check-in', 'settings'].map(placeOf)).toEqual(
-      ['index', 'index', 'index', 'check-in', 'settings'],
-    );
+    expect(
+      ['index', 'job/[id]', 'job/material/[id]', 'check-in', 'settings'].map((r) => placeOf(r)),
+    ).toEqual(['index', 'index', 'index', 'check-in', 'settings']);
   });
 
   it(
