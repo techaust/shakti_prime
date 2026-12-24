@@ -16,6 +16,7 @@ import { monthNamer } from '../../../../../screens/month-name';
 import { firstFailure } from '../../../../../screens/result';
 import {
   istMonth,
+  lastDayOf,
   monthIsOver,
   monthParam,
   offeredMonths,
@@ -64,23 +65,12 @@ export default async function RecordMonthPage({
 
   const history = await readStockValuationHistory({ entityId, month });
   const recorded = history.ok ? history.data.versions[0] : undefined;
-  // Our own value is worked out over the whole stock ledger, so not for a month that has it already.
-  const value =
-    history.ok && recorded === undefined
-      ? await readMonthStockValue({ entityId, month })
-      : undefined;
-  const here = recorded ?? (value?.ok === true ? value.data : undefined);
-  if (here === undefined) {
+  if (!history.ok) {
     return (
       <Page title={t('recordAMonth')} back={back} width="form">
         <ReadFailed
           title={t('formFailed')}
-          failure={
-            firstFailure(history, ...(value === undefined ? [] : [value])) ?? {
-              error: 'internal',
-              attempt: 0,
-            }
-          }
+          failure={firstFailure(history) ?? { error: 'internal', attempt: 0 }}
         />
       </Page>
     );
@@ -92,13 +82,15 @@ export default async function RecordMonthPage({
       key={`${String(entityId)}/${month}/${String(recorded?.version ?? 0)}`}
       entityId={entityId}
       company={company.name}
-      month={{ key: month, name: nameOf(month), end: here.monthEnd }}
+      month={{ key: month, name: nameOf(month), end: lastDayOf(month) }}
       months={months.map((key) => ({
         key,
         name: nameOf(key),
         href: recordStockHref(company.param, key),
       }))}
-      value={here.bosValue}
+      // Our own value is added up over the whole stock ledger: the page does not wait for it, and a
+      // month that is recorded has it already.
+      value={recorded?.bosValue ?? readMonthStockValue({ entityId, month })}
       recorded={
         recorded === undefined
           ? undefined

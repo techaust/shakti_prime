@@ -38,7 +38,8 @@ vi.mock('../../../actions/record-place', () => elsewhere);
 vi.mock('../../../actions/tally', () => checks);
 vi.mock('../../../actions/reconciliation', () => ({
   readTallyWorkCounts: () => Promise.resolve({ ok: false, error: 'internal' }),
-  readTallyLastRead: () => Promise.resolve({ ok: true, data: { entityId: 1, lastReadAt: null } }),
+  readTallyLastRead: () =>
+    Promise.resolve({ ok: true, data: { entityId: 1, lastReadAt: null, book: null } }),
 }));
 
 const { default: ListPage } = await import('./page');

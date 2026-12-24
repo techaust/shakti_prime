@@ -333,11 +333,11 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
         approvedToDate: '2035-03-13',
         days: 8,
         decidedAt: leave.decidedAt,
-        decisionNote: 'Enjoy it',
       },
     });
-    // The answer is kept for a repeated press, so the reason is not in it.
+    // The answer is kept for a repeated press, so neither the reason nor the approver's note is in it.
     expect(answer.request).not.toHaveProperty('withdrawReason');
+    expect(answer.request).not.toHaveProperty('decisionNote');
     expect(await balanceOf(employee.id)).toBe(10);
     expect(await movementsOf(leave.id)).toEqual([
       { kind: 'use', days: -8, reason: null, by: gm.id },
@@ -345,13 +345,14 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
     ]);
     const [row] = await asMigrator(
       (m) => m`select decided_by::text as decided, withdrawn_by::text as withdrawn,
-                      withdraw_reason as reason
+                      withdraw_reason as reason, decision_note as note
                  from leave_requests where id = ${leave.id}`,
     );
     expect(row).toEqual({
       decided: gm.id,
       withdrawn: otherHr.id,
       reason: 'The plans changed',
+      note: 'Enjoy it',
     });
     expect(await eventsOf('hr.leave.changed', leave.id)).toEqual([
       { entity: E, payload: { v: 1, leaveRequestId: leave.id, employeeId: employee.id } },

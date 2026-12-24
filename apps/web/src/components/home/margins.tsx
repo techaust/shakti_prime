@@ -211,7 +211,10 @@ export async function MarginsBlock({
                 </div>
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Stat label={t('budget')} value={formatRupees(summary.total.budget)} />
-                  <Stat label={t('material')} value={formatRupees(summary.total.costs.material)} />
+                  <Stat
+                    label={t('material')}
+                    value={formatRupees(summary.total.budgetedMaterial)}
+                  />
                   <Stat
                     label={t('variance')}
                     value={formatRupees(summary.total.variance)}

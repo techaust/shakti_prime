@@ -14,8 +14,11 @@ export interface RadioOption<V extends string> {
 
 /**
  * One of a few (docs/08-design-system.md §6): the browser's own radio buttons, so the arrow keys
- * move the choice. As a `list` each option may carry a line of detail; as `chips` they stand in
- * one row, for a choice of two to four short words such as a period. A longer list is a `Select`.
+ * move the choice. As a `list` each option may carry a line of detail; as `cards` each is a box of
+ * its own, side by side where there is room, for a choice that a page turns on. As `chips` they
+ * stand in one row, for a choice of two to four short words among the filters of a list; as a
+ * `switch` they are the two or three parts of one bar, for what the part of the page under it
+ * shows. A longer list is a `Select`.
  */
 export function RadioField<V extends string>({
   legend,
@@ -36,7 +39,7 @@ export function RadioField<V extends string>({
   value: V | undefined;
   onValueChange: (value: V) => void;
   options: readonly RadioOption<V>[];
-  look?: 'list' | 'chips';
+  look?: 'list' | 'cards' | 'chips' | 'switch';
   error?: ReactNode;
 }) {
   const id = useId();
@@ -66,29 +69,49 @@ export function RadioField<V extends string>({
       <legend className={legendHidden ? 'sr-only' : 'text-text-muted text-body mb-1.5 font-medium'}>
         {legend}
       </legend>
-      <div className={look === 'chips' ? 'flex flex-wrap gap-2' : 'flex flex-col'}>
-        {options.map((option, i) =>
-          look === 'chips' ? (
+      <div className={rowClasses[look]}>
+        {options.map((option, i) => {
+          const chosen = option.value === value;
+          if (look === 'chips' || look === 'switch') {
+            return (
+              <label
+                key={option.value}
+                className={join(
+                  look === 'chips' ? chipClasses : partClasses,
+                  look === 'chips' ? chipLook(chosen) : partLook(chosen),
+                  ringOf,
+                  option.disabled === true && 'cursor-not-allowed opacity-60',
+                )}
+              >
+                {input(option, i, 'sr-only')}
+                {chosen && look === 'chips' ? (
+                  <DoneIcon aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
+                ) : null}
+                <span id={words(i)}>{option.label}</span>
+              </label>
+            );
+          }
+          return (
             <label
               key={option.value}
-              className={join(
-                chipClasses,
-                chipLook(option.value === value),
-                'has-focus-visible:outline-focus has-focus-visible:outline-2 has-focus-visible:outline-offset-2',
-                option.disabled === true && 'cursor-not-allowed opacity-60',
-              )}
+              className={
+                look === 'list'
+                  ? tickLabelClasses
+                  : join(cardClasses, cardLook(chosen, option.disabled === true), ringOf)
+              }
             >
-              {input(option, i, 'sr-only')}
-              {option.value === value ? (
-                <DoneIcon aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
-              ) : null}
-              <span id={words(i)}>{option.label}</span>
-            </label>
-          ) : (
-            <label key={option.value} className={tickLabelClasses}>
-              <span className="flex h-lh items-center">{input(option, i, tickClasses)}</span>
+              <span className="flex h-lh items-center">
+                {input(
+                  option,
+                  i,
+                  // The card has the ring.
+                  join(tickClasses, look === 'cards' && 'focus-visible:outline-none!'),
+                )}
+              </span>
               <span className="min-w-0">
-                <span id={words(i)}>{option.label}</span>
+                <span id={words(i)} className={look === 'cards' ? 'font-medium' : undefined}>
+                  {option.label}
+                </span>
                 {option.detail === undefined ? null : (
                   <span id={`${words(i)}-detail`} className="text-text-muted text-body-dense block">
                     {option.detail}
@@ -96,13 +119,48 @@ export function RadioField<V extends string>({
                 )}
               </span>
             </label>
-          ),
-        )}
+          );
+        })}
       </div>
       {wrong ? <ChoiceError id={`${id}-error`}>{error}</ChoiceError> : null}
     </fieldset>
   );
 }
+
+/** Where the options stand. The bar takes a phone's whole width, and its parts share it. */
+const rowClasses = {
+  list: 'flex flex-col',
+  cards: 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-2',
+  chips: 'flex flex-wrap gap-2',
+  switch:
+    'bg-surface-3 flex max-w-full flex-wrap gap-0.5 self-start rounded-md p-0.5 max-md:self-stretch',
+} as const;
+
+/** The ring of the browser's own button, round the whole of what can be pressed. */
+const ringOf =
+  'has-focus-visible:outline-focus has-focus-visible:outline-2 has-focus-visible:outline-offset-2';
+
+/** A part of the bar: with large text a part that does not fit goes to a line of its own. */
+const partClasses =
+  'relative inline-flex min-h-8 max-w-full min-w-0 grow cursor-pointer items-center justify-center gap-1.5 rounded-sm text-center font-medium break-words max-md:min-h-control-phone transition-colors duration-(--motion-fast) ease-out';
+
+/** The chosen part is a raised one with a line round it, which a contrast theme shows too. */
+const partLook = (on: boolean) =>
+  on
+    ? 'border-border-strong bg-surface text-text border px-3'
+    : 'text-text-muted hover:text-text px-3.25';
+
+const cardClasses =
+  'flex items-start gap-2.5 rounded-lg border px-3.5 py-3 transition-colors duration-(--motion-fast) ease-out';
+
+/** The chosen card; one that cannot be chosen has a broken line round it, and its detail says why. */
+const cardLook = (on: boolean, off: boolean) =>
+  off
+    ? 'border-border text-text-muted cursor-not-allowed border-dashed'
+    : join(
+        'cursor-pointer',
+        on ? 'border-accent bg-accent-soft' : 'border-border-strong bg-surface hover:bg-surface-2',
+      );
 
 /** A choice drawn as a small box: a chip of `RadioField`, or a `FilterToggle`. */
 export const chipClasses =

@@ -16,18 +16,31 @@ import {
   type ExpenseClaimState,
   type ExpenseReimbursementDto,
   type ExpenseReimbursementExportDto,
+  type ExpenseReimbursementExportRow,
   type ExpenseReimbursementListDto,
   type ExpenseReimbursementPreviewDto,
+  type ExpensesToPayExportDto,
+  type ExportExpensesToPayInput,
   type ListExpenseReimbursementsInput,
+  type MoneyChangeDto,
   type PreviewExpenseReimbursementInput,
+  type ShownClaims,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
+import { checkPermission } from '../../command/run-command';
+import {
+  claimsFingerprint,
+  countedClaims,
+  sameClaims,
+  type CountedClaim,
+} from '../../finance/claims-fingerprint';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { parseQueryInput } from '../parse-input';
+import { containsPattern } from '../search-text';
 import { monthEndOf } from './stock-valuation';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -128,15 +141,34 @@ export async function readReimbursementExport(
   const run = await readReimbursement(ctx, input.id, input.entityId);
   const c = schema.expenseClaims;
   const claims = await ctx.tx
-    .select({
-      id: c.id,
-      total: c.total,
-      submittedAt: c.submittedAt,
-      approvedAt: c.approvedAt,
-    })
+    .select(PAID_CLAIM)
     .from(c)
     .where(and(eq(c.reimbursementId, run.id), eq(c.entityId, run.entityId)))
     .orderBy(asc(c.id));
+  return {
+    reimbursement: toReimbursementDto(run),
+    fingerprint: claimsFingerprint(claims),
+    rows: await exportRows(ctx, run.entityId, claims),
+  };
+}
+
+const PAID_CLAIM = {
+  id: schema.expenseClaims.id,
+  total: schema.expenseClaims.total,
+  submittedAt: schema.expenseClaims.submittedAt,
+  approvedAt: schema.expenseClaims.approvedAt,
+};
+type PaidClaim = Pick<
+  typeof schema.expenseClaims.$inferSelect,
+  'id' | 'total' | 'submittedAt' | 'approvedAt'
+>;
+
+/** The rows of a file of claims, in the order given: the paid month's, or the one to be paid. */
+async function exportRows(
+  ctx: QueryContext,
+  entityId: number,
+  claims: readonly PaidClaim[],
+): Promise<ExpenseReimbursementExportRow[]> {
   const ids = claims.map((claim) => claim.id);
   const l = schema.expenseLines;
   const lines =
@@ -145,7 +177,7 @@ export async function readReimbursementExport(
       : await ctx.tx
           .selectDistinct({ claimId: l.claimId, category: l.category })
           .from(l)
-          .where(and(inArray(l.claimId, ids), eq(l.entityId, run.entityId)));
+          .where(and(inArray(l.claimId, ids), eq(l.entityId, entityId)));
   const categories = new Map<string, ExpenseCategory[]>();
   for (const line of lines) {
     const parsed = ExpenseCategorySchema.parse(line.category);
@@ -156,24 +188,149 @@ export async function readReimbursementExport(
   const [company] = await ctx.tx
     .select({ name: e.brandName })
     .from(e)
-    .where(eq(e.id, run.entityId))
+    .where(eq(e.id, entityId))
     .limit(1);
+  return claims.map((claim) => {
+    if (claim.submittedAt === null || claim.approvedAt === null) {
+      throw new DomainError('internal', `claim ${claim.id} is to be paid without its approval`);
+    }
+    return {
+      claimId: claim.id,
+      person: people.get(claim.id)?.name ?? '',
+      company: company?.name ?? '',
+      submittedOn: istCalendarDate(claim.submittedAt),
+      approvedOn: istCalendarDate(claim.approvedAt),
+      total: claim.total,
+      categories: (categories.get(claim.id) ?? []).sort(),
+    };
+  });
+}
+
+/** When a company's month ends in India: a claim approved before it is the month's to pay. */
+const monthsClaims = (monthEnd: string): SQL =>
+  sql`${schema.expenseClaims.approvedAt} < ((${monthEnd}::date + 1)::timestamp at time zone 'Asia/Kolkata')`;
+
+/**
+ * The claims paying a company's month would take, as `app.expense_reimburse_month()` selects them:
+ * approved before the next month began in India and not yet paid, the first approved first.
+ */
+export async function claimsToPay(
+  ctx: QueryContext,
+  entityId: number,
+  monthEnd: string,
+): Promise<PaidClaim[]> {
+  const c = schema.expenseClaims;
+  return ctx.tx
+    .select(PAID_CLAIM)
+    .from(c)
+    .where(and(eq(c.entityId, entityId), eq(c.state, 'approved'), monthsClaims(monthEnd)))
+    .orderBy(asc(c.approvedAt), asc(c.id));
+}
+
+/** The most payments looked back through for claims that left a list while it was open. */
+const PAYMENTS_LOOKED_THROUGH = EXPENSE_REIMBURSEMENT_LIST_LIMIT;
+
+/**
+ * Why the claims to be paid are not those a person was shown: the claims the newest payments of the
+ * company took, when those and what is left are exactly the ones shown (their fingerprint), with
+ * their sum and who paid them. Undefined for any other change. `except` is a payment under way that
+ * is about to be taken back.
+ */
+export async function claimsPaidMeanwhile(
+  ctx: QueryContext,
+  month: { entityId: number; monthEnd: string },
+  shown: ShownClaims,
+  left: readonly CountedClaim[],
+  except?: string,
+): Promise<Extract<MoneyChangeDto, { what: 'claims_paid' }> | undefined> {
+  const r = schema.expenseReimbursements;
+  const c = schema.expenseClaims;
+  const runs = await ctx.tx
+    .select({ id: r.id, by: r.createdBy })
+    .from(r)
+    .where(
+      and(
+        eq(r.entityId, month.entityId),
+        except === undefined ? undefined : sql`${r.id} <> ${except}::uuid`,
+      ),
+    )
+    .orderBy(desc(r.createdAt), desc(r.id))
+    .limit(PAYMENTS_LOOKED_THROUGH);
+  const paid: CountedClaim[] = [];
+  const payers = new Set<string>();
+  for (const run of runs) {
+    const claims = await ctx.tx
+      .select({ id: c.id, total: c.total })
+      .from(c)
+      .where(
+        and(
+          eq(c.reimbursementId, run.id),
+          eq(c.entityId, month.entityId),
+          monthsClaims(month.monthEnd),
+        ),
+      );
+    if (claims.length > 0) payers.add(run.by);
+    paid.push(...claims);
+    if (left.length + paid.length > shown.claimCount) return undefined;
+    if (claims.length === 0 || !sameClaims(shown, countedClaims([...left, ...paid]))) continue;
+    const [payer] = payers;
+    const by =
+      payers.size === 1 && payer !== undefined
+        ? (await principalNames(ctx, [payer])).get(payer)
+        : undefined;
+    return {
+      what: 'claims_paid',
+      claims: paid.length,
+      total: countedClaims(paid).total,
+      by: by ?? null,
+    };
+  }
+  return undefined;
+}
+
+/** The refusal of a payment, or of its list, whose claims are not the ones the person was shown. */
+export async function monthChanged(
+  ctx: QueryContext,
+  month: { entityId: number; monthEnd: string },
+  shown: ShownClaims,
+  left: readonly CountedClaim[],
+  except?: string,
+): Promise<DomainError> {
+  const changed = await claimsPaidMeanwhile(ctx, month, shown, left, except);
+  return new DomainError('conflict', `the claims of ${month.monthEnd} are not those shown`, {
+    reason: 'expense_month_changed',
+    ...(changed === undefined ? {} : { changed }),
+  });
+}
+
+/**
+ * A month's list before it is paid (`finance.expense.to_pay.export`): the claims the person was
+ * shown, as the file of a paid month has them, with their fingerprint; refused when they are others.
+ */
+export async function readExpensesToPayExport(
+  ctx: QueryContext,
+  input: ExportExpensesToPayInput,
+  now: Date,
+): Promise<ExpensesToPayExportDto> {
+  checkPermission(ctx.principal, 'finance.payment.write', 'entity');
+  requireCompany(ctx, input.entityId);
+  const monthEnd = monthEndOf(input.month);
+  if (monthEnd >= istCalendarDate(now)) {
+    throw new DomainError('validation_failed', `month ${input.month} is not over`, {
+      reason: 'expense_month_open',
+    });
+  }
+  const claims = await claimsToPay(ctx, input.entityId, monthEnd);
+  const found = countedClaims(claims);
+  if (!sameClaims(input.shown, found)) {
+    throw await monthChanged(ctx, { entityId: input.entityId, monthEnd }, input.shown, claims);
+  }
   return {
-    reimbursement: toReimbursementDto(run),
-    rows: claims.map((claim) => {
-      if (claim.submittedAt === null || claim.approvedAt === null) {
-        throw new DomainError('internal', `claim ${claim.id} was paid without its approval`);
-      }
-      return {
-        claimId: claim.id,
-        person: people.get(claim.id)?.name ?? '',
-        company: company?.name ?? '',
-        submittedOn: istCalendarDate(claim.submittedAt),
-        approvedOn: istCalendarDate(claim.approvedAt),
-        total: claim.total,
-        categories: (categories.get(claim.id) ?? []).sort(),
-      };
-    }),
+    entityId: input.entityId,
+    month: input.month,
+    monthEnd,
+    ...found,
+    rows: await exportRows(ctx, input.entityId, claims),
   };
 }
 
@@ -243,6 +400,25 @@ interface ClaimScope {
   /** The claims of one state that wait for the caller, and those that wait for someone else. */
   waiting: Record<OpenClaimState, SQL>;
   others: Record<OpenClaimState, SQL>;
+  /** The claims of the people searched for; every claim without a search. */
+  named: SQL;
+}
+
+/**
+ * The people whose name holds the text, among those with a claim the caller reads. The names come
+ * from `app.expense_claimants()`, as a list's own do, so it is asked about one claim of each
+ * person, chosen under the caller's row security.
+ */
+async function peopleNamed(ctx: QueryContext, entityId: number, readable: SQL, q: string) {
+  const c = schema.expenseClaims;
+  const rows = (await ctx.tx.execute(sql`
+    select x.employee_id::text as id
+      from app.expense_claimants(array(
+             select distinct on (${c.employeeId}) ${c.id} from ${c}
+              where ${c.entityId} = ${entityId} and ${c.state} <> 'draft' and ${readable}
+              order by ${c.employeeId})) x
+     where x.name ilike ${containsPattern(q)}`)) as unknown as { id: string }[];
+  return rows.map((r) => r.id);
 }
 
 /**
@@ -250,7 +426,11 @@ interface ClaimScope {
  * manager-approved ones another person approved when they hold `finance.expense.verify`; never
  * their own. Everything else not yet decided that they read waits for someone else.
  */
-async function claimScope(ctx: QueryContext, entityId: number): Promise<ClaimScope> {
+async function claimScope(
+  ctx: QueryContext,
+  entityId: number,
+  q: string | undefined,
+): Promise<ClaimScope> {
   const c = schema.expenseClaims;
   const own = await ownEmployeeIds(ctx, entityId);
   const mine = own.length === 0 ? sql`false` : inArray(c.employeeId, own);
@@ -278,8 +458,15 @@ async function claimScope(ctx: QueryContext, entityId: number): Promise<ClaimSco
       ? sql`(${decides} and ${c.managerApprovedBy} is distinct from ${ctx.principal.id}::uuid)`
       : sql`false`,
   };
+  const people = q === undefined ? undefined : await peopleNamed(ctx, entityId, readable, q);
   return {
     own,
+    named:
+      people === undefined
+        ? sql`true`
+        : people.length === 0
+          ? sql`false`
+          : sql`${c.employeeId} = any (${`{${people.join(',')}}`}::uuid[])`,
     readable,
     waiting,
     others: {
@@ -294,7 +481,8 @@ async function claimScope(ctx: QueryContext, entityId: number): Promise<ClaimSco
  * caller's own row security. `waiting` holds the claims that wait for the caller and `others` those
  * that wait for someone else (`claimScope()`), oldest first; a state's view is newest first. The
  * index `(entity_id, state, submitted_at, id)` serves each state, and the two lists of claims not
- * yet decided read their two states apart and merge them.
+ * yet decided read their two states apart and merge them. A search finds the claims of the people
+ * whose name holds the text.
  */
 export async function listExpenseClaims(
   ctx: QueryContext,
@@ -304,7 +492,7 @@ export async function listExpenseClaims(
   requireCompany(ctx, input.entityId);
   const after = decodeCursor(input.cursor);
   const limit = EXPENSE_APPROVAL_PAGE_LIMIT;
-  const scope = await claimScope(ctx, input.entityId);
+  const scope = await claimScope(ctx, input.entityId, input.q);
   const c = schema.expenseClaims;
   const columns = {
     id: c.id,
@@ -328,6 +516,7 @@ export async function listExpenseClaims(
               eq(c.entityId, input.entityId),
               eq(c.state, state),
               chosen[state],
+              scope.named,
               after === undefined
                 ? undefined
                 : sql`(${c.submittedAt}, ${c.id}) > (${cursorTime(after.at)}, ${after.id}::uuid)`,
@@ -350,6 +539,7 @@ export async function listExpenseClaims(
           eq(c.entityId, input.entityId),
           eq(c.state, input.view),
           scope.readable,
+          scope.named,
           after === undefined
             ? undefined
             : sql`(${c.submittedAt}, ${c.id}) < (${cursorTime(after.at)}, ${after.id}::uuid)`,
@@ -408,7 +598,7 @@ export async function countExpenseClaims(
 ): Promise<ExpenseClaimCountsDto> {
   const input = parseQueryInput(CountExpenseClaimsInput, rawInput, 'finance.expense.claims.count');
   requireCompany(ctx, input.entityId);
-  const { readable, waiting, others } = await claimScope(ctx, input.entityId);
+  const { readable, waiting, others, named } = await claimScope(ctx, input.entityId, input.q);
   const c = schema.expenseClaims;
   const open = (by: Record<OpenClaimState, SQL>) =>
     sql.join(
@@ -430,12 +620,14 @@ export async function countExpenseClaims(
         eq(c.entityId, input.entityId),
         inArray(c.state, [...OPEN_CLAIM_STATES, 'approved']),
         readable,
+        named,
       ),
     );
   return ExpenseClaimCountsDto.parse({ entityId: input.entityId, ...row });
 }
 
-async function principalNames(ctx: QueryContext, ids: readonly (string | null)[]) {
+/** The names of the people who took a step, as the caller reads people. */
+export async function principalNames(ctx: QueryContext, ids: readonly (string | null)[]) {
   const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
   if (wanted.length === 0) return new Map<string, string>();
   const p = schema.principals;
@@ -586,23 +778,8 @@ export async function previewExpenseReimbursement(
 ): Promise<ExpenseReimbursementPreviewDto> {
   requireCompany(ctx, input.entityId);
   const monthEnd = monthEndOf(input.month);
-  const c = schema.expenseClaims;
-  const until = sql`((${monthEnd}::date + 1)::timestamp at time zone 'Asia/Kolkata')`;
-  const where = and(
-    eq(c.entityId, input.entityId),
-    eq(c.state, 'approved'),
-    sql`${c.approvedAt} < ${until}`,
-  );
-  const [totals] = await ctx.tx
-    .select({ n: count(), total: sql<string>`coalesce(sum(${c.total}), 0)::numeric(14, 2)::text` })
-    .from(c)
-    .where(where);
-  const claims = await ctx.tx
-    .select({ id: c.id, approvedAt: c.approvedAt, total: c.total })
-    .from(c)
-    .where(where)
-    .orderBy(asc(c.approvedAt), asc(c.id))
-    .limit(EXPENSE_REIMBURSEMENT_PREVIEW_LIMIT);
+  const due = await claimsToPay(ctx, input.entityId, monthEnd);
+  const claims = due.slice(0, EXPENSE_REIMBURSEMENT_PREVIEW_LIMIT);
   const people = await readClaimants(
     ctx.tx,
     claims.map((claim) => claim.id),
@@ -619,8 +796,7 @@ export async function previewExpenseReimbursement(
     monthEnd,
     open: monthEnd >= istCalendarDate(now),
     paid: run !== undefined,
-    claimCount: totals?.n ?? 0,
-    total: totals?.total ?? '0.00',
+    ...countedClaims(due),
     claims: claims.map((claim) => ({
       id: claim.id,
       person: people.get(claim.id)?.name ?? '',

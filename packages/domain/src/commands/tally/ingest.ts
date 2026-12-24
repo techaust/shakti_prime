@@ -11,6 +11,7 @@ import {
   TallySnapshotRecordInput,
   RecordTallyAlertDto,
   RecordTallyAlertInput,
+  type MoneyChangeDto,
   type TallyHeldReason,
   type TallyHeldRow,
   type TallyReviewReason,
@@ -33,6 +34,7 @@ import {
   diffSnapshot,
   type StoredVoucher,
 } from '../../tally/sync-rules';
+import { readHeldEffect, readPaymentsOfMarked } from '../../queries/tally/connector';
 import { isDebtorLedgerParent } from '../../tally/ledger-groups';
 import { assertEntityInScope } from '../imports/shared';
 
@@ -603,7 +605,8 @@ export const recordTallySnapshot = defineCommand({
  * `tally.snapshot.confirm`: Accounts (`finance.recon.write`, a person) confirms a held snapshot of
  * a company of the request; the vouchers it would remove that are still live and were stored
  * before it was taken become tombstones, and the snapshot is confirmed. A snapshot a newer one
- * has superseded, or one already confirmed, is no longer waiting.
+ * has superseded, or one already confirmed, is no longer waiting. It marks as many records and
+ * undoes as many payments as the person was told (`shown`), or nothing.
  */
 export const confirmTallySnapshot = defineCommand({
   name: 'tally.snapshot.confirm',
@@ -617,10 +620,11 @@ export const confirmTallySnapshot = defineCommand({
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const [held] = (await ctx.tx.execute(sql`
-      select entity_id, tally_company, state, held_guids
+      select entity_id, tally_company, as_of, state, held_guids
         from app.tally_snapshot_held(${input.snapshotId}::uuid)`)) as unknown as {
       entity_id: number;
       tally_company: string;
+      as_of: Date | string;
       state: string;
       held_guids: string[];
     }[];
@@ -632,13 +636,46 @@ export const confirmTallySnapshot = defineCommand({
         reason: 'tally_snapshot_not_held',
       });
     }
+    // The records first, then what the page says of them, then the marking under their locks: a
+    // record read from Tally again, or a payment matched, between any two of them shows as a
+    // difference, and nothing is marked.
     const known = await knownVouchers(ctx, input.entityId, held.tally_company, held.held_guids);
+    const asOf = new Date(held.as_of);
+    const markable = known.filter(
+      (v) => v.state !== 'tombstoned' && v.state !== 'reversed' && new Date(v.received_at) <= asOf,
+    ).length;
+    const { recordsMarked, paymentsUndone } = input.shown;
+    const changed = async () => {
+      const now = await readHeldEffect(ctx, input.snapshotId);
+      return new DomainError('conflict', 'the snapshot would mark other records than was shown', {
+        reason: 'tally_snapshot_changed',
+        ...(now === undefined
+          ? {}
+          : {
+              changed: {
+                what: 'check',
+                records: now.recordsMarked,
+                payments: now.paymentsUndone,
+              } satisfies MoneyChangeDto,
+            }),
+      });
+    };
+    const effect = await readHeldEffect(ctx, input.snapshotId);
+    if (effect?.recordsMarked !== recordsMarked || effect.paymentsUndone !== paymentsUndone) {
+      throw await changed();
+    }
     const tombstoned = await tombstone(
       ctx,
       input.snapshotId,
       known.map((v) => ({ guid: v.guid, state: v.state })),
       { kind: 'principal', principal: ctx.principal },
     );
+    if (
+      tombstoned !== markable ||
+      (tombstoned > 0 && (await readPaymentsOfMarked(ctx, input.snapshotId)) !== paymentsUndone)
+    ) {
+      throw await changed();
+    }
     if (tombstoned === 0) {
       // Nothing left to remove: the snapshot is confirmed all the same.
       await ctx.tx.execute(sql`

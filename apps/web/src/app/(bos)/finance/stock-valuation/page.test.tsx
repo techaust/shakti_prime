@@ -84,7 +84,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   as(RECORDS);
   toRecord(1, '2025-11');
-  tally.readTallyLastRead.mockReturnValue(ok({ entityId: 1, lastReadAt: null }));
+  tally.readTallyLastRead.mockReturnValue(ok({ entityId: 1, lastReadAt: null, book: null }));
   stock.listStockValuationChecks.mockReturnValue(ok({ items: [check({})], nextCursor: null }));
   stock.readStockValuationHistory.mockReturnValue(
     ok({ entityId: 1, month: '2025-10', versions: [] }),
@@ -113,6 +113,8 @@ describe('the months of the stock', () => {
     expect(page).toContain('₹25,500.00');
     expect(page).toContain('less here');
     expect(page).toContain('No reason noted');
+    // The time may go below its date, so it never pushes the table wide.
+    expect(page).toMatch(/Recorded <time dateTime="[^"]+"><span class="whitespace-nowrap">/);
   });
 
   it('names who records it to a person who may not, and nothing when none waits', async () => {
@@ -181,12 +183,16 @@ describe('the form of a month', () => {
     );
   });
 
-  it('opens on the oldest month still to record, with our own value', async () => {
+  it('opens on the oldest month still to record, before our own value is added up', async () => {
+    // The page does not wait for it: a figure that never comes keeps nothing else away.
+    stock.readMonthStockValue.mockReturnValue(new Promise(() => undefined));
     const page = await form();
     expect(stock.readMonthStockValue).toHaveBeenCalledWith({ entityId: 1, month: '2025-11' });
     expect(page).toContain('Record November 2025');
-    expect(page).toContain('Shakti Supreme, as on 30-11-2025.');
-    expect(page).toContain('₹48,62,400.00');
+    expect(page).toContain(
+      'Shakti Supreme, as on <span class="whitespace-nowrap">30-11-2025</span>.',
+    );
+    expect(page).toContain('Being added up');
     expect(page).toContain('Not typed yet');
     expect(page).not.toContain('Why it is being corrected');
   });
@@ -204,7 +210,7 @@ describe('the form of a month', () => {
   });
 
   it('is not there for a person who does not read the stock, and says when it did not load', async () => {
-    stock.readMonthStockValue.mockResolvedValue({ ok: false, error: 'internal' });
+    stock.readStockValuationHistory.mockResolvedValue({ ok: false, error: 'internal' });
     expect(await form()).toContain('The month did not load');
     as(READS);
     await expect(form()).rejects.toThrow('not found');

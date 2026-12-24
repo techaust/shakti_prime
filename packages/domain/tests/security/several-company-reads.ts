@@ -244,12 +244,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/tax.ts': ['readTaxSettings readTaxSettings'],
       // Settings › Teams: `admin.users.write` alone, over the companies of the request.
-      'apps/web/src/actions/teams.ts': [
-        'countOpenLeads countOpenLeads',
-        'listTeamOptions listTeamOptions',
-        'listTeamPeople listTeamPeople',
-        'loadTeams teamsScreen',
-      ],
+      'apps/web/src/actions/teams.ts': ['listTeamOptions listTeamOptions'],
       'apps/web/src/actions/whatsapp-templates.ts': [
         'loadWhatsAppTemplateSettings listWhatsAppTemplateSettings',
       ],
@@ -277,6 +272,18 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readIntegrationHealth.jobs readScheduledJobs',
         'readIntegrationHealth.outbox readOutboxHealth',
         'readIntegrationHealth.stored readWebhookHealth',
+      ],
+    },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'Open leads are counted only for whoever reads every lead of the companies; anyone else is given no number, and the screen says so.',
+    calls: {
+      'apps/web/src/actions/teams.ts': [
+        'countOpenLeads countOpenLeads',
+        'listTeamPeople listTeamPeople',
+        'loadTeams teamsScreen',
       ],
     },
   },

@@ -258,7 +258,8 @@ describe('listIncentivePayees', () => {
 
   it('names no order and no customer, nor what an order owes', async () => {
     const text = JSON.stringify([await payees(hr, 'person'), await payees(hr, 'partner')]);
-    expect([customers, '777', ...orderNos].filter((x) => text.includes(x))).toEqual([]);
+    // The amount as an answer writes it: an id now and then holds three sevens.
+    expect([customers, '777.00', ...orderNos].filter((x) => text.includes(x))).toEqual([]);
   });
 });
 

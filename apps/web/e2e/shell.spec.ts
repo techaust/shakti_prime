@@ -30,6 +30,12 @@ const teammateCustomer = () => `Leaver customer team ${projectName()} 1`;
 
 const isPhone = () => projectName() === 'phone';
 
+/**
+ * The screen the menu's own pictures are taken on, taller than the Executive's menu with a section
+ * open: the menu is as tall as the screen, and the page behind it as long as its rows.
+ */
+const MENU_SCREEN = 1200;
+
 /** Opens the search box and gives back its dialog. */
 async function openPalette(page: Page) {
   await (await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())).click();
@@ -670,7 +676,11 @@ test.describe('the menu of a role with areas, as an Executive', () => {
     const menu = isPhone() ? await openPhoneMenu(page) : mainMenu(page);
     await expect(menu.locator('[aria-current="page"]')).toHaveText('Stock counts');
     await expectNoAxeViolations(page);
-    await snap(page, 'menu-executive', { element: menu, unmasked: true });
+    await snap(page, 'menu-executive', {
+      element: menu,
+      unmasked: true,
+      screenHeight: MENU_SCREEN,
+    });
   });
 });
 
@@ -700,7 +710,11 @@ test.describe('the menu of a role with few screens, as a tele-caller', () => {
       await expect(page.getByRole('link', { name: 'Talk to Shakti' })).toHaveCount(0);
     }
     await expectNoAxeViolations(page);
-    await snap(page, 'menu-tele-caller', { element: menu, unmasked: true });
+    await snap(page, 'menu-tele-caller', {
+      element: menu,
+      unmasked: true,
+      screenHeight: MENU_SCREEN,
+    });
   });
 });
 
@@ -795,6 +809,8 @@ test.describe("the bar at a phone's foot", () => {
       const end = await page.getByRole('main').evaluate((main) => {
         const last = [...main.querySelectorAll('a, button, li')]
           .filter((el) => el.closest('[data-action-bar]') === null)
+          // What a closed explanation holds, such as a score's, has a place and is not drawn.
+          .filter((el) => el.checkVisibility())
           .map((el) => el.getBoundingClientRect().bottom);
         return Math.max(...last);
       });

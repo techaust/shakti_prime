@@ -13,7 +13,8 @@ import { useFailureText } from './use-failure-text';
 
 /**
  * Download the list (`reports.export`): the server is asked again through the audited export, and
- * its answer is saved as a file with a column for each age.
+ * its answer is saved as a file with a column for each age: everyone who owes, of the kind chosen,
+ * whatever tab or search the page is on, which the word after it says.
  */
 export function PaymentsDueDownload({ entityId, kind }: { entityId: number; kind: AgeingKind }) {
   const t = useTranslations('collections.ageing');
@@ -43,7 +44,7 @@ export function PaymentsDueDownload({ entityId, kind }: { entityId: number; kind
         toast.success(
           answer.truncated
             ? t('downloadedPart', { count: formatCount(answer.rows.length) })
-            : t('downloaded'),
+            : t('downloaded', { kind }),
         );
       },
       {

@@ -50,24 +50,38 @@ export async function readTallyWorkCounts(
 }
 
 /**
- * When Tally was last read for a company, for whoever matches its records: the last time the
- * connector reached one of its books without a problem, or the last records it sent (a book set
- * back to be read again has sent none yet). The connector itself, its keys and its health stay
- * with Integration health.
+ * When Tally was last read for a company, for whoever matches its records: the time of the book
+ * furthest behind among those a connector reads for it, one never read first, with its name when
+ * there are several. A book's time is the last the connector reached it without a problem, or the
+ * last records it sent (a book set back to be read again has sent none yet). With no book mapped
+ * any more it is the last records any sent. The connector itself, its keys and its health stay with
+ * Integration health.
  */
 export async function readTallyLastRead(ctx: Ctx, raw: unknown): Promise<TallyLastReadDto> {
   const input = parseQueryInput(TallyWorkInput, raw, 'finance.tally_work.last_read');
   requireQueue(ctx, input.entityId);
   const [row] = (await ctx.tx.execute(sql`
-    select greatest(
-             (select max(m.reported_at) from tally_connector_companies m
-               where m.entity_id = ${input.entityId} and m.reachable and m.problem is null),
-             (select max(c.updated_at) from tally_cursors c
-               where c.entity_id = ${input.entityId} and c.last_alter_id > 0)) as at`)) as unknown as {
+    with books as (
+      select m.tally_company as book,
+             greatest(case when m.reachable and m.problem is null then m.reported_at end,
+                      (select c.updated_at from tally_cursors c
+                        where c.entity_id = m.entity_id and c.tally_company = m.tally_company
+                          and c.last_alter_id > 0)) as at
+        from tally_connector_companies m
+       where m.entity_id = ${input.entityId})
+    select b.book, (select count(*)::int from books) as books,
+           case when b.book is not null then b.at
+                else (select max(c.updated_at) from tally_cursors c
+                       where c.entity_id = ${input.entityId} and c.last_alter_id > 0) end as at
+      from (select 1) one
+      left join lateral (select * from books order by at nulls first, book limit 1) b on true`)) as unknown as {
+    book: string | null;
+    books: number;
     at: string | Date | null;
   }[];
   return TallyLastReadDto.parse({
     entityId: input.entityId,
     lastReadAt: row?.at == null ? null : new Date(row.at).toISOString(),
+    book: row !== undefined && row.books > 1 ? row.book : null,
   });
 }

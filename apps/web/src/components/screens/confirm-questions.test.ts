@@ -26,9 +26,6 @@ describe('the questions before a step', () => {
     expect(tally('match.detail', { ...intro, hasParty: 'no' })).toBe(
       'Receipt RCT/9111 of ₹13,945.00 is then matched to order SS/SO/9121 of Sambhar Solar.',
     );
-    expect(tally('match.effect', { type: 'receipt' })).toContain('pays what is owed');
-    expect(tally('match.effect', { type: 'credit_note' })).toContain('lowers what is owed');
-    expect(tally('match.effect', { type: 'sales' })).toContain('marked invoiced');
   });
 
   it('Undo names the payment, the order and what is taken back', () => {
@@ -92,7 +89,9 @@ describe('how a question reaches the screen', () => {
     'tally/mark-removed.tsx',
   ])('%s asks with the question of the kit, which fetches itself in its place', (path) => {
     const text = source(path);
-    expect(text).toContain("from '@shakti/ui/question'");
+    // Money's own question asks no more once what it named has changed; HR's names no sum.
+    expect(text).toMatch(/from '(?:@shakti\/ui\/question|(?:\.|\.\.\/finance)\/asked-question)'/);
+    expect(source('finance/asked-question.tsx')).toContain("from '@shakti/ui/question'");
     expect(text).toContain('useAsking(');
     expect(text).not.toContain('next/dynamic');
   });

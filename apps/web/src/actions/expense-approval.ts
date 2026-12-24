@@ -3,6 +3,7 @@
 import {
   DecideExpenseClaimInput,
   ExportExpenseReimbursementInput,
+  ExportExpensesToPayInput,
   ListExpenseClaimsInput,
   ListExpenseReimbursementsInput,
   PreviewExpenseReimbursementInput,
@@ -18,12 +19,14 @@ import {
   type ExpenseReimbursementPreviewDto,
   CountExpenseClaimsInput,
   type ExpenseClaimCountsDto,
+  type ExpensesToPayExportDto,
 } from '@shakti/contracts';
 import {
   accountsApproveExpenseClaim as accountsApproveCommand,
   executeCommand,
   executeQuery,
   exportExpenseReimbursement as exportCommand,
+  exportExpensesToPay as exportToPayCommand,
   listExpenseClaims as listClaimsQuery,
   listExpenseReimbursements as listRunsQuery,
   managerApproveExpenseClaim as managerApproveCommand,
@@ -191,6 +194,20 @@ export async function exportExpenseReimbursement(
     'exportExpenseReimbursement',
     ExportExpenseReimbursementInput,
     exportCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** A month's list before it is paid: the claims the page shows, or a refusal when they changed. */
+export async function exportExpensesToPay(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<ExpensesToPayExportDto>> {
+  return companyCommand(
+    'exportExpensesToPay',
+    ExportExpensesToPayInput,
+    exportToPayCommand,
     rawInput,
     idempotencyKey,
   );

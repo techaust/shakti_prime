@@ -61,11 +61,14 @@ export function myWorkTabs(
   return MY_WORK_TABS.filter((tab) => open[tab]);
 }
 
-/** A day that came out wrong and may be put right: no check-out, or nothing recorded at all. */
+/**
+ * A day that came out wrong and may be put right: no check-out, or nothing recorded at all, in any
+ * of the person's companies.
+ */
 export function dayToLookAt(day: AttendanceDayDto, today: string): 'noCheckOut' | 'absent' | null {
   if (!canAskToCorrect(day, today)) return null;
   if (day.marks.includes('no_check_out')) return 'noCheckOut';
-  return day.status === 'absent' ? 'absent' : null;
+  return day.status === 'absent' && !day.elsewhere ? 'absent' : null;
 }
 
 /** For the first days of a month the last days of the one before are still worth asking about. */

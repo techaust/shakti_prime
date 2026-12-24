@@ -14,7 +14,12 @@ import {
   reminderCustomer,
   type ReminderCustomer,
 } from '@shakti/db/testing';
-import { upiIntentLink, visitMilestoneValues, type MilestoneSubject } from '@shakti/domain';
+import {
+  cancelledVisitWords,
+  upiIntentLink,
+  visitMilestoneValues,
+  type MilestoneSubject,
+} from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { statusAnswer } from '../src/workers/messaging/answers';
 import { milestoneValues } from '../src/workers/messaging/milestones';
@@ -74,6 +79,7 @@ const sentValues: Record<(typeof WHATSAPP_LIVE_MILESTONES)[number], string[]> = 
   dispatched: milestoneValues('dispatched', subject({ ref: 'SO/1/2098-99/00043' })),
   visit_booked: visitMilestoneValues({ with: 'An engineer', startsAt: new Date(0) }),
   visit_reminder: visitMilestoneValues({ with: 'An engineer', startsAt: new Date(0) }),
+  visit_cancelled: [cancelledVisitWords([new Date(0)])],
   payment_due: [
     ...reminderValues({
       orderNo: 'SO/1/2098-99/00043',
@@ -161,7 +167,13 @@ describe('a customer’s chat, for whoever reads no order’s amounts', () => {
       'upi://pay?pa=company@bank&pn=A%20company&tn=PI%2F9',
     ]);
     // A message with no amount in it is whole.
-    for (const name of ['dispatched', 'visit_booked', 'installed', 'handover_kit'] as const) {
+    for (const name of [
+      'dispatched',
+      'visit_booked',
+      'visit_cancelled',
+      'installed',
+      'handover_kit',
+    ] as const) {
       expect(seen.of(name), name).toEqual(sentValues[name]);
     }
     expect(seen.bodies.find((b) => b.includes('SO/1/2098-99/00043'))).toBe(

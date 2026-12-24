@@ -129,6 +129,7 @@ const ACTIONS = {
   'catalogue.item.create': 'itemCreate',
   'catalogue.item.update': 'itemUpdate',
   'catalogue.item.archive': 'itemArchive',
+  'catalogue.item.restore': 'itemRestore',
   'catalogue.kit.create': 'kitCreate',
   'catalogue.kit.update': 'kitUpdate',
   'catalogue.kit.archive': 'kitArchive',
@@ -404,6 +405,7 @@ const ACTIONS = {
   'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
   'finance.expense.claim.reject': 'expenseClaimReject',
   'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.to_pay.export': 'expensesToPayExport',
   'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
@@ -1248,6 +1250,7 @@ const FIELD_KINDS = [
   ['failedBatch', 'number'],
   ['failedRow', 'number'],
   ['refusedRows', 'number'],
+  ['heldBackRows', 'number'],
   ['errorCode', 'errorCode'],
   // Messages the system sends on
   ['eventType', 'eventType'],
@@ -1547,6 +1550,7 @@ const FIELD_KINDS = [
   ['toDate', 'date'],
   ['leaveDays', 'number'],
   ['decisionNote', 'text'],
+  ['decisionNoteGiven', 'yesNo'],
   ['movementKind', 'leaveMovementKind'],
   ['onlyApprover', 'yesNo'],
   ['cancelReasonGiven', 'yesNo'],
@@ -1572,6 +1576,8 @@ const FIELD_KINDS = [
   ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
+  // The mark in the file's name, which the payment holds too.
+  ['claimsFingerprint', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],

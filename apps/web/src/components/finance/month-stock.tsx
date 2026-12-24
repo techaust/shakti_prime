@@ -28,6 +28,12 @@ export async function Difference({ check }: { check: StockValuationCheckDto }) {
 const agrees = (check: StockValuationCheckDto) =>
   stockDifference(check.bosValue, check.tallyValue).stands === 'same';
 
+/** A moment in a narrow column: its time may go below its date, so it never widens the table. */
+const inCell = (at: string) => ({
+  when: momentValues(at).when,
+  time: () => <DateTime value={at} />,
+});
+
 /** The months recorded, the newest first; one that differs with no reason noted is marked. */
 export async function MonthsRecorded({
   rows,
@@ -58,8 +64,8 @@ export async function MonthsRecorded({
               </Link>
               <span className="text-text-muted text-body-dense font-normal">
                 {check.version > 1
-                  ? t.rich('correctedOn', momentValues(check.recordedAt))
-                  : t.rich('recordedOn', momentValues(check.recordedAt))}
+                  ? t.rich('correctedOn', inCell(check.recordedAt))
+                  : t.rich('recordedOn', inCell(check.recordedAt))}
               </span>
             </span>
           ),

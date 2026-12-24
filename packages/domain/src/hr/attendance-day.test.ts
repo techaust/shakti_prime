@@ -312,7 +312,7 @@ describe('attendancePresence', () => {
     (status, marks, firstInAt, presence) => {
       expect(
         attendancePresence({
-          status,
+          waiting: status === 'waiting_review',
           marks,
           firstInAt,
           dayOff: off(status),
@@ -344,9 +344,32 @@ describe('attendancePresence', () => {
     expect(at11({ checkIns: [{ ...outside, review: 'rejected' }] })).toBe('not_in');
   });
 
+  it('says a check-in waits on a day off too, whose status and totals stay the day off', () => {
+    for (const [over, status, rejected] of [
+      [{ date: SUNDAY }, 'weekly_off', 'day_off'],
+      [{ holiday: true }, 'holiday', 'day_off'],
+      [{ onLeave: true }, 'on_leave', 'away'],
+    ] as const) {
+      const at = ist('date' in over ? over.date : MONDAY, '09:30');
+      const outside = event('office_in', at, { needsReview: true, withinGeofence: false });
+      expect(at11({ ...over, checkIns: [outside] })).toBe('waiting');
+      expect(at11({ ...over, checkIns: [{ ...outside, review: 'rejected' }] })).toBe(rejected);
+      const [quiet, waits] = [[], [outside]].map((checkIns) =>
+        classifyAttendanceDay(day({ ...over, checkIns })),
+      ) as [AttendanceDay, AttendanceDay];
+      expect(attendancePresence(waits)).toBe('waiting');
+      expect(waits).toMatchObject({ status, waiting: true, minutesWorked: null });
+      expect(waits.marks).not.toContain('worked_on_day_off');
+      expect(attendanceTotals([waits])).toEqual(attendanceTotals([quiet]));
+      expect(workingDaysIn([waits])).toEqual(workingDaysIn([quiet]));
+    }
+  });
+
   it('misses nobody before their shift begins, nor anybody whose hours are not known', () => {
     expect(at11({}, '09:29')).toBe('later');
     expect(at11({}, '09:30')).toBe('not_in');
+    // The morning after a night nobody came is before today's shift, whatever was missed.
+    expect(at11({ shift: NIGHT_SHIFT })).toBe('later');
     expect(at11({ shift: NIGHT_SHIFT }, '21:59')).toBe('later');
     expect(at11({ shift: NIGHT_SHIFT }, '22:00')).toBe('not_in');
     expect(at11({ shift: null })).toBe('no_shift');

@@ -1,5 +1,6 @@
 import type {
   AttendanceDayCountsDto,
+  AttendanceDayStatus,
   AttendancePresence,
   TeamAttendanceDayRowDto,
 } from '@shakti/contracts';
@@ -14,6 +15,13 @@ const TONE: Partial<Record<AttendancePresence, StatusTone>> = {
   not_in: 'danger',
   waiting: 'warning',
   late: 'warning',
+};
+
+/** A day off, said beside a check-in on it that waits. */
+const DAY_OFF: Partial<Record<AttendanceDayStatus, 'away' | 'day_off'>> = {
+  on_leave: 'away',
+  holiday: 'day_off',
+  weekly_off: 'day_off',
 };
 
 /** The day in one line: how many came in, and what became of the rest. */
@@ -67,7 +75,16 @@ export async function TeamDay({
     const words =
       r.presence === 'not_in' && day < today ? t('absent') : t(`presence.${r.presence}`);
     const tone = TONE[r.presence];
-    return tone === undefined ? words : <StatusBadge tone={tone}>{words}</StatusBadge>;
+    if (tone === undefined) return words;
+    const badge = <StatusBadge tone={tone}>{words}</StatusBadge>;
+    const off = r.presence === 'waiting' ? DAY_OFF[r.status] : undefined;
+    return off === undefined ? (
+      badge
+    ) : (
+      <>
+        {t(`presence.${off}`)} {badge}
+      </>
+    );
   };
   const nothing = <span className="text-text-muted">{t('none')}</span>;
   return (

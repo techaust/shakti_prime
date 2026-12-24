@@ -225,8 +225,9 @@ describe('Attendance', () => {
   });
 
   it('puts the red mark today only on somebody who should be here', async () => {
-    const row = (name: string, presence: string) => ({
+    const row = (name: string, presence: string, status = 'not_due') => ({
       employeeId: newId(),
+      status,
       name,
       isSelf: false,
       presence,
@@ -247,6 +248,7 @@ describe('Attendance', () => {
           row('C', 'later'),
           row('D', 'no_shift'),
           row('E', 'not_in'),
+          row('F', 'waiting', 'weekly_off'),
         ],
         nextCursor: null,
       }),
@@ -262,6 +264,8 @@ describe('Attendance', () => {
     const red = [...list.matchAll(/bg-danger-soft[^>]*>([^<]*)</g)].map(([, words]) => words);
     expect(new Set(red)).toEqual(new Set(['No check-in yet']));
     expect(list.match(/Not yet/g)?.length).toBe(red.length);
+    // A check-in on a day off that waits is said beside the day off.
+    expect(list).toMatch(/Day off <[^>]*>Waits for a decision</);
   });
 
   it('shows a month, and says so with nobody in it', async () => {
@@ -528,7 +532,9 @@ describe('one person’s leave', () => {
       decisionNote: 'Dealer meeting that day.',
     });
     expect(down).toContain('Turned down');
-    expect(down).toContain('On 20-12-2026. Dealer meeting that day.');
+    expect(down).toContain(
+      'On <span class="whitespace-nowrap">20-12-2026</span>. Dealer meeting that day.',
+    );
     const cancelled = await one({
       ...answered,
       state: 'cancelled',
@@ -538,7 +544,9 @@ describe('one person’s leave', () => {
       approvedToDate: '2026-12-29',
     });
     expect(cancelled).toContain('Cancelled');
-    expect(cancelled).toContain('On 22-12-2026. He was at work on both days.');
+    expect(cancelled).toContain(
+      'On <span class="whitespace-nowrap">22-12-2026</span>. He was at work on both days.',
+    );
     expect(await one({ ...answered, state: 'cancelled' })).toContain('Taken back');
   });
 

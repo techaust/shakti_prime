@@ -21,6 +21,7 @@ import { DocumentRequirementKeySchema } from '../documents/index';
 import { LABEL_SHEET_MAX, LabelSizeSchema, PrintableLabelKindSchema } from '../inventory/labels';
 // J4 PM Surya Ghar and subsidy gates
 import { SubsidyGateKeySchema, SubsidyStageSchema } from '../projects/subsidy';
+import { VisitCancelledPayload } from '../projects/visits';
 
 /**
  * The event catalogue (docs/03-roadmap-appendix/backend-weeks-3-5.md §4.3). Names are
@@ -775,6 +776,8 @@ const eventCatalogue = {
       'finance.proforma.cancel',
       // D2: a dispatch's delivery challan, numbered when it is ready to leave.
       'inventory.dispatch.ready',
+      // D2: the challan of a cancelled dispatch, printed again marked cancelled.
+      'inventory.dispatch.cancel',
       'finance.order.settle_cancelled',
       // J11: a project's handover kit, at the handover and when a person prepares it again.
       'projects.project.complete',
@@ -1447,10 +1450,11 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ projectId: IdSchema, startsAt: z.iso.datetime() }).strict(),
   },
-  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`).
+  // F5: a confirmed visit cancelled, told to its engineer or crew (the notice `visit_cancelled`)
+  // and, with the other visits of the same act, to the customer (the milestone `visit_cancelled`).
   'projects.visit.cancelled': {
     meaning:
-      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications.",
+      "A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit whose time, as they were told it, is still to come, once for the whole act: `visits` lists the act's visits on its last event and is empty on the others.",
     emittedBy: [
       'projects.slot.cancel',
       'projects.project.complete',
@@ -1460,7 +1464,7 @@ const eventCatalogue = {
       'projects.subsidy.cancel',
     ],
     subscribed: true,
-    payload: z.object({ projectId: IdSchema }).strict(),
+    payload: VisitCancelledPayload,
   },
   // J2 customer loans (docs/03-roadmap-appendix/phase4.md §6.2): ids and the state, never an
   // amount, a lender or a reason.

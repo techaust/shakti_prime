@@ -1,5 +1,6 @@
 import type {
   AttendanceDayDto,
+  AttendanceDayOff,
   LeaveScreenDto,
   MyAttendanceMonthDto,
   MyExpensesDto,
@@ -78,11 +79,14 @@ export async function TodayLine({
   ].join(' ');
 }
 
+type TodayWords = Awaited<ReturnType<typeof getTranslations<'myWork.today'>>>;
+
+/** What keeps the person from having to come today. */
+const saidOfDayOff = (t: TodayWords, dayOff: AttendanceDayOff) =>
+  t(dayOff === 'on_leave' ? 'onLeave' : dayOff === 'holiday' ? 'holiday' : 'dayOff');
+
 /** Where the person is today, by the rule their team's day has too (`attendancePresence()`). */
-function saidOfToday(
-  t: Awaited<ReturnType<typeof getTranslations<'myWork.today'>>>,
-  now: AttendanceDayDto,
-): string | undefined {
+function saidOfToday(t: TodayWords, now: AttendanceDayDto): string | undefined {
   switch (now.presence) {
     case 'in':
     case 'late': {
@@ -94,11 +98,12 @@ function saidOfToday(
         : t('cameInAt', { time, place: first.placeName });
     }
     case 'waiting':
-      return t('waiting');
+      return [...(now.dayOff === null ? [] : [saidOfDayOff(t, now.dayOff)]), t('waiting')].join(
+        ' ',
+      );
     case 'away':
-      return t('onLeave');
     case 'day_off':
-      return t(now.dayOff === 'holiday' ? 'holiday' : 'dayOff');
+      return now.dayOff === null ? undefined : saidOfDayOff(t, now.dayOff);
     case 'later':
       return t('later');
     case 'no_shift':

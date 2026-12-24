@@ -170,7 +170,7 @@ import {
   revokeIngestKey,
   setIngestSource,
 } from '../commands/crm/ingest-sources';
-import { archiveItem, createItem, updateItem } from '../commands/catalogue/items';
+import { archiveItem, createItem, restoreItem, updateItem } from '../commands/catalogue/items';
 import { archiveKit, createKit, updateKit } from '../commands/catalogue/kits';
 import { setPumpCurve } from '../commands/catalogue/pump-curve';
 // J1 projects
@@ -437,6 +437,7 @@ import {
 } from '../commands/finance/expense-approval';
 import {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from '../commands/finance/expense-reimburse';
 // FN4 stock valuation reconciliation.
@@ -693,6 +694,7 @@ export const commands = Object.freeze({
   [reprintLabels.name]: reprintLabels,
   [updateItem.name]: updateItem,
   [archiveItem.name]: archiveItem,
+  [restoreItem.name]: restoreItem,
   [createKit.name]: createKit,
   [updateKit.name]: updateKit,
   [archiveKit.name]: archiveKit,
@@ -938,6 +940,7 @@ export const commands = Object.freeze({
   [rejectExpenseClaim.name]: rejectExpenseClaim,
   [reimburseExpenses.name]: reimburseExpenses,
   [exportExpenseReimbursement.name]: exportExpenseReimbursement,
+  [exportExpensesToPay.name]: exportExpensesToPay,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,

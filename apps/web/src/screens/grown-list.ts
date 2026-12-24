@@ -59,3 +59,15 @@ export function withQuery(
   const rest = params.toString();
   return `${pathname}${rest === '' ? '' : '?'}${rest}` as Route;
 }
+
+/** The most of a typed search the lists take (`SearchTextSchema`). */
+const SEARCH_MAX_CHARS = 80;
+
+/** What an address searches a list for: trimmed, and none when it is shorter than the list takes. */
+export function searchParam(
+  value: string | string[] | undefined,
+  least: number,
+): string | undefined {
+  const text = typeof value === 'string' ? value.trim().slice(0, SEARCH_MAX_CHARS).trim() : '';
+  return text.length >= least ? text : undefined;
+}

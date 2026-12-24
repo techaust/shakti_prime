@@ -279,6 +279,22 @@ const QUERIES: Readonly<Record<string, Query>> = {
     run: (ctx) =>
       expenseApprovalQ.readReimbursementExport(ctx, { id: R.reimbursement, entityId: 1 }),
   },
+  readExpensesToPayExport: {
+    dto: 'ExpensesToPayExportDto',
+    run: async (ctx) => {
+      const month = { entityId: 1, month: '2098-02' };
+      const { fingerprint, claimCount, total } = await expenseApprovalQ.previewExpenseReimbursement(
+        ctx,
+        month,
+        NOW,
+      );
+      return expenseApprovalQ.readExpensesToPayExport(
+        ctx,
+        { ...month, shown: { fingerprint, claimCount, total } },
+        NOW,
+      );
+    },
+  },
   // FN6
   listJobCosts: {
     dto: 'JobCostPageDto',
@@ -483,6 +499,12 @@ const NOT_QUERIES = [
   'attendanceMonthTotals',
   'newestIncentives',
   'salarySheetMonth',
+  'claimsToPay',
+  'claimsPaidMeanwhile',
+  'monthChanged',
+  'principalNames',
+  'readHeldEffect',
+  'readPaymentsOfMarked',
 ];
 
 const QUERY_MODULES = {
@@ -761,6 +783,11 @@ const byName = commands as Record<string, AnyCommand>;
 const EXPORT_INPUTS: Readonly<Record<string, unknown>> = {
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   'finance.expense.reimbursement.export': { id: R.reimbursement, entityId: 1 },
+  'finance.expense.to_pay.export': {
+    entityId: 1,
+    month: '2098-02',
+    shown: { fingerprint: 'abcdefghijkl', claimCount: 1, total: '1.00' },
+  },
   'hr.salary_sheet.download': { entityId: 1, month: '2098-01', sheetId: R.sheet },
 };
 

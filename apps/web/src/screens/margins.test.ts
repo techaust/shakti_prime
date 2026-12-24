@@ -67,6 +67,7 @@ const group = (key: string, name: string | null): JobCostGroupDto => ({
   costs,
   totalCost: '14000.00',
   budget: '8000.00',
+  budgetedMaterial: '9000.00',
   variance: '1000.00',
   revenue: '10000.00',
   margin: '-4000.00',
@@ -155,7 +156,7 @@ describe('varianceTable', () => {
     expect(tiles.map((t) => t.id)).toEqual([
       'jobs',
       'budget',
-      'material',
+      'budgetedMaterial',
       'variance',
       'cost',
       'revenue',

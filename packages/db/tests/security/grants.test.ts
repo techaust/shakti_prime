@@ -117,6 +117,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     calls: { i: true, u: false },
     // A target is append-only: setting it again is a new row.
     targets: { i: true, u: false },
+    // Written by the trigger on the roles alone, never changed (team-membership.test.ts).
+    team_membership_changes: { i: false, u: false },
     // A candidate changes only its state and who decided it; a merge is written only by its
     // definers (DATABASE §4.1).
     duplicate_candidates: { i: true, u: false },
@@ -890,16 +892,22 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // TC4: the latest connector release, which the release and heartbeat routes read as a query.
       'app.tally_release_latest()',
       'app.tally_vouchers_known(smallint,text,text[])',
-      // The targets' progress: a caller's own figures, a team lead's team's (0125).
+      // The targets' progress: a person's own figures, or the company's to its managers.
       'app.target_actuals(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
       // Whether a person is in a team now and may be set a target (the targets' policies, 0125).
       'app.target_caller_in_team(uuid,smallint,uuid)',
       'app.target_caller_ok(uuid,smallint,uuid)',
+      // A team's figures: the work done while a person was in it (team-membership.test.ts).
+      'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
       'app.user_is_active(uuid)',
       // Whether every company of a person is being viewed, for Team members (ADR 0016).
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
+      'app.visit_cancel_check(smallint,uuid,uuid)',
+      // What the customer was told of cancelled visits, read before the visit worker writes to them.
+      'app.visit_messages_told(smallint,uuid,uuid[])',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
       // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).
