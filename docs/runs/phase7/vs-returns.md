@@ -145,7 +145,7 @@ Then the screens. `feat/vs-stock` goes on beside you: agree with its parts, and 
 #### The commands and the policy, by the lead's answers
 | | What it does now | Refuses |
 |---|---|---|
-| `inventory.warranty.settle` | takes the vendor's credit note or the serial number of the product that came, never both; the product is kept on the claim as `supplier_serial_id`, and no stock moves | a product not received from this vendor, received before the claim was sent, or that answers another claim; two people at once: one is told so |
+| `inventory.warranty.settle` | takes the vendor's credit note or the serial number of the product that came, never both; the product is kept on the claim as `supplier_serial_id`, and no stock moves | another item, a product not received from this vendor, received before the claim was sent, or that answers another claim; two people at once: one is told so |
 | `inventory.warranty.raise` | on a chosen product it judges the warranty in the same transaction, by the rule `identify_serial` has, and the claim is at once *Replacement to give*; without a product it is as it was | a product with no warranty, one that ended, one with an open claim, another customer's |
 | policy `surplus_pool_count_blind` | hides a leftovers bin from whoever counts it, so `listSurplus()` and `listSurplusSuggestions()` hide it too | |
 
@@ -187,7 +187,7 @@ The components are `components/returns/*` and `components/inventory/{claim-*,new
 | the company under each row | only while the list covers several companies | otherwise it repeats the header |
 | every product as a tick | more than 12 serial numbers are scanned or typed | a list of 200 ticks is no help |
 
-The kit's list has no place for a site in *Start a claim* either: the command takes it from the product, and the customer's page asks for it.
+*Start a claim* does not ask for the site: the command takes it from the product. A claim started from the customer's page asks for it.
 
 #### The 10/10 checklist
 Scored by the builder; a reviewer scores again. The design critique skill is not in this session, so line 10 is by the audit's questions and my own eyes, on pictures in light and dark on a computer and a phone.
