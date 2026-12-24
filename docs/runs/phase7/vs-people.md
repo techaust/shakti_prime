@@ -406,6 +406,10 @@ Nothing was renumbered: **this slice has no migration of its own.** The four it 
 #### Still to run
 The slice's journeys on a fresh database, then the whole security suite on a second one; the list of pictures comes with the journeys.
 
+### 25-12-2026, the lead: GitHub in place of the fresh database
+
+The whole suite and the journeys run on GitHub for this commit, each on an empty database of its own. Do not wait for one here. `main` has the shared rows since 00:21 (#490): take it in, then report `vs-people last mends` with what is built and the list of pictures; the lead writes what the run finds.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
