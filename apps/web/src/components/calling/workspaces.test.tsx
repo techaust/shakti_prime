@@ -350,10 +350,20 @@ const callButton = () => button(en.calling.bar.dial);
 
 const companies = { 1: 'Shakti Supreme' };
 const calling = () => (
-  <CallingScreen initialQueue={queue} initialLead={lead('a')} companies={companies} />
+  <CallingScreen
+    initialQueue={queue}
+    initialLead={lead('a')}
+    companies={companies}
+    severalCompanies={false}
+  />
 );
 const converting = () => (
-  <ConvertingScreen initialBoard={board} initialLead={lead('a')} companies={companies} />
+  <ConvertingScreen
+    initialBoard={board}
+    initialLead={lead('a')}
+    companies={companies}
+    severalCompanies={false}
+  />
 );
 
 const screens = [
@@ -595,10 +605,33 @@ describe('Calling, one call after another', () => {
     window.localStorage.clear();
   });
 
+  it.each([
+    ['names the company on each lead while several are viewed', undefined, true],
+    ["leaves it out of one company's own list", 1, false],
+  ])('%s', async (_, entityId, named) => {
+    await mount(
+      <CallingScreen
+        initialQueue={queue}
+        initialLead={null}
+        companies={companies}
+        severalCompanies
+        {...(entityId === undefined ? {} : { entityId })}
+      />,
+    );
+    expect(row('b').textContent.includes(companies[1])).toBe(named);
+  });
+
   it('says there is nobody left to call after the last one', async () => {
     const one = { ...queue, items: [queueItem('a')], counts: { now: 1, later: 0 } };
     atOnce.set('listCallQueue', () => ({ ...one, items: [], counts: { now: 0, later: 0 } }));
-    await mount(<CallingScreen initialQueue={one} initialLead={lead('a')} companies={companies} />);
+    await mount(
+      <CallingScreen
+        initialQueue={one}
+        initialLead={lead('a')}
+        companies={companies}
+        severalCompanies={false}
+      />,
+    );
     await press('3');
     expect(text()).toContain(en.calling.done.title);
   });

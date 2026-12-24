@@ -102,6 +102,7 @@ export default async function CallingPage({
       initialQueue={queue.data}
       initialLead={lead?.ok === true ? lead.data : null}
       companies={companies}
+      severalCompanies={principal.entityIds.length > 1}
       {...(callerId === undefined ? {} : { callerId })}
       {...(callerName === undefined ? {} : { callerName })}
       {...(entityId === undefined ? {} : { entityId })}

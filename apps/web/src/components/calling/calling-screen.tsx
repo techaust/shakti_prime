@@ -53,10 +53,12 @@ const QUEUE_READ_MS = 60_000;
 /** One lead in the queue: when its call is due, or when it came in, and what it wants. */
 function CallRow({
   item,
+  company,
   chosen,
   onOpen,
 }: {
   item: CallQueueItemDto;
+  company: string | undefined;
   chosen: boolean;
   onOpen: () => void;
 }) {
@@ -65,6 +67,7 @@ function CallRow({
     <QueueRow
       id={item.opportunityId}
       name={item.customerName}
+      company={company}
       chosen={chosen}
       onOpen={onOpen}
       time={<ShortTime value={item.dueAt ?? item.createdAt} />}
@@ -91,6 +94,7 @@ export function CallingScreen({
   initialQueue,
   initialLead,
   companies,
+  severalCompanies,
   callerId,
   callerName,
   entityId,
@@ -100,6 +104,8 @@ export function CallingScreen({
   initialLead: LeadPageDto | null;
   /** The names of the reader's companies. */
   companies: Record<number, string>;
+  /** The reader views more than one, so a lead in the list says whose it is. */
+  severalCompanies: boolean;
   /** A team member whose queue a team lead is viewing; absent for the reader's own. */
   callerId?: string;
   callerName?: string;
@@ -305,6 +311,8 @@ export function CallingScreen({
         ]
       : [];
 
+  // One company's list says it in the address it was opened by; a list of several, on each row.
+  const rowsNamed = severalCompanies && entityId === undefined;
   return (
     <SignalPlace>
       <div className="grid min-w-0 grid-cols-1 items-start gap-x-6 gap-y-5 lg:grid-cols-[17rem_minmax(0,1fr)]">
@@ -326,6 +334,7 @@ export function CallingScreen({
           search={
             <LeadSearch
               inputRef={searchRef}
+              companies={severalCompanies ? companies : undefined}
               keys={keysOn}
               onOpen={(hit) => {
                 open({ entityId: hit.entityId, opportunityId: hit.id });
@@ -350,6 +359,7 @@ export function CallingScreen({
                   <CallRow
                     key={item.opportunityId}
                     item={item}
+                    company={rowsNamed ? companies[item.entityId] : undefined}
                     chosen={item.opportunityId === openId}
                     onOpen={() => {
                       open(item);

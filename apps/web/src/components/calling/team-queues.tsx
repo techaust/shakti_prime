@@ -112,19 +112,17 @@ export function TeamQueues({
                 header: t('caller'),
                 primary: true,
                 cell: (row) => (
-                  <span className="flex min-w-0 flex-col">
-                    <Link
-                      href={callerQueueHref(row.callerId, row.entityId)}
-                      className="max-md:min-h-control-phone inline-flex items-center self-start font-medium underline-offset-4 hover:underline"
-                    >
-                      {row.callerName}
-                    </Link>
+                  <Link
+                    href={callerQueueHref(row.callerId, row.entityId)}
+                    className="max-md:min-h-control-phone inline-flex min-w-0 flex-col justify-center underline-offset-4 hover:underline"
+                  >
+                    <span className="font-medium">{row.callerName}</span>
                     {showCompany ? (
                       <span className="text-text-muted text-body-dense">
                         {companies[row.entityId]}
                       </span>
                     ) : null}
-                  </span>
+                  </Link>
                 ),
               },
               { id: 'behind', header: t('behind'), cell: (row) => <Behind row={row} /> },

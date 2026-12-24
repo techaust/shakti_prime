@@ -94,6 +94,7 @@ export function ConvertingScreen({
   initialBoard,
   initialLead,
   companies,
+  severalCompanies,
   ownerId,
   ownerName,
   entityId,
@@ -103,6 +104,8 @@ export function ConvertingScreen({
   initialLead: LeadPageDto | null;
   /** The names of the reader's companies. */
   companies: Record<number, string>;
+  /** The reader views more than one, so a lead in the list says whose it is. */
+  severalCompanies: boolean;
   /** A person of the team whose leads a team lead is viewing; absent for the reader's own. */
   ownerId?: string;
   ownerName?: string;
@@ -334,6 +337,9 @@ export function ConvertingScreen({
       : t('queue.countOf', { count, name: ownerName });
   const next = board.actions.find((action) => action.opportunityId !== openId);
   const asOf = Date.parse(board.asOf);
+  // One company's list was opened by its name; in a list of several each lead says whose it is.
+  const companyOf = (of: { entityId: number }) =>
+    severalCompanies && entityId === undefined ? companies[of.entityId] : undefined;
 
   return (
     <SignalPlace>
@@ -356,6 +362,7 @@ export function ConvertingScreen({
           search={
             <LeadSearch
               inputRef={searchRef}
+              companies={severalCompanies ? companies : undefined}
               keys={keysOn}
               onOpen={(hit) => {
                 openLead({ entityId: hit.entityId, opportunityId: hit.id });
@@ -381,6 +388,7 @@ export function ConvertingScreen({
                       id={key}
                       name={action.customerName}
                       line={about === undefined ? '' : lineOf(about)}
+                      company={companyOf(action)}
                       {...(action.at === null ? {} : { time: <ShortTime value={action.at} /> })}
                       late={action.rule === 'callback_due'}
                       chosen={action.opportunityId === openId}
@@ -408,6 +416,7 @@ export function ConvertingScreen({
                       id={key}
                       name={one.customerName}
                       line={lineOf(one)}
+                      company={companyOf(one)}
                       {...(due === undefined ? {} : { time: <ShortTime value={due} /> })}
                       late={due !== undefined && Date.parse(due) <= asOf}
                       chosen={one.opportunityId === openId}
