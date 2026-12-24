@@ -57,9 +57,7 @@ describe('the Inventory home (H4)', () => {
     expect(figureHref('awaitingApproval', 1)).toBe(
       '/reports/purchase-orders?company=1&view=awaiting_approval',
     );
-    expect(figureHref('overdueOrders', 1)).toBe(
-      '/reports/purchase-orders?company=1&view=overdue',
-    );
+    expect(figureHref('overdueOrders', 1)).toBe('/reports/purchase-orders?company=1&view=overdue');
     expect(figureHref('receiptsToday', 1)).toBe(
       '/reports/purchase-orders?company=1&view=received_today',
     );
@@ -74,9 +72,7 @@ describe('the Inventory home (H4)', () => {
       '/inventory/warranty?company=3&state=replacement_issued',
     );
     expect(figureHref('supplierClaims', 3)).toBe('/inventory/warranty?company=3&state=rma_raised');
-    expect(figureHref('belowReorder', 1)).toBe(
-      '/reports/stock-on-hand?company=1&belowReorder=1',
-    );
+    expect(figureHref('belowReorder', 1)).toBe('/reports/stock-on-hand?company=1&belowReorder=1');
     expect(figureHref('noMovement', 1)).toBe('/reports/ageing?company=1&noMovement=1');
     expect(figureHref('inQuarantine', 4)).toBe(
       '/reports/stock-on-hand?company=4&binKind=quarantine',
