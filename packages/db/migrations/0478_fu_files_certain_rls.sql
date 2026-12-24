@@ -679,11 +679,11 @@ begin
     from pg_catalog.pg_constraint c
    where c.conrelid = 'public.files'::regclass and c.conname = 'files_purpose_check';
   return query
-    with asked as (
+    with asked as materialized (
       select k.key, pg_catalog.regexp_match(
                k.key, '^([0-9]{1,4})/([a-z_]{1,40})/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:(?:-checked)?[.][a-z0-9]{2,5}|-checked/p[0-9]{4}[.](?:jpg|json))$') as m
         from pg_catalog.unnest(coalesce(p_keys, '{}'::text[])) as k(key)
-    ), formed as (
+    ), formed as materialized (
       select a.key, (a.m)[3]::uuid as id,
              coalesce(pg_catalog.strpos(v_purposes, pg_catalog.quote_literal((a.m)[2])) > 0
                       and exists (select 1 from public.entities e where e.id = (a.m)[1]::int), false) as known
