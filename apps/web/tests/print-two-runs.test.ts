@@ -4,7 +4,13 @@ import {
   type PdfRenderJob,
   type Principal,
 } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal, principalFor, testTag } from '@shakti/db/testing';
+import {
+  asMigrator,
+  closeDb,
+  createTestPrincipal,
+  principalFor,
+  testTag,
+} from '@shakti/db/testing';
 import { memoryFileStore, sha256Hex, uploadKey, type FileStore } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Domain from '@shakti/domain';
@@ -87,7 +93,9 @@ let printed = 0;
 /** A one-page PDF no other run prints. */
 function page(): Buffer {
   printed += 1;
-  return Buffer.from(`%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n% run ${String(printed)}\n%%EOF\n`);
+  return Buffer.from(
+    `%PDF-1.4\n1 0 obj << /Type /Page >> endobj\n% run ${String(printed)}\n%%EOF\n`,
+  );
 }
 
 function depsOf(store: FileStore, hooks: Hooks = {}): RenderDeps {
@@ -236,10 +244,9 @@ describe('two runs of one print job beside each other', () => {
       };
       const run = async (fails: boolean) => {
         await wait();
-        await renderPdfJob(
-          job,
-          depsOf(slow, { recordFails: fails, beforeRecord: wait }),
-        ).catch(() => undefined);
+        await renderPdfJob(job, depsOf(slow, { recordFails: fails, beforeRecord: wait })).catch(
+          () => undefined,
+        );
       };
       await Promise.all([run(random() < 0.7), run(random() < 0.4)]);
       const note = `seed ${String(seed)}, round ${String(round)}`;
