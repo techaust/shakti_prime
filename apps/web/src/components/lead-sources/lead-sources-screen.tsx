@@ -191,7 +191,8 @@ function WaitingLeads({
       <p className="font-semibold">{t('cameIn', { count: cameIn, name })}</p>
       {setAside === 0 ? null : (
         <p>
-          {t('setAside', { count: setAside })} {causes.map((cause) => t(`cause.${cause}`)).join(' ')}
+          {t('setAside', { count: setAside })}{' '}
+          {causes.map((cause) => t(`cause.${cause}`)).join(' ')}
         </p>
       )}
       {waiting === 0 ? null : <p>{t('waiting', { count: waiting })}</p>}

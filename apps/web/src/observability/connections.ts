@@ -97,6 +97,11 @@ export type ConnectionProblem =
   /** A scheduled task failed, is stuck, is late, is switched off or is missing. */
   | 'task_not_run';
 
+/** The health check itself did not answer. */
+const NOT_READ = 'not_read';
+/** Nothing in the table shows anything: never a Yes. */
+const NO_PROOF = 'no_proof';
+
 /** What shows that a connection works, is rightly quiet, cannot be told or is not set up. */
 export type Standing =
   | 'no_settings'
@@ -121,10 +126,8 @@ export type Standing =
   | 'stopped_by_person'
   | 'tally_closed'
   | 'not_due_yet'
-  /** The health check itself did not answer. */
-  | 'not_read'
-  /** Nothing in the table shows anything: never a Yes. */
-  | 'no_proof';
+  | typeof NOT_READ
+  | typeof NO_PROOF;
 
 /** One line of "What to do". */
 export interface ConnectionTask {
@@ -762,7 +765,7 @@ function judge(
     }
   }
   return {
-    row: { connection, state: 'cannot_tell', reason: 'no_proof', at: null, last24h },
+    row: { connection, state: 'cannot_tell', reason: NO_PROOF, at: null, last24h },
     tasks,
   };
 }
@@ -778,7 +781,7 @@ export function connectionsVerdict(health: Health | null): ConnectionsVerdict {
           row: {
             connection,
             state: 'cannot_tell',
-            reason: 'not_read',
+            reason: NOT_READ,
             at: null,
             last24h: null,
           } satisfies ConnectionRow,

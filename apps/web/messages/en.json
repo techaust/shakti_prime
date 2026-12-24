@@ -16127,7 +16127,7 @@
         "no_form": "No form is connected yet.",
         "no_computer": "No office computer is added yet.",
         "store_unread": "A part of the check did not answer. Check again in a minute.",
-        "never_heard": "{connection, select, calls {Nothing has ever come in for calls made, or for calls received.} other {Nothing has ever come in.}}",
+        "never_heard": "{connection, select, calls {Calls made and calls received report here separately, and one of them never has.} other {Nothing has ever come in.}}",
         "not_handled_yet": "Something came in, and nothing has gone through yet.",
         "silent_too_long": "Nothing has come in for longer than is usual.",
         "talks_unheard": "People talked to it today, and nothing came in about it.",

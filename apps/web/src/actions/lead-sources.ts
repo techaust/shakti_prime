@@ -91,6 +91,7 @@ export async function setIngestSource(
     if (readAgain.length === 0) return { source, waiting: null };
     try {
       await readWaiting(readAgain, meta.requestId);
+      // On the writer's own pool: a replica may not hold yet what was read a moment ago.
       const waiting = await executeQuery(
         principal,
         scope,
@@ -100,7 +101,6 @@ export async function setIngestSource(
             sourceId: source.id,
             inboxIds: readAgain,
           }),
-        // The writer's own pool: a replica may not hold yet what was read a moment ago.
         { name: 'readWaitingLeads', pool: 'app_user' },
       );
       return { source, waiting };
