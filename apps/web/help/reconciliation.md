@@ -1,15 +1,18 @@
-# Reconciliation
+# Tally work
 
-Records from Tally that could not be matched to an order on their own wait here, to be linked by hand.
+Records from Tally that name no order we know wait here, so that you can match each to its order.
 
 ## What you can do
 
-- Choose the company and see the records waiting for you, each with the orders it could belong to.
-- Link a record to the right order, or find the order by its order or proforma number.
-- See the records already linked, newest first, and unlink one linked to the wrong order.
+- Under To match, press **Match** when the order shown is the right one.
+- When several orders fit, or none, open the record. It shows the orders that owe about the same sum, and you can search by customer or by the number of an order or a proforma.
+- Under Matched, see the records already matched, and undo a match made to the wrong order.
+- The daily check and the month-end stock are the other two tabs, when your role opens them.
 
 ## Good to know
 
-- A linked receipt pays the order's payments, a credit note lowers what is owed, and a sale marks a dispatched order invoiced.
-- When you unlink a record, what it paid is taken back and it waits again.
-- A purchase is not linked to an order.
+- A receipt pays what the order owes, a credit note lowers it, and a sale marks a dispatched order as invoiced.
+- When you undo a match, what the record paid is taken back and the record waits again.
+- A record of more than the order still owes cannot be matched to it.
+- A purchase is not matched to an order.
+- Nothing you do here changes Tally.

@@ -1,4 +1,4 @@
-import type { ExpenseReimbursementRunDto } from '@shakti/contracts';
+import type { ExpenseReimbursementDto } from '@shakti/contracts';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import { monthOfDay } from '../../screens/expense-approval';
@@ -11,7 +11,7 @@ export async function MonthsPaid({
   runs,
   nameOf,
 }: {
-  runs: readonly ExpenseReimbursementRunDto[];
+  runs: readonly ExpenseReimbursementDto[];
   nameOf: (month: string) => string;
 }) {
   const t = await getTranslations('expenseClaims.pay.paid');
