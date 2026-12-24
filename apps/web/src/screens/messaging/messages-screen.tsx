@@ -295,20 +295,21 @@ export function MessagesScreen({
   }, [items, at, choose]);
 
   const several = Object.keys(companies).length > 1;
-  const chat = (at: { threadId: string; entityId: number }) => (
+  const open = asked ?? opened;
+  const chat = open && (
     <WhatsAppThread
-      key={at.threadId}
+      key={open.threadId}
       ref={reply}
-      entityId={at.entityId}
-      threadId={at.threadId}
-      initial={initialThread?.threadId === at.threadId ? initialThread.view : undefined}
-      {...(several ? { company: companies[at.entityId] } : {})}
+      entityId={open.entityId}
+      threadId={open.threadId}
+      initial={initialThread?.threadId === open.threadId ? initialThread.view : undefined}
+      {...(several ? { company: companies[open.entityId] } : {})}
       startsAtEnd
       onAnswered={() => {
         // Only those that wait leave with an answer; elsewhere the chat stays in its list.
         if (view !== 'waiting') return;
-        answered.current.push(at.threadId);
-        setList((shown) => without(shown, at.threadId));
+        answered.current.push(open.threadId);
+        setList((shown) => without(shown, open.threadId));
       }}
     />
   );
@@ -388,7 +389,7 @@ export function MessagesScreen({
                     <h1 data-chat-open className="sr-only md:hidden">
                       {t('title')}
                     </h1>
-                    {chat(asked)}
+                    {chat}
                   </>
                 ),
               }
@@ -408,7 +409,7 @@ export function MessagesScreen({
         }
         nothing={
           wide && opened !== undefined ? (
-            chat(opened)
+            chat
           ) : (
             <EmptyState title={t('noChatTitle')} message={t('noChat')} />
           )
