@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 
 /**
  * The email of a sign-in form, which stays through a refusal while the form is cleared. One typed
@@ -10,12 +10,12 @@ import { useEffect, useEffectEvent, useState, type RefObject } from 'react';
  */
 export function useTypedEmail(form: RefObject<HTMLFormElement | null>) {
   const [email, setEmail] = useState('');
-  const take = useEffectEvent((box: HTMLInputElement) => {
-    if (box.value !== '') setEmail(box.value);
-  });
   useEffect(() => {
-    const box = form.current?.elements.namedItem('email');
-    if (box instanceof HTMLInputElement) take(box);
+    // After the first drawing, which is the server's: the box is read as it stands then.
+    queueMicrotask(() => {
+      const box = form.current?.elements.namedItem('email');
+      if (box instanceof HTMLInputElement && box.value !== '') setEmail(box.value);
+    });
   }, [form]);
   return [email, setEmail] as const;
 }

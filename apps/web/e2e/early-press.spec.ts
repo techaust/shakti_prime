@@ -96,7 +96,10 @@ test.describe('a new lead on a slow line', () => {
     const box = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
     await box.fill(name);
     await box.press('Enter');
-    await expect(dataGrid(page, 'Customers').getByText(name)).toHaveCount(1);
+    // Its row names the customer and the person to call, who are the same.
+    await expect(
+      dataGrid(page, 'Customers').getByRole('row').filter({ hasText: name }),
+    ).toHaveCount(1);
     for (const address of await addresses()) {
       expect(address).not.toContain(name.split(' ')[0]);
       expect(address).not.toContain(phone);
@@ -197,7 +200,9 @@ test.describe('a question with no signal', () => {
     await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(add).toBeFocused();
+    // Asked again without a signal, it is given up again, and only then does the signal come back.
     await add.click();
+    await expect(page.getByText('The question is opening')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
 
     await context.setOffline(false);
