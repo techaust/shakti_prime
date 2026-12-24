@@ -3,7 +3,6 @@ import type {
   StaffRoleKey,
   TargetMetric,
   TargetPeriod,
-  WhyNoTarget,
 } from '@shakti/contracts';
 import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
 import { formatDate } from './format';
@@ -111,16 +110,6 @@ export function teamStay({
   return joined === left
     ? { words: 'oneDay', date: joined }
     : { words: 'between', from: joined, to: left };
-}
-
-/** The words beside a name with no target (`home.lead.noTarget` in the catalogue), or none. */
-export function noTargetWords(
-  why: WhyNoTarget | null,
-  period: TargetPeriod,
-): TargetPeriod | 'cannotSignIn' | 'logsNoCalls' | null {
-  if (why === null) return null;
-  if (why === 'not_set') return period;
-  return why === 'cannot_sign_in' ? 'cannotSignIn' : 'logsNoCalls';
 }
 
 /** The metrics in the order the screens list them. */

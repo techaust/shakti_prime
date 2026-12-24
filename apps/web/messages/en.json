@@ -1408,11 +1408,9 @@
         "cameBack": "Came back on {date}"
       },
       "noTarget": {
-        "day": "No target set for today",
-        "week": "No target set for this week",
-        "month": "No target set for this month",
-        "cannotSignIn": "Can't sign in now, so no target is shown",
-        "logsNoCalls": "Doesn't log calls now, so no target is shown"
+        "not_set": "No target set",
+        "cannot_sign_in": "Can't sign in now, so no target is shown",
+        "logs_no_calls": "Doesn't log calls now, so no target is shown"
       },
       "queuesHeading": "Queues of your team",
       "rankBy": "Rank by"

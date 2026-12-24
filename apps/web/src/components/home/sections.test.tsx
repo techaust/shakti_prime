@@ -67,12 +67,12 @@ describe('the leaderboard says who came or left in the period', () => {
     })),
     ...over,
   });
-  const home = (leaderboard: LeaderboardRowDto[], period: TeamProgressDto['period'] = 'month') => {
+  const home = (leaderboard: LeaderboardRowDto[]) => {
     const team: TeamProgressDto = {
       entityId: 1,
       teamId: 'team',
       teamName: 'North team',
-      period,
+      period: 'month',
       startsOn: '2031-05-01',
       endsOn: '2031-05-31',
       metric: 'calls',
@@ -83,7 +83,7 @@ describe('the leaderboard says who came or left in the period', () => {
       LeadSection({
         teams: [team],
         queues: [],
-        period,
+        period: 'month',
         metric: 'calls',
         companies: COMPANIES,
       }),
@@ -126,15 +126,12 @@ describe('the leaderboard says who came or left in the period', () => {
       row('Storekeeper', { inTeam: false, whyNoTarget: 'logs_no_calls' }),
     ]);
     for (const words of [
-      'No target set for this month',
+      'No target set',
       'Can&#x27;t sign in now, so no target is shown',
       'Doesn&#x27;t log calls now, so no target is shown',
     ]) {
       expect({ words, times: times(html, words) }).toEqual({ words, times: 2 });
     }
-    const unset = [row('Unset', { whyNoTarget: 'not_set' })];
-    expect(times(await home(unset, 'day'), 'No target set for today')).toBe(2);
-    expect(times(await home(unset, 'week'), 'No target set for this week')).toBe(2);
   });
 
   it('no such word of who left, nor of who has a target; and a caption true of everybody', async () => {

@@ -184,7 +184,7 @@ test.describe('the lead of a team people joined and left this month', () => {
     await expect(rowOf(board, here)).not.toContainText(new RegExp(date));
     // No target is set in this team: said of who is in it now, and nothing of one of who left.
     for (const name of [here, joined, back]) {
-      await expect(rowOf(board, name)).toContainText('No target set for this month');
+      await expect(rowOf(board, name)).toContainText('No target set');
     }
     for (const name of [left, passing]) {
       await expect(rowOf(board, name)).not.toContainText('No target set');
