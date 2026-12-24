@@ -6,7 +6,6 @@ import {
   hydrated,
   projectName,
   rowOf,
-  showCompany,
   signedInAs,
   snap,
   test,
@@ -354,10 +353,17 @@ test.describe('as the Executive who narrows the top bar while writing an order',
 
   test('saves it once for that company, and is told when it has moved on', async ({ page }) => {
     await page.goto('/procurement/orders/new');
-    // Another company is chosen, then the top bar is narrowed: the order is the top bar's.
+    // Another company is chosen, then the top bar is narrowed: the shell asks about the change
+    // first, and the order is then the top bar's.
     const company = await hydrated(page.getByLabel('Company', { exact: true }));
     await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await showCompany(page, 'Shakti Supreme');
+    await page.getByRole('button', { name: 'Showing All companies. Choose a company' }).click();
+    await page.getByRole('menuitemradio', { name: 'Shakti Supreme' }).click();
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await question.getByRole('button', { name: 'Leave' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Showing Shakti Supreme. Choose a company' }),
+    ).toBeVisible({ timeout: 30_000 });
     await expect(company).toHaveCount(0);
     const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
     await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });

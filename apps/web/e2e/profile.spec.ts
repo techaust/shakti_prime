@@ -74,7 +74,9 @@ test('the profile switches the theme and the higher contrast, and keeps them', a
     route.request().method() === 'POST' ? route.abort() : route.fallback();
   await page.route('**/settings/profile', lose);
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' })).toBeVisible();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'The answer did not arrive' }),
+  ).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', /dark/);
   await page.unroute('**/settings/profile', lose);
   await account.click();
