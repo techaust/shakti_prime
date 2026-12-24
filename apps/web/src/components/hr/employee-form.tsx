@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ChangeEvent, type SyntheticEvent } from 'react';
 import { createEmployee, updateEmployee } from '../../actions/hr';
 import { personHref, STAFF_HREF, type PersonFormPlace } from '../../screens/staff';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatPhone } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';

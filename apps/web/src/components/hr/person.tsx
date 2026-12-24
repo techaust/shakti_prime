@@ -203,16 +203,24 @@ export async function LeaveAsked({ sheet }: { sheet: EmployeeSheetDto }) {
               {
                 id: 'kind',
                 header: t('kindOf'),
+                phoneLabel: null,
                 cell: (r) => <span className="whitespace-nowrap">{r.leaveTypeName}</span>,
               },
               {
                 id: 'days',
                 header: t('days'),
+                phoneLabel: null,
                 align: 'end',
                 numeric: true,
                 cell: (r) => t('dayCount', { count: r.days }),
               },
-              { id: 'answer', header: t('answer'), cell: (r) => <Answer request={r} /> },
+              {
+                id: 'answer',
+                header: t('answer'),
+                phoneLabel: null,
+                phonePlace: 'own',
+                cell: (r) => <Answer request={r} />,
+              },
             ]}
             rows={requests}
             rowKey={(r) => r.id}
@@ -358,16 +366,28 @@ export async function LeaveChanges({
             numeric: true,
             cell: (m) => formatDate(istDate(m.createdAt)),
           },
-          { id: 'kind', header: t('kindOf'), cell: (m) => m.leaveTypeName },
-          { id: 'change', header: t('change'), cell: (m) => hr(`movement.${m.kind}`) },
+          { id: 'kind', header: t('kindOf'), phoneLabel: null, cell: (m) => m.leaveTypeName },
+          {
+            id: 'change',
+            header: t('change'),
+            phoneLabel: null,
+            cell: (m) => hr(`movement.${m.kind}`),
+          },
           {
             id: 'days',
             header: t('days'),
+            phoneLabel: null,
             align: 'end',
             numeric: true,
             cell: (m) => hr('signedDays', { count: m.days }),
           },
-          { id: 'why', header: t('why'), cell: (m) => m.reason ?? '' },
+          {
+            id: 'why',
+            header: t('why'),
+            phoneLabel: null,
+            phonePlace: 'own',
+            cell: (m) => m.reason ?? '',
+          },
         ]}
         rows={movements}
         rowKey={(m) => m.id}

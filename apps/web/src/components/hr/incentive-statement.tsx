@@ -177,6 +177,7 @@ async function StillWaits({ lines }: { lines: readonly IncentiveStatementLineDto
           {
             id: 'for',
             header: t('forWhat'),
+            phoneLabel: null,
             cell: (l) => (l.metric === null ? '' : metrics(l.metric)),
           },
           ...(lines.some((l) => l.metric === 'kw')

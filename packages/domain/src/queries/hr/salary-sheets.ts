@@ -267,12 +267,7 @@ export async function salarySheetMonth(
       : [];
     // Whatever the day's status: one that waits on a day off, or beside a day that counts, may
     // still change the hours, the half day or the day off worked.
-    const waitingIds = new Set(
-      own.flatMap((c) => (c.needsReview && c.review === null ? [c.id] : [])),
-    );
-    const waits = days.filter(
-      (d) => d.expected !== null && d.checkInIds.some((id) => waitingIds.has(id)),
-    );
+    const waits = days.filter((d) => d.expected !== null && d.waiting);
     if (waits.length > 0) {
       undecidedOf.set(p.id, { counted: waits.every((d) => d.status !== 'waiting_review') });
     }

@@ -64,6 +64,8 @@ export async function StaffHere({ rows, companies, today: now }: StaffProps) {
               {
                 id: 'today',
                 header: t('today'),
+                phoneLabel: null,
+                phonePlace: 'end' as const,
                 cell: (r: StaffRowDto) => {
                   const { today } = r;
                   if (later(r)) return nothing(t('joinsOn', { date: formatDate(r.joinedOn) }));
@@ -102,6 +104,7 @@ export async function StaffMissingList({ rows, companies }: StaffProps) {
         {
           id: 'what',
           header: t('what'),
+          phoneLabel: null,
           cell: (r) => (
             <ul className="flex flex-col gap-2">
               {(r.missing ?? []).map((lack) => (

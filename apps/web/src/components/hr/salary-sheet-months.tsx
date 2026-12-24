@@ -63,6 +63,8 @@ export async function MonthDue({
           {
             id: 'sheet',
             header: t('sheet'),
+            phoneLabel: null,
+            phonePlace: 'own',
             cell: () => (
               <>
                 {current === null ? (
@@ -143,6 +145,8 @@ export async function EarlierMonths({
           {
             id: 'sheet',
             header: t('sheet'),
+            phoneLabel: null,
+            phonePlace: 'end',
             cell: (m) =>
               m.current === null ? (
                 <StatusBadge tone="warning">{t('notMade')}</StatusBadge>

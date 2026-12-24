@@ -161,6 +161,7 @@ export async function MonthPayees({
         {
           id: 'earned',
           header: t('earned'),
+          phonePlace: 'end',
           align: 'end',
           numeric: true,
           cell: (r) => <span className="font-medium">{formatRupees(r.totals.earned)}</span>,

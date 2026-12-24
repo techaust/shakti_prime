@@ -293,6 +293,7 @@ export async function MonthByPerson({
         {
           id: 'present',
           header: t('present'),
+          phonePlace: 'end',
           align: 'end',
           numeric: true,
           cell: (l) => (l.daysPresent === null ? nothing : formatCount(l.daysPresent)),
@@ -371,6 +372,8 @@ export async function SheetVersions({
             {
               id: 'why',
               header: t('why'),
+              phoneLabel: null,
+              phonePlace: 'own',
               cell: (v) => v.reason ?? <span className="text-text-muted">{t('firstVersion')}</span>,
             },
           ]}

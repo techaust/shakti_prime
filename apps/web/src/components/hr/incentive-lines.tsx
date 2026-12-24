@@ -83,6 +83,7 @@ export async function IncentiveLines({
     {
       id: 'earned',
       header: t('earned'),
+      phonePlace: 'end',
       align: 'end',
       numeric: true,
       cell: (l) => <span className="font-medium">{formatRupees(l.amount)}</span>,
