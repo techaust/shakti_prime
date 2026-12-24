@@ -438,6 +438,7 @@
     "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "call_start_invalid": "This call started too long ago to be logged now. Log each call as soon as it ends.",
     "customer_anonymised": "This customer's details were removed because there was no contact for a long time. Add them again as a new customer.",
+    "customer_paper_anonymised": "This customer's details were removed, so no paper can be added for them. Add them again as a new customer, then add the paper there.",
     "gst_split_mismatch": "The quote’s tax is split in a way its supply does not allow, so it was left as it was. Ask for its tax to be corrected.",
     "session_ended": "You were signed out. Sign in again to carry on where you left off.",
     "push_browser_taken": "Someone else had alerts on this browser, so theirs are now off here. Choose Turn on alerts again to get yours.",

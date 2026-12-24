@@ -1,2 +1,4 @@
 ALTER TABLE "opportunities" DROP CONSTRAINT "opportunities_retention_kept_reason_check";--> statement-breakpoint
+CREATE INDEX "agent_actions_account_idx" ON "agent_actions" USING btree (("input_json" ->> 'accountId')) WHERE ("agent_actions"."input_json" ->> 'accountId') is not null;--> statement-breakpoint
+CREATE INDEX "agent_actions_thread_idx" ON "agent_actions" USING btree (("input_json" ->> 'threadId')) WHERE ("agent_actions"."input_json" ->> 'threadId') is not null;--> statement-breakpoint
 ALTER TABLE "opportunities" ADD CONSTRAINT "opportunities_retention_kept_reason_check" CHECK ("opportunities"."retention_kept_reason" is null or "opportunities"."retention_kept_reason" in ('won', 'qualified', 'quote', 'order', 'commission', 'product', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer')) NOT VALID;

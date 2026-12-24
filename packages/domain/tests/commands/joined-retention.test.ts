@@ -1,10 +1,9 @@
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import { AGENT_PRINCIPAL_IDS, newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   PIPELINE_SEED,
-  principalFor,
   seedCustomerPair,
   stageId,
   testPhone,
@@ -12,12 +11,14 @@ import {
   whatsappChannel,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
+import type postgres from 'postgres';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
+import { fileDocument } from '../../src/commands/documents/documents';
 import { beginUpload } from '../../src/commands/files/begin-upload';
 import { anonymiseStaleLeads } from '../../src/commands/crm/anonymise-stale-leads';
 import { answerPrivacyRequest } from '../../src/commands/privacy/requests';
@@ -39,6 +40,18 @@ import {
   valuesOf,
   type Customer,
 } from './erasure-support';
+import {
+  age,
+  answerOf,
+  clean,
+  cleanAndMark,
+  list,
+  LONG_AGO,
+  MONTHS,
+  windowOf,
+  workers,
+  type CleanUp,
+} from './retention-support';
 
 /**
  * The clean-up of old customers takes the ones joined into them too (the owner, 23-12-2026;
@@ -51,93 +64,13 @@ import {
 afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
 
-const MONTHS = 24;
 const PIPELINE = PIPELINE_SEED[0]?.id ?? '';
-const LONG_AGO = '2001-06-01T00:00:00Z';
 
 let exec: Principal;
-const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
 
 beforeAll(async () => {
   exec = await erasureExecutive();
 });
-
-/** Every date of these customers, their people, leads and records moved back to 2001. */
-async function age(...accountIds: string[]): Promise<void> {
-  await asMigrator((m) =>
-    m.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      const people = (
-        await tx<{ id: string }[]>`
-          select contact_id as id from account_contacts where account_id = any (${accountIds}::uuid[])`
-      ).map((r) => r.id);
-      const leads = (
-        await tx<{ id: string }[]>`
-          select id from opportunities where account_id = any (${accountIds}::uuid[])`
-      ).map((r) => r.id);
-      const at = LONG_AGO;
-      await tx`update accounts set created_at = ${at}, updated_at = ${at} where id = any (${accountIds}::uuid[])`;
-      await tx`update contacts set created_at = ${at}, updated_at = ${at} where id = any (${people}::uuid[])`;
-      await tx`update contact_phones set created_at = ${at}, updated_at = ${at} where contact_id = any (${people}::uuid[])`;
-      await tx`update account_entities set created_at = ${at}, updated_at = ${at} where account_id = any (${accountIds}::uuid[])`;
-      await tx`update account_contacts set created_at = ${at}, updated_at = ${at} where account_id = any (${accountIds}::uuid[])`;
-      await tx`update customer_sites set created_at = ${at}, updated_at = ${at} where account_id = any (${accountIds}::uuid[])`;
-      await tx`update opportunities set created_at = ${at}, updated_at = ${at}, state_changed_at = ${at}
-                where id = any (${leads}::uuid[])`;
-      await tx`update activities set created_at = ${at} where account_id = any (${accountIds}::uuid[])`;
-      await tx`update tasks set created_at = ${at}, updated_at = ${at}, due_at = ${at}
-                where opportunity_id = any (${leads}::uuid[])`;
-      await tx`update calls set created_at = ${at}, started_at = ${at} where opportunity_id = any (${leads}::uuid[])`;
-      await tx`update sizings set created_at = ${at} where opportunity_id = any (${leads}::uuid[])`;
-      await tx`update whatsapp_threads set last_inbound_at = ${at} where account_id = any (${accountIds}::uuid[])`;
-      await tx`update privacy_requests set created_at = ${at}
-                where opportunity_id = any (${leads}::uuid[]) or contact_id = any (${people}::uuid[])`;
-    }),
-  );
-}
-
-interface CleanUp {
-  leads: { id: string; entityId: number }[];
-  joined: string[];
-  kept: number;
-  failed: number;
-  error: string | null;
-}
-
-const list = (ids: readonly string[]) => `{${ids.join(',')}}`;
-
-/** One night's clean-up given these leads alone, each both to go and to be marked if kept. */
-const clean = (...leads: string[]): Promise<string[]> => cleanAndMark(leads, leads);
-
-const cleanAndMark = async (leads: string[], kept: string[]): Promise<string[]> =>
-  (await answerOf(leads, kept)).leads.map((l) => l.id).sort();
-
-/** The whole of what the clean-up answers. */
-async function answerOf(leads: string[], kept: string[] = []): Promise<CleanUp> {
-  const [row] = (await asPrincipal(workers, ({ tx }) =>
-    tx.execute(sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, ${list(leads)}::uuid[],
-                                                    ${list(kept)}::uuid[]) as result`),
-  )) as unknown as { result: CleanUp }[];
-  expect(row?.result).toMatchObject({ failed: 0, error: null });
-  return row?.result ?? { leads: [], joined: [], kept: 0, failed: 0, error: 'no answer' };
-}
-
-/** What the window says of a lead (`app.stale_leads()`), or that it passes the lead by. */
-async function windowOf(lead: string): Promise<'stale' | 'kept' | 'neither' | 'passed by'> {
-  let after: { at: string; id: string } | undefined;
-  for (;;) {
-    const page = (await asPrincipal(workers, ({ tx }) =>
-      tx.execute(sql`select lead_id, changed_at, stale, kept
-                       from app.stale_leads(1::smallint, ${MONTHS}, ${after?.at ?? null}::timestamptz,
-                                            ${after?.id ?? null}::uuid, 500)`),
-    )) as unknown as { lead_id: string; changed_at: string; stale: boolean; kept: boolean }[];
-    const mine = page.find((r) => r.lead_id === lead);
-    if (mine) return mine.stale ? 'stale' : mine.kept ? 'kept' : 'neither';
-    const last = page.at(-1);
-    if (page.length < 500 || last === undefined) return 'passed by';
-    after = { at: last.changed_at, id: last.lead_id };
-  }
-}
 
 const markOf = async (lead: string): Promise<string | null> =>
   (
@@ -151,6 +84,7 @@ const markOf = async (lead: string): Promise<string | null> =>
 const allOf = (...customers: Customer[]) =>
   customers.flatMap((c) => [...valuesOf(c), c.name.replace('Farm', 'Village')]);
 
+const CONCIERGE = AGENT_PRINCIPAL_IDS['agent:concierge'];
 const GONE = { name: '', gstin: null, anonymised: true, archived: true, reached: false };
 const byId = (...ids: string[]) => [...ids].sort();
 
@@ -170,7 +104,35 @@ async function everyRow(...customers: Customer[]): Promise<unknown[]> {
   return rows;
 }
 
-/** A paper of the customer: an upload, filed when asked. */
+const CHECKED = { verdict: 'not_scanned', sanitising: 'masked', pages: 1 };
+const LAST_FOUR = { aadhaar: ['4321'], bankAccount: ['8765'] };
+
+/** The file passed its checks with this result; only their own job may write one otherwise. */
+const checks = (file: string, scan: postgres.JSONValue) =>
+  asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update files set status = 'ready', scan_result = ${tx.json(scan)} where id = ${file}`;
+    }),
+  );
+
+/** What the checks' result says of each file. */
+const checksOf = async (...ids: string[]): Promise<unknown[]> =>
+  (
+    await asMigrator(
+      (m) => m<{ scan: unknown }[]>`
+        select f.scan_result as scan from files f where f.id = any (${ids}::uuid[])
+         order by array_position(${ids}::uuid[], f.id)`,
+    )
+  ).map((f) => f.scan);
+
+/** The hourly sweep of one company, once the store deleted these files. */
+const swept = (...ids: string[]) =>
+  asPrincipal(workers, ({ tx }) =>
+    tx.execute(sql`select app.erased_files_gone(1::smallint, ${list(ids)}::uuid[])`),
+  );
+
+/** A paper of the customer: an upload the checks passed, filed when asked. */
 async function paper(accountId: string, name: string, filed: boolean): Promise<string> {
   const begun = await run<{ fileId: string }>(exec, beginUpload, {
     entityId: 1,
@@ -182,6 +144,8 @@ async function paper(accountId: string, name: string, filed: boolean): Promise<s
     sha256: 'b'.repeat(64),
     accountId,
   });
+  // What the checks leave: the masked copy, and the last digits of the numbers they hid.
+  await checks(begun.fileId, { ...CHECKED, lastFour: LAST_FOUR });
   if (filed) {
     const document = newId();
     await asMigrator((m) =>
@@ -892,6 +856,57 @@ describe('a newer contact with any of them', () => {
   });
 });
 
+describe('a machine’s touch is no contact', () => {
+  it('the next night finds the next customers due, whatever the jobs changed on their rows', async () => {
+    const groups = [];
+    for (let i = 0; i < 2; i += 1) {
+      const [kept, joined] = [await customer(), await customer()];
+      const chat = await chatOf(joined);
+      const deleted = await paper(joined.account, 'Bill.jpg', true);
+      await asMigrator(async (m) => {
+        await m`update files set deleted_at = now(), bytes_pending = true where id = ${deleted}`;
+        await m`insert into provider_calls (id, entity_id, opportunity_id, contact_phone_id, direction,
+                                            series, purpose, status, started_at, caller_id)
+          select ${newId()}, 1, ${joined.lead}, p.id, 'outbound', '140', 'promotional', 'completed', now(), ${exec.id}
+            from contact_phones p where p.contact_id = ${joined.person}`;
+      });
+      await join(kept.account, joined.account);
+      await age(kept.account, joined.account);
+      groups.push({ kept, joined, chat, deleted });
+    }
+    const [first, next] = groups;
+    if (!first || !next) throw new Error('two groups');
+    // The first night takes the first; its own writes are on its own rows.
+    expect(await clean(first.kept.lead)).toEqual(byId(first.kept.lead, first.joined.lead));
+    // Between the nights the jobs work on the next ones' rows: the sweep of deleted bytes, the
+    // checks, a recording's text that never came, the platform on the chat, the score, the search
+    // for duplicates.
+    await swept(next.deleted);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update documents set updated_at = now() where account_id = ${next.joined.account}`;
+        await tx`update provider_calls set transcript_failed_at = now(), updated_at = now()
+                  where opportunity_id = ${next.joined.lead}`;
+        await tx`update whatsapp_threads set needs_reply = false, updated_by = ${workers.id}
+                  where id = ${next.chat.thread}`;
+        await tx`update opportunities set score = 7, score_changed_at = now() where id = ${next.kept.lead}`;
+      }),
+    );
+    const [touched] = await asMigrator(
+      (m) => m<{ all: boolean }[]>`
+        select (select updated_at from files where id = ${next.deleted}) > now() - interval '1 hour'
+           and (select updated_at from whatsapp_threads where id = ${next.chat.thread})
+               > now() - interval '1 hour'
+           and (select bool_and(updated_at > now() - interval '1 hour') from provider_calls
+                 where opportunity_id = ${next.joined.lead}) as all`,
+    );
+    expect(touched?.all).toBe(true);
+    expect(await windowOf(next.kept.lead)).toBe('stale');
+    expect(await clean(next.kept.lead)).toEqual(byId(next.kept.lead, next.joined.lead));
+    expect(await placesOf(allOf(next.kept, next.joined))).toEqual([]);
+  });
+});
+
 describe('what goes with them, as in an erasure', () => {
   it('papers with their last four digits, uploads never filed, the consumer number and the sizing', async () => {
     const [kept, joined] = [await customer(), await customer()];
@@ -918,8 +933,12 @@ describe('what goes with them, as in an erasure', () => {
     await join(kept.account, joined.account);
     await age(kept.account, joined.account);
     expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
-    // The names go at once; the hourly sweep takes the bytes.
+    // The names go at once; the hourly sweep takes the bytes, and with them the last digits the
+    // checks kept. Nothing else the checks found is lost.
     expect(await fileRows(...files)).toEqual([GONE_FILE, GONE_FILE, GONE_FILE, GONE_FILE]);
+    await swept(...files);
+    expect(await checksOf(...files)).toEqual([CHECKED, CHECKED, CHECKED, CHECKED]);
+    expect((await fileRows(...files)).map((f) => f.pending)).toEqual([false, false, false, false]);
     for (const c of [kept, joined]) {
       expect(await rowsOf('documents', 'account_id', c.account)).toEqual([]);
       expect(await rowsOf('identity_documents', 'account_id', c.account)).toEqual([]);
@@ -931,6 +950,138 @@ describe('what goes with them, as in an erasure', () => {
       ]);
     }
     expect(await placesOf([...allOf(kept, joined), ...numbers])).toEqual([]);
+  });
+
+  it('the last digits of a paper somebody deleted before, whose bytes no sweep will take', async () => {
+    const [mine, others] = [await customer(), await customer()];
+    const [removed, untouched] = [
+      await paper(mine.account, 'Aadhaar.jpg', false),
+      await paper(others.account, 'Aadhaar.jpg', false),
+    ];
+    await asMigrator(
+      (m) =>
+        m`update files set deleted_at = now() where id = any (${[removed, untouched]}::uuid[])`,
+    );
+    await age(mine.account);
+    expect(await clean(mine.lead)).toEqual([mine.lead]);
+    expect(await checksOf(removed, untouched)).toEqual([
+      CHECKED,
+      { ...CHECKED, lastFour: LAST_FOUR },
+    ]);
+  });
+
+  it('the words of a chat on both sides and the assistants’ drafts; each message keeps its kind, day and state', async () => {
+    const group = [await customer(), await customer()] as const;
+    const [kept, joined] = group;
+    const chats = [await chatOf(kept), await chatOf(joined)];
+    const drafts: string[] = [];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        for (const [i, c] of group.entries()) {
+          const thread = chats[i]?.thread ?? '';
+          await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked,
+                                                  status, sent_by)
+            values (${newId()}, 1, ${thread}, 'outbound', 'text', ${`Dear ${c.personName}`}, 'queued', ${exec.id})`;
+          await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
+                                                  template_params, status, sent_by)
+            values (${newId()}, 1, ${thread}, 'outbound', 'template', 'visit_update',
+                    ${tx.json([c.personName, c.name])}, 'queued', ${exec.id})`;
+          const runId = newId();
+          await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, model, tokens_in,
+                                           tokens_out, cost_paise, outcome, duration_ms)
+            values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'claude-sonnet-5-5',
+                    1, 1, 1, 'completed', 1)`;
+          // One names the customer and the chat, one the chat alone, one the lead with its bill.
+          const said = { entityId: 1, threadId: thread, body: `Dear ${c.personName}` };
+          for (const input of [
+            { ...said, accountId: c.account },
+            said,
+            {
+              entityId: 1,
+              opportunityId: c.lead,
+              facts: { pumpDepthFt: 180, monthlyBillRupees: 2400, discomConsumerNo: c.phone },
+            },
+          ]) {
+            const action = newId();
+            drafts.push(action);
+            await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json,
+                                                autonomy, state, decided_input_json, decided_by, decided_at,
+                                                created_by)
+              values (${action}, 1, ${runId}, 'agent:concierge', 'messaging.reply.send', ${tx.json(input)},
+                      'needs_approval', 'approved', ${tx.json(input)}, ${exec.id}, now(), ${CONCIERGE})`;
+          }
+        }
+      }),
+    );
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    const threads = chats.map((c) => c.thread);
+    const facts = () =>
+      asMigrator(
+        (m) => m`select id, direction, kind, status, template_name, created_at, sent_by, file_id
+                   from whatsapp_messages where thread_id = any (${threads}::uuid[]) order by id`,
+      );
+    const before = await facts();
+    expect(before).toHaveLength(6);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    expect(await facts()).toEqual(before);
+    expect(
+      await asMigrator(
+        (m) => m`select count(*)::int as said from whatsapp_messages
+                  where thread_id = any (${threads}::uuid[])
+                    and num_nonnulls(body_masked, button_payload, template_params) > 0`,
+      ),
+    ).toEqual([{ said: 0 }]);
+    const words = await asMigrator(
+      (m) => m<{ input: unknown; decided: unknown }[]>`
+        select input_json as input, decided_input_json as decided from agent_actions
+         where id = any (${drafts}::uuid[]) order by array_position(${drafts}::uuid[], id)`,
+    );
+    const left = group.flatMap((c, i) => [
+      { entityId: 1, threadId: threads[i], accountId: c.account },
+      { entityId: 1, threadId: threads[i] },
+      { entityId: 1, opportunityId: c.lead, facts: { pumpDepthFt: 180 } },
+    ]);
+    expect(words).toEqual(left.map((input) => ({ input, decided: input })));
+    expect(await placesOf(allOf(kept, joined))).toEqual([]);
+  });
+
+  it('and outside a clean-up neither a message nor a draft gives up its words', async () => {
+    const c = await customer();
+    const { thread } = await chatOf(c);
+    const [runId, action] = [newId(), newId()];
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, body_masked,
+                                                status, sent_by)
+          values (${newId()}, 1, ${thread}, 'outbound', 'text', 'Dear customer', 'queued', ${exec.id})`;
+        await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, model, tokens_in,
+                                         tokens_out, cost_paise, outcome, duration_ms)
+          values (${runId}, 1, 'agent:concierge', ${CONCIERGE}, 'whatsapp_reply', 'claude-sonnet-5-5', 1, 1, 1,
+                  'completed', 1)`;
+        await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json,
+                                            autonomy, state, created_by)
+          values (${action}, 1, ${runId}, 'agent:concierge', 'messaging.reply.send',
+                  ${tx.json({ entityId: 1, threadId: thread, accountId: c.account, body: 'Dear customer' })},
+                  'shadow', 'shadowed', ${CONCIERGE})`;
+      }),
+    );
+    await expect(
+      asMigrator((m) => m`select app.remove_chat_words(array[${thread}]::uuid[])`),
+    ).rejects.toThrow('a message keeps what it was written with');
+    await expect(
+      asMigrator((m) => m`select app.remove_agent_words('{}', array[${c.account}]::uuid[], '{}')`),
+    ).rejects.toThrow('agent_actions changes only its decision, once');
+    // And within one, only the words may go.
+    await expect(
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into app.lead_anonymise_scope (tx, subject_id)
+                   select pg_current_xact_id(), ${c.account}`;
+          await tx`update agent_actions set input_json = '{}'::jsonb where id = ${action}`;
+        }),
+      ),
+    ).rejects.toThrow('agent_actions changes only its decision, once');
   });
 
   it('the same papers and files an erasure of the person takes, no more and no less', async () => {
@@ -1076,6 +1227,114 @@ describe('a join, an undo or a write that is running at the same time', () => {
     },
   );
 
+  /** What a command on a paper answers: the reason it was refused for, or that it went through. */
+  const answerTo = (command: Promise<unknown>): Promise<string> =>
+    command.then(
+      () => 'accepted',
+      (e: unknown) => (e as { details?: { reason?: string } }).details?.reason ?? String(e),
+    );
+
+  it.each(['uploading', 'filing'] as const)(
+    '%s a paper while the clean-up holds the customer waits, and is refused; taken back, it is accepted',
+    async (what) => {
+      for (const end of ['commit', 'rollback'] as const) {
+        const [kept, joined] = [await customer(), await customer()];
+        await join(kept.account, joined.account);
+        const waiting = await paper(kept.account, 'Bill.jpg', false);
+        await checks(waiting, { ...CHECKED, lastFour: { aadhaar: [], bankAccount: [] } });
+        await age(kept.account, joined.account);
+        const undone = new Error('taken back');
+        let answer: Promise<string> = Promise.resolve('');
+        const night = asMigrator((m) =>
+          m.begin(async (tx) => {
+            await tx`select set_config('app.user_id', ${workers.id}, true),
+                            set_config('app.entity_ids', '{1}', true),
+                            set_config('app.permissions', 'crm.retention.run:entity', true)`;
+            const [row] = await tx<{ result: CleanUp }[]>`
+              select app.anonymise_stale_leads(1::smallint, ${MONTHS}, array[${kept.lead}]::uuid[],
+                                               array[]::uuid[]) as result`;
+            expect(row?.result).toMatchObject({ failed: 0, leads: [{}, {}] });
+            answer = answerTo(
+              what === 'uploading'
+                ? run(exec, beginUpload, {
+                    entityId: 1,
+                    purpose: 'customer_document',
+                    bucket: 'memory',
+                    name: 'New bill.jpg',
+                    contentType: 'image/jpeg',
+                    size: 120,
+                    sha256: 'b'.repeat(64),
+                    accountId: kept.account,
+                  })
+                : run(exec, fileDocument, {
+                    entityId: 1,
+                    accountId: kept.account,
+                    fileId: waiting,
+                    kind: 'other',
+                    requirementKey: null,
+                  }),
+            );
+            // It waits for this transaction: nothing answers while the customer is held.
+            const first = await Promise.race([
+              answer,
+              new Promise<string>((done) => setTimeout(() => done('waits'), 700)),
+            ]);
+            expect(first).toBe('waits');
+            if (end === 'rollback') throw undone;
+          }),
+        );
+        if (end === 'commit') await night;
+        else await expect(night).rejects.toBe(undone);
+        expect(await answer).toBe(end === 'commit' ? 'customer_paper_anonymised' : 'accepted');
+        const late = await asMigrator(
+          (m) => m`select 1 from files where account_id = ${kept.account} and name = 'New bill.jpg'
+                   union all select 1 from documents where account_id = ${kept.account}`,
+        );
+        expect(late).toHaveLength(end === 'commit' ? 0 : 1);
+      }
+    },
+  );
+
+  it('and once they are gone no paper is uploaded or filed for either of them', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+    const file = newId();
+    for (const account of [kept.account, joined.account]) {
+      expect(await answerTo(paper(account, 'Bill.jpg', false))).toBe('customer_paper_anonymised');
+      await expect(
+        asMigrator(
+          (
+            m,
+          ) => m`insert into documents (id, entity_id, account_id, kind, file_id, sensitive, filed_by_kind,
+                                          filed_by)
+            values (${newId()}, 1, ${account}, 'other', ${file}, false, 'person', ${exec.id})`,
+        ),
+      ).rejects.toMatchObject({ constraint_name: 'customer_paper_anonymised' });
+    }
+  });
+
+  it('a paper being uploaded for the joined one: nobody goes that night, nor the next', async () => {
+    const [kept, joined] = [await customer(), await customer()];
+    await join(kept.account, joined.account);
+    await age(kept.account, joined.account);
+    const session = await holding(
+      `insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                          status, account_id, created_by)
+       values ('${newId()}', 1, 'customer_document', 'memory', '1/customer_document/${newId()}.jpg',
+               'Bill.jpg', 'image/jpeg', 10, '${'d'.repeat(64)}', 'uploaded', '${joined.account}', '${exec.id}')`,
+    );
+    try {
+      expect(await clean(kept.lead)).toEqual([]);
+    } finally {
+      await session.release();
+    }
+    expect(await clean(kept.lead)).toEqual([]);
+    await age(kept.account, joined.account);
+    expect(await clean(kept.lead)).toEqual(byId(kept.lead, joined.lead));
+  });
+
   const GATE = 24_122_026;
 
   /**
@@ -1211,7 +1470,8 @@ describe('who may reach it', () => {
          where n.nspname = 'app'
            and p.proname in ('retention_customers', 'retention_papers', 'retention_takes_chat_files',
                              'lead_kept_reason', 'lead_idle', 'customer_idle', 'lead_is_stale',
-                             'retention_kept_lapse_merge')
+                             'retention_kept_lapse_merge', 'retention_contact', 'agent_words_gone',
+                             'remove_agent_words', 'remove_chat_words')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
                              'outbox_publisher', 'webhook_receiver', 'anon', 'authenticated')
            and has_function_privilege(r.oid, p.oid, 'EXECUTE')`,

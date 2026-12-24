@@ -97,9 +97,164 @@ end
 $$;
 --> statement-breakpoint
 
--- 4. Whether nothing about one lead itself has changed since the cutoff and nothing still uses it,
---    as it stood, but for its open duplicate card: one that names a lead joined away or archived is
---    on no screen, so nobody could ever close it, and it holds nothing.
+-- 4. What counts as contact since a moment, with these customers or about these leads: the name of
+--    the first source found, or null when there is none. THIS IS THE ONE LIST. It is what the
+--    customer did (a message, a call, a paper) and what somebody of ours, or an assistant, did about
+--    them (a note, a task, a paper filed or taken off, a call placed without a result, a number typed
+--    in). A date a job writes on its own is left out, or nobody would ever become idle: a file's
+--    `updated_at` moves with the checks and the hourly sweep, a call's with its recording, a chat's
+--    with the platform's own answers (it counts when a person made the change). The register in
+--    packages/db/src/testing/retention-contact.ts says of every table with a customer and a date
+--    whether it counts and why, and its test fails until a new table is on it.
+create or replace function app.retention_contact(p_customers uuid[], p_leads uuid[],
+                                                 p_since timestamptz) returns text
+  language plpgsql stable set search_path = ''
+  set plan_cache_mode = force_generic_plan as $$
+begin
+  return (
+    select case
+      -- About a lead.
+      when exists (select 1 from public.opportunities x
+                    where x.id = any (p_leads)
+                      and (x.created_at >= p_since or x.updated_at >= p_since
+                           or x.state_changed_at >= p_since)) then 'opportunities'
+      when exists (select 1 from public.calls x
+                    where x.opportunity_id = any (p_leads)
+                      and (x.started_at >= p_since or x.created_at >= p_since)) then 'calls'
+      when exists (select 1 from public.provider_calls x
+                    where x.opportunity_id = any (p_leads)
+                      and (x.started_at >= p_since or x.created_at >= p_since)) then 'provider_calls'
+      when exists (select 1 from public.tasks x
+                    where x.opportunity_id = any (p_leads)
+                      and (x.updated_at >= p_since or x.due_at >= p_since)) then 'tasks'
+      when exists (select 1 from public.lead_qualifications x
+                    where x.opportunity_id = any (p_leads) and x.updated_at >= p_since)
+        then 'lead_qualifications'
+      when exists (select 1 from public.sizings x
+                    where x.opportunity_id = any (p_leads) and x.created_at >= p_since) then 'sizings'
+      when exists (select 1 from public.opportunity_tags x
+                    where x.opportunity_id = any (p_leads) and x.created_at >= p_since)
+        then 'opportunity_tags'
+      when exists (select 1 from public.copilot_notes x
+                    where x.opportunity_id = any (p_leads) and x.created_at >= p_since)
+        then 'copilot_notes'
+      when exists (select 1 from public.voice_commands x
+                    where x.input_json ->> 'opportunityId'
+                          = any (array(select l::text from pg_catalog.unnest(p_leads) l))
+                      and x.created_at >= p_since) then 'voice_commands'
+      -- About a customer: their own rows, their people, sites and companies.
+      when exists (select 1 from public.accounts x
+                    where x.id = any (p_customers) and x.anonymised_at is null
+                      and x.updated_at >= p_since) then 'accounts'
+      when exists (select 1 from public.activities x
+                    where x.account_id = any (p_customers) and x.created_at >= p_since)
+        then 'activities'
+      when exists (select 1 from public.account_entities x
+                    where x.account_id = any (p_customers) and x.updated_at >= p_since)
+        then 'account_entities'
+      when exists (select 1 from public.customer_sites x
+                    where x.account_id = any (p_customers) and x.updated_at >= p_since)
+        then 'customer_sites'
+      when exists (select 1 from public.customer_sites s
+                     join public.attendance_events x on x.customer_site_id = s.id
+                    where s.account_id = any (p_customers)
+                      and (x.occurred_at >= p_since or x.created_at >= p_since))
+        then 'attendance_events'
+      when exists (select 1 from public.account_contacts x
+                    where x.account_id = any (p_customers) and x.updated_at >= p_since)
+        then 'account_contacts'
+      when exists (select 1 from public.account_contacts ac
+                     join public.contacts x on x.id = ac.contact_id
+                    where ac.account_id = any (p_customers) and x.updated_at >= p_since)
+        then 'contacts'
+      when exists (select 1 from public.account_contacts ac
+                     join public.contact_phones x on x.contact_id = ac.contact_id
+                    where ac.account_id = any (p_customers) and x.updated_at >= p_since)
+        then 'contact_phones'
+      when exists (select 1 from public.account_contacts ac
+                     join public.consents x on x.contact_id = ac.contact_id
+                    where ac.account_id = any (p_customers) and x.updated_at >= p_since)
+        then 'consents'
+      -- A call from or to the person's number that no lead was found for.
+      when exists (select 1 from public.account_contacts ac
+                     join public.contact_phones p on p.contact_id = ac.contact_id
+                     join public.provider_calls x on x.contact_phone_id = p.id
+                    where ac.account_id = any (p_customers)
+                      and (x.started_at >= p_since or x.created_at >= p_since))
+        then 'provider_calls'
+      -- Their chats: what they wrote, what went to them, and a person's hand on the chat.
+      when exists (select 1 from public.whatsapp_threads x
+                    where x.account_id = any (p_customers)
+                      and (x.last_inbound_at >= p_since
+                           or (x.updated_at >= p_since
+                               and exists (select 1 from public.principals p
+                                            where p.id = x.updated_by and p.kind = 'user'))))
+        then 'whatsapp_threads'
+      when exists (select 1 from public.whatsapp_threads t
+                     join public.whatsapp_messages x on x.thread_id = t.id
+                    where t.account_id = any (p_customers) and x.created_at >= p_since)
+        then 'whatsapp_messages'
+      -- Their papers: uploaded, filed, taken off again, sent by chat and passed on, asked for.
+      when exists (select 1 from public.files x
+                    where x.account_id = any (p_customers) and x.purpose = 'customer_document'
+                      and x.created_at >= p_since) then 'files'
+      when exists (select 1 from public.documents x
+                    where x.account_id = any (p_customers)
+                      and (x.filed_at >= p_since or x.unfiled_at >= p_since)) then 'documents'
+      when exists (select 1 from public.document_intakes x
+                    where x.account_id = any (p_customers)
+                      and (x.created_at >= p_since
+                           or (x.state_changed_at >= p_since and x.decided_by is not null)))
+        then 'document_intakes'
+      when exists (select 1 from public.document_requests x
+                    where x.account_id = any (p_customers) and x.requested_at >= p_since)
+        then 'document_requests'
+      -- About either: work in the Agent Inbox, an assistant's action, a duplicate card a person
+      -- decided on, a request about their data.
+      when exists (select 1 from public.inbox_items x
+                    where x.subject_id = any (p_customers || p_leads) and x.updated_at >= p_since)
+        then 'inbox_items'
+      when exists (select 1 from public.agent_actions x
+                    where x.input_json ->> 'opportunityId'
+                          = any (array(select l::text from pg_catalog.unnest(p_leads) l))
+                      and (x.created_at >= p_since or x.decided_at >= p_since))
+        or exists (select 1 from public.agent_actions x
+                    where x.input_json ->> 'accountId'
+                          = any (array(select a::text from pg_catalog.unnest(p_customers) a))
+                      and (x.created_at >= p_since or x.decided_at >= p_since))
+        or exists (select 1 from public.agent_actions x
+                    where x.input_json ->> 'threadId'
+                          = any (array(select t.id::text from public.whatsapp_threads t
+                                        where t.account_id = any (p_customers)))
+                      and (x.created_at >= p_since or x.decided_at >= p_since))
+        then 'agent_actions'
+      when exists (select 1 from public.duplicate_candidates x
+                    where x.account_id = any (p_customers) and x.decided_at >= p_since)
+        or exists (select 1 from public.duplicate_candidates x
+                    where x.other_account_id = any (p_customers) and x.decided_at >= p_since)
+        or exists (select 1 from public.duplicate_candidates x
+                    where x.kind = 'lead' and x.opportunity_id = any (p_leads)
+                      and x.decided_at >= p_since)
+        or exists (select 1 from public.duplicate_candidates x
+                    where x.other_opportunity_id = any (p_leads) and x.decided_at >= p_since)
+        then 'duplicate_candidates'
+      when exists (select 1 from public.privacy_requests x
+                    where x.opportunity_id = any (p_leads) and x.created_at >= p_since)
+        or exists (select 1 from public.account_contacts ac
+                     join public.privacy_requests x on x.contact_id = ac.contact_id
+                    where ac.account_id = any (p_customers) and x.created_at >= p_since)
+        then 'privacy_requests'
+    end
+  );
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.retention_contact(uuid[], uuid[], timestamptz) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
+--> statement-breakpoint
+
+-- 5. Whether there was no contact about one lead itself since the cutoff (step 4) and nothing still
+--    uses it, but for its open duplicate card: one that names a lead joined away or archived is on
+--    no screen, so nobody could ever close it, and it holds nothing.
 create or replace function app.lead_idle(p_lead uuid, p_cutoff timestamptz) returns boolean
   language plpgsql stable set search_path = '' as $$
 begin
@@ -109,22 +264,6 @@ begin
         from public.opportunities o
        where o.id = p_lead
          and o.anonymised_at is null
-         and o.created_at < p_cutoff
-         and o.updated_at < p_cutoff
-         and o.state_changed_at < p_cutoff
-         and not exists (select 1 from public.calls x
-                          where x.opportunity_id = o.id
-                            and (x.started_at >= p_cutoff or x.created_at >= p_cutoff))
-         and not exists (select 1 from public.tasks x
-                          where x.opportunity_id = o.id
-                            and (x.updated_at >= p_cutoff or x.due_at >= p_cutoff))
-         and not exists (select 1 from public.sizings x
-                          where x.opportunity_id = o.id and x.created_at >= p_cutoff)
-         and not exists (select 1 from public.inbox_items x
-                          where x.subject_id = o.id and x.updated_at >= p_cutoff)
-         and not exists (select 1 from public.agent_actions x
-                          where x.input_json ->> 'opportunityId' = o.id::text
-                            and (x.created_at >= p_cutoff or x.decided_at >= p_cutoff))
          and (o.archived_at is not null
               or (not exists (select 1 from public.duplicate_candidates x
                                 join public.opportunities l on l.id = x.other_opportunity_id
@@ -134,17 +273,16 @@ begin
                                     join public.opportunities l on l.id = x.opportunity_id
                                    where x.other_opportunity_id = o.id and x.state = 'open'
                                      and l.archived_at is null))))
-  );
+  ) and app.retention_contact('{}', array[p_lead], p_cutoff) is null;
 end
 $$;
 --> statement-breakpoint
 
--- 5. Whether nothing about a customer, or about any customer joined into it, has changed since the
---    cutoff and nothing else uses them now: in no duplicate card a screen shows open, sharing none
---    of their people with a customer outside, and the timeline, relationships with every company,
---    people, phones, consents, sites, Agent Inbox items and WhatsApp chats of all of them older than
---    the cutoff; and no request of theirs about their data in hand, or logged since the cutoff. A
---    joined customer an erasure blanked before holds nothing by its own row.
+-- 6. Whether there was no contact with a customer, or with any customer joined into it, since the
+--    cutoff (step 4) and nothing else uses them now: in no duplicate card a screen shows open,
+--    sharing none of their people with a customer outside, and no request of theirs about their data
+--    in hand. Their leads are asked one by one (step 5). A joined customer an erasure blanked before
+--    holds nothing by its own row.
 create or replace function app.customer_idle(p_account uuid, p_cutoff timestamptz)
   returns boolean
   language plpgsql stable set search_path = ''
@@ -158,10 +296,6 @@ begin
         from public.accounts a
        where a.id = p_account
          and a.anonymised_at is null
-         and a.updated_at < p_cutoff
-         and not exists (select 1 from public.accounts x
-                          where x.id = any (v_ids) and x.anonymised_at is null
-                            and x.updated_at >= p_cutoff)
          and not exists (select 1 from public.duplicate_candidates x
                            join public.accounts one on one.id = x.account_id
                            join public.accounts other on other.id = x.other_account_id
@@ -176,42 +310,21 @@ begin
                            from public.account_contacts ac
                            join public.account_contacts x on x.contact_id = ac.contact_id
                           where ac.account_id = any (v_ids) and not (x.account_id = any (v_ids)))
-         and not exists (select 1 from public.activities x
-                          where x.account_id = any (v_ids) and x.created_at >= p_cutoff)
-         and not exists (select 1 from public.account_entities x
-                          where x.account_id = any (v_ids) and x.updated_at >= p_cutoff)
-         and not exists (select 1 from public.customer_sites x
-                          where x.account_id = any (v_ids) and x.updated_at >= p_cutoff)
-         and not exists (select 1 from public.inbox_items x
-                          where x.subject_id = any (v_ids) and x.updated_at >= p_cutoff)
-         and not exists (select 1 from public.whatsapp_threads x
-                          where x.account_id = any (v_ids) and x.last_inbound_at >= p_cutoff)
-         and not exists (select 1
-                           from public.account_contacts ac
-                           join public.contacts c on c.id = ac.contact_id
-                          where ac.account_id = any (v_ids)
-                            and (ac.updated_at >= p_cutoff or c.updated_at >= p_cutoff
-                                 or exists (select 1 from public.contact_phones p
-                                             where p.contact_id = c.id and p.updated_at >= p_cutoff)
-                                 or exists (select 1 from public.consents k
-                                             where k.contact_id = c.id and k.updated_at >= p_cutoff)))
          and not exists (select 1
                            from public.account_contacts ac
                            join public.privacy_requests r on r.contact_id = ac.contact_id
-                          where ac.account_id = any (v_ids)
-                            and (r.state not in ('answered', 'refused') or r.created_at >= p_cutoff))
+                          where ac.account_id = any (v_ids) and r.state not in ('answered', 'refused'))
          and not exists (select 1
                            from public.opportunities o
                            join public.privacy_requests r on r.opportunity_id = o.id
-                          where o.account_id = any (v_ids)
-                            and (r.state not in ('answered', 'refused') or r.created_at >= p_cutoff)))
-  );
+                          where o.account_id = any (v_ids) and r.state not in ('answered', 'refused')))
+  ) and app.retention_contact(v_ids, '{}', p_cutoff) is null;
 end
 $$;
 --> statement-breakpoint
 
--- 6. Whether a lead may be anonymised now: nothing keeps it or its customers (step 3), they are idle
---    (step 5), and so is every lead of theirs, in every company, this one included. They go with all
+-- 7. Whether a lead may be anonymised now: nothing keeps it or its customers (step 3), they are idle
+--    (step 6), and so is every lead of theirs, in every company, this one included. They go with all
 --    their leads at once; one live lead keeps them all. A lead already anonymised is passed over. The
 --    leads of a group are all on the customer at the top: no command leaves one on a customer that is
 --    joined away, so one found there keeps everybody, since nobody can say how it came to be there.
@@ -240,7 +353,7 @@ end
 $$;
 --> statement-breakpoint
 
--- 7. A join changes who is judged together as much as its undoing does: it can end a reason (a
+-- 8. A join changes who is judged together as much as its undoing does: it can end a reason (a
 --    company that knew the customer with no lead there gets one), so both clear every mark of both
 --    customers' leads but the lead's own facts. Those still kept are marked again on the next run.
 create or replace function app.retention_kept_lapse_merge() returns trigger
@@ -266,14 +379,14 @@ create trigger customer_merges_retention_kept_lapse
   for each row execute function app.retention_kept_lapse_merge();
 --> statement-breakpoint
 
--- 8. The leads kept for a join alone are looked at again on the next run. No index holds the reason,
+-- 9. The leads kept for a join alone are looked at again on the next run. No index holds the reason,
 --    so this reads every lead once.
 update public.opportunities
    set retention_kept_at = null, retention_kept_reason = null
  where retention_kept_reason = 'merge';
 --> statement-breakpoint
 
--- 9. The papers of customers who go: those filed for them, with the last digits of the identity
+-- 10. The papers of customers who go: those filed for them, with the last digits of the identity
 --    numbers on them, every upload never filed, the papers sent by chat and never filed, and the
 --    visit times offered and not chosen. What app.erase_privacy_projects() takes of a customer erased
 --    whole with nothing kept, which only a person's request may open; a paper of a project stays with
@@ -319,7 +432,7 @@ $$;
 revoke execute on function app.retention_papers(uuid[], uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
 --> statement-breakpoint
 
--- 10. Anonymises the customers of the named leads of one company of the request, one customer at a
+-- 11. Anonymises the customers of the named leads of one company of the request, one customer at a
 --     time with every customer joined into it and all their leads in every company, and marks kept,
 --     with the reason, the named leads in p_kept that are (so the window passes them by). For each:
 --     the customers are held in id order, then their leads, their people and their chats, skipping
@@ -399,7 +512,7 @@ begin
   v_cutoff := pg_catalog.now() - pg_catalog.make_interval(months => p_months);
 
   -- The leads found kept, each with its reason: the window passes them by until the customer stops
-  -- being a dealer, or a join or its undoing changes who is judged together (step 7).
+  -- being a dealer, or a join or its undoing changes who is judged together (step 8).
   update public.opportunities o
      set retention_kept_at = pg_catalog.now(), retention_kept_reason = k.reason
     from (select x.id, app.lead_kept_reason(x.id) as reason
@@ -467,7 +580,7 @@ begin
       continue when exists (select 1 from pg_catalog.unnest(v_leads) l(id)
                              where not app.lead_is_stale(l.id, v_cutoff));
 
-      -- Their papers (step 9), and the files the person sent on WhatsApp.
+      -- Their papers (step 10), and the files the person sent on WhatsApp.
       select p.files, p.audit into v_files, v_paper_ids
         from app.retention_papers(v_ids, v_threads) p;
       if app.retention_takes_chat_files() then
