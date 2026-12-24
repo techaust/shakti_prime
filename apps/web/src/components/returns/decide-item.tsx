@@ -16,6 +16,7 @@ import { lineQty, undecided } from '../../screens/returns';
 import { SaveFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useReturnActed } from './return-tasks';
 
 const WAYS = ['storage', 'surplus', 'scrapped'] as const;
 type Way = (typeof WAYS)[number];
@@ -160,6 +161,7 @@ function DecideForm({
   const [tried, setTried] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const dispose = useCommand(disposeReturn);
+  const acted = useReturnActed();
   const qty = lineQty(typed, left);
   const changed = (what: () => void) => {
     what();
@@ -202,6 +204,7 @@ function DecideForm({
       },
       () => {
         onUnsaved(false);
+        acted();
         toast.success(last && whole ? t('allDecided') : t('decided', { item: line.itemName }));
         router.refresh();
       },

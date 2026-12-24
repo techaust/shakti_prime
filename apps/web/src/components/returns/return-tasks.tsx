@@ -42,7 +42,11 @@ type Task = ReturnAct | 'cancel';
 const TasksContext = createContext<{
   open: (task: Task, returnFocusTo: ReturnFocusTo) => void;
   place: RefObject<HTMLDivElement | null>;
-}>({ open: () => undefined, place: { current: null } });
+  acted: () => void;
+}>({ open: () => undefined, place: { current: null }, acted: () => undefined });
+
+/** Told when a step is done beside the questions: the keyboard then keeps its place on the page. */
+export const useReturnActed = () => use(TasksContext).acted;
 
 /**
  * The questions of a return's page, one open at a time, for the buttons anywhere on it: taking the
@@ -87,6 +91,7 @@ export function ReturnTasks({
           setTask(next);
         },
         place,
+        acted,
       }}
     >
       {children}
@@ -166,7 +171,14 @@ function CancelQuestion({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps)
 export function ReturnPlace({ label, children }: { label: string; children: ReactNode }) {
   const { place } = use(TasksContext);
   return (
-    <div ref={place} role="group" aria-label={label} tabIndex={-1} className="rounded-xl">
+    <div
+      ref={place}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      // With nothing to wait for it takes no room, and still holds the keyboard's place.
+      className="rounded-xl empty:absolute"
+    >
       {children}
     </div>
   );
