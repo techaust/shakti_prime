@@ -207,7 +207,7 @@ test.describe('a General Manager', () => {
     await openHome(page);
     await expect(title(page, 'Today')).toBeVisible();
     const past = page.getByRole('region', { name: 'Past its limit' });
-    await expect(past.getByText('Goods from Marudhar Cables are late')).toBeVisible();
+    await expect(past.getByText('Goods from Sambhar Cables are late')).toBeVisible();
     await expect(past.getByText(/^\d+ projects are late$/)).toBeVisible();
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();

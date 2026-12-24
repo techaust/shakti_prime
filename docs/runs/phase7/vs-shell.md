@@ -632,6 +632,14 @@ Making them showed a fault in every picture of a staff page: the counts of the b
 - `/settings` and `/admin/teams` have lines of their own in `js-budget.json`: they need the owner's `checks-ok`.
 - `/calling` has 0.6 kB of room and eight more pages 1.0 to 1.3, so an area that adds to one of them must give weight back.
 
+### 24-12-2026, the lead: the pictures, after two of GitHub's runs
+
+Taken from the runs, each looked at: 439 and then 104. `main` to #479 is in. For the seat, on fresh databases in the Linux image:
+- **New, so GitHub cannot make them:** `menu-executive`, `menu-tele-caller`, `person-menu`, `settings` in the three projects, and `phone-bar` on the phone (`shell.spec.ts:668`, `:680`, `:942`, `:1368`, `:715`).
+- **`stock-valuation-month` holds the message that something was saved** (a green edge over its first line on the phone, a line at its foot on the computer): the journey waits until it has gone, then the picture. Look for others of the kind among the element pictures.
+- **`project-documents`** (`document-collection.spec.ts:48`) failed again in dark and on the phone with no new picture: see whether it stands still.
+- `support/parts.ts` no longer reads folders that change under it; `settings-page.test.ts` knows Teams; the letter after wrong passwords names the menu as it now is.
+
 ## Review
 
 ### 23-12-2026, seat 11, lane 781: second review
