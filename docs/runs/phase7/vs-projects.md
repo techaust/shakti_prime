@@ -670,10 +670,17 @@ All tried on the database, unless it says read.
 - The packs for the electricity company, the handover kit and the job cost sheet: their file rules are read, not tried.
 
 ### 24-12-2026 (UTC), seat 14 (lane 1006): check of the fixes
-In progress; the browser waits for the build. Proven so far on the database (54331), with my own scripts:
+In progress. The database part and the reading are done; the browser waits for the build, which waits for the lock (18:47 UTC).
 
-- **D1, D2 with two people at once:** 320 rounds of an answer against *Portal details* (two approvals, with and without a day, with and without `shown`), and held one after the other in all four orders: with `shown`, 160 rounds, nothing lost. Without it an approval's day was taken off in 26 of 80 rounds; both forms of the pages send it.
-- **People:** two managers, 50 rounds: one is saved, the other refused with the name. A visit booked against people saved from an older page, 30 rounds: the engineer the visit adds is never taken off.
-- **D3 to D6:** 11,062 comparisons of the lists and the bands with the tables asked directly (seven people, both pools, projects made at random): none different. With the old `app.projects_goods()` put back for a moment the same script finds 18. An engineer's filing, 30 rounds: refused where the page offers none, saved where they own the customer.
+Proven on the database (54331), with my own scripts:
 
-Found so far, each low unless it says more: a General Manager is offered *File it* for an identity or bank paper that they may not file (medium, read); a stored day before 13-02-2024 stops every other change of *Portal details*; an approver who does not write projects cannot record an approval; the sanctioned load can be changed in the moment the papers are being sent; an answer's day before the hand-in still passes through *Portal details*.
+- **D1, D2 with two people at once:** 320 rounds of an answer against *Portal details* (two approvals, with and without a day, with and without `shown`), and held one after the other in all four orders: with `shown`, 160 rounds, nothing lost. Without it an approval's day was taken off in 26 of 80 rounds; both forms of the pages send it, and nothing else calls the two commands.
+- **People:** two managers, 50 rounds: one is saved, the other refused with the name. A visit booked against people saved from an older page, 30 rounds: the engineer the visit adds is never taken off. A step marked done by two, 50 rounds: one, and "already done".
+- **D3 to D6:** 11,042 comparisons of the lists and the bands with the tables asked directly (seven people, `app_user` and `app_reader`, projects made at random): none different. With the old `app.projects_goods()` put back for a moment the same script finds 18. An engineer's filing, 30 rounds: refused where the page offers none, saved where they own the customer.
+- **0476:** `app.projects_goods()` differs from 0475 by the order's state alone; both functions are definers with an empty `search_path`; `app.project_changed_by()` is executable by `app_user` alone, answers a person who writes that project and nobody else of the nineteen roles and principals, no other company, no field but the two forms' own, and ids alone. The names come from `principals`, which every signed-in person reads.
+
+Read: the five removed reads' tests case by case (each question about who sees what is asked again); the merge of `feat/vs-kit-rows`; the changed journeys' text.
+
+Found so far, each low unless it says more: a General Manager is offered *File it* for an identity or bank paper that they may not file (medium, read); a stored day before 13-02-2024 stops every other change of *Portal details*; an approver who does not write projects cannot record an approval; the sanctioned load can be changed in the moment the papers are being sent; an answer's day before the hand-in still passes through *Portal details*; "on 1 project" does not say that it is another one.
+
+Still to look at in the browser: S1 to S6, S10 to S15 and S17; S7 at 1280 and 1440 px both ways; S8 with two pages; S9 in px at 320 and 400; S16 on hold and going on, on a computer and a phone. Then eleven mends taken out one at a time, to see their tests fail.
