@@ -1,6 +1,6 @@
 seat: 1
 max_agents: 2
-updated: 24-12-2026 13:02 UTC
+updated: 24-12-2026 14:37 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 880
@@ -10,14 +10,6 @@ run_file: docs/runs/phase7/vs-sales.md
 wait_for: report: vs-sales done
 done_when: review: vs-sales done
 note: Opens when vs-sales is reported done. Tier A in what it shows of money. A quote and a dealer's order from the first press to the last by a person in a hurry on a slow line: what stands on the screen is what is stored, at every moment (your eye for that from the price lists); prices, tax and credit against the records by a script of your own; who sees a price, a limit, a margin; two people on one quote; a price list approved meanwhile. Then beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, by keyboard, with your own scores.
-
-lane: 921
-role: fix
-branch: feat/vs-settings-people
-run_file: docs/runs/phase7/vs-settings-people.md
-wait_for: none
-done_when: report: vs-settings-people fixes
-note: Beside the homes of the work: start now. Another seat built it and is busy with something else; the review and the lead's ruling stand in the run file. Findings 1 to 3 first.
 
 lane: 952
 role: build
