@@ -197,6 +197,10 @@ Findings 1 and 3 to 16 are mended, and the lead's three answers are in. Stands o
 
 **A fresh database is needed for the rest:** `pnpm test:security` in full, then the journeys `hr`, `incentives`, `salary-sheet`, `who-sees-pay` and `help` in light, dark and phone. The database of 54332 holds this slice's migrations under their times before the merge, so it would skip `main`'s newer ones.
 
+### 25-12-2026, the lead: GitHub in place of the fresh database
+
+Not to be waited for: every suite and every journey runs on GitHub for this commit, each on an empty database of its own; the lead writes here what it finds beside pictures. `feat/vs-people` holds its last mends, Money's last points and `main` (#491): take it in, finish what needs no database, and report `vs-people-hr fixes` with the list of pictures.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
