@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads inside one company at a time, and no new write. It becomes A if any read is made to cross companies in one statement |
 | Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026 |
-| State | the early check is built and waits for the whole security run on a new database; no screen |
-| Next step | the lead reads the early check; then the screens |
+| State | the early check is built and reported, the whole security suite green on `d969f3726`; no screen |
+| Next step | the lead reads the early check and answers its four questions; then the screens |
 
 ## Brief
 This is Part B of the brief of [vs-home](vs-home.md), moved here as it stood. It builds the homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR on that slice's frame. Its points keep their numbers, 13 to 19, and its reads theirs. Points 1 to 8 (the frame), the table of the reads that exist (E1 to E26), "Where a line opens", "What the drawing shows and the product cannot do", the shared rules and the review checklist are in `vs-home.md` and hold here too. Where this brief says otherwise, [the borders between the briefs](visual-borders.md) hold: section 3 there gives several of the reads below to another slice, and this one imports them.
@@ -220,17 +220,20 @@ In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-wai
 
 | Check | Result |
 |---|---|
-| `pnpm test:security`, whole, on a new database | **the lead's to run**: the migrations were renumbered after `main` was taken in, so this slot's database no longer takes them |
-| Domain suite on this slot's used database, before `main` was taken in | 4,153 of 4,157 passed. Of the four, one was this slice's (a list read past its first page; mended, 72 of 72 since), one the two ids above, and two `main` has mended since (`admin-lists`, `lead-guard`) |
-| Web suite on the same | 959 of 963 passed, 3 skipped; `sync.test.ts` failed as `vs-home` reported it does on a used database |
-| 20 files of the db suite (roles by company, grants, policies, isolation) | 1,636 passed |
+| `pnpm test:security`, whole, run by the lead on `d969f3726`, on a new database, not from the cache, ended 12:01 UTC on 24-12-2026 | **green**: db 3,978 passed (123 files); domain 4,161 passed (234 files); web 960 passed, 3 skipped (83 files). The four failures of the domain suite and the one of web that this slot's used database had shown before `main` was taken in did not come again |
 | Typecheck; `pnpm lint`, whole; `pnpm format:check`; `pnpm copy-lint` | passed |
 | Unit tests | contracts 382, db 249, domain 4,648 and web 3,900 passed, 1 skipped |
 | `pnpm build` | passed, before `main` was taken in |
-| `js-budget` | `/home` 183.6 of 185 kB. **Over, by the areas meeting and not by this slice:** `/customers/[accountId]` 193.2 of 193, `/projects` 193.2 of 192, `/procurement/orders/[id]/edit` 188.0 of 188 |
+| `js-budget`, before `main` was taken in | `/home` 183.6 of 185 kB. **Over, by the areas meeting and not by this slice:** `/customers/[accountId]` 193.2 of 193, `/projects` 193.2 of 192, `/procurement/orders/[id]/edit` 188.0 of 188 |
 | `check-doc-links.py` | one, `fu-label-files.md`, which came with the line |
 
 **Not run:** the journeys and pictures (no screen; and the one journey named above); the reads by several people at once.
+
+**Questions for the lead**
+1. No I3 and no I4: confirmed? The read with the day's reminders grows with the history of all companies; two years of it does not need the index.
+2. Should `homeVisits()` of `vs-home` count what the schedule shows, so that the General Manager's and the Executive's number is the page's (finding 2)?
+3. Will `vs-people` show leave taken today as away on the day itself (finding 4)?
+4. Should Home's two lines of purchase orders open Buying's list and not the stock report? Both hold the same rows, and Buying's is where the person acts. The addresses of `vs-home` stand as they were.
 
 **Assumptions**
 - *Goods coming in* are the orders sent and not whole, Buying's *Due in*; one approved and not sent is work for whoever sends it, and is late among the late ones only. A receipt that was reversed is not on the day's line.
