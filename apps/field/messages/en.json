@@ -178,7 +178,7 @@
     "reasons": {
       "state_changed": "Someone at the office moved this on before your change arrived, so it was not made.",
       "field_newer_on_server": "Someone else changed this after you did. Choose which one is right.",
-      "claim_changed": "This claim was also changed on the website. Choose the one to keep. If you sent it for approval, the one you keep is sent.",
+      "claim_changed": "This claim was also changed on the website or another phone. Choose the one to keep. If you sent it for approval, the one you keep is sent.",
       "record_removed": "This is no longer on your list, so your change was not made.",
       "stock_short": "There was not enough stock for this, so it was not recorded.",
       "step_already_done": "Someone else had already marked this step done, so there was nothing left to change."
@@ -217,6 +217,8 @@
       "qc_no_checklist": "This step no longer has a checklist.",
       "slot_not_started": "This visit has not started yet, so it cannot be marked done.",
       "own_employee_missing": "You are not on this company's staff list yet, so this was not recorded. Ask HR to add you.",
+      "attendance_site_left_out": "The office has a site for this job now, so the check-in was not recorded. Go to Check in, choose the job again and check in there.",
+      "attendance_not_checked_in": "The office does not have you checked in at this job, or you had already checked out of it, so this check-out was not recorded.",
       "attendance_visit_missing": "This site was not one of your visits, so the check-in was not recorded. Ask your manager to add you to the job.",
       "attendance_selfie_missing": "Your photo for this check-in could not be used, so it was not recorded. Take the photo again and check in.",
       "expense_receipt_missing": "A receipt photo could not be used, so the claim was not saved. Make the claim again with a new photo.",
@@ -226,7 +228,9 @@
       "qc_not_signed_off": "It could not be marked done. The checklist of this step has to be signed off first.",
       "expense_receipts_missing": "A receipt photo was missing on one of the spends, so the claim was not sent. Open it under Claims, add the photo and send it again.",
       "expense_claim_missing": "This claim is not at the office, so it was not sent. Make the claim again.",
-      "expense_claim_not_draft": "This claim was already sent for approval, so this change to it was not made."
+      "expense_claim_not_draft": "This claim was already sent for approval, so this change to it was not made.",
+      "expense_claim_lines_differ": "The office already has this claim with other spends, so these were not saved. Open the claim under Claims to see it.",
+      "changed_since_read": "This claim was changed at the office after you began, so your change was not made. Open the claim under Claims and make the change again."
     },
     "claimWords": "₹{total}: {spends}",
     "spendWords": "{what} ₹{amount}",
@@ -346,7 +350,7 @@
     "turnOnLocation": "Or turn on location on your phone.",
     "tryAgain": "Find me again",
     "noOffice": "No office is set up for checking in yet.",
-    "noSite": "The office has no site for {job} yet, so you cannot check in there. Ask your manager to add it.",
+    "noSite": "No place is set for this job yet.",
     "noSitePosition": "This job's site has no map point yet.",
     "withoutPlace": "You can still check in, and the office looks at it later.",
     "distance": "{away} from {place}",

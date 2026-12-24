@@ -676,7 +676,7 @@ describe('what the phone truly says', () => {
   describe('a claim', () => {
     const spend = (description: string, amount = '640.00') => ({
       id: newId(),
-      category: 'fuel',
+      category: 'fuel' as const,
       spentOn: '2026-03-02',
       amount,
       description,
@@ -702,10 +702,8 @@ describe('what the phone truly says', () => {
       executeCommand(of.phone.phone.principal, { entityIds: [E] }, updateExpenseClaim, {
         id,
         entityId: E,
-        lines: lines as Parameters<typeof updateExpenseClaim.handler>[1]['lines'],
-        ...(seen === undefined
-          ? {}
-          : { seen: { lines: seen as Parameters<typeof updateExpenseClaim.handler>[1]['lines'] } }),
+        lines,
+        ...(seen === undefined ? {} : { seen: { lines: seen } }),
       });
     /** What the office has of the claim, as the phone is sent it. */
     const held = (phone: FieldPhone, id: string) => {

@@ -113,12 +113,16 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   // F4: a check-in or a claim refused.
   own_employee_missing: 'conflicts.refused.own_employee_missing',
   attendance_visit_missing: 'conflicts.refused.attendance_visit_missing',
+  attendance_site_left_out: 'conflicts.refused.attendance_site_left_out',
+  attendance_not_checked_in: 'conflicts.refused.attendance_not_checked_in',
   attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
   expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
   expense_project_missing: 'conflicts.refused.expense_project_missing',
   expense_receipts_missing: 'conflicts.refused.expense_receipts_missing',
   expense_claim_missing: 'conflicts.refused.expense_claim_missing',
   expense_claim_not_draft: 'conflicts.refused.expense_claim_not_draft',
+  expense_claim_lines_differ: 'conflicts.refused.expense_claim_lines_differ',
+  changed_since_read: 'conflicts.refused.changed_since_read',
 };
 
 /** A change refused to a claim the office has: the claim is still under Claims, to open again. */

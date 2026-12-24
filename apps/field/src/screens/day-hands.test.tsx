@@ -364,6 +364,71 @@ describe('a claim the office has', () => {
     TEST_MS,
   );
 
+  it.each([['mine'], ['theirs']])(
+    'changed on the website between the pull and the push, is the same choice: %s',
+    async (side) => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      at.office.setOnline(false);
+      await press(t('expenses.addLine'));
+      await fill('90', 'Tea');
+      await saveSpend();
+      // Handed over and gone on with: two changes of the claim wait, and its sending after them.
+      await at.phone.today();
+      await waitFor(async () => {
+        expect((await outbox()).filter((r) => r.status === 'pending')).toHaveLength(1);
+      });
+      await tab('expenses');
+      await press(t('expenses.addLine'));
+      await fill('45', 'Water');
+      await saveSpend();
+      await press(t('expenses.send'));
+      expect(await screen.findByText(t('expenses.sent'))).toBeTruthy();
+      expect((await outbox()).map((r) => r.name)).toEqual([
+        'finance.expense.claim.update',
+        'finance.expense.claim.update',
+        'finance.expense.claim.submit',
+      ]);
+      // The pull of this round has passed when the website's change comes.
+      const push = mockPhone.api.syncPush;
+      let changed = false;
+      mockPhone.api.syncPush = (...args) => {
+        if (!changed) onWebsite(at, adding(spend(at, 'Toll', '500.00')));
+        changed = true;
+        return push(...args);
+      };
+      at.office.setOnline(true);
+      await at.phone.wake();
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
+      });
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Toll 500.00']]);
+      // One choice, of the claim as the person last had it, and its sending waits behind it.
+      expect((await outbox()).map((r) => r.status)).toEqual(['conflict', 'pending']);
+      await tab('conflicts');
+      expect(await screen.findByText(t('conflicts.reasons.claim_changed'))).toBeTruthy();
+      await pick(side === 'mine' ? /Tea ₹90\.00, Water ₹45\.00/ : /Toll ₹500\.00/);
+      await press(t('conflicts.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([
+        [
+          'Diesel for the van 640.00',
+          ...(side === 'mine' ? ['Tea 90.00', 'Water 45.00'] : ['Toll 500.00']),
+        ],
+      ]);
+    },
+    TEST_MS,
+  );
+
   it.each([['newClaim'], ['giveUp']])(
     'sent from the website while more is typed here, shows both, and %s loses neither unseen',
     async (what) => {
@@ -529,7 +594,7 @@ describe('a check-in', () => {
   );
 
   it(
-    'is not offered at a job with no site, which is named, and never becomes one at the office',
+    'at a job with no site is made there, says that no place is set, and claims no distance',
     async () => {
       const at = await opened();
       const noon = new Date(Date.now()).toISOString();
@@ -537,13 +602,67 @@ describe('a check-in', () => {
       at.office.put('schedule_slots', officeId(), slotRecord(at.projectId, at.stepId, noon));
       await at.phone.wake();
       await tab('checkIn');
-      expect(
-        await screen.findByText(t('checkIn.noSite', { job: 'Bhanwar Lal, Kishangarh' })),
-      ).toBeTruthy();
-      expect(screen.queryByRole('radio', { name: /Bhanwar Lal/ })).toBeNull();
-      expect(screen.getByRole('radio', { selected: true }).props.accessibilityLabel).not.toMatch(
-        /Survey/,
-      );
+      // The visit stands first and chosen, as any other.
+      await waitFor(() => {
+        expect(screen.getByRole('radio', { selected: true }).props.accessibilityLabel).toMatch(
+          /Bhanwar Lal.*Survey/,
+        );
+      });
+      expect(await screen.findByText(t('checkIn.noSite'))).toBeTruthy();
+      expect(screen.getByText(t('checkIn.withoutPlace'))).toBeTruthy();
+      expect(screen.queryByText(/ m from | km from /)).toBeNull();
+      at.office.setOnline(false);
+      await press(t('checkIn.takePhoto'));
+      await press('shutter');
+      expect(await screen.findByText(t('checkIn.inTitle'))).toBeTruthy();
+      // The office enters the site while the person is in: they leave the job as they came to it.
+      at.office.put('projects', at.projectId, projectRecord(at.siteId));
+      await press(t('checkIn.checkOut'));
+      await press(t('checkIn.askOutYes'));
+      await press('shutter');
+      await waitFor(async () => {
+        expect(await outbox()).toHaveLength(2);
+      });
+      expect(at.office.checkIns.size).toBe(0);
+      at.office.put('projects', at.projectId, { ...projectRecord(at.siteId), siteId: null });
+      at.office.setOnline(true);
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(at.office.checkIns.size).toBe(2);
+      });
+      for (const [i, type] of ['site_in', 'site_out'].entries()) {
+        const sent = [...at.office.checkIns.values()][i];
+        expect(sent).toMatchObject({ type, projectId: at.projectId, geo: HERE });
+        expect(sent).not.toHaveProperty('siteId');
+      }
+    },
+    TEST_MS,
+  );
+
+  it(
+    'of a job that has a site by the time it is sent is refused in words, and nothing is lost',
+    async () => {
+      const at = await opened();
+      at.office.put('projects', at.projectId, { ...projectRecord(at.siteId), siteId: null });
+      await at.phone.wake();
+      await tab('checkIn');
+      await pick(/Bhanwar Lal/);
+      at.office.setOnline(false);
+      await press(t('checkIn.takePhoto'));
+      await press('shutter');
+      await waitFor(async () => {
+        expect(await outbox()).toHaveLength(1);
+      });
+      at.office.put('projects', at.projectId, projectRecord(at.siteId));
+      at.office.setOnline(true);
+      await at.phone.wake();
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
+      });
+      await tab('conflicts');
+      expect(await screen.findByText(t('conflicts.refused.attendance_site_left_out'))).toBeTruthy();
+      expect(at.office.checkIns.size).toBe(0);
+      expect(await outbox()).toHaveLength(1);
     },
     TEST_MS,
   );
