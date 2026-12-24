@@ -554,3 +554,9 @@ Light and dark score the same.
 - Not checked: the whole security suite and the journeys (the builder's runs stand for them), Lighthouse, `EXPLAIN` again (the figures of the early check are older than the last merges), a receipt from the hosted file store, and the merges line by line.
 
 The database on 54332 holds rows named `R876`, paid months and a recorded month from this review: make it fresh before any picture is taken.
+
+### 24-12-2026, seat 16 (lane 1039): the second look
+**Under way: no verdict yet.** Made on `3a448b63c` (the code is `6d350baeb`), with a new database, the production build on 3031 and people made for this review. "Ran" means tried with the real commands, the database or the browser; "read" means from the code only.
+
+- Ran so far, with the commands on two connections: findings 1, 2, 5 and 9 as they were found, each refused now and nothing moved.
+- Found so far: marking a daily check compares two counts, not the records and orders the page listed; a match of a record a colleague has matched meanwhile is refused with a sentence that says neither who nor what.
