@@ -36,6 +36,8 @@ const waiting = (canApprove: boolean): LeaveToDecideDto => ({
   canTakeBack: true,
   canCancel: false,
   balance: 9,
+  leftAfter: 6,
+  othersAway: { count: 0, names: [] },
   canApprove,
 });
 
