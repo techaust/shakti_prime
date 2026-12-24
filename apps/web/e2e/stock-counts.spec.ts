@@ -226,6 +226,21 @@ test.describe('a stock count', () => {
       await snap(page, 'count-to-count');
       await expectNoAxeViolations(page);
 
+      // With the text at double size on a phone the item's name keeps its room beside or under its
+      // bin, and nothing runs off the screen.
+      if (projectName() === 'phone') {
+        const name = page.getByRole('heading', { level: 2 }).first();
+        const text = (size: string) =>
+          page.evaluate((to) => {
+            document.documentElement.style.fontSize = to;
+          }, size);
+        await text('200%');
+        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+        expect(wide).toBeLessThanOrEqual(0);
+        expect((await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+        await text('');
+      }
+
       // The cable in the first bin: 38 metres on the shelf. Nothing typed is no count.
       await takeUp(page, first, cable.name);
       await (await hydrated(page.getByRole('button', { name: 'Save and go to the next' }))).click();

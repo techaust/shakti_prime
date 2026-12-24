@@ -21,13 +21,7 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { openPurchaseOrder, purchaseOrderOverdueSql } from '../procurement/order-queries';
 import { containsPattern, startsWithPattern } from '../search-text';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
-import {
-  belowReorderFor,
-  freeAtRule,
-  freeQty,
-  noMovementCutoff,
-  noMovementSince,
-} from './reports';
+import { belowReorderFor, freeAtRule, freeQty, noMovementCutoff, noMovementSince } from './reports';
 import {
   companiesOf,
   companyArray,
@@ -100,7 +94,10 @@ const itemListed = (
 };
 
 /** A reorder rule that says its item runs low to this person, over `rr`, at one hub when asked. */
-const lowRule = (ctx: Pick<Ctx, 'principal'>, hubId: string | undefined): SQL => sql`${belowReorderFor(ctx.principal)}
+const lowRule = (
+  ctx: Pick<Ctx, 'principal'>,
+  hubId: string | undefined,
+): SQL => sql`${belowReorderFor(ctx.principal)}
     ${hubId === undefined ? sql`` : sql`and rr.warehouse_id = ${hubId}`}`;
 
 interface Figures {
@@ -214,7 +211,11 @@ export async function listStockItems(
 }
 
 /** The items below a reorder level, once each, over the companies given. */
-const lowItems = (ctx: Pick<Ctx, 'principal'>, companies: readonly number[], hubId?: string): SQL => sql`
+const lowItems = (
+  ctx: Pick<Ctx, 'principal'>,
+  companies: readonly number[],
+  hubId?: string,
+): SQL => sql`
       select distinct rr.entity_id, rr.item_id from reorder_rules rr
        where rr.entity_id = any(${companyArray(companies)}) and ${lowRule(ctx, hubId)}`;
 
