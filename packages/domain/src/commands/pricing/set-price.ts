@@ -57,7 +57,7 @@ export const setPrice = defineCommand({
         });
       }
     }
-    if (input.draftOnly === true) await holdDraft(ctx, list.id);
+    await holdList(ctx, list.id, input.draftOnly === true);
     const eventEntityId = list.entityId ?? ctx.entityIds[0];
     if (eventEntityId === undefined) {
       throw new DomainError('forbidden', 'no entity in the request scope');
@@ -174,10 +174,15 @@ export const setPrice = defineCommand({
 
 /**
  * Reads the list again under a lock that `pricing.list.approve` and `pricing.list.archive` wait
- * for, and that waits for them, so the list stays a draft until the price is written. Prices typed
- * on one draft at once do not wait for one another.
+ * for, and that waits for them, so the list stays as it is until the price is written, and an
+ * approval counts it or is told of it. Prices typed on one draft at once do not wait for one
+ * another.
  */
-async function holdDraft(ctx: CommandContext, priceListId: string): Promise<void> {
+async function holdList(
+  ctx: CommandContext,
+  priceListId: string,
+  draftOnly: boolean,
+): Promise<void> {
   const pl = schema.priceLists;
   const [list] = await ctx.tx
     .select({ approvedAt: pl.approvedAt, archivedAt: pl.archivedAt })
@@ -188,7 +193,7 @@ async function holdDraft(ctx: CommandContext, priceListId: string): Promise<void
   if (list?.archivedAt !== null) {
     throw new DomainError('conflict', 'price list is closed', { reason: 'price_list_closed' });
   }
-  if (list.approvedAt !== null) {
+  if (draftOnly && list.approvedAt !== null) {
     throw new DomainError('conflict', 'price list is no longer a draft', {
       reason: 'price_list_not_draft',
     });

@@ -2,12 +2,14 @@ import {
   ArchiveKitInput,
   CreateKitInput,
   DomainError,
+  KitAsRead,
   KitDetailDto,
   newId,
   UpdateKitInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readKitDetail } from '../../queries/catalogue/item-detail';
@@ -52,7 +54,7 @@ async function insertComponents(ctx: CommandContext, kitId: string, components: 
 }
 
 /** Components as the audit trail keeps them, in item order so two sets compare line by line. */
-const auditedComponents = (components: Components) =>
+const auditedComponents = (components: readonly Components[number][]) =>
   [...components]
     .sort((a, b) => a.itemId.localeCompare(b.itemId))
     .map((c) => ({ itemId: c.itemId, qty: String(Number(c.qty)) }));
@@ -99,7 +101,8 @@ export const createKit = defineCommand({
 
 /**
  * `catalogue.kit.update`: the kit's code, name and components, the components replaced as a set.
- * Quotes already made keep the lines they recorded.
+ * Quotes already made keep the lines they recorded. The form sends the kit it opened with (`seen`):
+ * a new name alone would else put back what a colleague had changed.
  */
 export const updateKit = defineCommand({
   name: 'catalogue.kit.update',
@@ -111,6 +114,8 @@ export const updateKit = defineCommand({
   unmaskedFields: [
     // A stock code may be a barcode's number of twelve digits or more.
     'sku',
+    'seen.sku',
+    'seen.components.sku',
   ],
   constraintReasons: { kits_sku_unique: 'kit_sku_taken' },
   async handler(ctx, input) {
@@ -126,12 +131,23 @@ export const updateKit = defineCommand({
         reason: 'catalogue_kit_missing',
       });
     }
-    await assertLiveItems(ctx, input.components);
     const kc = schema.kitComponents;
+    const i = schema.items;
     const previous = await ctx.tx
-      .select({ itemId: kc.itemId, qty: kc.qty })
+      .select({ itemId: kc.itemId, sku: i.sku, name: i.name, unit: i.unit, qty: kc.qty })
       .from(kc)
+      .innerJoin(i, eq(i.id, kc.itemId))
       .where(eq(kc.kitId, input.kitId));
+    // Before the items are looked at, one of which may have left the catalogue with the change.
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { sku: before.sku, name: before.name, components: previous },
+        dto: KitAsRead,
+        by: { id: before.updatedBy, at: before.updatedAt },
+      });
+    }
+    await assertLiveItems(ctx, input.components);
     const [row] = await ctx.tx
       .update(schema.kits)
       .set({ sku: input.sku, name: input.name, updatedBy: ctx.principal.id })

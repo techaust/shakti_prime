@@ -1,5 +1,6 @@
 import {
   DomainError,
+  PRICES_BY_OTHERS_SHOWN,
   PriceSheetCountsDto,
   PriceSheetDto,
   ReadPriceSheetInput,
@@ -8,7 +9,7 @@ import {
   type TierListDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { istCalendarDate } from '../../numbering/financial-year';
 import {
@@ -113,6 +114,49 @@ export function priceSheetCountsQuery(input: Filter, lists: Lists): SQL {
       from ${sheetRows(input, lists)}`;
 }
 
+/**
+ * The prices other people than `principalId` set last on a list, the newest first, each with who
+ * set it and when. What the list copied from the one before it as it was made is no one's price.
+ */
+export async function pricesSetByOthers(
+  ctx: Pick<Ctx, 'tx'>,
+  priceListId: string,
+  principalId: string,
+) {
+  const log = schema.priceChangeLog;
+  const pli = schema.priceListItems;
+  const pl = schema.priceLists;
+  const i = schema.items;
+  const k = schema.kits;
+  return ctx.tx
+    .select({
+      id: log.id,
+      name: sql<string>`coalesce(${i.name}, ${k.name})`,
+      price: log.newPrice,
+      by: log.changedBy,
+      at: log.createdAt,
+    })
+    .from(log)
+    .innerJoin(pli, eq(pli.id, log.priceListItemId))
+    .innerJoin(pl, eq(pl.id, pli.priceListId))
+    .leftJoin(i, eq(i.id, pli.itemId))
+    .leftJoin(k, eq(k.id, pli.kitId))
+    .where(
+      and(eq(pl.id, priceListId), ne(log.changedBy, principalId), ne(log.createdAt, pl.createdAt)),
+    )
+    .orderBy(desc(log.createdAt), desc(log.id))
+    .limit(PRICES_BY_OTHERS_SHOWN);
+}
+
+/** How many of the items and kits sold have no price on a list. */
+export async function notPricedOn(ctx: Pick<Ctx, 'tx'>, priceListId: string): Promise<number> {
+  const whole = { priceListId, view: 'not_priced', limit: 1 } as const;
+  const [counts] = await ctx.tx.execute(
+    priceSheetCountsQuery(whole, { listId: priceListId, todayId: null }),
+  );
+  return PriceSheetCountsDto.parse(counts).not_priced;
+}
+
 /** The list on the page, as its state rules read it, with its tier. */
 async function listOf(
   ctx: Ctx,
@@ -174,12 +218,19 @@ export async function readPriceSheet(
     input.cursor === undefined ? await ctx.tx.execute(priceSheetCountsQuery(input, lists)) : [];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  const shown = toPriceListDto(list, today);
+  // What the approval is held to is the page as it was opened, not a row read again on it.
+  const setByOthers =
+    shown.state === 'draft' && input.cursor === undefined && input.rowId === undefined
+      ? await pricesSetByOthers(ctx, list.id, ctx.principal.id)
+      : null;
   return PriceSheetDto.parse({
-    list: toPriceListDto(list, today),
+    list: shown,
     approvedByName: list.approvedByName,
     todayList: inUse satisfies TierListDto | null,
     startPassed: list.effectiveFrom < today,
     counts: counts === undefined ? null : PriceSheetCountsDto.parse(counts),
+    setByOthers: setByOthers?.map(({ id, name, price }) => ({ id, name, price })) ?? null,
     items: page.map(
       ({ kind, id, sku, name, unit, today: asked, price, change }): PriceSheetRowDto => ({
         kind,

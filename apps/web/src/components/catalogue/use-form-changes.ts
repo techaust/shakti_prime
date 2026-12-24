@@ -20,13 +20,30 @@ export function changesBetween(
   return [...names].filter((name) => first.get(name) !== now.get(name)).length;
 }
 
+/** Takes into `first` the boxes that changed with nobody typing in them. */
+export function follow(
+  first: Map<string, string>,
+  before: ReadonlyMap<string, string>,
+  now: ReadonlyMap<string, string>,
+): void {
+  for (const name of new Set([...before.keys(), ...now.keys()])) {
+    const value = now.get(name);
+    if (before.get(name) === value) continue;
+    if (value === undefined) first.delete(name);
+    else first.set(name, value);
+  }
+}
+
 /**
  * How many boxes of a form a person has changed, for the header that counts them and the question
- * before they are lost. The form gives `ref` and `onInput`; its boxes keep their own values.
+ * before they are lost. The form gives `ref` and `onInput`; its boxes keep their own values. With
+ * another `stands`, what the record holds by now, the boxes that followed it are no change of the
+ * person's.
  */
-export function useFormChanges() {
+export function useFormChanges(stands?: string) {
   const form = useRef<HTMLFormElement>(null);
   const first = useRef<Map<string, string> | undefined>(undefined);
+  const last = useRef<{ stands: string | undefined; boxes: Map<string, string> }>(undefined);
   const [changes, setChanges] = useState(0);
   const [typed, onInput] = useReducer((n: number) => n + 1, 0);
   // After the boxes a choice adds or takes away are drawn.
@@ -34,8 +51,12 @@ export function useFormChanges() {
     if (form.current === null) return;
     const now = boxesOf(form.current);
     first.current ??= now;
+    if (last.current !== undefined && last.current.stands !== stands) {
+      follow(first.current, last.current.boxes, now);
+    }
+    last.current = { stands, boxes: now };
     setChanges(changesBetween(first.current, now));
-  }, [typed]);
+  }, [typed, stands]);
   /** Puts the keyboard on the first box that is wrong, once the form has said which. */
   const toFirstWrong = useCallback(() => {
     requestAnimationFrame(() => {

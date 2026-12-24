@@ -90,7 +90,7 @@ export default async function PriceListPage({
       </Page>
     );
   }
-  const { list, todayList, startPassed, counts, approvedByName } = sheet.data;
+  const { list, todayList, startPassed, counts, approvedByName, setByOthers } = sheet.data;
   const listName = listNameOf(t, list, screen.companies);
   const changes = mayChangeList(list, screen);
   const draft = list.state === 'draft';
@@ -117,11 +117,20 @@ export default async function PriceListPage({
               : t('sheet.against', { period, since: formatDate(todayList.effectiveFrom) })
         }
         back={back}
-        primary={typing && <ApproveList priceListId={id} listName={listName} from={from} />}
+        primary={
+          typing && (
+            <ApproveList
+              priceListId={id}
+              listName={listName}
+              from={from}
+              setByOthers={setByOthers ?? []}
+            />
+          )
+        }
         more={
           changes &&
           (draft || list.state === 'scheduled') && (
-            <SheetMore priceListId={id} listName={listName} />
+            <SheetMore priceListId={id} listName={listName} state={list.state} />
           )
         }
         tabs={<SheetTabs priceListId={id} open={view} params={params} />}

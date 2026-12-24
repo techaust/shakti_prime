@@ -1,13 +1,21 @@
-import { DomainError, ItemDetailDto, newId, SetPumpCurveInput } from '@shakti/contracts';
+import {
+  DomainError,
+  ItemDetailDto,
+  newId,
+  PumpCurveAsRead,
+  SetPumpCurveInput,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
-import { readItemDetail, readPumpCurve } from '../../queries/catalogue/item-detail';
+import { readItemDetail } from '../../queries/catalogue/item-detail';
 import { assertCatalogueGroupScope, eventEntity } from './shared';
 
 /**
  * `catalogue.pump_curve.set` (SAL-04): a pump's curve as a set of points, replacing the one
- * before. The item must be a pump still in the catalogue (`pump_curve_not_pump`).
+ * before. The item must be a pump still in the catalogue (`pump_curve_not_pump`). The form sends the
+ * curve it opened with (`seen`).
  */
 export const setPumpCurve = defineCommand({
   name: 'catalogue.pump_curve.set',
@@ -35,8 +43,21 @@ export const setPumpCurve = defineCommand({
         reason: 'pump_curve_not_pump',
       });
     }
-    const before = await readPumpCurve(ctx.tx, item.id);
     const pc = schema.pumpCurves;
+    const before = await ctx.tx
+      .select({ flowLph: pc.flowLph, headM: pc.headM, by: pc.createdBy, at: pc.createdAt })
+      .from(pc)
+      .where(eq(pc.itemId, item.id))
+      .orderBy(asc(pc.flowLph));
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { curve: before },
+        dto: PumpCurveAsRead,
+        // A curve is written whole, so any point says whose it is.
+        by: { id: before[0]?.by, at: before[0]?.at },
+      });
+    }
     await ctx.tx.delete(pc).where(eq(pc.itemId, item.id));
     await ctx.tx.insert(pc).values(
       input.points.map((p) => ({

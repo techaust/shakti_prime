@@ -5,6 +5,7 @@ import {
   MoneySchema,
   SignedMoneySchema,
 } from '../catalogue/enums';
+import { PriceSetByOther } from '../commands/pricing/price-lists';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { AvailabilityStatusSchema } from '../inventory/reservations';
 import { StockQtySchema } from '../inventory/stock';
@@ -158,6 +159,11 @@ export const PriceSheetDto = pageOf(PriceSheetRowDto)
     startPassed: z.boolean(),
     /** Of the search and category asked for, with the first page only. */
     counts: PriceSheetCountsDto.nullable(),
+    /**
+     * On a draft, the prices other people set last, the newest first: what whoever approves it read,
+     * and sends with the approval. Null for any other list, a further page and a row read alone.
+     */
+    setByOthers: z.array(PriceSetByOther.strict()).nullable(),
   })
   .strict();
 export type PriceSheetDto = z.infer<typeof PriceSheetDto>;

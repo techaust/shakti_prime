@@ -1,7 +1,8 @@
 'use client';
 
-import type { KitDetailDto } from '@shakti/contracts';
+import type { KitAsRead, KitDetailDto } from '@shakti/contracts';
 import { Button, Field, Input, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,6 +14,7 @@ import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -23,13 +25,16 @@ import { useCatalogueText } from './use-spec-text';
 
 const FIELDS = ['sku', 'name'] as const;
 
-interface Line {
-  itemId: string;
-  name: string;
-  sku: string;
-  unit: string;
-  qty: string;
-}
+type Line = KitAsRead['components'][number];
+
+/** What a kit holds that its form saves, as the kit held it. */
+const kitAsRead = (kit: KitDetailDto | undefined): KitAsRead => ({
+  sku: kit?.sku ?? '',
+  name: kit?.name ?? '',
+  components:
+    kit?.components.map(({ itemId, sku, name, unit, qty }) => ({ itemId, sku, name, unit, qty })) ??
+    [],
+});
 
 /** The form's own id, by which Save in the header sends it. */
 const FORM = 'kit-form';
@@ -48,22 +53,41 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
   const update = useSetsWhatStands(updateKit);
   const { pending, failure } = kit === undefined ? create : update;
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
-  const [lines, setLines] = useState<Line[]>(
-    () =>
-      kit?.components
-        .filter((c) => c.itemActive)
-        .map((c) => ({ itemId: c.itemId, name: c.name, sku: c.sku, unit: c.unit, qty: c.qty })) ??
-      [],
-  );
+  // What stood as the form was opened, or as a refused save was told since. What nobody changed here
+  // follows it, so that saving again puts back nothing of what a colleague changed.
+  const [opened] = useState(() => kitAsRead(kit));
+  const { seen, changed } = useAsRead<KitAsRead>(opened, update.failure);
+  const told = changed({
+    sku: { label: t('sku'), show: (sku) => sku },
+    name: { label: t('name'), show: (name) => name },
+    components: {
+      label: t('parts.holds'),
+      show: (components) => (
+        <ul>
+          {components.map((c) => (
+            <li key={c.itemId}>
+              {t('line', { name: c.name, quantity: text.quantity(c.unit, Number(c.qty)) })}
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+  });
+  const left = new Set(kit?.components.filter((c) => !c.itemActive).map((c) => c.itemId));
+  const standing = seen.components.filter((c) => !left.has(c.itemId));
+  const [chosen, setChosen] = useState<Line[]>();
+  const lines = chosen ?? standing;
+  const setLines = (change: (all: Line[]) => Line[]) => {
+    setChosen((all) => change(all ?? standing));
+  };
   const [linesWrong, setLinesWrong] = useState<'noComponents' | 'quantityWrong' | undefined>();
   const linesProblemId = useId();
   const pickerRef = useRef<HTMLDivElement>(null);
-  const { form, changes: boxes, onInput } = useFormChanges();
+  const { form, changes: boxes, onInput } = useFormChanges(JSON.stringify(seen));
   const held = (all: readonly Pick<Line, 'itemId' | 'qty'>[]) =>
     JSON.stringify(all.map((l) => [l.itemId, l.qty]));
-  const [first] = useState(() => held(lines));
   // What the kit holds is one change, however many lines of it moved.
-  const changes = boxes + (held(lines) === first ? 0 : 1);
+  const changes = boxes + (held(lines) === held(standing) ? 0 : 1);
   // After a lost answer the old details typed back are a change too.
   const guard = useLeaveGuard(changes > 0 || (failure !== undefined && mayBeSaved(failure)));
   const back =
@@ -99,7 +123,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
     if (kit === undefined) create.run(input, done);
     else {
       update.run(
-        { kitId: kit.id, ...input },
+        { kitId: kit.id, ...input, seen },
         {
           onDone: done,
           readAgain: () => {
@@ -145,7 +169,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
               maxLength={40}
               autoComplete="off"
               autoCapitalize="characters"
-              defaultValue={kit?.sku ?? ''}
+              defaultValue={seen.sku}
             />
           </Field>
           <Field
@@ -159,7 +183,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
               required
               maxLength={120}
               autoComplete="off"
-              defaultValue={kit?.name ?? ''}
+              defaultValue={seen.name}
             />
           </Field>
         </Part>
@@ -230,7 +254,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
             />
           </div>
         </Part>
-        <FailureMessage failure={formFailure} />
+        {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}
       </form>
       {guard.question}
     </FormPage>

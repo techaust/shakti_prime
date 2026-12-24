@@ -3027,6 +3027,8 @@
         "all": "Every item and kit has a price on it.",
         "confirm": "Approve the list",
         "confirmMissing": "Approve with {count} not priced",
+        "setByOthers": "Prices others set last",
+        "noneByOthers": "None",
         "keep": "Keep it a draft",
         "done": "{list} is approved."
       },
@@ -7001,6 +7003,7 @@
       "dcr": "Made with Indian cells (DCR)",
       "almm": "ALMM listing",
       "almmHelper": "Optional. The listing as it appears on the ALMM list.",
+      "specLine": "{name}: {value}",
       "noSpecs": "This category has no specifications to fill in.",
       "choose": "Choose one",
       "numberHelper": "From {min} to {max}",
@@ -7064,6 +7067,8 @@
     "curveForm": {
       "title": "Pump curve of {name}",
       "intro": "Enter 2 to 30 points from the maker's chart, from the lowest flow to the highest. Head must fall at each point.",
+      "curve": "Pump curve",
+      "pointLine": "{flow} litres an hour at {head} metres",
       "point": "Point {number}",
       "flow": "Flow in litres an hour",
       "head": "Head in metres",
@@ -7092,6 +7097,7 @@
       "addItem": "Add {name}",
       "quantity": "Quantity of {name}",
       "quantityWrong": "Enter a quantity above zero with up to three decimal places.",
+      "line": "{name}: {quantity}",
       "remove": "Remove",
       "removeItem": "Remove {name}",
       "noComponents": "Add at least one item.",

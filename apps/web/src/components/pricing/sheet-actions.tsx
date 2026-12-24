@@ -1,5 +1,6 @@
 'use client';
 
+import type { DraftAsRead, PriceListAsRead } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
@@ -7,9 +8,11 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { approvePriceList, archivePriceList, readPriceSheet } from '../../actions/pricing';
 import { useSayError } from '../../i18n/use-error-words';
+import { formatRupees } from '../../screens/format';
 import { PRICE_LISTS } from '../../screens/prices';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
-import { useCommand } from '../screens/use-command';
+import { useAsRead } from '../screens/use-as-read';
+import { useCommand, type CommandFailure } from '../screens/use-command';
 import { settle } from '../screens/settle';
 import { PageMore } from '../shell/page-more';
 import { useTyped } from './price-sheet';
@@ -19,20 +22,54 @@ interface Named {
   listName: string;
 }
 
+/** A refusal of the question as it stands now, not of the last time it was asked. */
+const failureSince = (failure: CommandFailure | undefined, attempt: number) =>
+  failure !== undefined && failure.attempt > attempt ? failure : undefined;
+
 /**
  * Approves the draft, once the person has read when it starts and how many items and kits it leaves
  * without a price, which the button says again. A price typed and not saved is mended first,
  * and one being saved is waited for.
  */
-export function ApproveList({ priceListId, listName, from }: Named & { from: string }) {
+export function ApproveList({
+  priceListId,
+  listName,
+  from,
+  setByOthers,
+}: Named & {
+  from: string;
+  /** The prices others set last, as this page was opened: one set since is asked about first. */
+  setByOthers: DraftAsRead['setByOthers'];
+}) {
   const t = useTranslations('priceMaster.sheet');
   const sayError = useSayError();
   const shell = useTranslations('shell');
   const router = useRouter();
   const { allSaved, closed } = useTyped();
-  const { run, pending, failure } = useCommand(approvePriceList, priceListId);
-  const refusal = useRefusal(failure);
-  const [missing, setMissing] = useState<number | undefined>();
+  const { run, pending, failure: last } = useCommand(approvePriceList, priceListId);
+  // What the question was asked of: the page may be read again under it.
+  const [asked, setAsked] = useState<DraftAsRead>();
+  const [before, setBefore] = useState(0);
+  const failure = failureSince(last, before);
+  const { seen, changed } = useAsRead(asked ?? { notPriced: 0, setByOthers }, failure);
+  const { notPriced } = seen;
+  const told = changed({
+    notPriced: { label: t('views.not_priced'), show: String },
+    setByOthers: {
+      label: t('approveQuestion.setByOthers'),
+      show: (prices) =>
+        prices.length === 0 ? (
+          t('approveQuestion.noneByOthers')
+        ) : (
+          <ul>
+            {prices.map(({ id, name, price }) => (
+              <li key={id}>{t('closed.notSavedLine', { name, typed: formatRupees(price) })}</li>
+            ))}
+          </ul>
+        ),
+    },
+  });
+  const refusal = useRefusal(told === undefined ? failure : undefined);
   const [counting, setCounting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -46,21 +83,33 @@ export function ApproveList({ priceListId, listName, from }: Named & { from: str
     const ready = await allSaved();
     setCounting(false);
     if (answer === undefined || !ready) toast.error(t('unsavedFirst'));
-    else if (answer.ok) setMissing(answer.data.counts?.not_priced ?? 0);
-    else toast.error(sayError(answer.error, answer.reference));
+    else if (answer.ok) {
+      setBefore(last?.attempt ?? 0);
+      setAsked({ notPriced: answer.data.counts?.not_priced ?? 0, setByOthers });
+    } else toast.error(sayError(answer.error, answer.reference));
   }
 
   async function approve() {
     if (!(await allSaved())) {
-      setMissing(undefined);
+      setAsked(undefined);
       toast.error(t('unsavedFirst'));
       return;
     }
-    run({ priceListId }, () => {
-      setMissing(undefined);
-      toast.success(t('approveQuestion.done', { list: listName }));
-      router.refresh();
-    });
+    run(
+      { priceListId, seen },
+      () => {
+        setAsked(undefined);
+        toast.success(t('approveQuestion.done', { list: listName }));
+        router.refresh();
+      },
+      {
+        subject: JSON.stringify(seen),
+        onFailed: (refused) => {
+          // The rows behind the question show what it tells of.
+          if (refused.asRead !== undefined) router.refresh();
+        },
+      },
+    );
   }
 
   if (closed !== undefined) return null;
@@ -70,27 +119,28 @@ export function ApproveList({ priceListId, listName, from }: Named & { from: str
         {t('approve')}
       </Button>
       <Question
-        open={missing !== undefined}
+        open={asked !== undefined}
         onOpenChange={(open) => {
-          if (!open) setMissing(undefined);
+          if (!open) setAsked(undefined);
         }}
         title={t('approveQuestion.title', { list: listName })}
         detail={
           <>
             {t('approveQuestion.detail', { from })}{' '}
-            {missing === undefined || missing === 0
+            {notPriced === 0
               ? t('approveQuestion.all')
-              : t('approveQuestion.missing', { count: missing })}
+              : t('approveQuestion.missing', { count: notPriced })}
           </>
         }
         confirmLabel={
-          missing === undefined || missing === 0
+          notPriced === 0
             ? t('approveQuestion.confirm')
-            : t('approveQuestion.confirmMissing', { count: missing })
+            : t('approveQuestion.confirmMissing', { count: notPriced })
         }
         keepLabel={t('approveQuestion.keep')}
         pending={pending}
         error={refusal}
+        changed={told}
         failed={shell('moreFailed')}
         returnFocusTo={() => [button.current, document.getElementById('main-content')]}
         onConfirm={() => void approve()}
@@ -100,14 +150,23 @@ export function ApproveList({ priceListId, listName, from }: Named & { from: str
 }
 
 /** Withdraws a draft or a list that has not started; it never prices a quote. */
-export function SheetMore({ priceListId, listName }: Named) {
+export function SheetMore({ priceListId, listName, state: stateNow }: Named & PriceListAsRead) {
   const t = useTranslations('priceMaster.sheet');
   const words = useTranslations('catalogue');
+  const lists = useTranslations('priceMaster');
   const shell = useTranslations('shell');
   const router = useRouter();
-  const { run, pending, failure } = useCommand(archivePriceList, priceListId);
-  const refusal = useRefusal(failure);
+  const { run, pending, failure: last } = useCommand(archivePriceList, priceListId);
   const [asking, setAsking] = useState(false);
+  // As the question was asked: the page may be read again under it.
+  const [state, setState] = useState(stateNow);
+  const [before, setBefore] = useState(0);
+  const failure = failureSince(last, before);
+  const { seen, changed } = useAsRead<PriceListAsRead>({ state }, failure);
+  const told = changed({
+    state: { label: lists('listsPage.columns.state'), show: (now) => lists(`state.${now}`) },
+  });
+  const refusal = useRefusal(told === undefined ? failure : undefined);
   const label = words('moreFor', { name: listName });
   return (
     <>
@@ -119,6 +178,8 @@ export function SheetMore({ priceListId, listName }: Named) {
             label: t('withdraw'),
             serious: true,
             onSelect: () => {
+              setState(stateNow);
+              setBefore(last?.attempt ?? 0);
               setAsking(true);
             },
           },
@@ -134,13 +195,18 @@ export function SheetMore({ priceListId, listName }: Named) {
         serious
         pending={pending}
         error={refusal}
+        changed={told}
         failed={shell('moreFailed')}
         returnFocusTo={moreButton(label)}
         onConfirm={() => {
-          run({ priceListId }, () => {
-            toast.success(t('withdrawQuestion.done', { list: listName }));
-            router.push(PRICE_LISTS);
-          });
+          run(
+            { priceListId, seen },
+            () => {
+              toast.success(t('withdrawQuestion.done', { list: listName }));
+              router.push(PRICE_LISTS);
+            },
+            { subject: seen.state },
+          );
         }}
       />
     </>

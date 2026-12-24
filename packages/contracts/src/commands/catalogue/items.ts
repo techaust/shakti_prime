@@ -172,9 +172,30 @@ export const CreateItemInput = z
   .transform(withParsedSpecs);
 export type CreateItemInput = z.input<typeof CreateItemInput>;
 
+/** What an item's form opened with: every field it saves, as the item held it. */
+export const ItemAsRead = z.object({
+  sku: z.string(),
+  name: z.string(),
+  category: ItemCategorySchema,
+  hsn: z.string(),
+  unit: ItemUnitSchema,
+  isSerialTracked: z.boolean(),
+  isDcr: z.boolean(),
+  almmRef: z.string().nullable(),
+  specs: z.record(z.string(), z.json()),
+  warrantyMonths: z.number().int().nullable(),
+  supplierWarrantyMonths: z.number().int().nullable(),
+  barcode: z.string().nullable(),
+  purchaseUnit: ItemUnitSchema.nullable(),
+  purchaseUnitFactor: z.string().nullable(),
+  serialPattern: z.string().nullable(),
+  isStocked: z.boolean(),
+});
+export type ItemAsRead = z.infer<typeof ItemAsRead>;
+
 /** `catalogue.item.update`: every editable field of an item, sent as the item sheet shows it. */
 export const UpdateItemInput = z
-  .object({ itemId: IdSchema, ...itemFields })
+  .object({ itemId: IdSchema, ...itemFields, seen: ItemAsRead.strict().optional() })
   .strict()
   .superRefine(checkItem)
   .transform(withParsedSpecs);
@@ -208,9 +229,35 @@ export const CreateKitInput = z
   .strict();
 export type CreateKitInput = z.input<typeof CreateKitInput>;
 
+/** One item of a kit as its form shows it. */
+export const KitComponentAsRead = z.object({
+  itemId: IdSchema,
+  sku: z.string(),
+  name: z.string(),
+  unit: ItemUnitSchema,
+  qty: z.string(),
+});
+export type KitComponentAsRead = z.infer<typeof KitComponentAsRead>;
+
+/** What a kit's form opened with: its code, its name and what it held, in no order. */
+export const KitAsRead = z.object({
+  sku: z.string(),
+  name: z.string(),
+  components: z
+    .array(KitComponentAsRead)
+    .transform((all) => all.toSorted((a, b) => (a.itemId < b.itemId ? -1 : 1))),
+});
+export type KitAsRead = z.infer<typeof KitAsRead>;
+
 /** `catalogue.kit.update`: the kit's code, name and its components, replaced as a set. */
 export const UpdateKitInput = z
-  .object({ kitId: IdSchema, sku: SkuSchema, name: ItemName, components: KitComponents })
+  .object({
+    kitId: IdSchema,
+    sku: SkuSchema,
+    name: ItemName,
+    components: KitComponents,
+    seen: KitAsRead.strict().optional(),
+  })
   .strict();
 export type UpdateKitInput = z.input<typeof UpdateKitInput>;
 
@@ -227,12 +274,22 @@ export const PumpCurvePointSchema = z
   .strict();
 export type PumpCurvePoint = z.infer<typeof PumpCurvePointSchema>;
 
+/** What a curve's form opened with: the points by rising flow, none where it had no curve. */
+export const PumpCurveAsRead = z.object({
+  curve: z.array(z.object({ flowLph: FlowLphSchema, headM: HeadMSchema })),
+});
+export type PumpCurveAsRead = z.infer<typeof PumpCurveAsRead>;
+
 /**
  * `catalogue.pump_curve.set` (SAL-04): a pump's curve as 2 to 30 points, replacing the one
  * before. In the order sent, flow rises and head falls at every step.
  */
 export const SetPumpCurveInput = z
-  .object({ itemId: IdSchema, points: z.array(PumpCurvePointSchema).min(2).max(30) })
+  .object({
+    itemId: IdSchema,
+    points: z.array(PumpCurvePointSchema).min(2).max(30),
+    seen: PumpCurveAsRead.strict().optional(),
+  })
   .strict()
   .superRefine((value, ctx) => {
     value.points.forEach((point, i) => {

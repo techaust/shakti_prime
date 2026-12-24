@@ -1,13 +1,20 @@
 'use client';
 
-import type { ItemCategory, ItemDetailDto, ItemUnit, SpecField } from '@shakti/contracts';
+import type {
+  ItemAsRead,
+  ItemCategory,
+  ItemDetailDto,
+  ItemUnit,
+  SpecField,
+} from '@shakti/contracts';
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { CheckField } from '@shakti/ui/checkbox';
 import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type SyntheticEvent } from 'react';
+import { useState, type ComponentProps, type SyntheticEvent } from 'react';
 import { createItem, getItem, updateItem } from '../../actions/catalogue';
 import { specNumber } from '../../screens/catalogue';
 import {
@@ -24,6 +31,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
 import { useCommand } from '../screens/use-command';
+import { useAsRead, type FactWords } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import { useFormChanges } from './use-form-changes';
@@ -61,6 +69,84 @@ function typedFactor(typed: string): string | undefined {
   return /^\d{1,9}(\.\d{1,3})?$/.test(plain) && Number(plain) >= 1 ? plain : undefined;
 }
 
+/** The fields of an item that its form saves, as the item holds them. */
+function itemAsRead(item: ItemDetailDto | undefined): ItemAsRead {
+  return {
+    sku: item?.sku ?? '',
+    name: item?.name ?? '',
+    category: item?.category ?? 'pump',
+    hsn: item?.hsn ?? '',
+    unit: item?.unit ?? 'nos',
+    isSerialTracked: item?.isSerialTracked ?? false,
+    isDcr: item?.isDcr ?? false,
+    almmRef: item?.almmRef ?? null,
+    specs: { ...item?.specs },
+    warrantyMonths: item?.warrantyMonths ?? null,
+    supplierWarrantyMonths: item?.supplierWarrantyMonths ?? null,
+    barcode: item?.barcode ?? null,
+    purchaseUnit: item?.purchaseUnit ?? null,
+    purchaseUnitFactor: item?.purchaseUnitFactor ?? null,
+    serialPattern: item?.serialPattern ?? null,
+    isStocked: item?.isStocked ?? true,
+  };
+}
+
+/** How the form names each field of an item, and says its value. */
+function useItemFacts(): { [K in keyof ItemAsRead]-?: FactWords<ItemAsRead[K]> } {
+  const t = useTranslations('catalogue.itemForm');
+  const common = useTranslations('common');
+  const text = useCatalogueText();
+  const yes = (is: boolean) => common(is ? 'yes' : 'no');
+  const asIs = (value: string | null) => value;
+  const months = (value: number | null) => value;
+  return {
+    sku: { label: t('sku'), show: asIs },
+    name: { label: t('name'), show: asIs },
+    category: { label: t('category'), show: text.category },
+    hsn: { label: t('hsn'), show: asIs },
+    unit: { label: t('unit'), show: text.unit },
+    isSerialTracked: { label: t('serial'), show: yes },
+    isDcr: { label: t('dcr'), show: yes },
+    almmRef: { label: t('almm'), show: asIs },
+    specs: {
+      label: t('parts.numbers'),
+      show: (specs) =>
+        Object.entries(specs)
+          .map(([key, value]) =>
+            t('specLine', {
+              name: text.specLabel(key),
+              value: text.specValue(key, typeof value === 'number' ? value : String(value)),
+            }),
+          )
+          .join('; '),
+    },
+    warrantyMonths: { label: t('warrantyMonths'), show: months },
+    supplierWarrantyMonths: { label: t('supplierWarrantyMonths'), show: months },
+    barcode: { label: t('barcode'), show: asIs },
+    purchaseUnit: {
+      label: t('purchaseUnit'),
+      show: (unit) => (unit === null ? t('purchaseUnitSame') : text.unit(unit)),
+    },
+    purchaseUnitFactor: { label: t('purchaseUnitFactor'), show: asIs },
+    serialPattern: { label: t('serialPattern'), show: asIs },
+    isStocked: { label: t('isStocked'), show: yes },
+  };
+}
+
+/** A choice that shows what stands until a person chooses. */
+function FollowingSelect({ stands, ...props }: { stands: string } & ComponentProps<typeof Select>) {
+  const [chosen, setChosen] = useState<string>();
+  return (
+    <Select
+      {...props}
+      value={chosen ?? stands}
+      onChange={(e) => {
+        setChosen(e.currentTarget.value);
+      }}
+    />
+  );
+}
+
 /** The form's own id, by which Save in the header sends it. */
 const FORM = 'item-form';
 
@@ -75,20 +161,30 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
   const words = useTranslations('catalogue');
   const common = useTranslations('common');
   const router = useRouter();
-  const { form, changes, onInput, toFirstWrong } = useFormChanges();
   const text = useCatalogueText();
   const create = useCommand(createItem);
   const update = useSetsWhatStands(updateItem);
   const { pending, failure } = item === undefined ? create : update;
+  // What stood as the form was opened, or as a refused save was told since. A box nobody typed in
+  // follows it, so that saving again puts back nothing of what a colleague changed.
+  const [opened] = useState(() => itemAsRead(item));
+  const { seen, changed } = useAsRead<ItemAsRead>(opened, update.failure);
+  const stands = item === undefined ? undefined : seen;
+  const told = changed(useItemFacts());
+  const { form, changes, onInput, toFirstWrong } = useFormChanges(JSON.stringify(stands));
   // After a lost answer the old details typed back are a change too.
   const guard = useLeaveGuard(changes > 0 || (failure !== undefined && mayBeSaved(failure)));
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
-  const [category, setCategory] = useState<ItemCategory>(item?.category ?? 'pump');
+  const [chosenCategory, setCategory] = useState<ItemCategory>();
+  const category = chosenCategory ?? stands?.category ?? 'pump';
   const [specProblems, setSpecProblems] = useState<Record<string, string>>({});
   const [stockProblems, setStockProblems] = useState<Record<string, string>>({});
-  const [unit, setUnit] = useState<ItemUnit>(item?.unit ?? 'nos');
-  const [serialTracked, setSerialTracked] = useState(item?.isSerialTracked ?? false);
-  const [purchaseUnit, setPurchaseUnit] = useState<ItemUnit | ''>(item?.purchaseUnit ?? '');
+  const [chosenUnit, setUnit] = useState<ItemUnit>();
+  const unit = chosenUnit ?? stands?.unit ?? 'nos';
+  const [chosenSerial, setSerialTracked] = useState<boolean>();
+  const serialTracked = chosenSerial ?? stands?.isSerialTracked ?? false;
+  const [chosenPurchaseUnit, setPurchaseUnit] = useState<ItemUnit | ''>();
+  const purchaseUnit = chosenPurchaseUnit ?? stands?.purchaseUnit ?? '';
   const mayBeService = (NON_STOCK_CATEGORIES as readonly ItemCategory[]).includes(category);
   const needsFactor = purchaseUnit !== '' && purchaseUnit !== unit;
 
@@ -196,7 +292,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
     if (item === undefined) create.run(input, done);
     else {
       update.run(
-        { itemId: item.id, ...input },
+        { itemId: item.id, ...input, seen },
         {
           onDone: done,
           readAgain: () => {
@@ -214,8 +310,8 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
       ? { href: kindHref(base, 'items'), label: words('views.items') }
       : { href: recordHref(base, 'items', item.id), label: item.name };
   const specValue = (key: string) => {
-    const value = item?.category === category ? item.specs[key] : undefined;
-    return value === undefined ? '' : String(value);
+    const value = stands?.category === category ? stands.specs[key] : undefined;
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
   };
 
   return (
@@ -255,7 +351,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
               required
               maxLength={120}
               autoComplete="off"
-              defaultValue={item?.name ?? ''}
+              defaultValue={stands?.name ?? ''}
             />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -266,7 +362,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 maxLength={40}
                 autoComplete="off"
                 autoCapitalize="characters"
-                defaultValue={item?.sku ?? ''}
+                defaultValue={stands?.sku ?? ''}
               />
             </Field>
             <Field id="item-category" label={t('category')} error={fieldError('category')}>
@@ -301,14 +397,14 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 error={specProblems[f.key]}
               >
                 {f.kind === 'choice' ? (
-                  <Select name={`spec-${f.key}`} defaultValue={specValue(f.key)}>
+                  <FollowingSelect name={`spec-${f.key}`} stands={specValue(f.key)}>
                     <option value="">{t('choose')}</option>
                     {f.options.map((o) => (
                       <option key={o} value={o}>
                         {text.specValue(f.key, o)}
                       </option>
                     ))}
-                  </Select>
+                  </FollowingSelect>
                 ) : (
                   <Input
                     name={`spec-${f.key}`}
@@ -324,7 +420,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
           </div>
           {category === 'solar_module' ? (
             <>
-              <CheckField name="isDcr" label={t('dcr')} defaultChecked={item?.isDcr ?? false} />
+              <CheckField name="isDcr" label={t('dcr')} defaultChecked={stands?.isDcr ?? false} />
               <Field
                 id="item-almm"
                 label={t('almm')}
@@ -335,7 +431,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                   name="almmRef"
                   maxLength={60}
                   autoComplete="off"
-                  defaultValue={item?.almmRef ?? ''}
+                  defaultValue={stands?.almmRef ?? ''}
                 />
               </Field>
             </>
@@ -350,7 +446,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 inputMode="numeric"
                 maxLength={8}
                 autoComplete="off"
-                defaultValue={item?.hsn ?? ''}
+                defaultValue={stands?.hsn ?? ''}
                 className="tabular-nums"
               />
             </Field>
@@ -401,7 +497,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                   inputMode="decimal"
                   maxLength={14}
                   autoComplete="off"
-                  defaultValue={item?.purchaseUnitFactor ?? ''}
+                  defaultValue={stands?.purchaseUnitFactor ?? ''}
                   className="tabular-nums"
                 />
               </Field>
@@ -430,7 +526,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                   maxLength={SERIAL_PATTERN_MAX}
                   autoComplete="off"
                   spellCheck={false}
-                  defaultValue={item?.serialPattern ?? ''}
+                  defaultValue={stands?.serialPattern ?? ''}
                   className="font-mono"
                 />
               </Field>
@@ -447,7 +543,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
             <CheckField
               name="isStocked"
               label={t('isStocked')}
-              defaultChecked={item?.isStocked ?? true}
+              defaultChecked={stands?.isStocked ?? true}
             />
           ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
@@ -462,7 +558,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 inputMode="numeric"
                 maxLength={3}
                 autoComplete="off"
-                defaultValue={item?.warrantyMonths ?? ''}
+                defaultValue={stands?.warrantyMonths ?? ''}
                 className="tabular-nums"
               />
             </Field>
@@ -477,7 +573,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
                 inputMode="numeric"
                 maxLength={3}
                 autoComplete="off"
-                defaultValue={item?.supplierWarrantyMonths ?? ''}
+                defaultValue={stands?.supplierWarrantyMonths ?? ''}
                 className="tabular-nums"
               />
             </Field>
@@ -493,11 +589,11 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
               maxLength={BARCODE_MAX_LENGTH}
               autoComplete="off"
               spellCheck={false}
-              defaultValue={item?.barcode ?? ''}
+              defaultValue={stands?.barcode ?? ''}
             />
           </Field>
         </Part>
-        <FailureMessage failure={formFailure} />
+        {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}
       </form>
       {guard.question}
     </FormPage>

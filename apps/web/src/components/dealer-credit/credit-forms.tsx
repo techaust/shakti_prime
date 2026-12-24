@@ -1,6 +1,6 @@
 'use client';
 
-import type { DealerStandingRowDto } from '@shakti/contracts';
+import type { DealerStandingRowDto, DealerTermsAsRead } from '@shakti/contracts';
 import {
   Button,
   DateInput,
@@ -15,14 +15,16 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { readDealerStanding } from '../../actions/dealer-credit';
 import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
-import { moneyFromTyped } from '../../screens/format';
+import { formatRupees, moneyFromTyped } from '../../screens/format';
 import { useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { useAsRead } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 
 export type CreditFormKind = 'terms' | 'dues';
@@ -100,6 +102,20 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
   const common = useTranslations('common');
   const { run, pending, failure } = useSetsWhatStands(setDealerTerms);
   const { fieldError, formFailure } = useFieldFailure(failure, ['creditLimit', 'creditDays']);
+  // The terms as the form was opened, or as a refused save was told since: a box nobody typed in
+  // follows them, since both are saved together.
+  const [opened] = useState<DealerTermsAsRead>(() => ({
+    creditLimit: dealer.creditLimit,
+    creditDays: dealer.creditDays,
+  }));
+  const { seen, changed } = useAsRead(opened, failure);
+  const told = changed({
+    creditLimit: {
+      label: t('limit'),
+      show: (limit) => (limit === null ? common('notSet') : formatRupees(limit)),
+    },
+    creditDays: { label: t('days'), show: (days) => days },
+  });
   const [problem, setProblem] = useState<'limit' | 'days' | undefined>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -123,6 +139,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
       accountId: dealer.accountId,
       creditLimit,
       creditDays: daysText === '' ? null : Number(daysText),
+      seen,
     };
     run(input, {
       onDone: () => {
@@ -153,7 +170,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
           inputMode="decimal"
           autoComplete="off"
           maxLength={20}
-          defaultValue={dealer.creditLimit ?? ''}
+          defaultValue={seen.creditLimit ?? ''}
         />
       </Field>
       <Field
@@ -167,10 +184,10 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
           inputMode="numeric"
           autoComplete="off"
           maxLength={4}
-          defaultValue={dealer.creditDays === null ? '' : String(dealer.creditDays)}
+          defaultValue={seen.creditDays === null ? '' : String(seen.creditDays)}
         />
       </Field>
-      <FailureMessage failure={formFailure} />
+      {told === undefined ? <FailureMessage failure={formFailure} /> : <ChangedFacts {...told} />}
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
           {common('cancel')}
