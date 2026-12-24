@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-work` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `crm.pipeline.save`. Two reviews |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026 |
-| State | early check done: `crm.pipeline.save`, no screen yet |
-| Next step | the lead reads the early check; the screens once `vs-shell` and `fu-settings-safety` are on `main` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check on seat 16 (lane 826), Opus 5.6 at high, 24-12-2026; the screens and the journeys on seat 12 (lane 864), Opus 5.6 at high, 24-12-2026 |
+| State | the screens are built, with their journeys; the last checks wait for a fresh database |
+| Next step | a fresh database on 54331: the full security suite on it, then the seed and the last journeys |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S1, S2, S3, S5, S7, S8, S9, S12, S22 and S25).
@@ -238,5 +238,102 @@ The function has no index that starts with the stage, so it costs about 5 ms for
 ### 24-12-2026, the lead's answers to the early check
 
 Approved. 2: the word is *remove* for a stage and *archive* for a pipeline, on the button, in the question and in the refusal. 3: `record-place.test.ts` stays in this branch. The screens follow, on `feat/vs-shell` as it stands on the line, which holds `fix/fu-settings-safety`.
+
+### 24-12-2026, seat 12 (lane 864), Opus 5.6 at high: the screens and the journeys (cloud worktree)
+
+Points 1 to 8 are built on `feat/vs-shell` as the seat merged it in (`2a5832b0d`). Nothing under `components/shell`, `packages/ui` or `packages/tokens` is changed. No skill is named by the brief; none was loaded.
+
+#### The pages
+| Address | What it is | New |
+|---|---|---|
+| `/settings/pipelines?pipeline=` | one business line a tab with its open leads; stages, needs, open leads; times and name | |
+| `/settings/pipelines/[key]/edit` | the pipeline as a form saved once (`crm.pipeline.save`) | yes |
+| `/settings/call-results?company=&line=` | the list callers really get, with a sentence on where it comes from; the score in words | yes |
+| `/settings/call-results/edit`, `/score` | the two editors, each a form of its own | yes |
+| `/settings/referrals`, `?view=commission` | partners with their codes; what they earn | yes |
+| `/settings/lead-sources?company=` | sources with where their leads go, last lead, state; the keys without a website | |
+| `/settings/lead-sources/new`, `/edit?source=` | a source as a form, a website's keys under it, Disconnect under More | yes |
+| `/settings/project-steps?company=`, `/edit?line=` | steps with what each asks for; the form | the form |
+| `/settings/checklists?company=&line=`, `/edit?step=` | what is asked at each step; the form | the form |
+| `/settings/document-requirements?company=&flow=`, `/new`, `/edit` | papers under their steps; the two forms; the WhatsApp switch with its question | the forms |
+
+**Eleven new pages, where the brief counts six:** the lead's note makes every form a `FormPage`, so the two editors of point 3, a source and a paper have a page each. Each has its line in `js-budget.json`. **They need the owner's `checks-ok`.** No limit rose.
+
+**Shared by these pages** (`components/settings-work`): the rows a person names, orders and takes out; the tabs and chips that keep their choice in the address; a link that keeps the page and says so with no signal; the failed read with Try again; the loading shapes; one hook for a form saved as a whole over `useLeaveGuard()`; the note on what every company shares.
+
+**In the domain:** no new query. `effectiveDispositions()` also answers for every company or every business line, so the page shows the same list callers get. The actions tell each page whether the request acts for every company (`app.request_covers_group()`), so nothing is offered that the server refuses.
+
+#### Where today's actions, boxes and sentences went
+| Today | Now |
+|---|---|
+| Pipelines: the name, hours and minutes of each; Save pipeline | the form of the pipeline, under Times and name |
+| Edit a stage: name, details needed; later details listed and barred | the row's name box; Change opens the tick boxes. The details a lead does not record are not listed (the brief: over `RECORDED_STAGE_EXIT_FIELDS`) |
+| Add, Move up, Move down, Archive a stage | the row's buttons and Add a stage; **Remove** by the lead's word, in the question and the refusals too |
+| "Shared by all companies", "RCREF only" | the page's sentence, and the tab "Farmer pumps, RCREF" |
+| Call outcomes and Lead score with their two pickers | tabs and chips, then the two forms. "Rule" is "line" |
+| Which list a caller gets | one sentence for the list shown, and the help |
+| Add partner, Set code, Show more partners, the commission form | the header's buttons and the row's; the commission form is a dialog |
+| Lead sources: company, Connect a form, Change, Disconnect | tabs, Add a source, the row, More |
+| "Name and phone matched", "Page connected", "Has a consent question" | the state of the row (Connected, Not finished with what is missing, Website key off); on the source's page the Page's line and the consent question itself |
+| Website keys: website the key is for, make, turn off | made on the website's own page; the ones for no website, or for one that is gone, under the list; those turned off in a fold |
+| Steps and checklists: company, editor in place, version and date | tabs, a page for each form, "Version 2, since 02-12-2026" for steps; a checklist shows its date, no version |
+| A paper: kinds, order, must, in use | the paper's form; the order is Move up and Move down in the row's More |
+| The trial with its button | a switch; switching it off asks first |
+
+Every old address works, `?company=` too.
+
+#### Beside the drawing
+| Differs | Why |
+|---|---|
+| On a phone the tables are cards with a border, where the drawing has lines | the kit's `PlainTable`; see the missing parts |
+| A stage that must stay shows no × and says why under its needs | the brief's point 2 |
+| Won and Lost stand in the form, with their names | they can be renamed today |
+| Removed stages wait in a box under the list, with Keep it; the question comes at Save | nothing is removed before Save |
+| A business line's chips on Call results; a sentence for each case | the brief's point 3 |
+| A step's line has one column, "What it asks for" | the brief's words; a step of the client's own says nothing of papers |
+| A line nobody set still lists the five standard steps | each leads to its checklist and papers |
+| "Must have" is a tick box, not a switch | the design system: what waits for Save is a tick box |
+| A tick on the chosen chip, chips over two lines on a phone | the kit's |
+| The settings list stands beside the page from 1536 px | the frame |
+| Units are in the label ("Hours a lead stays with its caller"), not in the box | the kit's box holds no unit |
+
+Lead sources and Referral partners are not drawn; they follow the others' layout.
+
+#### Missing in the frame or the kit, and what is done instead
+1. **Rows that are ordered by hand** (`movable-rows.tsx`): the drawing's report asked the kit for them. Built once here for the three forms that need them. The design system's line on icons now allows Move up, Move down and Remove without their word, as drawn.
+2. **`PlainTable` as lines on a phone,** and a second, shorter name for a column there. Here the heading holds both (`column-name.tsx`).
+3. **`CardList` with text at twice its size:** the label "Accepted as" touches its value at 400 px.
+4. **A box with its unit inside.** The unit is in the label.
+5. **`StatusBadge` does not wrap,** so a long one made a card 24 px too wide with double text. These pages pass it the classes to wrap.
+6. **A plain link of the frame or the menu with no signal** opens the browser's own error page. The links of these pages keep the page and say so; the frame could do it for all.
+7. **A change of company at the top** takes `company` and any record's id off the address, so a source's page then opens the list.
+
+#### Decided here
+- **"Dealers"** in place of "Dealers and wholesale" wherever the catalogue says it (rule 7), five keys, on other areas' pages too.
+- The names in search and help follow the pages: Pipelines and stages, Checklists, Papers to collect.
+- A website is Connected only with a key of its own that is on: a key for no website follows nothing set for the website.
+- The leads that keep a stage are counted with those to follow up later, as the command does.
+- What is typed while a save is on its way stays and is still to be saved, as `fu-settings-safety` had it.
+- A pipeline is never archived anywhere, by a page or a command, so no such word appears.
+- An unknown pipeline in the address opens the first one, since a change of company can leave it there; in the form's address it is not found.
+
+#### Found on the way
+- **A source with a question of consent opened as "The form asks for no consent",** since that question fills nothing in and stood on no map. Mended, with a test.
+- **`tests/settings-page.test.ts` failed before this slice:** the line of Teams, which `vs-shell` brought, was missing from it (22 lines against 21 on `2a5832b0d`). Added.
+- **`tax.test.ts` failed in my full run and is not this slice's:** its fixture could not delete a price list, because one quote of `reservations.test.ts` ("Reservation farm", company 3) had been priced from it. It is named here for the run on the fresh database.
+
+#### Checks so far, on the tip before this report
+| Check | Result |
+|---|---|
+| Typecheck, whole lint, `format:check`, copy lint | clean |
+| Unit tests, none from the cache | web 3,190 (1 skipped), domain 4,433, contracts 385, ui 253, db 240, the rest: all pass |
+| Build and `js-budget` | 150 pages within their limits |
+| Full security suite, before any seed, on the first build of these pages | db 3,906 passed; domain 3,473 passed, 1 failed and `tax.test.ts` not run: the list of reads over several companies, mended since and passed, and the price list above. web 881 passed, 1 failed: the line of Teams, mended since and passed |
+| `tests/settings-work.test.ts`, new, on Postgres | 9 pass |
+| Journeys, three projects, on a used database | pipelines, settings-pipeline-save, lead-sources, settings-safety, shell, help, leave-guard: 349 passed, 33 skipped, 6 failed in `leave-guard`, moved to the new pages since and passed (25 with the sign-ins). documents, document-collection, projects, qc-costs: this slice's steps passed in all three; six steps that use up seed rows failed on the second run in one project |
+| Document links | one finding, not of this slice (`fu-label-files.md`) |
+
+#### Still to do
+The full security suite and the last journeys, on a fresh database.
 
 ## Review
