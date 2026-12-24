@@ -1325,10 +1325,14 @@ export const PHASE5_RECORDS = {
   ownEmployee: matrixId(1, 0xb3),
   managedEmployee: matrixId(1, 0xb4),
   unmanagedEmployee: matrixId(1, 0xb5),
+  /** The company's leave type. */
+  leaveType: matrixId(1, 0xb2),
   /** The managed person's approved leave. */
   approvedLeave: matrixId(1, 0xb7),
   /** The managed person's submitted claim. */
   claim: matrixId(1, 0xc8),
+  /** The owner's own request to correct a day, still waiting. */
+  ownCorrection: matrixId(1, 0xcb),
   sale: matrixId(1, 0xc1),
   snapshot: matrixId(1, 0xc4),
   /** The sale's link to the lead's order. */
@@ -1844,8 +1848,26 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
   LeaveScreenDto: {
     slice: 'HR1',
-    fields: words(`balance balances days decidedAt decisionNote employeeId employeeName entityId
-      fromDate id leaveTypeId leaveTypeName leaveTypes name note own requests state toDate toDecide`),
+    fields: words(`balance balances count days decidedAt decisionNote employeeId employeeName
+      entityId fromDate id leaveTypeId leaveTypeName leaveTypes leftAfter name names note
+      othersAway own requests state toDate toDecide`),
+  },
+  // My work and people: leave before it is asked for, who is away, and the staff.
+  LeavePreviewDto: { slice: 'HR1', fields: words('balance days leftAfter waitingDays') },
+  LeaveAwayDto: {
+    slice: 'HR1',
+    fields: words('date days employeeId fromDate name people peopleCount toDate wholeCompany'),
+  },
+  StaffPageDto: {
+    slice: 'HR1',
+    fields: words(`any counts entityId here id joinedOn leave left leftOn manager managerName
+      missing name nextCursor office rows shift shiftName signsIn today`),
+  },
+  PersonFiguresDto: {
+    slice: 'HR1',
+    fields: words(`absent attendance confirmed daysPresent earned halfDays holidays incentives late
+      missing month onLeave present released totals waiting waitingReview weeklyOff withdrawn`),
+    restricted: { pay: { keys: ['incentives'] } },
   },
   ShiftListDto: {
     slice: 'HR1',
@@ -1867,7 +1889,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   TeamAttendanceDayDto: {
     slice: 'HR2',
     fields: words(`date employeeId firstInAt isSelf lastOutAt marks minutesWorked name nextCursor
-      rows status`),
+      presence rows status`),
   },
   TeamAttendanceMonthDto: {
     slice: 'HR2',
@@ -1879,6 +1901,20 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     fields: words(`accuracyM atSite canDecide distanceM employeeId employeeName id nextCursor
       occurredAt placeName rows selfieFileId type`),
   },
+  // My work and people: the one queue to decide, one of it, and a company's day in numbers.
+  AttendanceToDecidePageDto: {
+    slice: 'HR2',
+    fields: words(`atSite cause checkInAt checkIns checkOutAt corrections counts day distanceM
+      employeeId employeeName id kind nextCursor occurredAt placeName reason requestedAt rows
+      type`),
+  },
+  AttendanceDecisionDto: {
+    slice: 'HR2',
+    fields: words(`accuracyM after allowedM atSite before cause checkInAt checkOutAt day distanceM
+      employeeId employeeName firstInAt id kind lastOutAt marks minutesWorked occurredAt placeName
+      reason requestedAt selfieFileId status type`),
+  },
+  AttendanceDayCountsDto: { slice: 'HR2', fields: words('byPresence date people') },
   RegularisationListDto: {
     slice: 'HR2',
     fields: words(`askedByMe canDecide checkInAt checkOutAt decidedAt decisionNote employeeId
@@ -1895,6 +1931,20 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       waiting withdrawn`),
     restricted: { pay: { keys: words('earned released totals waiting withdrawn') } },
   },
+  // My work and people: a month in one line, its people or partners, and the caller's own.
+  IncentiveMonthSummaryDto: {
+    slice: 'HR3',
+    fields: words(`amount before closed confirmed earned month onConfirm partner payees people
+      person released totals waiting withdrawn`),
+    restricted: { pay: { keys: words('amount earned payees people released totals') } },
+  },
+  IncentivePayeePageDto: {
+    slice: 'HR3',
+    fields: words(`count earned id leftOn month name nextCursor orders released rows settled totals
+      waiting waitsFor withdrawn`),
+    restricted: { pay: { keys: words('rows totals') } },
+  },
+  OwnIncentiveLinesDto: { slice: 'HR3', fields: ['any'] },
   IncentiveStatementDto: {
     slice: 'HR3',
     fields: words(`accrualId actual amount confirmed earned entityId id kind leftOn lines measure
@@ -1917,9 +1967,10 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR4',
     fields: words(`absentDays changed changedCount claimCount currentVersion dayOffWorkedDays
       daysPresent employed employeeId entityId extraMinutes halfDays hasShift holidays
-      incentiveAmount joinedOn lateDays leftOn lines month monthOver name nextCursor noShiftPeople
-      office paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount scheduledDays
-      undecidedDays undecidedPeople unpaidLeaveDays userId waitingRegularisations warnings
+      incentiveAmount joinedOn lateDays leftOn lines month monthOver name nextCursor noShift
+      noShiftPeople office paidLeaveDays payeesNotOnStaff peopleCount reimbursedAmount
+      scheduledDays undecided undecidedDays undecidedPeople unpaidLeaveDays userId waiting
+      waitingRegularisations warnings
       weeklyOffDays`),
     restricted: { pay: { keys: [...SHEET_FIGURES, 'lines'] } },
   },

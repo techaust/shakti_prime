@@ -244,10 +244,18 @@ import {
   listAttendanceSites,
   listCheckInsToReview,
   listRegularisations,
+  readAttendanceDayCounts,
   readMyAttendanceMonth,
   readTeamAttendanceDay,
   readTeamAttendanceMonth,
 } from '../../src/queries/hr/attendance';
+// My work and people
+import {
+  listAttendanceToDecide,
+  readAttendanceDecision,
+} from '../../src/queries/hr/attendance-to-decide';
+import { readLeaveAway, readLeavePreview } from '../../src/queries/hr/leave-reads';
+import { listStaff, readPersonFigures } from '../../src/queries/hr/staff';
 // Q1 labels
 import { loadLabelsForPrint, resolveScannedCode } from '../../src/queries/inventory/labels';
 import {
@@ -309,8 +317,11 @@ import {
 import {
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   listIncentiveRules,
+  readIncentiveMonthSummary,
   readIncentiveStatement,
+  readOwnIncentiveLines,
 } from '../../src/queries/hr/incentives';
 // HR4 the monthly sheet for the CA
 import {
@@ -967,6 +978,29 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCheckInsToReview: (ctx) => listCheckInsToReview(ctx, { entityId: 1, cursor: null }),
   listRegularisations: (ctx) =>
     listRegularisations(ctx, { entityId: 1, view: 'waiting', cursor: null }),
+  // My work and people: company 1's queue, day, staff and a month never closed; a preview, a
+  // decision and a person's figures asked for someone who does not exist.
+  readAttendanceDayCounts: (ctx) =>
+    readAttendanceDayCounts(ctx, { entityId: 1, date: '2026-10-05' }, QUOTES_AT),
+  listAttendanceToDecide: (ctx) => listAttendanceToDecide(ctx, { entityId: 1, limit: 20 }),
+  readAttendanceDecision: (ctx) =>
+    readAttendanceDecision(ctx, { entityId: 1, kind: 'check_in', id: newId() }, QUOTES_AT),
+  readLeavePreview: (ctx) =>
+    readLeavePreview(ctx, {
+      employeeId: newId(),
+      leaveTypeId: newId(),
+      fromDate: '2031-03-03',
+      toDate: '2031-03-04',
+    }),
+  readLeaveAway: (ctx) =>
+    readLeaveAway(ctx, { entityId: 1, fromDate: '2031-03-01', toDate: '2031-03-31' }),
+  listStaff: (ctx) => listStaff(ctx, { view: 'here', limit: 20 }, QUOTES_AT),
+  readPersonFigures: (ctx) => readPersonFigures(ctx, { employeeId: newId() }, QUOTES_AT),
+  readIncentiveMonthSummary: (ctx) =>
+    readIncentiveMonthSummary(ctx, { entityId: 1, month: '2031-03' }),
+  listIncentivePayees: (ctx) =>
+    listIncentivePayees(ctx, { entityId: 1, month: '2031-03', kind: 'person', limit: 20 }),
+  readOwnIncentiveLines: (ctx) => readOwnIncentiveLines(ctx),
   listAttendanceSites: (ctx) => listAttendanceSites(ctx, { entityId: 1 }),
   // H2 reservations and availability
   readLineAvailability: (ctx) =>

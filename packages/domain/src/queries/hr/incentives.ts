@@ -425,7 +425,7 @@ export async function listIncentivePayees(
 }
 
 /** Whether the caller has any line of their own in the request's companies' incentive ledger. */
-export async function hasIncentiveLines(ctx: QueryContext): Promise<OwnIncentiveLinesDto> {
+export async function readOwnIncentiveLines(ctx: QueryContext): Promise<OwnIncentiveLinesDto> {
   requireReader(ctx.principal);
   const a = schema.incentiveAccruals;
   const [line] = await ctx.tx

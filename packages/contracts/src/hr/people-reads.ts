@@ -404,6 +404,6 @@ export const IncentivePayeePageDto = z
   .strict();
 export type IncentivePayeePageDto = z.infer<typeof IncentivePayeePageDto>;
 
-/** `hasIncentiveLines`: whether My work shows the caller Incentives. */
+/** `readOwnIncentiveLines`: whether My work shows the caller Incentives. */
 export const OwnIncentiveLinesDto = z.object({ any: z.boolean() }).strict();
 export type OwnIncentiveLinesDto = z.infer<typeof OwnIncentiveLinesDto>;
