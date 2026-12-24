@@ -222,7 +222,7 @@ export default async function OrderPage({
       wait={waits.ok ? waits.data.wait : null}
       recordsPayments={reach.recordsPayments}
       sendsGoods={reach.sendsGoods}
-      onDispatchView={open === 'dispatch'}
+      openView={open}
       startsLoan={startsLoan && open !== 'payments'}
       project={project}
       tabs={<OrderTabs {...ref} views={views} open={open} counts={{ items: data.lines.length }} />}

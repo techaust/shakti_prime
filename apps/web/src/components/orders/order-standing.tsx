@@ -7,7 +7,12 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { formatCount, formatRupees } from '../../screens/format';
-import { LOAN_PLACE, orderBand, orderViewHref } from '../../screens/order-record';
+import {
+  LOAN_PLACE,
+  orderBand,
+  orderViewHref,
+  type OrderPageView,
+} from '../../screens/order-record';
 
 /** Why the credit check held the order, with the figures its hold keeps. */
 export function useHoldFacts(order: Pick<SalesOrderDto, 'creditHold' | 'customerName'>): string {
@@ -44,6 +49,7 @@ export function OrderStanding({
   wait,
   recordsPayments,
   sendsGoods,
+  openView,
   onRelease,
 }: {
   order: SalesOrderDto;
@@ -52,6 +58,8 @@ export function OrderStanding({
   recordsPayments: boolean;
   /** The person sends the goods. */
   sendsGoods: boolean;
+  /** The view that is open, which needs no button to it. */
+  openView: OrderPageView;
   onRelease: () => void;
 }) {
   const t = useTranslations('orders.band');
@@ -117,7 +125,9 @@ export function OrderStanding({
           title={t('payment.title')}
           detail={t('payment.detail')}
           {...(recordsPayments
-            ? { action: open('payments', t('payment.step')) }
+            ? openView === 'payments'
+              ? {}
+              : { action: open('payments', t('payment.step')) }
             : { who: t('payment.who') })}
         />
       );
@@ -146,7 +156,9 @@ export function OrderStanding({
           title={t('ready.title')}
           detail={t('ready.detail')}
           {...(sendsGoods
-            ? { action: open('dispatch', t('ready.step')) }
+            ? openView === 'dispatch'
+              ? {}
+              : { action: open('dispatch', t('ready.step')) }
             : { who: t('ready.who') })}
         />
       );

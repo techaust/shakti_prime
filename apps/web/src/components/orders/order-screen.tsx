@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { cancelOrder, confirmOrder, releaseOrderCredit } from '../../actions/orders';
 import type { ActionResult } from '../../actions/result';
-import { orderBand, orderViewHref } from '../../screens/order-record';
+import { orderBand, orderViewHref, type OrderPageView } from '../../screens/order-record';
 import { ORDER_STATE_TONE } from '../../screens/orders';
 import { quoteHref } from '../../screens/quotes';
 import { numberAndDay } from '../sales-lists/day';
@@ -34,7 +34,7 @@ export function OrderScreen({
   wait,
   recordsPayments = false,
   sendsGoods = false,
-  onDispatchView = false,
+  openView = 'items',
   startsLoan = false,
   project,
   tabs,
@@ -47,8 +47,8 @@ export function OrderScreen({
   wait: OrderViewWait | null;
   recordsPayments?: boolean;
   sendsGoods?: boolean;
-  /** The Dispatch view is open, whose own buttons make one: the header then offers none. */
-  onDispatchView?: boolean;
+  /** The view that is open: neither the header nor the band offers the way to it. */
+  openView?: OrderPageView;
   /** A draft with no loan yet, to a person who may record one: its Payments view opens from More. */
   startsLoan?: boolean;
   /** J1: the order's project, its link or Start project, from the page. */
@@ -84,7 +84,7 @@ export function OrderScreen({
     >
       {t('page.confirmOrder')}
     </Button>
-  ) : sendsGoods && place === 'clear' && !onDispatchView ? (
+  ) : sendsGoods && place === 'clear' && openView !== 'dispatch' ? (
     <Button asChild>
       <Link href={orderViewHref(order.entityId, order.id, 'dispatch')}>
         <DispatchIcon aria-hidden />
@@ -162,6 +162,7 @@ export function OrderScreen({
         wait={wait}
         recordsPayments={recordsPayments}
         sendsGoods={sendsGoods}
+        openView={openView}
         onRelease={() => {
           setAsking('release');
         }}

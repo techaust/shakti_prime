@@ -14,6 +14,7 @@ import { Day } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { PageMore } from '../shell/page-more';
 import type { PaymentDialogTarget } from './payment-dialogs';
 import { RowsTable } from './rows-table';
 
@@ -130,12 +131,15 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
           columns={[
             { id: 'state', label: t('tab.columns.status') },
             { id: 'issued', label: t('tab.columns.issuedOn') },
-            { id: 'by', label: t('tab.columns.issuedBy') },
             { id: 'total', label: t('tab.columns.total'), numeric: true },
           ]}
           rows={view.proformas.map((proforma) => ({
             key: proforma.id,
-            title: <span className="tabular-nums">{proforma.proformaNo}</span>,
+            title: (
+              <span className="font-semibold whitespace-nowrap tabular-nums">
+                {proforma.proformaNo}
+              </span>
+            ),
             cells: proformaCells(proforma, t),
             actions: (
               <ProformaActions
@@ -186,8 +190,18 @@ function proformaCells(proforma: ProformaDto, t: FinanceT) {
         )}
       </span>
     ),
-    issued: <time dateTime={proforma.issuedAt}>{formatDateTime(proforma.issuedAt)}</time>,
-    by: proforma.issuedByName ?? '',
+    issued: (
+      <>
+        <time dateTime={proforma.issuedAt} className="tabular-nums">
+          {formatDateTime(proforma.issuedAt)}
+        </time>
+        {proforma.issuedByName === null ? null : (
+          <span className="text-text-muted text-body-dense block">
+            {t('tab.issuedBy', { name: proforma.issuedByName })}
+          </span>
+        )}
+      </>
+    ),
     total: formatRupees(proforma.totals.grandTotal),
   };
 }
@@ -207,7 +221,7 @@ function ProformaActions({
 }) {
   const t = useTranslations('finance.tab');
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex items-center gap-2 md:justify-end">
       {proforma.pdfFileId === null ? (
         proforma.state === 'issued' ? (
           <p role="status" className="text-text-muted text-sm">
@@ -227,9 +241,10 @@ function ProformaActions({
         </Button>
       )}
       {canCancel && proforma.state === 'issued' ? (
-        <Button size="sm" variant="secondary" onClick={onCancel}>
-          {t('cancelProforma')}
-        </Button>
+        <PageMore
+          label={t('moreProforma', { number: proforma.proformaNo })}
+          items={[{ id: 'cancel', label: t('cancelProforma'), serious: true, onSelect: onCancel }]}
+        />
       ) : null}
     </div>
   );
@@ -260,15 +275,22 @@ function Milestones({
       actionsLabel={t('tab.columns.actions')}
       columns={[
         { id: 'state', label: t('tab.columns.status') },
-        { id: 'share', label: t('tab.columns.share') },
+        { id: 'due', label: t('tab.columns.due') },
         { id: 'amount', label: t('tab.columns.amount'), numeric: true },
         { id: 'paid', label: t('tab.columns.paid'), numeric: true },
-        { id: 'due', label: t('tab.columns.due') },
-        { id: 'dueOn', label: t('tab.columns.dueOn') },
       ]}
       rows={milestones.map((m) => ({
         key: m.id,
-        title: m.label,
+        title: (
+          <>
+            <span className="block font-semibold">{m.label}</span>
+            <span className="text-text-muted text-body-dense block font-normal">
+              {m.percent === null
+                ? t('tab.fixed')
+                : t('tab.percent', { percent: Number(m.percent) })}
+            </span>
+          </>
+        ),
         cells: {
           state: (
             <span className="flex flex-col items-start gap-1">
@@ -282,11 +304,18 @@ function Milestones({
               )}
             </span>
           ),
-          share: m.percent === null ? t('tab.fixed') : t('tab.percent', { percent: m.percent }),
           amount: formatRupees(m.amount),
           paid: formatRupees(m.paidAmount),
-          due: dueText(m, t),
-          ...(m.dueOn === null ? {} : { dueOn: <Day at={m.dueOn} /> }),
+          due: (
+            <>
+              {dueText(m, t)}
+              {m.dueOn === null ? null : (
+                <span className="text-text-muted text-body-dense block">
+                  <Day at={m.dueOn} />
+                </span>
+              )}
+            </>
+          ),
         },
         ...(canWaive && milestoneOpen(m.state)
           ? {

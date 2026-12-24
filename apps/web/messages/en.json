@@ -12492,9 +12492,11 @@
       "noProformas": "No proforma has been issued for this order.",
       "issue": "Issue proforma",
       "issued": "Proforma issued",
-      "open": "Open PDF",
+      "open": "Open the proforma",
       "pdfWaiting": "The PDF is being prepared.",
       "cancelProforma": "Cancel proforma",
+      "moreProforma": "More for proforma {number}",
+      "issuedBy": "By {name}",
       "waive": "Waive",
       "waiveNamed": "Waive {payment}",
       "fixed": "Fixed amount",
@@ -12508,15 +12510,12 @@
       "cancelledBy": "Cancelled by {name}: {reason}",
       "columns": {
         "payment": "Payment",
-        "share": "Share",
         "amount": "Amount",
         "paid": "Paid",
         "due": "When it is due",
         "status": "Status",
-        "dueOn": "Due on",
         "number": "Proforma number",
         "issuedOn": "Issued on",
-        "issuedBy": "Issued by",
         "total": "Total",
         "actions": "Actions"
       }

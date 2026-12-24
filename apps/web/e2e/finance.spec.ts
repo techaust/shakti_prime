@@ -59,7 +59,9 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
     // The render worker prints it on the company's letterhead; the tab shows it once attached.
     await expect(async () => {
       await page.reload();
-      await expect(paymentsTab(page).getByRole('button', { name: 'Open PDF' })).toBeVisible({
+      await expect(
+        paymentsTab(page).getByRole('button', { name: 'Open the proforma' }),
+      ).toBeVisible({
         timeout: 2_000,
       });
     }).toPass({ timeout: 90_000 });

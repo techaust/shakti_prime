@@ -16,6 +16,7 @@ import { useTranslations } from 'next-intl';
 import type { SyntheticEvent } from 'react';
 import { cancelProforma, waiveMilestone } from '../../actions/finance';
 import { MILESTONE_REASON_MAX } from '../../screens/contract-values';
+import { moreButton } from '../sales-lists/use-refusal';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -39,6 +40,7 @@ export function PaymentDialog({
   onDone: (saved: string) => void;
 }) {
   const t = useTranslations(`finance.${target.kind}`);
+  const tab = useTranslations('finance.tab');
   const common = useTranslations('common');
   const waive = useCommand(waiveMilestone);
   const cancel = useCommand(cancelProforma);
@@ -72,7 +74,16 @@ export function PaymentDialog({
         if (!isOpen) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent
+        closeLabel={common('close')}
+        {...(target.kind === 'cancel'
+          ? {
+              returnFocusTo: moreButton(
+                tab('moreProforma', { number: target.proforma.proformaNo }),
+              ),
+            }
+          : {})}
+      >
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title')}</DialogTitle>
