@@ -4,6 +4,7 @@ import {
   DomainError,
   hasGrant,
   type AgentAutonomy,
+  type AgentCompanyDto,
   type AgentRoleKey,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
@@ -31,6 +32,9 @@ const actionTypesOf = (agent: AgentRoleKey) =>
 /** A company id no company has: resolving at it applies only the group's settings. */
 const GROUP_LEVEL = 0;
 
+/** So many of an agent's latest runs in a row without the AI service, and it counts as down. */
+const SERVICE_DOWN_RUNS = 5;
+
 /** Midnight IST of the day `at` falls on, as a UTC moment. */
 function istMidnight(at: Date): Date {
   return new Date(`${istCalendarDate(at)}T00:00:00+05:30`);
@@ -47,6 +51,115 @@ export function assertAgentControl(ctx: Pick<Ctx, 'principal'>): void {
   }
 }
 
+type StoredRow = AgentConfigRow & {
+  demotedAt: Date | null;
+  demotionCause: string | null;
+  stoppedAt: Date | null;
+  stoppedBy: string | null;
+};
+
+/** What an agent's runs in one company show: today's spend there, and how its latest ones ended. */
+interface CompanyRuns {
+  agent: string;
+  entityId: number;
+  spentPaise: number;
+  /** The latest runs' outcomes, newest first, with whether the newest is of today. */
+  latest: string[];
+  latestToday: boolean;
+}
+
+/**
+ * Each agent's runs in each company of the request, under the viewer's policies: today's spend, and
+ * its latest `SERVICE_DOWN_RUNS` outcomes. One seek of `agent_runs_agent_day_idx` for each pair.
+ */
+async function companyRuns(ctx: Ctx, today: Date): Promise<CompanyRuns[]> {
+  const rows = (await ctx.tx.execute(sql`
+    select a.agent, e.entity_id, coalesce(d.paise, 0)::text as paise,
+           coalesce(l.outcomes, '{}'::text[]) as outcomes,
+           coalesce(l.last_at >= ${today.toISOString()}::timestamptz, false) as latest_today
+      from unnest(${`{${AGENT_ROLE_KEYS.join(',')}}`}::text[]) as a(agent)
+      cross join unnest(${`{${ctx.entityIds.join(',')}}`}::smallint[]) as e(entity_id)
+      left join lateral (
+        select sum(r.cost_paise) as paise from agent_runs r
+         where r.agent = a.agent and r.entity_id = e.entity_id
+           and r.created_at >= ${today.toISOString()}::timestamptz) d on true
+      left join lateral (
+        select array_agg(n.outcome order by n.created_at desc, n.id desc) as outcomes,
+               max(n.created_at) as last_at
+          from (select r.id, r.outcome, r.created_at from agent_runs r
+                 where r.agent = a.agent and r.entity_id = e.entity_id
+                 order by r.created_at desc
+                 limit ${SERVICE_DOWN_RUNS}) n) l on true`)) as unknown as {
+    agent: string;
+    entity_id: number;
+    paise: string;
+    outcomes: string[];
+    latest_today: boolean;
+  }[];
+  return rows.map((r) => ({
+    agent: r.agent,
+    entityId: r.entity_id,
+    spentPaise: Number(r.paise),
+    latest: r.outcomes,
+    latestToday: r.latest_today,
+  }));
+}
+
+/** How one agent stands in one company, from its settings, its runs there and the group's spend. */
+function standingIn(
+  rows: readonly StoredRow[],
+  runs: readonly CompanyRuns[],
+  names: ReadonlyMap<string, string>,
+  agent: AgentRoleKey,
+  entityId: number,
+): AgentCompanyDto {
+  const off = rows
+    .filter(
+      (r) =>
+        !r.enabled &&
+        r.actionType === null &&
+        (r.agent === null || r.agent === agent) &&
+        (r.entityId === null || r.entityId === entityId),
+    )
+    // The widest first: with it off, starting a narrower one again changes nothing.
+    .sort(
+      (a, b) =>
+        Number(a.entityId !== null) - Number(b.entityId !== null) ||
+        Number(a.agent !== null) - Number(b.agent !== null),
+    )[0];
+  const { enabled, caps } = resolveAgentConfig(rows, agent, NO_ACTION_TYPE, entityId);
+  if (off !== undefined || !enabled) {
+    return {
+      entityId,
+      standing: 'stopped',
+      stop: {
+        everyAgent: off?.agent === null,
+        everyCompany: off?.entityId === null,
+        by: off?.stoppedBy == null ? null : (names.get(off.stoppedBy) ?? null),
+        at: off?.stoppedAt?.toISOString() ?? null,
+      },
+    };
+  }
+  // As a run finds it: no limit, or a limit of nothing, means no call at all.
+  if (caps.length === 0 || caps.some((c) => c.paise === 0)) {
+    return { entityId, standing: 'no_limit', stop: null };
+  }
+  const here = runs.find((r) => r.agent === agent && r.entityId === entityId);
+  const everywhere = runs
+    .filter((r) => r.agent === agent)
+    .reduce((sum, r) => sum + r.spentPaise, 0);
+  const spent = caps.some(
+    (c) => (c.entityId === null ? everywhere : (here?.spentPaise ?? 0)) >= c.paise,
+  );
+  // A call that would pass the limit is refused before it is spent, so the refusal counts as well.
+  if (spent || (here?.latestToday === true && here.latest[0] === 'cap_reached')) {
+    return { entityId, standing: 'limit_spent', stop: null };
+  }
+  const down =
+    here?.latest.length === SERVICE_DOWN_RUNS && here.latest.every((o) => o === 'unavailable');
+  return { entityId, standing: down ? 'service_down' : 'works', stop: null };
+}
+
 /** An action type no setting names: resolving at it applies only the agent's own rows. */
 const NO_ACTION_TYPE = '';
 
@@ -55,7 +168,7 @@ const NO_ACTION_TYPE = '';
  * narrowed to or (null) the group, with its switch and whether any switch stops it there; its
  * autonomy, the autonomy that applies and where it comes from, and what the empty choice would
  * inherit; its daily spend cap and, at a company, the group's cap, which applies as well; what it
- * spent today (from its runs); and for each action type the same autonomies and the decisions the
+ * spent today (from its runs); how it stands in each company of the request (`standingIn()`); and for each action type the same autonomies and the decisions the
  * promotion rule counts in its window. Beside them, the action types that have earned the sign-off
  * in a company of the request and still wait for it (`earned`); whether the request may set the
  * group's level; and Talk to Shakti's spend at the level and whether the group's stop switch for it
@@ -68,19 +181,20 @@ export async function loadAgentSettings(
   assertAgentControl(ctx);
   const level = ctx.entityIds.length === 1 ? (ctx.entityIds[0] ?? null) : null;
   const c = schema.agentConfigs;
-  const every: (AgentConfigRow & { demotedAt: Date | null; demotionCause: string | null })[] =
-    await ctx.tx
-      .select({
-        agent: c.agent,
-        actionType: c.actionType,
-        entityId: c.entityId,
-        autonomy: c.autonomy,
-        dailySpendCapPaise: c.dailySpendCapPaise,
-        enabled: c.enabled,
-        demotedAt: c.demotedAt,
-        demotionCause: c.demotionCause,
-      })
-      .from(c);
+  const every: StoredRow[] = await ctx.tx
+    .select({
+      agent: c.agent,
+      actionType: c.actionType,
+      entityId: c.entityId,
+      autonomy: c.autonomy,
+      dailySpendCapPaise: c.dailySpendCapPaise,
+      enabled: c.enabled,
+      demotedAt: c.demotedAt,
+      demotionCause: c.demotionCause,
+      stoppedAt: c.stoppedAt,
+      stoppedBy: c.stoppedBy,
+    })
+    .from(c);
   const rows = every.filter((r) => r.entityId === null || r.entityId === level);
   const at = (agent: string | null, actionType: string | null, entityId = level) =>
     rows.find((r) => r.agent === agent && r.actionType === actionType && r.entityId === entityId);
@@ -138,6 +252,21 @@ export async function loadAgentSettings(
   const voice = await readVoiceSpend(ctx, options.now ?? new Date());
   const voiceStopped = await readVoiceStopped(ctx);
 
+  const companies = [...ctx.entityIds].sort((x, y) => x - y);
+  const runs = await companyRuns(ctx, istMidnight(options.now ?? new Date()));
+  const stoppers = [...new Set(every.flatMap((r) => (r.stoppedBy === null ? [] : [r.stoppedBy])))];
+  const p = schema.principals;
+  const names = new Map(
+    stoppers.length === 0
+      ? []
+      : (
+          await ctx.tx
+            .select({ id: p.id, name: p.displayName })
+            .from(p)
+            .where(inArray(p.id, stoppers))
+        ).map((r) => [r.id, r.name] as const),
+  );
+
   const resolveAt = level ?? GROUP_LEVEL;
   /** What applies with, and without, the row at this level for the agent and action type. */
   const applied = (agent: AgentRoleKey, actionType: string | null) => {
@@ -177,16 +306,7 @@ export async function loadAgentSettings(
         ...applied(agent, null),
         dailySpendCapPaise: own?.dailySpendCapPaise ?? null,
         groupCapPaise: group?.dailySpendCapPaise ?? null,
-        companiesWithCap:
-          level !== null
-            ? 0
-            : every.filter(
-                (r) =>
-                  r.agent === agent &&
-                  r.actionType === null &&
-                  r.entityId !== null &&
-                  r.dailySpendCapPaise !== null,
-              ).length,
+        companies: companies.map((id) => standingIn(every, runs, names, agent, id)),
         spentTodayPaise: Number(spent?.paise ?? 0),
         runsToday: spent?.runs ?? 0,
         actionTypes: actionTypesOf(agent).map((t) => {

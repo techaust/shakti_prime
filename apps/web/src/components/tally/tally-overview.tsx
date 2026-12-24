@@ -273,9 +273,7 @@ async function Reading({ row }: { row: ConnectorHealth }) {
   const reading = readingOf(row);
   return (
     <>
-      <StatusBadge tone={READING_TONE[reading]}>
-        {t(reading, { count: row.lag ?? 0 })}
-      </StatusBadge>
+      <StatusBadge tone={READING_TONE[reading]}>{t(reading, { count: row.lag ?? 0 })}</StatusBadge>
       {row.problem === null ? null : (
         <span className="text-text-muted block">{tally(`problem.${row.problem}`)}</span>
       )}

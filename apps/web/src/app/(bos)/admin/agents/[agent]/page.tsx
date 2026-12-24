@@ -1,5 +1,3 @@
-import type { AgentSettingsDto } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { Section } from '@shakti/ui/section';
 import type { Metadata } from 'next';
@@ -12,6 +10,7 @@ import { AssistantMore } from '../../../../../components/agents/assistant-asks';
 import { AssistantForm } from '../../../../../components/agents/assistant-form';
 import { AssistantNotes } from '../../../../../components/agents/assistant-notes';
 import { AssistantRecord } from '../../../../../components/agents/assistant-record';
+import { StandingBadge } from '../../../../../components/agents/assistant-standing';
 import { AssistantRuns } from '../../../../../components/agents/agent-runs';
 import { LimitNote, WorkList } from '../../../../../components/agents/assistant-work';
 import { PrintButton } from '../../../../../components/agents/print-button';
@@ -34,8 +33,6 @@ import {
   assistantHref,
   assistantOf,
   assistantView,
-  levelOf,
-  standingOf,
   type AssistantView,
 } from '../../../../../screens/assistants';
 import { agentNameKey } from '../../../../../screens/contract-values';
@@ -109,6 +106,7 @@ export default async function AssistantPage({ params, searchParams }: Props) {
       ]}
     />
   );
+  const connected = aiProvider().claudeAvailable;
   const mayStop =
     setting?.enabled === true &&
     settings.ok &&
@@ -119,8 +117,12 @@ export default async function AssistantPage({ params, searchParams }: Props) {
     description: t(`about.${agentNameKey(agent)}`),
     back: { href: '/admin/agents', label: t('back') },
     badge:
-      setting === undefined || !settings.ok ? undefined : (
-        <Working setting={setting} settings={settings.data} />
+      setting === undefined ? undefined : (
+        <StandingBadge
+          setting={setting}
+          connected={connected}
+          words={{ practises: t('practises'), working: t('working') }}
+        />
       ),
     tabs: (
       <Views
@@ -192,7 +194,8 @@ export default async function AssistantPage({ params, searchParams }: Props) {
         setting={setting}
         settings={settings.data}
         company={companyName}
-        connected={aiProvider().claudeAvailable}
+        connected={connected}
+        names={names}
         mayStop={savable}
         canSetAutonomy={canSetAutonomy}
         canChooseAll={canChooseAllCompanies(screen)}
@@ -234,37 +237,6 @@ export default async function AssistantPage({ params, searchParams }: Props) {
       </Section>
       <p className="text-text-muted">{(await getTranslations('assistants'))('readOnly')}</p>
     </Page>
-  );
-}
-
-/** Whether it works at all, beside its name. */
-async function Working({
-  setting,
-  settings,
-}: {
-  setting: AgentSettingsDto['agents'][number];
-  settings: AgentSettingsDto;
-}) {
-  const t = await getTranslations('systems.assistant');
-  const page = await getTranslations('assistants');
-  if (setting.stopped || !settings.allEnabled) {
-    return <StatusBadge tone="danger">{page('stopped')}</StatusBadge>;
-  }
-  const standing = standingOf(setting);
-  if (standing.state === 'no_limit') {
-    return <StatusBadge tone="warning">{page('offNoLimit')}</StatusBadge>;
-  }
-  if (standing.state === 'some_companies') {
-    return (
-      <StatusBadge tone="success">{page('inCompanies', { count: standing.companies })}</StatusBadge>
-    );
-  }
-  const practises =
-    setting.actionTypes.length > 0 && setting.actionTypes.every((k) => levelOf(k) === 'shadow');
-  return practises ? (
-    <StatusBadge tone="neutral">{t('practises')}</StatusBadge>
-  ) : (
-    <StatusBadge tone="success">{t('working')}</StatusBadge>
   );
 }
 

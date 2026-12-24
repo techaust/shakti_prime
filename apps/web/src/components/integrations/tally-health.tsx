@@ -53,7 +53,9 @@ export function TallyHealth({
       header: t('columns.health'),
       cell: (r) => (
         // Green says more than "on time": Tally is open there too.
-        <StatusBadge tone={r.health === 'ok' && r.reachable !== true ? 'neutral' : HEALTH_TONES[r.health]}>
+        <StatusBadge
+          tone={r.health === 'ok' && r.reachable !== true ? 'neutral' : HEALTH_TONES[r.health]}
+        >
           {t(`health.${r.health}`)}
         </StatusBadge>
       ),

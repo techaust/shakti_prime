@@ -2,7 +2,12 @@
 // and what a row says an assistant may do. Pure functions, so the pages and their tests share them;
 // browser code, so no contracts values.
 
-import type { AgentAutonomy, AgentRoleKey, AgentSettingDto } from '@shakti/contracts';
+import type {
+  AgentAutonomy,
+  AgentCompanyDto,
+  AgentRoleKey,
+  AgentSettingDto,
+} from '@shakti/contracts';
 import type { Route } from 'next';
 import { AGENT_AUTONOMY_LEVELS, AGENT_ROLES } from './contract-values';
 
@@ -69,22 +74,42 @@ export const AUTONOMY_TONE = {
   automatic: 'accent',
 } as const satisfies Record<AgentAutonomy, string>;
 
+type Why = Exclude<AgentCompanyDto['standing'], 'works'>;
+
 /** How a row of the assistants' table says what one may do. */
 export type AssistantStanding =
-  | { state: 'stopped' }
-  /** With no daily limit, here or for the group, it makes no call at all. */
-  | { state: 'no_limit' }
-  /** Viewing every company, which set no limit together: it works in this many that have one. */
-  | { state: 'some_companies'; companies: number }
+  /** The AI service has no key, so nothing works, whatever is set. */
+  | { state: 'not_connected' }
+  /** It works in none of the companies viewed, for this reason first. */
+  | { state: 'off'; why: Why }
+  /** It works in this many of several companies; `lost` when a stop, a limit or the service took one. */
+  | { state: 'some_companies'; companies: number; lost: boolean }
   /** The furthest any of its kinds of work may go, and how many of them stay below that. */
   | { state: 'works'; level: AgentAutonomy; below: number };
 
-export function standingOf(setting: AgentSettingDto): AssistantStanding {
-  if (setting.stopped) return { state: 'stopped' };
-  if (setting.dailySpendCapPaise === null && setting.groupCapPaise === null) {
-    return setting.companiesWithCap > 0
-      ? { state: 'some_companies', companies: setting.companiesWithCap }
-      : { state: 'no_limit' };
+/** The reasons it does no work, the one to say first when they differ from company to company. */
+const WHY: readonly Why[] = ['stopped', 'service_down', 'limit_spent', 'no_limit'];
+
+/**
+ * How it stands where it is viewed. That it works is said only of the companies where the server
+ * found it working (`AgentCompanyDto`): one where it is stopped, has spent its limit, has none, or
+ * whose service does not answer is never counted.
+ */
+export function standingOf(setting: AgentSettingDto, connected: boolean): AssistantStanding {
+  const here = setting.companies;
+  const works = here.filter((c) => c.standing === 'works').length;
+  if (works === 0) {
+    const why = WHY.find((w) => here.some((c) => c.standing === w)) ?? 'no_limit';
+    // A person's stop is said first: it holds when the service is connected too.
+    return !connected && why !== 'stopped' ? { state: 'not_connected' } : { state: 'off', why };
+  }
+  if (!connected) return { state: 'not_connected' };
+  if (works < here.length || (here.length > 1 && setting.dailySpendCapPaise === null)) {
+    return {
+      state: 'some_companies',
+      companies: works,
+      lost: here.some((c) => c.standing !== 'works' && c.standing !== 'no_limit'),
+    };
   }
   const levels = setting.actionTypes.map(levelOf);
   const far = (level: AgentAutonomy) => AGENT_AUTONOMY_LEVELS.indexOf(level);
@@ -93,6 +118,34 @@ export function standingOf(setting: AgentSettingDto): AssistantStanding {
     levels.length === 0 ? setting.effective.autonomy : 'shadow',
   );
   return { state: 'works', level, below: levels.filter((l) => far(l) < far(level)).length };
+}
+
+/** Companies where it does no work for one reason, and, for a stop, by the same switch. */
+export interface NotWorking {
+  why: Why;
+  stop: AgentCompanyDto['stop'];
+  entityIds: number[];
+}
+
+/**
+ * Why it does no work in some of the companies viewed, with one stop of the whole group said once.
+ * Nothing where one reason holds in all of them, which the badge says, except who stopped it.
+ */
+export function notWorkingIn(setting: AgentSettingDto): NotWorking[] {
+  const groups: NotWorking[] = [];
+  for (const { entityId, standing, stop } of setting.companies) {
+    if (standing === 'works') continue;
+    const same = groups.find(
+      (g) => g.why === standing && g.stop?.at === stop?.at && g.stop?.by === stop?.by,
+    );
+    if (same === undefined) groups.push({ why: standing, stop, entityIds: [entityId] });
+    else same.entityIds.push(entityId);
+  }
+  // One reason everywhere: the badge has said it, and only a stop has more to say.
+  if (groups.length === 1 && groups[0]?.entityIds.length === setting.companies.length) {
+    return groups.filter((g) => g.stop?.at != null);
+  }
+  return groups.sort((a, b) => WHY.indexOf(a.why) - WHY.indexOf(b.why));
 }
 
 /** What people decided on an assistant's suggestions in the rule's window, all kinds together. */

@@ -598,6 +598,43 @@ export const AgentActionTypeSettingDto = z
   .strict();
 
 /** One agent on the agents screen, for the request's company or for the group. */
+/**
+ * How an agent stands in one company now, from what is recorded there:
+ * - `works`: its switches are on, it has a daily limit left, and its service answers;
+ * - `stopped`: a person switched it off, there or for the group, it alone or with every agent;
+ * - `limit_spent`: it reached a daily limit today and makes no more calls until tomorrow;
+ * - `service_down`: the AI service did not answer its latest runs there;
+ * - `no_limit`: no daily limit applies, or one of nothing, so it makes no call at all.
+ */
+export const AGENT_COMPANY_STANDINGS = [
+  'works',
+  'stopped',
+  'limit_spent',
+  'service_down',
+  'no_limit',
+] as const;
+
+export const AgentCompanyDto = z
+  .object({
+    entityId: EntityIdSchema,
+    standing: z.enum(AGENT_COMPANY_STANDINGS),
+    /** The switch that stops it, the widest when there are several; null unless `stopped`. */
+    stop: z
+      .object({
+        /** Every agent's switch, rather than this one's own. */
+        everyAgent: z.boolean(),
+        /** The group's, rather than the company's. */
+        everyCompany: z.boolean(),
+        /** Who switched it off and when; null for a stop from before that was recorded. */
+        by: z.string().nullable(),
+        at: z.iso.datetime().nullable(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type AgentCompanyDto = z.infer<typeof AgentCompanyDto>;
+
 export const AgentSettingDto = z
   .object({
     agent: AgentRoleKeySchema,
@@ -615,8 +652,8 @@ export const AgentSettingDto = z
     dailySpendCapPaise: PaiseSchema.nullable(),
     /** At a company, the group's cap, which applies as well: a call passes neither. */
     groupCapPaise: PaiseSchema.nullable(),
-    /** Viewing every company: how many of them hold it to a limit of their own; 0 at a company. */
-    companiesWithCap: z.number().int().min(0),
+    /** How it stands in each company of the request, one when one is viewed. */
+    companies: z.array(AgentCompanyDto),
     spentTodayPaise: PaiseSchema,
     runsToday: z.number().int().min(0),
     actionTypes: z.array(AgentActionTypeSettingDto),

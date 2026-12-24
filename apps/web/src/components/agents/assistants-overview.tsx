@@ -1,5 +1,5 @@
 import type { AgentSettingDto, AgentSettingsDto, AgentSpendSummaryDto } from '@shakti/contracts';
-import { Button, StatusBadge } from '@shakti/ui';
+import { Button } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { Figure, Figures, type FigureComparison } from '@shakti/ui/figure';
 import { Fold } from '@shakti/ui/fold';
@@ -11,11 +11,12 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { actionTypeName, formatShare, moneyFromPaise } from '../../screens/agents';
-import { assistantHref, AUTONOMY_TONE, decisionsOf, standingOf } from '../../screens/assistants';
+import { assistantHref, decisionsOf } from '../../screens/assistants';
 import { AGENT_AUTONOMY_LEVELS, agentNameKey } from '../../screens/contract-values';
 import { formatCount, formatRupees } from '../../screens/format';
 import { firstFailure } from '../../screens/result';
 import { FailedRead } from '../integrations/failed-read';
+import { NotWorkingIn, StandingBadge } from './assistant-standing';
 import { VoiceSpendSection } from './voice-spend-section';
 
 /** How many earned rights stand as bands of their own; the others are under a fold. */
@@ -145,7 +146,16 @@ export async function AssistantsOverview({
               </>
             ),
           },
-          { id: 'may', header: t('columns.may'), cell: (a) => <Standing setting={a} /> },
+          {
+            id: 'may',
+            header: t('columns.may'),
+            cell: (a) => (
+              <div className="flex flex-col items-start gap-1">
+                <StandingBadge setting={a} connected={connected} />
+                <NotWorkingIn setting={a} companies={companies} />
+              </div>
+            ),
+          },
           {
             id: 'spent',
             header: t('columns.spent'),
@@ -221,36 +231,6 @@ async function SpendFigures({ spend }: { spend: AgentSpendSummaryDto }) {
         />
       </Figures>
     </div>
-  );
-}
-
-/** What it may do in a word; the furthest its kinds of work go, and how many stay below that. */
-async function Standing({ setting }: { setting: AgentSettingDto }) {
-  const t = await getTranslations('assistants');
-  const agents = await getTranslations('agents');
-  const standing = standingOf(setting);
-  if (standing.state === 'stopped') {
-    return <StatusBadge tone="danger">{t('stopped')}</StatusBadge>;
-  }
-  if (standing.state === 'no_limit') {
-    return <StatusBadge tone="warning">{t('offNoLimit')}</StatusBadge>;
-  }
-  if (standing.state === 'some_companies') {
-    return (
-      <StatusBadge tone="success">{t('inCompanies', { count: standing.companies })}</StatusBadge>
-    );
-  }
-  return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-      <StatusBadge tone={AUTONOMY_TONE[standing.level]}>
-        {agents(`autonomy.${standing.level}`)}
-      </StatusBadge>
-      {standing.below === 0 ? null : (
-        <span className="text-text-muted text-body-dense">
-          {t('below', { count: standing.below })}
-        </span>
-      )}
-    </span>
   );
 }
 

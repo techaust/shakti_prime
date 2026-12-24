@@ -15768,7 +15768,13 @@
         "orchestrator": "Suggests visit times, asks customers for missing papers and says when a step is late.",
         "chief": "Writes the day’s summary for each Executive every morning."
       },
-      "print": "Print"
+      "print": "Print",
+      "notEverywhere": "It does not work in every company",
+      "limitSpent": "It has spent its limit for today",
+      "limitSpentDetail": "It makes no more calls to the AI service until tomorrow. A higher limit lets it go on today.",
+      "serviceDown": "The AI service does not answer it",
+      "serviceDownDetail": "Its last 5 pieces of work here ended without the service. It tries again with its next one.",
+      "serviceDownWho": "The developer acts"
     },
     "record": {
       "briefingTitle": "No record to judge",
@@ -16054,8 +16060,6 @@
       "orchestrator": "Suggests visit times and asks for missing papers",
       "chief": "Writes the day’s summary for Executives"
     },
-    "stopped": "Stopped",
-    "offNoLimit": "Off, no daily limit",
     "inCompanies": "Works in {count, plural, one {# company} other {# companies}}",
     "below": "{count, plural, one {less in # kind of work} other {less in # kinds of work}}",
     "ofDay": "of {limit}",
@@ -16069,6 +16073,22 @@
       "needs_approval": "It does the work after a person says yes.",
       "automatic": "It does the work and tells the person it was for."
     },
-    "readOnly": "Only an Executive changes what an assistant may do and what it may spend."
+    "readOnly": "Only an Executive changes what an assistant may do and what it may spend.",
+    "off": {
+      "stopped": "Stopped",
+      "limit_spent": "Off for today, limit spent",
+      "service_down": "AI service does not answer",
+      "no_limit": "Off, no daily limit"
+    },
+    "offNotConnected": "Off, no AI service",
+    "offIn": {
+      "stopped": "Stopped at {names}.",
+      "by": "{person} stopped it on <time>{when}</time>.",
+      "since": "It was stopped on <time>{when}</time>.",
+      "limit_spent": "Limit spent for today at {names}.",
+      "service_down": "The AI service does not answer at {names}.",
+      "no_limit": "No daily limit at {names}.",
+      "otherCompany": "another company"
+    }
   }
 }

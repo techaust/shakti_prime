@@ -8,6 +8,7 @@ import {
   assistantOf,
   assistantView,
   decisionsOf,
+  notWorkingIn,
   recordPeriod,
   recordVerdict,
   standingOf,
@@ -32,6 +33,13 @@ const kind = (given: Partial<Kind> = {}): Kind => ({
   ...given,
 });
 
+type Company = AgentSettingDto['companies'][number];
+const inCompany = (
+  entityId: number,
+  standing: Company['standing'] = 'works',
+  stop: Company['stop'] = null,
+): Company => ({ entityId, standing, stop });
+
 const setting = (given: Partial<AgentSettingDto> = {}): AgentSettingDto =>
   ({
     agent: 'agent:triage',
@@ -40,7 +48,7 @@ const setting = (given: Partial<AgentSettingDto> = {}): AgentSettingDto =>
     inherited: { autonomy: 'suggest', source: 'default', automaticHeld: false },
     dailySpendCapPaise: 100_00,
     groupCapPaise: null,
-    companiesWithCap: 0,
+    companies: [inCompany(1)],
     stopped: false,
     actionTypes: [kind()],
     ...given,
@@ -83,32 +91,84 @@ describe('the address of an assistant', () => {
 });
 
 describe('what a row says an assistant may do', () => {
-  it('says first that it is stopped, then that without a limit it makes no call', () => {
-    expect(standingOf(setting({ stopped: true, dailySpendCapPaise: null }))).toEqual({
-      state: 'stopped',
+  const stop = {
+    everyAgent: true,
+    everyCompany: false,
+    by: 'Asha',
+    at: '2026-12-24T04:00:00.000Z',
+  };
+  /** One line for every way a company can stand, the way the badge says it when it is the only one. */
+  const ALONE: Record<Company['standing'], ReturnType<typeof standingOf>> = {
+    works: { state: 'works', level: 'suggest', below: 0 },
+    stopped: { state: 'off', why: 'stopped' },
+    limit_spent: { state: 'off', why: 'limit_spent' },
+    service_down: { state: 'off', why: 'service_down' },
+    no_limit: { state: 'off', why: 'no_limit' },
+  };
+  it.each(Object.entries(ALONE))(
+    'says of one company where it is %s that and no more',
+    (key, said) => {
+      const standing = key as Company['standing'];
+      const one = setting({
+        companies: [inCompany(1, standing, standing === 'stopped' ? stop : null)],
+      });
+      expect(standingOf(one, true)).toEqual(said);
+      // With no AI service nothing works, and a person's stop is still said.
+      expect(standingOf(one, false)).toEqual(
+        standing === 'stopped' ? said : { state: 'not_connected' },
+      );
+    },
+  );
+
+  it('never counts a company where it does no work, and names it with why', () => {
+    // The only company with a limit is stopped: it works in none, not in one.
+    const none = setting({
+      dailySpendCapPaise: null,
+      companies: [
+        inCompany(1, 'stopped', stop),
+        inCompany(2, 'no_limit'),
+        inCompany(3, 'no_limit'),
+      ],
     });
-    expect(standingOf(setting({ dailySpendCapPaise: null }))).toEqual({ state: 'no_limit' });
-    expect(standingOf(setting({ dailySpendCapPaise: null, groupCapPaise: 50_00 })).state).toBe(
-      'works',
-    );
+    expect(standingOf(none, true)).toEqual({ state: 'off', why: 'stopped' });
+    expect(notWorkingIn(none)).toEqual([
+      { why: 'stopped', stop, entityIds: [1] },
+      { why: 'no_limit', stop: null, entityIds: [2, 3] },
+    ]);
+    const some = setting({
+      dailySpendCapPaise: 50_00,
+      companies: [
+        inCompany(1),
+        inCompany(2, 'limit_spent'),
+        inCompany(3),
+        inCompany(4, 'service_down'),
+      ],
+    });
+    expect(standingOf(some, true)).toEqual({ state: 'some_companies', companies: 2, lost: true });
+    expect(notWorkingIn(some).map((g) => g.why)).toEqual(['service_down', 'limit_spent']);
   });
 
-  it('says it works in the companies with a limit of their own when they share none', () => {
-    expect(standingOf(setting({ dailySpendCapPaise: null, companiesWithCap: 3 }))).toEqual({
-      state: 'some_companies',
-      companies: 3,
+  it('stays green where the others were never given a limit', () => {
+    const one = setting({
+      dailySpendCapPaise: null,
+      companies: [inCompany(1), inCompany(2, 'no_limit')],
     });
-    // A limit for all of them together is the one that counts.
-    expect(standingOf(setting({ dailySpendCapPaise: 50_00, companiesWithCap: 3 })).state).toBe(
-      'works',
-    );
+    expect(standingOf(one, true)).toEqual({ state: 'some_companies', companies: 1, lost: false });
+  });
+
+  it('says a stop of every company once, and one reason everywhere by the badge alone', () => {
+    const all = { ...stop, everyCompany: true };
+    const stopped = setting({ companies: [1, 2, 3].map((id) => inCompany(id, 'stopped', all)) });
+    expect(notWorkingIn(stopped)).toEqual([{ why: 'stopped', stop: all, entityIds: [1, 2, 3] }]);
+    const without = setting({ companies: [1, 2, 3].map((id) => inCompany(id, 'no_limit')) });
+    expect(notWorkingIn(without)).toEqual([]);
   });
 
   it('takes the furthest any kind may go, and counts those that stay below it', () => {
     const levels = (['shadow', 'needs_approval', 'suggest'] as const).map((autonomy) =>
       kind({ effective: { autonomy, source: 'agent_company', automaticHeld: false } }),
     );
-    expect(standingOf(setting({ actionTypes: levels }))).toEqual({
+    expect(standingOf(setting({ actionTypes: levels }), true)).toEqual({
       state: 'works',
       level: 'needs_approval',
       below: 2,
@@ -128,6 +188,7 @@ describe('what a row says an assistant may do', () => {
             }),
           ],
         }),
+        true,
       ),
     ).toEqual({ state: 'works', level: 'shadow', below: 0 });
   });

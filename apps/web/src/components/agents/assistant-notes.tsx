@@ -4,8 +4,9 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { agentNameKey } from '../../screens/contract-values';
-import { standingOf } from '../../screens/assistants';
+import { notWorkingIn, standingOf } from '../../screens/assistants';
 import { StartAssistant } from './assistant-asks';
+import { NotWorkingIn } from './assistant-standing';
 
 /**
  * What one assistant's page says before its settings: that it does no work, why, and who can change
@@ -16,6 +17,7 @@ export async function AssistantNotes({
   settings,
   company,
   connected,
+  names,
   mayStop,
   canSetAutonomy,
   canChooseAll,
@@ -24,6 +26,8 @@ export async function AssistantNotes({
   settings: AgentSettingsDto;
   company: string | undefined;
   connected: boolean;
+  /** The companies the person works in, by id. */
+  names: Readonly<Record<number, string>>;
   /** The person may stop and start it at this level. */
   mayStop: boolean;
   canSetAutonomy: boolean;
@@ -83,7 +87,39 @@ export async function AssistantNotes({
       />
     );
   }
-  if (standingOf(setting).state === 'no_limit') {
+  const standing = standingOf(setting, connected);
+  // Viewing every company: it works in some, or in none for reasons that differ.
+  if (settings.entityId === null && notWorkingIn(setting).length > 0) {
+    return (
+      <NoticeBand
+        tone="plain"
+        title={t('notEverywhere')}
+        detail={<NotWorkingIn setting={setting} companies={names} />}
+      />
+    );
+  }
+  if (standing.state !== 'off') return null;
+  if (standing.why === 'limit_spent') {
+    return (
+      <WaitBand
+        tone={canSetAutonomy ? 'you' : 'others'}
+        title={t('limitSpent')}
+        detail={t('limitSpentDetail')}
+        {...(canSetAutonomy ? {} : { who: t('noLimitAsk') })}
+      />
+    );
+  }
+  if (standing.why === 'service_down') {
+    return (
+      <WaitBand
+        tone="others"
+        title={t('serviceDown')}
+        detail={t('serviceDownDetail')}
+        who={t('serviceDownWho')}
+      />
+    );
+  }
+  if (standing.why === 'no_limit') {
     return (
       <WaitBand
         tone={canSetAutonomy ? 'you' : 'others'}
