@@ -77,7 +77,7 @@ Each with the real commands as `app_user`, which is neither a superuser nor exem
 | 1 | `pricing.list.approve` | a price of 48,000.00 | the price set to 4,800.00 | the list live at 4,800.00 | the approval's time, no price |
 | 2 | `sales.credit.release` | limit 50,000.00, exposure 53,440.00 | the dealer's debt recorded as 900,000.00, from 40,000.00 | the hold released; the order was then confirmed | the reason and that the hold is off, not the exposure it was released at |
 | 3 | `sales.dealer_terms.set` | limit 500,000.00, 30 days | the limit lowered to 100,000.00 | 500,000.00 and 45 days | the new terms, with nothing before them (`before_json` null) |
-| 4 | `procurement.po.update` | 10 at 100.00 and 2 at 900.00 | the first line set to 60 at 88.00 | 10 at 100.00 again, with the first person's note | the note and *2 lines* before and after: **that a quantity or a rate changed is nowhere** |
+| 4 | `procurement.po.update` | 10 at 100.00 and 2 at 900.00 | the first line set to 60 at 88.00 | 10 at 100.00 again, with the first person's note | the note and *2 lines* before and after. The quantities sent stand in the row's input, so a change of quantity is found only by comparing two presses; **no rate is kept, on purpose, and nothing says that one changed** |
 | 5 | `inventory.count.post` | 1 line, 2 metres short of 100 | sent back, counted as 10 and submitted | 90 metres taken out, stock 10 in place of 98, under the note *Two metres short* | the movement of 90 and the note |
 | 6 | `inventory.dispatch.ready` | 10 of 10 picked and 0 of 4 | 1 of the 4 picked | the challan numbered and sent to print with 11 pieces; its value 60,000.00, not 40,000.00 (the e-way bill limit is judged on it) | draft to ready and the number, no quantity |
 | 7 | `sales.order.cancel` | a draft | confirmed, a commission of 1,521.38 accrued | the confirmed order and its commission cancelled, the accepted quote withdrawn | all three, confirmed to cancelled |
@@ -311,7 +311,7 @@ assertAsRead(ctx, {
 1. **The helper first**, in this branch or in `feat/vs-prices`: every slice below waits for it.
 2. `feat/vs-prices`: the approval, dealer terms, kits; then archive, items, curves.
 3. `feat/vs-sales`: the release of a hold, the cancelled order; then the accepted quote.
-4. `feat/vs-buying`: the order's lines and the cancelled order, and quantities and rates in the audit trail (rates redacted as the input's are); then the vendor's rows.
+4. `feat/vs-buying`: the order's lines and the cancelled order, and in the audit trail the quantities before and after and that a rate changed (never the rate); then the vendor's rows.
 5. `feat/vs-stock`: the posted count, the ready dispatch, the adjustment. The branch's mended count screen does not cover the first.
 6. `feat/vs-settings`: the bank account; then tax, channels, templates, callers' profiles.
 7. `feat/vs-visits`: confirm and move; then crews.
@@ -336,7 +336,7 @@ Four that look unsafe and are not: `crm.lead.reassign_all` says *every open lead
 
 #### 8. For the lead
 1. Is the helper built here first, and do the slices take their rows after it?
-2. `procurement.po.update` leaves no trace of a changed quantity or rate. I put it with `feat/vs-buying`; it is a fault of its own.
+2. The audit row of `procurement.po.update` does not say that a quantity or a rate changed: its before and after hold the number of lines, its input the quantities sent, and no rate is kept on purpose. I put it with `feat/vs-buying`; it is a fault of its own.
 3. Assumption: a command that only sets one value, where the last word stays, is a row marked low when the older value was on the page, and safe when the press names the whole effect (a switch, a target).
 
 ### 24-12-2026, the lead: rows for the list
@@ -344,5 +344,8 @@ Four that look unsafe and are not: `crm.lead.reassign_all` says *every open lead
 - `crm.opportunity.stage.move`: a page read before the lead moved on sends it back without a word (review 2 of `feat/vs-leads`, D7).
 - `projects.project.assign`, `projects.subsidy.application.update` and the gate's answer: given out to `feat/vs-projects`.
 - `crm.disposition.set`, `crm.score_rule.set`, `projects.template.publish`, `projects.checklist.publish`, `documents.requirement.set`: given out to `feat/vs-settings-work`.
+
+### 24-12-2026, seat 9: the figures with the lead's rows
+The report above was written before the lead's rows were read. With them 30 of the 97 rows are given out and 67 are open, of which the helper settles 58. `crm.opportunity.stage.move` is in the list, marked low there; the lead's row comes from a review and weighs it higher.
 
 ## Review
