@@ -1036,7 +1036,7 @@ describe('crm.commission_rule.set', () => {
       code: `D${testTag(7)}`.toUpperCase(),
       isActive: true,
     });
-    const set = (effectiveFrom: string, lastDay?: string) =>
+    const ruleFor = (effectiveFrom: string, lastDay?: string) =>
       run(exec, setCommissionRule, {
         partnerId: accountId,
         basis: 'fixed',
@@ -1044,17 +1044,17 @@ describe('crm.commission_rule.set', () => {
         effectiveFrom,
         ...(lastDay === undefined ? {} : { lastDay }),
       });
-    expect(await set('2091-04-01', '2091-04-30')).toMatchObject({ lastDay: '2091-04-30' });
+    expect(await ruleFor('2091-04-01', '2091-04-30')).toMatchObject({ lastDay: '2091-04-30' });
     // Its last day is its own; the next rule may start the day after, and for that day alone.
     const overlap = { details: { reason: 'commission_rule_overlap' } };
-    expect(await refusal(set('2091-04-30'))).toMatchObject(overlap);
-    expect(await set('2091-05-01', '2091-05-01')).toMatchObject({ lastDay: '2091-05-01' });
-    expect(await refusal(set('2091-06-02', '2091-06-01'))).toMatchObject({
+    expect(await refusal(ruleFor('2091-04-30'))).toMatchObject(overlap);
+    expect(await ruleFor('2091-05-01', '2091-05-01')).toMatchObject({ lastDay: '2091-05-01' });
+    expect(await refusal(ruleFor('2091-06-02', '2091-06-01'))).toMatchObject({
       code: 'validation_failed',
     });
     // One that goes on counts for the last time on the day before the one that follows.
-    await set('2091-05-02');
-    await set('2091-07-01');
+    await ruleFor('2091-05-02');
+    await ruleFor('2091-07-01');
     const rows = await asPrincipal(exec, (ctx) => listCommissionRules(ctx));
     expect(
       rows
