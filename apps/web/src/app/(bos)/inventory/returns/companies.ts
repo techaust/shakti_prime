@@ -64,3 +64,16 @@ export function returnGrants(grants: readonly PermissionGrant[]): {
       hasGrant(grants, 'procurement.po.write', 'entity'),
   };
 }
+
+/**
+ * The company a list stands on: the one the address names; else every company of the top bar while
+ * the person reads each of them, since a list over several takes the right in each, and else the
+ * first they read.
+ */
+export function listedCompany(
+  asked: number | undefined,
+  read: readonly number[],
+  viewed: readonly number[],
+): number | undefined {
+  return asked ?? (read.length === 1 || read.length < viewed.length ? read[0] : undefined);
+}

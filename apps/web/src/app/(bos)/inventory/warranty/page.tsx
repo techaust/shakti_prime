@@ -15,7 +15,7 @@ import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { companyParam } from '../../../../screens/customers';
-import { readGrown, stepsParam, withQuery } from '../../../../screens/grown-list';
+import { readGrown, searchParam, stepsParam, withQuery } from '../../../../screens/grown-list';
 import { firstFailure } from '../../../../screens/result';
 import { tabCount } from '../../../../screens/tab-count';
 import {
@@ -26,7 +26,7 @@ import {
   type ClaimsAsk,
 } from '../../../../screens/warranty';
 import { grantsIn } from '../dispatch/read';
-import { stockCompanies } from '../returns/companies';
+import { listedCompany, stockCompanies } from '../returns/companies';
 import { claimRights } from './companies';
 
 export const dynamic = 'force-dynamic';
@@ -54,19 +54,22 @@ export default async function WarrantyPage({
   const ids = Object.keys(companies).map(Number);
   const asked = companyParam(query.company);
   if (ids.length === 0 || (asked !== undefined && !(asked in companies))) notFound();
-  const entityId = asked ?? (ids.length === 1 ? ids[0] : undefined);
+  const entityId = listedCompany(asked, ids, principal.entityIds);
   const scope = entityId === undefined ? {} : { entityId };
   const company = asked === undefined ? undefined : String(asked);
   const ask = claimsAsk(query.view, query.state);
   // The tabs and the filters read the address, so one that names a state alone gets its tab.
   if (query.view === undefined && query.state !== undefined) {
-    redirect(withQuery(CLAIMS_PATH, { company, ...ask }));
+    redirect(withQuery(CLAIMS_PATH, { company, ...ask, q: searchParam(query.q) }));
   }
+  const q = searchParam(query.q);
   const steps = stepsParam(query.show);
   const [t, tabs, list] = await Promise.all([
     getTranslations('warranty'),
     readClaimTabs(scope),
-    readGrown(steps, (page) => listClaimWork({ ...scope, ...ask, ...page })),
+    readGrown(steps, (page) => 
+      listClaimWork({ ...scope, ...ask, ...(q === undefined ? {} : { q }), ...page }),
+    ),
   ]);
   const rows = list.ok ? list.data.items : [];
   const failure = firstFailure(list);
@@ -79,6 +82,14 @@ export default async function WarrantyPage({
     : { with_us: null, with_vendor: null, finished: null };
   const rightsOf = (id: number) => claimRights(grantsIn(principal, access, id));
   const works = ids.some((id) => rightsOf(id).works);
+  const settles = ids.some((id) => rightsOf(id).settles);
+  // What a tab holds for this person now: what waits for us, and the vendors to ask.
+  const needs: Partial<Record<ClaimWorkView, string>> = {
+    ...(works && (counts.with_us ?? 0) > 0 ? { with_us: t('withUsUrgent') } : {}),
+    ...(settles && tabs.ok && tabs.data.askVendor > 0
+      ? { with_vendor: t('askVendorUrgent', { count: tabs.data.askVendor }) }
+      : {}),
+  };
 
   return (
     <Page
@@ -106,9 +117,7 @@ export default async function WarrantyPage({
                 asChild
                 current={tab === ask.view}
                 {...(count === undefined ? {} : { count })}
-                {...(tab === 'with_us' && works && (counts.with_us ?? 0) > 0
-                  ? { urgentText: t('withUsUrgent') }
-                  : {})}
+                {...(needs[tab] === undefined ? {} : { urgentText: needs[tab] })}
               >
                 <Link href={withQuery(CLAIMS_PATH, { company, view: tab }) as Route}>
                   {t(`tabs.${tab}`)}
@@ -119,7 +128,11 @@ export default async function WarrantyPage({
         </PageTabs>
       }
     >
-      <Filters ask={ask} companies={ids.length > 1 ? companies : {}} />
+      <Filters
+        ask={ask}
+        companies={ids.length > 1 ? companies : {}}
+        only={asked === undefined ? entityId : undefined}
+      />
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {rows.length > 0 ? (
         <ClaimWorkList
@@ -131,7 +144,7 @@ export default async function WarrantyPage({
         />
       ) : null}
       {list.ok && rows.length === 0 ? (
-        ask.state === undefined ? (
+        ask.state === undefined && q === undefined ? (
           <EmptyState title={t(`empty.${ask.view}.title`)} message={t(`empty.${ask.view}.note`)} />
         ) : (
           <EmptyState
@@ -152,20 +165,23 @@ export default async function WarrantyPage({
           shown={rows.length}
           steps={steps}
           more={list.data.nextCursor !== null}
-          href={withQuery(CLAIMS_PATH, { company, ...ask, show: String(steps + 1) })}
+          href={withQuery(CLAIMS_PATH, { company, ...ask, q, show: String(steps + 1) })}
         />
       ) : null}
     </Page>
   );
 }
 
-/** The company for a person of several, and what a claim waits for or how it ended. */
+/** The search, the company for a person of several, and what a claim waits for or how it ended. */
 async function Filters({
   ask,
   companies,
+  only,
 }: {
   ask: ClaimsAsk;
   companies: Readonly<Record<number, string>>;
+  /** The company the list stands on while the address names none and it cannot be on all of them. */
+  only: number | undefined;
 }) {
   const t = await getTranslations('warranty.filters');
   const names = Object.entries(companies);
@@ -176,8 +192,10 @@ async function Filters({
           {
             param: 'company',
             label: t('company'),
-            all: t('anyCompany'),
-            options: names.map(([value, label]) => ({ value, label })),
+            all: only === undefined ? t('anyCompany') : (companies[only] ?? ''),
+            options: names
+              .filter(([id]) => Number(id) !== only)
+              .map(([value, label]) => ({ value, label })),
           },
         ]),
     ...(CLAIM_TABS[ask.view].length === 1
@@ -194,5 +212,11 @@ async function Filters({
           },
         ]),
   ];
-  return filters.length === 0 ? null : <ListFilters label={t('label')} filters={filters} />;
+  return (
+    <ListFilters
+      label={t('label')}
+      search={{ param: 'q', label: t('findClaim'), least: 1 }}
+      filters={filters}
+    />
+  );
 }

@@ -10994,7 +10994,8 @@
         "rma_raised": "With the vendor",
         "closed": "Settled",
         "rejected": "Turned down"
-      }
+      },
+      "findClaim": "Customer, serial or claim number"
     },
     "empty": {
       "with_us": {
@@ -11010,7 +11011,7 @@
         "note": "Claims move here once the vendor’s answer is recorded, or once they are turned down."
       },
       "noMatch": "No claim matches what you chose",
-      "noMatchNote": "Choose something else or show the whole list again.",
+      "noMatchNote": "Try other words or another choice, or show the whole list again.",
       "showAll": "Show the whole list"
     },
     "work": {
@@ -11049,7 +11050,8 @@
         "send": "Send it",
         "answer": "Record the answer"
       },
-      "actionOf": "{action}: claim {claim}"
+      "actionOf": "{action}: claim {claim}",
+      "askVendor": "Ask {vendor} for an answer"
     },
     "products": {
       "name": "{item}, {serial}",
@@ -11057,7 +11059,11 @@
       "ended": "{first, select, yes {Its} other {its}} warranty ended on {date}",
       "noWarranty": "{first, select, yes {It} other {it}} has no warranty",
       "claimOpen": "{first, select, yes {Claim} other {claim}} {claim} on it is open",
-      "delivered": "Delivered on {date}"
+      "delivered": "Delivered on {date}",
+      "waiting": "Looking for their products",
+      "findProduct": "Find a product by serial number or name",
+      "noneFound": "None of their products has that number or name.",
+      "more": "These are the first {count, number}. Type more of the serial number or the name to reach the others."
     },
     "begin": {
       "title": "Start a warranty claim",
@@ -11072,7 +11078,6 @@
         "failed": "The search did not work. Check your signal.",
         "found": "{count, plural, one {# customer} other {# customers}}"
       },
-      "productsWaiting": "Looking for their products",
       "product": "Which product has the fault?",
       "productMissing": "Choose the product, or say that you do not know yet.",
       "unknown": "I do not know yet",
@@ -11089,10 +11094,10 @@
       "noSite": "No particular site",
       "siteWithoutVillage": "Site without a village",
       "customerNote": "The store finds which product it is next, from what was delivered to them.",
-      "serialNote": "The claim is on serial number {serial}, for the customer it was delivered to."
+      "serialNote": "The claim is on serial number {serial}, for the customer it was delivered to.",
+      "productsFirst": "Wait until their products are here, then choose one."
     },
     "ask": {
-      "binOf": "{bin}, {hub}",
       "notOpened": "The question did not open. Check your signal and try again.",
       "findTitle": "Which product has the fault?",
       "findNote": "Everything with a serial number that {customer} has from this company.",
@@ -11114,7 +11119,6 @@
       "faultyWithCustomer": "Still with the customer",
       "faultyLaterNote": "You say where it is when you send it to the vendor.",
       "faultyMissing": "Say where the faulty one is.",
-      "noQuarantineBin": "No hub has a quarantine bin yet. Add one under Hubs and bins.",
       "faultyBin": "Quarantine bin",
       "faultyBinNote": "The faulty one comes back into this bin and leaves from it.",
       "replaceSubmit": "Give the replacement",
@@ -11150,7 +11154,23 @@
       "why": "Why",
       "whyNote": "Such as: the warranty has ended, or nothing is wrong with it.",
       "whyMissing": "Say why the claim is turned down.",
-      "turnedDown": "The claim is turned down."
+      "turnedDown": "The claim is turned down.",
+      "productsFirst": "Wait until their products are here, then choose one.",
+      "hubOf": {
+        "storage": "It leaves hub",
+        "quarantine": "The faulty one comes to hub"
+      },
+      "chooseHub": "Choose the hub",
+      "hubMissing": "Choose the hub.",
+      "hubsWaiting": "Looking for the hubs",
+      "chooseBin": "Choose the bin",
+      "binMissing": "Choose the bin.",
+      "binsWaiting": "Looking for the bins",
+      "noBin": {
+        "storage": "This hub has no storage bin. Choose another hub.",
+        "quarantine": "This hub has no quarantine bin yet. Add one under Hubs and bins, or choose another hub."
+      },
+      "vendorsWaiting": "Looking for the vendors"
     },
     "record": {
       "failed": "The claim did not load",
@@ -11166,7 +11186,8 @@
         "replacement_issued": "Faulty one to send",
         "rma_raised": "With {vendor}",
         "closed": "Settled",
-        "rejected": "Turned down"
+        "rejected": "Turned down",
+        "ask": "Ask {vendor} for an answer"
       },
       "band": {
         "product": "Which of {customer}’s products is it?",
@@ -11192,7 +11213,9 @@
           "replace": "The store gives it",
           "send": "The store sends it",
           "answer": "The store records it"
-        }
+        },
+        "askVendor": "{vendor} has not answered for {days, plural, one {# day} other {# days}}",
+        "askVendorNote": "Ask them how it stands. Sent: {when}. Their number: {reference}."
       },
       "steps": {
         "label": "Steps of this claim",
@@ -11248,7 +11271,8 @@
         "notYet": "Not yet",
         "notRecorded": "Not recorded"
       }
-    }
+    },
+    "askVendorUrgent": "{count, plural, one {# vendor to ask for an answer} other {# vendors to ask for an answer}}"
   },
   "loans": {
     "state": {
@@ -15502,7 +15526,8 @@
       "useIntro": "{open} still to pick on this line. The same quantity of its reserved stock is freed for other orders.",
       "useConfirm": "Use leftover stock",
       "used": "{qty} of leftover {item} taken for this dispatch.",
-      "lotQty": "Lot of {qty}"
+      "lotQty": "Lot of {qty}",
+      "notOpened": "The question did not open. Check your signal and try again."
     },
     "order": {
       "heading": "Returns and leftover stock",
@@ -15540,7 +15565,9 @@
       "free": "Free to use",
       "held": "Held for a dispatch",
       "reused": "Used on a dispatch",
-      "scrapped": "Written off"
+      "scrapped": "Written off",
+      "findReturn": "Customer, serial or return number",
+      "findLeftover": "Customer, item or serial number"
     },
     "empty": {
       "to_do": {
@@ -15556,7 +15583,7 @@
         "note": "Returns move here once every item is decided, the goods are sent, or the return is cancelled."
       },
       "noMatch": "Nothing matches what you chose",
-      "noMatchNote": "Choose another hub or show the whole list again.",
+      "noMatchNote": "Try other words or another choice, or show the whole list again.",
       "showAll": "Show the whole list"
     },
     "work": {
@@ -15876,7 +15903,7 @@
       "pieces": "How many: {qty}",
       "inBin": "in bin {bin}",
       "first": "Decide this first",
-      "firstOf": "Decide {item} first",
+      "firstOf": "Decide this first: {item}",
       "waits": "{count, plural, one {An order of this company waits for {qty} of these.} other {# orders of this company wait for {qty} of these.}}",
       "seeItem": "See the item",
       "where": "Where does it go?",

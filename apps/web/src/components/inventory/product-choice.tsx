@@ -103,7 +103,7 @@ export function ProductChoice({
   return (
     <div className="flex flex-col gap-3">
       {searched ? (
-        <Field id="claim-product-search" label={t('search')}>
+        <Field id="claim-product-search" label={t('findProduct')}>
           <Input
             type="search"
             autoComplete="off"

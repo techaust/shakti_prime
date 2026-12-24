@@ -51,6 +51,7 @@ const row = (over: Partial<ClaimWorkRowDto> = {}): ClaimWorkRowDto =>
     rejectedReason: null,
     since: '2030-03-04T10:00:00.000Z',
     days: 1,
+    askVendor: false,
     ...over,
   }) as ClaimWorkRowDto;
 
@@ -111,6 +112,13 @@ describe('ClaimWorkList', () => {
     );
   });
 
+  it('asks for the vendor’s answer once it is late', async () => {
+    const late = await listed(row({ ...WITH_VENDOR, days: 15, askVendor: true }), NONE, 'with_vendor');
+    expect(late).toContain('Ask Vikas Electricals for an answer');
+    expect(late).toContain('Sent 15 days ago');
+    expect(await listed(row(WITH_VENDOR), NONE, 'with_vendor')).not.toContain('Ask Vikas');
+  });
+
   it('says how a finished one ended, and with what', async () => {
     const over = { waitsFor: null, days: null, itemName: 'Pump' } as const;
     const ended = (claim: Partial<ClaimWorkRowDto>) =>
@@ -161,6 +169,7 @@ const claim = (over: Partial<WarrantyClaimDto> = {}): WarrantyClaimDto => ({
   settlement: null,
   supplierSerial: null,
   rejectedReason: null,
+  vendorWait: null,
   ...over,
 });
 
@@ -174,7 +183,6 @@ const band = async (it: WarrantyClaimDto, rights: ClaimRights) => {
   const element = await ClaimBand({
     claim: it,
     customer: it.account.name ?? '',
-    sentAt: '2030-02-21T10:00:00.000Z',
     rights,
     now: NOW,
   });
@@ -208,6 +216,25 @@ describe('a claim’s page', () => {
       serial: { ...serial, state: 'faulty' },
     });
     expect(await band(back, NONE)).toContain('The faulty one is still here');
+  });
+
+  it('says since when the vendor has it, and to ask them once it is late', async () => {
+    const sent = claim({
+      ...found,
+      state: 'rma_raised',
+      stateChangedAt: '2030-02-18T10:00:00.000Z',
+      vendor,
+      supplierRmaRef: 'VE-118',
+      vendorWait: { days: 14, ask: false },
+    });
+    expect(await band(sent, ALL)).toContain('Sent: 18-02-2030. Their number: VE-118.');
+    expect(await band(sent, ALL)).toContain('has not answered yet');
+    const late = { ...sent, vendorWait: { days: 15, ask: true } };
+    expect(await band(late, ALL)).toContain('has not answered for 15 days');
+    expect(await band(late, ALL)).toContain('Sent: 18-02-2030.');
+    expect(html(await ClaimBadge({ claim: late }))).toContain('Ask Vikas Electricals');
+    // The step stands with its day too when the log could not be read.
+    expect(html(await ClaimSteps({ claim: sent, log: undefined }))).toContain('18-02-2030');
   });
 
   it('has a badge for every state, and steps for all but one turned down', async () => {

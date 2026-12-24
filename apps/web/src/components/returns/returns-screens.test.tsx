@@ -276,11 +276,11 @@ const leftover = (over: Partial<LeftoverRowDto> = {}): LeftoverRowDto =>
     ...over,
   }) as LeftoverRowDto;
 
-const leftovers = async (row: LeftoverRowDto, writesOff: boolean) =>
+const leftovers = async (row: LeftoverRowDto, writesOff: boolean, opensOrders = true) =>
   html(
     await LeftoverList({
       rows: [row],
-      rightsOf: () => ({ writesOff }),
+      rightsOf: () => ({ writesOff, opensOrders }),
       companies: undefined,
       now: NOW,
     }),
@@ -307,5 +307,15 @@ describe('LeftoverList', () => {
     const text = await leftovers(held, true);
     expect(text).toContain('data-writes-off="false"');
     expect(text).toContain('Held for a dispatch');
+  });
+
+  it('links an order only for whoever opens orders', async () => {
+    const row = leftover({
+      source: { kind: 'order', id: 'o1', no: 'SO/12', customerName: null },
+    });
+    expect(await leftovers(row, true)).toContain('/sales/orders/o1');
+    const text = await leftovers(row, true, false);
+    expect(text).toContain('Order SO/12');
+    expect(text).not.toContain('/sales/orders');
   });
 });

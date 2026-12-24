@@ -183,7 +183,7 @@ export default async function ReturnsPage({
         filters={await filterRow({
           ask,
           companies: ids.length > 1 ? companies : {},
-          only: entityId !== asked ? entityId : undefined,
+          only: asked === undefined ? entityId : undefined,
           hubs: hubs.ok ? hubs.data.hubs : [],
         })}
       />
@@ -239,10 +239,13 @@ export default async function ReturnsPage({
 async function filterRow({
   ask,
   companies,
+  only,
   hubs,
 }: {
   ask: ReturnsAsk;
   companies: Readonly<Record<number, string>>;
+  /** The company the list stands on while the address names none and it cannot be on all of them. */
+  only: number | undefined;
   hubs: readonly { id: string; name: string; kind: string }[];
 }): Promise<ListFilter[]> {
   const t = await getTranslations('returns.filters');
@@ -254,8 +257,10 @@ async function filterRow({
           {
             param: 'company',
             label: t('company'),
-            all: t('anyCompany'),
-            options: names.map(([value, label]) => ({ value, label })),
+            all: only === undefined ? t('anyCompany') : (companies[only] ?? ''),
+            options: names
+              .filter(([id]) => Number(id) !== only)
+              .map(([value, label]) => ({ value, label })),
           },
         ]),
     ...(ask.view === 'leftovers'

@@ -4,9 +4,8 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { listStockBalances } from '../../../../../actions/inventory';
 import type { ActionResult } from '../../../../../actions/result';
-import { readReturnWaiters } from '../../../../../actions/return-work';
+import { readReturnedItemBins, readReturnWaiters } from '../../../../../actions/return-work';
 import { readReturnSheet } from '../../../../../actions/returns';
 import { DecideItems, type OpenItem } from '../../../../../components/returns/decide-item';
 import {
@@ -95,7 +94,7 @@ export default async function ReturnPage({
     ? await Promise.all([
         readReturnWaiters({ entityId, returnId: ret.id }),
         ...openLines.map((line) =>
-          listStockBalances({ entityId, itemId: line.itemId, limit: 100 }),
+          readReturnedItemBins({ entityId, itemId: line.itemId, limit: 100 }),
         ),
       ])
     : [];

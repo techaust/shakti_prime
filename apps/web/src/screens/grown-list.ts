@@ -16,6 +16,12 @@ export function stepsParam(value: string | string[] | undefined): number {
   return Math.min(steps, LIST_STEPS_MAX);
 }
 
+/** What the address searches the list for (`?q=`), as a person typed it. */
+export function searchParam(value: string | string[] | undefined): string | undefined {
+  const typed = typeof value === 'string' ? value.trim().slice(0, 80) : '';
+  return typed === '' ? undefined : typed;
+}
+
 interface ListPage<T> {
   items: T[];
   nextCursor: string | null;
