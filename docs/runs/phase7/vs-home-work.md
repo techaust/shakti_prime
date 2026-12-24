@@ -246,4 +246,10 @@ In `apps/web` only the table of kinds: the twelve new kinds in `screens/home-wai
 
 **For the screens:** the day line's lanes for goods coming in, reminders, Tally, at work and leave; the Store Manager's customers; the sums beside the claims; `differ` beside a count; the six homes' kinds and sections.
 
+### 24-12-2026, the lead: the early check is approved; the screens are open
+
+Nineteen reads, each held against the list it opens: this is how a number earns its place. **Answers:** 1. Confirmed, no I3 and no I4. 2. Yes, `homeVisits()` counts what the schedule shows; `feat/vs-home` gets it in its round. 3. Yes: `feat/vs-people` mends it now (its finding 1); hold *Not in yet* against it once it is in. 4. Yes, Buying's list. 5. Home's own list stands for these two. Finding 1 goes to `feat/vs-stock`: the figure on `/inventory` becomes the list's.
+
+**The screens of the six roles now,** on `feat/vs-home`'s frame. The rulings on its review hold here too (its run file, the lead's last answer): *Needs you* first on a phone, few marks a person, every period with a target, only the companies whose section names a kind, columns by the room there is. The callers' and rows' short form comes with `feat/vs-kit-rows`. The mends of what two branches said differently stay here: say them in the report by branch, the lead takes them to the joins. The bar is 9 for every home.
+
 ## Review
