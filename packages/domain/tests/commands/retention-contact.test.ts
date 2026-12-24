@@ -394,6 +394,16 @@ const SOURCES: Record<string, Source> = {
     table: 'whatsapp_messages',
     make: wrote,
   },
+  'a message received in a chat of theirs, whose number is no longer on them': {
+    table: 'whatsapp_messages',
+    make: async (c) => {
+      const { threadId } = await wrote(c);
+      await written(
+        (tx) =>
+          tx`update whatsapp_threads set wa_id = ${`91${testPhone()}`} where id = ${threadId}`,
+      );
+    },
+  },
   'the day of their last message': {
     table: 'whatsapp_threads',
     make: async (c) => {
