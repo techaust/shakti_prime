@@ -561,6 +561,21 @@ comment on schema public is 'shakti live: the group works here';
 
 It is read back with `select obj_description('public'::regnamespace);`, which must answer those words. From then on the clean start, the demo data and the load test refuse, whatever other mark is there. Any other words stop them too, so a slip of the pen does no harm; an empty comment does not stop them.
 
+### 24-12-2026, the lead: the review that tried to get past it
+
+Exactly what was asked for. **Every high and medium finding, and L2 to L5, go into part one before the part that empties is called done;** the other low ones may follow. What was for the lead:
+
+- **H1.** The copy is counted table by table from its own stream, against the database, before the question and again with the tables held; one row's difference refuses, with the table named. The writes counted by PostgreSQL are compared too.
+- **H2.** Confirmed: the last transaction leaves `shakti: started fresh on <date>` in the place of the go-live mark, so one clean start is all this database can ever have, whatever the owner forgets. The owner's own words replace it at go-live. Any comment on a schema of the app counts as a mark of go-live.
+- **M1.** The marks are the last thing read before the emptying is kept, and the two marks together have a refusal of their own that says which to take off.
+- **M2.** The migrations and the commit it runs from are compared in both directions.
+- **M4.** Yes: the check of the first day comes before the files are asked for, and the store is named whole.
+- **M5.** "The way back" is part of the owner's steps, rehearsed once from its first line to its last, and the copy of the clean start is kept for 30 days and not one: the time it is kept is said at the question and at the end. The day of the clean start goes into INCIDENTS and DATABASE as the day before which nothing is ever put back.
+- **M6.** The look measures both settings and says what to raise.
+- **M7.** `readAddress` in one place for all three.
+
+If keeping the copy for 30 days needs a line in `infra/aws/backups.yaml`, write it and name it in the report: it is a file the owner sees. Seat 18 looks at part one with the same eyes.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
