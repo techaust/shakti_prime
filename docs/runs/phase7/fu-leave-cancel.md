@@ -402,6 +402,10 @@ A weakness found while making them: `hr.spec.ts` ran its tests side by side, and
 3. After a cancellation that touches a salary sheet, the answer stays open with a link to each month, in place of a passing notice.
 4. The assumptions of the early check stand as the lead answered them; whoever typed a request may still turn it down.
 
+### 24-12-2026, the lead: one more for the fix round
+
+`fu-visits-end` (on `main`, 0452) cancels a project's visits to come without `visitPeopleChanged()`, so the leave lines of whoever was on them stay until the daily run. Call it there too, or say in the report why the day is enough. `feat/vs-visits` holds the same body of `app.privacy_export_records()` as your 0456.
+
 ## Review
 
 ### First review (seat 7), 23-12-2026, lane 795
