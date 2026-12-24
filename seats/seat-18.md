@@ -1,7 +1,15 @@
 seat: 18
 max_agents: 2
-updated: 24-12-2026 17:35 UTC
+updated: 24-12-2026 17:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1036
+role: review
+branch: feat/vs-field-2
+run_file: docs/runs/phase7/vs-field-2.md
+wait_for: none
+done_when: review: vs-field-2 last look
+note: Moved here from seat 20: start now; the check you follow (lane 970) stands in the run file with its ways. N1, N2 and what else you listed as new, by the ways you found them, and nothing else; then it merges.
 
 lane: 986
 role: fix
