@@ -177,8 +177,11 @@ export const CallLeadDto = z
     accountId: IdSchema,
     state: OpportunityStateSchema,
     customerName: z.string(),
+    /** Whom to ask for: the person the lead names, else the customer's Owner. */
     contactName: z.string().nullable(),
-    /** The script variant the customer's calls use (ADR 0014). */
+    /** Who asked, when the lead names them; null while the Owner only stands in. */
+    askedBy: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
+    /** The script variant that person's calls use (ADR 0014). */
     language: CustomerLanguageSchema,
     segment: SegmentSchema,
     pipelineName: z.string(),

@@ -19,24 +19,29 @@ export type QuoteWhatsAppReadiness =
   { ready: true; threadId: string } | { ready: false; reason: QuoteWhatsAppRefusal };
 
 /**
- * Whether a quote of the customer `accountId` in company `entityId` can go by WhatsApp, read as the
- * caller: the customer's chat in the company with the latest message from them (a chat the caller
- * reads under the customer's read rule, with a number), its opt-out, a WhatsApp consent of a
+ * Whether a quote can go by WhatsApp, read as the caller: the customer's chat in the company on a
+ * number of the person the quote's lead names, else the one with the latest message from the
+ * customer (a chat the caller reads under the customer's read rule, with a number), its opt-out, a WhatsApp consent of a
  * holder of its number among the customer's contacts, and the company's approved `quote_sent`
- * template. The platform checks each again when it queues the message
- * (`app.whatsapp_queue_milestone()`).
+ * template. That person's opt-out or missing consent refuses the quote: it goes to nobody else
+ * instead. The platform checks each again on the same chat, which the send names, when it queues
+ * the message (`app.whatsapp_queue_milestone()`).
  */
 export async function quoteWhatsAppReadiness(
   ctx: Pick<CommandContext, 'tx'>,
-  entityId: number,
-  accountId: string,
+  quote: { entityId: number; accountId: string; opportunityId: string },
 ): Promise<QuoteWhatsAppReadiness> {
+  const { entityId, accountId } = quote;
   const t = schema.whatsappThreads;
+  const theirs = sql`exists (
+    select 1 from opportunities o
+      join contact_phones n on n.contact_id = o.contact_id
+     where o.id = ${quote.opportunityId} and n.e164 = '+' || ${t.waId})`;
   const [thread] = await ctx.tx
     .select({ id: t.id, waId: t.waId })
     .from(t)
     .where(and(eq(t.entityId, entityId), eq(t.accountId, accountId), isNotNull(t.waId)))
-    .orderBy(sql`${t.lastInboundAt} desc nulls last`, desc(t.id))
+    .orderBy(sql`${theirs} desc`, sql`${t.lastInboundAt} desc nulls last`, desc(t.id))
     .limit(1);
   if (!thread?.waId) return { ready: false, reason: 'whatsapp_quote_no_chat' };
   if (await threadOptedOut(ctx, thread.id)) {
@@ -81,7 +86,7 @@ export async function quoteWhatsAppReadiness(
 
 /**
  * Whether the caller's quote could go by WhatsApp now, for the quote page's send dialog: the
- * quote as the caller reads it, then `quoteWhatsAppReadiness()` for its customer. Null when the
+ * quote as the caller reads it, then `quoteWhatsAppReadiness()`. Null when the
  * caller cannot read the quote. The send itself checks it all again.
  */
 export async function readQuoteWhatsAppReadiness(
@@ -90,12 +95,16 @@ export async function readQuoteWhatsAppReadiness(
 ): Promise<{ ready: boolean; reason: QuoteWhatsAppRefusal | null } | null> {
   const q = schema.quotes;
   const [quote] = await ctx.tx
-    .select({ accountId: q.accountId })
+    .select({
+      entityId: q.entityId,
+      accountId: q.accountId,
+      opportunityId: q.opportunityId,
+    })
     .from(q)
     .where(and(eq(q.id, input.quoteId), eq(q.entityId, input.entityId)))
     .limit(1);
   if (!quote) return null;
-  const readiness = await quoteWhatsAppReadiness(ctx, input.entityId, quote.accountId);
+  const readiness = await quoteWhatsAppReadiness(ctx, quote);
   return readiness.ready
     ? { ready: true, reason: null }
     : { ready: false, reason: readiness.reason };

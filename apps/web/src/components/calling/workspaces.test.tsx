@@ -116,6 +116,7 @@ function lead(who: Who): CallLeadDto {
     state: 'open',
     customerName: NAMES[who],
     contactName: null,
+    askedBy: null,
     language: 'en',
     segment: 'residential_rooftop',
     pipelineName: 'Residential Rooftop',

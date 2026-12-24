@@ -34,6 +34,7 @@ import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
 import { listTimeline } from '../crm/customers';
+import { numberToCall, PERSON_TO_ASK_FOR } from '../crm/lead-person';
 import { teamIn } from '../crm/list-lead-assignees';
 import { effectiveDispositions } from '../crm/pipeline-settings';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
@@ -222,8 +223,8 @@ export function callQueuePageSql(
  * one moment (`asOf`), which the cursor carries, so a lead does not jump between pages as calls
  * fall due. `callerId` names a member of the caller's team (a team lead's view, `calls.log` at
  * team scope or wider, a team reader in one company: `checkMember()`); RLS still decides which of
- * their leads the reader sees. Only the page's customers are read after: name, village, the main
- * phone's last four digits and whether consent to calls was withdrawn.
+ * their leads the reader sees. Only the page's customers are read after: name, village, the last
+ * four digits of the number to call and whether consent to calls was withdrawn.
  */
 export async function listCallQueue(
   ctx: Ctx,
@@ -299,7 +300,7 @@ export async function listCallQueue(
   });
 }
 
-/** The customers of a page of leads: name, the site's village, the main phone's last digits. */
+/** The customers of a page of leads: name, the site's village, the last digits of the number to call. */
 async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
   const out = new Map<
     string,
@@ -307,13 +308,12 @@ async function customersOf(ctx: Ctx, opportunityIds: readonly string[]) {
   >();
   if (opportunityIds.length === 0) return out;
   const rows = (await ctx.tx.execute(sql`
-    select o.id, a.name, s.village, right(p.e164, 4) as last4,
+    select o.id, a.name, s.village, right(person_phone.e164, 4) as last4,
            ${callOptOutSql(sql`a.id`)} as withdrawn
       from opportunities o
       join accounts a on a.id = o.account_id
       left join customer_sites s on s.id = o.site_id
-      left join account_contacts ac on ac.account_id = a.id and ac.role = 'owner'
-      left join contact_phones p on p.contact_id = ac.contact_id and p.is_primary
+      ${PERSON_TO_ASK_FOR}
      where o.id = any(${`{${opportunityIds.join(',')}}`}::uuid[])`)) as unknown as {
     id: string;
     name: string;
@@ -344,8 +344,8 @@ async function leadFor(ctx: Ctx, entityId: number, opportunityId: string) {
 }
 
 /**
- * One lead as the workspace shows it (`/calling`): the customer and their call language (the
- * script variant, ADR 0014), the stage and what its exit rules ask, the outcomes the caller may
+ * One lead as the workspace shows it (`/calling`): the customer, whom to ask for (`lead-person.ts`)
+ * and that person's call language (the script variant, ADR 0014), the stage and what its exit rules ask, the outcomes the caller may
  * press (`effectiveDispositions`), the unanswered attempts so far, the next call set and the
  * lead's recent timeline. The phone shows only its last four digits; `dialNumber` shows it in
  * full inside calling hours.
@@ -368,15 +368,17 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
   const segment = SegmentSchema.parse(where.segment);
 
   const [customer] = (await ctx.tx.execute(sql`
-    select a.name, c.name as contact_name, c.preferred_language, s.village, s.district,
-           right(p.e164, 4) as last4, ${callOptOutSql(sql`a.id`)} as withdrawn
-      from accounts a
-      left join account_contacts ac on ac.account_id = a.id and ac.role = 'owner'
-      left join contacts c on c.id = ac.contact_id
-      left join contact_phones p on p.contact_id = c.id and p.is_primary
-      left join customer_sites s on s.id = ${lead.siteId}::uuid
-     where a.id = ${lead.accountId}::uuid`)) as unknown as {
+    select a.name, person.id = o.contact_id as asked, person.id as contact_id,
+           person.name as contact_name, person.preferred_language, s.village, s.district,
+           right(person_phone.e164, 4) as last4, ${callOptOutSql(sql`a.id`)} as withdrawn
+      from opportunities o
+      join accounts a on a.id = o.account_id
+      left join customer_sites s on s.id = o.site_id
+      ${PERSON_TO_ASK_FOR}
+     where o.id = ${lead.id}::uuid`)) as unknown as {
     name: string;
+    asked: boolean | null;
+    contact_id: string | null;
     contact_name: string | null;
     preferred_language: string | null;
     village: string | null;
@@ -450,6 +452,10 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
     state,
     customerName: customer.name,
     contactName: customer.contact_name,
+    askedBy:
+      customer.asked === true && customer.contact_id !== null && customer.contact_name !== null
+        ? { id: customer.contact_id, name: customer.contact_name }
+        : null,
     language: CustomerLanguageSchema.catch('hinglish').parse(customer.preferred_language),
     segment,
     pipelineName: where.pipelineName,
@@ -470,8 +476,8 @@ export async function loadCallLead(ctx: Ctx, rawInput: unknown): Promise<CallLea
 }
 
 /**
- * The full number to dial for a lead (the workspace's `D`): the main phone of the customer's owner
- * contact, shown only inside calling hours (`outside_calling_hours`, TRAI 9 AM to 9 PM), never for a
+ * The full number to dial for a lead (the workspace's `D`): the main number of the person to ask
+ * for (`numberToCall()`), shown only inside calling hours (`outside_calling_hours`, TRAI 9 AM to 9 PM), never for a
  * number the dial rules refuse on what is recorded (`app.dial_facts()`, design phase2 §5.2): a
  * customer who withdrew consent to calls, or anyone holding the number who did
  * (`call_consent_withdrawn`), and a sales call to a number the platform recorded on the DND list
@@ -492,21 +498,11 @@ export async function dialNumber(
       reason: 'outside_calling_hours',
     });
   }
-  const [row] = (await ctx.tx.execute(sql`
-    select p.id, p.e164
-      from account_contacts ac
-      join contact_phones p on p.contact_id = ac.contact_id and p.is_primary
-     where ac.account_id = ${lead.accountId}::uuid and ac.role = 'owner'
-     limit 1`)) as unknown as { id: string; e164: string }[];
-  if (!row) {
-    throw new DomainError('not_found', 'the customer has no main number', {
-      reason: 'dial_number_missing',
-    });
-  }
+  const number = await numberToCall(ctx, lead.id);
   const facts = await dialFacts(ctx, {
     entityId: input.entityId,
     opportunityId: input.opportunityId,
-    contactPhoneId: row.id,
+    contactPhoneId: number.id,
   });
   if (facts.callConsentWithdrawn) {
     throw new DomainError('conflict', 'the customer withdrew consent to calls', {
@@ -518,7 +514,7 @@ export async function dialNumber(
       reason: 'recipient_on_dnd',
     });
   }
-  return DialNumberDto.parse({ e164: row.e164, dialledAt: now.toISOString() });
+  return DialNumberDto.parse({ e164: number.e164, dialledAt: now.toISOString() });
 }
 
 /**

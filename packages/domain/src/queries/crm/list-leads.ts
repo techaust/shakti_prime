@@ -20,6 +20,7 @@ import {
 } from '../keyset-sort';
 import { callOptOutSql } from '../calls/consent';
 import { toLeadDto } from './lead-dto';
+import { personToAskFor } from './lead-person';
 
 export interface ListLeadsOptions {
   cursor?: string | undefined;
@@ -146,7 +147,7 @@ async function readLeads(ctx: LeadContext, options: ListLeadsOptions): Promise<L
   const page = rows.slice(0, limit);
   const customers = await customersOf(
     ctx,
-    page.map((r) => r.opportunity.accountId),
+    page.map((r) => r.opportunity.id),
   );
   const changers = await scoreChangers(
     ctx,
@@ -155,7 +156,7 @@ async function readLeads(ctx: LeadContext, options: ListLeadsOptions): Promise<L
     ),
   );
   const itemOf = (lead: (typeof page)[number]['opportunity']) => {
-    const customer = customers.get(lead.accountId);
+    const customer = customers.get(lead.id);
     if (customer === undefined) return undefined;
     const by = lead.scoreChangedBy;
     return LeadListItemDto.parse({
@@ -200,13 +201,13 @@ async function scoreChangers(
 }
 
 /**
- * The customers of one page of leads: account, its one owner contact and that contact's main
- * phone, and whether the number may be offered for a call (not on the do-not-disturb list, and no
- * call consent withdrawn, as Account 360 reads them).
+ * The customers of one page of leads, by lead: the account, whom to ask for (`lead-person.ts`) and
+ * that person's main number, and whether the number may be offered for a call (not on the
+ * do-not-disturb list, and no call consent withdrawn, as Account 360 reads them).
  */
-async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
+async function customersOf(ctx: LeadContext, leadIds: readonly string[]) {
+  const o = schema.opportunities;
   const a = schema.accounts;
-  const ac = schema.accountContacts;
   const c = schema.contacts;
   const p = schema.contactPhones;
   const out = new Map<
@@ -219,9 +220,10 @@ async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
       callConsentWithdrawn: boolean;
     }
   >();
-  if (accountIds.length === 0) return out;
+  if (leadIds.length === 0) return out;
   const rows = await ctx.tx
     .select({
+      leadId: o.id,
       account: { id: a.id, type: a.type, name: a.name },
       contactId: c.id,
       contactName: c.name,
@@ -229,15 +231,15 @@ async function customersOf(ctx: LeadContext, accountIds: readonly string[]) {
       phoneIsDnd: p.isDnd,
       callConsentWithdrawn: callOptOutSql(sql`${a.id}`),
     })
-    .from(a)
-    // One owner per customer and one main phone per contact (unique indexes), so these joins
-    // never repeat a customer; one whose owner or phone is not recorded yet still comes back.
-    .leftJoin(ac, and(eq(ac.accountId, a.id), eq(ac.role, 'owner')))
-    .leftJoin(c, eq(c.id, ac.contactId))
+    .from(o)
+    .innerJoin(a, eq(a.id, o.accountId))
+    // One person a lead and one main phone a person (unique indexes), so these joins never repeat
+    // a lead; one whose person or phone is not recorded yet still comes back.
+    .leftJoin(c, eq(c.id, personToAskFor()))
     .leftJoin(p, and(eq(p.contactId, c.id), eq(p.isPrimary, true)))
-    .where(inArray(a.id, [...new Set(accountIds)]));
+    .where(inArray(o.id, [...leadIds]));
   for (const row of rows) {
-    out.set(row.account.id, {
+    out.set(row.leadId, {
       account: row.account,
       contact:
         row.contactId === null || row.contactName === null

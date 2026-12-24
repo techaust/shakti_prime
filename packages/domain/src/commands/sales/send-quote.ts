@@ -38,7 +38,7 @@ export const sendQuote = defineCommand({
     if (row.pdfFileId === null) throw new DomainError('internal', 'sent without a PDF');
     let threadId: string | null = null;
     if (input.channel === 'whatsapp') {
-      const readiness = await quoteWhatsAppReadiness(ctx, row.entityId, row.accountId);
+      const readiness = await quoteWhatsAppReadiness(ctx, row);
       if (!readiness.ready) {
         throw new DomainError('conflict', 'the quote cannot go by WhatsApp', {
           reason: readiness.reason,
