@@ -18,7 +18,7 @@ export function ReadFailed({ failure }: { failure: CommandFailure | undefined })
   return (
     <FailedState
       title={t('title')}
-      detail={sentence ?? ''}
+      detail={failure?.sentence ?? sentence ?? ''}
       {...(failure?.reference === undefined
         ? {}
         : { reference: app('reference', { reference: failure.reference }) })}

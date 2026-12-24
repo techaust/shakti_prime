@@ -3,7 +3,8 @@
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import type { ActionResult } from '../../actions/result';
-import type { ErrorKey } from '../../i18n/types';
+import { useErrorWords } from '../../i18n/use-error-words';
+import { answerLost } from '../screens/settle';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
 /**
@@ -16,7 +17,7 @@ export function useAct<T, I = unknown>(
 ) {
   const { run: send, pending, failure } = useCommand(action);
   const lost = useTranslations('projects.lost');
-  const errors = useTranslations('errors');
+  const sentence = useErrorWords(failure?.error);
   const app = useTranslations('app');
   const [offline, setOffline] = useState(false);
 
@@ -34,12 +35,11 @@ export function useAct<T, I = unknown>(
 
   function words(): string | undefined {
     if (failure === undefined) return undefined;
-    if (failure.error === 'internal' && failure.reference === undefined) {
+    if (answerLost(failure)) {
       return lost(offline ? 'noSignal' : 'noAnswer');
     }
-    const key = failure.error as ErrorKey;
-    const said = errors(errors.has(key) ? key : 'internal');
-    return failure.reference === undefined
+    const said = sentence(failure.error, { reference: failure.reference });
+    return said === undefined || failure.reference === undefined
       ? said
       : `${said} ${app('reference', { reference: failure.reference })}`;
   }

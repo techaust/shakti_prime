@@ -9304,7 +9304,7 @@
     "disconnectLabel": "Disconnect {name}",
     "disconnected": "{name} is disconnected.",
     "disconnectTitle": "Disconnect {name}?",
-    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside on Integration health until the form is connected again. Leads already here stay.",
+    "disconnectBody": "New leads from this form no longer reach a tele-caller. They are kept aside, in Settings under “Is everything working?”, until the form is connected again. Leads already here stay.",
     "disconnectSiteBody": "Its consent question is no longer recorded, and an enquiry that does not name a line of business is not taken in. Leads already here stay. To stop every enquiry from the website, turn off its key as well.",
     "connectTitle": "Connect a form",
     "changeTitle": "Change a form",
@@ -10107,10 +10107,7 @@
       "hubMissing": "Choose the hub the goods go to.",
       "vendorTitle": "Change the vendor",
       "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
-      "vendorConfirm": "Change vendor",
-      "leaveTitle": "Leave without saving",
-      "leaveIntro": "What you entered on this order is not saved yet, and it is lost if you leave.",
-      "leaveConfirm": "Leave"
+      "vendorConfirm": "Change vendor"
     },
     "receive": {
       "title": "Receive goods",

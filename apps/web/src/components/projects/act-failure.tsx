@@ -3,6 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { FailureMessage } from '../screens/failure';
+import { answerLost } from '../screens/settle';
 import type { CommandFailure } from '../screens/use-command';
 
 /**
@@ -10,7 +11,7 @@ import type { CommandFailure } from '../screens/use-command';
  * signal is gone, and that what was typed is still here; every other refusal says its own words.
  */
 export function ActFailure({ failure }: { failure: CommandFailure | undefined }) {
-  if (failure?.error === 'internal' && failure.reference === undefined) {
+  if (failure !== undefined && answerLost(failure)) {
     return <Lost key={failure.attempt} />;
   }
   return <FailureMessage failure={failure} />;
