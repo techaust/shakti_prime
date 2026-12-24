@@ -17,6 +17,7 @@ import {
   working,
   type DatabaseCount,
 } from './database';
+import type { FilesStore } from './files-store';
 import { pgRestore } from './pg-tools';
 import { CleanStartRefused, refuse, type Standing } from './refusal';
 import { assertSiteShut } from './site';
@@ -40,6 +41,7 @@ export interface CleanStartTools {
   terminal: Terminal;
   fetch: typeof fetch;
   copies: (target: CleanStartTarget) => CopyStore;
+  files: (target: CleanStartTarget) => FilesStore;
   work: CleanStartWork;
   /** The app's logins, barred while a clean start is under way; the tests have their own. */
   loginRoles?: readonly string[];
@@ -55,9 +57,9 @@ const inIndia = new Intl.DateTimeFormat('en-GB', {
   hour: '2-digit',
   minute: '2-digit',
 });
-const when = (at: Date) => inIndia.format(at).replaceAll('/', '-').replace(',', '');
+export const when = (at: Date) => inIndia.format(at).replaceAll('/', '-').replace(',', '');
 
-function show(terminal: Terminal, count: DatabaseCount): void {
+export function show(terminal: Terminal, count: DatabaseCount): void {
   terminal.say('This would be removed from the database, for good:');
   for (const { name, rows, last } of count.kinds) {
     const by = last === undefined ? '' : `, the last made by ${last.by} on ${when(last.at)}`;
@@ -66,8 +68,8 @@ function show(terminal: Terminal, count: DatabaseCount): void {
   terminal.say(`  All records together: ${String(count.total)}`);
 }
 
-async function agree(terminal: Terminal, words: string): Promise<void> {
-  const typed = await terminal.ask(`To go on, type: ${words}`);
+async function agree(terminal: Terminal, words: string, first = ''): Promise<void> {
+  const typed = await terminal.ask(`${first === '' ? '' : `${first}\n`}To go on, type: ${words}`);
   if (typed.trim() !== words) refuse('not-agreed');
 }
 
@@ -89,6 +91,23 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
   let standing: Standing = 'untouched';
   const siteShut = async () => {
     await assertSiteShut(tools.fetch, target.site, await database.now());
+  };
+
+  const files = tools.files(target);
+  /** The files are the owner's to empty, last; the run does not end while one is there. */
+  const filesGone = async () => {
+    for (let asked = 0; asked < TIMES_ASKED; asked += 1) {
+      const { files: left, more } = await files.left();
+      if (left === 0) return;
+      terminal.say(`Files in the store: ${String(left)}${more ? ' or more' : ''}.`);
+      await agree(
+        terminal,
+        'the files are gone',
+        'Empty the store in the S3 console now, with every earlier version.',
+      );
+    }
+    const { files: left } = await files.left();
+    if (left > 0) refuse('files-left', `at least ${String(left)}`);
   };
 
   /** One transaction: the logins barred, everything dropped, the note in the mark's place. */
@@ -153,6 +172,8 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     if (phase.kind === 'again') standing = 'earlier-run';
     await database.assertReady(loginRoles);
     await siteShut();
+    // Read now, so that the run cannot find out at its end that it may not count them.
+    await files.left();
     await (phase.kind === 'first' ? firstTime() : secondTime(phase.copy));
 
     standing = 'emptied';
@@ -163,6 +184,8 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     terminal.say('The tables are made again.');
     await working(() => work.seed());
     terminal.say('The companies, roles and lists are in place again.');
+
+    await filesGone();
 
     await siteShut();
     await database.transaction(async (tx) => {

@@ -96,7 +96,11 @@ describe('the mark of go-live', () => {
   it('is set by nothing in the repository', () => {
     expect(GO_LIVE_PLACE).toBe('the comment on the schema public');
     const files = filesWith('comment\\s+on\\s+schema').filter((f) => !ownTest(f));
-    expect(files).toEqual([]);
+    expect(files.filter((f) => !DOCUMENTS.includes(f))).toEqual([]);
+    expect(filesWith('shakti live').filter((f) => !ownTest(f))).toEqual([
+      ...DOCUMENTS,
+      'packages/db/src/database-marks.ts',
+    ]);
   });
 });
 
@@ -172,7 +176,9 @@ describe('the clean start', () => {
       'copy-store.ts',
       'copy.ts',
       'database.ts',
+      'files-store.ts',
       'known.ts',
+      'look.ts',
       'pg-tools.ts',
       'refusal.ts',
       'run.ts',

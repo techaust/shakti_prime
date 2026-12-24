@@ -8,6 +8,7 @@ const local = {
   DATABASE_URL_MIGRATOR: 'postgres://postgres:made-up@localhost:54399/bench',
   CLEAN_START_LOCAL_SITE: 'http://localhost:3999',
   CLEAN_START_LOCAL_COPIES: '/tmp/copies',
+  CLEAN_START_LOCAL_FILES: '/tmp/files',
 };
 const codeOf = (run: () => unknown): unknown => {
   try {
@@ -76,6 +77,8 @@ describe('cleanStartTarget', () => {
       { ...local, CLEAN_START_LOCAL_SITE: '' },
       { ...local, CLEAN_START_LOCAL_SITE: 'http://localhost.example.com' },
       { ...local, CLEAN_START_LOCAL_COPIES: '' },
+      { ...local, CLEAN_START_LOCAL_FILES: '' },
+      { ...url, CLEAN_START_LOCAL_FILES: '/tmp/files' },
       { ...local, DATABASE_URL: pooler('app_user', refA) },
     ]) {
       expect(codeOf(() => cleanStartTarget(env))).toBe('address-mixed');

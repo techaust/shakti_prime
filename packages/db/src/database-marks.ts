@@ -18,6 +18,11 @@ export const PRE_LAUNCH_MARK = 'shakti pre-launch: made-up data only';
  * them, so a live database that was put back stays live.
  */
 export const GO_LIVE_PLACE = 'the comment on the schema public';
+/**
+ * The words the owner writes there at go-live, for the go-live list. The reader does not ask for
+ * them letter for letter: a mark meant to stop this tool must not fail over a slip of the pen.
+ */
+export const GO_LIVE_MARK = 'shakti live: the group works here';
 /** What PostgreSQL itself writes in the two places when it makes them. */
 const POSTGRES_OWN = {
   database: 'default administrative connection database',

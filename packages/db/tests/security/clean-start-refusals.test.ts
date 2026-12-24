@@ -127,7 +127,11 @@ describe('the environment', () => {
       await refusedUntouched('address-unreadable');
     }
     // Another server than Supabase's, and another login than the owner's.
-    setEnv({ CLEAN_START_LOCAL_SITE: undefined, CLEAN_START_LOCAL_COPIES: undefined });
+    setEnv({
+      CLEAN_START_LOCAL_SITE: undefined,
+      CLEAN_START_LOCAL_COPIES: undefined,
+      CLEAN_START_LOCAL_FILES: undefined,
+    });
     for (const address of [
       'postgres://postgres:made-up@db.example.com:5432/postgres',
       hosted(refA, 'app_user'),
@@ -153,8 +157,12 @@ describe('the environment', () => {
     // A hosted database, with the site and the copies of this machine still set.
     setEnv({ DATABASE_URL_MIGRATOR: hosted(refA), CLEAN_START_LOCAL_SITE: bench.spec.site });
     await refusedUntouched('address-mixed');
-    setEnv({ CLEAN_START_LOCAL_SITE: undefined, CLEAN_START_LOCAL_COPIES: undefined });
-    setEnv({ DATABASE_URL: bench.spec.url });
+    setEnv({
+      CLEAN_START_LOCAL_SITE: undefined,
+      CLEAN_START_LOCAL_COPIES: undefined,
+      CLEAN_START_LOCAL_FILES: undefined,
+      DATABASE_URL: bench.spec.url,
+    });
     await refusedUntouched('address-mixed');
     expect(bench.questions).toEqual([]);
   });
@@ -174,7 +182,11 @@ describe("the project's reference", () => {
   });
 
   it('refuses a hosted project that is not the one of every address, before it connects', async () => {
-    const all = { CLEAN_START_LOCAL_SITE: undefined, CLEAN_START_LOCAL_COPIES: undefined };
+    const all = {
+      CLEAN_START_LOCAL_SITE: undefined,
+      CLEAN_START_LOCAL_COPIES: undefined,
+      CLEAN_START_LOCAL_FILES: undefined,
+    };
     bench.tools.fetch = () => Promise.reject(new Error('no request may leave this machine'));
     setEnv({ ...all, DATABASE_URL_MIGRATOR: hosted(refA) });
     answering('project', () => refB);
@@ -475,6 +487,13 @@ describe('the copy', () => {
     await refusedUntouched('tools-missing');
     chmodSync(join(bench.pgTools, 'pg_restore'), 0o644);
     await refusedUntouched('tools-missing');
+  });
+});
+
+describe('the files', () => {
+  it('refuses before the emptying when the store cannot be counted', async () => {
+    rmSync(bench.spec.files, { recursive: true });
+    await refusedUntouched('files-unreadable');
   });
 });
 

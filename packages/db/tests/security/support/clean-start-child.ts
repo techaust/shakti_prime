@@ -1,7 +1,7 @@
 // Run by clean-start-interrupted.test.ts in a process of its own: the clean start on the bench's
 // database, ended by SIGKILL at the point named, so that nothing on the way out can tidy up.
 import { cleanStart } from '../../../src/clean-start/run';
-import { agree, cleanStartTools, type BenchSpec } from './clean-start-bench';
+import { agree, cleanStartTools, emptyFolder, type BenchSpec } from './clean-start-bench';
 
 const { spec, project, copyLine, at } = JSON.parse(process.env.BENCH ?? '') as {
   spec: BenchSpec;
@@ -26,6 +26,11 @@ await cleanStart(
     async answer(question) {
       if (question.includes('project')) return project;
       if (question.includes('copy')) return copyLine;
+      if (question.includes('files are gone')) {
+        await end('files');
+        emptyFolder(spec.files);
+        return agree(question);
+      }
       await end('asked');
       return agree(question);
     },

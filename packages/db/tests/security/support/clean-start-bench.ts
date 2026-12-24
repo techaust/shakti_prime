@@ -4,13 +4,22 @@
 // works on this database only. Nothing here reaches another machine. `cleanStartTools()` builds the
 // tools from plain values, so the child process that is killed in the middle builds the same ones.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import postgres from 'postgres';
 import { folderCopies } from '../../../src/clean-start/copy-store';
+import { folderFiles } from '../../../src/clean-start/files-store';
 import type { CleanStartTools } from '../../../src/clean-start/run';
 import { PRE_LAUNCH_MARK } from '../../../src/database-marks';
 import { requireEnv } from '../../../src/env';
@@ -36,6 +45,7 @@ export interface BenchSpec {
   url: string;
   site: string;
   copies: string;
+  files: string;
   pgTools: string;
   loginRoles: string[];
 }
@@ -74,6 +84,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
       DATABASE_URL_MIGRATOR: spec.url,
       CLEAN_START_LOCAL_SITE: spec.site,
       CLEAN_START_LOCAL_COPIES: spec.copies,
+      CLEAN_START_LOCAL_FILES: spec.files,
       PG_TOOLS: spec.pgTools,
       PATH: process.env.PATH,
     },
@@ -84,6 +95,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
     },
     fetch,
     copies: () => folderCopies(spec.copies),
+    files: () => folderFiles(spec.files),
     loginRoles: spec.loginRoles,
     work: {
       async empty(tx) {
@@ -165,6 +177,13 @@ async function clearLeftovers(cluster: postgres.Sql): Promise<void> {
   for (const { name } of roles) await cluster.unsafe(`drop role ${name}`);
 }
 
+/** Empties the bench's own folder of files, as the owner empties the store. */
+export function emptyFolder(folder: string): void {
+  for (const name of readdirSync(join(folder, 'documents'))) {
+    unlinkSync(join(folder, 'documents', name));
+  }
+}
+
 const stamp = (d: Date) => d.toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 /** A bench where every condition holds: the clean start would go through. */
@@ -201,7 +220,10 @@ export async function openBench(): Promise<Bench> {
   const folder = mkdtempSync(join(tmpdir(), 'clean-start-'));
   const copies = join(folder, 'copies');
   const pgTools = join(folder, 'bin');
+  const files = join(folder, 'files');
   mkdirSync(pgTools);
+  mkdirSync(join(files, 'documents'), { recursive: true });
+  writeFileSync(join(files, 'documents', 'a-paper.pdf'), 'made up');
   writeFileSync(
     join(pgTools, 'pg_restore'),
     `#!/usr/bin/env bash
@@ -229,6 +251,7 @@ esac
     url: url.href,
     site: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
     copies,
+    files,
     pgTools,
     loginRoles,
   };
@@ -340,6 +363,7 @@ esac
       bench.questions.push(question);
       if (question.includes('project')) return bench.project;
       if (question.includes('copy')) return bench.copyLine;
+      if (question.includes('files are gone')) emptyFolder(files);
       return agree(question);
     },
     said: (line) => bench.lines.push(line),
