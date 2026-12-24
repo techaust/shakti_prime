@@ -126,8 +126,13 @@ describe('a record an undone import took off its list', () => {
 
   it('is kept archived from the vendor page, whose question says what that means', async () => {
     await show(vendor(true));
+    // The question draws once its own code is there.
+    await act(() =>
+      vi.waitFor(() => {
+        expect(document.body.textContent).toContain(en.procurement.keepArchived.intro);
+      }),
+    );
     expect(document.body.textContent).toContain('Keep Balaji Pipes archived?');
-    expect(document.body.textContent).toContain(en.procurement.keepArchived.intro);
     await press('Keep archived');
     expect(server.archiveVendor.mock.calls[0]?.[0]).toEqual({ vendorId: ID });
     expect(kept).toHaveBeenCalledWith('Balaji Pipes stays archived.');
@@ -137,6 +142,7 @@ describe('a record an undone import took off its list', () => {
     await show(item(false));
     expect(document.body.textContent).not.toContain(en.catalogue.item.undoneNote);
     server.item = { ...server.item, takenOutByUndo: false };
+    await show(null);
     await show(item(true));
     expect(document.body.textContent).not.toContain('Keep out of sale');
     await show(vendor(false));

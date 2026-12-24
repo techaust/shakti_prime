@@ -10062,7 +10062,6 @@
       "qtyMissing": "Enter how many to order.",
       "sumsLater": "The amounts, GST and total are shown when you save.",
       "vendorKeep": "Keep this vendor",
-      "createIntroAll": "An order of one company to one vendor, for one hub.",
       "chooseCompany": "Choose a company"
     },
     "receive": {
@@ -10109,11 +10108,7 @@
       "askIn": "Into stock: {what}.",
       "askDue": "Still to come: {what}.",
       "askAll": "Nothing is still to come on this order.",
-      "countsWrong": "Shown when every count is right",
-      "countFirst": "Enter how many came in, then scan each serial.",
-      "shortTitle": "Less came in than was ordered",
-      "shortIntro": "Check the count. What is short stays on the order, and is received when it comes.",
-      "shortLine": "{item}: {came} came in, {expected} expected, {short} short"
+      "countsWrong": "Shown when every count is right"
     },
     "receipts": {
       "reverseTitle": "Reverse receipt {number}?",

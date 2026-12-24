@@ -137,11 +137,23 @@ async function press(name: string): Promise<void> {
     await Promise.resolve();
   });
 }
-/** Adds the two rows, and answers what the question then says. */
+/** Adds the rows by the button of this name, and by the question's of the same name behind it. */
 async function add(name: string, answer: unknown): Promise<void> {
   server.answer = answer;
   await press(name);
+  await opened(name);
   await press(name);
+}
+/** The question draws once its own code is there. */
+async function opened(name: string): Promise<void> {
+  await act(() =>
+    vi.waitFor(() => {
+      const question = document.querySelector('[role="alertdialog"]');
+      expect([...(question?.querySelectorAll('button') ?? [])].map((b) => b.textContent)).toContain(
+        name,
+      );
+    }),
+  );
 }
 const alerts = () => [...document.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
 const words = en.imports.check.sentBack;

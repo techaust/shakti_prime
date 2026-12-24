@@ -433,10 +433,10 @@ test.describe('as an Executive', () => {
 
     // The vendor the file updated is changed by hand, so the undo leaves it as it is and says so.
     await list.goto(knownPage);
-    await (await hydrated(list.getByRole('button', { name: `More for ${known}` }))).click();
-    await list.getByRole('menuitem', { name: 'Edit the details' }).click();
-    const edit = list.getByRole('dialog', { name: `Edit ${known}` });
-    await edit.getByLabel('Delivery time in days').fill('9');
+    await (await hydrated(list.getByRole('button', { name: `More about ${known}` }))).click();
+    await list.getByRole('menuitem', { name: 'Change details' }).click();
+    const edit = list.getByRole('dialog', { name: `Change ${known}` });
+    await edit.getByLabel('Delivers in, in days').fill('9');
     await edit.getByRole('button', { name: 'Save vendor' }).click();
     await expect(edit).toBeHidden();
     await list.close();

@@ -49,7 +49,7 @@ export function SentBackBand({ job }: { job: ImportJobDto }) {
             waiting,
             waitingShown: formatCount(waiting),
           })}
-          detail={t(`${who}Part`)}
+          detail={t(who === 'vendor' ? 'vendorPart' : 'customerPart')}
         />
       </div>
     );
