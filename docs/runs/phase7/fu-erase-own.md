@@ -405,3 +405,6 @@ Faults put into the slice's functions in the database, unrelated ones together t
 
 #### Not checked
 Dark; the two new pictures against their Linux baselines; an erasure with real file bytes; the letter of a customer with a finished subsidy project; a screen reader; the ZIP of a copy itself (its records were read as the worker gets them). The whole suites were not run again: no code changed after the builder's last run of them but the name on a case. A second person on a case was the same Executive in another tab.
+
+### The check after the fixes (seat 20, lane 949)
+24-12-2026, Opus 5.6 at high, on `090a9e74d`. Under way: the first review's ways run again on a new database of this branch (H1, H2, H3, M1 to M3 and L1 hold so far); still to do: every kind written while an order is waited for, two connections at once, the words against the data, five rules broken.
