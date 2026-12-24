@@ -12,7 +12,9 @@ export const CoveredContext = createContext(false);
 /**
  * What lies on top of a screen: a question in the middle, or a sheet at the foot. The phone's Back
  * closes it before anything beneath it, and a screen reader stays inside it. It belongs to its
- * screen: when another opens, as an alert's does, it closes, and nothing asked in it is done.
+ * screen: when another opens, as an alert's does, it closes, and nothing asked in it is done. So it
+ * does when what it is about leaves the phone and the screen no longer draws it: given back, it does
+ * not open again by itself.
  */
 export function Overlay({
   open,
@@ -31,12 +33,20 @@ export function Overlay({
   const shown = use(ShownContext);
   const insets = useSafeAreaInsets();
   const close = useRef(onClose);
+  const opened = useRef(open);
   useEffect(() => {
     close.current = onClose;
+    opened.current = open;
   });
   useEffect(() => {
     if (open && !shown) close.current();
   }, [open, shown]);
+  useEffect(
+    () => () => {
+      if (opened.current) close.current();
+    },
+    [],
+  );
   return (
     <Modal
       visible={open && shown && !covered}
