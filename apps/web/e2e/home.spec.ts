@@ -179,7 +179,11 @@ test.describe('a sales team lead', () => {
     await snap(page, 'home-lead', { mask: [page.getByText(/\b20\d\d\b/)] });
 
     // The period is a choice of the table; the figures and the target follow it.
-    await (await hydrated(page.getByRole('radio', { name: 'This month' }))).click();
+    await hydrated(page.getByRole('radio', { name: 'This month' }));
+    await page
+      .getByRole('radiogroup', { name: 'Period' })
+      .getByText('This month', { exact: true })
+      .click();
     await expect(page).toHaveURL(/period=month/);
     await expect(dataGrid(page, 'Callers of your team, This month')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Team target this month' })).toBeVisible();
@@ -262,7 +266,7 @@ test.describe('an Executive', () => {
     // One order opens itself; more than one, their list.
     await expect(
       page.getByRole('main').getByRole('link', { name: /^Decide: .* held for credit$/ }),
-    ).toHaveAttribute('href', /^\/(orders\/4\/|home\?list=orders_held)/);
+    ).toHaveAttribute('href', /^\/orders(\/4\/|\?show=held)/);
     const orders = page.getByRole('region', { name: 'Orders confirmed' });
     await expect(orders.getByText(/than by this day last month/).first()).toBeVisible();
     const money = page.getByRole('region', { name: 'Money to come in' });
