@@ -349,9 +349,9 @@ describe('a number put out of use while a message waits', () => {
     const c = await customer();
     const id = await textOf(c);
     await run(exec, archiveEntityChannel, { entityId: E, channelId });
-    let back = false;
+    const back = { done: false };
     const restore = async () => {
-      back = true;
+      back.done = true;
       await run(exec, restoreEntityChannel, { entityId: E, channelId });
     };
     try {
@@ -359,7 +359,7 @@ describe('a number put out of use while a message waits', () => {
       expect(await worker.send(id)).toMatchObject({ status: 'sent' });
       expect(worker.sent).toHaveLength(1);
     } finally {
-      if (!back) await restore();
+      if (!back.done) await restore();
     }
   });
 

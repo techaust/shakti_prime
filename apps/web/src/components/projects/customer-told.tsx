@@ -9,11 +9,22 @@ import { settle } from '../screens/settle';
 /** What the line can say: the queue's own answer, that it is being read, or that it could not be. */
 export type CustomerTold = VisitCancelAnswer | 'reading' | 'unknown';
 
-/** Whether the sentence asks whoever cancels to call the customer. */
-export function customerToBeCalled(told: CustomerTold): boolean {
-  // Another visit at the same time stands, so there is nothing to call off either.
-  return told !== 'queued' && told !== 'time_taken' && told !== 'reading' && told !== 'unknown';
-}
+/** Whether the sentence of each answer asks whoever cancels to call the customer. */
+const TO_BE_CALLED: Readonly<Record<CustomerTold, boolean>> = {
+  queued: false,
+  queued_in_part: true,
+  // Another visit at the same time stands, so there is nothing to call off.
+  time_taken: false,
+  not_due: true,
+  not_mapped: true,
+  held: true,
+  no_chat: true,
+  opted_out: true,
+  no_consent: true,
+  reading: false,
+  unknown: false,
+};
+export const customerToBeCalled = (told: CustomerTold): boolean => TO_BE_CALLED[told];
 
 /** Whether the customer of a cancelled visit is told on WhatsApp, or is to be called. */
 export function CustomerToldSentence({ told }: { told: CustomerTold }) {

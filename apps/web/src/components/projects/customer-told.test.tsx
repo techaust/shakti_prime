@@ -150,14 +150,27 @@ describe('Cancel visit on the board', () => {
       expect(text()).toContain(never);
     });
 
-    it('says nothing of it when WhatsApp tells them, or could not be asked', async () => {
+    it.each(['queued', 'time_taken'] as const)(
+      'says nothing of it when there is nobody to call: %s',
+      async (answer) => {
+        reached(false);
+        await ask();
+        await check.answer(0, { ok: true, data: { answer } });
+        expect(text()).toContain(never);
+      },
+    );
+
+    it('says so when only some of those who were told can be told on WhatsApp', async () => {
       reached(false);
       await ask();
-      await check.answer(0, { ok: true, data: { answer: 'queued' } });
-      expect(text()).toContain(never);
-      await unmount();
+      await check.answer(0, { ok: true, data: { answer: 'queued_in_part' } });
+      expect(text()).toContain(once);
+    });
+
+    it('says nothing of it when WhatsApp could not be asked', async () => {
+      reached(false);
       await ask();
-      await check.answer(1, { ok: false, error: 'internal' });
+      await check.answer(0, { ok: false, error: 'internal' });
       expect(text()).toContain(never);
     });
 

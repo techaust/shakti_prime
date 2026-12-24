@@ -11269,7 +11269,7 @@
     "customerTold": {
       "reading": "Checking whether the customer can be told on WhatsApp.",
       "queued": "The customer is told on WhatsApp.",
-      "queued_in_part": "Not everyone we told of this can be told on WhatsApp that it is cancelled. Please call the customer.",
+      "queued_in_part": "We gave this time to more than one person, and not all of them can be told on WhatsApp. Please call the customer.",
       "time_taken": "Nothing is sent to the customer: another visit of this project is confirmed for the same time.",
       "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
       "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
