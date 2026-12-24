@@ -214,6 +214,20 @@ After it the phone's bar, the top bar, the search with nothing found, the notice
 
 **Not done:** the pictures (the prep's), Lighthouse (not installed here), a real phone, a real screen reader. The other journeys of the app were not run on the final code.
 
+### 24-12-2026, the lead: the people's review, and the fix round
+
+144 of 144 links pressed right after typing ended where the person pressed: the old fault is gone for good. **P1 to P4 and P7 to P15 now,** by the reviewer's fixes; P5 is accepted, with a line in the comment. Where a choice was left:
+
+- **P1.** A number is found as people dial it and as they write it: `0`, `0091`, `+91`, `91`, spaces, dots and dashes; and by its first digits from five on. *Add as a new lead* takes the number typed with it.
+- **P2 and P3.** The 212 words of the review become a table in the tests, each with the role and what it must find; "What is not found" may only hold words of things the product has not. A colleague's name for a General Manager and HR finds the person's page, for whoever may open it; the brief left it out before the area of people was there.
+- **P4.** Numbers are compared without their signs, and "quote", "order", "PO", "bill" may stand before one.
+- **P7.** What a save could not do is said beside the button that was pressed, wherever that stands; look at the shared layouts for the same fault and mend it there once.
+- **P8.** Back closes what fills the screen, and the page under it stays.
+- **P9.** Help draws a link only to a screen of the reader's own menu, and says nothing of work that is not theirs; one test walks every guide for every role.
+- **P13.** The bar grows with large text.
+
+Seat 11's look at what the panels let out and what they weigh is being written; its findings join this round. An order's page has 0.1 kB left: this round gives weight back and takes none. `report: vs-shell-panels fixes`; seats 16 and 11 look at their own points again.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
