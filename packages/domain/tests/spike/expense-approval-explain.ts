@@ -13,6 +13,7 @@ import type { Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   closeDb,
   createTestPrincipal,
   prepareDatabase,
@@ -53,6 +54,10 @@ async function remove(): Promise<void> {
                  and month_end between '1990-01-01' and '1990-12-31'`;
       await tx`update employees set manager_id = null where name like ${`${NAME}%`}`;
       await tx`delete from employees where name like ${`${NAME}%`}`;
+      await clearTeamChanges(
+        tx,
+        tx`user_id in (select id from users where email like 'efn-%@shakti.test')`,
+      );
       await tx`delete from users where email like 'efn-%@shakti.test'`;
       await tx`delete from principals where display_name like ${`${NAME}%`}`;
     }),

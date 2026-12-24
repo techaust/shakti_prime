@@ -37,9 +37,38 @@ export const DecideLeaveInput = z
   .strict();
 export type DecideLeaveInput = z.input<typeof DecideLeaveInput>;
 
-/** `hr.leave.cancel`: the person who asked takes a waiting request back. */
+/**
+ * `hr.leave.cancel`: a waiting request is taken back, by the person who asked or whose leave it is,
+ * or by HR when somebody else asked for the person.
+ */
 export const CancelLeaveInput = z.object({ id: IdSchema }).strict();
 export type CancelLeaveInput = z.input<typeof CancelLeaveInput>;
+
+/** The part of approved leave to cancel: the days after `lastDayKept`, or all of it with null. */
+const LeavePartToCancel = {
+  id: IdSchema,
+  lastDayKept: CalendarDateSchema.nullable(),
+} as const;
+
+/**
+ * `hr.leave.withdraw`: HR cancels approved leave, whole or its days after a last day kept, with a
+ * reason. `seenToDate` is the last day the screen showed, so leave that has changed since is not
+ * cut a second time; `seenDaysKept` the days it said stay leave, so a holiday or a shift changed
+ * meanwhile is not saved unseen.
+ */
+export const WithdrawLeaveInput = z
+  .object({
+    ...LeavePartToCancel,
+    seenToDate: CalendarDateSchema,
+    seenDaysKept: z.number().min(0).nullable().default(null),
+    reason: z.string().trim().min(1).max(300),
+  })
+  .strict();
+export type WithdrawLeaveInput = z.input<typeof WithdrawLeaveInput>;
+
+/** `hr.leave.withdrawal`: what cancelling would do, read before HR confirms it. */
+export const LeaveWithdrawalInput = z.object(LeavePartToCancel).strict();
+export type LeaveWithdrawalInput = z.input<typeof LeaveWithdrawalInput>;
 
 /** One leave request as the commands answer it. */
 export const LeaveRequestDto = z
@@ -55,9 +84,58 @@ export const LeaveRequestDto = z
     state: LeaveRequestStateSchema,
     decidedAt: z.iso.datetime().nullable(),
     decisionNote: z.string().nullable(),
+    /**
+     * When HR last cancelled days of this approved leave, why, and the last day it was approved to;
+     * null on leave never cut. A `cancelled` request without them was taken back while it waited.
+     */
+    withdrawnAt: z.iso.datetime().nullable(),
+    withdrawReason: z.string().nullable(),
+    approvedToDate: CalendarDateSchema.nullable(),
   })
   .strict();
 export type LeaveRequestDto = z.infer<typeof LeaveRequestDto>;
+
+/**
+ * The cancelled working days that are gone or today, by India's calendar: without a check-in, each
+ * then counts as Absent.
+ */
+export const LEAVE_DAYS_ABSENT = ['none', 'gone', 'today', 'gone_and_today'] as const;
+
+/** What cancelling approved leave does, worked out once for the question and for the command. */
+export const LeaveWithdrawalDto = z
+  .object({
+    /** The leave's last day as it stood when this was worked out. */
+    leaveToDate: CalendarDateSchema,
+    /** The first and the last day cancelled. */
+    cancelledFrom: CalendarDateSchema,
+    cancelledTo: CalendarDateSchema,
+    /** `none` for somebody with no shift, whose days are never counted as Absent. */
+    daysAbsent: z.enum(LEAVE_DAYS_ABSENT),
+    /** Whether the leave stood on the visit schedule, so its days are free for visits again. */
+    onSchedule: z.boolean(),
+    /** The working days given back; 0 when only days off were cancelled. */
+    daysReturned: z.number().min(0),
+    /** The working days that stay leave; 0 when all of it is cancelled. */
+    daysKept: z.number().min(0),
+    /** The person's balance of the leave type once the days are back. */
+    balanceAfter: z.number(),
+    /**
+     * The last day of each month with a cancelled day whose salary sheet is already made, the
+     * earliest first; null for a caller who may not read the sheets.
+     */
+    sheetMonths: z.array(CalendarDateSchema).nullable(),
+  })
+  .strict();
+export type LeaveWithdrawalDto = z.infer<typeof LeaveWithdrawalDto>;
+
+/**
+ * `hr.leave.withdraw`'s answer: the leave as it now stands, and what the cancellation did. It leaves
+ * the reason out, since the answer is kept for a repeated press: the words stand on the leave alone.
+ */
+export const LeaveWithdrawnDto = LeaveWithdrawalDto.extend({
+  request: LeaveRequestDto.omit({ withdrawReason: true }),
+}).strict();
+export type LeaveWithdrawnDto = z.infer<typeof LeaveWithdrawnDto>;
 
 /**
  * `hr.leave.adjust`: HR grants days of a leave type to a person, or corrects their balance either

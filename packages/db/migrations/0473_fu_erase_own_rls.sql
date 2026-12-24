@@ -2072,7 +2072,8 @@ begin
       'leave', (select coalesce(jsonb_agg(jsonb_build_object(
                   'type', lt.name, 'fromDate', l.from_date, 'toDate', l.to_date, 'days', l.days,
                   'state', l.state, 'note', l.note, 'decisionNote', l.decision_note,
-                  'askedAt', l.created_at) order by l.from_date, l.id), '[]'::jsonb)
+                  'askedAt', l.created_at, 'approvedToDate', l.approved_to_date,
+                  'cancelledAt', l.withdrawn_at, 'cancelReason', l.withdraw_reason) order by l.from_date, l.id), '[]'::jsonb)
                   from public.leave_requests l
                   join public.leave_types lt on lt.id = l.leave_type_id
                  where l.employee_id = r.employee_id and l.entity_id = p_entity),

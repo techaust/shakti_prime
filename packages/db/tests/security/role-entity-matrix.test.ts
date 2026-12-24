@@ -656,6 +656,8 @@ const RULES: Record<MatrixTable, TableRule> = {
     readRow: (row) => (row.othersOwn === true ? grant('sales.targets.write', 'team') : CONTEXT),
     leak: otherCompany,
   },
+  // Who was in which team: whoever changes the teams, and no team lead.
+  team_membership_changes: { read: grant('admin.users.write', 'all'), leak: otherCompany },
   // A person's own caller profile, whatever their role; another person's to a manager of the
   // company, or to a team lead of their team (the fixture's other person is in the owner's team).
   caller_profiles: {

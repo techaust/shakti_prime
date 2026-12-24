@@ -6,6 +6,7 @@ import type {
   ProjectVisitsDto,
   QueueItemDto,
   ScheduleBoardDto,
+  ScheduleConflictDto,
   ScheduleQueueDto,
   UnavailabilityDto,
   VisitCheckDto,
@@ -166,6 +167,15 @@ export function ScheduleScreen({
   /** A drop: saved at once when it clashes with nothing, else the visit form asks a reason. */
   function dropped(slot: BoardSlotDto, to: SlotMove) {
     if (sameMove(slot, to)) return;
+    const askReason = (conflicts: ScheduleConflictDto[]) => {
+      setVisit({
+        mode: 'move',
+        entityId: state.entityId,
+        slot,
+        label: slotLabel(slot),
+        dropped: { ...to, conflicts },
+      });
+    };
     check.load(
       () =>
         checkScheduleVisit({
@@ -176,18 +186,20 @@ export function ScheduleScreen({
         }),
       (answer) => {
         if (answer.conflicts.length === 0) {
-          move.run({ entityId: state.entityId, slotId: slot.id, ...to }, () => {
-            refreshed(t('moved'));
-          });
+          move.run(
+            { entityId: state.entityId, slotId: slot.id, ...to },
+            () => {
+              refreshed(t('moved'));
+            },
+            {
+              onFailed: (failure) => {
+                if (failure.conflicts !== undefined) askReason(failure.conflicts);
+              },
+            },
+          );
           return;
         }
-        setVisit({
-          mode: 'move',
-          entityId: state.entityId,
-          slot,
-          label: slotLabel(slot),
-          dropped: { ...to, conflicts: answer.conflicts },
-        });
+        askReason(answer.conflicts);
       },
     );
   }

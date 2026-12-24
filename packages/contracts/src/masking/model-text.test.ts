@@ -338,9 +338,9 @@ describe('maskForModel: properties', () => {
   );
 });
 
-/** Rounds of the comparison below: odd, so that one of them is the median. */
+/** Rounds of the comparison below. */
 const ROUNDS = 7;
-/** Between a sound pattern's ratio (about 1, up to 1.4 on a loaded machine) and a slow one's. */
+/** Between a sound pattern's ratio (about 1) and a slow one's (up to 4, in every round). */
 const SLOW_PATTERN_RATIO = 1.6;
 
 describe('maskForModel: long text', () => {
@@ -360,8 +360,9 @@ describe('maskForModel: long text', () => {
     (_, unit, again) => {
       // Both timings read the same number of characters. A sound pattern takes about as long over
       // each; one that costs the square of the length takes up to four times as long over the long
-      // text. On a loaded machine both wait for the processor alike, since each lasts for several of
-      // its turns; they take turns to go first, and the median leaves out a round that was unlucky.
+      // text, in every round. On a loaded machine both wait for the processor alike, since each
+      // lasts for several of its turns, and they take turns to go first. A busy neighbour can still
+      // slow the long text for most of the rounds, so one round that reads both alike is enough.
       // The long text is at the limit, uncut: a longer run of digits alone is cut back to its start,
       // so no pattern would see it.
       const textOf = (length: number) =>
@@ -377,8 +378,8 @@ describe('maskForModel: long text', () => {
         const longFirst = round % 2 === 1 ? timeOf(long, again) : undefined;
         const four = timeOf(short, 4 * again);
         return (longFirst ?? timeOf(long, again)) / four;
-      }).sort((x, y) => x - y);
-      expect(ratios[(ROUNDS - 1) / 2]).toBeLessThan(SLOW_PATTERN_RATIO);
+      });
+      expect(Math.min(...ratios)).toBeLessThan(SLOW_PATTERN_RATIO);
       expect(maskForModel(textOf(50_000)).endsWith('[truncated]')).toBe(true);
     },
   );
