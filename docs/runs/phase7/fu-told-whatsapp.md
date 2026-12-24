@@ -140,9 +140,13 @@ Run `51622022245` is through: all three database suites passed on an empty datab
 ## Review
 
 ### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high
-**In progress; the verdict comes last.** Judged so far: `e5a5bcec9` (the code of `b45b34898`). Shown by the real commands, event workers, messaging worker and webhook worker on 54331, WhatsApp stood in for.
+**In progress; the verdict comes last.** No critical or high finding so far. Judged: the code of `b45b34898` (nothing but documents since). Shown by the real commands, event workers, messaging worker and webhook worker on 54331, WhatsApp stood in for.
 
-Interim, each run:
-- 240 seeded lives of a customer (1,170 messages read), each event given again at the end: nobody was told one thing twice, no message hangs. One person with nothing failing: no difference at all in 60 lives.
-- A visit cancelled in silence because another comes at its time, and that other one then moved or cancelled: the customer waits on the first day, and nobody is asked to call.
-- A customer told on the old number, only a relative writing on the new one: the relative is told, the customer is not, and the office reads "told".
+**A correction to the interim text of 72aa7bf47:** it said one person with nothing failing showed no difference in 60 lives. That was wrong. The walk gave every event a second time before it compared, and the second delivery repaired what it should have shown. Compared before the second delivery, it shows M1.
+
+| | Severity | Finding | Failure | Smallest mend |
+|---|---|---|---|---|
+| M1 | medium, on `main` too (read) | **A silence is never taken up again.** A cancellation says nothing while another visit is confirmed for its time; when that visit then moves or is cancelled, nobody looks back at the customer of the first (`app.visit_time_taken()` in 0478, `milestones.ts` `handleVisitCancelled()`, `handleVisitBooked()`) | Below | When a confirmed visit leaves a time, by a move or a cancellation, call off for each person the project's cancelled visits they still know for that time |
+| M2 | medium, on `main` too (read) | **Another person is told in the customer's place, and the office reads "told".** `thisPersonOnly` is asked only when several were told (`milestones.ts`, `chats.length > 1`; 0478, `v_people > 1`) | The farmer was told on the old number; the number is replaced; only his son writes on the new one. Cancelled: the son reads of a visit he never heard of, the farmer waits, the question says "The customer is told on WhatsApp.", nobody is asked to call | Ask it whenever a chat is named, in both places. Being tried now |
+
+Low ones, the two migrations, the broken rules and the question's sentences follow.
