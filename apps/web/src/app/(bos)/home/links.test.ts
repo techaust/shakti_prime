@@ -400,13 +400,8 @@ function as(...roles: readonly (readonly [number, StaffRoleKey])[]) {
 
 async function html(query: Record<string, string> = {}): Promise<string> {
   const page = await HomePage({ searchParams: Promise.resolve(query) });
-  const stream = await renderToReadableStream(
-    createElement(
-      NextIntlClientProvider,
-      { locale: 'en', messages: en, timeZone: 'Asia/Kolkata' },
-      page,
-    ),
-  );
+  const english = { locale: 'en', messages: en, timeZone: 'Asia/Kolkata', children: page };
+  const stream = await renderToReadableStream(createElement(NextIntlClientProvider, english));
   await stream.allReady;
   return new Response(stream).text();
 }
