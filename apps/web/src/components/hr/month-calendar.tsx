@@ -179,7 +179,12 @@ export function MonthCalendar({
                         aria-current={day === today ? 'date' : undefined}
                         tabIndex={day === stop ? 0 : -1}
                         disabled={!mayChoose(day)}
-                        className={cn(look, 'hover:border-border-strong disabled:opacity-50')}
+                        className={cn(
+                          look,
+                          'enabled:hover:border-border-strong',
+                          // A day to come that has something to say, as leave approved, is read.
+                          !(wide && mark?.lines?.length) && 'disabled:opacity-50',
+                        )}
                         onFocus={() => {
                           setReached(day);
                         }}
@@ -256,7 +261,7 @@ export function MonthSteps({
     );
   };
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-2.5">
       {step(-1, words.before, <BackIcon aria-hidden />)}
       <Heading aria-live="polite" className="text-h3 min-w-36 text-center">
         {monthName(month)}

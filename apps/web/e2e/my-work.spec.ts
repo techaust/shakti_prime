@@ -13,8 +13,8 @@ import { HR_JOURNEY } from './support/users';
 // My work (docs/runs/phase7/vs-people.md points 12 and 13): one place for a person's own days,
 // leave and claims. A tele-caller reads what waits for her, walks her month with the keyboard and
 // goes from page to page; a leave form she has begun is not lost by leaving it, with no signal too;
-// and a person with nothing recorded yet is told what waits and what will stand there. What the
-// pages do is in the journeys of each (attendance, hr, expenses, incentives).
+// and a person with nothing recorded yet is told what will stand there. What the pages do is in the
+// journeys of each (attendance, hr, expenses, incentives).
 
 /** The month before this one, in India, as the address and as the heading say it. */
 function lastMonth(): { key: string; name: string } {
@@ -156,15 +156,11 @@ test.describe('a tele-caller', () => {
 test.describe('a person with nothing recorded yet', () => {
   test.use(signedInAs('snapshotTracker'));
 
-  test('is told what waits and what will stand there', async ({ page }) => {
+  test('is told what will stand there', async ({ page }) => {
     await page.goto('/my-work');
     await expect(page.getByRole('heading', { name: 'My work', level: 1 })).toBeVisible();
-    // On the staff list and never checked in: the newest such day, and the number of the others.
-    const missed = page.getByRole('list', { name: 'What waits for you' }).getByRole('listitem');
-    await expect(missed).toHaveCount(1);
-    await expect(missed).toContainText('counts as absent');
-    await expect(missed).toContainText(/\d+ other days are like this\./);
-    await expect(missed.getByRole('button', { name: /^Correct the day, / })).toBeVisible();
+    // HR has given them no shift, so no day is known to be missed and none is put here.
+    await expect(page.getByText('Nothing waits for you.')).toBeVisible();
     await expect(page.getByText('No claim of yours waits to be paid.')).toBeVisible();
     await expectNoAxeViolations(page);
     const month = page.getByRole('region', { name: / so far$/ });
@@ -175,7 +171,6 @@ test.describe('a person with nothing recorded yet', () => {
         page.getByText(/day \d{2}-\d{2}-\d{4}\. /),
         month.getByRole('heading'),
         month.locator('dd'),
-        missed.locator('p'),
       ],
     });
     await page.goto('/my-work/leave');

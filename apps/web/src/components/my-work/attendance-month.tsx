@@ -68,24 +68,27 @@ export function AttendanceMonth({
                 })}
           </p>
         </div>
-        <div className="grid min-w-0 items-start gap-x-9 gap-y-5 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">
-            <MonthCalendar
-              wide
-              month={month}
-              label={t('calendar', { month: name })}
-              marks={Object.fromEntries(days.map((d) => [d.date, markOf(d)]))}
-              today={today}
-              chosen={chosen === undefined ? undefined : { from: chosen, to: chosen }}
-              last={today < (lastDay ?? today) ? today : lastDay}
-              onChoose={setChosen}
-            />
+        {/* By the room against the size of the text: with twice the text the day goes under. */}
+        <div className="@container min-w-0">
+          <div className="grid min-w-0 items-start gap-x-9 gap-y-5 @2xl:grid-cols-3">
+            <div className="min-w-0 @2xl:col-span-2">
+              <MonthCalendar
+                wide
+                month={month}
+                label={t('calendar', { month: name })}
+                marks={Object.fromEntries(days.map((d) => [d.date, markOf(d)]))}
+                today={today}
+                chosen={chosen === undefined ? undefined : { from: chosen, to: chosen }}
+                last={today < (lastDay ?? today) ? today : lastDay}
+                onChoose={setChosen}
+              />
+            </div>
+            {day === undefined ? (
+              <p className="text-text-muted">{t('day.chooseDay')}</p>
+            ) : (
+              <DayTimes day={day} today={today} employeeId={employeeId} />
+            )}
           </div>
-          {day === undefined ? (
-            <p className="text-text-muted">{t('day.chooseDay')}</p>
-          ) : (
-            <DayTimes day={day} today={today} employeeId={employeeId} />
-          )}
         </div>
         <p className="text-text-muted text-body-dense">{t('photoNote')}</p>
       </div>

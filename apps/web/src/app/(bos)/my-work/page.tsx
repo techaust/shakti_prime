@@ -62,22 +62,25 @@ export default async function MyWorkOverviewPage() {
       <Suspense fallback={wait}>
         <ForYouToDo months={months} claims={claims} today={today} companies={companies} />
       </Suspense>
-      <div className="grid min-w-0 items-start gap-x-9 gap-y-7 md:grid-cols-2 xl:grid-cols-3">
-        {leave === undefined ? null : (
+      {/* By the room against the size of the text, so that twice the text goes under one another. */}
+      <div className="@container min-w-0">
+        <div className="grid min-w-0 items-start gap-x-9 gap-y-7 @lg:grid-cols-2 @4xl:grid-cols-3">
+          {leave === undefined ? null : (
+            <div className="flex min-w-0 flex-col gap-7">
+              <Suspense fallback={wait}>
+                <LeaveLeft leave={leave} companies={companies} />
+              </Suspense>
+            </div>
+          )}
           <div className="flex min-w-0 flex-col gap-7">
             <Suspense fallback={wait}>
-              <LeaveLeft leave={leave} companies={companies} />
+              <MonthSoFar months={months} month={monthOfDay(today)} companies={companies} />
             </Suspense>
           </div>
-        )}
-        <div className="flex min-w-0 flex-col gap-7">
           <Suspense fallback={wait}>
-            <MonthSoFar months={months} month={monthOfDay(today)} companies={companies} />
+            <MoneyToYou claims={claims} />
           </Suspense>
         </div>
-        <Suspense fallback={wait}>
-          <MoneyToYou claims={claims} />
-        </Suspense>
       </div>
     </MyWorkPage>
   );

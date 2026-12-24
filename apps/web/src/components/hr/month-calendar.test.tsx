@@ -51,3 +51,21 @@ describe('the Tab stop of a month', () => {
     expect(stops()).toEqual(['2026-11-01']);
   });
 });
+
+describe('a day to come', () => {
+  it('is pale while it has nothing to say, and read when it is leave', async () => {
+    await mount(
+      <MonthCalendar
+        wide
+        month="2026-12"
+        label="Days"
+        marks={{ '2026-12-28': { tone: 'info', lines: ['Leave'], spoken: 'On leave' } }}
+        last="2026-12-24"
+        onChoose={vi.fn()}
+      />,
+    );
+    for (const date of ['2026-12-28', '2026-12-30']) expect(day(date).disabled).toBe(true);
+    expect(day('2026-12-28').className).not.toContain('disabled:opacity');
+    expect(day('2026-12-30').className).toContain('disabled:opacity');
+  });
+});
