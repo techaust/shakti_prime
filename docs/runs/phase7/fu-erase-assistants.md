@@ -186,4 +186,10 @@ Tests to commit first, in `packages/domain/tests/commands/assistants-erasure.tes
 
 Every mark (lead to confirm) stands as recommended, the two sentences on the page with them. O1 to O5 hold nothing: O1 and O3 go to the lawyer's list, O2 to the opening of the accounts, O4 and O5 to the owner with the workshop's periods; until then the build does what the table says. Tier A, two reviews. The build opens when `fix/fu-erase-own` and `fix/fu-joined-retention` have reported their preparation.
 
+### 25-12-2026, the lead: the build opens
+
+`fix/fu-joined-retention` has reported its fixes (3e3fa4685) and `fix/fu-erase-own` its own (090a9e74d); both are in their last check. **Build now, on both:** merge `origin/main`, then the erasure, then the retention, and write every function they and you redefine from the text that stands after those merges. What the two checks still change is taken in before `done`. R5 of the retention's review (drafts, and the texts we sent on WhatsApp, which go with the customer at 24 months, the lead's decision of 24-12-2026) is built here. The owner's rule stands beside it: WhatsApp files go at 24 months.
+
+One thing above all: the erasure asked for and the nightly clean-up empty the same list from **one** place, so the next thing somebody adds cannot be in one and not in the other. `report: fu-erase-assistants early check` with the definers and their tests first.
+
 ## Review
