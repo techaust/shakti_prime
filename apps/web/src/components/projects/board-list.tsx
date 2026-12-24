@@ -133,7 +133,7 @@ export function BoardList({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="max-md:hidden">
+      <div className="max-xl:hidden">
         <PlainTable
           caption={t(`caption.${view}`)}
           columns={columns}
@@ -141,11 +141,15 @@ export function BoardList({
           rowKey={(row) => row.id}
           actions={{
             label: t('columns.action'),
-            cell: (row) => <RowAction row={row} name={nameOf(row)} from={view} words={words} />,
+            cell: (row) => (
+              <span className="inline-block min-w-38">
+                <RowAction row={row} name={nameOf(row)} from={view} words={words} />
+              </span>
+            ),
           }}
         />
       </div>
-      <PhoneRows label={t(`caption.${view}`)}>
+      <PhoneRows wide label={t(`caption.${view}`)}>
         {list.rows.map((row) => (
           <PhoneRow
             key={row.id}

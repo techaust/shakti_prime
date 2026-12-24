@@ -134,39 +134,42 @@ export function CostsTab({
               ? {
                   actions: {
                     label: t('reverse'),
-                    cell: (line: CostLineDto) =>
-                      line.reversesId === null && line.reversedById === null ? (
-                        <ActButton
-                          size="sm"
-                          variant="secondary"
-                          label={t('reverseNamed', {
-                            charge: nameOf(line),
-                            amount: formatRupees(line.amount),
-                          })}
-                          action={reverseCostLine}
-                          input={(reason) => ({
-                            entityId,
-                            lineId: line.id,
-                            note: reason === '' ? null : reason,
-                          })}
-                          title={t('reverseTitle')}
-                          detail={t('reverseIntro', {
-                            charge: nameOf(line),
-                            amount: formatRupees(line.amount),
-                          })}
-                          reason={{
-                            label: t('reverseNote'),
-                            required: false,
-                            maxLength: 300,
-                            missingText: '',
-                          }}
-                          serious
-                          confirmLabel={t('reverseCharge')}
-                          done={t('reversedToast')}
-                        >
-                          {t('reverse')}
-                        </ActButton>
-                      ) : null,
+                    cell: (line: CostLineDto) => (
+                      <span className="inline-block min-w-20">
+                        {line.reversesId === null && line.reversedById === null ? (
+                          <ActButton
+                            size="sm"
+                            variant="secondary"
+                            label={t('reverseNamed', {
+                              charge: nameOf(line),
+                              amount: formatRupees(line.amount),
+                            })}
+                            action={reverseCostLine}
+                            input={(reason) => ({
+                              entityId,
+                              lineId: line.id,
+                              note: reason === '' ? null : reason,
+                            })}
+                            title={t('reverseTitle')}
+                            detail={t('reverseIntro', {
+                              charge: nameOf(line),
+                              amount: formatRupees(line.amount),
+                            })}
+                            reason={{
+                              label: t('reverseNote'),
+                              required: false,
+                              maxLength: 300,
+                              missingText: '',
+                            }}
+                            serious
+                            confirmLabel={t('reverseCharge')}
+                            done={t('reversedToast')}
+                          >
+                            {t('reverse')}
+                          </ActButton>
+                        ) : null}
+                      </span>
+                    ),
                   },
                 }
               : {})}
