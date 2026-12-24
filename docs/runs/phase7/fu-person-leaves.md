@@ -184,6 +184,10 @@ At `721e22779`, `main` of 24-12-2026 (`23547e136`) taken in. Everything is built
 
 Skills loaded: `add-command`, `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines` (its list of rules is on a site this session does not open, so it was not read).
 
+### 25-12-2026, the lead: GitHub in place of the fresh database
+
+Not to be waited for: every suite and every journey runs on GitHub for this commit, each on an empty database of its own; the lead writes here what it finds beside pictures. `main` has moved to #491: take it in when the rest is done, finish what needs no database, and report `fu-person-leaves done` with the list of pictures.
+
 ## Review
 
 ### 24-12-2026, data and rights, seat 17 (lane 967)
