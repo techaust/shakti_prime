@@ -53,7 +53,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listBoardLeads companyRead',
         'listBoardStageLeads companyRead',
         'listCustomers companyRead',
-        'listLeads read',
         'listMyTasks companyRead',
       ],
       'apps/web/src/actions/customers.ts': [
