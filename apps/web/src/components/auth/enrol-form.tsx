@@ -344,7 +344,7 @@ function KeepStep({
           <FormField
             label={t('enrolCode')}
             id="code"
-            error={wrong ? sayError(state.error) : undefined}
+            error={wrong ? sayError('code_incorrect') : undefined}
             errorId={errorId}
           >
             <TextInput
