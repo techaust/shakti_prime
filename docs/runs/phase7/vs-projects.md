@@ -265,7 +265,7 @@ Read, and very good. **The load:** as built, an approval takes a load only when 
 ### 24-12-2026 (UTC), seat 15, lane 812: part one's screens and journeys
 In a cloud VM, in the worktree `vs-projects`, Postgres on 54331, the app on 3031. Skills loaded: `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`. The last one fetches its rules from an outside site a builder may not reach, so the design system's §5, §6 and §11 stood in for it.
 
-**Taken in,** each by a merge commit: `feat/vs-shell` (`951b83c9b`, `f065cc294`, `861c1a102`, `4cb24af20`) and `main` up to `4ca005c5c` (`28b7785bf`), with #478 and #481 through the shell. The last take of the shell (`df57628ea`) brings `vs-labels-mail` and `fu-stock-lists` with migrations 0459 and 0460, so this slice's two moved after them with `renumber-migrations.mjs`; none of the four redefines a function of another. That commit of the shell does not typecheck by itself (the label's Challan number had left the catalogue, and one key stood twice): the same mend as `vs-settings-people`'s `47d61b0a6` is in the merge. Conflicts: the copy-lint word list, twice, where both sides' words stay, and the generated data documents, made again. The migrations stand last: `0461_vs_projects_handed_in` and `0462_vs_projects_reads`; `pnpm db:generate` finds nothing to change.
+**Taken in,** each by a merge commit: `feat/vs-shell` (`951b83c9b`, `f065cc294`, `861c1a102`, `4cb24af20`, `41b6290cc`) and `main` up to `4ca005c5c` (`28b7785bf`), with #478 and #481 through the shell. The last take of the shell (`df57628ea`) brings `vs-labels-mail` and `fu-stock-lists` with migrations 0459 and 0460, so this slice's two moved after them with `renumber-migrations.mjs`; none of the four redefines a function of another. That commit of the shell does not typecheck by itself (the label's Challan number had left the catalogue, and one key stood twice): the same mend as `vs-settings-people`'s `47d61b0a6` is in the merge. **The branch stands on `feat/vs-shell` at `df57628ea`; the shell's own mend of its catalogue is still open.** Nothing later was taken. `feat/vs-print` also has migrations 0461 and 0462, so whichever of the two merges second moves its own. Conflicts: the copy-lint word list, twice, where both sides' words stay, and the generated data documents, made again. The migrations stand last: `0461_vs_projects_handed_in` and `0462_vs_projects_reads`; `pnpm db:generate` finds nothing to change.
 
 **One commit has no co-author lines** and stays as it is: `bc3a5d6d1` "wip: tests of the project screens' rules".
 
@@ -320,7 +320,7 @@ Nobody lost one. "Writes" is a person with `projects.write` for the company, or 
 | The register's *Starts on* column | Handover, *Maintenance contract* | who reads the project |
 
 #### Beside the drawing
-Each screen was looked at beside its page of the drawing at 1440, 390 and 320 px, light and dark, with much, little and nothing, and with text at twice its size; the lists also at 1280, 1024 and 768 px. The differences, with their reason:
+Each screen was looked at beside its page of the drawing at 1440, 390 and 320 px, light and dark, with much, little and nothing, and with text at twice its size; the lists also at 1280, 1024 and 768 px. The roles looked at: Executive, General Manager, Project Manager, Field Engineer, Accounts and a Lead Converter with three projects. A waiting page, a read that failed and the lists with no signal were looked at too; the forms with no signal in the journeys. The differences, with their reason:
 
 | Difference | Why |
 |---|---|
@@ -364,7 +364,7 @@ What keeps each from 10:
 - **5:** a date can break in two at a line's end on a phone ("24-" and "12-2026"); on *What was sent* the approval's name stands in the heading and in the line under it. The search box's hint is cut (the shell's width).
 - **6:** axe is clean in every journey, and focus goes to the first field that is wrong. No real screen reader and no real phone was used.
 - **7:** `/projects` stands 0.5 kB under its limit, so the next thing added there needs room made. Lighthouse was not run.
-- **8:** the Linux pictures are not made; mine were made in this VM to be looked at and thrown away.
+- **8:** *By step*'s picture holds one project of the seed, found by its number, so nothing another suite left can stand in it. The Linux pictures are not made; mine were made in this VM to be looked at and thrown away.
 - **9 and 10:** the differences above; and I scored my own work, so the reviewer's eye counts for more.
 
 #### For the lead
@@ -386,8 +386,8 @@ What keeps each from 10:
 #### The Linux pictures, for the prep
 - **To delete** (three each): `project-documents`, `subsidy-tab`, `subsidy-return-dialog`, `discom-packs-card`, `cmc-register`.
 - **To make:** `projects-attention`, `projects-steps`, `projects-finished`, `projects-contracts`, `projects-nothing-found`, `project-people`, `project-papers`, `project-answer`, `project-answer-returned`, `project-send`, `subsidy-steps`, `subsidy-sent-back`.
-- **To make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `project-start-dialog`, `account-projects`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `project-handover`, `project-handover-before`, `project-cancel-visits-dialog`, `job-costs-tab`, `field-survey`, `field-signature`.
-- **Expected to stay, not compared:** `checklists`, `project-steps`, `job-costs-list`, `job-cost-sheet`, `job-costs-by-engineer`, `documents-to-check`, but for what the shell changes round them.
+- **To make again:** `project-page`, `project-page-engineer`, `projects-engineer`, `project-hold-dialog`, `qc-form`, `qc-waiting`, `qc-engineer`, `costs-form`, `costs-tab`, `project-handover`, `project-handover-before`, `project-cancel-visits-dialog`, `job-costs-tab`, `field-survey`, `field-signature`.
+- **Compared by pixel with mine:** `project-start-dialog` (191, 154 and 0 pixels differ) and `account-projects` (444, 350 and 444) are as they were, but for the edges of letters; the Linux image decides. `job-cost-sheet` differs by the shell's new frame alone, looked at in light on a computer. `checklists`, `project-steps`, `job-costs-list` and `job-costs-by-engineer` differ by 4,000 to 12,000 pixels each, `documents-to-check` also in its height (the seed gives its projects steps now, and other journeys' papers stand in it); I did not look for the cause of each.
 
 #### Assumptions
 - A project's address keeps where the reader came from (`?from=`), so *Projects* leads back to that view.
@@ -415,4 +415,9 @@ What keeps each from 10:
 The page draws its frame first and streams the tabs' counts, the filters and the list, as the early check asked.
 
 #### Checks
-Still to run when this was written, on an empty database: `pnpm test:security` in full, then the journeys on a fresh seed.
+The full security suite is still to run on an empty database.
+
+| Check | Result |
+|---|---|
+| Whole typecheck; whole lint (`node tools/lint/run.mjs --format json`) | clean; 7 parts, 4,159 files, 0 errors, 0 warnings, an empty error log |
+| Journeys, desktop light, desktop dark and phone, on a new database and a fresh seed, each picture taken anew: the eleven changed specs with `orchestrator`, `schedule`, `visits`, `error-words`, `phase6-reports`, `reports`, `help`, `dispatch`, `content-policy`, `leave-guard`, `uat` and `shell` | 490 passed, 33 skipped (each a case of `shell`, `help`, `content-policy` or `leave-guard` that is for another screen size), none failed, none tried twice |
