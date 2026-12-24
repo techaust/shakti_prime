@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   signedInAs,
   snap,
@@ -109,7 +110,9 @@ test.describe('as an Executive, Settings › Payment terms', () => {
     await page.goto('/settings/payment-terms');
     await expect(page.getByRole('heading', { level: 1, name: 'Payment terms' })).toBeVisible();
     // RCREF's commercial projects: a company and a kind of order no other journey changes.
-    await page.getByLabel('Company', { exact: true }).selectOption({ label: 'RCREF' });
+    await (
+      await hydrated(page.getByLabel('Company', { exact: true }))
+    ).selectOption({ label: 'RCREF' });
     await page
       .getByLabel('Kind of order', { exact: true })
       .selectOption({ label: 'Commercial solar projects' });
