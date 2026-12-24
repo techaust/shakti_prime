@@ -149,6 +149,8 @@ export async function AssistantsOverview({
           {
             id: 'may',
             header: t('columns.may'),
+            phonePlace: 'own',
+            phoneLabel: null,
             cell: (a) => (
               <div className="flex flex-col items-start gap-1">
                 <StandingBadge setting={a} connected={connected} />

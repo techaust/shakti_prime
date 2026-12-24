@@ -153,6 +153,8 @@ export async function ConnectionsOverview({
             {
               id: 'state',
               header: t('columns.state'),
+              phonePlace: 'own',
+              phoneLabel: null,
               // data-dynamic: how a system stands, and since when, changes from day to day.
               cell: (r) => (
                 <span data-dynamic>
