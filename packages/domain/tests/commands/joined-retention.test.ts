@@ -522,8 +522,9 @@ describe('what is already erased does not hold the rest', () => {
     expect((await accounts(asks.account))[0]).toMatchObject({ name: '', anonymised: true });
     // The erasure is a change like any other: nobody goes before the period is over again.
     expect(await clean(stays.lead)).toEqual([]);
+    await age(stays.account, asks.account);
     // The blanked customer's own row is newer than all else, and holds nothing.
-    await age(stays.account);
+    await asMigrator((m) => m`update accounts set updated_at = now() where id = ${asks.account}`);
     const theirs = async () => [
       await rowsOf('accounts', 'id', asks.account),
       await rowsOf('opportunities', 'id', asks.lead),
