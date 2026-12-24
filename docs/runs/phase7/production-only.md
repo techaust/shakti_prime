@@ -679,3 +679,18 @@ The migrator makes the schema `drizzle` and its table of applied migrations *bef
 **M8, medium, new with the same commit. A rehearsal on this computer tells the owner to empty production's bucket** (`run.ts`, `filesGone`).
 *Tried:* a local run with one file in its own folder asks: "Empty the bucket shakti-prime-production-files in the S3 console now, with every earlier version." The store of a local run is `CLEAN_START_LOCAL_FILES`. A tired person at a rehearsal empties the real files, which no copy holds, while the testers work on them. `files-left` names the S3 console too.
 *Fix:* the words come from the target: the folder's path for a local run, the bucket's name for a hosted one alone. One line, to be done now.
+
+**Guards taken out one at a time** (in a copy of `bc6b77273`; the 80 tests of the refusals and the interrupted runs, and the folder's 36 unit tests)
+
+| Guard | Tests that fail without it |
+|---|---|
+| From the builder's lists: the mark of go-live | 4 |
+| The site after the answer; the tables held; the same session; the unknown objects again inside; whose copy it is; the records before the second question | 1 each |
+| Written since the copy | 2 |
+| Of my own choice: the site asked three times | 1 |
+| The session never closed by age | 1 |
+| The note kept by a second run | 9 |
+| **A redirect of the site is not followed** (`site.ts`, `redirect: 'manual'`) | **none** |
+| **A copy started after it was kept** (`copy.ts`, `checkCopy`) | **none** |
+
+L10, low: the last two need a test each (a stand-in site that answers 307 to a page that says it is shut; a copy whose head is later than its name). The builder's table holds for the 8 of its guards that I tried.
