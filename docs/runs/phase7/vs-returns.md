@@ -349,3 +349,98 @@ With them went their contracts, their exports, the helpers only they used and th
 A claim that waits 15 days for the vendor's answer asks for a person: one named default in `workshop-defaults.ts`, shown on the claim, first in the list *With the vendor* and among what waits. No notice every day.
 
 ## Review
+
+_Lane 885, seat 2, on `a47bc90f1`, and lane 886's change to it up to `6d06b8b57`: the slice's diff on `feat/vs-stock`, the cases by data on the slot's Postgres through the real commands and queries, and the production build in the browser with the journeys' own people._
+
+**Verdict: not ready to merge. One high finding blocks it: number 1.** No critical one. Numbers 2 to 7 are medium; I would fix them in the same round, since each is small and four of them are what a person meets on a weak signal or during a count.
+
+Lane 886 changed nothing a screen shows, so all 15 findings stand, with the lines as they are at `6d06b8b57`. Findings 1 and 2 came back the same on it, on a new database.
+
+#### Findings
+
+| No. | Severity | Where | What is wrong, and the case that shows it | Fix |
+|---|---|---|---|---|
+| 1 | **High**, confirmed by data | `0458_vs_returns_product_came_rls.sql`, `app.warranty_product_came()`; `settleWarrantyClaim` in `packages/domain/src/commands/inventory/warranty.ts` | **A product we no longer have ends a claim.** The receipt, the vendor, the day and one claim a product are checked; where the product is now is not. I received a pump from the claim's vendor, wrote it off as a loss, then ended the claim with it: the claim closed, its product `scrapped`. The same after the pump was sent back to that vendor (`with_supplier`): closed. The same while it stood on a draft return to that vendor: closed. One sent back is the plain case: the vendor owes us one again, and nothing says so any more. One written off did come, so it is the lead's word that decides it; the note for this review names both. | In the trigger, under the lock it already takes: refuse a serial that is scrapped or with the vendor, and one on an open return to the vendor, with a reason and a sentence of its own. A product since sold or delivered did come, so it should still count. Tests for the three cases, and twice at once against the write-off and the return's sending |
+| 2 | Medium, confirmed by data and in the browser | `DISPATCH_LINE_LEFT`, `packages/domain/src/queries/inventory/returns.ts:220`; `sourceLines()`, `apps/web/src/screens/returns.ts:175` | **The form offers more than the command takes** when a delivery holds one item on two lines. 5 and 5 delivered, 8 logged as leftovers: *Log leftovers* says "At most 4." I typed 4, and it was refused: "That is more than was delivered and not yet brought back." 2 were left. *Record a return* offers 2 on each line and refuses 2 with 2. | Bound the item over its lines, not each line alone: hand what is left down the lines in order, so that they add up to it |
+| 3 | Medium, confirmed in the browser | `claim-tasks.tsx:19-24`, `return-tasks.tsx:18`, `leftover-more.tsx` | **With no signal, pressing a step loses the page.** The first press on *Record the answer*, *Send it* (a return) or *Write it off* fetches the form's code; with the network off the whole page becomes "Something went wrong on our side". With the signal back, *Try again* shows the page, and the next press breaks it again (*Record the answer*): only a reload helps. *Turn down this claim* beside it does it right: "The question did not open. Check your signal and try again." The same way of fetching stands in vs-stock's `item-tasks.tsx`, `hub-tasks.tsx` and the counts, which are that slice's | Catch the failed fetch, keep the page, say the sentence that is there already, and fetch again at the next press |
+| 4 | Medium, confirmed in the browser | `new-claim-form.tsx:75` and `:102` | **Start a claim goes silent when the products do not load.** `read()` runs in the same press as `setCustomer`, so the failure is kept under the customer before and never shown. I chose a customer with the network off, waited, put the network back, wrote what is wrong and pressed *Start the claim*: no products, no sentence, no *Try again*, nothing happens. Only choosing another customer helps. | Give the failure the account it was asked for, or use `useQuery()` without a key; and let *Start the claim* say the product is missing while none are loaded. A test with a failed first read |
+| 5 | Medium, confirmed by data and in the browser | `claim-record.tsx:94-98` | **"Sent: . Their number: VE-200."** The day comes from the stock movement, which a live count hides from whoever counts. A claim sent through the commands, a count of that item started: the Store Manager's log holds *Reported* alone and the band has no day, while their list of claims gives the day for each one at a vendor. A log that did not load gives the same. | Take the day the claim reached its state, as the list does |
+| 6 | Medium, confirmed in the browser | `narrowedRead()`, `actions/support.ts:140`, and the commands' actions of returns, leftovers and claims | **A person with different roles in two companies cannot work in either from *All companies*.** An Inventory Manager of company 1 who is Store Manager in company 2: the rows and pages offer *Decide*, *Send*, *Give a replacement*, *Record the answer* (each company's own rights), and *Save* and *Close the claim* answer "You don't have access to this" (the rights held in both). *Record a return* says "The list did not load", with company 1 chosen too. *Start a claim* finds no customer. Choosing the company in the header helps, and nothing says so. The pattern is vs-stock's; the finder and the claim form are this slice's. | Where an input names a company, act with `signedInIn(entityId)` (`actions/support.ts:40`), which is there for this |
+| 7 | Medium, confirmed by reading | `inventory/warranty/[id]/page.tsx:101-103` and `:122-124`; `claim-dialogs.tsx:74` | **A failed read is told as nothing.** Products, hubs and vendors that did not load become empty lists: *Find the product* then says the customer has none, and *Send it* has no vendor to choose. The rule is that a failed read keeps the page and offers *Try again*. | Hand the failure on, and show it in the form |
+| 8 | Low, confirmed | `BinSelect`, `claim-dialogs.tsx:33` | The faulty one's quarantine bin, and the new one's, stand chosen already: the first of any hub ("CA-01, Back store, dark"). The new one is checked by its serial number; the faulty one is not, so it lands in another town's bin without a word. A return's *Which bin?* starts at "Choose a bin". | Start both empty, or at the hub of the other |
+| 9 | Low, confirmed by axe | `en.json:15700` | *Decide this first* is read out as "Decide {item} first" (WCAG 2.5.3): who speaks the words on the button is not understood. `label-content-name-mismatch` on every size. The journey's return has one item, so its check never meets it. | "Decide this first: {item}", and a second item in the journey |
+| 10 | Low, confirmed in the browser | `sourceHref()`, `leftover-list.tsx:19` | A leftover logged from an order leads a Store Manager to "We couldn't find this screen". The return's page checks `crm.account.read` first. | The same check |
+| 11 | Low, confirmed by reading | `claim-dialogs.tsx`, `new-claim-form.tsx` | More than 200 products: the read says there are more (`more`), and neither form tells. A pump beyond them cannot be found. | One sentence, or a search |
+| 12 | Low, confirmed | `e2e/warranty.spec.ts` | No journey ends a claim with a product that came: it types one wrong number and goes on with the credit note. I did it by hand; it works. | The step, once 1 is fixed |
+| 13 | Low, confirmed in the browser | `claim-tasks.tsx:160`, `return-tasks.tsx:172` | After the last step the keyboard's place is an empty box, so a stray blue dot stands above the way back. | No ring while it is empty |
+| 14 | Low, confirmed | `inventory/warranty/[id]/page.tsx:102` | Still reads every hub with every bin (`listHubs({})`) to replace or send, which vs-stock's shared rules end. Its slow copy is gone, so only the weight is left. | The hubs' names, then one hub's bins |
+| 15 | Low, confirmed in the browser | the finder's search, at 320 px | "Customer or dispatch" is cut off in its box, with room beside it. | Let it fill the row on a phone |
+
+**For the lead to decide, no finding.** While a bin is counted, the return's page still tells the counter how much of that return went to leftovers (4.375 of the 11.5 the bin held), though the movement itself is hidden from them. The delivery's sheet tells what was picked in the same way, and `main` does both. It is a part of what came in, never what the bin holds.
+
+#### By data
+On two real connections where it says so; every case through the commands, under each role's own rights.
+
+| Case | What came back |
+|---|---|
+| Ended with another vendor's product, or one received before the claim was sent | refused, by the builder's tests, which I ran |
+| With the faulty one's own number, or the one the customer was given | refused: "didn't come from the claim's vendor" |
+| With one already used | refused: "Another claim already ended with this product" |
+| Written off, sent back, on a draft return | **taken: finding 1** |
+| One product, four claims at once, 15 times | one claim ended each time |
+| A credit note and a product on one claim at once, 15 times | one of the two each time, never both |
+| The claim ended while its receipt is taken back, 100 times (22 won by the receipt) | never both |
+| A receipt taken back, then the product received again | refused, then taken |
+| A claim on a warranty that ended yesterday, or with none, by the customer or by the serial alone, or named later | refused each time, and no claim is left; the last day itself is taken |
+| The same product claimed three times at once, 20 times | one claim each time |
+| A serial of another company, or not with a customer | refused |
+| Every role and agent starting a claim | the Executive and the Inventory Manager; every other refused |
+| The leftovers' bin under a count, 20 reads on both pools | no lot, balance, movement or number of it reaches the Store Manager, and the tab says 0 as the list does; the Inventory Manager still sees all |
+| Six tabs against their lists, page by page, 19 roles and agents, four sets of companies | every number is its list's; no row of a company not asked for; who may not read is refused both |
+
+#### In the browser
+As the Inventory Manager, Store Manager, General Manager, Accounts, Executive and Project Manager, who each see what they should: buttons for the first and the Executive alone, the costs for Accounts and the Executive alone. The tele-caller, Team Lead, Lead Converter, HR and the Field Engineer get no screen. At 1280, 400 and 320 px, in light and dark: nothing runs past the page, axe finds number 9 alone. By keyboard, in the forms I opened: the focus goes in, round, back to its button on Esc and to what waits after a step. A double press acts once. A save with no signal keeps what is typed and goes through later.
+
+**My scores**
+
+| | Returns and leftovers | Record a return, log leftovers | One return | Warranty claims | Start a claim | One claim |
+|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 9 | 10 | 10 | 10 |
+| 2 The one layout | 10 | 10 | 9 | 10 | 10 | 10 |
+| 3 Actions | 9 | 10 | 10 | 9 | 10 | 9 |
+| 4 Way in, way back | 9 | 10 | 10 | 10 | 10 | 10 |
+| 5 Words and states | 7 | 7 | 7 | 9 | 6 | 6 |
+| 6 Accessibility | 9 | 9 | 8 | 9 | 10 | 9 |
+| 7 Weight | 9 | 9 | 9 | 9 | 9 | 9 |
+| 8 Journey, pictures | 8 | 8 | 8 | 8 | 8 | 7 |
+| 9 Beside the drawing | 9 | 9 | 9 | 9 | 9 | 9 |
+| 10 Critique | 8 | 8 | 9 | 9 | 7 | 7 |
+
+Line 5 is findings 2 to 5 and 7; line 4 is 10; line 6 is 9, 13, and the names in a phone's list and the links beside a record, 22 and 19 px high against the 44 of the rules (the kit's, so vs-stock's too); line 8 is 9 and 12, and the pictures the lead's prep still makes. The drawing has a search over each list and the builder says why there is none; with 99 claims at a vendor I missed it.
+
+#### Sound
+- The two trigger functions: `search_path`, no execute for anyone, the serial's lock against the receipt's, the index behind one claim a product, the receipt that cannot be taken back once its product ended a claim.
+- The rights, `peopleOnly`, the audit fields and the two events of the commands; the reads through `executeQuery()` by name; `screenAccess()` on every page; no cost to who may not read it.
+- The leftovers' policy has the shape of the ones beside it. DATABASE, SECURITY and the design's record say what the code does.
+- The old addresses lead on: `/inventory/surplus` and `view=cancelled`, by the code and the journeys' steps.
+- Run here: the production build; the product-came, warranty, returns, leftovers-blind and Phase 3 isolation tests, all passed; the web tests of `returns`, `inventory` and `screens`, 698 passed; the page weights, all inside; the copy check. Five tests of `tests/queries` failed on the database that held the journeys' records and mine; on a new one the three files pass, 48 of 48.
+
+#### Lane 886, `a47bc90f1..6d06b8b57`
+- **The five reads are gone**, with their contracts and exports, and nothing calls or names them outside the older entries and run files.
+- **`narrowedRead()` is as strict as the two copies it replaced:** the same lines, signed in first, a wrong company refused before anything is read. Finding 6 is no worse and no better for it.
+- **No assertion is lost.** I read each test's change against the report's table. Two are asked in another way: a cursor's microseconds by the second page alone, which skips or repeats a row without them; and a tab's number up to 100, as the tab shows it.
+- **`withoutIds()` still catches a cost:** a `7654.32` or a word beside the id of the failure is found, the digits inside the id are not.
+- Run on `6d06b8b57`, on the new database: the test files it touched with the other warranty tests, 166 passed; the web tests of `actions/support`, `returns`, `inventory` and `screens`, 703 passed.
+- The two indexes that no read needs now are for the lead, as the report says.
+
+#### The owner's 15 days
+Not built: no default in `workshop-defaults.ts`, nothing on the claim, in the list's order or among what waits. It was decided after the build, so it is no fault of this slice. It touches the same band as finding 5 and the same list, so the two go well together.
+
+#### Migrations
+0457 and 0458, and vs-stock's 0455 and 0456, have the numbers of `main`'s; `main` now ends at 0460. Nothing the slice's two create is redefined by another branch I read.
+
+#### Not checked
+- **No journey was run.** I read `returns.spec.ts` and `warranty.spec.ts` and did their steps by hand in part; `order cancelled after a whole return`, the delivery's *Use leftover stock* and the customer page's *Start a warranty claim* I did not open.
+- Whether every function of the old screens is in the new ones: I did not compare them one by one. The Inventory home's figures under a count: my call to it was wrong, and I did not repeat it.
+- The baselines, Lighthouse, real phones, a screen reader, the whole security suite.
+- Findings 7 and 11 are read, not seen: I had no fair way to make a read fail on the server.
