@@ -59,7 +59,6 @@ import {
   type SweepPrincipal,
   type SweepRecords,
   type SweepTable,
-  INDIA_TODAY,
 } from '../../src/testing/index';
 
 // G4's isolation sweep over Phase 4's tables, views and definers under row security (SECURITY §11
@@ -558,11 +557,17 @@ const CLOSED: Readonly<Record<string, string>> = {
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.goes_on_visits(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.handover_certificate_file(uuid,text)':
     'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.on_visit_board(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
+  'app.sync_leave_unavailability(smallint,uuid[])':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
 };
 
 const DEFINERS: Readonly<Record<string, DefinerRule>> = {
@@ -592,6 +597,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J1',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.cancelledOrderProject) }),
+  },
+  'app.cancel_visits_of_ended_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '23514', message: /the project has not ended/ },
+    },
   },
   'app.cmc_reminders_run(smallint,date,integer,uuid,integer)': {
     of: 'J11',
@@ -670,8 +682,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.documents_missing(smallint,uuid,uuid,text,text)': {
     of: 'J3',
-    engineers:
-      'a project’s step is asked with projects.read, whichever project: the papers it lacks, by key',
     args: () => ({
       1: uuid(SWEEP_RECORDS.account),
       2: uuid(SWEEP_RECORDS.project),
@@ -712,9 +722,9 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.expense_reimburse_month(smallint,date)': {
     of: 'FN5',
     control: { by: 'owner:accounts' },
-    args: () => ({
-      1: sql`(date_trunc('month', ${INDIA_TODAY}) - interval '1 day')::date`,
-    }),
+    // The approved claim is of 1989, so this month's run would pay it; a journey may have made
+    // last month's.
+    args: () => ({ 1: sql`'1990-01-31'::date` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',
@@ -752,8 +762,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
     of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
     people: true,
-    voice:
-      'it asks for the two grants alone, as docs/05-database.md §4.1 gives it; no voice route undoes an import',
     control: { by: 'owner:executive' },
     args: () => ({
       1: uuid(SWEEP_RECORDS.vendorsImport),
@@ -833,6 +841,16 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       by: 'owner:project_manager',
       refused: { code: '23514', message: /a standard project has no subsidy flow/ },
     },
+  },
+  'app.hold_visit_project(smallint,uuid)': {
+    of: 'fu-visits-end',
+    control: { by: 'owner:project_manager' },
+  },
+  'app.hold_visit_reply_project(uuid)': {
+    of: 'fu-visits-end',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.endedReply) }),
   },
   'app.order_cancelled_project(smallint,uuid)': {
     of: 'J1',
@@ -981,6 +999,36 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.retiredFile)}]` }),
   },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+    // The staff record or the person, exactly one of the two.
+    args: () => ({ 1: uuid(PHASE5_RECORDS.managedEmployee), 2: sql`null::uuid` }),
+  },
+  'app.settle_leave_unavailability(smallint)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+  },
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    of: "J5, HR1's approved leave",
+    // A visit on the fixture's day of approved leave.
+    args: () => ({
+      1: sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+      2: sql`'2098-02-02T04:00:00Z'::timestamptz`,
+      3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
+    }),
+  },
+  'app.leave_under_way(smallint)': { of: "J5, HR1's approved leave" },
+  'app.person_leave_companies(uuid)': {
+    of: "J5, HR1's approved leave",
+    group: 'company ids alone: a visit of one company moves the person’s leave in each',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(PHASE5_RECORDS.otherUser) }),
+  },
+  'app.visit_only_people(smallint,uuid[])': {
+    of: "J5, HR1's approved leave",
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
+  },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
     args: () => ({
@@ -1028,6 +1076,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       refused: { code: '23514', message: /the offer is not of the chat/ },
     },
   },
+  'app.visit_pick_bind(uuid,uuid)': {
+    of: 'fu-visits-end',
+    control: {
+      by: 'agent:concierge',
+      refused: { code: '23514', message: /not the assistant's on this chat/ },
+    },
+  },
   'app.visit_project_open(uuid,uuid)': {
     of: 'J9',
     control: { by: 'agent:concierge', onChat: true },
@@ -1038,6 +1093,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'J9',
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`null::timestamptz`, 2: sql`null::uuid`, 3: sql`50` }),
+  },
+  'app.visit_replies_of_ended_projects(uuid[])': {
+    of: 'fu-visits-end',
+    people: true,
+    control: { by: 'owner:executive' },
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.endedReply)}]` }),
   },
   'app.voice_notes_due(timestamp with time zone,integer)': {
     of: 'the voice notes’ hourly sweep',

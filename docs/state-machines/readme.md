@@ -30,9 +30,9 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Serial | **yes** | 8 | 22 | 18 | [serial.md](serial.md) |
 | QC inspection | **yes** | 3 | 3 | 6 | [qc-inspection.md](qc-inspection.md) |
 | Stock count | **yes** | 5 | 6 | 0 | [stock-count.md](stock-count.md) |
-| Scheduled visit | **yes** | 4 | 6 | 4 | [schedule-slot.md](schedule-slot.md) |
+| Scheduled visit | **yes** | 4 | 7 | 4 | [schedule-slot.md](schedule-slot.md) |
 | Purchase order | **yes** | 7 | 11 | 1 | [purchase-order.md](purchase-order.md) |
-| Leave request | **yes** | 4 | 4 | 0 | [leave-request.md](leave-request.md) |
+| Leave request | **yes** | 4 | 6 | 0 | [leave-request.md](leave-request.md) |
 | Proforma | **yes** | 2 | 2 | 0 | [proforma.md](proforma.md) |
 | Payment milestone | **yes** | 6 | 9 | 5 | [payment-milestone.md](payment-milestone.md) |
 | Reservation | **yes** | 4 | 9 | 2 | [reservation.md](reservation.md) |
@@ -180,3 +180,4 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `privacy.exportExpiryDays` | 7 |
 | `privacy.incidentBoardHours` | 72 |
 | `privacy.incidentPeopleHours` | 72 |
+| `privacy.noticeInForceOn` | null |

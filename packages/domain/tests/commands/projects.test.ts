@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   newId,
   PROJECT_ORDER_CANCELLED_REASON,
@@ -75,11 +76,19 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
+/** The list of people a manager may name holds the company's first 300 by name: this comes first. */
+const ENGINEER_NAME = '00 projects field_engineer';
+
 /** Removes this file's projects, checklists of company 2, orders, quotes, leads and customers. */
 async function removeRows(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+      // leave the company, and are never removed themselves: the audit trail names them.
+      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
+                 (select id from users
+                   where name in (${ENGINEER_NAME}, 'projects field_engineer'))`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
@@ -109,7 +118,8 @@ beforeAll(async () => {
     role: 'project_manager' | 'field_engineer' | 'executive' | 'general_manager',
     entityId = E,
   ) => {
-    const user = await createTestUser([{ entityId, roleKey: role }], { name: `projects ${role}` });
+    const name = role === 'field_engineer' ? ENGINEER_NAME : `projects ${role}`;
+    const user = await createTestUser([{ entityId, roleKey: role }], { name });
     return principalFor(role, [entityId], { id: user.id });
   };
   manager = await person('project_manager');
@@ -719,15 +729,20 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
   });
 
   it('pages by its cursor without repeating a project', async () => {
-    const seen: string[] = [];
-    let cursor: string | null | undefined;
-    do {
-      const page = await list(manager, { limit: 2, ...(cursor ? { cursor } : {}) });
-      seen.push(...page.items.map((r) => r.id));
-      cursor = page.nextCursor;
-    } while (cursor !== null);
+    // Both read to the end: a database used before holds more than a page of 100.
+    const idsBy = async (limit: number) => {
+      const ids: string[] = [];
+      let cursor: string | null | undefined;
+      do {
+        const page = await list(manager, { limit, ...(cursor ? { cursor } : {}) });
+        ids.push(...page.items.map((r) => r.id));
+        cursor = page.nextCursor;
+      } while (cursor !== null);
+      return ids;
+    };
+    const seen = await idsBy(2);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toEqual((await list(manager)).items.map((r) => r.id));
+    expect(seen).toEqual(await idsBy(100));
   });
 
   it('an engineer lists and opens only the project they are on, with its customer and village', async () => {
@@ -949,6 +964,94 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
     const liveId = await draftedId(live);
     expect(await close(live)).toEqual({ outcome: 'none' });
     expect((await read(manager, liveId)).state).toBe('active');
+  });
+
+  it('does what the question before the cancellation says, whatever project the order has', async () => {
+    const { intro } = (
+      JSON.parse(
+        readFileSync(new URL('../../../../apps/web/messages/en.json', import.meta.url), 'utf8'),
+      ) as { orders: { cancel: { intro: string } } }
+    ).orders.cancel;
+    // What it says is kept, and what it says of any other project.
+    const kept = intro.indexOf(
+      'If the order has a PM Surya Ghar project, or a project with a step done, that is kept',
+    );
+    expect(kept).toBeGreaterThan(-1);
+    expect(intro.indexOf('Any other project is cancelled too')).toBeGreaterThan(kept);
+
+    const steps = WORKSHOP_DEFAULTS.projects.standardSteps;
+    const started = async (order: string, done: readonly string[]) => {
+      const projectId = await draftedId(order);
+      if (done.length > 0) await fileRequiredDocuments(order);
+      for (const milestoneKey of done) {
+        await run(manager, completeMilestone, { entityId: E, projectId, milestoneKey });
+      }
+      return projectId;
+    };
+    const cases: [string, OrderOptions, (order: string) => Promise<string | undefined>][] = [
+      ['no project', { segment: 'farmer_pumps' }, () => Promise.resolve(undefined)],
+      ['none done, in progress', { segment: 'farmer_pumps' }, (o) => started(o, [])],
+      [
+        'none done, on hold',
+        { segment: 'farmer_pumps' },
+        async (o) => {
+          const projectId = await started(o, []);
+          await run(manager, holdProject, { entityId: E, projectId, reason: 'waiting for rain' });
+          return projectId;
+        },
+      ],
+      [
+        'PM-KUSUM, none done',
+        { segment: 'farmer_pumps', scheme: 'pm_kusum' },
+        (o) => started(o, []),
+      ],
+      ['a step done', { segment: 'farmer_pumps' }, (o) => started(o, steps.slice(0, 1))],
+      [
+        'finished',
+        { segment: 'farmer_pumps' },
+        async (o) => {
+          const projectId = await started(o, steps);
+          await run(manager, completeProject, { entityId: E, projectId });
+          return projectId;
+        },
+      ],
+      [
+        'PM Surya Ghar, none done',
+        { segment: 'residential_rooftop', scheme: 'pm_surya_ghar' },
+        (o) => started(o, []),
+      ],
+    ];
+    const outcomes: Record<string, string> = {};
+    for (const [name, options, start] of cases) {
+      const order = await makeOrder(options);
+      const projectId = await start(order);
+      const before = projectId === undefined ? undefined : await read(manager, projectId);
+      await cancelOrder(order);
+      const { outcome } = await close(order);
+      outcomes[name] = outcome;
+      const named =
+        before?.scheme === 'pm_surya_ghar' ||
+        before?.milestones.some((step) => step.state === 'done') === true;
+      const said = before === undefined ? 'none' : named ? 'kept' : 'cancelled';
+      expect({ name, outcome }).toEqual({ name, outcome: said });
+      if (projectId === undefined) continue;
+      expect((await read(manager, projectId)).state).toBe(
+        said === 'cancelled' ? 'cancelled' : before?.state,
+      );
+      // Its Project Manager is told of one that is kept, and only then.
+      expect((await eventsOf(projectId)).includes('projects.project.order_cancelled')).toBe(
+        said === 'kept',
+      );
+    }
+    expect(outcomes).toEqual({
+      'no project': 'none',
+      'none done, in progress': 'cancelled',
+      'none done, on hold': 'cancelled',
+      'PM-KUSUM, none done': 'cancelled',
+      'a step done': 'kept',
+      finished: 'kept',
+      'PM Surya Ghar, none done': 'kept',
+    });
   });
 
   it('is refused to every person and agent, and to the platform acting in another company', async () => {

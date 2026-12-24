@@ -1,6 +1,6 @@
 import { endsSession } from '../auth/session';
 import type { SyncOutcome } from './engine';
-import { OFFLINE_RETRY_MS, startSyncLoop, SYNC_EVERY_MS } from './loop';
+import { OFFLINE_RETRY_MS, startSyncLoop, SYNC_EVERY_MS, type LoopOutcome } from './loop';
 
 // When the app syncs (docs/03-roadmap-appendix/phase4.md §7.4): on start, back on the screen,
 // every 5 minutes while open, and soon again while there is no network.
@@ -8,7 +8,7 @@ import { OFFLINE_RETRY_MS, startSyncLoop, SYNC_EVERY_MS } from './loop';
 function loop(outcomes: SyncOutcome[]) {
   const syncOnce = jest.fn(() => Promise.resolve(outcomes.shift() ?? ({ kind: 'busy' } as const)));
   let foreground: (() => void) | undefined;
-  const outcomesSeen: SyncOutcome[] = [];
+  const outcomesSeen: LoopOutcome[] = [];
   const stop = startSyncLoop(
     { syncOnce },
     {

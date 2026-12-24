@@ -1217,8 +1217,7 @@ describe('two customers of one name', () => {
       lead: {},
     });
     const bare = await importedCustomer({ name, owner: callerA, team: teamA });
-    const quote = newId();
-    const pairId = newId();
+    const [quote, priceList, pairId] = [newId(), newId(), newId()];
     const [first, second] = known.accountId < bare.accountId ? [known, bare] : [bare, known];
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -1226,12 +1225,17 @@ describe('two customers of one name', () => {
         await tx`update accounts set created_at = '2026-10-03T06:00:00Z',
                         created_by = (select id from principals where kind = 'system' limit 1)
                   where id = ${bare.accountId}`;
+        // A price list of its own, so another suite's can be taken away with this quote left behind.
+        await tx`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
+          select ${priceList}, (select id from price_tiers limit 1), 1,
+                 coalesce(max(version), 9400) + 1, '2090-01-01', now()
+            from price_lists`;
         await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id,
                    price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state,
                    accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
                    created_by)
           values (${quote}, 1, ${`DUP/${RUN}/Q`}, '2098-99', ${known.leadId}, ${known.accountId},
-                  (select id from price_tiers limit 1), (select id from price_lists limit 1), 'none',
+                  (select id from price_tiers limit 1), ${priceList}, 'none',
                   '08', 'intra', now() + interval '15 days', 'accepted', 'whatsapp_reply', 0, 0, 0,
                   0, 0, 0, 0, ${callerA.id})`;
         await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id,

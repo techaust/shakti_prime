@@ -1,6 +1,11 @@
 'use client';
 
-import type { SalesOrderPageDto, SalesOrderRowDto } from '@shakti/contracts';
+import type {
+  OrderWithoutPricesPageDto,
+  OrderWithoutPricesRowDto,
+  SalesOrderPageDto,
+  SalesOrderRowDto,
+} from '@shakti/contracts';
 import {
   Button,
   DataGrid,
@@ -14,7 +19,7 @@ import {
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState, type SyntheticEvent } from 'react';
-import { listOrders } from '../../actions/orders';
+import { listOrders, listOrdersWithoutPrices } from '../../actions/orders';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { formatDate, formatRupees } from '../../screens/format';
 import {
@@ -30,34 +35,48 @@ import { useQuery } from '../screens/use-command';
 
 const PAGE_SIZE = 50;
 
+/** A row as the list was read: in full, or without its total and what it was made from. */
+type Row = OrderWithoutPricesRowDto & Partial<Pick<SalesOrderRowDto, 'quoteId' | 'grandTotal'>>;
+type RowPage = SalesOrderPageDto | OrderWithoutPricesPageDto;
+
+/** Whether a search took its most candidates; the list without prices has no such limit. */
+const cappedOf = (page: RowPage): boolean => 'searchCapped' in page && page.searchCapped;
+
 /**
  * `/orders` (docs/03-roadmap-appendix/phase1.md §8.3): the orders the caller reads, newest first, a page at a
  * time, with a choice of status, those held for credit first, and a search by any part of the order number (RPT-03). An order
- * held for credit says so.
+ * held for credit says so. Whoever sends the goods without reading the orders in full has no Total
+ * and no Made from.
  */
 export function OrdersScreen({
   initial,
   initialShow,
+  withoutPrices = false,
+  pickCompany = false,
   companies,
   showCompany,
 }: {
-  initial: SalesOrderPageDto;
+  initial: RowPage;
   /** What the first page was read for (`/orders?show=`), all orders when none. */
   initialShow: OrderFilter | undefined;
+  /** The rows are the dispatcher's, without their prices (`seesOrdersWithoutPrices()`). */
+  withoutPrices?: boolean;
+  /** The companies viewed together list no order for the reader: an empty list says to pick one. */
+  pickCompany?: boolean;
   companies: Record<number, string>;
   showCompany: boolean;
 }) {
   const t = useTranslations('orders');
   const common = useTranslations('common');
-  const [rows, setRows] = useState(initial.items);
+  const [rows, setRows] = useState<Row[]>(initial.items);
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [show, setShow] = useState(initialShow);
   const [query, setQuery] = useState<string | undefined>();
   // Whether the last search took its most candidates, so older matches may be left out.
-  const [capped, setCapped] = useState(initial.searchCapped);
+  const [capped, setCapped] = useState(cappedOf(initial));
   // A search of fewer letters than a search needs is refused with the reason (not run unseen).
   const [tooShort, setTooShort] = useState(false);
-  const { load, pending, failure } = useQuery<SalesOrderPageDto>();
+  const { load, pending, failure } = useQuery<RowPage>();
   // The status and number the rows on screen were read for; an older answer is dropped.
   const readFor = useRef<{ show: OrderFilter | undefined; q: string | undefined }>({
     show: initialShow,
@@ -71,7 +90,7 @@ export function OrdersScreen({
     readFor.current = next;
     load(
       () =>
-        listOrders({
+        (withoutPrices ? listOrdersWithoutPrices : listOrders)({
           limit: PAGE_SIZE,
           ...(cursor === null ? {} : { cursor }),
           ...orderFilterInput(next.show),
@@ -81,7 +100,7 @@ export function OrdersScreen({
         if (readFor.current !== next) return;
         setRows((all) => (cursor === null ? page.items : [...all, ...page.items]));
         setNextCursor(page.nextCursor);
-        setCapped(page.searchCapped);
+        setCapped(cappedOf(page));
       },
     );
   }
@@ -106,7 +125,7 @@ export function OrdersScreen({
     readFirst({ show, q });
   }
 
-  const columns: DataGridColumn<SalesOrderRowDto>[] = [
+  const columns: DataGridColumn<Row>[] = [
     {
       id: 'number',
       header: t('columns.number'),
@@ -131,17 +150,21 @@ export function OrdersScreen({
           <StatusBadge tone={ORDER_STATE_TONE[r.state]}>{t(`state.${r.state}`)}</StatusBadge>
         ),
     },
-    {
-      id: 'source',
-      header: t('columns.source'),
-      cell: (r) => (r.quoteId === null ? t('fromDealer') : t('fromQuote')),
-    },
-    {
-      id: 'total',
-      header: t('columns.total'),
-      numeric: true,
-      cell: (r) => formatRupees(r.grandTotal),
-    },
+    ...(withoutPrices
+      ? []
+      : ([
+          {
+            id: 'source',
+            header: t('columns.source'),
+            cell: (r) => (r.quoteId === null ? t('fromDealer') : t('fromQuote')),
+          },
+          {
+            id: 'total',
+            header: t('columns.total'),
+            numeric: true,
+            cell: (r) => (r.grandTotal === undefined ? '' : formatRupees(r.grandTotal)),
+          },
+        ] satisfies DataGridColumn<Row>[])),
     {
       id: 'created',
       header: t('columns.created'),
@@ -230,11 +253,13 @@ export function OrdersScreen({
           failure === undefined ? (
             <EmptyState
               message={
-                query !== undefined
-                  ? t('emptySearch')
-                  : show === undefined
-                    ? t('empty')
-                    : t('emptyState')
+                pickCompany
+                  ? t('emptyPickCompany')
+                  : query !== undefined
+                    ? t('emptySearch')
+                    : show === undefined
+                      ? t('empty')
+                      : t('emptyState')
               }
             />
           ) : null

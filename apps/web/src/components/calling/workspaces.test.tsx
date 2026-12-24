@@ -5,6 +5,7 @@ import type {
   ConvertingBoardDto,
   CopilotPanelDto,
   InboxItemDto,
+  LeadSearchHitDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
@@ -224,6 +225,7 @@ const suggestion = (who: Who, n: number): InboxItemDto => ({
   accountId: null,
   assigneeId: null,
   refusalReason: null,
+  visitEnded: false,
   project: null,
   summary: [],
   fields: [],
@@ -353,16 +355,86 @@ async function open(who: Who): Promise<void> {
 const screens = [
   {
     name: 'Calling',
-    start: () => mount(<CallingScreen initialQueue={queue} initialLead={lead('a')} />),
+    start: (companies?: Record<number, string>) =>
+      mount(<CallingScreen initialQueue={queue} initialLead={lead('a')} companies={companies} />),
   },
   {
     name: 'Converting',
-    start: async () => {
-      await mount(<ConvertingScreen initialBoard={board} canWrite />);
+    start: async (companies?: Record<number, string>) => {
+      await mount(<ConvertingScreen initialBoard={board} canWrite companies={companies} />);
       await open('a');
     },
   },
 ];
+
+/** Searches the workspace for leads, and answers with these. */
+async function search(hits: LeadSearchHitDto[]): Promise<void> {
+  const box = host.querySelector<HTMLInputElement>('input[type="search"]');
+  if (box === null) throw new Error('no search');
+  box.value = 'Dhanna';
+  await act(async () => {
+    box.form?.requestSubmit();
+    await settled();
+  });
+  await last('searchCallLeads').ok(hits);
+}
+const results = () =>
+  [...host.querySelectorAll(`[aria-label="${en.calling.search.results}"] button`)].map(
+    (b) => b.textContent,
+  );
+
+// One customer of two companies is a lead of each: the call's number, its consent and its outcome
+// go to the company of the one opened, so it is told apart before the call and during it.
+describe.each(screens)('$name, a customer of several companies', ({ start }) => {
+  const COMPANIES = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };
+  const hit = (who: Who, entityId: number): LeadSearchHitDto => ({
+    id: leadId(who),
+    entityId,
+    pipelineKey: 'farmer_pumps',
+    state: 'open',
+    customerName: NAMES.a,
+    village: 'Bagru',
+  });
+
+  it('names the company on each lead found and on the one that opens', async () => {
+    await start(COMPANIES);
+    expect(
+      host.querySelector('section:has(#calling-lead, #converting-lead)')?.textContent,
+    ).toContain(COMPANIES[1]);
+    await search([hit('b', 1), hit('c', 2)]);
+    expect(results()).toEqual([
+      `${NAMES.a} · Bagru ${COMPANIES[1]}`,
+      `${NAMES.a} · Bagru ${COMPANIES[2]}`,
+    ]);
+    await click(button(COMPANIES[2]));
+    expect(last('loadCallLead').input).toEqual({ entityId: 2, opportunityId: leadId('c') });
+    await last('loadCallLead').ok({ ...lead('c'), customerName: NAMES.a, entityId: 2 });
+    expect(heading()).toBe(NAMES.a);
+    const open = host.querySelector('section:has(#calling-lead, #converting-lead)')?.textContent;
+    expect(open).toContain(COMPANIES[2]);
+    expect(open).not.toContain(COMPANIES[1]);
+  });
+
+  it('names none while one company is viewed', async () => {
+    await start();
+    await search([hit('b', 1)]);
+    expect(results()).toEqual([`${NAMES.a} · Bagru`]);
+    expect(text()).not.toContain(COMPANIES[1]);
+  });
+});
+
+describe('Calling, the next page of a queue', () => {
+  it('does not repeat a lead whose place changed between the two pages', async () => {
+    const first = { ...queue, items: [queueItem('a'), queueItem('b')], nextCursor: 'next' };
+    await mount(<CallingScreen initialQueue={first} initialLead={null} companies={undefined} />);
+    atOnce.set('listCallQueue', () => ({ ...queue, items: [queueItem('b'), queueItem('c')] }));
+    await click(button(en.common.loadMore));
+    const shown = [...host.querySelectorAll('ol button')].map((b) =>
+      WHO.find((who) => b.textContent.includes(NAMES[who])),
+    );
+    expect(shown).toEqual(['a', 'b', 'c']);
+  });
+});
 
 describe.each(screens)('$name, one lead after another', ({ start }) => {
   it('saves a call with the moment its number was shown', async () => {
@@ -524,7 +596,7 @@ describe.each(screens)('$name, one lead after another', ({ start }) => {
 
 describe('Converting, a lead on its way', () => {
   it('opens on the part last asked for', async () => {
-    await mount(<ConvertingScreen initialBoard={board} canWrite />);
+    await mount(<ConvertingScreen initialBoard={board} canWrite companies={undefined} />);
     await click(button(en.converting.next.rule.callback_due));
     await click(button(en.converting.next.rule.sizing_missing));
     expect(calls('loadCallLead')).toHaveLength(1);

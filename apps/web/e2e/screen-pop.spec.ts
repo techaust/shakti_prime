@@ -158,6 +158,29 @@ test.describe('the screen-pop as a tele-caller', () => {
     await expect(phone).toHaveValue(number);
     await expect(name).toHaveValue('');
   });
+
+  test('a call’s new lead asks before it leaves what is not saved', async ({ page, request }) => {
+    const number = freshMobile();
+    await waiting(page, '/design?view=form');
+    const hub = await hydrated(page.getByLabel('Name of the hub'));
+    await hub.fill('Bikaner hub');
+    const card = await callAndPop(page, request, number);
+    const add = await hydrated(card.getByRole('button', { name: 'Add as new lead' }));
+    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await add.click();
+    await expect(question).toBeVisible();
+    await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(page).toHaveURL(/\/design\?view=form$/);
+    await expect(hub).toHaveValue('Bikaner hub');
+    // The card still offers it, and says nothing of a form that did not open.
+    await expect(card.getByRole('alert')).toHaveText(
+      `A new number ending ${number.slice(-4)} is calling.`,
+    );
+    await add.click();
+    await question.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(page).toHaveURL(/\/leads\/new\?company=1&call=[0-9a-f-]+$/);
+    await expect(page.getByLabel('Mobile number')).toHaveValue(number);
+  });
 });
 
 test.describe('the screen-pop for someone who places no calls', () => {

@@ -9,6 +9,7 @@ import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
+import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
 /** At most this many rows a list shows; `more` says there are others. */
 export const RESERVATION_LIST_LIMIT = 100;
@@ -25,6 +26,7 @@ interface ReservationRow {
   id: string;
   entityId: number;
   orderId: string;
+  lineId: string | null;
   soNo: string | null;
   linePosition: number | null;
   itemId: string;
@@ -42,7 +44,8 @@ interface ReservationRow {
 /**
  * The active reservations of one order, or of one item in a company (H2, the order page and the
  * stock card), soonest to lapse first, as row security shows them (`inventory.stock.read` for the
- * company). The order's number and line come only when the reader may read the order.
+ * company). The order's number and line come only when the reader may read the order, in full or
+ * without its prices.
  */
 export async function listReservations(ctx: Ctx, rawInput: unknown): Promise<ReservationListDto> {
   const input = parseQueryInput(ListReservationsInput, rawInput, 'inventory.reservation.list');
@@ -53,7 +56,7 @@ export async function listReservations(ctx: Ctx, rawInput: unknown): Promise<Res
   const byItem = input.itemId === undefined ? sql`true` : sql`r.item_id = ${input.itemId}`;
   const rows = (await ctx.tx.execute(sql`
     select r.id, r.entity_id as "entityId", r.sales_order_id as "orderId", so.so_no as "soNo",
-           l.position as "linePosition", r.item_id as "itemId", i.sku, i.name as "itemName",
+           r.sales_order_line_id as "lineId", l.position as "linePosition", r.item_id as "itemId", i.sku, i.name as "itemName",
            r.warehouse_id as "hubId", w.code as "hubCode", w.name as "hubName", b.code as "binCode",
            r.qty::numeric(12, 3)::text as qty, r.expires_at as "expiresAt",
            r.extended_at is not null as extended
@@ -66,8 +69,9 @@ export async function listReservations(ctx: Ctx, rawInput: unknown): Promise<Res
      where r.entity_id = ${input.entityId} and r.state = 'active' and ${byOrder} and ${byItem}
      order by r.expires_at, r.id
      limit ${RESERVATION_LIST_LIMIT + 1}`)) as unknown as ReservationRow[];
+  const named = await withOrderNames(ctx, rows.slice(0, RESERVATION_LIST_LIMIT));
   return ReservationListDto.parse({
-    items: rows.slice(0, RESERVATION_LIST_LIMIT).map((r) => ({
+    items: named.map((r) => ({
       ...r,
       expiresAt: new Date(r.expiresAt).toISOString(),
     })),
@@ -75,8 +79,37 @@ export async function listReservations(ctx: Ctx, rawInput: unknown): Promise<Res
   });
 }
 
+/**
+ * The rows with the number and line of the orders the reader sends without reading them in full, and
+ * without the line's id, which only finds them.
+ */
+async function withOrderNames<
+  R extends {
+    orderId: string;
+    lineId: string | null;
+    soNo: string | null;
+    linePosition: number | null;
+  },
+>(ctx: Ctx, rows: readonly R[]): Promise<Omit<R, 'lineId'>[]> {
+  const names = await orderNamesForDispatcher(
+    ctx,
+    rows.filter((r) => r.soNo === null).map((r) => r.orderId),
+  );
+  return rows.map(({ lineId, ...row }) => {
+    const order = names.get(row.orderId);
+    return row.soNo !== null || order === undefined
+      ? row
+      : {
+          ...row,
+          soNo: order.soNo,
+          linePosition: lineId === null ? null : (order.positions.get(lineId) ?? null),
+        };
+  });
+}
+
 interface BackorderRow {
   orderId: string;
+  lineId: string | null;
   soNo: string | null;
   linePosition: number | null;
   needed: string;
@@ -94,7 +127,8 @@ export async function listItemBackorders(ctx: Ctx, rawInput: unknown): Promise<B
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   requireCompany(ctx, input.entityId);
   const rows = (await ctx.tx.execute(sql`
-    select n.sales_order_id as "orderId", so.so_no as "soNo", l.position as "linePosition",
+    select n.sales_order_id as "orderId", so.so_no as "soNo",
+           n.sales_order_line_id as "lineId", l.position as "linePosition",
            n.qty_needed::numeric(12, 3)::text as needed,
            n.qty_backordered::numeric(12, 3)::text as backordered, n.queued_at as "queuedAt"
       from reservation_needs n
@@ -104,8 +138,9 @@ export async function listItemBackorders(ctx: Ctx, rawInput: unknown): Promise<B
        and n.qty_backordered > 0
      order by n.queued_at, n.id
      limit ${RESERVATION_LIST_LIMIT + 1}`)) as unknown as BackorderRow[];
+  const named = await withOrderNames(ctx, rows.slice(0, RESERVATION_LIST_LIMIT));
   return BackorderListDto.parse({
-    items: rows.slice(0, RESERVATION_LIST_LIMIT).map((r) => ({
+    items: named.map((r) => ({
       ...r,
       queuedAt: new Date(r.queuedAt).toISOString(),
     })),
