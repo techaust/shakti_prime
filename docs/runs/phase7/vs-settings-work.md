@@ -441,16 +441,16 @@ Every guard was taken out once: 28 breaks, all caught in the end. Two were not a
 - `crm.source.set` compares the Page's key only when a new one is sent.
 - The step's names of finding 11 are also in the customer's papers and in the inbox.
 
-#### Checks, on `bcbee3515`; after it only this file changed
+#### Checks, on `bcbee3515`; after it only this file and two lines of a journey changed
 | Check | Result |
 |---|---|
 | Full security suite, first thing on a new database, the three parts in one run | green: db 3,906, domain 3,520, web 892 (3 skipped) |
 | Whole lint, format, copy lint | clean |
 | Typecheck of the whole repository; `web` and `domain` again on the last code | clean |
 | Unit tests | contracts 385, db 240, domain 4,433, ui 253, tokens 218, copy lint 20, voice 51, web 3,206 (1 skipped) |
-| Build and `js-budget` | JOURNEY_BUILD |
-| The slice's ten journeys, three projects, new seed, no picture compared | JOURNEY_MAIN |
-| The five of Calling whose expected words changed (`calling`, `converting`, `click-to-dial`, `channels`, `copilot`) | JOURNEY_CALLING |
+| Build and `js-budget` | passed, 150 pages within their limits |
+| The slice's ten journeys, three projects, new seed, no picture compared | 375 passed, 34 skipped (other projects' own), 3 failed and 6 not run after them, one cause: `document-collection` looked for *Ask on WhatsApp for Survey*, the name finding 11 changed. Mended, and that file run again with `orchestrator`: 43 passed |
+| The five of Calling whose expected words changed (`calling`, `converting`, `click-to-dial`, `channels`, `copilot`) | 93 passed, 4 skipped |
 | Document links | one finding, not of this slice (`fu-label-files.md`) |
 
 **Failed on the way, all mended:**
