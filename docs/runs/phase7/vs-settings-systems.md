@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 18, Opus 5.6 at high, 24-12-2026 |
-| State | the screens are built and `feat/vs-shell` (`6c1708547`) is in; the build, its limits, lint, the unit tests and the whole `test:security` are green; every journey that failed is mended and passes in `desktop-light`, but the four an aged database fails; waits for a fresh database, 24-12-2026 13:05 UTC |
+| State | the screens are built and `feat/vs-shell` (`c89dabd27`) is in; the build, its limits, lint, the unit tests and the whole `test:security` are green; every journey that failed is mended and passes in `desktop-light`, but the four an aged database fails; waits for a fresh database, 24-12-2026 13:05 UTC |
 | Next step | on a fresh database: this area's journeys in the three projects, their pictures beside the drawing, the last checks and the report |
 
 ## Brief
