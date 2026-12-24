@@ -331,7 +331,7 @@ function Standing({
     case 'late':
       return <WaitBand tone="failed" title={t('late')} detail={t('lateDetail')} />;
     case 'send':
-      return <WaitBand tone="you" title={t('send')} detail={t('until', { day })} />;
+      return <WaitBand tone="you" title={t('toSend')} detail={t('until', { day })} />;
     case 'notSent':
       return (
         <WaitBand

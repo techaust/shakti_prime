@@ -287,7 +287,9 @@ export function SalesBuilder<P extends Preview>({
             )}
             <Field
               id={searchId}
-              label={<span className="sr-only">{t(kitsOffered ? 'addAny' : 'addItem')}</span>}
+              label={
+                <span className="sr-only">{t(kitsOffered ? 'searchAny' : 'searchItems')}</span>
+              }
               helper={kitsOffered ? t('searchHelper') : t(`noKits.${kind}`)}
               error={checked && lines.length === 0 ? t('addFirst') : undefined}
               className="max-w-form"
@@ -295,7 +297,7 @@ export function SalesBuilder<P extends Preview>({
               <SuggestBox
                 text={words}
                 onTextChange={setWords}
-                placeholder={t(kitsOffered ? 'addAny' : 'addItem')}
+                placeholder={t(kitsOffered ? 'searchAny' : 'searchItems')}
                 maxLength={80}
                 itemKey={(choice) => `${choice.kind}:${choice.id}`}
                 find={async (typed) => {

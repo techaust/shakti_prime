@@ -7611,7 +7611,6 @@
         "preparingDetail": "This takes a few seconds. You can send it then.",
         "late": "The quotation has not been made",
         "lateDetail": "If it is still missing in a few minutes, ask an Executive to send it again from Integration health, then open this quote again.",
-        "send": "The quotation is ready. Send it.",
         "until": "It runs out on {day}.",
         "notSent": "This quote is not sent yet",
         "whoSends": "The salesperson sends it",
@@ -7626,7 +7625,8 @@
         "superseded": "A newer quote took its place",
         "supersededBy": "Quote {number} is the one that counts.",
         "withdrawn": "This quote was withdrawn",
-        "withdrawnFor": "The customer accepted quote {number}."
+        "withdrawnFor": "The customer accepted quote {number}.",
+        "toSend": "The quotation is ready. Send it."
       },
       "happened": {
         "title": "What happened",
@@ -15587,12 +15587,11 @@
   },
   "salesLists": {
     "tryAgain": "Try again",
-    "shown": "{count, plural, one {# row shown} other {# rows shown}}"
+    "shown": "{count, plural, one {# row shown} other {# rows shown}}",
+    "loading": "Loading"
   },
   "salesBuilder": {
     "items": "Items",
-    "addAny": "Add an item or kit by name or code",
-    "addItem": "Add an item by name or code",
     "searchHelper": "Type at least 2 letters.",
     "noKits": {
       "quote": "Type at least 2 letters. Kits cannot be quoted for this work yet: add their items.",
@@ -15672,6 +15671,8 @@
         "step": "Open price lists",
         "who": "An Executive approves one"
       }
-    }
+    },
+    "searchItems": "Add an item by name or code",
+    "searchAny": "Add an item or kit by name or code"
   }
 }
