@@ -217,10 +217,25 @@ After it the phone's bar, the top bar, the search with nothing found, the notice
 ## Review
 
 ### Data and weight, seat 11, lane 1001 (in progress, 24-12-2026)
-Read at `512319e00`, and built and served on 3031 on a fresh seed. The raw answers by role are still to be read; what stands here so far:
+Read at `512319e00`, built and served on 3031 on a fresh seed. The raw answers were read signed in as the eleven seeded people, with records of my own in companies 1, 2 and 3 whose names, numbers and totals nothing else holds.
 
 | # | Severity | Where | What is wrong | How it shows | Fix | Evidence |
 |---|---|---|---|---|---|---|
-| D1 | medium | `apps/web/src/components/notifications/notice-row.tsx` (`late()`), `packages/domain/src/commands/projects/sla-alerts.ts` (`dismissLateStep`) | "Yes, I am on it" says that the alert was right, and the command counts it as an undoing of the assistant's act: `recordReversal()` runs whatever the reason is. Before this slice the same choice stood under "Not needed: tell us why" | Where the Project Orchestrator raises late steps under Automatic, a Project Manager's honest "Yes" puts it back to asking for approval in that company, and its Executives get the notice of it | `recordReversal()` for `not_late` alone; a rule of the command, so the lead confirms it | read from the button to `agents.reversal.note`; not run yet |
+| D1 | medium | `apps/web/src/components/notifications/notice-row.tsx` (`late()`), `packages/domain/src/commands/projects/sla-alerts.ts` (`dismissLateStep`) | "Yes, I am on it" says that the alert was right, and the command counts it as an undoing of the assistant's act: `recordReversal()` runs whatever the reason is. Before this slice the same choice stood under "Not needed: tell us why" | With the Project Orchestrator's alerts under Automatic, a Project Manager's "Yes" put it back to asking for approval in the company (`demotion_cause` `reversed`, one `agents.autonomy.demoted`), as "No" did. The seed has it under Needs approval, where nothing happens | `recordReversal()` for `not_late` alone; a rule of the command, so the lead confirms it | confirmed, run |
+| D2 | low | `packages/domain/src/queries/notifications/notices.ts` (`alert_open`) | A late step asks its question after the step is done, or the project cancelled | `alertOpen` stayed true in both, and both answers were taken and recorded | ask only while the step is open and the project in progress | confirmed, run |
+| D3 | low | the same file, `customer_name` | An erased customer's name is an empty text, not nothing, so the notice is drawn with an empty line, or a comma first where it has a number | the answer holds `customerName: ""` after the change retention makes; the drawing is read, not looked at | `nullif(a.name, '')` in the three reads | confirmed in the answer |
 
-**Pages with under 1 kB left** (`js-budget` on this build, kB): an order's page 0.1, `/settings/notifications` 0.1, `/calling` 0.2, `/settings/payment-terms` 0.2, `/customers/[accountId]` 0.4, `/settings/lead-sources` 0.4, `/admin/integrations/tally` 0.6, `/admin/teams` 0.8, `/converting` 0.9, `/inventory/surplus` 0.9.
+**What it lets out, and what held**
+- **Search:** each of the eleven roles in one company, another and all, by the whole and a part of a name, an order's, quote's, project's and purchase order's number, a dispatch's number, part of a phone, a village and a total. Whatever was found opens at its address, and whatever does not open was not found; nothing of another company, no phone number, no total. A company typed into the cookie that is not the person's changes nothing.
+- **A customised role** (a Lead Converter without the leads, with the customers and the sending of goods for the company) finds customers and orders, and neither shows a price.
+- **The Inventory Manager:** the search, the notices, the order, the customer, the dispatch and the list, as HTML and as payload, hold no total, no rupee of it and no quote's number. A dispatch shows its own value, as before this slice.
+- **Notices** of a lead, a quote, an order and a project that was then given to another, moved to another company or deleted name nothing, and their links open "not found". One put away or merged is still named to who still reads it; a merged customer's link opens "not found", as before this slice.
+- **A late step answered twice or by two people at once** (the same key, two tabs, two people five times): one row, one audit row of the answer, no event, and "answered already" for the other. A person who may not answer is refused and changes nothing.
+- **Not found:** for 25 pairs of a role and a page, an id that does not exist, one of another company and one of the person's own company that they may not read gave the same words, the same HTML and payload sizes and the same second look. Timed 60 times each for four pairs, the three lie within each other's spread.
+- Nobody signed in gets "unauthorized"; no route of `/api/v1` answers a search or a person's notices.
+
+**Weight, the branch beside its base** (`831cac5fe`; `vs-kit-rows` is in the figures)
+- Script: most pages rose by 0.3 to 0.7 kB, an order's page by 1.0, a quote's 1.2, a project's 1.6, `/settings/notifications` 4.3; `/settings/profile` fell by 0.8.
+- The first HTML of ten pages rose by 0.1 to 0.5 kB, the settings of the notices by 0.9; the payload by 0 to 0.5.
+- **Pages with under 1 kB left:** an order's page 0.1, `/settings/notifications` 0.1, `/calling` 0.2, `/settings/payment-terms` 0.2, `/customers/[accountId]` 0.4, `/settings/lead-sources` 0.4, `/admin/integrations/tally` 0.6, `/admin/teams` 0.8, `/converting` 0.9, `/inventory/surplus` 0.9.
+- What can be given back is being tried in a throwaway copy.
