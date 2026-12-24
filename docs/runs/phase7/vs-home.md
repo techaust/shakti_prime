@@ -410,3 +410,6 @@ On `bc16c5719`, unless said otherwise. The line taken in after it (`5935aa194`) 
 GitHub's run on `f4764f414` has started: every suite and journey has an empty database of its own there. Report `done` now, with what stands; the seat session empties 54331 by `fresh-db.sh` when nothing of its own runs on it, and what GitHub finds comes back here. The review by seat 17 opens on your report. Good work on every figure and its list; the ones marked *not exact* open their area until that area has the filter.
 
 ## Review
+
+### 24-12-2026, seat 17
+Opus 5.6 at high. Draft: read so far, end to end, every read in `queries/home/`, the actions, the page and its parts; the builds, suites and pages are still to be measured.
