@@ -29,6 +29,7 @@ import {
   orderHistoryQuery,
   orderPaidQuery,
   orderPapersQuery,
+  orderViewSizesQuery,
 } from '../../src/queries/sales/order-record';
 import {
   orderViewCountsQuery,
@@ -490,6 +491,9 @@ async function main(): Promise<void> {
     await explainSql(`an order's history, ${who}`, principal, () => orderHistoryQuery(opened));
     await explainSql(`an order's paid sum, ${who}`, principal, () => orderPaidQuery(opened));
     await explainSql(`an order's papers, ${who}`, principal, () => orderPapersQuery(opened));
+    await explainSql(`the counts beside an order's views, ${who}`, principal, () =>
+      orderViewSizesQuery(opened),
+    );
   }
   await cleanUp();
   await asMigrator((m) => m`update price_lists set archived_at = now() where id = ${list}`);

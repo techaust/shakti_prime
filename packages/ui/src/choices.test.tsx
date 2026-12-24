@@ -243,6 +243,23 @@ describe('NumberStepper', () => {
     for (const text of ['-', '.', '5 HP', '1e3', '7..5']) expect(typedNumber(text)).toBeUndefined();
   });
 
+  it('shows what was typed as it was typed, where the caller judges it', () => {
+    const typed = html(
+      <Field id="pumps" label="Pumps" error="Whole pieces only.">
+        <NumberStepper
+          value={2.5}
+          typed={{ text: '2.5', onText: nothing }}
+          min={1}
+          onValueChange={nothing}
+          lessLabel="One less"
+          moreLabel="One more"
+        />
+      </Field>,
+    );
+    expect(typed).toMatch(/<input[^>]*value="2\.5"/);
+    expect(typed).toContain('Whole pieces only.');
+  });
+
   it('is a box named by its field, with a named button on each side', () => {
     const field = html(
       <Field id="pumps" label="Pumps">

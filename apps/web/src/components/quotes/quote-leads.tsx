@@ -72,18 +72,19 @@ export function QuoteLeads({
       ...(companies === undefined ? [] : [companies[lead.entityId] ?? '']),
     ].join(', ');
   /** What it is sized as and when, and the list its prices come from. */
-  const quoted = ({ size, tierName }: QuoteLeadRowDto) => (
-    <span className="block">
-      {size === null
-        ? null
-        : t.rich(size.hp !== null ? 'sizedHp' : size.kwp !== null ? 'sizedKwp' : 'sizedOn', {
-            ...dayValues(size.at),
-            size: formatCount(size.hp ?? size.kwp ?? 0),
-          })}
-      {size !== null && tierName !== null ? ' ' : null}
-      {tierName === null ? null : t('list', { list: tierName })}
-    </span>
-  );
+  const quoted = ({ size, tierName }: QuoteLeadRowDto) =>
+    size === null && tierName === null ? null : (
+      <span className="block">
+        {size === null
+          ? null
+          : t.rich(size.hp !== null ? 'sizedHp' : size.kwp !== null ? 'sizedKwp' : 'sizedOn', {
+              ...dayValues(size.at),
+              size: formatCount(size.hp ?? size.kwp ?? 0),
+            })}
+        {size !== null && tierName !== null ? ' ' : null}
+        {tierName === null ? null : t('list', { list: tierName })}
+      </span>
+    );
   return (
     <div className="flex flex-col gap-7">
       <Section title={t('ready')} note={formatCount(leads.ready.length)}>
