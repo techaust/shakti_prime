@@ -48,9 +48,20 @@ function run<T = DocumentDto>(
   command: AnyCommand,
   input: unknown,
   entityIds: readonly number[] = [1],
+  idempotencyKey?: string,
 ): Promise<T> {
   return asPrincipal({ ...principal, entityIds: [...entityIds] }, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
+    runCommand(
+      command,
+      {
+        context,
+        audit,
+        outbox,
+        hosted: false,
+        ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
+      },
+      input,
+    ),
   ) as Promise<T>;
 }
 
@@ -485,7 +496,95 @@ describe('documents.document.unfile and documents.document.view', () => {
   });
 });
 
+/** Takes a requirement no seed makes off company 1's step, so each run of the suites adds it. */
+function clearRequirement(stepKey: string, requirementKey: string) {
+  return asMigrator(
+    (m) => m`delete from document_requirements
+      where entity_id = 1 and flow = 'standard' and step_key = ${stepKey}
+        and requirement_key = ${requirementKey}`,
+  );
+}
+
+/** A requirement of company 1's standard flow, as it is stored. */
+async function storedRequirement(stepKey: string, requirementKey: string) {
+  const [row] = await asMigrator(
+    (m) => m<
+      { id: string; kinds: string[]; mandatory: boolean; position: number; active: boolean }[]
+    >`
+      select id, accepted_kinds as kinds, mandatory, position, active from document_requirements
+       where entity_id = 1 and flow = 'standard' and step_key = ${stepKey}
+         and requirement_key = ${requirementKey}`,
+  );
+  return row;
+}
+
 describe('documents.requirement.set and the completeness check', () => {
+  const added = {
+    entityId: 1,
+    mode: 'add',
+    flow: 'standard',
+    stepKey: 'install',
+    requirementKey: 'property_papers',
+    mandatory: true,
+    acceptedKinds: ['property_papers'],
+    position: 4,
+    active: true,
+  };
+  /** The person's second try: other kinds, optional, another place. */
+  const again = { ...added, acceptedKinds: ['bank_proof'], mandatory: false, position: 9 };
+
+  it('refuses to add a requirement the step already has, and changes nothing', async () => {
+    await clearRequirement('install', 'property_papers');
+    await run(executive, setDocumentRequirement, added);
+    const before = await storedRequirement('install', 'property_papers');
+    expect(before).toMatchObject({ kinds: ['property_papers'], mandatory: true, position: 4 });
+    expect(await refusal(run(executive, setDocumentRequirement, again))).toEqual({
+      code: 'conflict',
+      reason: 'document_requirement_taken',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toEqual(before);
+
+    // One that is turned off is still the step's: it is turned on with Edit, not replaced.
+    await run(executive, setDocumentRequirement, { ...added, mode: 'change', active: false });
+    expect(await refusal(run(executive, setDocumentRequirement, again))).toEqual({
+      code: 'conflict',
+      reason: 'document_requirement_taken',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toEqual({
+      ...before,
+      active: false,
+    });
+    await clearRequirement('install', 'property_papers');
+  });
+
+  it('adds once for a double press, and answers the second press as the first', async () => {
+    await clearRequirement('install', 'property_papers');
+    const key = newId();
+    const first = await run(executive, setDocumentRequirement, added, [1], key);
+    expect(await run(executive, setDocumentRequirement, added, [1], key)).toEqual(first);
+    expect((await storedRequirement('install', 'property_papers'))?.id).toBe(first.id);
+    await clearRequirement('install', 'property_papers');
+  });
+
+  it('refuses to change a requirement the step does not have', async () => {
+    await clearRequirement('install', 'property_papers');
+    expect(
+      await refusal(run(executive, setDocumentRequirement, { ...added, mode: 'change' })),
+    ).toEqual({ code: 'not_found', reason: 'document_requirement_missing' });
+    expect(await storedRequirement('install', 'property_papers')).toBeUndefined();
+  });
+
+  it('adds nothing in a company outside the request, nor for a person of another role', async () => {
+    await clearRequirement('install', 'property_papers');
+    expect(await refusal(run(executive, setDocumentRequirement, added, [2]))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await refusal(run(manager, setDocumentRequirement, added))).toMatchObject({
+      code: 'forbidden',
+    });
+    expect(await storedRequirement('install', 'property_papers')).toBeUndefined();
+  });
+
   it('lets only an Executive change a requirement, and the check follows it', async () => {
     const customer = newId();
     await asMigrator(async (m) => {
@@ -496,6 +595,7 @@ describe('documents.requirement.set and the completeness check', () => {
     });
     const input = {
       entityId: 1,
+      mode: 'change',
       flow: 'standard',
       stepKey: 'dispatch',
       requirementKey: 'agreement',
@@ -504,10 +604,13 @@ describe('documents.requirement.set and the completeness check', () => {
       position: 1,
       active: true,
     };
-    expect(await refusal(run(gm, setDocumentRequirement, input))).toMatchObject({
-      code: 'forbidden',
-    });
-    const set = await run(executive, setDocumentRequirement, input);
+    await clearRequirement('dispatch', 'agreement');
+    for (const mode of ['add', 'change']) {
+      expect(await refusal(run(gm, setDocumentRequirement, { ...input, mode }))).toMatchObject({
+        code: 'forbidden',
+      });
+    }
+    const set = await run(executive, setDocumentRequirement, { ...input, mode: 'add' });
     expect(set).toMatchObject({
       stepKey: 'dispatch',
       requirementKey: 'agreement',
@@ -557,6 +660,7 @@ describe('documents.requirement.set and the completeness check', () => {
           setDocumentRequirement,
           {
             entityId: 1,
+            mode: 'change',
             flow: 'standard',
             stepKey: 'survey',
             requirementKey: 'electricity_bill',
@@ -576,6 +680,7 @@ describe('documents.requirement.set and the completeness check', () => {
       await refusal(
         run(executive, setDocumentRequirement, {
           entityId: 1,
+          mode: 'add',
           flow: 'standard',
           stepKey: 'net_metering',
           requirementKey: 'net_meter_certificate',

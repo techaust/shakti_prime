@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -261,19 +262,52 @@ test.describe('the menus of a grid', () => {
   });
 });
 
-test.describe('the menus of the top bar', () => {
+test.describe('the menus of the shell', () => {
   test.use(signedInAs('executive'));
 
   const MENUS = [
-    { name: 'the company list', button: /Choose a company$/, first: 'All companies' },
-    { name: 'the account menu', button: 'Your account', first: 'Same as device' },
+    {
+      name: 'the company list',
+      opener: (page: Page) => hydrated(page.getByRole('button', { name: /Choose a company$/ })),
+      first: (page: Page) => page.getByRole('menuitemradio', { name: 'All companies' }),
+      inSheet: false,
+    },
+    {
+      name: "the person's menu",
+      opener: accountButton,
+      first: (page: Page) => page.getByRole('menuitemcheckbox', { name: /^Shakti Supreme/ }),
+      inSheet: true,
+    },
   ] as const;
 
-  for (const { name, button, first } of MENUS) {
-    test(`${name} stays shut when it arrives after the person went elsewhere`, async ({ page }) => {
+  for (const { name, opener: find, first, inSheet } of MENUS) {
+    test(`${name} stays shut when it arrives after the person went elsewhere`, async ({
+      page,
+      isMobile,
+    }) => {
       await page.goto('/leads/new');
+      if (isMobile && inSheet) {
+        // On a phone the person's button is in the menu's sheet, and elsewhere is a line of it. The
+        // sheet is opened by key: a pointer would rest where the button then is, and fetch early.
+        await (
+          await hydrated(page.getByRole('button', { name: 'Menu', exact: true }))
+        ).press('Enter');
+        const opener = await hydrated(page.getByRole('button', { name: /^Your account: / }));
+        const area = page.getByRole('button', { name: 'Stock', exact: true });
+        const arrive = await holdDownloads(page);
+        await opener.click();
+        await expect(opener).toHaveAttribute('aria-busy', 'true');
+        await area.click();
+        await arrive();
+        await expect(opener).not.toHaveAttribute('aria-busy');
+        await expect(page.getByRole('link', { name: 'Dispatch' })).toBeVisible();
+        await expect(page.getByRole('menu')).toHaveCount(0);
+        await opener.click();
+        await expect(first(page)).toBeVisible();
+        return;
+      }
+      const opener = await find(page);
       const field = await hydrated(page.getByLabel('Customer name'));
-      const opener = await hydrated(page.getByRole('button', { name: button }));
       const arrive = await holdDownloads(page);
       await opener.click();
       await expect(opener).toHaveAttribute('aria-busy', 'true');
@@ -287,17 +321,17 @@ test.describe('the menus of the top bar', () => {
       await expect(page.getByRole('menu')).toHaveCount(0);
       // It is there for the next press.
       await opener.click();
-      await expect(page.getByRole('menuitemradio', { name: first })).toBeVisible();
+      await expect(first(page)).toBeVisible();
     });
 
     test(`${name} opens from the keyboard on its first item and gives the focus back`, async ({
       page,
     }) => {
       await page.goto('/leads/new');
-      const opener = await hydrated(page.getByRole('button', { name: button }));
+      const opener = await find(page);
       await opener.focus();
       await page.keyboard.press('Enter');
-      await expect(page.getByRole('menuitemradio', { name: first })).toBeFocused();
+      await expect(first(page)).toBeFocused();
       await expectNoAxeViolations(page, { include: '[role="menu"]' });
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);

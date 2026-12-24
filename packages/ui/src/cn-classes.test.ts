@@ -16,6 +16,7 @@ const full = extendTailwindMerge({
         'figure',
         'h1',
         'h2',
+        'question',
         'h3',
         'body',
         'body-dense',
@@ -27,6 +28,7 @@ const full = extendTailwindMerge({
         'sidebar',
         'sidebar-collapsed',
         'topbar',
+        'phone-bar',
         'control',
         'control-phone',
         'row',
@@ -96,7 +98,7 @@ describe("cn()'s short table of Tailwind classes", () => {
 
   it('finds the classes of the source', () => {
     expect(CLASSES.size).toBeGreaterThan(500);
-    for (const name of ['h-control', 'text-body-dense', '-ml-2', 'w-[calc(100%-2rem)]']) {
+    for (const name of ['h-control', 'text-body-dense', '-ml-1', 'w-[calc(100%-2rem)]']) {
       expect(CLASSES.has(name), name).toBe(true);
     }
   });

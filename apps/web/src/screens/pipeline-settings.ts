@@ -52,6 +52,32 @@ export function districtList(text: string): string[] {
     });
 }
 
+// --- Rows edited and saved as a set -----------------------------------------------------------
+
+/** A set of rows as it stands on the screen, beside the set last read or saved. */
+export interface EditedRows<T> {
+  rows: T[];
+  saved: readonly T[];
+}
+
+/** The rows as they were read or saved, with nothing changed yet. */
+export function edited<T>(rows: T[]): EditedRows<T> {
+  return { rows, saved: rows };
+}
+
+/**
+ * The rows once `sent` is stored as `stored`: as stored when nothing changed since Save was
+ * pressed; else what was typed meanwhile stays, still to be saved.
+ */
+export function savedAs<T>(now: EditedRows<T>, sent: readonly T[], stored: T[]): EditedRows<T> {
+  return now.rows === sent ? edited(stored) : { rows: now.rows, saved: sent };
+}
+
+/** Whether the screen holds a change that would be lost; one put back by hand is none. */
+export function hasUnsaved<T>({ rows, saved }: EditedRows<T>): boolean {
+  return rows !== saved && JSON.stringify(rows) !== JSON.stringify(saved);
+}
+
 // --- Pipelines and stages --------------------------------------------------------------------
 
 /**

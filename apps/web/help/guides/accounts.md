@@ -27,6 +27,6 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 ## Rules to keep
 
 - Costs and supplier rates are for the people who need them. Never share them outside the app.
-- Enter GST rates on [Tax rates](/settings/tax) only as the accountant gives them.
+- Enter GST rates on [Prices and tax](/settings/tax) only as the accountant gives them.
 
 **?** opens the help of the screen you are on.
