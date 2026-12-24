@@ -1,0 +1,4 @@
+CREATE INDEX "files_field_ready_idx" ON "files" USING btree ("entity_id","created_at","id") WHERE "files"."purpose" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and "files"."status" = 'ready' and "files"."deleted_at" is null;--> statement-breakpoint
+CREATE INDEX "files_unused_kept_idx" ON "files" USING btree ("entity_id","created_at") WHERE "files"."status" = 'rejected' and "files"."deleted_at" is null and "files"."scan_result" ->> 'rejectReason' = 'file_unused';--> statement-breakpoint
+CREATE INDEX "qc_inspections_photos_idx" ON "qc_inspections" USING gin ("photo_file_ids");--> statement-breakpoint
+ALTER TABLE "files" ADD CONSTRAINT "files_unused_purpose_check" CHECK (("files"."scan_result" ->> 'rejectReason') is distinct from 'file_unused' or "files"."purpose" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt'));
