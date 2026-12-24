@@ -74,7 +74,10 @@ export function HelpPanel({
       >
         <SheetHeader>
           <SheetTitle>
-            {view === undefined ? t('open') : t('titleFor', { screen: view.title })}
+            {/* The general help is called Help itself. */}
+            {view === undefined || view.title === t('open')
+              ? t('open')
+              : t('titleFor', { screen: view.title })}
           </SheetTitle>
           <SheetDescription>
             {t(usesOwnHelpKey(pathname) ? 'panelIntroOwnKey' : 'panelIntro')}

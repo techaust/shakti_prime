@@ -26,7 +26,7 @@ export default function ErrorScreen({
   const t = useTranslations('errorPage');
   const app = useTranslations('app');
   return (
-    <main className="flex min-h-dvh flex-col justify-center">
+    <main className="flex min-h-dvh flex-col justify-center px-4">
       <ScreenMessage
         title={t('title')}
         actions={

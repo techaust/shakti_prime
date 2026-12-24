@@ -123,55 +123,58 @@ export function NotificationSettingsForm({
     >
       {guard.question}
       <form id={FORM} onSubmit={submit} className="flex flex-col gap-8" noValidate>
-        <table className="w-full">
-          <caption className="sr-only">{t('kindsCaption')}</caption>
-          <thead className="text-text-muted text-body-dense">
-            <tr>
-              <th scope="col" className="py-2 text-left font-medium">
-                <span className="sr-only">{t('kind')}</span>
-              </th>
-              <th scope="col" className="w-20 py-2 text-center font-medium">
-                {t('inApp')}
-              </th>
-              <th scope="col" className="w-20 py-2 text-center font-medium">
-                {t('pushColumn')}
-              </th>
-            </tr>
-          </thead>
-          {byGroup(types).map(({ group, rows }) => (
-            <tbody key={group}>
+        {/* With large text on a small phone the table moves inside itself, never the page. */}
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <caption className="sr-only">{t('kindsCaption')}</caption>
+            <thead className="text-text-muted text-body-dense">
               <tr>
-                <th scope="rowgroup" colSpan={3} className="text-h3 pt-4 pb-1.5 text-left">
-                  {t(`groups.${group}`)}
+                <th scope="col" className="py-2 text-left font-medium">
+                  <span className="sr-only">{t('kind')}</span>
+                </th>
+                <th scope="col" className="w-20 py-2 text-center font-medium">
+                  {t('inApp')}
+                </th>
+                <th scope="col" className="w-20 py-2 text-center font-medium">
+                  {t('pushColumn')}
                 </th>
               </tr>
-              {rows.map((row) => {
-                const kind = kinds(row.type);
-                return (
-                  <tr key={row.type} className="border-border border-t">
-                    <th scope="row" className="py-1.5 pr-3 text-left font-normal">
-                      {kind}
-                    </th>
-                    <TickCell
-                      label={t('inAppLabel', { kind })}
-                      checked={row.inApp}
-                      onChange={(value) => {
-                        toggle(row.type, 'inApp', value);
-                      }}
-                    />
-                    <TickCell
-                      label={t('pushLabel', { kind })}
-                      checked={row.push}
-                      onChange={(value) => {
-                        toggle(row.type, 'push', value);
-                      }}
-                    />
-                  </tr>
-                );
-              })}
-            </tbody>
-          ))}
-        </table>
+            </thead>
+            {byGroup(types).map(({ group, rows }) => (
+              <tbody key={group}>
+                <tr>
+                  <th scope="rowgroup" colSpan={3} className="text-h3 pt-4 pb-1.5 text-left">
+                    {t(`groups.${group}`)}
+                  </th>
+                </tr>
+                {rows.map((row) => {
+                  const kind = kinds(row.type);
+                  return (
+                    <tr key={row.type} className="border-border border-t">
+                      <th scope="row" className="py-1.5 pr-3 text-left font-normal">
+                        {kind}
+                      </th>
+                      <TickCell
+                        label={t('inAppLabel', { kind })}
+                        checked={row.inApp}
+                        onChange={(value) => {
+                          toggle(row.type, 'inApp', value);
+                        }}
+                      />
+                      <TickCell
+                        label={t('pushLabel', { kind })}
+                        checked={row.push}
+                        onChange={(value) => {
+                          toggle(row.type, 'push', value);
+                        }}
+                      />
+                    </tr>
+                  );
+                })}
+              </tbody>
+            ))}
+          </table>
+        </div>
         <section aria-labelledby="quiet-hours" className="flex flex-col gap-3">
           <div className="flex flex-col gap-1">
             <h2 id="quiet-hours" className="text-h3">

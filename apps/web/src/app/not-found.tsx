@@ -7,7 +7,7 @@ import { ScreenMessage } from '../components/screens/screen-message';
 export default async function NotFound() {
   const t = await getTranslations('notFound');
   return (
-    <main className="flex min-h-dvh flex-col justify-center">
+    <main className="flex min-h-dvh flex-col justify-center px-4">
       <ScreenMessage
         title={t('title')}
         actions={

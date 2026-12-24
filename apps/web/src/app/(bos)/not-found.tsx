@@ -13,7 +13,7 @@ import { ShellNotFound } from '../../components/shell/shell-not-found';
 export default async function BosNotFound() {
   const t = await getTranslations('notFound');
   return (
-    <ShellNotFound looking={<h1 className="text-h2 px-6 py-12 text-center">{t('looking')}</h1>}>
+    <ShellNotFound looking={<h1 className="text-h2 py-12 text-center">{t('looking')}</h1>}>
       <ScreenMessage
         title={t('title')}
         actions={

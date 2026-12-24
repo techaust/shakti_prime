@@ -110,12 +110,13 @@ export function NoticeRow({
 
   return (
     <li data-notice={notice.id} className="border-border flex gap-3 border-b py-3 last:border-b-0">
+      {/* With large text on a small phone the words have the whole line. */}
       <span
         aria-hidden
         className={
           unread
-            ? 'bg-accent-soft text-accent-text grid size-8 shrink-0 place-items-center rounded-md'
-            : 'bg-surface-3 text-text-muted grid size-8 shrink-0 place-items-center rounded-md'
+            ? 'bg-accent-soft text-accent-text grid size-8 shrink-0 place-items-center rounded-md @max-[12rem]:hidden'
+            : 'bg-surface-3 text-text-muted grid size-8 shrink-0 place-items-center rounded-md @max-[12rem]:hidden'
         }
       >
         <Icon className="size-4" />

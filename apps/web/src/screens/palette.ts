@@ -277,7 +277,8 @@ function foundSections(
 /**
  * The records found, each opening its own page: customers, quotes, orders, projects, dispatches,
  * purchase orders, vendors, serials and team members, each kind in the search's order, with the
- * records whose name or number is the text before those that start with it, and those before the rest.
+ * records whose name or number is the text first, then those that start with it, those that hold it,
+ * and the rest.
  */
 export function foundEntries(query: string, found: RecordSearchDto): FoundEntry[] {
   return foundRows(query, found).map((r) => r.entry);
@@ -330,11 +331,16 @@ function foundRows(query: string, found: RecordSearchDto): { entry: FoundEntry; 
   return rows.sort((a, b) => b.tier - a.tier);
 }
 
-/** 2 when a record's name or number is the typed text, 1 when it starts with it or its last part is it. */
+/**
+ * 3 when a record's name or number is the typed text, 2 when it starts with it or its last part is
+ * it, 1 when it holds it, and 0 for one found another way: by a phone number, a village, whose it
+ * is, or a spelling close to it.
+ */
 function tierOf(typed: string, name: string): number {
   const own = name.toLowerCase();
-  if (own === typed) return 2;
-  return own.startsWith(typed) || own.endsWith(`/${typed}`) ? 1 : 0;
+  if (own === typed) return 3;
+  if (own.startsWith(typed) || own.endsWith(`/${typed}`)) return 2;
+  return own.includes(typed) ? 1 : 0;
 }
 
 /** How many records the search found, for the sentence read out to screen readers. */

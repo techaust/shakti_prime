@@ -24,7 +24,7 @@ export default function GlobalError({
   return (
     <html lang="en">
       <body>
-        <main className="flex min-h-dvh flex-col justify-center">
+        <main className="flex min-h-dvh flex-col justify-center px-4">
           <ScreenMessage
             title={t.title}
             actions={

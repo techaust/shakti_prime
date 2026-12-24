@@ -133,12 +133,14 @@ export function NotificationPanel({
         closeLabel={t('close')}
         className="flex w-full max-w-105 flex-col gap-3 px-5 py-3.5 max-md:max-w-none max-md:border-0 max-md:px-4 md:rounded-l-xl"
       >
-        <div className="flex min-h-8 items-center gap-2 pr-9 max-md:min-h-11 max-md:pr-11">
+        <div className="flex min-h-8 flex-wrap items-center gap-x-2 pr-9 max-md:min-h-11 max-md:pr-11">
           <SheetTitle className="mr-auto">{t('panelTitle')}</SheetTitle>
           {fresh.length === 0 ? null : (
             <Button
               size="sm"
               variant="ghost"
+              // Its words stand under the title's where they have a line of their own.
+              className="-ml-3"
               pending={readAll.pending}
               onClick={() => {
                 readAll.run(undefined, () => {
@@ -226,7 +228,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="pb-4">
       <h3 className="text-text-muted text-caption font-medium">{title}</h3>
-      <ul>{children}</ul>
+      <ul className="@container">{children}</ul>
     </section>
   );
 }

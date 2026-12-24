@@ -330,8 +330,8 @@ describe('paletteSections', () => {
       `person-${id(3)}`,
     ]);
     expect(found('ramesh').map(([section]) => section)).toEqual(['people', 'records']);
-    // The whole of a number, or the end of one: Enter opens that record.
-    for (const typed of ['SS/PRJ/2026-27/0007', '0042', '42']) {
+    // The whole of a number, the end of one or a piece of it: Enter opens a record that holds it.
+    for (const typed of ['SS/PRJ/2026-27/0007', '0042', '42', '/PRJ/']) {
       expect(found(typed)[0]?.[0], typed).toBe('records');
     }
   });
