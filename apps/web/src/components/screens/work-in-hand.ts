@@ -51,9 +51,7 @@ const NO_WORK = '[role="search"], [role="dialog"], [role="alertdialog"]';
 function workField(target: EventTarget | null): Typed | undefined {
   if (!(target instanceof Element) || !target.matches('input, textarea, select')) return undefined;
   const field = target as Typed;
-  return field.type === 'search' || field.closest(NO_WORK) !== null
-    ? undefined
-    : field;
+  return field.type === 'search' || field.closest(NO_WORK) !== null ? undefined : field;
 }
 
 /** Follows what the person types on the page, until the function it answers is called. */

@@ -155,6 +155,10 @@ const FROM_THE_REQUEST: Record<string, string> = {
     'files the event of a record the whole group shares',
   'commands/pricing/set-price.ts: ctx.entityIds[0]':
     'files the event of a price list the whole group shares',
+  'commands/admin/shared.ts: ctx.entityIds':
+    "reads and checks a person's roles in these companies, for VIEW_COMMANDS and the invitation",
+  'commands/admin/teams.ts: ctx.entityIds':
+    "a new team is of the company named; another change is of the team's own company",
   'commands/admin/set-role-permissions.ts: ctx.entityIds':
     'files the event of a role the whole group shares',
   'commands/admin/revoke-session.ts: ctx.entityIds[0]':
@@ -301,6 +305,7 @@ function opened(value: unknown, command: string, company: Company, field = ''): 
   if (field === 'userId' || field === 'sessionId' || field === 'eventId') {
     return inCompany[company][field];
   }
+  if (field === 'teamId') return fixture.teamIds[company] ?? value;
   if (command === 'field.device.revoke') return inCompany[company].deviceId;
   const table =
     (command === 'procurement.quote.withdraw' ? 'vendor_quotes' : undefined) ??

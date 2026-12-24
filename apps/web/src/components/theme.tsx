@@ -157,12 +157,11 @@ export function useContrastChoice(
   const chosen = requested ?? confirmed;
   const device = useSyncExternalStore(onDeviceContrast, deviceAsksMore, unknownDevice);
 
-  const first = useRef(true);
+  // The page already shows what was chosen before; only a change of it is put there.
+  const applied = useRef(chosen);
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
+    if (applied.current === chosen) return;
+    applied.current = chosen;
     applyContrast(chosen ?? undefined);
   }, [chosen]);
 
