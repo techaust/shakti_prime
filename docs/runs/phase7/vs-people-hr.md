@@ -5,7 +5,7 @@
 | Branch | `feat/vs-people-hr` on GitHub, from `feat/vs-people` (points 12 to 17, built) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay, and personal details of staff |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026 |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built on seat 6, lane 900, Opus 5.6 at high |
 | State | briefed |
 | Next step | the build |
 
@@ -35,5 +35,23 @@ Points 18, 19 and 20 of [vs-people](vs-people.md), cut off as its brief allows. 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### 24-12-2026, seat 6 (lane 900): early check, a record
+Who sees pay is held in what the server's actions answer, on real Postgres: `apps/web/tests/who-sees-pay.test.ts` (12 tests, passed). Every action behind Staff, Leave, Attendance, Incentives, Salary sheets, My expenses and the statements' download is asked by each of the eleven roles, of one company, of another and of both at once, about 24 people. The answers are searched for eight things that stand on one person's record alone: an incentive that waits, one released, a claim paid, the phone, the words of leave and of its cancelling, the words of a correction, and the photo of a check-in.
+
+| Role | Of themselves | Of those they manage | Of everybody else in a company of theirs |
+|---|---|---|---|
+| Executive, HR | everything (their own correction waits with somebody else) | everything | everything |
+| General Manager | pay, words of leave | words of leave, corrections | words of leave |
+| Team lead | pay, words of leave | words of leave, corrections | nothing |
+| Project Manager | pay, words of leave | corrections | nothing |
+| Accounts | pay, words of leave | what the salary sheet holds: released incentives and claims paid | the same |
+| Tele-callers, Store and Inventory Manager, Field Engineer | pay, words of leave | nothing | nothing |
+
+Of a company outside the request nobody is given anything. The Executive and HR are the proof that the search finds each figure where it may be. The BOS holds no date of birth, home address, bank account or identity paper of staff: the `employees` table has no such column, and the test asks for no such field, nor for where a phone was, in any answer.
+
+New actions, on the reads that stood: `listStaff`, `readPersonFigures`, `readIncentiveMonthSummary`, `listIncentivePayees`, each in `several-company-reads.ts`. The pages' own HTML, page data and files are the journey's, with the screens.
+
+Stands on `feat/vs-people` at `0880a766d`.
 
 ## Review
