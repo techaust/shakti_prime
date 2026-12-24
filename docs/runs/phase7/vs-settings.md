@@ -311,4 +311,8 @@ Failed on the way: `admin-lists.test.ts` once, since the new test's people sorte
 
 **Seen, not touched:** `SIGN_IN_DETAILS` in `apps/web/src/screens/audit.ts` has no `account_capped`, so the activity log shows that refusal as "Account capped", from the code itself; it is `vs-settings-systems`' screen. `check-doc-links.py` finds one broken link, in `fu-label-files.md`, which is on `main`.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved, all seven assumptions. `fix/fu-teams` is on the line with `feat/vs-shell`: the fourth need and its test come now, with the screens. *Account capped* in the activity log is `vs-settings-systems`'.
+
 ## Review
