@@ -409,6 +409,18 @@ The stop of one assistant moved from `agents.spec.ts` to `assistants.spec.ts`. T
 
 **Unfinished:** nothing of the brief but what the lead's answers left for a follow-up (the last message of a connection, the files waiting, the cost of one lead).
 
+### 24-12-2026, the lead: the first review, and the fix round
+
+A page that says Yes over five broken systems is worse than no page, so the rule is turned round: **Yes is earned, never what is left when nothing was found wrong.** Each system has one of four answers: it works, shown by something that went through or a check that passed, with when; something needs a person; quiet, with since when, where no message is no news either way; or it cannot be told. The one sentence says Yes only when every system that is set up works or is rightly quiet, and otherwise names what is not. One table in the code holds, per system, what proves each answer, and one test walks every state of the review (1 to 10) through that table, so a new state with no line in it fails.
+
+- **1 to 13 are mended now**, by the reviewer's fixes; 2, 3, 4 and 10 through that table. For 1 the leads that waited are read when the form is connected, in the same act, and the page says how many came in.
+- **4:** many messages turned away in a row is a wrong secret until shown otherwise: it needs a person. A server with no key is "Not set up", and is not counted among those that work.
+- **5 and 8:** an assistant's line says what is so for each company: works, stopped by whom, spent for today, its service does not answer, no limit set.
+- **14** with the shared rows of a phone. **15:** the ending of a key stays in the trail; that is how an office tells two keys apart.
+- The heading after a list on Integration health (finding 7 of the shared rows' review) is mended here too.
+
+Then `feat/vs-kit-rows` or `main` with it is taken in, the suites run once, and the list of pictures given. `report: vs-settings-systems fixes`; seat 16 looks again.
+
 ## Review
 
 ### 24-12-2026, seat 16, lane 983: the first review
