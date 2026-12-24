@@ -30,7 +30,12 @@ import { runCommand } from '../../src/command/run-command';
 import { adjustStock } from '../../src/commands/inventory/stock';
 import { labelPayload } from '../../src/labels/payload';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { countInbox, listInbox } from '../../src/queries/agents/inbox';
+import {
+  countInbox,
+  countInboxAcross,
+  listInbox,
+  listInboxAcross,
+} from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 // AU1 the promotion report
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
@@ -64,17 +69,23 @@ import {
 } from '../../src/queries/knowledge/playbook';
 import {
   askSourceLabels,
+  askSourceLabelsAcross,
   itemCostsFor,
   listAskConversations,
   loadAskConversation,
   readAskConversation,
+  readAskConversationAcross,
 } from '../../src/queries/knowledge/ask';
 import {
   getKnowledgeFile,
   listKnowledgeFiles,
   searchKnowledge,
 } from '../../src/queries/knowledge/vault';
-import { countNotices, listNotices } from '../../src/queries/notifications/notices';
+import {
+  countNotices,
+  listNotices,
+  listNoticesAcross,
+} from '../../src/queries/notifications/notices';
 import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
 import {
   loadNotificationSettings,
@@ -141,17 +152,22 @@ import {
   dialNumber,
   listCallQueue,
   listTeamQueues,
+  listTeamQueuesAcross,
   loadCallLead,
 } from '../../src/queries/calls/call-queue';
 import {
   listCustomers,
+  listCustomersAcross,
   listMyTasks,
+  listMyTasksAcross,
   listTimeline,
   loadAccount360,
 } from '../../src/queries/crm/customers';
 import {
   listAccountDuplicates,
+  listAccountDuplicatesAcross,
   listDuplicates,
+  listDuplicatesAcross,
   countMergeMoves,
 } from '../../src/queries/crm/duplicates';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
@@ -170,12 +186,13 @@ import {
   listReferralPartners,
   listScoreRules,
 } from '../../src/queries/crm/pipeline-settings';
-import { searchLeads } from '../../src/queries/crm/search-leads';
+import { searchLeads, searchLeadsAcross } from '../../src/queries/crm/search-leads';
 import { countStaleLeads } from '../../src/queries/crm/stale-leads';
 import {
   countFilesAwaitingChecks,
   getFile,
   getStoredFile,
+  getStoredFileAcross,
   listCompanyFiles,
 } from '../../src/queries/files/file-queries';
 import {
@@ -411,6 +428,7 @@ import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales
 import {
   listAccountThreads,
   listWaitingThreads,
+  listWaitingThreadsAcross,
   readSendFacts,
   readWhatsAppCounts,
   readWhatsAppThread,
@@ -593,7 +611,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadConvertingBoard: (ctx) => loadConvertingBoard(ctx, {}, new Date(NOW)),
   listLeadAssignees: (ctx) => listLeadAssignees(ctx, { entityId: 1 }),
   listLeads: (ctx) => listLeads(ctx, { limit: 20 }),
-  // Its own read per company is `listLeads`'; here both are the caller's one context.
+  // An `…Across` read per company is the plain one's; here both are the caller's one context.
   listLeadsAcross: (ctx) => listLeadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countLeads: (ctx) => countLeads(ctx),
   // The count of open leads a page asks company by company; here it is the caller's one context.
@@ -614,16 +632,29 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCommissionRules: (ctx) => listCommissionRules(ctx),
   listCodedReferralPartners: (ctx) => listCodedReferralPartners(ctx),
   searchLeads: (ctx) => searchLeads(ctx, { q: 'ram' }),
+  searchLeadsAcross: (ctx) =>
+    searchLeadsAcross(ctx.principal, (_, read) => read(ctx), { q: 'ram' }),
   listCustomers: (ctx) => listCustomers(ctx, { limit: 20 }),
+  listCustomersAcross: (ctx) =>
+    listCustomersAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   searchCustomers: (ctx) => listCustomers(ctx, { q: 'ram', limit: 20 }),
   searchCustomersByPhone: (ctx) => listCustomers(ctx, { q: '98765', limit: 20 }),
   loadAccount360: (ctx) => loadAccount360(ctx, { accountId: newId(), entityId: 1 }),
   listDuplicates: (ctx) => listDuplicates(ctx, { limit: 20 }),
+  listDuplicatesAcross: (ctx) =>
+    listDuplicatesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   listAccountDuplicates: (ctx) => listAccountDuplicates(ctx, { entityId: 1, accountId: newId() }),
+  listAccountDuplicatesAcross: (ctx) =>
+    listAccountDuplicatesAcross(ctx.principal, (_, read) => read(ctx), {
+      entityId: 1,
+      accountId: newId(),
+    }),
   countMergeMoves: (ctx) =>
     countMergeMoves(ctx, { entityId: 1, keptAccountId: newId(), mergedAccountId: newId() }),
   listTimeline: (ctx) => listTimeline(ctx, { entityId: 1, accountId: newId() }),
   listMyTasks: (ctx) => listMyTasks(ctx, { limit: 20 }),
+  listMyTasksAcross: (ctx) =>
+    listMyTasksAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   getImportJob: (ctx) => getImportJob(ctx, { entityId: 1, jobId: newId() }),
   getImportReconciliation: (ctx) => getImportReconciliation(ctx, { entityId: 1, jobId: newId() }),
   // The retention job's dry run, which only the worker principal may run.
@@ -663,11 +694,16 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listOwnSignIns: (ctx) => listOwnSignIns(ctx, undefined, new Date()),
   getFile: (ctx) => getFile(ctx, newId()),
   getStoredFile: (ctx) => getStoredFile(ctx, newId()),
+  getStoredFileAcross: (ctx) => getStoredFileAcross(ctx.principal, (_, read) => read(ctx), newId()),
   listCompanyFiles: (ctx) => listCompanyFiles(ctx, ['entity_logo', 'letterhead']),
   countFilesAwaitingChecks: (ctx) => countFilesAwaitingChecks(ctx, 10, new Date(NOW)),
   listInbox: (ctx) => listInbox(ctx, { limit: 20 }),
+  listInboxAcross: (ctx) => listInboxAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countInbox: (ctx) => countInbox(ctx),
+  countInboxAcross: (ctx) => countInboxAcross(ctx.principal, (_, read) => read(ctx)),
   listNotices: (ctx) => listNotices(ctx, { limit: 20 }),
+  listNoticesAcross: (ctx) =>
+    listNoticesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countNotices: (ctx) => countNotices(ctx),
   loadNotificationSettings: (ctx) => loadNotificationSettings(ctx),
   loadPushBrowser: (ctx) =>
@@ -732,10 +768,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   loadAskConversation: (ctx) => loadAskConversation(ctx, newId(), 4),
   listAskConversations: (ctx) => listAskConversations(ctx, {}),
   readAskConversation: (ctx) => readAskConversation(ctx, { conversationId: newId() }),
+  readAskConversationAcross: (ctx) =>
+    readAskConversationAcross(ctx.principal, (_, read) => read(ctx), { conversationId: newId() }),
   listSizingPumps: (ctx) => listSizingPumps(ctx),
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
+  listTeamQueuesAcross: (ctx) =>
+    listTeamQueuesAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   listQuotesAcross: (ctx) =>
     listQuotesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, QUOTES_AT),
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),
@@ -844,6 +884,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // WhatsApp (W1): /messages, a customer's chats, one chat, Integration Health's counts and the
   // messaging worker's facts (the platform's definer).
   listWaitingThreads: (ctx) => listWaitingThreads(ctx, { limit: 25 }),
+  listWaitingThreadsAcross: (ctx) =>
+    listWaitingThreadsAcross(ctx.principal, (_, read) => read(ctx), { limit: 25 }),
   listAccountThreads: (ctx) => listAccountThreads(ctx, { entityId: 1, accountId: newId() }),
   readWhatsAppThread: (ctx) => readWhatsAppThread(ctx, { entityId: 1, threadId: newId() }),
   readWhatsAppCounts: (ctx) => readWhatsAppCounts(ctx),
@@ -1051,6 +1093,11 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       { kind: 'playbook_directive', id: askData.staffRuleId },
       { kind: 'playbook_directive', id: askData.managementRuleId },
       { kind: 'pipeline_stage', id: STAGE },
+    ]),
+  askSourceLabelsAcross: (ctx) =>
+    askSourceLabelsAcross(ctx.principal, (_, read) => read(ctx), [
+      { kind: 'item', id: askData.itemId },
+      { kind: 'playbook_directive', id: askData.managementRuleId },
     ]),
   itemCostsFor: (ctx) => itemCostsFor(ctx, [askData.itemId]),
   // J2: an order's loan gates, as app.order_loan_gate() answers them.
