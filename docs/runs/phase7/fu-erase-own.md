@@ -304,6 +304,12 @@ Every finding of the first review, set against the code as it then was, with wha
 1. Should whoever opens the customer see that somebody asked to be erased, as now, or only those who may write there?
 2. A person we hold nothing on cannot be a case: a slice of its own?
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+**N1, N2, N3 and N4, and the low ones, now;** N1 and N2 with the reviewer's own cases as tests, N1 on two connections. N4 for good: a version, a fingerprint or a mark is never masked as an identity number: it is named in `unmaskedFields`, and one test holds every such field of the product to it (`markOf()` too). N3: when the order an erasure waited for has closed, in either way, whoever holds `privacy.write` in the company is told once, the list marks the case "Can be finished now", and the due day counts from there no longer as overdue without a word.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #489 to #491) by a merge commit; its migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function it redefines compared with `main`'s latest text, line by line in the report; typecheck, lint, unit tests, build. The whole suites run on GitHub. `report: fu-erase-own ready`; seat 20 looks at N1, N2 and N4 alone, and then it merges. `fix/fu-lead-asker`, `fix/fu-joined-retention` and `fix/fu-erase-assistants` stand on it and take it from there.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 852), Opus 5.6 at high: the first review
