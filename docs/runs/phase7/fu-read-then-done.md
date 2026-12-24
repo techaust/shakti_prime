@@ -348,4 +348,14 @@ Four that look unsafe and are not: `crm.lead.reassign_all` says *every open lead
 ### 24-12-2026, seat 9: the figures with the lead's rows
 The report above was written before the lead's rows were read. With them 30 of the 97 rows are given out and 67 are open, of which the helper settles 58. `crm.opportunity.stage.move` is in the list, marked low there; the lead's row comes from a review and weighs it higher.
 
+### 24-12-2026, the lead: the early check is approved, and how it is closed
+
+The most valuable list of this push. **The answers:**
+
+1. **The helper is built here, first,** as section 4 draws it: `packages/domain/src/command/as-read.ts`, facts and not only a time, the refusal with who, when and what, `now` through the screen's own DTO. With it `actions/result.ts` and one place in the kit's question that shows what changed. Report `report: fu-read-then-done helper` as soon as it stands with its tests: it merges at once.
+2. **Then the command side of all 75 here,** by one hand, the high ones first, in the order of section 5: each command takes `seen` and refuses a difference under its lock, with the two-connection test of the eleven you tried. Until every screen sends it, `seen` may be left out by a screen named in one list of the tests (command, screen, the branch that takes it off); an assistant and a worker leave it out for good and say so there. A new command that a person starts and that is not on your safe list fails that test until somebody decides.
+3. **The screens:** the slices with high rows (`vs-prices`, `vs-sales`, `vs-buying`, `vs-stock`, `vs-visits`, `vs-settings`) wire theirs in their fix round, from this branch; the rest is one last round here once the areas are on `main`. Then the list is empty and `seen` is required of a person.
+4. **`procurement.po.update`:** the trail says that a quantity changed, from what to what, and that a rate changed, never the rate. Here.
+5. **The nine of their own** as you put them, here too.
+
 ## Review
