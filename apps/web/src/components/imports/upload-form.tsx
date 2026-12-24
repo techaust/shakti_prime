@@ -1,64 +1,116 @@
 'use client';
 
 import type { ImplementedImportKind } from '@shakti/contracts';
-import { Button, Field, Select, toast, Uploader, type UploadControls } from '@shakti/ui';
+import { Button, toast, Uploader, type UploadControls } from '@shakti/ui';
+import { DownloadIcon } from '@shakti/ui/icons';
+import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
-import { startImport } from '../../actions/imports';
+import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { getImportReadyFile, startImport } from '../../actions/imports';
 import { sizeParts } from '../../screens/files';
+import { formatCount } from '../../screens/format';
 import {
-  formatCount,
   IMPORT_CONTENT_TYPES,
   importContentType,
   jobHref,
   limitsInWords,
   type UploadLimits,
-} from '../../screens/import-wizard';
+} from '../../screens/import-file';
 import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { saveFile } from '../screens/save-file';
+import { useCommand, useQuery } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { FormPage } from '../shell/form-page';
+import type { PageProps } from '../shell/page';
+import { ImportSteps, IMPORTS_PATH } from './import-steps';
+
+const FORM = 'import-file-form';
+
+/** The kind's own file, with the right columns in its top row, to fill in and bring back. */
+export function ReadyFileButton({ kind }: { kind: ImplementedImportKind }) {
+  const t = useTranslations('imports.upload');
+  const { load, pending, failure } = useQuery<{ fileName: string; csv: string }>();
+  return (
+    <div className="flex flex-col gap-2">
+      <Button
+        variant="secondary"
+        size="sm"
+        className="self-start"
+        pending={pending}
+        onClick={() => {
+          load(
+            () => getImportReadyFile({ kind }),
+            (file) => {
+              saveFile(file.fileName, file.csv);
+            },
+          );
+        }}
+      >
+        <DownloadIcon aria-hidden />
+        {t('readyFile')}
+      </Button>
+      <FailureMessage failure={failure} />
+    </div>
+  );
+}
 
 /**
- * Step one of an import: the company, what the file holds and the file. The file goes straight to
- * the file store on a signed address (docs/06-api.md §3.2) and passes its checks; then the server
- * reads it and starts the import, and the screen opens the job. A file whose checks take longer
- * than the uploader waits is started with the button once they are done.
+ * Step one of an import: the file of one kind, and the company when the kind belongs to one and
+ * the person works in several. The file goes straight to the file store on a signed address
+ * (docs/06-api.md §3.2) and passes its checks; then the server reads it and starts the import, and
+ * the screen opens the job. A file whose checks take longer than the uploader waits is started with
+ * the button once they are done.
  */
 export function UploadForm({
+  title,
+  description,
+  back,
   companies,
-  kinds,
-  initialKind,
+  asksCompany,
+  kind,
   limits,
+  children,
 }: {
+  title: string;
+  description: string;
+  back: NonNullable<PageProps['back']>;
   companies: { id: number; name: string }[];
-  kinds: readonly ImplementedImportKind[];
-  /** The kind chosen first, when the page was opened for one (the items grid's Import items). */
-  initialKind?: ImplementedImportKind;
+  /** False for a kind that fills one list for every company. */
+  asksCompany: boolean;
+  kind: ImplementedImportKind;
   limits: UploadLimits;
+  /** What the file must have, over the box. */
+  children: ReactNode;
 }) {
   const t = useTranslations('imports.upload');
   const files = useTranslations('files');
-  // These two stand on the page itself, which brings their sentences.
+  // The two of the file itself stand on the page, which brings their sentences.
   const sayError = useSayError();
+  const common = useTranslations('common');
   const router = useRouter();
   const start = useCommand(startImport);
+  const chooses = asksCompany && companies.length > 1;
   const [entityId, setEntityId] = useState<number | undefined>(
-    companies.length === 1 ? companies[0]?.id : undefined,
+    chooses ? undefined : companies[0]?.id,
   );
-  const [kind, setKind] = useState<ImplementedImportKind>(initialKind ?? kinds[0] ?? 'leads');
   // The uploaded file, once the server recorded it; and whether its checks are still running.
   const fileId = useRef<string | undefined>(undefined);
   const [uploaded, setUploaded] = useState<'none' | 'waiting' | 'ready'>('none');
+  const [tried, setTried] = useState(false);
+  const [opening, setOpening] = useState(false);
   const words = limitsInWords(limits);
   const size = sizeParts(limits.maxFileBytes);
+  const guard = useLeaveGuard(uploaded !== 'none' && !opening);
 
   function begin(company: number) {
     const id = fileId.current;
     if (id === undefined || start.pending) return;
     start.run({ entityId: company, kind, fileId: id }, (job) => {
+      setOpening(true);
       toast.success(
         t('done', { count: job.totalRows, shown: formatCount(job.totalRows), file: job.file.name }),
       );
@@ -66,48 +118,54 @@ export function UploadForm({
     });
   }
 
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setTried(true);
+    if (entityId === undefined || uploaded === 'none') return;
+    begin(entityId);
+  }
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4">
-        {companies.length === 1 ? null : (
-          <Field id="import-company" label={t('company')} helper={t('companyHelper')}>
-            <Select
-              value={entityId === undefined ? '' : String(entityId)}
-              disabled={uploaded !== 'none'}
-              onChange={(e) => {
-                const value = e.currentTarget.value;
-                setEntityId(value === '' ? undefined : Number(value));
-              }}
-            >
-              <option value="">{t('choose')}</option>
-              {companies.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
-        <Field id="import-kind" label={t('kind')} helper={t(`kindHelpers.${kind}`)}>
-          <Select
-            value={kind}
-            disabled={uploaded !== 'none'}
-            onChange={(e) => {
-              setKind(e.currentTarget.value as ImplementedImportKind);
+    <FormPage
+      title={title}
+      description={description}
+      back={back}
+      changes={0}
+      save={
+        <Button type="submit" form={FORM} pending={start.pending || opening}>
+          {t('submit')}
+        </Button>
+      }
+      cancel={
+        <Button asChild variant="secondary">
+          <Link href={IMPORTS_PATH}>{common('cancel')}</Link>
+        </Button>
+      }
+    >
+      <ImportSteps state={undefined} />
+      {children}
+      <form id={FORM} onSubmit={submit} className="flex flex-col gap-5" noValidate>
+        {chooses ? (
+          <RadioField
+            legend={t('company')}
+            name="entityId"
+            look="chips"
+            value={entityId === undefined ? undefined : String(entityId)}
+            onValueChange={(value) => {
+              setEntityId(Number(value));
+              // Another company's store takes the file anew.
+              fileId.current = undefined;
+              setUploaded('none');
             }}
-          >
-            {kinds.map((k) => (
-              <option key={k} value={k}>
-                {t(`kinds.${k}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
+            options={companies.map((c) => ({ value: String(c.id), label: c.name }))}
+            error={tried && entityId === undefined ? t('companyMissing') : undefined}
+          />
+        ) : null}
         {entityId === undefined ? (
-          <p className="text-text-muted text-sm">{t('chooseCompanyFirst')}</p>
+          <p className="text-text-muted">{t('chooseCompanyFirst')}</p>
         ) : (
           <Uploader
-            key={`${String(entityId)}-${kind}`}
+            key={String(entityId)}
             id={`import-file-${String(entityId)}`}
             label={t('file')}
             hint={t('fileHelper', { megabytes: words.megabytes, rows: words.rows })}
@@ -157,24 +215,14 @@ export function UploadForm({
             }}
           />
         )}
-      </div>
-
-      <FailureMessage failure={start.failure} />
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button variant="secondary" asChild>
-          <Link href="/imports">{t('cancel')}</Link>
-        </Button>
-        {uploaded === 'none' || entityId === undefined ? null : (
-          <Button
-            pending={start.pending}
-            onClick={() => {
-              begin(entityId);
-            }}
-          >
-            {t('submit')}
-          </Button>
-        )}
-      </div>
-    </div>
+        {tried && entityId !== undefined && uploaded === 'none' ? (
+          <p role="alert" className="text-danger">
+            {t('fileMissing')}
+          </p>
+        ) : null}
+        <FailureMessage failure={start.failure} />
+      </form>
+      {guard.question}
+    </FormPage>
   );
 }

@@ -117,33 +117,21 @@ test.describe('the search box, as an Executive', () => {
     ).toBeVisible();
   });
 
-  test('a vendor found opens with their sheet', async ({ page }) => {
+  test('a vendor found opens with its page', async ({ page }) => {
     await page.goto('/home');
     const palette = await openPalette(page);
     await palette.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
     const hit = palette.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
     await expect(hit).toBeVisible({ timeout: 15_000 });
     await hit.click();
-    await expect(page).toHaveURL(/\/procurement\/vendors\?vendor=/);
-    const sheet = page.getByRole('dialog', { name: SNAPSHOT_VENDORS.solar });
-    await expect(sheet).toBeVisible();
-    // Closed, and found again: the sheet opens again, and the list keeps what was typed in it.
-    await sheet.getByRole('button', { name: 'Close' }).click();
-    await expect(sheet).toHaveCount(0);
-    await expect(page).toHaveURL(/\/procurement\/vendors$/);
-    const list = page.getByRole('main').getByRole('searchbox');
-    await list.fill(SNAPSHOT_VENDORS.search);
-    for (const again of [1, 2]) {
-      const box = await openPalette(page);
-      await box.getByRole('combobox').fill(SNAPSHOT_VENDORS.solar);
-      const found = box.getByRole('option', { name: SNAPSHOT_VENDORS.solar });
-      await expect(found).toBeVisible({ timeout: 15_000 });
-      await found.click();
-      await expect(sheet, `time ${String(again)}`).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(sheet).toHaveCount(0);
-      await expect(list).toHaveValue(SNAPSHOT_VENDORS.search);
-    }
+    await expect(page).toHaveURL(/\/procurement\/vendors\/[0-9a-f-]{36}$/);
+    await expect(
+      page.getByRole('heading', { name: SNAPSHOT_VENDORS.solar, level: 1 }),
+    ).toBeVisible();
+    const vendor = new URL(page.url()).pathname;
+    // The address a vendor had before it had a page of its own still leads to it.
+    await page.goto(`/procurement/vendors?vendor=${vendor.split('/').at(-1) ?? ''}`);
+    await expect(page).toHaveURL(new RegExp(`${vendor}$`));
   });
 
   test('offers no page for letters that only sit inside its name', async ({ page }) => {
@@ -606,7 +594,7 @@ test.describe('the menu of a role with areas, as an Executive', () => {
     await page.keyboard.press('Tab');
     await expect(menu.getByRole('link', { name: 'Vendors' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: 'Procurement', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vendors', level: 1 })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Vendors' })).toHaveAttribute(
       'aria-current',
       'page',

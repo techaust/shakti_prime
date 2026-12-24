@@ -1,0 +1,293 @@
+# Buying: purchase orders, receiving, vendors and imports (vs-buying)
+
+| | |
+|---|---|
+| Branch | `feat/vs-buying` on GitHub, from `main` after `feat/vs-stock` has merged, or before it: neither waits for the other |
+| Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
+| Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
+| Usage | the brief drafted by seat 5 (lane 544) as part B of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); begun by seat 3 (lane 768), the early check by seat 17 (lane 792), Opus 5.6 at high |
+| State | the screens are built; the journeys and the last whole runs are open |
+| Next step | the lead reads the early check and runs the whole suite on a fresh database; the screens wait for vs-shell |
+
+## Brief
+This is part B of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-buying <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
+
+### Part B, screen by screen
+
+
+9. **Purchase orders** (`/procurement/orders`, `/procurement/receipts`). P5 to P10, P12, P20, P21, P33 to P35, P39.
+   - **For the person:** *Needs attention* (to approve, rates missing, to send, late), *Due in*, *Received*. Who may approve, rate or send opens on the first, the others on *Due in*. The vendor's name comes first and the order's number under it; the first item and how many more; the day it is due; the total with GST for a rate reader. One button a row: Review, Add rates, Send, Receive. Filters: hub and vendor; the search takes a vendor, an item or a number.
+   - *Goods received* is no longer a list of its own: the *Received* tab and the order say it, and `/procurement/receipts` leads there. (lead to confirm)
+   - **Kit:** tabs with counts, the list with one button a row, the filter row. **Reads:** B1, B2.
+
+10. **A purchase order** (`/procurement/orders/[id]`). P10, P11, P13, P19, P36, P37.
+    - **For the person:** a band by its state with one button: *Approve*, whose question names the total for a rate reader; *Send by email*; *Receive the goods*. *What came in* shows each receipt with its serial numbers and bins. Delivery, and who to call, a `tel:` link as the vendor's sheet has today.
+    - **More:** *Mark as sent by hand*, *Change the draft*, *Download the PDF*, *Return to the vendor*, *Reverse a receipt*, *Close*, *Cancel*, each as fu-stock-truth leaves its question. Who drafted it sees who can approve, as fu-stock-truth builds it.
+    - **Reads:** B3.
+
+11. **The order form** (`/procurement/orders/new`, `/[id]/edit`). P3 to P5, P14 to P16, P21 to P24, P41 to P43.
+    - **For the person:** the vendor is found by a search; *Change the vendor* asks, since the lines go with it; *Deliver to* starts empty; the unit and the quoted rate stand by each line's boxes; a wrong value is answered beside its box; the page says that the amounts, GST and the total are shown when it is saved. The form's foot stays in view on a phone.
+    - The drawing's running total before GST is not built: no screen computes a price, a tax or a total (`screens/format.ts:2`, and the form's own note). If the lead wants it, the server answers it as a read, with the tax engine and the rounding of the saved order. (lead to confirm)
+    - It reads `company`, `vendor` and `item` from its address (the seam). Today it takes the first 200 vendors by name (`order-form-data.ts`), so the 201st cannot be chosen; the search removes that limit.
+    - **Reads:** `listVendors()` with its search; `getVendor()`.
+
+12. **Receiving** (`/procurement/orders/[id]/receive`), a phone first. P2, P24, P42, P43.
+    - **For the person:** the invoice's number and date; every box empty; the bin as a chip that can be changed; "Scan 1 more serial number" on the line that waits. *Scan* is the main button until everything entered is scanned, then *Save the receipt*. The question says what goes into stock and what is still to come, short or over.
+    - No new read: `getReceiveGoods()` has the lines and bins. `PostGoodsReceiptInput` stays.
+
+13. **Vendors and a vendor's page** (`/procurement/vendors`; **new address** `/procurement/vendors/[id]`). P16, P18, P33, P39, P40; the comparison P17, P38.
+    - **The list:** *Suppliers*, *Contractors*, *Archived*; who to call, what they supply, delivers in, open orders with the late ones named. *Add a vendor* opens the form with fu-imports-truth's notice of a vendor of the same name. **New:** the open orders and the kind of goods on the list.
+    - **The page** takes what the side sheet holds and gives it an address, a way back and its open orders. *New purchase order* and *Add a quote*; under More: *Change details*, *People*, *Archive*. A band when a quote ended. A vendor with no items says what to do next (P16). *Take off the list* for an item keeps its place (P18). Rates only for a rate reader.
+    - `/procurement` and `/procurement/compare` keep working: the first leads to the orders, the second is under Vendors' More (point 2).
+    - **Reads:** B4, B5.
+
+14. **Imports** (`/imports`, `/new`, `/[entityId]/[jobId]`). P1, P25 to P32, P45; fu-imports-truth answers P1, P27, P30 and P45 before.
+    - **The way in:** Settings › Connections, as `vs-shell` places it, and More of each list whose rows can be imported. The links on lists other slices own are theirs to place; this slice gives them the address `/imports/new?kind=<kind>`, which the page already reads. Who may import does not change (P31 is the owner's question).
+    - **For the person:** *To finish* and *Added*, the kind first. A new import begins with what is being brought in, of the kinds the person may bring; the page names the columns that are needed and those that help. Matching is one table with a row per column of the file, also those that go nowhere. A column with identity numbers is shown as left out and cannot be matched, as today.
+    - **The check:** *To correct*, *On the list already?*, *Ready*, *Repeated*, as tabs with counts, then *Add 41 vendors* in a question that says what will happen. The end says what was added, with a link to the list.
+    - **New writes of the drawing, in this order** (lead to confirm which are built now):
+
+      | New | What it needs | Recommendation |
+      |---|---|---|
+      | *Throw this import away* before anything is added | a command `imports.job.discard`; a state after `uploaded`, `mapped` and `previewed` (`job-state.ts` has none, so a new migration of the state check); the purge clears its rows at once | build it (P32): a wrong file with people's numbers should not wait for the purge |
+      | *A row on the list already: the same, or another* | a command that stores the choice, and a preview and a commit that respect it, for each kind that finds twins | not now; it changes how every kind is added. The tab lists the rows and says what will happen to them; the person leaves one out by correcting the file |
+      | *Correct a row here* | a command that writes a cell of `import_rows.raw_json` and checks the row again; the identity-number rule must run on what is typed | not now; fu-imports-truth's download of the rows to correct does the work |
+      | *A ready-made file per kind* | a file of headings made from the import fields, no example rows | build it: no write, no invented data |
+
+    - **Reads:** none missing for what is recommended. `getImportReconciliation()`, `listImportRows()` and `listImportJobs()` have it, the last across the person's companies already.
+
+### The reads that are missing
+| Read | What it answers | Built on | Cost (estimate) |
+|---|---|---|---|
+| B1 `listPurchaseWork` | the three views with first item, hub, vendor, search | `listPurchaseOrders()`; `app.purchase_order_search_ids()` finds by the order's number only, so vendor and item are missing | 20 to 60 ms; 50 to 150 ms with a search |
+| B2 totals of a page of orders | with GST, for a rate reader, a DTO of its own | `purchaseOrderTotals`, the tax engine per order | 50 orders of a page in one read of lines; under 50 ms |
+| B3 what came in, and who to call | receipts with serials and bins; the vendor's first person | `goods_receipts`, `serials`, `vendor_contacts` | under 20 ms |
+| B4 vendors with what the list shows | person, goods, days, open and late orders, kind, counts | `listVendors()` | 20 to 60 ms |
+| B5 a vendor's open orders | for the page | B1 with a vendor | under 20 ms |
+
+### Journeys
+| Part | Spec | The main work it does |
+|---|---|---|
+| B | `purchase-orders.spec` | drafted from an item's *Order*, approved, sent, received by scan with one short, seen in *Received*; the same screens with no rate anywhere |
+| B | `procurement.spec` | a vendor added, its page, a quote, the comparison; a role without rates |
+| B | `imports.spec` | a file matched, checked, added; rows to correct downloaded; an identity column left out; thrown away when that is built |
+
+### Files owned
+Paths under `apps/web/src` unless they start with `packages` or `apps`.
+
+| | Files |
+|---|---|
+| Pages, `app/(bos)/` | `procurement`, `imports` |
+| Components, `components/` | the rest of `procurement`; `imports` |
+| `screens/` and `actions/` | `procurement`, `purchase-orders`, `imports`, `screens/import-*` |
+| `packages/domain/src/` and the contracts beside them | new files in `queries/procurement` and `queries/imports`; `commands/imports/discard.ts` |
+| Journeys and help, `apps/web/` | its specs; `help/procurement.md`, `help/imports.md` |
+
+### Questions for the owner
+2. Does the comparison of quotes across a category stay, now that an item's page shows its own vendors?
+3. Who may import (P31), as the audit asks. Nothing changes here until it is answered.
+
+## Report
+
+### 24-12-2026, seat 17 (lane 792), in the cloud: early check
+The reads B1 to B5, *Throw this import away* and the ready-made file, with their contracts, actions, tests and plans at volume. **No screen:** the import page only learned to show the new state. `main` is merged in at e3b147768; the slice's two migrations are 0452 and 0453, after `main`'s 0451.
+
+**For the lead first**
+1. **The four commits I took over had never been checked.** Their tests did not compile, so none had run; four failed once they did, and one unit test of the import page failed. What I kept, changed and dropped is listed below.
+2. **Throw away deletes what the import purge deletes, and nothing else.** The earlier code also cleared each row's duplicate findings, which the purge keeps on purpose. That went past the brief ("the purge clears its rows at once") and made the count of rows "already on your list" fall to none. A test now throws one import away, lets the purge clear a twin, and compares every column of their rows.
+3. **One search took 3.5 seconds and now takes 98 ms:** a word that many items hold ("cable") over all four companies.
+4. **No index is added.** The earlier code named an index in a comment that nobody had made. The plans do not need it at 60,000 orders.
+5. **Two links in this file lead to `vs-stock.md`, which is not on `main` yet.** They mend themselves when that slice merges; the link check names them until then.
+
+**What was built**
+
+| # | What | Where | Slowest of 20 runs at volume: one company; all four |
+|---|---|---|---|
+| B1 | `listPurchaseWork`: *attention*, *due*, *received*; filters by hub, vendor and kind of row; search | `queries/procurement/purchase-work.ts` | first pages 14 ms; 30 ms. Second page of *received* 21; 56. Searches 41; 107 |
+| B1 | `readPurchaseTabs` | the same | 8 ms; 4 ms |
+| B2 | `readPurchaseOrderWorth`: a page's totals with GST | `purchase-worth.ts` | 6 ms; 8 ms for 50 orders, one statement |
+| B3 | `readPurchaseArrivals`: receipts with bins and serial numbers, and whom to call | `purchase-arrivals.ts` | 5 ms; 10 ms |
+| B4 | `listVendorWork`, `readVendorTabs` | `vendor-work.ts` | 13 ms; 12 ms. Tabs 3; 2 |
+| B5 | B1 in the view `open` with a vendor | as B1 | 6 ms; 4 ms |
+| P32 | `imports.job.discard`, `app.discard_import_job()`, the state `discarded` and its check | `commands/imports/discard.ts`; 0452, 0453 | 389 ms for 20,000 rows |
+| ready-made file | `listImportKinds`, `getImportReadyFile` | `queries/imports/import-kinds.ts`; `screens/import-ready-file.ts` | not measured: headings only, no list |
+
+The contracts are in `packages/contracts/src/procurement/work.ts`, the actions in `apps/web/src/actions/buying.ts` and `imports.ts`.
+
+**`EXPLAIN (ANALYZE)`**, over 60,000 purchase orders in four companies (1,200 open), 180,000 lines with rates, 2,000 vendors with 6,000 people, 3,000 items, and one import of 20,000 rows; as an Inventory Manager:
+
+| Statement, all four companies | Time | Plan |
+|---|---|---|
+| B1 *attention*, *due* | 4 ms; 2 ms | `purchase_orders_entity_state_idx` |
+| B1 *received* | 31 ms | the same index for each company and state, a page kept of each |
+| B1 *received*, "cable" | 101 ms, was 3,474 | the orders by the same index, the found vendors and orders hashed; the lines by `po_lines_item_idx` |
+| B1 tabs | 1 ms | the same index; the count of *received* reads the table, and each stops at 100 |
+| B2, 50 orders; B3 | 2 ms; 0.2 ms | no table read whole |
+| B4; with a search | 2 ms; 8 ms | `vendors_active_name_idx`; a search reads the 2,000 vendors and 3,000 items whole |
+| B5 | 0.2 ms | `purchase_orders_vendor_idx` |
+
+The volume was made by a script outside the repository, in a second database on this slot's own Postgres (`vol`, named only in my shell), and that database is dropped. `pg_cron` works in one database of a server, so its functions were stand-ins there. No volume row was ever in the database the suites ran on.
+
+**What each role is told**
+- **No list has a field for a rate, an amount or a total, and none says that a rate is missing.** A General Manager's answer equals an Inventory Manager's to the letter, also for a draft that lacks a rate, and does not move when a rate is added, changed or taken away. The words *Add rates* on a row come from B2, which only a holder of `procurement.rate.read` may ask.
+- **B2 refuses every role without `procurement.rate.read`**, agents too, and each is tested. It gives the total and the time of the last change together, from one statement: what *Approve* takes. The tests approve with them, and are refused with either one out of date.
+- **`finance.cost.read` stays a right of its own:** no read here touches a cost. An opening stock file carries costs, so throwing one away asks for it, in the command and again in the database; for a General Manager such an import is not even there.
+- **The ready-made file** is one line of headings, with no example row, and only for a kind the person may bring in; every kind is tested for the Executive, the General Manager and Accounts. No heading can open as a formula, and each file is read back and matched by itself.
+- **All companies** answers the companies held and no other, with the rights held in every one of them.
+
+**Throwing an import away**
+- **When:** before anything is added. Afterwards it is refused, by the command and by the database, and *Undo* is the way back.
+- **What goes:** what each row said and what it was read as, at once. The uploaded file goes with the next hourly purge, which deletes the files of ended imports already. **What stays:** the import with its counts, each row's state, its reasons (codes) and its duplicate findings (ids), and the names of the file's columns.
+- **At the same moment** as a check or an adding, the two take turns, in either order (four tests).
+
+**The earlier builder's work, as I judged it** (cf23c28b3, 1c58c6efd, 83d62ab8d, 0af7f245e)
+
+| | |
+|---|---|
+| Kept | the contracts, the six reads and their actions; the command, its state machine and its checks; the ready-made file with its tests; the wiring of the import page |
+| Changed | what Throw away clears (2 above); the two searches (3); the comment on the index (4); the step line, which put a thrown-away import at the last step; the tests' types, and four expectations that were wrong (a column's name, who may stop an import, an opening stock import that a General Manager does not see, items that a General Manager may bring in for all companies) |
+| Added | `apps/web/tests/buying-actions.test.ts`; every role without `imports.write` refused, by the command and by the function; who may run the function; the twin of the purge; the page of a thrown-away import; the generated documents and `docs/05-database.md`, which had not been written |
+| Dropped | `tests/spike/buying-explain.ts`: the lane wants the volume script outside the repository |
+
+**Tests added:** `tests/commands/import-discard.test.ts` (27), `tests/queries/buying-work.test.ts` (35), `apps/web/tests/buying-actions.test.ts` (9), `src/screens/import-ready-file.test.ts` (23), and one of the page of a thrown-away import; the reads in the reader parity and the Phase 3 sweep, the command in the sweep of what only people do.
+
+**Checks**
+
+| Check | On | Result |
+|---|---|---|
+| `pnpm test:security`, whole, on the fresh database | bd4556a6a (the domain part with 1f42671e0) | db 3,880 in 118 files passed. Domain: 13 failed, all of this slice, 3,195 passed. Web not reached, since the run stops at the first package that fails |
+| The four domain files with those failures, and `buying-actions.test.ts` | 83e607c1f | 182 and 9 passed |
+| `pnpm test:security`, whole again, on the same database | 0903e1095 | db 3,880 passed. Domain: 198 of 199 files passed, 3,193 tests; `salary-sheets.test.ts` failed (8, and 7 skipped). Web, started by itself: 75 of 76 files, 860 passed, 3 skipped; one test of `sync.test.ts` failed |
+| `salary-sheets.test.ts` alone, right after | 0903e1095 | 24 passed |
+| `pnpm lint`, whole; `pnpm typecheck`, whole | 0903e1095 | clean |
+| Unit tests, whole; `pnpm format:check`; `pnpm copy-lint`; `pnpm build`; `js-budget` | between 83e607c1f and 0903e1095, which differ in two test files alone | passed: web 2,787 (1 skipped), domain 4,510; every page within its budget (137) |
+| `check-doc-links.py` | this commit | the two links of 5 above, and two that were there before (`fu-label-files.md`, `vs-kit.md`) |
+
+**Please run the whole suite once more on a fresh database.** The final code has not had one whole green run. The two files that failed the second time are known to fail on a used database, and I touched neither:
+- `salary-sheets.test.ts` picks one of 34 years at random and leaves its rows, so it met those of its first run (the error is a holiday already there). It passed on the fresh database, and alone afterwards.
+- `sync.test.ts` stops after 99 pages, and the items of two suite runs no longer fit (as fu-hr-leave and fu-papers found). It has not run on a fresh database with this slice. My suites leave no item in use, so they take none of its room.
+
+**Settled by the seat (24-12-2026, seat 17):** one whole `pnpm test:security` on 4e91ea068, in a separate checkout on a fresh database, exit 0: db 3,880, domain 3,208 and web 861 passed, 3 skipped.
+
+**After the first run on the fresh database, this changed in the code:** the field `purchaseOrderId` of a row of B2 became `id`, so that the Phase 3 sweep sees it as a record; and two void calls in `kind-rights.ts` lost their `return`. The rest are tests.
+
+**Assumptions**
+- ***Needs attention*** holds the drafts, the approved orders not sent, and those past their day by the product's own days (`overdueAfterDays`); the late ones first, then whoever has waited longest. An approved order past its day says *Send*, not *Late*: nobody chases a vendor for an order they never got.
+- **The drafts of the reorder job that nobody has opened** are a kind of their own (`reorder`), as on today's list, so *to approve* counts what Home counts.
+- **A vendor's open orders** are the approved, sent and partly received ones, not the drafts.
+- ***Received*** holds the received and the closed; the cancelled show only when asked for.
+- **Goods received has no list of its own:** a row of *Received* names its last receipt that stands, and B3 has them all.
+- **A vendor's person** is the first of its people, for whoever reads vendors today.
+- **Anyone who may bring in that kind of file for the company may throw the import away,** whoever started it, as they may already go on with it.
+
+**The kit's parts, and what lacks**
+
+| Screen | Parts of `packages/ui` | What lacks |
+|---|---|---|
+| Purchase orders | page tabs with a count, field, filter toggle, plain table with its phone form, empty and failed states, list skeleton | nothing |
+| A purchase order | wait band, facts, plain table, section, More, question with a reason | nothing |
+| The order form | suggest box (the vendor), field, number stepper, question (*Change the vendor*) | a foot that stays in view on a phone |
+| Receiving | number stepper, date input, question; the scanner of `screens/scan` | the same foot |
+| Vendors; a vendor | page tabs, plain table, facts, wait band, section, More, question | nothing |
+| Imports | page tabs with a count, step line, plain table, question, notice band | nothing |
+
+The parts were read, not tried on a screen.
+
+**Not done:** the screens, journeys, pictures and help pages, which wait for vs-shell. The page for Throw away has its sentences, but no button yet. **Skills:** `add-command`.
+
+### 24-12-2026, the lead's answers to the early check
+
+Approved, and good that you tested what you took over. Throw away as you have it. The screens follow in this branch: purchase orders, receiving, vendors, bringing in a file. `feat/vs-shell` has both its reviews and their fixes (`5f40a1639` and after); `main` is at #475.
+
+### 24-12-2026, seat 17 (lane 831), in the cloud: the screens
+
+**For the lead first**
+- **Scanning cannot open the camera anywhere in the app.** `apps/web/next.config.ts` sends `Permissions-Policy: camera=(), microphone=()`, which `docs/04-architecture-appendix/asvs-l2.md` records as deliberate. The camera is therefore refused on receiving, picking and counting, and the microphone in Talk to Shakti; a scanner that types still works. It is outside this slice and unchanged: `camera=(self)` is what scanning needs.
+- **One new line in `js-budget.json`** (the vendor's page, 184.9 kB plus 5 %), as the brief allows; no other limit changed. It is a checks file, so the pull request needs the owner's `checks-ok`. `tools/copy-lint/copy-lint.config.json` gained four button keys (`goOn`, `readyFile`, `showAll`, `openTab`), which makes that check stricter.
+- **One read was added that the brief did not name** (it says none is missing): the imports list in two, *To finish* and *Added*, with their counts (`readImportTabs`, and `stage`, `kind` and `search` on `listImportJobs`). Tabs with counts and pages cannot be drawn without it. No migration.
+
+**What was built** (paths under `apps/web/src`)
+- **Purchase orders:** `/procurement`, the list by *Needs attention*, *Due in* and *Received*; `/procurement/orders/{id}`, one order with what it waits for, its one main action, what came in and whom to call; the form of a new order and of a draft.
+- **Receiving:** a page of its own under the order, with an empty count to start from.
+- **Vendors:** suppliers, contractors and archived ones, and a page for each vendor.
+- **Imports:** the list; what the file holds; the file, with the ready-made one to fill in; a row for every column of the file; the rows by what they need; adding; the end, with undo; Throw away. A person who may not bring in a kind of file sees such an import with the reason and no button; an Executive with one company chosen is told to choose all of them for a list the companies share.
+- **Help:** `help/procurement.md`, `help/imports.md`. The two guides' lines stay true and are unchanged.
+
+**`EXPLAIN (ANALYZE)` of the imports list**, 8,000 imports in four companies (2,000 each, more than any company will have for years), median of ten through the app:
+
+| Read | One company | Four companies |
+|---|---|---|
+| To finish | 28 ms | 28 ms |
+| Added | 28 ms | 30 ms |
+| Added, by a file's name | 108 ms | 377 ms |
+| Counts of both tabs | 4 ms | 6 ms |
+
+*Added* first took 398 ms for four companies, because who may read a file was asked for every import before the page was cut; the page is now chosen from the imports alone. A search by name still asks it of every file, so it grows with their number.
+
+**Tests removed with what they tested**
+- `components/procurement/leave-guard.test.ts`: that guard is the shell's `useLeaveGuard` now, with tests of its own.
+- `components/procurement/order-actions.test.tsx`: *offers no Approve to the person who drafted it* and *offers Approve to who may* are in `order-page.test.tsx`.
+- `components/imports/job-screen.test.tsx`: its ten cases are in `import-steps.test.tsx`.
+- `e2e/imports.spec.ts` is written anew for the new screens; what each old journey proved is still pressed.
+
+**Files of other areas touched:** `components/shell/record-place.test.ts` and `page-actions.test.ts` (this area's lines), `style-rules.test.ts` (imports and procurement leave the list of old text sizes), `components/activity/activity-details.tsx` (one key), `screens/palette.ts` and its test, `i18n/client-namespaces.ts`, `docs/03-roadmap-appendix/phase3.md` (one line), `e2e/shell.spec.ts`, `returns.spec.ts`, `dispatch-gates.spec.ts`, `catalogue.spec.ts`, `uat.spec.ts`.
+
+**Decisions the brief did not settle**
+- A rate equal to the vendor's quote is sent as taken from that quote, so the order keeps which one.
+- Vendors, items and PIN codes ask for no company. The import is recorded under the first company the person may import for, and reads *For every company*.
+- A file whose columns fit the last saved way of matching is matched by it at once, and the page says so.
+- The old grid's saved views and column sorting are gone from the imports.
+- The way out of every buying form is *Not now*, as a test of the app asks of all stock and purchase dialogs.
+
+**Where the screens differ from the drawing, and why**
+- Orders: amounts have paise, and CGST and SGST stay apart (the design system); an order's form shows no amount of a line and no running total, because the server works them out; a draft may be saved without a rate.
+- Receiving: the serial numbers stand in full, with no *Show all 10*; the missing count stands among the sums, since `FormPage`'s bar has no place for a note.
+- Vendors: *All companies share this list*, not their number; a contractor shows open orders in place of *Does*.
+- Imports: a row is corrected in the file, not on the page, and nobody is asked whether two vendors are one (both *not now* in the brief); no company filter, as the top bar has it; *Added* shows when an import was started, since the time it was added is not stored.
+
+**What the kit lacks:** a unit beside a box (`Field`'s `actions` holds it now); a place for a note in `FormPage`'s bar; Call beside a card's name on a phone; an icon for PIN codes (Directions stands in).
+
+**To join once `vs-stock` has merged:** its counts on tabs, growing list, failed read and skeletons do what this area's `buying-list.ts`, `more-rows.tsx`, `read-again.tsx` and `buying-loading.tsx` do, and its serial entry what receiving does. No file of it was copied. **Once #480 has merged:** `failure-words.ts` and `read-again.tsx` should take `useSayError()` and `useErrorWords()`; until then a press with no signal says *Something went wrong on our side*, the press can be repeated, and nothing written is lost.
+
+**With the text at double size, at 400 px,** every page stays readable, but the imports list grows wider than the screen (*Adding stopped* does not wrap: the kit's `StatusBadge`), an amount above two lakh runs past its card, and a column's *Goes into* box shows three letters, because the kit's cards keep a label and its value side by side. Dates of this area did the same and now wrap.
+
+**The 10/10 checklist** (my own scores; the critique skill is not in this session)
+
+| Point | Orders: list, one, form | Receiving | Vendors | Imports |
+|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 10 | 10 | 10 | 10 |
+| 3 Actions | 10 | 9: the missing count has no place in the bar | 10 | 10 |
+| 4 Menu and way back | 9: the menu says *Buying*, the help and permissions *Procurement* | 10 | 10 | 10 |
+| 5 Words and states | 9: the words for no signal wait for #480 | 9: the same | 9: the same | 8: the same, and *This value is not right* does not say what a right one is |
+| 6 Accessibility | 8: axe is clean; double text, above; no screen reader tried | 9: no screen reader tried | 9: the same | 8: double text, above |
+| 7 Weight | 8: the form is 0.2 to 0.4 kB under its limit | 9: 0.7 kB under | 10 | 10 |
+| 8 Journeys and pictures | 7: baselines not made | 7 | 7 | 7 |
+| 9 Beside the drawing | 9: the list above | 9 | 9 | 9 |
+| 10 Critique | 9 | 8: the camera (first point) | 9 | 8: a wrong row is corrected in the file, not here |
+
+Not measured: Lighthouse, which CI runs.
+
+**Tests**
+- Journeys: `purchase-orders` (8), `procurement` (7) and `imports` (6), and what other journeys pressed on these screens in `returns`, `dispatch-gates`, `shell`, `catalogue` and `uat`.
+- Unit: `import-steps` (22), `imports-copy` (4), `order-form` (7), `order-page` (11), `purchase-list` (9), `receive-screen` (1), `vendor-page` (10), `buying-list` (11), `import-ready-file` (5), `import-wizard` (38), `purchase-orders` (10), `vendor-supplies` (3).
+- On Postgres, beside the early check's: `list-import-jobs` (10), and the two tabs in `apps/web/tests/imports.test.ts`.
+
+**Checks on the last code**
+
+CHECKS
+
+**For whoever integrates**
+- **Pictures to make in the Playwright image.** The journeys here ran with `--ignore-snapshots`: every picture of these screens is new or changed, `purchase-orders-list`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-order-email-dialog`, `procurement-vendors`, `procurement-vendor-no-rates`, `procurement-compare`, `imports-list`, `imports-kinds`, `imports-upload`, `imports-match`, `imports-identity-left-out`, `imports-check`, `imports-new-items`, `imports-row-counts`, and the shell's where its menu's words changed. `procurement-vendor-sheet-no-rates` and `imports-job` are no longer taken: delete them in the three folders. I looked at each screen myself, light, dark and on a phone, on a database of my own.
+- `feat/vs-shell` moved on after I took it in (fu-customers-across, fu-teams, fu-error-words); I did not take it again. `main` stands at #475, which is in.
+- The journeys' seed has two vendors named *Journey pump supplier* (`setup/warranty.ts` and `setup/purchase-orders.ts`); a journey that searches for that name finds both.
+
+**Slips of my own:** I ran one folder's lint, one file set of unit tests and one `js-budget` read outside the shared lock while the other builder worked; the rest went through it. My first builds tried to send Next.js's usage figures to `telemetry.vercel.com`, because Turbo drops the variable that turns them off; the session's network refused each try, and later builds ran without it.
+
+**Skills:** `vercel-react-best-practices`, `vercel-composition-patterns`; `web-design-guidelines` was loaded, but its rules stand on a site this session may not reach, so they were not checked.
+
+### 24-12-2026, the lead: two on files brought in, for this area
+
+From your check of `fix/fu-calls-lists` (it goes to the merge now), both older than that slice: **A**, a vendor that a person archives between the check and the adding is set aside with its reason, as an item is, and the rest go in; the job does not fail. **B**, an undo and an adding take the vendors in one order (by id), so neither turns the other away. Each with a test seen to fail. Take `fix/fu-calls-lists` in for it.
+
+## Review

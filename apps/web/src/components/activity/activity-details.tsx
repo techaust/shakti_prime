@@ -542,9 +542,7 @@ function useCodeText(
           ? leads(`board.nurtureReason.${value}`)
           : wordsOf(value);
       case 'importKind':
-        return oneOf(IMPLEMENTED_IMPORT_KINDS, value)
-          ? imports(`upload.kinds.${value}`)
-          : wordsOf(value);
+        return oneOf(IMPLEMENTED_IMPORT_KINDS, value) ? imports(`kinds.${value}`) : wordsOf(value);
       case 'fileType':
         return value.toUpperCase();
       case 'segment':

@@ -3,6 +3,7 @@ import {
   newId,
   PLATFORM_ONLY_PERMISSIONS,
   PURCHASE_ORDER_REPORT_VIEWS,
+  PURCHASE_WORK_VIEWS,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type PermissionKey,
   type Principal,
@@ -82,6 +83,11 @@ import * as serialSearch from '../../src/queries/inventory/serial-search';
 import * as stock from '../../src/queries/inventory/stock';
 import * as warranty from '../../src/queries/inventory/warranty';
 import * as orders from '../../src/queries/procurement/order-queries';
+// vs-buying: the lists of work, an order's worth and arrivals, and vendors with what is open.
+import * as purchaseArrivals from '../../src/queries/procurement/purchase-arrivals';
+import * as purchaseWork from '../../src/queries/procurement/purchase-work';
+import * as purchaseWorth from '../../src/queries/procurement/purchase-worth';
+import * as vendorWork from '../../src/queries/procurement/vendor-work';
 import * as vendorQueries from '../../src/queries/procurement/vendor-queries';
 import * as vendorRead from '../../src/queries/procurement/vendor-read';
 import { readArrivalRecord } from '../../src/queries/projects/field-records';
@@ -782,6 +788,20 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       vendorContactId: ids.vendorContact,
       sentBy: ctx.principal.id,
     }),
+  // vs-buying
+  listPurchaseWork: async (ctx) =>
+    Promise.all(
+      PURCHASE_WORK_VIEWS.map((view) =>
+        purchaseWork.listPurchaseWork(ctx, { entityId: E, view, limit: 100 }),
+      ),
+    ),
+  readPurchaseTabs: (ctx) => purchaseWork.readPurchaseTabs(ctx, { entityId: E }),
+  readPurchaseOrderWorth: (ctx) =>
+    purchaseWorth.readPurchaseOrderWorth(ctx, { purchaseOrderIds: [ids.po, ids.mailedPo] }),
+  readPurchaseArrivals: (ctx) =>
+    purchaseArrivals.readPurchaseArrivals(ctx, { purchaseOrderId: ids.po }),
+  listVendorWork: (ctx) => vendorWork.listVendorWork(ctx, { search: w.f.tag }),
+  readVendorTabs: (ctx) => vendorWork.readVendorTabs(ctx),
   // FN4 and RP1a: the valuation checks and the valuation report.
   listStockValuationChecks: (ctx) =>
     financeValuation.listStockValuationChecks(ctx, { entityId: E }),
@@ -827,6 +847,11 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   stock,
   warranty,
   orders,
+  // vs-buying
+  purchaseArrivals,
+  purchaseWork,
+  purchaseWorth,
+  vendorWork,
   vendorQueries,
   vendorRead,
 };
@@ -905,6 +930,12 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
     expect(await seen(exec, 'readStockValuation', textsOf('5163.745'))).toBeGreaterThan(0);
     expect(await seen(w.manager, 'getPurchaseOrder', textsOf(RECEIPT_RATE))).toBeGreaterThan(0);
     expect(await seen(w.manager, 'getVendor', textsOf(QUOTE_RATE))).toBeGreaterThan(0);
+    // vs-buying: the totals of a page of orders, as the sheet's own figures.
+    const worth = (await asPrincipal(
+      w.manager,
+      QUERIES.readPurchaseOrderWorth ?? (() => Promise.resolve()),
+    )) as { items: { totals: { grandTotal: string } | null }[] };
+    expect(worth.items.some((o) => o.totals !== null)).toBe(true);
   });
 
   it('the flows’ commands answered their callers no figure beyond their grants', () => {

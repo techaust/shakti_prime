@@ -41,13 +41,16 @@ const OFFICES = /post office|PIN code|\boffices?\b/i;
 describe('the words of each kind of import', () => {
   it('finds the matching, the check, the adding, the end and the undo', () => {
     expect(messages.map(([key]) => key).sort()).toEqual([
-      'imports.check.commit',
+      'imports.addQuestion.title',
+      'imports.check.add',
       'imports.check.finding.sameAsRow',
-      'imports.done.intro',
+      'imports.check.title',
       'imports.done.rolledBackIntro',
       'imports.done.title',
+      'imports.done.titleBoth',
       'imports.done.viewAdded',
-      'imports.map.intro',
+      'imports.map.title',
+      'imports.progress.title',
       'imports.rollbackDialog.done',
       'imports.rollbackDialog.intro',
     ]);
@@ -72,20 +75,34 @@ describe('the words of each kind of import', () => {
     }
   });
 
-  it('names and explains every kind on the upload form', () => {
+  it('says that leads in use stay, in the question, the answer and the page', () => {
+    for (const key of [
+      'imports.rollbackDialog.intro',
+      'imports.rollbackDialog.done',
+      'imports.done.rolledBackIntro',
+    ]) {
+      expect(words(key, 'leads', 5), key).toContain('except any in use since');
+    }
+    expect(words('imports.rollbackDialog.intro', 'leads', 1)).toContain(
+      'unless it is in use since',
+    );
+  });
+
+  it('says that the same file puts undone items back on sale, never that nothing does', () => {
+    for (const key of ['imports.rollbackDialog.intro', 'imports.done.rolledBackIntro']) {
+      expect(words(key, 'items', 5), key).toContain(
+        'Adding the same file again puts the items back',
+      );
+    }
+    expect(words('imports.rollbackDialog.intro', 'items', 5)).not.toMatch(/can't reverse/);
+  });
+
+  it('names and explains every kind on the way in', () => {
     for (const kind of IMPLEMENTED_IMPORT_KINDS) {
-      expect(en.imports.upload.kinds, kind).toHaveProperty(kind);
-      expect(en.imports.upload.kindHelpers, kind).toHaveProperty(kind);
+      expect(en.imports.kinds, kind).toHaveProperty(kind);
+      expect(en.buying.imports.about, kind).toHaveProperty(kind);
+      expect(en.buying.imports.more, kind).toHaveProperty(kind);
+      expect(en.buying.imports.from.title, kind).toContain(`${kind} {`);
     }
-  });
-
-  it('says on the pages for every kind that a spreadsheet may hold more than leads or customers', () => {
-    for (const text of [en.imports.intro, en.imports.empty, en.imports.upload.intro]) {
-      expect(text).not.toMatch(/leads or customers/);
-    }
-  });
-
-  it('points to the rows that may already be on the list by the name of their view', () => {
-    expect(en.imports.check.suggestedHelper).toContain(`“${en.imports.check.views.suggested}”`);
   });
 });

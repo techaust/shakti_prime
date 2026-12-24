@@ -3,18 +3,35 @@
 // amounts arrive computed by the tax engine (`getPurchaseOrder`), and are only placed and formatted.
 
 import type { StatusTone } from '@shakti/ui';
-import type { PurchaseOrderApprovalHold, PurchaseOrderState } from '@shakti/contracts';
+import type {
+  PurchaseOrderApprovalHold,
+  PurchaseOrderDto,
+  PurchaseOrderState,
+  PurchaseOrderWithRatesDto,
+} from '@shakti/contracts';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
+
+/** Whether the order arrived with its rates (a holder of `procurement.rate.read`). */
+export function hasRates(
+  order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
+): order is PurchaseOrderWithRatesDto {
+  return 'totals' in order;
+}
+
+/** The days from one calendar day to another (`YYYY-MM-DD`). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+}
 
 /** The badge tone of each state. */
 export const ORDER_STATE_TONE: Record<PurchaseOrderState, StatusTone> = {
-  draft: 'neutral',
+  draft: 'warning',
   approved: 'info',
-  sent: 'accent',
-  partially_received: 'warning',
+  sent: 'info',
+  partially_received: 'info',
   received: 'success',
   closed: 'neutral',
-  cancelled: 'danger',
+  cancelled: 'neutral',
 };
 
 /** A stored quantity as people read it: `5.000` is `5`, `2.500` is `2.5`. */

@@ -355,6 +355,17 @@ export type CommitImportBatchInput = z.infer<typeof CommitImportBatchInput>;
 export const RollbackImportJobInput = z.object(JobRef).strict();
 export type RollbackImportJobInput = z.infer<typeof RollbackImportJobInput>;
 
+/**
+ * `imports.job.discard` (vs-buying): an import nothing was added from yet is thrown away, and what
+ * its rows said is cleared in the same transaction.
+ */
+export const DiscardImportJobInput = z.object(JobRef).strict();
+export type DiscardImportJobInput = z.infer<typeof DiscardImportJobInput>;
+
+/** The ready-made file of one kind (vs-buying): its headings only, for a kind the person may bring in. */
+export const ImportReadyFileInput = z.object({ kind: z.enum(IMPLEMENTED_IMPORT_KINDS) }).strict();
+export type ImportReadyFileInput = z.infer<typeof ImportReadyFileInput>;
+
 /** Reads for the import screens. */
 export const GetImportJobInput = z.object(JobRef).strict();
 export type GetImportJobInput = z.infer<typeof GetImportJobInput>;
@@ -373,6 +384,14 @@ export const ListImportRowsInput = z
 export type ListImportRowsInput = z.infer<typeof ListImportRowsInput>;
 
 /**
+ * The two lists of the import screen: the files still to be added (or stopped part way), and those
+ * that ended: added, taken back or thrown away.
+ */
+export const IMPORT_JOB_STAGES = ['to_finish', 'ended'] as const;
+export const ImportJobStageSchema = z.enum(IMPORT_JOB_STAGES);
+export type ImportJobStage = z.infer<typeof ImportJobStageSchema>;
+
+/**
  * The import screen's list: the jobs of one company, or of every company of the request when
  * `entityId` is left out, newest first unless another order is asked for, keyset-paginated by the
  * opaque `cursor` of the last page.
@@ -382,6 +401,10 @@ export const ListImportJobsInput = z
     entityId: EntityIdSchema.optional(),
     cursor: z.string().min(1).max(512).optional(),
     limit: z.number().int().min(1).max(100).default(25),
+    stage: ImportJobStageSchema.optional(),
+    kind: z.enum(IMPLEMENTED_IMPORT_KINDS).optional(),
+    /** Part of the file's name. */
+    search: z.string().trim().min(1).max(80).optional(),
     sort: ImportJobSortSchema.optional(),
   })
   .strict();

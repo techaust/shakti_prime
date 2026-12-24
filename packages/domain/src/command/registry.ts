@@ -123,6 +123,7 @@ import { draftPlaybookFromFile } from '../commands/knowledge/playbook-from-file'
 import { deleteAskConversation, recordAsk } from '../commands/knowledge/ask';
 import { commitImportBatch, commitImportJob } from '../commands/imports/commit-job';
 import { createImportJob } from '../commands/imports/create-job';
+import { discardImportJob } from '../commands/imports/discard';
 import { failImportJob } from '../commands/imports/fail-job';
 import { mapImportJob } from '../commands/imports/map-job';
 import { previewImportJob } from '../commands/imports/preview-job';
@@ -170,7 +171,7 @@ import {
   revokeIngestKey,
   setIngestSource,
 } from '../commands/crm/ingest-sources';
-import { archiveItem, createItem, updateItem } from '../commands/catalogue/items';
+import { archiveItem, createItem, restoreItem, updateItem } from '../commands/catalogue/items';
 import { archiveKit, createKit, updateKit } from '../commands/catalogue/kits';
 import { setPumpCurve } from '../commands/catalogue/pump-curve';
 // J1 projects
@@ -693,6 +694,7 @@ export const commands = Object.freeze({
   [reprintLabels.name]: reprintLabels,
   [updateItem.name]: updateItem,
   [archiveItem.name]: archiveItem,
+  [restoreItem.name]: restoreItem,
   [createKit.name]: createKit,
   [updateKit.name]: updateKit,
   [archiveKit.name]: archiveKit,
@@ -726,6 +728,7 @@ export const commands = Object.freeze({
   [commitImportJob.name]: commitImportJob,
   [commitImportBatch.name]: commitImportBatch,
   [rollbackImportJob.name]: rollbackImportJob,
+  [discardImportJob.name]: discardImportJob,
   [failImportJob.name]: failImportJob,
   [maskImportIdentity.name]: maskImportIdentity,
   [recordImportPurgeFailure.name]: recordImportPurgeFailure,

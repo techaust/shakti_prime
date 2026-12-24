@@ -734,6 +734,14 @@ const eventCatalogue = {
     subscribed: false,
     payload: z.object({ kind: ImportKindSchema, rolledBackRows: z.number().int().min(0) }).strict(),
   },
+  // vs-buying
+  'imports.job.discarded': {
+    meaning:
+      'An import job was thrown away before anything was added: its rows are cleared, and its file goes with the next import purge.',
+    emittedBy: ['imports.job.discard'],
+    subscribed: false,
+    payload: z.object({ kind: ImportKindSchema, clearedRows: z.number().int().min(0) }).strict(),
+  },
   // An upload landed and waits for its checks (`handleFileUploaded` in apps/web/src/workers/files).
   'files.file.uploaded': {
     meaning:

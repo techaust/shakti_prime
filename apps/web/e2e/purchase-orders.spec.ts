@@ -1,11 +1,10 @@
+import type { Locator, Page } from '@playwright/test';
 import { browserHistory } from './support/browser-history';
 import {
-  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
   projectName,
-  rowOf,
   signedInAs,
   snap,
   test,
@@ -34,14 +33,44 @@ function serials(): [string, string] {
   return [at(0), at(1)];
 }
 
+/** Chooses a vendor by search on the order form; the keyboard is then at its Change button. */
+async function chooseVendor(page: Page, name: string): Promise<void> {
+  const box = await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
+  await box.fill(name);
+  // Two vendors' names may start alike, so the option is the one whose name line is this one.
+  await page
+    .getByRole('option')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
+  await expect(page.getByRole('button', { name: 'Change the vendor' })).toBeFocused();
+}
+
+/** Adds an item the vendor supplies; the keyboard is then in its quantity. */
+async function addItem(page: Page, name: string): Promise<void> {
+  await page.getByRole('combobox', { name: 'Add an item' }).fill(name);
+  await page.getByRole('option', { name }).click();
+}
+
+/** The page's button of that name, of the header or, on a phone, of the bar at the foot. */
+const button = (page: Page, name: string): Locator =>
+  page.getByRole('main').getByRole('button', { name, exact: true }).filter({ visible: true });
+
+/** An order's own page, which is named by its vendor, with its number in the line under it. */
+const orderPage = (page: Page, number = ''): Locator =>
+  page
+    .getByRole('main')
+    .getByText(new RegExp(`^Purchase order ${number || '[A-Z]+/'}`))
+    .filter({ visible: true });
+
 test.describe('as the Inventory Manager of company 1', () => {
   test.use(signedInAs('inventoryManager'));
 
   test('drafts a purchase order with its rate and sees the tax split', async ({ page }) => {
-    await page.goto('/procurement/orders');
+    await page.goto('/procurement');
     await expect(page.getByRole('heading', { name: 'Purchase orders', level: 1 })).toBeVisible();
-    const tabs = page.getByRole('navigation', { name: 'Procurement pages' });
-    await expect(tabs.getByRole('link', { name: 'Purchase orders' })).toHaveAttribute(
+    // It opens on what somebody must do; the other two are a press away.
+    const views = page.getByRole('navigation', { name: 'Views of the purchase orders' });
+    await expect(views.getByRole('link', { name: /^Needs attention/ })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -49,75 +78,100 @@ test.describe('as the Inventory Manager of company 1', () => {
 
     await page.getByRole('link', { name: 'New purchase order' }).click();
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 1 })).toBeVisible();
-    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
     // One company in the top bar needs no choice; of several hubs none is chosen for the person.
-    await expect(page.getByLabel('Company', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Which company buys?' })).toHaveCount(0);
+    await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
     await expect(page.getByLabel('Deliver to')).toHaveValue('');
-    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
-    await page.getByRole('button', { name: 'Save draft' }).click();
-    await expect(page.getByText('Choose the hub the goods go to.')).toBeVisible();
-    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
-    await expect(page.getByText('Choose the hub the goods go to.')).toHaveCount(0);
-    await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
-    await page.getByLabel('Quantity').fill('100');
-    await page.getByLabel('Rate before GST').fill('72.50');
+    // What is missing is said under its own box, and the keyboard goes to the first one.
+    await button(page, 'Save the draft').click();
+    await expect(page.getByText('Choose the vendor.', { exact: true })).toBeVisible();
+    await expect(page.getByText('Choose where the goods go.')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Vendor' })).toBeFocused();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save draft' }).click();
+    await chooseVendor(page, SNAPSHOT_VENDORS.cables);
+    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await expect(page.getByText('Choose where the goods go.')).toHaveCount(0);
+    await addItem(page, 'Solar cable 4 sq mm');
+    const quantity = page.getByLabel('Quantity');
+    await expect(quantity).toBeFocused();
+    await expect(quantity).toHaveValue('');
+    // The vendor's quote is in the rate's box, and another rate may be typed over it.
+    const rate = page.getByLabel('Rate before GST');
+    await expect(rate).toHaveValue('71');
+    await expect(page.getByText(/^The quote is ₹71\.00, valid until /)).toBeVisible();
+    await quantity.fill('many');
+    await button(page, 'Save the draft').click();
+    await expect(
+      page.getByText('Enter a number above zero, with up to three decimals.'),
+    ).toBeVisible();
+    await expect(quantity).toBeFocused();
+    await quantity.fill('100');
+    await rate.fill('72.50');
+    await expectNoAxeViolations(page);
+    await button(page, 'Save the draft').click();
 
-    await expect(page.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
-    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(orderPage(page)).toBeVisible();
+    await expect(page.getByText('To approve', { exact: true }).first()).toBeVisible();
     // 100 m at ₹72.50 within Rajasthan at 18 %: ₹7,250 + ₹652.50 + ₹652.50.
-    await expect(page.getByText('₹7,250.00').first()).toBeVisible();
-    await expect(page.getByText('₹8,555.00')).toBeVisible();
-    // A draft never prints: no Download PDF, and its PDF address answers not found.
-    await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
+    await expect(page.getByText('₹7,250.00').filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText('₹8,555.00').filter({ visible: true }).first()).toBeVisible();
+    // A draft never prints: its PDF is not offered, and its address answers not found.
+    await expect(page.getByRole('button', { name: 'Download the PDF' })).toHaveCount(0);
     const draftPdf = await page.request.get(`${new URL(page.url()).pathname}/pdf`);
     expect(draftPdf.status()).toBe(404);
-    // Nobody approves an order they drafted, unless they are an Executive: the sheet says who can.
-    await expect(page.getByText('You drafted this order, so someone else must')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+    // Nobody approves an order they drafted, unless they are an Executive: the page says who can.
+    await expect(page.getByText('You drafted it, so somebody else must')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
+
+    // The draft's own form opens with what it has, and a saved change shows on the order.
+    await page.getByRole('link', { name: 'Change the draft' }).filter({ visible: true }).click();
+    await expect(page.getByRole('heading', { name: /^Change / })).toBeVisible();
+    const again = await hydrated(page.getByLabel('Quantity'));
+    await expect(again).toHaveValue('100');
+    await expect(page.getByLabel('Rate before GST')).toHaveValue('72.5');
+    await again.fill('200');
+    await expectNoAxeViolations(page);
+    await button(page, 'Save changes').click();
+    await expect(page.getByText('₹14,500.00').filter({ visible: true }).first()).toBeVisible();
   });
 
-  test('is asked before the lines of an order are lost, and keeps the keyboard’s place', async ({
+  test('is asked before the items of an order are lost, and keeps the keyboard’s place', async ({
     page,
   }) => {
-    // Opened from the list, so Back has a page of the app to go to.
-    await page.goto('/procurement/orders');
-    await (await hydrated(page.getByRole('link', { name: 'New purchase order' }))).click();
-    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
-    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
-    const add = page.getByLabel('Add an item');
-    await add.selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
-    await add.selectOption({
-      label: `${PURCHASE_ORDER_JOURNEY.pump.name} (${PURCHASE_ORDER_JOURNEY.pump.sku})`,
-    });
-    const removes = page.getByRole('button', { name: /^Remove / });
-    await expect(removes).toHaveCount(2);
-    await removes.first().click();
-    await expect(removes).toHaveCount(1);
-    await expect(removes).toBeFocused();
+    // Opened from the list, so that Back has a page of the app to go to.
+    await page.goto('/procurement');
+    await page.getByRole('link', { name: 'New purchase order' }).click();
+    await chooseVendor(page, SNAPSHOT_VENDORS.cables);
+    await addItem(page, 'Solar cable 4 sq mm');
+    await addItem(page, PURCHASE_ORDER_JOURNEY.pump.name);
+    const takeOff = page.getByRole('button', { name: /^Remove / });
+    await expect(takeOff).toHaveCount(2);
+    await takeOff.first().click();
+    await expect(takeOff).toHaveCount(1);
+    await expect(takeOff).toBeFocused();
 
-    // Another vendor takes the lines with it, so it asks, and Not now changes nothing.
-    const chosen = await vendor.inputValue();
-    await vendor.selectOption({ label: PURCHASE_ORDER_JOURNEY.emailVendor });
-    const change = page.getByRole('dialog', { name: 'Change the vendor' });
+    // Another vendor takes the items with it, so it asks, and keeping the vendor changes nothing.
+    const change = page.getByRole('button', { name: 'Change the vendor' });
+    const vendor = page.getByRole('textbox', { name: 'Vendor', exact: true });
+    await change.click();
+    const asked = page.getByRole('alertdialog', { name: 'Change the vendor?' });
     await expectNoAxeViolations(page);
-    await change.getByRole('button', { name: 'Not now' }).click();
-    await expect(change).toHaveCount(0);
-    await expect(vendor).toHaveValue(chosen);
-    await expect(vendor).toBeFocused();
-    await expect(removes).toHaveCount(1);
+    await asked.getByRole('button', { name: 'Keep this vendor' }).click();
+    await expect(asked).toHaveCount(0);
+    await expect(vendor).toHaveValue(SNAPSHOT_VENDORS.cables);
+    await expect(change).toBeFocused();
+    await expect(takeOff).toHaveCount(1);
 
-    // Leaving asks too: by the form's Back, by the browser's own as often as it is pressed, and by
-    // any link of the app.
-    const back = page.getByRole('button', { name: 'Back', exact: true });
-    await back.click();
+    // Leaving asks too: by Not now, by the browser's own Back as often as it is pressed, and by any
+    // link of the app.
     const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    const notNow = page.getByRole('link', { name: 'Not now' }).filter({ visible: true });
+    await notNow.click();
     await expectNoAxeViolations(page);
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toHaveCount(0);
-    await expect(back).toBeFocused();
+    await expect(notNow).toBeFocused();
     await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
     const history = await browserHistory(page);
     for (let i = 0; i < 2; i += 1) {
@@ -126,7 +180,7 @@ test.describe('as the Inventory Manager of company 1', () => {
       await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
       await leave.getByRole('button', { name: 'Keep editing' }).click();
       await expect(leave).toHaveCount(0);
-      await expect(removes).toHaveCount(1);
+      await expect(takeOff).toHaveCount(1);
     }
     const away = page.locator('a[href^="/"]:not([href*="#"])').filter({ visible: true }).first();
     await away.click();
@@ -134,27 +188,21 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page).toHaveURL(/\/procurement\/orders\/new$/);
     await leave.getByRole('button', { name: 'Keep editing' }).click();
 
-    await vendor.selectOption({ label: PURCHASE_ORDER_JOURNEY.emailVendor });
-    await change.getByRole('button', { name: 'Change vendor' }).click();
-    await expect(removes).toHaveCount(0);
-    await expect(vendor).not.toHaveValue(chosen);
+    await change.click();
+    await asked.getByRole('button', { name: 'Change the vendor' }).click();
+    await expect(takeOff).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: 'Vendor' })).toBeFocused();
+    await chooseVendor(page, SNAPSHOT_VENDORS.solar);
 
-    await away.click();
-    await leave.getByRole('button', { name: 'Leave' }).click();
-    await expect(page).not.toHaveURL(/\/procurement\/orders\/new$/);
-    await expect(leave).toHaveCount(0);
-
-    // Leave after the form's Back goes to the page before, asked once; with nothing typed at once.
-    await page.goto('/procurement/orders');
-    const start = page.getByRole('link', { name: 'New purchase order' });
-    await (await hydrated(start)).click();
-    await (await hydrated(vendor)).selectOption({ label: SNAPSHOT_VENDORS.cables });
-    await back.click();
+    await notNow.click();
     await leave.getByRole('button', { name: 'Leave' }).click();
     await expect(page).toHaveURL(/\/procurement\/orders$/);
     await expect(leave).toHaveCount(0);
-    await (await hydrated(start)).click();
-    await (await hydrated(back)).click();
+
+    // With nothing typed it goes at once.
+    await page.getByRole('link', { name: 'New purchase order' }).click();
+    await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
+    await notNow.click();
     await expect(page).toHaveURL(/\/procurement\/orders$/);
     await expect(leave).toHaveCount(0);
   });
@@ -162,9 +210,9 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('sends an approved order by email to the supplier’s person', async ({ page }) => {
     const number = PURCHASE_ORDER_JOURNEY.emailNo[projectName()];
     await page.goto(`/procurement/orders/${PURCHASE_ORDER_IDS.emailOrders[projectName()]}`);
-    await expect(page.getByRole('heading', { name: `Purchase order ${number}` })).toBeVisible();
+    await expect(orderPage(page, number)).toBeVisible();
     await (await hydrated(page.getByRole('button', { name: 'Send by email' }))).click();
-    const dialog = page.getByRole('dialog', { name: `Email purchase order ${number}` });
+    const dialog = page.getByRole('alertdialog', { name: `Email purchase order ${number}?` });
     await expect(dialog).toBeVisible();
     const { name, email } = PURCHASE_ORDER_JOURNEY.emailContact;
     await expect(dialog.getByLabel('Send to')).toHaveValue(PURCHASE_ORDER_IDS.emailContact);
@@ -176,7 +224,7 @@ test.describe('as the Inventory Manager of company 1', () => {
       page.getByText(`Purchase order ${number} sent. Its PDF is on its way by email.`),
     ).toBeVisible();
     await expect(dialog).toHaveCount(0);
-    await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('On its way', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('button', { name: 'Send by email' })).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
@@ -184,62 +232,73 @@ test.describe('as the Inventory Manager of company 1', () => {
   test('receives the sent order of two pumps by scanning every serial', async ({ page }) => {
     const orderId = PURCHASE_ORDER_IDS.orders[projectName()];
     await page.goto(`/procurement/orders/${orderId}`);
-    await expect(
-      page.getByRole('heading', {
-        name: `Purchase order ${PURCHASE_ORDER_JOURNEY.receiveNo[projectName()]}`,
-      }),
-    ).toBeVisible();
-    await page.getByRole('link', { name: 'Receive goods' }).click();
-    await expect(page.getByRole('heading', { name: /^Receive goods on / })).toBeVisible();
+    await expect(orderPage(page, PURCHASE_ORDER_JOURNEY.receiveNo[projectName()])).toBeVisible();
+    await page.getByRole('link', { name: 'Receive the goods' }).click();
+    await expect(page.getByRole('heading', { name: 'Receive goods', level: 1 })).toBeVisible();
 
     const [first, second] = serials();
-    // The count starts empty, with what is still to come beside it.
-    const count = await hydrated(page.getByLabel('Received now (Piece)'));
+    const pump = PURCHASE_ORDER_JOURNEY.pump.name;
+    // The count starts empty, with what was ordered beside it, and an empty receipt is not saved.
+    const count = await hydrated(page.getByLabel('How many came'));
     await expect(count).toHaveValue('');
-    await expect(page.getByText('2 still to come, of 2 ordered.')).toBeVisible();
-    await page.getByRole('button', { name: 'Save receipt' }).click();
-    await expect(page.getByText('Enter what came in on at least one line.')).toBeVisible();
+    await expect(page.getByText('2 pieces ordered')).toBeVisible();
+    await button(page, 'Save the receipt').click();
+    await expect(page.getByText('Enter how many came of at least one item.')).toBeVisible();
+    await expect(count).toBeFocused();
     await count.fill('3');
-    await page.getByRole('button', { name: 'Save receipt' }).click();
-    await expect(page.getByText('is 1 more than the order still expects')).toBeVisible();
+    await expect(page.getByText('That is 1 more than the order waits for.')).toBeVisible();
+    await expectNoAxeViolations(page);
     await count.fill('2');
-    await expect(page.getByText('is 1 more than the order still expects')).toHaveCount(0);
-    const scan = await hydrated(page.getByLabel('Serial numbers'));
+    await expect(page.getByText('That is 1 more than the order waits for.')).toHaveCount(0);
+
+    // While a serial number is missing the main button scans, and the line says how many are left.
+    await expect(button(page, 'Save the receipt')).toHaveCount(0);
+    await expect(page.getByText('Scan 2 more serial numbers.')).toBeVisible();
+    const scan = page.getByLabel('Serial numbers', { exact: true });
+    await button(page, 'Scan a serial number').click();
+    if (projectName() === 'phone') {
+      const camera = page.getByRole('dialog', { name: 'Scan with the camera' });
+      await camera.getByRole('button', { name: 'Done' }).click();
+      await expect(camera).toHaveCount(0);
+    } else {
+      await expect(scan).toBeFocused();
+    }
     await scan.fill('4006381333931');
     await scan.press('Enter');
     await expect(page.getByText('does not look like this item’s serials')).toBeVisible();
     await scan.fill(first);
     await scan.press('Enter');
-    await expect(page.getByText('1 of 2 scanned')).toBeVisible();
+    await expect(page.getByText('Scan 1 more serial number.')).toBeVisible();
     await scan.fill(first);
     await scan.press('Enter');
     await expect(page.getByText(`${first} is already in the list`)).toBeVisible();
     await expectNoAxeViolations(page);
-    // One serial short: refused before anything is saved.
-    await page.getByRole('button', { name: 'Save receipt' }).click();
-    await expect(page.getByText('Scan a serial for every unit of Journey pump 5 HP')).toBeVisible();
 
-    // One pump counted: what is short is shown before anything is saved.
+    // One pump counted: the question says what goes in and what is still to come before it is saved.
     await count.fill('1');
-    await page.getByRole('button', { name: 'Save receipt' }).click();
-    const short = page.getByRole('dialog', { name: 'Less came in than was ordered' });
-    await expect(
-      short.getByText('Journey pump 5 HP: 1 came in, 2 expected, 1 short'),
-    ).toBeVisible();
+    await button(page, 'Save the receipt').click();
+    const asked = page.getByRole('alertdialog', { name: 'Save this receipt?' });
+    await expect(asked.getByText('Into stock: 1 piece.')).toBeVisible();
+    await expect(asked.getByText(`Still to come: ${pump}: 1 piece.`)).toBeVisible();
     await expectNoAxeViolations(page);
-    await short.getByRole('button', { name: 'Not now' }).click();
-    await expect(page.getByRole('button', { name: 'Save receipt' })).toBeFocused();
+    await asked.getByRole('button', { name: 'Keep counting' }).click();
+    await expect(button(page, 'Save the receipt')).toBeFocused();
     await count.fill('2');
 
     await scan.fill(second);
     await scan.press('Enter');
-    await expect(page.getByText('2 of 2 scanned')).toBeVisible();
-    await page.getByLabel('Vendor’s invoice number').fill('MC/2026/0042');
-    await page.getByRole('button', { name: 'Save receipt' }).click();
+    await expect(page.getByText('All 2 are scanned.')).toBeVisible();
+    await page.getByLabel('Number on the vendor’s invoice').fill('MC/2026/0042');
+    // Leaving what was counted asks first.
+    await page.getByRole('link', { name: 'Not now' }).filter({ visible: true }).click();
+    const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await leave.getByRole('button', { name: 'Keep editing' }).click();
+    await button(page, 'Save the receipt').click();
+    await expect(asked.getByText('Nothing is still to come on this order.')).toBeVisible();
+    await asked.getByRole('button', { name: 'Save the receipt' }).click();
 
-    await expect(page.getByText('Received', { exact: true }).first()).toBeVisible();
-    const receipts = dataGrid(page, 'Goods receipts');
-    await expect(rowOf(receipts, 'MC/2026/0042')).toBeVisible();
+    await expect(page.getByText('All the goods are in stock')).toBeVisible();
+    await expect(page.getByText('Vendor’s invoice MC/2026/0042.')).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -250,42 +309,41 @@ test.describe('as the Executive of every company', () => {
   test('chooses the company, and is asked before approving and marking sent', async ({ page }) => {
     await page.goto('/procurement/orders');
     await (await hydrated(page.getByRole('link', { name: 'New purchase order' }))).click();
-    // The list has a Company of its own, so the form's is read once the form's page is open.
     await expect(page.getByRole('heading', { name: 'New purchase order', level: 1 })).toBeVisible();
     // The top bar says All companies, so the order starts with none.
-    const company = await hydrated(page.getByLabel('Company', { exact: true }));
-    await expect(company).toHaveValue('');
-    await page.getByRole('button', { name: 'Save draft' }).click();
-    await expect(page.getByText('Choose the company this order is for.')).toBeVisible();
-    await company.selectOption(String(STOCK_JOURNEY.entityId));
-    await page
-      .getByLabel('Vendor', { exact: true })
-      .selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
+    const companies = page.getByRole('group', { name: 'Which company buys?' });
+    await expect(companies.locator('input:checked')).toHaveCount(0);
+    await button(page, 'Save the draft').click();
+    await expect(page.getByText('Choose the company that buys.')).toBeVisible();
+    await companies.getByText('Shakti Supreme', { exact: true }).click();
+    await expect(page.getByText('Choose the company that buys.')).toHaveCount(0);
+    await chooseVendor(page, SNAPSHOT_VENDORS.cables);
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
-    await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
+    await addItem(page, 'Solar cable 4 sq mm');
     await page.getByLabel('Quantity').fill('100');
     await page.getByLabel('Rate before GST').fill('72.50');
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save draft' }).click();
-    await expect(page.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+    await button(page, 'Save the draft').click();
+    await expect(orderPage(page)).toBeVisible();
 
-    const approve = await hydrated(page.getByRole('button', { name: 'Approve', exact: true }));
+    const approve = await hydrated(page.getByRole('button', { name: /^Approve ₹/ }));
     await approve.click();
-    const asked = page.getByRole('dialog', { name: /^Approve purchase order / });
+    const asked = page.getByRole('alertdialog', { name: /^Approve purchase order / });
     await expect(
-      asked.getByText(`This order is to ${SNAPSHOT_VENDORS.cables}, for ₹8,555.00 with GST.`),
+      asked.getByText(`It goes to ${SNAPSHOT_VENDORS.cables}, for ₹8,555.00 with GST.`),
     ).toBeVisible();
     await expectNoAxeViolations(page);
     await asked.getByRole('button', { name: 'Not now' }).click();
     await expect(approve).toBeFocused();
-    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(page.getByText('To approve', { exact: true }).first()).toBeVisible();
     // The order changes in another tab while this one is open: the question names what it is now.
     const changeTo = async (quantity: string) => {
       const tab = await page.context().newPage();
       await tab.goto(`${new URL(page.url()).pathname}/edit`);
       await (await hydrated(tab.getByLabel('Quantity'))).fill(quantity);
-      await tab.getByRole('button', { name: 'Save changes' }).click();
-      await expect(tab.getByRole('heading', { name: /^Purchase order / })).toBeVisible();
+      await button(tab, 'Save changes').click();
+      await expect(orderPage(tab)).toBeVisible();
       await tab.close();
     };
     await changeTo('400');
@@ -301,11 +359,11 @@ test.describe('as the Executive of every company', () => {
     await approve.click();
     await expect(asked.getByText('for ₹34,220.00 with GST')).toBeVisible();
     await changeTo('200');
-    await asked.getByRole('button', { name: 'Approve order' }).click();
+    await asked.getByRole('button', { name: 'Approve the order' }).click();
     await expect(page.getByText('This order changed while the page was open.')).toBeVisible();
     await expect(asked).toHaveCount(0);
     await expect(page.getByRole('main')).toContainText('₹17,110.00');
-    await expect(page.getByText('Draft', { exact: true })).toBeVisible();
+    await expect(page.getByText('To approve', { exact: true }).first()).toBeVisible();
     await approve.click();
     await expect(asked.getByText('for ₹17,110.00 with GST')).toBeVisible();
     await asked.getByRole('button', { name: 'Not now' }).click();
@@ -319,7 +377,7 @@ test.describe('as the Executive of every company', () => {
     await page.route('**/procurement/orders/**', (route) =>
       route.request().method() === 'POST' ? route.abort() : route.continue(),
     );
-    await asked.getByRole('button', { name: 'Approve order' }).click();
+    await asked.getByRole('button', { name: 'Approve the order' }).click();
     await expect(asked.getByRole('alert')).toBeVisible();
     await asked.getByRole('button', { name: 'Not now' }).click();
     await page.unroute('**/procurement/orders/**');
@@ -327,23 +385,25 @@ test.describe('as the Executive of every company', () => {
     await expect(asked.getByText('for ₹34,220.00 with GST')).toBeVisible();
     await expect(asked.getByRole('alert')).toHaveCount(0);
     // A double press approves once: the second finds the button held.
-    await asked.getByRole('button', { name: 'Approve order' }).dblclick();
+    await asked.getByRole('button', { name: 'Approve the order' }).dblclick();
     await expect(asked).toHaveCount(0);
-    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('To send', { exact: true }).first()).toBeVisible();
 
-    const sent = page.getByRole('button', { name: 'Mark sent' });
+    const sent = page.getByRole('button', { name: 'Mark as sent', exact: true });
     await sent.click();
-    const marking = page.getByRole('dialog', { name: /^Mark purchase order .* sent$/ });
-    await expect(marking.getByText(SNAPSHOT_VENDORS.cables)).toBeVisible();
+    const marking = page.getByRole('alertdialog', { name: /^Mark purchase order .* as sent\?$/ });
+    await expect(marking.getByText(`It goes to ${SNAPSHOT_VENDORS.cables}`)).toBeVisible();
     await expect(marking.getByText('₹34,220.00')).toBeVisible();
     await expectNoAxeViolations(page);
-    await marking.getByRole('button', { name: 'Mark sent' }).dblclick();
+    await marking.getByRole('button', { name: 'Mark as sent' }).dblclick();
     await expect(marking).toHaveCount(0);
-    await expect(page.getByText('Sent', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('On its way', { exact: true }).first()).toBeVisible();
     await expect(sent).toHaveCount(0);
-    // The keyboard is at the sheet's next action, not at the top of the page.
+    // The keyboard is at what the order waits for next, not at the top of the page.
     await expect(
-      page.getByRole('group', { name: /^Actions for purchase order / }).locator(':focus'),
+      page
+        .getByRole('group', { name: /^What purchase order .* waits for$/ })
+        .and(page.locator(':focus, :has(:focus)')),
     ).toHaveCount(1);
   });
 });
@@ -353,22 +413,22 @@ test.describe('as the Executive who narrows the top bar while writing an order',
 
   test('saves it once for that company, and is told when it has moved on', async ({ page }) => {
     await page.goto('/procurement/orders/new');
-    // Another company is chosen, then the top bar is narrowed: the shell asks about the change
-    // first, and the order is then the top bar's.
-    const company = await hydrated(page.getByLabel('Company', { exact: true }));
-    await company.selectOption({ label: 'Shakti Motor Pumps' });
-    await page.getByRole('button', { name: 'Showing All companies. Choose a company' }).click();
+    // Another company is chosen, then the top bar is narrowed: the order is the top bar's.
+    await hydrated(page.getByRole('combobox', { name: 'Vendor' }));
+    const companies = page.getByRole('group', { name: 'Which company buys?' });
+    await companies.getByText('Shakti Motor Pumps', { exact: true }).click();
+    // What was chosen would go with the company, so the top bar asks first.
+    await page.getByRole('button', { name: /^Showing .*\. Choose a company$/ }).click();
     await page.getByRole('menuitemradio', { name: 'Shakti Supreme' }).click();
-    const question = page.getByRole('dialog', { name: 'Leave without saving?' });
-    await question.getByRole('button', { name: 'Leave' }).click();
+    const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await leave.getByRole('button', { name: 'Leave' }).click();
     await expect(
       page.getByRole('button', { name: 'Showing Shakti Supreme. Choose a company' }),
     ).toBeVisible({ timeout: 30_000 });
-    await expect(company).toHaveCount(0);
-    const vendor = await hydrated(page.getByLabel('Vendor', { exact: true }));
-    await vendor.selectOption({ label: SNAPSHOT_VENDORS.cables });
+    await expect(companies).toHaveCount(0);
+    await chooseVendor(page, SNAPSHOT_VENDORS.cables);
     await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
-    await page.getByLabel('Add an item').selectOption({ label: 'Solar cable 4 sq mm (JRN-CBL-4)' });
+    await addItem(page, 'Solar cable 4 sq mm');
     await page.getByLabel('Quantity').fill('10');
     await page.getByLabel('Rate before GST').fill('72.50');
 
@@ -381,25 +441,25 @@ test.describe('as the Executive who narrows the top bar while writing an order',
       await opened;
       await route.continue();
     });
-    const save = page.getByRole('button', { name: 'Save draft' });
+    const save = button(page, 'Save the draft');
     await save.click();
     await expect(page.getByText(/^Purchase order .* saved as a draft\.$/)).toBeVisible();
     await expect(save).toBeDisabled();
     open();
-    await expect(page.getByRole('heading', { name: /^Purchase order SS\// })).toBeVisible();
+    await expect(orderPage(page, 'SS/')).toBeVisible();
 
     // Approved in another tab meanwhile: no question is asked, and the sheet shows where it stands.
-    const approve = await hydrated(page.getByRole('button', { name: 'Approve', exact: true }));
+    const approve = await hydrated(page.getByRole('button', { name: /^Approve ₹/ }));
     const other = await page.context().newPage();
     await other.goto(page.url());
-    await (await hydrated(other.getByRole('button', { name: 'Approve', exact: true }))).click();
-    await other.getByRole('dialog').getByRole('button', { name: 'Approve order' }).click();
-    await expect(other.getByText('Approved', { exact: true }).first()).toBeVisible();
+    await (await hydrated(other.getByRole('button', { name: /^Approve ₹/ }))).click();
+    await other.getByRole('alertdialog').getByRole('button', { name: 'Approve the order' }).click();
+    await expect(other.getByText('To send', { exact: true }).first()).toBeVisible();
     await other.close();
     await approve.click();
     await expect(page.getByText('This order changed while the page was open.')).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page.getByText('To send', { exact: true }).first()).toBeVisible();
     await expect(approve).toHaveCount(0);
   });
 });
@@ -409,18 +469,16 @@ test.describe('as the Executive of the snapshot company', () => {
 
   test('sees the order sheet with its rates and totals', async ({ page }) => {
     await page.goto(`/procurement/orders/${PURCHASE_ORDER_IDS.snapshotOrder}`);
-    await expect(
-      page.getByRole('heading', { name: `Purchase order ${PURCHASE_ORDER_JOURNEY.snapshotNo}` }),
-    ).toBeVisible();
-    await expect(page.getByRole('columnheader', { name: 'Rate' })).toBeVisible();
+    await expect(orderPage(page, PURCHASE_ORDER_JOURNEY.snapshotNo)).toBeVisible();
+    await expect(page.getByText('₹70.25').filter({ visible: true }).first()).toBeVisible();
     // 300 m at ₹70.25 within Rajasthan at 18 %: ₹21,075 + ₹1,896.75 + ₹1,896.75 = ₹24,868.50.
-    await expect(page.getByText('₹24,869.00')).toBeVisible();
+    await expect(page.getByText('₹24,869.00').filter({ visible: true }).first()).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'purchase-order-sheet');
-    // Download PDF asks the render worker for the PDF (here, in the app's own process) and saves
+    // Download the PDF asks the render worker for the PDF (here, in the app's own process) and saves
     // the stored file once it is there.
     const download = page.waitForEvent('download');
-    await (await hydrated(page.getByRole('button', { name: 'Download PDF' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Download the PDF' }))).click();
     expect((await download).suggestedFilename()).toBe(
       `Purchase order ${PURCHASE_ORDER_JOURNEY.snapshotNo.replaceAll('/', '-')}.pdf`,
     );
@@ -436,23 +494,26 @@ test.describe('as the General Manager of the snapshot company', () => {
   test.use(signedInAs('snapshotManager'));
 
   test('sees orders and the order sheet with no rate or amount anywhere', async ({ page }) => {
+    // The address the list had for its approved orders opens those that wait to be sent.
     await page.goto('/procurement/orders?state=approved');
-    const grid = dataGrid(page, 'Approved purchase orders');
-    await expect(rowOf(grid, PURCHASE_ORDER_JOURNEY.snapshotNo)).toBeVisible();
+    const order = page
+      .getByRole('row', { name: new RegExp(PURCHASE_ORDER_JOURNEY.snapshotNo) })
+      .or(page.getByRole('listitem').filter({ hasText: PURCHASE_ORDER_JOURNEY.snapshotNo }))
+      .filter({ visible: true });
+    await expect(order).toBeVisible();
     await expect(page.getByRole('link', { name: 'New purchase order' })).toHaveCount(0);
+    await expect(page.getByText('₹')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'purchase-orders-list');
 
-    await rowOf(grid, PURCHASE_ORDER_JOURNEY.snapshotNo).getByRole('link').click();
-    await expect(
-      page.getByRole('heading', { name: `Purchase order ${PURCHASE_ORDER_JOURNEY.snapshotNo}` }),
-    ).toBeVisible();
+    await order.getByRole('link').first().click();
+    await expect(orderPage(page, PURCHASE_ORDER_JOURNEY.snapshotNo)).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Rate' })).toHaveCount(0);
     await expect(page.getByText('₹')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Mark sent' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark as sent' })).toHaveCount(0);
     // The PDF prints the rates, so it is neither offered nor served to the General Manager.
-    await expect(page.getByRole('button', { name: 'Download PDF' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download the PDF' })).toHaveCount(0);
     const pdf = await page.request.get(
       `/procurement/orders/${PURCHASE_ORDER_IDS.snapshotOrder}/pdf`,
     );
@@ -460,10 +521,13 @@ test.describe('as the General Manager of the snapshot company', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'purchase-order-sheet-no-rates');
 
-    // The order sheet has no procurement tabs: the receipts list is opened from the orders list.
-    await page.goto('/procurement/orders?state=approved');
-    await page.getByRole('link', { name: 'Goods received' }).click();
-    await expect(page.getByRole('heading', { name: 'Goods received', level: 1 })).toBeVisible();
+    // What came in, at the address the receipts had.
+    await page.goto('/procurement/receipts');
+    await expect(
+      page
+        .getByRole('navigation', { name: 'Views of the purchase orders' })
+        .getByRole('link', { name: /^Received/ }),
+    ).toHaveAttribute('aria-current', 'page');
     await expect(page.getByText('₹')).toHaveCount(0);
     await expectNoAxeViolations(page);
   });

@@ -147,6 +147,12 @@ import {
   listPurchaseOrders,
   listReorderRules,
 } from '../../src/queries/procurement/order-queries';
+// vs-buying: the buying lists and the kinds a person may bring in.
+import { listImportKinds } from '../../src/queries/imports/import-kinds';
+import { readPurchaseArrivals } from '../../src/queries/procurement/purchase-arrivals';
+import { listPurchaseWork, readPurchaseTabs } from '../../src/queries/procurement/purchase-work';
+import { readPurchaseOrderWorth } from '../../src/queries/procurement/purchase-worth';
+import { listVendorWork, readVendorTabs } from '../../src/queries/procurement/vendor-work';
 import { listSizingPumps } from '../../src/queries/catalogue/list-sizing-pumps';
 import {
   dialNumber,
@@ -199,6 +205,7 @@ import {
   getImportJob,
   getImportReconciliation,
   listImportJobs,
+  readImportTabs,
   listImportRows,
   listImportTemplates,
 } from '../../src/queries/imports/import-queries';
@@ -747,6 +754,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // The retention job's dry run, which only the worker principal may run.
   countStaleLeads: (ctx) => countStaleLeads(ctx, { entityId: 1 }),
   listImportJobs: (ctx) => listImportJobs(ctx, { entityId: 1, limit: 20 }),
+  readImportTabs: (ctx) => readImportTabs(ctx),
   listImportRows: (ctx) => listImportRows(ctx, { entityId: 1, jobId: newId(), limit: 20 }),
   listImportTemplates: (ctx) => listImportTemplates(ctx, { entityId: 1, kind: 'leads' }),
   listEntities: (ctx) => listEntities(ctx),
@@ -1089,6 +1097,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getReceiveGoods: (ctx) => getReceiveGoods(ctx, { purchaseOrderId: newId() }, QUOTES_AT),
   listGoodsReceipts: (ctx) => listGoodsReceipts(ctx, { entityId: 1, limit: 20 }),
   listReorderRules: (ctx) => listReorderRules(ctx, { entityId: 1, itemId: newId() }),
+  // vs-buying: the same reads with records in `buying-work.test.ts`, on both pools too.
+  listPurchaseWork: (ctx) => listPurchaseWork(ctx, { view: 'attention', limit: 20 }, QUOTES_AT),
+  readPurchaseTabs: (ctx) => readPurchaseTabs(ctx, {}, QUOTES_AT),
+  readPurchaseOrderWorth: (ctx) =>
+    readPurchaseOrderWorth(ctx, { purchaseOrderIds: [newId()] }, QUOTES_AT),
+  readPurchaseArrivals: (ctx) => readPurchaseArrivals(ctx, { purchaseOrderId: newId() }),
+  listVendorWork: (ctx) => listVendorWork(ctx, { limit: 20 }, QUOTES_AT),
+  readVendorTabs: (ctx) => readVendorTabs(ctx),
+  listImportKinds: (ctx) => listImportKinds(ctx),
   // F4 expense capture
   getMyExpenses: (ctx) => getMyExpenses(ctx),
   // FN5 expense approval and reimbursement

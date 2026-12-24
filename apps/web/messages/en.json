@@ -1049,7 +1049,8 @@
     "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
     "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
     "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
-    "price_list_not_draft": "This price was not saved, because the price list has been approved and is no longer a draft. Refresh the page, then use Set a price."
+    "price_list_not_draft": "This price was not saved, because the price list has been approved and is no longer a draft. Refresh the page, then use Set a price.",
+    "import_job_transition_not_allowed": "This import cannot do that now. Refresh the page to see where it stands."
   },
   "auth": {
     "signIn": {
@@ -2047,47 +2048,98 @@
   "mail": {
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
-      "body": "Hello {name},\n\nYour Shakti Prime access is ready. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "intro": "Choose a password, and you can sign in to Shakti Prime.",
+      "unexpectedHow": "You can ignore it."
     },
     "resetPassword": {
       "subject": "Choose a new Shakti Prime password",
-      "body": "Hello {name},\n\nOpen this link to choose a new password for Shakti Prime:\n{url}\n\nThe link works for one hour, and only the newest link works. If you didn't ask for this, you can ignore this email; your password stays as it is.\n\nShakti Prime"
+      "heading": "{name}, choose a new password",
+      "intro": "Someone asked for a new password for your Shakti Prime account on {when} (India time).",
+      "choose": "Choose a new password",
+      "until": "This works once, for one hour: until {until} (India time). Only the newest link works.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "You can ignore this email. Your password stays as it is."
     },
     "signInAttempts": {
-      "subject": "Someone tried to sign in to your Shakti Prime account",
-      "body": "Hello {name},\n\nSomeone has entered a wrong password for your Shakti Prime account several times, the last on {when} (India time). If it was you, there is nothing to do.\n\nIf it wasn't, tell your manager today and change your password: press your name at the foot of the menu on any screen and choose \"Password and devices\".\n\nShakti Prime"
+      "subject": "Someone typed a wrong password for your Shakti Prime account",
+      "heading": "{name}, was this you?",
+      "intro": "A wrong password was typed several times for your Shakti Prime account. The last time was on {when} (India time). It may have been you.",
+      "changePassword": "Change my password",
+      "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
+      "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
+      "ifNotHow": "Change your password now, and tell your manager today.",
+      "find": "To find the box yourself",
+      "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
     "twoFactorReset": {
       "subject": "Your Shakti Prime authenticator app was reset",
-      "body": "Hello {name},\n\nAn Executive has reset the authenticator app on your Shakti Prime account, and you have been signed out everywhere. Sign in again with your password and set up the authenticator app on your phone when Shakti Prime asks you to. If you didn't ask for this, tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, your authenticator app was reset",
+      "intro": "An Executive reset the authenticator app of your Shakti Prime account on {when} (India time). You have been signed out everywhere, and the earlier codes no longer work.",
+      "next": "What to do now",
+      "nextHow": "Sign in again with your password. Set up the authenticator app on your phone when Shakti Prime asks you to.",
+      "unexpected": "If you did not ask for this",
+      "unexpectedHow": "Tell your manager today."
     },
     "passwordChanged": {
       "subject": "Your Shakti Prime password was changed",
-      "body": "Hello {name},\n\nThe password of your Shakti Prime account was changed on {when} (India time). Every other device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't change it, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, your password was changed",
+      "intro": "The password of your Shakti Prime account was changed on {when} (India time) by someone who was signed in to it. Every other device has been signed out, from the website and the field app alike."
     },
     "passwordReset": {
-      "subject": "A new Shakti Prime password was chosen",
-      "body": "Hello {name},\n\nA new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device signed in to your account, website and field app alike, has been signed out.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "subject": "A new Shakti Prime password was chosen from a link",
+      "heading": "{name}, a new password was chosen from a link",
+      "intro": "A new password was chosen for your Shakti Prime account on {when} (India time), with a link sent to this email address. Every device has been signed out, from the website and the field app alike."
     },
     "authenticatorSetUp": {
       "subject": "An authenticator app was set up for Shakti Prime",
-      "body": "Hello {name},\n\nAn authenticator app was set up for your Shakti Prime account on {when} (India time), with a new set of backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.\n\nIf you didn't do this, tell your manager today, so an Executive can reset the app, and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, an authenticator app was set up",
+      "intro": "An authenticator app was set up for your Shakti Prime account on {when} (India time), with new backup codes. From now on Shakti Prime asks for a code from that app each time you sign in.",
+      "ifNotHow": "Tell your manager today, so an Executive can reset the app. Then choose a new password with \"{forgot}\" on the sign-in page."
     },
     "backupCodesNew": {
       "subject": "New Shakti Prime backup codes were made",
-      "body": "Hello {name},\n\nA new set of backup codes was made for your Shakti Prime account on {when} (India time). The earlier codes no longer work.\n\nIf you didn't do this, tell your manager today and choose a new password with \"Forgot your password?\" on the sign-in screen.\n\nShakti Prime"
+      "heading": "{name}, new backup codes were made",
+      "intro": "New backup codes were made for your Shakti Prime account on {when} (India time). The earlier codes no longer work."
     },
     "purchaseOrder": {
       "subject": "Purchase order {number} from {company}",
-      "body": "Hello {name},\n\nPlease find our purchase order {number} attached. Reply to this email with any question about it.\n\n{signature}"
+      "heading": "Purchase order {number}",
+      "greeting": "Hello {name},",
+      "attached": "Our purchase order {number} is attached to this email as a PDF.",
+      "reply": "If you have a question about it, reply to this email."
     },
     "invitation": {
       "subject": "{inviter} invited you to Shakti Prime",
-      "body": "Hello {name},\n\n{inviter} has invited you to Shakti Prime, the system used for the daily work of {companies}. Open this link to choose your password:\n{url}\n\nThe link works for one day. If it has stopped working, open {site}, choose \"Forgot your password?\" and type this email address to get a new link.\n\nOnce you have chosen your password, sign in at {site} with this email address.\n\nIf you don't know {inviter} or didn't expect this email, you can ignore it.\n\nShakti Prime"
+      "heading": "{name}, your sign-in is ready",
+      "intro": "{inviter} invited you to Shakti Prime, the system used for the daily work of {companies}.",
+      "role": "{count, plural, one {Your role is {role}.} other {Your role in each of them is {role}.}}",
+      "roles": "Your role in each of them:",
+      "roleIn": "{company}: {role}",
+      "choose": "Choose your password",
+      "until": "This works once, for one day: until {until} (India time).",
+      "later": "When you sign in later",
+      "laterHow": "Open {site}, press \"{signIn}\", and use this email address and the password you chose.",
+      "stopped": "If the link has stopped working",
+      "stoppedHow": "Open {site}, press \"{signIn}\", then \"{forgot}\", and type this email address. A new link comes to you.",
+      "unexpected": "If you did not expect this email",
+      "unexpectedHow": "Ask {inviter}. If you don't know them, you can ignore it."
     },
     "authenticatorCodeReused": {
       "subject": "A Shakti Prime authenticator code was used twice",
-      "body": "Hello {name},\n\nA code from your authenticator app was used twice within two minutes for your Shakti Prime account on {when} (India time). The second time was refused.\n\nIf you pressed the button twice, there is nothing to do.\n\nIf you didn't, someone may know your password. Choose a new one with \"Forgot your password?\" on the sign-in screen, and tell your manager today.\n\nShakti Prime"
+      "heading": "{name}, an authenticator code was used twice",
+      "intro": "A code from your authenticator app was used twice within two minutes for your Shakti Prime account. The second time was on {when} (India time), and it was refused.",
+      "twice": "If you pressed the button twice",
+      "ifNot": "If you did not",
+      "ifNotHow": "Someone may know your password. Choose a new one with \"{forgot}\" on the sign-in page, and tell your manager today."
+    },
+    "foot": "Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.",
+    "ifYou": {
+      "when": "If it was you",
+      "how": "There is nothing to do."
+    },
+    "ifNotYou": {
+      "when": "If it was not you",
+      "how": "Tell your manager today, and choose a new password with \"{forgot}\" on the sign-in page."
     }
   },
   "roles": {
@@ -2870,7 +2922,8 @@
     "notInTeam": "You are not in a team yet. Ask an Executive to add you to one.",
     "tryAgain": "Try again",
     "shown": "{count, plural, one {{count, number} shown} other {{count, number} shown}}",
-    "firstShown": "The first {count, number} are shown. Search or filter to find the others."
+    "firstShown": "The first {count, number} are shown. Search or filter to find the others.",
+    "findTheRest": "The list ends here. Search to find the rest."
   },
   "companies": {
     "title": "Companies",
@@ -4138,7 +4191,9 @@
       "teamCreate": "Team added",
       "teamRename": "Team renamed",
       "teamArchive": "Team archived",
-      "leaveWithdraw": "Approved leave cancelled"
+      "leaveWithdraw": "Approved leave cancelled",
+      "importDiscard": "Import thrown away",
+      "itemRestore": "Item sold again"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -4286,7 +4341,8 @@
       "teamArchived": "Team archived",
       "leaveChanged": "Approved leave cancelled or shortened",
       "staffSignInChanged": "Sign-in changed on a staff record",
-      "visitPeopleChanged": "People who go on visits changed"
+      "visitPeopleChanged": "People who go on visits changed",
+      "importDiscarded": "Import thrown away"
     },
     "sheet": {
       "title": "{action}",
@@ -4910,7 +4966,9 @@
       "movedInboxItems": "Agent Inbox items moved",
       "onlyApprover": "Approved by the only person who could",
       "cancelReasonGiven": "A reason was given",
-      "handedInOn": "Papers handed in on"
+      "handedInOn": "Papers handed in on",
+      "clearedRows": "Rows cleared",
+      "heldBackRows": "Rows left out to check again"
     },
     "values": {
       "percent": "{value}%",
@@ -5480,9 +5538,7 @@
     },
     "label": {
       "serial": "Serial number",
-      "item": "Item code",
       "hub": "Hub",
-      "package": "Package",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
       "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
@@ -5674,7 +5730,9 @@
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
       "print": "Print",
-      "empty": "The records held no stock here when this count started."
+      "empty": "The records held no stock here when this count started.",
+      "foundFrom": "The records had it in bin {bin}, {hub}.",
+      "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
@@ -5904,21 +5962,6 @@
     }
   },
   "imports": {
-    "title": "Imports",
-    "intro": "Add many records at once from a spreadsheet, such as leads, customers, vendors or stock, and see the files added before.",
-    "add": "New import",
-    "caption": "Imports",
-    "empty": "No imports yet. Add a spreadsheet to start.",
-    "columns": {
-      "file": "File",
-      "status": "Status",
-      "total": "Rows in file",
-      "valid": "Ready to add",
-      "committed": "Rows added",
-      "company": "Company",
-      "startedBy": "Started by",
-      "started": "Started"
-    },
     "state": {
       "uploaded": "Columns to match",
       "mapped": "Rows to check",
@@ -5926,12 +5969,8 @@
       "committing": "Adding",
       "committed": "Added",
       "rolled_back": "Undone",
-      "failed": "Stopped"
-    },
-    "formerMember": "A former team member",
-    "fileSize": {
-      "kb": "{value} KB",
-      "mb": "{value} MB"
+      "failed": "Stopped",
+      "discarded": "Thrown away"
     },
     "steps": {
       "label": "Steps of this import",
@@ -5939,103 +5978,76 @@
       "map": "Match the columns",
       "check": "Check the rows",
       "add": "Add the rows",
-      "status": {
-        "done": "(done)",
-        "current": "(current step)",
-        "next": "(still to come)"
-      }
+      "progress": "Step {step} of {steps}: {name}",
+      "next": "Next: {name}",
+      "all": "See every step",
+      "done": "Done",
+      "now": "Now",
+      "toCome": "To come"
     },
     "upload": {
-      "title": "New import",
-      "intro": "Choose a spreadsheet and say what it holds. You match its columns and check every row before anything is added.",
-      "noCompany": "You can't add imports in the companies you are viewing. Switch company or ask your manager.",
-      "company": "Company",
-      "companyHelper": "The rows are added to this company.",
-      "choose": "Choose one",
-      "kind": "What the file holds",
-      "kinds": {
-        "leads": "Leads",
-        "accounts": "Customers",
-        "pin_codes": "PIN code list",
-        "vendors": "Vendors",
-        "opening_stock": "Opening stock",
-        "items": "Catalogue items",
-        "installed_base": "Installed base"
-      },
-      "file": "Spreadsheet file",
-      "fileHelper": "A CSV file or an Excel file saved as .xlsx, up to {megabytes} MB and {rows} rows. Put the column headings in the top row.",
+      "company": "Which company is it for?",
+      "file": "The file",
+      "fileHelper": "An Excel file saved as .xlsx or a CSV file, with the names of the columns in its top row. Up to {megabytes} MB and {rows} rows.",
       "submit": "Read the file",
-      "cancel": "Cancel",
       "done": "{count, plural, one {We read {shown} row from {file}.} other {We read {shown} rows from {file}.}}",
-      "kindHelpers": {
-        "leads": "Each row becomes a new lead with its customer.",
-        "accounts": "Each row becomes a customer of this company, or of the company a Company column names. Rows with the same mobile number become one customer.",
-        "pin_codes": "The India Post list of post offices and their PIN codes. It fills in the tehsil and district of every site, for all four companies.",
-        "vendors": "Each row becomes a vendor of the group. A row with the GSTIN of a vendor already on the list updates that vendor and adds the row’s person to it.",
-        "opening_stock": "Each row is stock of this company in one hub and bin at go-live, with its cost; one row per serial number for an item tracked by serial. Opening stock is entered once per company.",
-        "items": "The group's items with their codes, HSN codes, units, warranties and barcodes. A code already in the catalogue changes that item; a new code adds one. Pumps, motors, solar modules, controllers, pipes and inverters need their details, so add new ones of those on the item sheet.",
-        "installed_base": "Each row is a product with a serial number that this company sold earlier, with the customer's mobile number and the delivery date, so a warranty claim can be raised on it. Add the customers first. Stock does not change."
-      },
       "chooseCompanyFirst": "Choose the company first, then the file.",
       "checkingLong": "Uploaded. The check is taking a while. Choose Read the file in a moment.",
-      "ready": "Uploaded and checked. Reading the file."
-    },
-    "job": {
-      "title": "Import of {file}",
-      "meta": "{company}, {count, plural, one {{shown} row} other {{shown} rows}}, started {date}",
-      "back": "All imports"
+      "ready": "Uploaded and checked. Reading the file.",
+      "reading": "Reading the file",
+      "companyMissing": "Choose the company the file is for.",
+      "fileMissing": "Choose the file first, and wait until it is uploaded.",
+      "readyFile": "Get the file to fill in"
     },
     "map": {
-      "title": "Match the columns",
-      "intro": "{kind, select, leads {Tell us which column of your file holds each detail. The customer name and mobile number must come from the file.} accounts {Tell us which column of your file holds each detail. The customer name and mobile number must come from the file. A Company column, if your file has one, names each customer's company.} vendors {Tell us which column of your file holds each detail. The vendor name must come from the file. Match the GSTIN too if your file has one: it updates a vendor already on the list instead of adding it again.} opening_stock {Tell us which column of your file holds each detail. The hub code, bin code, item code, quantity and cost per unit must come from the file.} installed_base {Tell us which column of your file holds each detail. The item code, serial number, the customer's mobile number and the delivery date must come from the file.} items {Tell us which column of your file holds each detail. The item code must come from the file: a code already in the catalogue changes that item, and a new code adds one.} pin_codes {Tell us which column of your file holds each detail. The PIN code, post office and district must come from the file.} other {Tell us which column of your file holds each detail.}}",
-      "template": "Saved column layout",
-      "templateNone": "Match the columns myself",
-      "templateHelper": "Use a layout you saved from an earlier file.",
-      "column": "Column in your file",
-      "notInFile": "Not in the file",
-      "everyRow": "For rows with this empty",
+      "title": "{kind, select, leads {Match the columns of leads} accounts {Match the columns of customers} vendors {Match the columns of vendors} items {Match the columns of items} opening_stock {Match the columns of opening stock} installed_base {Match the columns of products} pin_codes {Match the columns of PIN codes} other {Match the columns}}",
+      "template": "Matched like",
+      "templateNone": "No earlier file",
+      "templateHelper": "How you matched an earlier file of this kind.",
+      "notInFile": "Not in your file: {fields}. You can fill it in later.",
+      "everyRow": "When the file does not say",
       "leaveEmpty": "Leave empty",
-      "firstRow": "Top row of the file: {value}",
-      "firstRowEmpty": "Top row of the file: empty",
-      "saveAs": "Save this layout as",
-      "saveAsHelper": "Give it a name to use it again for the next file. Leave it empty to skip.",
-      "problems": {
-        "columnRequired": "Choose the column that holds this.",
-        "columnRepeated": "This column is chosen for another detail too. Choose each column once.",
-        "pipelineRequired": "Choose the column that holds the line of business, or one line of business for every row."
-      },
-      "fixProblems": "Some details need attention. Check the marked ones.",
+      "saveAs": "Name for this way of matching",
       "submit": "Check the rows",
-      "cancel": "Cancel"
+      "caption": "The columns of your file",
+      "columns": {
+        "column": "In your file",
+        "first": "First row",
+        "field": "Goes into"
+      },
+      "emptyCell": "Empty",
+      "fieldOf": "Where “{column}” goes",
+      "choose": "Choose a place",
+      "taken": "{field}, now from “{column}”",
+      "needed": "Must be there",
+      "unmatched": "Left out unless you choose",
+      "identity": "Holds Aadhaar numbers, so it is left out",
+      "identityFirst": "Left out, and never kept",
+      "allMatched": "Everything that must be there is matched.",
+      "stillNeeded": "Still to match: {fields}.",
+      "noPlace": "{count, plural, one {One column of your file, {columns}, has no place yet.} other {{shown} columns of your file have no place yet: {columns}.}}",
+      "missing": "Choose the column that holds this: {fields}.",
+      "everyRowNote": "What to write in a row that leaves it empty.",
+      "pipelineRequired": "Choose the column that holds the line of business, or one line of business for every row.",
+      "sameNextTime": "Match the next file like this one in the same way",
+      "saveAsMissing": "Give it a name of at least 2 letters.",
+      "keep": "Keep as it was",
+      "chooseOne": "Choose one"
     },
     "check": {
-      "title": "Check the rows",
-      "intro": "Every row was checked before anything is added. Only the rows that are ready are added.",
-      "mappedIntro": "The columns are matched. Check the rows to see which ones can be added.",
+      "title": "{kind, select, leads {Check the leads} accounts {Check the customers} vendors {Check the vendors} items {Check the items} opening_stock {Check the opening stock} installed_base {Check the products} pin_codes {Check the PIN codes} other {Check the rows}}",
       "check": "Check the rows",
-      "counts": {
-        "label": "Rows of this file",
-        "total": "Rows in the file",
-        "valid": "Ready to add",
-        "invalid": "Need correcting",
-        "skipped": "Repeated in the file",
-        "committed": "Added"
-      },
-      "view": "Show",
       "views": {
-        "attention": "Rows that need correcting",
-        "valid": "Rows ready to add",
-        "skipped": "Rows repeated in the file",
-        "committed": "Rows added",
-        "all": "All rows",
-        "suggested": "Rows that may already be on your list"
+        "attention": "To correct",
+        "valid": "Ready",
+        "skipped": "Repeated",
+        "committed": "Added",
+        "suggested": "On the list already?",
+        "taken_back": "Taken back"
       },
-      "caption": "Rows of this file",
       "columns": {
-        "row": "Row",
         "name": "Customer name",
         "phone": "Mobile number",
-        "status": "Status",
         "findings": "What we found",
         "office": "Post office",
         "pin": "PIN code",
@@ -6045,14 +6057,6 @@
         "sku": "Item code",
         "serial": "Serial number",
         "quantity": "Quantity"
-      },
-      "rowState": {
-        "pending": "Not checked yet",
-        "valid": "Ready",
-        "invalid": "Needs correcting",
-        "committed": "Added",
-        "skipped": "Repeated",
-        "rolled_back": "Taken back"
       },
       "finding": {
         "field": "{field}: {sentence}",
@@ -6066,46 +6070,95 @@
         "vendor": "Same name as a vendor on your list: {vendor}. If it is the same vendor, take this row out of your file and start the import again, so the vendor is not entered twice.",
         "vendorHidden": "Same name as a vendor you can't see. Ask your manager before adding.",
         "sameNameRow": "Same name as row {row}, and no GSTIN here. This row adds a vendor of its own. If both rows are the same vendor, take one out of your file and start the import again.",
-        "vendorGstin": "GSTIN {gstin}"
+        "vendorGstin": "GSTIN {gstin}",
+        "vendorArchived": "Same name as an archived vendor: {vendor}. This row adds a new vendor. If it is the same vendor, take this row out of your file and start the import again, so the vendor stays archived."
       },
       "empty": "No rows to show here.",
-      "notRecorded": "Not in the file",
+      "notRecorded": "Empty",
       "remap": "Change the columns",
-      "commit": "{kind, select, leads {{count, plural, one {Add {shown} lead} other {Add {shown} leads}}} accounts {{count, plural, one {Add {shown} customer} other {Add {shown} customers}}} vendors {{count, plural, one {Add {shown} vendor} other {Add {shown} vendors}}} opening_stock {{count, plural, one {Add {shown} stock row} other {Add {shown} stock rows}}} installed_base {{count, plural, one {Add {shown} serial} other {Add {shown} serials}}} items {{count, plural, one {Add {shown} item} other {Add {shown} items}}} pin_codes {{count, plural, one {Add {shown} office} other {Add {shown} offices}}} other {{count, plural, one {Add {shown} row} other {Add {shown} rows}}}}",
-      "commitHelper": "{count, plural, one {{shown} row that needs correcting or is repeated is left out.} other {{shown} rows that need correcting or are repeated are left out.}}",
-      "suggestedHelper": "{count, plural, one {{shown} row ready to add may already be on your list. Under Show, choose “Rows that may already be on your list” to look at it first.} other {{shown} rows ready to add may already be on your list. Under Show, choose “Rows that may already be on your list” to look at them first.}}",
-      "openingHelper": "Correct every row in your own file and start the import again before you add any. Once some of the stock is added, the rest can't be added from a file.",
-      "correctRows": "Download rows to correct",
+      "correctRows": "Get the rows to correct",
       "correctFileName": "{file} rows to correct.csv",
-      "correctColumn": "What to correct"
+      "correctColumn": "What to correct",
+      "nothingYet": "{about} Nothing is added yet.",
+      "mapped": "The columns are matched. Check the rows to see which ones can be added.",
+      "add": "{kind, select, leads {{count, plural, one {Add {shown} lead} other {Add {shown} leads}}} accounts {{count, plural, one {Add {shown} customer} other {Add {shown} customers}}} vendors {{count, plural, one {Add {shown} vendor} other {Add {shown} vendors}}} items {{count, plural, one {Add {shown} item} other {Add {shown} items}}} opening_stock {{count, plural, one {Add {shown} stock row} other {Add {shown} stock rows}}} installed_base {{count, plural, one {Add {shown} product} other {Add {shown} products}}} pin_codes {{count, plural, one {Add {shown} post office} other {Add {shown} post offices}}} other {{count, plural, one {Add {shown} row} other {Add {shown} rows}}}}",
+      "parts": "Parts of the file",
+      "needYou": "{count, plural, one {{shown} needs correcting} other {{shown} need correcting}}",
+      "notes": {
+        "attention": "Correct these in the file and bring it in again, or leave them out. They do not hold up the others.",
+        "attentionOpening": "Correct every row in your own file and start the import again before you add any. Once some of the stock is added, the rest can't be added from a file.",
+        "suggested": "These rows are ready and will be added all the same. Look at each one first, so that nothing is entered twice.",
+        "valid": "Nothing is wrong with these rows.",
+        "skipped": "Another row of the file says the same, and what each says tells what becomes of it."
+      },
+      "none": "No row of this file can be added",
+      "noneNote": "Get the rows to correct, correct them, and bring the file in again.",
+      "row": "Row {row}",
+      "stays": "What this row changed stays as it is.",
+      "kept": "In use since, so it stays as it is.",
+      "sentBack": {
+        "title": "Nothing was added yet",
+        "customer": "A customer who may be in this file came onto your list after the rows were checked. Look at the rows again before you add them.",
+        "vendor": "A vendor who may be in this file came onto your list after the rows were checked. Look at the rows again before you add them.",
+        "partTitle": "{count, plural, one {{shown} row was added} other {{shown} rows were added}}, and {waiting, plural, one {{waitingShown} waits for you} other {{waitingShown} wait for you}}",
+        "customerPart": "The rest may be customers who came onto your list in the meantime. Look at them before you add them.",
+        "vendorPart": "The rest may be vendors who came onto your list in the meantime. Look at them before you add them."
+      }
     },
     "progress": {
-      "title": "Adding the rows",
+      "title": "{kind, select, leads {{count, plural, one {Adding {shown} lead} other {Adding {shown} leads}}} accounts {{count, plural, one {Adding {shown} customer} other {Adding {shown} customers}}} vendors {{count, plural, one {Adding {shown} vendor} other {Adding {shown} vendors}}} items {{count, plural, one {Adding {shown} item} other {Adding {shown} items}}} opening_stock {{count, plural, one {Adding {shown} stock row} other {Adding {shown} stock rows}}} installed_base {{count, plural, one {Adding {shown} product} other {Adding {shown} products}}} pin_codes {{count, plural, one {Adding {shown} post office} other {Adding {shown} post offices}}} other {{count, plural, one {Adding {shown} row} other {Adding {shown} rows}}}}",
       "count": "{done} of {total} rows added",
       "label": "Rows added so far",
-      "intro": "You can leave this page. Adding carries on, and the list of imports shows where it stands.",
-      "stalled": "Adding has not moved for a while. Carry on from where it stopped.",
-      "resume": "Carry on adding"
+      "intro": "You can leave this page. Adding carries on, and the imports list shows where it stands.",
+      "stalled": "Adding has not moved for a while",
+      "resume": "Carry on adding",
+      "stalledNote": "Carry on from where it stopped. No row is added twice.",
+      "unread": "We can’t see how far it is",
+      "tryAgain": "Look again"
     },
     "failed": {
-      "title": "Adding stopped",
+      "title": "Adding stopped part way",
       "intro": "{done} of {total} rows were added. A row among ready rows {from} to {to} could not be added, so those rows were taken back.",
-      "next": "Undo the import, correct the marked row in your file and add the file again."
+      "next": "Undo the import, correct the marked row in your file and bring it in again."
     },
     "done": {
-      "title": "{kind, select, leads {Leads added} accounts {Customers added} vendors {Vendors added or updated} opening_stock {Opening stock added} installed_base {Installed base added} items {Items added or changed} pin_codes {PIN codes added} other {Rows added}}",
-      "intro": "{kind, select, leads {{count, plural, one {{shown} lead was added from this file.} other {{shown} leads were added from this file.}}} accounts {{count, plural, one {{shown} customer was added from this file, or matched to a customer already in your list.} other {{shown} customers were added from this file, or matched to customers already in your list.}}} installed_base {{count, plural, one {{shown} serial was added to its customer from this file.} other {{shown} serials were added to their customers from this file.}}} items {{count, plural, one {{shown} item was added or changed from this file.} other {{shown} items were added or changed from this file.}}} pin_codes {{count, plural, one {{shown} post office was added or corrected from this file.} other {{shown} post offices were added or corrected from this file.}}} vendors {{count, plural, one {{shown} vendor was added or updated from this file.} other {{shown} vendors were added or updated from this file.}}} opening_stock {{count, plural, one {Stock was added from {shown} row of this file.} other {Stock was added from {shown} rows of this file.}}} other {{count, plural, one {{shown} row was added from this file.} other {{shown} rows were added from this file.}}}}",
-      "rolledBackTitle": "Import undone",
-      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay. The vendors it updated have their earlier details back, except any changed or archived since.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
-      "another": "Start another import",
+      "title": "{kind, select, leads {{count, plural, one {{shown} lead is added} other {{shown} leads are added}}} accounts {{count, plural, one {{shown} customer is added} other {{shown} customers are added}}} vendors {{count, plural, one {{shown} vendor is added} other {{shown} vendors are added}}} items {{count, plural, one {{shown} item is added} other {{shown} items are added}}} opening_stock {{count, plural, one {{shown} stock row is added} other {{shown} stock rows are added}}} installed_base {{count, plural, one {{shown} product is added} other {{shown} products are added}}} pin_codes {{count, plural, one {{shown} post office is added} other {{shown} post offices are added}}} other {{count, plural, one {{shown} row is added} other {{shown} rows are added}}}}",
+      "rolledBackTitle": "This import is taken back",
+      "rolledBackIntro": "{kind, select, leads {The leads from this file were taken back, except any in use since. The customers stay in your customer list.} accounts {The customers from this file were taken back, except any who now have a lead, a recorded consent or another company. Customers it matched to ones already in your list keep the companies it added.} installed_base {The serials from this file were taken back, except any with a warranty claim since. No stock moved.} items {The items this file added were taken out of sale, except any that a kit still sold holds. The changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {The post offices this file added were taken out of the PIN code list. The corrections it made stay.} vendors {The vendors this file added were taken off the list. One that now has a quote, an order or an item is archived, so its records stay, and is counted as taken back. The vendors it updated have their earlier details back, except any changed or archived since, which are counted as kept.} opening_stock {The stock this file added was taken back. You can enter the opening stock again from a corrected file.} other {The rows from this file were taken back.}}",
+      "another": "New import",
       "rollback": "Undo this import",
-      "viewAdded": "{kind, select, leads {See the leads} accounts {See the customers} vendors {See the vendors} opening_stock {See the stock} installed_base {See the customers} items {See the catalogue} pin_codes {See the PIN codes} other {See what was added}}"
+      "viewAdded": "{kind, select, leads {Open the leads} accounts {Open the customers} vendors {Open the vendors} opening_stock {Open the stock} installed_base {Open the customers} items {Open the catalogue} pin_codes {Open the PIN codes} other {Open the list}}",
+      "titleBoth": "{kind, select, leads {{count, plural, one {{shown} lead is added or updated} other {{shown} leads are added or updated}}} accounts {{count, plural, one {{shown} customer is added or updated} other {{shown} customers are added or updated}}} vendors {{count, plural, one {{shown} vendor is added or updated} other {{shown} vendors are added or updated}}} items {{count, plural, one {{shown} item is added or updated} other {{shown} items are added or updated}}} opening_stock {{count, plural, one {{shown} stock row is added or updated} other {{shown} stock rows are added or updated}}} installed_base {{count, plural, one {{shown} product is added or updated} other {{shown} products are added or updated}}} pin_codes {{count, plural, one {{shown} post office is added or updated} other {{shown} post offices are added or updated}}} other {{count, plural, one {{shown} row is added or updated} other {{shown} rows are added or updated}}}}",
+      "nothing": "No row was added",
+      "figures": {
+        "label": "What came of the file",
+        "created": "New",
+        "createdNote": "were not on the list",
+        "attached": "Already on the list",
+        "attachedNote": "brought up to date",
+        "left": "Left out",
+        "leftNote": "needed correcting or were repeated",
+        "undone": "Taken back",
+        "undoneNote": "are off the list again",
+        "kept": "Kept",
+        "keptNote": "in use since",
+        "stayed": "Changed and kept",
+        "stayedNote": "were on the list before"
+      },
+      "whole": "Every row of the file found its place.",
+      "whyLeft": "Why rows were left out",
+      "repeated": "Repeated in the file",
+      "rows": "The rows of the file",
+      "discardedTitle": "This import is thrown away",
+      "discardedIntro": "Nothing was added from this file, so no list changed. The details in its rows are cleared, and the uploaded copy of the file is deleted soon after. Your own file stays on your computer.",
+      "counts": "Get the counts as a file"
     },
     "rollbackDialog": {
       "title": "Undo this import?",
-      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added.} other {This takes back the {shown} leads this file added.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. You can't reverse this.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
-      "submit": "Undo import",
-      "done": "{kind, select, leads {The leads from {file} were taken back.} accounts {The customers from {file} were taken back.} installed_base {The serials from {file} were taken back.} items {The items from {file} were taken out of sale.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}"
+      "intro": "{kind, select, leads {{count, plural, one {This takes back the {shown} lead this file added, unless it is in use since.} other {This takes back the {shown} leads this file added, except any in use since.}} The customers stay in your customer list, because other leads may belong to them. You can't reverse this.} accounts {{count, plural, one {This takes back the {shown} customer this file added.} other {This takes back the {shown} customers this file added.}} A customer who now has a lead, a recorded consent or another company stays, and customers it matched to ones already in your list keep the companies it added. You can't reverse this.} installed_base {{count, plural, one {This takes back the {shown} serial this file added.} other {This takes back the {shown} serials this file added.}} A serial with a warranty claim since stays with its customer. You can't reverse this.} items {This takes the items this file added out of sale. An item a kit still sold holds stays, and the changes it made to items already in the catalogue stay. Adding the same file again puts the items back on sale.} pin_codes {This takes the post offices this file added out of the PIN code list. The corrections it made to offices already listed stay. You can't reverse this.} vendors {This takes the vendors this file added off the list. One that now has a quote, an order or an item is archived instead. The vendors it updated get their earlier details back, except any changed or archived since. You can't reverse this.} opening_stock {{count, plural, one {This takes back the stock from {shown} row of this file.} other {This takes back the stock from {shown} rows of this file.}} If any of it has moved since, nothing is taken back. You can't reverse this.} other {This takes back the rows this file added. You can't reverse this.}}",
+      "submit": "Undo the import",
+      "done": "{kind, select, leads {The leads from {file} were taken back, except any in use since.} accounts {The customers from {file} were taken back, except any in use since.} installed_base {The serials from {file} were taken back, except any with a claim since.} items {The items from {file} were taken out of sale, except any in a kit.} pin_codes {The post offices from {file} were taken out.} vendors {The vendors from {file} were taken back.} opening_stock {The stock from {file} was taken back.} other {The rows from {file} were taken back.}}",
+      "keep": "Keep what was added"
     },
     "fields": {
       "contactName": "Customer name",
@@ -6117,7 +6170,7 @@
       "village": "Village",
       "pin": "PIN code",
       "sourceCode": "Lead source",
-      "pipelineKey": "Pipeline",
+      "pipelineKey": "Line of business",
       "referralCode": "Referral code",
       "row": "Whole row",
       "company": "Company",
@@ -6163,7 +6216,7 @@
       "invalid": "We don't recognise this value. Use one of the choices in the list.",
       "too_long": "This is too long. Shorten it in the file.",
       "phone_invalid": "Please check the phone number. Enter the 10-digit mobile number.",
-      "pipeline_unknown": "This pipeline is not set up for this company. Use one from the list.",
+      "pipeline_unknown": "This line of business is not set up for this company. Use one from the list.",
       "source_unknown": "This lead source is not in the list. Use one from the list or leave it blank.",
       "commit_failed": "This row could not be added, so the rows added with it were taken back. Undo the import, correct the row in your file and add it again.",
       "customer_held_by_colleague": "A colleague already looks after this customer. Ask your team lead to pass this lead to them.",
@@ -6197,8 +6250,6 @@
       "warranty_unknown": "This item has no warranty months in the catalogue. Add a Warranty until column, or set the item's warranty first."
     },
     "reconcile": {
-      "title": "What happened to each row",
-      "intro": "Every row of the file is counted once. The counts add up to the rows in the file, so you can check them against the file you sent.",
       "lines": {
         "rowsIn": "Rows in the file",
         "created": "Added as new records",
@@ -6206,15 +6257,15 @@
         "skipped": "Repeated in the file",
         "refused": "Not added",
         "waiting": "Checked, not added yet",
-        "undone": "Added, then taken back"
+        "undone": "Added, then taken back",
+        "kept": "Kept, because it is in use"
       },
-      "reasonsTitle": "Why rows were not added",
       "reasons": {
         "required": "Something required was missing",
         "invalid": "A value was not recognised",
         "too_long": "A value was too long",
         "phone_invalid": "The phone number was wrong",
-        "pipeline_unknown": "The pipeline was not set up",
+        "pipeline_unknown": "The line of business was not set up",
         "source_unknown": "The lead source was not in the list",
         "commit_failed": "Adding stopped at this row",
         "customer_held_by_colleague": "A colleague looks after the customer",
@@ -6249,8 +6300,7 @@
       },
       "csvLine": "What happened",
       "csvRows": "Rows",
-      "csvFileName": "{file} row counts.csv",
-      "downloadCsv": "Download as CSV"
+      "csvFileName": "{file} row counts.csv"
     },
     "privacy": {
       "title": "What this import does not keep",
@@ -6258,14 +6308,65 @@
       "masked": "{count, plural, one {One Aadhaar number written in another column was hidden, all but its last four digits.} other {{shown} Aadhaar numbers written in other columns were hidden, all but their last four digits.}}",
       "fileDeleted": "The uploaded file was deleted on {date}, once the import no longer needed it.",
       "purged": "The names, numbers and other details in the rows were cleared on {date}. The counts stay.",
-      "purgedTitle": "This import was left unfinished",
-      "purgedIntro": "Nothing was added from it for a long time, so the details in its rows were cleared. Upload the file again to import it.",
-      "uploadAgain": "Upload the file again"
+      "purgedTitle": "This import was left too long",
+      "purgedIntro": "It was not finished in time, so what its rows said was cleared. Nothing was added. Bring the file in again.",
+      "uploadAgain": "Choose the file again",
+      "purgedPart": "{count, plural, one {{shown} row was added, and it stays.} other {{shown} rows were added, and they stay.}} The others were not finished in time, so what they said was cleared. Bring the file in again to add them. The check says which rows may already be on your list."
     },
     "fileErrors": {
       "required": "This is missing. Add it in your file.",
       "invalid": "This value is not right. Check it and correct it in your file.",
       "yesNo": "We don't recognise this value. Write Yes or No in your file."
+    },
+    "readyFile": {
+      "names": {
+        "leads": "Leads to fill in.csv",
+        "accounts": "Customers to fill in.csv",
+        "vendors": "Vendors to fill in.csv",
+        "items": "Items to fill in.csv",
+        "opening_stock": "Opening stock to fill in.csv",
+        "installed_base": "Products sold earlier to fill in.csv",
+        "pin_codes": "PIN codes to fill in.csv"
+      }
+    },
+    "kinds": {
+      "leads": "Leads",
+      "accounts": "Customers",
+      "vendors": "Vendors",
+      "items": "Items",
+      "opening_stock": "Opening stock",
+      "installed_base": "Products sold earlier",
+      "pin_codes": "PIN codes"
+    },
+    "back": "Imports",
+    "more": "More for this import",
+    "meta": "{file}, {count, plural, one {{shown} row} other {{shown} rows}}. {company}.",
+    "forEvery": "For every company",
+    "for": "For {company}",
+    "addQuestion": {
+      "title": "{kind, select, leads {{count, plural, one {Add {shown} lead?} other {Add {shown} leads?}}} accounts {{count, plural, one {Add {shown} customer?} other {Add {shown} customers?}}} vendors {{count, plural, one {Add {shown} vendor?} other {Add {shown} vendors?}}} items {{count, plural, one {Add {shown} item?} other {Add {shown} items?}}} opening_stock {{count, plural, one {Add {shown} stock row?} other {Add {shown} stock rows?}}} installed_base {{count, plural, one {Add {shown} product?} other {Add {shown} products?}}} pin_codes {{count, plural, one {Add {shown} post office?} other {Add {shown} post offices?}}} other {{count, plural, one {Add {shown} row?} other {Add {shown} rows?}}}}",
+      "detail": "{left, plural, =0 {Every row of the file is added.} one {{leftShown} other row stays out, because it needs correcting or is repeated.} other {{leftShown} other rows stay out, because they need correcting or are repeated.}}",
+      "suggested": "{count, plural, one {{shown} of the {all} may already be on your list, and is added all the same.} other {{shown} of the {all} may already be on your list, and are added all the same.}}",
+      "opening": "Opening stock is added once for a company, so the rows that stay out can’t be added from a file later.",
+      "keep": "Not yet"
+    },
+    "discard": {
+      "action": "Throw this import away",
+      "title": "Throw this import away?",
+      "detail": "Nothing was added from it, so no list changes. What its rows say is cleared at once, and the copy of the file is deleted soon after. You can’t bring it back.",
+      "submit": "Throw it away",
+      "keep": "Keep the import",
+      "done": "The import of {file} was thrown away."
+    },
+    "waits": {
+      "no": {
+        "title": "You can look at this import, but not change it",
+        "detail": "Ask somebody who brings in files of this kind to finish it."
+      },
+      "choose_all": {
+        "title": "Choose All companies to change this import",
+        "detail": "This list is shared by every company, so it changes only with all of them chosen at the top of the page."
+      }
     }
   },
   "customers": {
@@ -7035,7 +7136,8 @@
       "purchaseUnitSame": "The same unit as stock",
       "purchaseUnitHolds": "{bought}, holding {stocked}",
       "serialPattern": "Shape of its serial numbers",
-      "anySerial": "Any serial number"
+      "anySerial": "Any serial number",
+      "undoneNote": "It went out of sale when an import was undone. A file that names it again puts it back on sale, unless you keep it out."
     },
     "kit": {
       "componentsHeading": "What it holds",
@@ -7217,7 +7319,13 @@
       "hour": "hour"
     },
     "soldBy": "{code}, sold by the {unit}",
-    "soldAsSet": "{code}, sold as one set"
+    "soldAsSet": "{code}, sold as one set",
+    "keepOut": {
+      "title": "Keep {name} out of sale?",
+      "intro": "After this no file puts the item back on sale. Quotes already made keep it.",
+      "submit": "Keep out of sale",
+      "done": "{name} stays out of sale."
+    }
   },
   "taxSettings": {
     "title": "Tax rates",
@@ -10355,49 +10463,15 @@
     }
   },
   "procurement": {
-    "title": "Procurement",
-    "intro": "The vendors the group buys from, the people to call there, the items they supply and their quotes.",
-    "sections": "Procurement pages",
-    "vendorsTab": "Vendors",
-    "compareTab": "Compare quotes",
     "wholeGroup": "All companies",
-    "notRecorded": "Not recorded",
-    "days": "{count, plural, =0 {Same day} one {# day} other {# days}}",
-    "search": "Find a vendor",
-    "searchHelper": "Part of the name or the GSTIN.",
-    "showArchived": "Show archived vendors",
-    "addVendor": "Add vendor",
-    "vendorsCaption": "Vendors",
-    "vendorsEmpty": "No vendors yet. Add the first vendor the group buys from.",
-    "vendorsNoMatch": "No vendor matches this search.",
-    "openVendor": "Open {name}",
-    "columns": {
-      "vendor": "Vendor",
-      "gstin": "GSTIN",
-      "city": "Town or city",
-      "terms": "Payment terms",
-      "leadTime": "Delivery time",
-      "items": "Items supplied",
-      "status": "Status"
-    },
-    "status": {
-      "active": "Active",
-      "archived": "Archived"
-    },
-    "quoteStatus": {
-      "live": "Valid",
-      "upcoming": "Starts later",
-      "expired": "Expired",
-      "withdrawn": "Withdrawn"
-    },
     "units": {
-      "nos": "Piece",
-      "set": "Set",
-      "metre": "Metre",
-      "kg": "Kilogram",
-      "litre": "Litre",
+      "nos": "pieces",
+      "set": "sets",
+      "metre": "metres",
+      "kg": "kilograms",
+      "litre": "litres",
       "kw": "kW",
-      "hour": "Hour"
+      "hour": "hours"
     },
     "categories": {
       "pump": "Pump",
@@ -10413,8 +10487,8 @@
     },
     "vendorForm": {
       "createTitle": "Add a vendor",
-      "editTitle": "Edit {name}",
-      "intro": "A vendor is shared by all companies. Enter the GSTIN when the vendor has one: the state and PAN are read from it.",
+      "editTitle": "Change {name}",
+      "intro": "A vendor is shared by all companies. With a GSTIN, the state and the PAN are read from it.",
       "name": "Vendor name",
       "gstin": "GSTIN",
       "gstinHelper": "15 characters, as printed on the vendor's invoice. Leave empty if the vendor is not registered for GST.",
@@ -10425,8 +10499,8 @@
       "line2": "Address line 2",
       "city": "Town or city",
       "pin": "PIN code",
-      "paymentTerms": "Payment terms in days",
-      "leadTime": "Delivery time in days",
+      "paymentTerms": "Pay within, in days",
+      "leadTime": "Delivers in, in days",
       "daysHelper": "Whole days, up to 365.",
       "daysWrong": "Enter a whole number of days from 0 to 365.",
       "notes": "Notes",
@@ -10438,67 +10512,29 @@
         "supplier": "Supplier of goods",
         "contractor": "Contractor for labour or installation"
       },
-      "kindHelper": "A contractor's charges are recorded on a project's Costs tab.",
+      "kindHelper": "The charges go in a project’s costs.",
       "namesakes": "{count, plural, one {A vendor of this name is already on the list. Check that it is not the same one before adding.} other {Vendors of this name are already on the list. Check that none is the same one before adding.}}",
       "addAnyway": "Add anyway",
       "namesakeGstin": "GSTIN {gstin}"
     },
-    "sheet": {
-      "loading": "Opening the vendor",
-      "unregistered": "No GSTIN recorded",
-      "archivedNote": "This vendor was archived. Its quotes and details stay on record.",
-      "edit": "Edit",
-      "archive": "Archive",
-      "details": "Details",
-      "gstin": "GSTIN",
-      "pan": "PAN",
-      "address": "Address",
-      "paymentTerms": "Payment terms",
-      "leadTime": "Delivery time",
-      "notes": "Notes",
-      "people": "People",
-      "editPeople": "Edit people",
-      "noPeople": "No people recorded for this vendor.",
-      "items": "Items supplied",
-      "addItem": "Add item",
-      "noItems": "No items recorded for this vendor.",
-      "itemRemoved": "{item} was removed from this vendor's items.",
-      "preferred": "Preferred",
-      "theirCode": "Their code {code}",
-      "removeItem": "Remove",
-      "removeItemFor": "Remove {item}",
-      "quotes": "Quotes",
-      "recordQuote": "Record quote",
-      "noQuotes": "No quotes recorded for this vendor.",
-      "ratePer": "{rate} per {unit}, before GST",
-      "validity": "Valid from <start>{from}</start> to <end>{until}</end>",
-      "forGroup": "For all companies",
-      "forCompany": "For {company}",
-      "oneCompany": "one company",
-      "noMoq": "No minimum order",
-      "moq": "Minimum order {qty}",
-      "noLeadTime": "Delivery time not given",
-      "openDocument": "Open quote",
-      "withdraw": "Withdraw",
-      "withdrawFor": "Withdraw the quote for {item}, valid {from} to {until}, for {company}",
-      "openDocumentFor": "Open quote for {item}, valid {from} to {until}, for {company}"
-    },
     "archiveVendor": {
       "title": "Archive {name}?",
-      "intro": "The vendor leaves the active list and takes no new quotes. Its quotes, people and items stay on record.",
+      "intro": "It moves to Archived and takes no new orders or quotes. Its orders and details stay.",
       "submit": "Archive vendor",
-      "done": "{name} was archived."
+      "done": "{name} was archived.",
+      "keep": "Keep the vendor"
     },
     "withdrawQuote": {
       "title": "Withdraw the quote for {item}?",
-      "intro": "The quote stays on record but no longer counts in the comparison.",
+      "intro": "The rate is not offered in new purchase orders any more. It stays under Earlier quotes.",
       "submit": "Withdraw quote",
-      "done": "The quote for {item} was withdrawn."
+      "done": "The quote for {item} was withdrawn.",
+      "keep": "Keep the quote"
     },
     "peopleForm": {
       "title": "People at {name}",
-      "intro": "The people to call at this vendor. Saving replaces the list.",
-      "none": "No people yet.",
+      "intro": "The first person is the one the lists offer to call.",
+      "none": "Nobody is written down yet.",
       "person": "Person {number}",
       "name": "Name",
       "nameMissing": "Enter the person's name, or remove this person.",
@@ -10514,40 +10550,28 @@
     },
     "itemForm": {
       "title": "An item {name} supplies",
-      "intro": "Choose the item, and give the vendor's own code for it if they use one.",
-      "item": "Item",
-      "itemHelper": "Type at least two letters of the item's name or code.",
-      "noneFound": "No item matches. Check the spelling, or add the item to the catalogue first.",
-      "choose": "Choose",
-      "chooseFor": "Choose {item}",
+      "intro": "A purchase order can then be written for it.",
       "itemMissing": "Choose the item first.",
-      "change": "Change",
       "code": "Vendor's item code",
-      "codeHelper": "Optional. The code on the vendor's own price list.",
-      "preferred": "Preferred vendor for this item",
+      "codeHelper": "As it stands on the vendor’s own price list.",
+      "preferred": "Buy this item here first",
       "submit": "Save item",
       "saved": "{item} was added to {name}."
     },
     "quoteForm": {
-      "title": "Record a quote from {name}",
-      "intro": "Enter the rate as the vendor quoted it, per unit and before GST. Only people who may see supplier rates see it.",
+      "title": "A quote from {name}",
+      "intro": "Enter it as the vendor gave it, before GST. Only people who may see supplier rates see it.",
       "item": "Item",
-      "itemHelper": "One of the items this vendor supplies.",
-      "itemSearchHelper": "Type at least two letters of the item's name or code.",
-      "noneFound": "No item matches. Check the spelling, or add the item to the catalogue first.",
-      "choose": "Choose",
-      "chooseFor": "Choose {item}",
       "itemMissing": "Choose the item first.",
       "company": "Quoted to",
-      "companyHelper": "The company the vendor gave this quote to, or All companies when it was given to the whole group.",
-      "rate": "Rate per unit before GST",
-      "rateHelper": "In rupees, up to four decimal places.",
-      "rateWrong": "Enter the rate in rupees, above zero, with up to four decimal places.",
-      "moq": "Minimum order",
-      "moqHelper": "Optional. In the item's unit.",
-      "moqWrong": "Enter the minimum order as a number above zero, with up to three decimal places.",
-      "leadTime": "Delivery time in days",
-      "leadTimeHelper": "Optional. Whole days, up to 365.",
+      "companyHelper": "Choose All companies when it was given to the whole group.",
+      "rate": "Rate before GST",
+      "rateWrong": "Enter a rate above zero, with up to four decimals.",
+      "moq": "Smallest order",
+      "moqHelper": "Leave empty when any quantity can be ordered.",
+      "moqWrong": "Enter a number above zero, with up to three decimals.",
+      "leadTime": "Delivers in, in days",
+      "leadTimeHelper": "Leave empty when it is not known.",
       "leadTimeWrong": "Enter a whole number of days from 0 to 365.",
       "validFrom": "Valid from",
       "validUntil": "Valid until",
@@ -10559,36 +10583,38 @@
       "ready": "The quote document is ready.",
       "noCompany": "Choose who the quote was given to first.",
       "submit": "Save quote",
-      "saved": "The quote for {item} from {name} was saved."
+      "saved": "The quote for {item} from {name} was saved.",
+      "chooseItem": "Choose an item",
+      "onlyCompany": "Given to {company}."
     },
     "compare": {
       "title": "Compare quotes",
-      "intro": "Items down, vendors across: each vendor's valid rate, minimum order and delivery time, with the lowest valid rate marked.",
+      "intro": "What each vendor asks for the same item, before GST. The lowest rate still valid is marked.",
       "noCompany": "You don't see supplier rates in any of the companies you are working in.",
       "company": "Company",
-      "category": "Category",
-      "allCategories": "All categories",
+      "category": "Kind of goods",
+      "allCategories": "Any goods",
       "asOf": "Quotes valid on <time>{when}</time>.",
-      "empty": "No quotes recorded for this company and category yet.",
+      "empty": "No quote is written down for this company and kind of goods yet.",
       "caption": "Quotes by item and vendor",
       "item": "Item",
-      "perUnit": "Rates per {unit}",
+      "perUnit": "rate {unit}",
       "noQuote": "No quote",
       "lowest": "Lowest",
-      "expired": "Expired",
-      "noMoq": "No minimum order",
-      "moq": "Minimum order {qty}",
+      "expired": "Ended",
+      "noMoq": "Any quantity",
+      "moq": "Smallest order {qty}",
       "noLeadTime": "Delivery time not given",
       "endedOn": "Ended <time>{when}</time>",
       "validUntil": "Valid until <time>{when}</time>",
-      "forGroup": "All companies",
-      "forCompany": "This company",
+      "forGroup": "for all companies",
+      "forCompany": "for this company",
       "openDocument": "Open quote",
       "openDocumentFor": "Open quote for {item} from {vendor}",
-      "loadMore": "Load more items"
+      "loadMore": "Load more items",
+      "days": "{count, plural, =0 {Delivered the same day} one {Delivered in # day} other {Delivered in # days}}",
+      "failed": "The quotes could not be loaded"
     },
-    "ordersTab": "Purchase orders",
-    "receiptsTab": "Goods received",
     "orderStates": {
       "draft": "Draft",
       "approved": "Approved",
@@ -10598,224 +10624,196 @@
       "closed": "Closed",
       "cancelled": "Cancelled"
     },
-    "orders": {
-      "title": "Purchase orders",
-      "intro": "Orders to vendors for each company, by where they stand. Rates and amounts show on an order only to people who may see supplier rates.",
-      "create": "New purchase order",
-      "companies": "Company",
-      "states": "Orders by status",
-      "stateTab": "{state} ({count})",
-      "caption": "{state} purchase orders",
-      "empty": "No purchase orders are {state} for this company.",
-      "alertsTitle": "{count, plural, one {# reorder draft to check} other {# reorder drafts to check}}",
-      "alertsIntro": "Stock of these items fell below its reorder level. Each draft lists the quantities from the preferred vendor. Open it and choose Change draft to add the rates; then it can be approved.",
-      "alertLine": "{number} to {vendor} for {hub}, {lines, plural, one {# line} other {# lines}}",
-      "noDate": "Not set",
-      "overdue": "Overdue",
-      "fromReorder": "Reorder",
-      "byPerson": "By hand",
-      "columns": {
-        "number": "Order",
-        "vendor": "Vendor",
-        "hub": "Deliver to",
-        "expected": "Expected on",
-        "lines": "Lines",
-        "source": "Made"
-      }
-    },
-    "orderSheet": {
-      "title": "Purchase order",
-      "heading": "Purchase order {number}",
-      "intro": "What was ordered, from whom and where it goes, and what has come in.",
-      "back": "All purchase orders",
-      "vendor": "Vendor",
-      "hub": "Deliver to",
-      "expected": "Expected on",
-      "noDate": "Not set",
-      "source": "Made",
-      "fromReorder": "By the reorder check",
-      "byPerson": "By a person",
-      "draftedBy": "Drafted by",
-      "platform": "The reorder check",
-      "approvedBy": "Approved by",
-      "sent": "Sent",
-      "byEmail": "by email",
-      "byHand": "by hand",
-      "cancelReason": "Why it was cancelled",
-      "closeReason": "Why it was closed",
-      "notes": "Note to the vendor",
-      "overdue": "Overdue",
-      "linesCaption": "Lines of the order",
-      "item": "Item",
-      "hsn": "HSN",
-      "ordered": "Ordered",
-      "received": "Received",
-      "toCome": "{qty} to come",
-      "gst": "GST",
-      "noGst": "No GST rate",
-      "rate": "Rate",
-      "amount": "Amount",
-      "noRate": "Not entered",
-      "subtotal": "Taxable value",
-      "cgst": "CGST",
-      "sgst": "SGST",
-      "igst": "IGST",
-      "roundOff": "Rounding",
-      "grandTotal": "Total with GST",
-      "totalsWaiting": "The total shows once every line has its rate and a GST rate.",
-      "receipts": "Goods received against this order"
-    },
     "orderPdf": {
       "preparing": "The PDF of this purchase order is being prepared. This page tries again in a few seconds."
     },
     "orderActions": {
-      "approve": "Approve",
       "approved": "Purchase order {number} approved.",
-      "markSent": "Mark sent",
-      "sent": "Purchase order {number} marked sent.",
-      "receive": "Receive goods",
-      "edit": "Change draft",
-      "pdf": "Download PDF",
+      "sent": "Purchase order {number} marked as sent.",
       "pdfSlow": "The PDF is taking longer than usual. Try Download PDF again in a minute.",
-      "cancel": "Cancel order",
-      "close": "Close order",
-      "cancelTitle": "Cancel purchase order {number}",
+      "cancelTitle": "Cancel purchase order {number}?",
       "cancelIntro": "The vendor will not supply this order. Say why, for the record.",
-      "closeTitle": "Close purchase order {number}",
+      "closeTitle": "Close purchase order {number}?",
       "closeIntro": "Nothing more is expected on this order. Say why, for the record.",
       "reason": "Reason",
-      "cancelConfirm": "Cancel order",
-      "closeConfirm": "Close order",
+      "cancelConfirm": "Cancel the order",
+      "closeConfirm": "Close the order",
       "cancelled": "Purchase order {number} cancelled.",
       "closed": "Purchase order {number} closed.",
-      "sendByEmail": "Send by email",
-      "emailTitle": "Email purchase order {number}",
+      "emailTitle": "Email purchase order {number}?",
       "emailIntro": "The order is marked sent now, and its PDF goes by email to the person you choose, with your email address to reply to. If the email cannot go, you get a notice to send the PDF yourself.",
       "emailTo": "Send to",
       "emailContact": "{name} ({email})",
       "emailConfirm": "Send email",
       "emailed": "Purchase order {number} sent. Its PDF is on its way by email.",
-      "approveTitle": "Approve purchase order {number}",
-      "approveIntro": "This order is to {vendor}, for {total} with GST. Once approved, its lines can no longer change.",
-      "approveConfirm": "Approve order",
-      "sentTitle": "Mark purchase order {number} sent",
-      "sentIntro": "This order is to {vendor}. Mark it sent once the vendor has it. No email goes from here.",
-      "sentIntroTotal": "This order is to {vendor}, for {total} with GST. Mark it sent once the vendor has it. No email goes from here.",
+      "approveTitle": "Approve purchase order {number} for {total}?",
+      "approveIntro": "It goes to {vendor}, for {total} with GST. Once approved, its lines can no longer change.",
+      "approveConfirm": "Approve the order",
+      "sentTitle": "Mark purchase order {number} as sent?",
+      "sentIntro": "It goes to {vendor}. Mark it as sent once the vendor has it. No email goes from here.",
+      "sentIntroTotal": "It goes to {vendor}, for {total} with GST. Mark it as sent once the vendor has it. No email goes from here.",
       "needsRates": "Every line needs its rate, and its item a GST rate, before this order can be approved.",
       "needsOther": "You drafted this order, so someone else must approve it: an Executive, or another person who may approve purchase orders.",
       "needsExecutive": "This order’s total with GST is at or above your approval limit, so an Executive must approve it.",
       "needsApprover": "An Executive, or another person who may approve purchase orders, must approve this order before it goes to the vendor.",
       "bar": "Actions for purchase order {number}",
       "changed": "The order changed while this page was open. Check its lines before you go on.",
-      "movedOn": "This order changed while the page was open. The page now shows where it stands."
+      "movedOn": "This order changed while the page was open. The page now shows where it stands.",
+      "sentConfirm": "Mark as sent",
+      "reasonMissing": "Say why, for the record.",
+      "keep": "Keep the order"
     },
     "orderForm": {
       "createTitle": "New purchase order",
-      "createIntro": "An order of {company} to one vendor, for one hub.",
+      "createIntro": "Bought by {company}.",
       "editTitle": "Change purchase order",
-      "editHeading": "Change purchase order {number}",
-      "editIntro": "A draft can change until it is approved. Whoever changes it can no longer approve it, unless they are an Executive.",
+      "editHeading": "Change {number}",
+      "editIntro": "{company} buys from {vendor}. Whoever changes a draft can’t approve it, unless they are an Executive.",
       "vendor": "Vendor",
-      "chooseVendor": "Choose a vendor",
       "hub": "Deliver to",
       "expected": "Expected on",
       "expectedHelper": "The order shows as overdue a week after this date.",
       "notes": "Note to the vendor",
-      "lines": "Lines",
-      "vendorFirst": "Choose the vendor first: its items are listed here.",
-      "noItems": "This vendor supplies no items yet. Add the items it supplies on the vendor’s page.",
+      "lines": "Items",
+      "vendorFirst": "Choose the vendor first. The items it supplies are then offered here.",
+      "noItems": "This vendor has no items yet. <link>Add what it supplies</link>, then order it.",
       "addItem": "Add an item",
-      "chooseItem": "Choose an item",
-      "lineItem": "Line {n}",
       "qty": "Quantity",
       "rate": "Rate before GST",
-      "rateFromQuote": "Taken from the vendor’s current quote.",
-      "rateKept": "Leave empty to keep the rate the line has.",
-      "rateLater": "The rate is entered by someone who may see supplier rates.",
-      "useQuote": "Use the vendor’s quote",
-      "remove": "Remove",
       "removeLine": "Remove {item}",
-      "linesMissing": "Add at least one item to the order.",
-      "qtyWrong": "Each quantity is a number above zero, with up to three decimals.",
-      "rateWrong": "Each rate is a number with up to four decimals.",
-      "createSubmit": "Save draft",
+      "linesMissing": "Add at least one item.",
+      "qtyWrong": "Enter a number above zero, with up to three decimals.",
+      "rateWrong": "Enter a number above zero, with up to four decimals.",
+      "createSubmit": "Save the draft",
       "saveSubmit": "Save changes",
-      "back": "Back",
       "created": "Purchase order {number} saved as a draft.",
       "saved": "Purchase order {number} saved.",
-      "createIntroAll": "An order of one company to one vendor, for one hub.",
-      "company": "Company",
+      "company": "Which company buys?",
       "chooseCompany": "Choose a company",
-      "companyMissing": "Choose the company this order is for.",
+      "companyMissing": "Choose the company that buys.",
       "vendorMissing": "Choose the vendor.",
       "chooseHub": "Choose a hub",
-      "hubMissing": "Choose the hub the goods go to.",
-      "vendorTitle": "Change the vendor",
-      "vendorIntro": "{count, plural, one {The line you added is removed, because each vendor supplies its own items.} other {The # lines you added are removed, because each vendor supplies its own items.}}",
-      "vendorConfirm": "Change vendor",
-      "notesHelper": "Printed on the order for the vendor to read. Keep the office's own remarks out of it."
+      "hubMissing": "Choose where the goods go.",
+      "vendorTitle": "Change the vendor?",
+      "vendorIntro": "{count, plural, one {The item you added is taken off, because each vendor supplies its own items.} other {The # items you added are taken off, because each vendor supplies its own items.}}",
+      "vendorConfirm": "Change the vendor",
+      "notesHelper": "Printed on the order for the vendor to read. Keep the office’s own remarks out of it.",
+      "vendorHelper": "Type part of the name or the GSTIN.",
+      "vendors": "Vendors",
+      "vendorsFound": "{count, plural, one {# vendor} other {# vendors}}",
+      "vendorsMore": "The first {count}. Type more letters to narrow them.",
+      "noVendor": "No vendor has that name. Check the spelling, or add the vendor under Vendors.",
+      "looking": "Looking",
+      "lookFailed": "The search did not work. Check your connection.",
+      "tryAgain": "Try again",
+      "change": "Change",
+      "expectedWrong": "Enter the date as DD-MM-YYYY.",
+      "readingItems": "Reading what this vendor supplies.",
+      "allAdded": "Every item this vendor supplies is on the order.",
+      "addItemHelper": "{count, plural, one {Type part of the name or code. This vendor supplies one more item.} other {Type part of the name or code. This vendor supplies # more items.}}",
+      "vendorItems": "Items this vendor supplies",
+      "itemsFound": "{count, plural, one {# item} other {# items}}",
+      "noItem": "This vendor supplies no item of that name or code. Check the spelling.",
+      "quoteIs": "The quote is {rate}, valid until <date>{until}</date>.",
+      "noQuote": "There is no quote for this item. The order needs its rate before it is approved.",
+      "qtyMissing": "Enter how many to order.",
+      "sumsLater": "The amounts, GST and total are shown when you save.",
+      "vendorKeep": "Keep this vendor"
     },
     "receive": {
       "title": "Receive goods",
-      "heading": "Receive goods on {number}",
-      "intro": "From {vendor}, into {hub}. Count what came in and scan every serial.",
-      "invoiceNo": "Vendor’s invoice number",
-      "invoiceDate": "Vendor’s invoice date",
-      "lineFacts": "{sku} · ordered {ordered} {unit}, received {received}",
-      "qty": "Received now ({unit})",
-      "bin": "Into bin",
+      "intro": "Count what came into {hub}. Nothing is filled in for you.",
+      "invoiceNo": "Number on the vendor’s invoice",
+      "invoiceDate": "Date on the invoice",
+      "qty": "How many came",
+      "bin": "Bin for {item}",
       "binKinds": {
-        "receiving": "{code} (receiving)",
-        "storage": "{code} (storage)",
-        "quarantine": "{code} (held for checking)"
+        "receiving": "Goes into {code}",
+        "storage": "Goes into {code}",
+        "quarantine": "Goes into {code}, held for checking"
       },
       "serials": "Serial numbers",
-      "serialsHelper": "Scan or type all {count} serials, one at a time.",
       "wholeUnits": "Items with serial numbers come in whole units.",
-      "serialsShort": "Scan a serial for every unit of {item} before you save.",
-      "nothing": "Enter what came in on at least one line.",
-      "submit": "Save receipt",
-      "back": "Back",
+      "serialsShort": "{count, plural, one {1 serial number is missing.} other {# serial numbers are missing.}}",
+      "nothing": "Enter how many came of at least one item.",
+      "submit": "Save the receipt",
       "posted": "Goods received under {number}.",
       "certificate": "DCR certificate number",
       "certificateHelper": "Optional. Scan it or type it and press Enter; it goes on every serial of this line. If the certificate comes later, it can be added on each serial's page.",
       "certificateWrongPattern": "{code} does not look like a DCR certificate number",
-      "toCome": "{left} still to come, of {ordered} ordered.",
-      "countFirst": "Enter how many came in, then scan each serial.",
-      "countMissing": "Enter how many of {item} came in.",
-      "qtyWrong": "What came in of {item} is a number, with up to three decimals.",
-      "over": "{item} is {over} more than the order still expects. Count it again, and enter no more than is still to come.",
-      "shortTitle": "Less came in than was ordered",
-      "shortIntro": "Check the count. What is short stays on the order, and is received when it comes.",
-      "shortLine": "{item}: {came} came in, {expected} expected, {short} short"
+      "toCome": "{left} still to come, of {ordered} ordered",
+      "countMissing": "Enter how many came. Serial numbers are already scanned for it.",
+      "qtyWrong": "Enter a number, with up to three decimals.",
+      "over": "That is {over} more than the order waits for. Count again.",
+      "dateHelper": "DD-MM-YYYY",
+      "dateWrong": "Enter the date as DD-MM-YYYY.",
+      "ordered": "{ordered} ordered",
+      "toScan": "{count, plural, one {Scan 1 more serial number.} other {Scan # more serial numbers.}}",
+      "allScanned": "{count, plural, one {It is scanned.} other {All # are scanned.}}",
+      "short": "{short} short. They stay due on this order.",
+      "scan": "Scan a serial number",
+      "serialsLeft": "Serial numbers to scan",
+      "serialsOver": "{count, plural, one {There is 1 serial number too many. Take it off, or correct the count.} other {There are # serial numbers too many. Take them off, or correct the count.}}",
+      "intoStock": "Into stock",
+      "stillToCome": "Still to come",
+      "nothingYet": "Nothing yet",
+      "allCame": "Nothing, all of it came",
+      "dueItem": "{item}: {qty}",
+      "askTitle": "Save this receipt?",
+      "keepCounting": "Keep counting",
+      "askIn": "Into stock: {what}.",
+      "askDue": "Still to come: {what}.",
+      "askAll": "Nothing is still to come on this order.",
+      "countsWrong": "Shown when every count is right"
     },
     "receipts": {
-      "title": "Goods received",
-      "intro": "Every receipt of goods against a purchase order, newest first. A receipt is reversed whole, while none of its stock has moved on.",
-      "caption": "Goods receipts",
-      "empty": "No goods have been received yet.",
-      "columns": {
-        "number": "Receipt",
-        "order": "Order",
-        "vendor": "Vendor",
-        "hub": "Hub",
-        "received": "Received",
-        "invoice": "Vendor’s invoice",
-        "lines": "Lines",
-        "serials": "Serials",
-        "state": "Status"
-      },
-      "reversed": "Reversed",
-      "inStock": "In stock",
-      "reverse": "Reverse",
-      "reverseLabel": "Reverse receipt {number}",
-      "reverseTitle": "Reverse receipt {number}",
+      "reverseTitle": "Reverse receipt {number}?",
       "reverseIntro": "Its goods leave stock and the order expects them again. Say why, for the record.",
       "reason": "Reason",
       "reverseConfirm": "Reverse receipt",
       "reversedToast": "Receipt {number} reversed.",
-      "returnToSupplier": "Return to supplier",
-      "returnLabel": "Return to supplier, receipt {number}"
+      "reasonMissing": "Say why, for the record.",
+      "keep": "Keep the receipt"
+    },
+    "qty": {
+      "nos": "{one, select, yes {{amount} piece} other {{amount} pieces}}",
+      "set": "{one, select, yes {{amount} set} other {{amount} sets}}",
+      "metre": "{one, select, yes {{amount} metre} other {{amount} metres}}",
+      "kg": "{one, select, yes {{amount} kilogram} other {{amount} kilograms}}",
+      "litre": "{one, select, yes {{amount} litre} other {{amount} litres}}",
+      "kw": "{amount} kW",
+      "hour": "{one, select, yes {{amount} hour} other {{amount} hours}}"
+    },
+    "perUnit": {
+      "nos": "each",
+      "set": "per set",
+      "metre": "per metre",
+      "kg": "per kilogram",
+      "litre": "per litre",
+      "kw": "per kW",
+      "hour": "per hour"
+    },
+    "vendorPage": {
+      "takenOff": "{item} was taken off the list."
+    },
+    "itemSearch": {
+      "item": "Item",
+      "helper": "Type at least two letters of its name or code.",
+      "changeItem": "Change the item",
+      "change": "Change",
+      "items": "Items",
+      "looking": "Looking",
+      "nothing": "No item has that name or code. Check the spelling.",
+      "failed": "The search did not work. Check your connection.",
+      "tryAgain": "Try again",
+      "found": "{count, plural, one {# item} other {# items}}"
+    },
+    "keepArchived": {
+      "title": "Keep {name} archived?",
+      "intro": "After this no file brings the vendor back to the list. Its quotes, people and items stay on record.",
+      "submit": "Keep archived",
+      "keep": "Not now",
+      "done": "{name} stays archived."
     }
   },
   "inventory": {
@@ -11301,7 +11299,9 @@
           "reasonInvalid": "Write 3 to 300 characters.",
           "submit": "Cancel count",
           "cancelled": "Count cancelled."
-        }
+        },
+        "foundFrom": "The records had it in bin {bin}, {hub}.",
+        "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
       },
       "cancelCount": "Cancel count",
       "cancelFor": "Cancel count: {hub}",
@@ -17626,5 +17626,483 @@
     "tryAgain": "Try again",
     "shown": "{count, plural, one {# row shown} other {# rows shown}}",
     "loading": "Loading"
+  },
+  "buying": {
+    "work": {
+      "title": "Purchase orders",
+      "newOrder": "New purchase order",
+      "views": "Views of the purchase orders",
+      "urgent": "need somebody",
+      "failed": "The purchase orders did not load",
+      "tabs": {
+        "attention": "Needs attention",
+        "due": "Due in",
+        "received": "Received"
+      },
+      "filters": {
+        "label": "Find purchase orders",
+        "search": "Vendor, item or number",
+        "company": "Company",
+        "anyCompany": "Any company",
+        "hub": "Hub",
+        "anyHub": "Any hub",
+        "vendor": "Vendor",
+        "anyVendor": "Any vendor",
+        "only": "What it waits for",
+        "anyKind": "Anything to do",
+        "cancelled": "Only cancelled",
+        "kinds": {
+          "approve": "To approve",
+          "reorder": "Drafted for low stock",
+          "send": "To send",
+          "late": "Late"
+        }
+      },
+      "columns": {
+        "vendor": "Vendor",
+        "waitsFor": "What it waits for",
+        "standing": "Where it stands",
+        "items": "Items",
+        "due": "Due",
+        "invoice": "Vendor’s invoice",
+        "received": "Received",
+        "total": "Total with GST",
+        "actions": "What you can do"
+      },
+      "late": "{days, plural, one {# day late} other {# days late}}",
+      "callPerson": "Call {name}",
+      "askVendor": "Ask the vendor for a new date",
+      "receive": "Receive",
+      "toApprove": "To approve",
+      "waitsForYou": "It waits for you",
+      "youDrafted": "You drafted it, so somebody else approves it",
+      "someoneApproves": "Somebody who approves orders decides",
+      "review": "Review",
+      "ranLow": "Drafted because stock runs low",
+      "ratesMissing": "Rates missing",
+      "addedLater": "It can be approved once every item has its rate",
+      "addRates": "Add rates",
+      "toSend": "To send",
+      "approved": "Approved",
+      "approvedOn": "Approved on {date}",
+      "send": "Send",
+      "partly": "Partly received",
+      "restToCome": "The rest is still to come",
+      "lastCame": "Goods last came on {date}",
+      "onItsWay": "On its way",
+      "sent": "Sent to the vendor",
+      "sentOn": "Sent on {date}",
+      "ended": {
+        "received": "Received",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "receipt": "Receipt {number}",
+      "nothingCame": "Nothing came in",
+      "noInvoice": "Not recorded",
+      "never": "Nothing came in",
+      "noDay": "No day set",
+      "noTotal": "No total yet",
+      "moreItems": "{count, plural, one {and # more} other {and # more}}",
+      "actionOf": "{action}: {number}, {vendor}",
+      "empty": {
+        "attention": {
+          "title": "Nothing needs attention",
+          "note": "Orders to approve, orders to send and orders past their day show here."
+        },
+        "due": {
+          "title": "Nothing is due in",
+          "note": "An order shows here once it is sent to its vendor."
+        },
+        "received": {
+          "title": "Nothing has come in yet",
+          "note": "An order shows here once all its goods are received."
+        },
+        "noMatch": "No order matches these filters",
+        "noMatchNote": "Choose something else, or show the whole list.",
+        "notFound": "“{text}” is not in {tab}",
+        "notFoundNote": "Check the spelling, or search for the vendor, an item or the order’s number.",
+        "elsewhere": "It is in {tab}.",
+        "openTab": "Open that list",
+        "showAll": "Show them all"
+      },
+      "dueOn": "Due {date}",
+      "totalOf": "{amount} with GST"
+    },
+    "loadingList": "Loading the list",
+    "loadingRecord": "Loading the page",
+    "order": {
+      "title": "Purchase order",
+      "number": "Purchase order {number}",
+      "numberIn": "Purchase order {number}, {company}",
+      "failed": "This purchase order did not load",
+      "change": "Change the draft",
+      "pdf": "Download the PDF",
+      "place": "What purchase order {number} waits for",
+      "states": {
+        "draft": "To approve",
+        "approved": "To send",
+        "sent": "On its way",
+        "partially_received": "Partly received",
+        "received": "Received",
+        "closed": "Closed",
+        "cancelled": "Cancelled"
+      },
+      "more": {
+        "label": "More actions for {number}",
+        "markSent": "Mark as sent by hand",
+        "return": "Return goods of {number}",
+        "close": "Close the order",
+        "reverse": "Reverse receipt {number}",
+        "cancel": "Cancel the order"
+      },
+      "band": {
+        "draftedForStock": "Drafted on {date} because stock runs low.",
+        "draftedOn": "Drafted on {date}.",
+        "draftedBy": "{name} drafted it on {date}.",
+        "rates": "Some rates are missing",
+        "ratesNote": "Every item needs its rate, and a GST rate, before this order can be approved.",
+        "addRates": "Add rates",
+        "ratesWho": "Somebody who drafts orders adds them",
+        "approve": "This order waits for you",
+        "approveFor": "Approve {total}",
+        "approval": "This order waits for approval",
+        "overLimit": "Its total with GST is at or above your approval limit.",
+        "ownDraft": "You drafted it, so somebody else must approve it.",
+        "executiveApproves": "An Executive approves it",
+        "approverApproves": "Somebody who approves orders decides",
+        "send": "Send it to {vendor}",
+        "sendNoEmail": "Nobody at this vendor has an email address here. Send the order yourself, then mark it as sent.",
+        "approvedOn": "It was approved on {date}.",
+        "sendByEmail": "Send by email",
+        "markSent": "Mark as sent",
+        "sendWho": "Somebody who drafts orders sends it",
+        "late": "{days, plural, one {The goods are # day late} other {The goods are # days late}}",
+        "lateNote": "Call the vendor and ask when they come. Count the goods when they do.",
+        "noDay": "The goods are on their way",
+        "due": "Due on {date}",
+        "receiveNote": "Count the goods when they come, and scan each serial number.",
+        "receive": "Receive the goods",
+        "receiveWho": "The store receives the goods",
+        "restOne": "{qty} of {item} still to come",
+        "rest": "{count, plural, one {# item has} other {# items have}} more to come",
+        "restNote": "What came in so far is in stock.",
+        "restNoteClose": "What came in so far is in stock. If the rest will not come, close the order under More.",
+        "receiveRest": "Receive the rest",
+        "received": "All the goods are in stock",
+        "closed": "This order is closed",
+        "cancelled": "This order is cancelled"
+      },
+      "lines": {
+        "title": "Items",
+        "item": "Item",
+        "hsn": "HSN {code}",
+        "gst": "GST {rate} %",
+        "noGst": "no GST rate",
+        "toCome": "{qty} still to come",
+        "qty": "Quantity",
+        "received": "Received",
+        "receivedOf": "{received} of {qty}",
+        "rate": "Rate",
+        "noRate": "Not entered",
+        "amount": "Amount",
+        "noAmount": "Not worked out"
+      },
+      "sums": {
+        "before": "Before GST",
+        "cgst": "CGST",
+        "sgst": "SGST",
+        "igst": "IGST",
+        "rounding": "Rounding",
+        "total": "Total with GST"
+      },
+      "arrivals": {
+        "title": "What came in",
+        "failed": "What came in did not load",
+        "caption": "What came with {number}",
+        "reversed": "Reversed",
+        "by": "by {name}.",
+        "noInvoice": "The vendor’s invoice was not recorded.",
+        "invoice": "Vendor’s invoice {number}.",
+        "invoiceOf": "Vendor’s invoice {number} of {date}.",
+        "item": "Item",
+        "bin": "Bin",
+        "qty": "Quantity",
+        "serialCount": "{count} serial numbers",
+        "earlier": "{count, plural, one {# earlier receipt} other {# earlier receipts}}"
+      },
+      "delivery": {
+        "title": "Delivery",
+        "hub": "Deliver to",
+        "due": "Due",
+        "noDay": "No day set",
+        "drafted": "Drafted by",
+        "byStockCheck": "The check for low stock",
+        "someone": "Somebody who has left",
+        "approved": "Approved by",
+        "whoOn": "{name}, {date}",
+        "sent": "Sent",
+        "byEmailOn": "By email, {date}",
+        "byHandOn": "By hand, {date}",
+        "note": "Note to the vendor"
+      },
+      "call": {
+        "title": "Who to call",
+        "vendor": "Open the vendor",
+        "nobody": "Nobody is written down for this vendor yet.",
+        "noNumber": "No phone number is written down.",
+        "callPerson": "Call {name} on {number}"
+      }
+    },
+    "vendors": {
+      "title": "Vendors",
+      "intro": "All companies share this list.",
+      "add": "Add a vendor",
+      "more": "More about vendors",
+      "compare": "Compare quotes",
+      "views": "Kinds of vendors",
+      "failed": "The vendors could not be loaded",
+      "tabs": {
+        "suppliers": "Suppliers",
+        "contractors": "Contractors",
+        "archived": "Archived"
+      },
+      "filters": {
+        "label": "Find vendors",
+        "search": "Name, town or item",
+        "kind": "Kind of goods",
+        "anyKind": "Any goods"
+      },
+      "columns": {
+        "vendor": "Vendor",
+        "person": "Who to call",
+        "goods": "Supplies",
+        "lead": "Delivers in",
+        "orders": "Open orders",
+        "actions": "Call"
+      },
+      "nobody": "Nobody named",
+      "noGoods": "No items yet",
+      "goodsMore": "{kinds} and {count, plural, one {# more} other {# more}}",
+      "noLead": "Not known",
+      "days": "{count, plural, =0 {The same day} one {# day} other {# days}}",
+      "noOrders": "None",
+      "late": "{count, plural, one {# late} other {# late}}",
+      "call": "Call",
+      "callOf": "Call {name} at {vendor} on {number}",
+      "empty": {
+        "suppliers": {
+          "title": "No suppliers yet",
+          "note": "Add whom the companies buy from. Purchase orders and quotes then start from here."
+        },
+        "contractors": {
+          "title": "No contractors yet",
+          "note": "Add whom the companies pay for labour or installation. Their charges go in a project’s costs."
+        },
+        "archived": {
+          "title": "No archived vendors",
+          "note": "A vendor nobody buys from any more is kept here, with its orders."
+        },
+        "noMatch": "No vendor supplies these goods",
+        "noMatchNote": "Choose another kind, or show them all.",
+        "notFound": "“{text}” is not in {tab}",
+        "notFoundNote": "Check the spelling, or search for the town or an item they supply.",
+        "elsewhere": "It is in {tab}.",
+        "openTab": "Open that list",
+        "showAll": "Show them all"
+      }
+    },
+    "vendor": {
+      "title": "Vendor",
+      "failed": "This vendor could not be loaded",
+      "supplier": "Supplier, shared by all companies",
+      "supplierIn": "Supplier in {city}, shared by all companies",
+      "contractor": "Contractor, shared by all companies",
+      "contractorIn": "Contractor in {city}, shared by all companies",
+      "addQuote": "Add a quote",
+      "newOrder": "New purchase order",
+      "more": {
+        "label": "More about {name}",
+        "details": "Change details",
+        "people": "Change the people",
+        "archive": "Archive this vendor"
+      },
+      "archived": {
+        "title": "This vendor is archived",
+        "note": "Nothing more can be ordered from it. Its orders and details are kept here.",
+        "undone": "It was archived when an import was undone. A file with its GSTIN brings it back to the list, unless you keep it archived.",
+        "keep": "Keep archived"
+      },
+      "ended": {
+        "title": "{count, plural, one {# quote has ended} other {# quotes have ended}}",
+        "note": "{count, plural, one {The rate for the {item} was valid until {date}.} other {The rate for the {item} was valid until {date}. The others are marked below.}}",
+        "noteAsk": "{count, plural, one {The rate for the {item} was valid until {date}. Ask {person} for a new one.} other {The rate for the {item} was valid until {date}. The others are marked below. Ask {person} for new ones.}}",
+        "add": "Add the new quote"
+      },
+      "orders": {
+        "title": "Open orders",
+        "order": "Order",
+        "items": "{item} and {count, plural, one {# more item} other {# more items}}",
+        "none": "Nothing is open with this vendor.",
+        "seeAll": "See all of them",
+        "past": "What came in before",
+        "failed": "The open orders could not be loaded"
+      },
+      "supplies": {
+        "title": "What they supply",
+        "titleRates": "What they supply, and their rates",
+        "item": "Item",
+        "kind": "Kind of goods",
+        "least": "Smallest order",
+        "any": "Any quantity",
+        "within": "{count, plural, =0 {delivered the same day} one {delivered in # day} other {delivered in # days}}",
+        "validUntil": "Valid until",
+        "rate": "Rate before GST",
+        "noQuote": "No quote yet",
+        "noDay": "No date",
+        "noRate": "No rate",
+        "from": "From <day></day>",
+        "until": "until <day></day>",
+        "ended": "Ended <day></day>",
+        "withdrawn": "Withdrawn",
+        "was": "How it ended",
+        "theirCode": "their code {code}",
+        "preferred": "bought here first",
+        "forAll": "for all companies",
+        "forOne": "for one company",
+        "add": "Add an item",
+        "actions": "More",
+        "earlier": "Earlier quotes",
+        "empty": {
+          "title": "No items written down yet",
+          "next": "Add what this vendor supplies. A purchase order can only be written for items on this list.",
+          "note": "The items this vendor supplies show here."
+        },
+        "more": {
+          "label": "More about {item}",
+          "quote": "Add a quote for this",
+          "document": "Open the quote",
+          "takeOff": "Take off the list",
+          "withdraw": "Withdraw this quote"
+        }
+      },
+      "people": {
+        "title": "Who to call",
+        "nobody": "Nobody is written down yet.",
+        "add": "Add a person",
+        "noNumber": "No number is written down.",
+        "callPerson": "Call {name} on {number}"
+      },
+      "terms": {
+        "title": "Terms",
+        "pay": "Pay within",
+        "lead": "Delivers in",
+        "days": "{count, plural, =0 {The same day} one {# day} other {# days}}",
+        "unknown": "Not written down",
+        "gstin": "GSTIN",
+        "noGstin": "Not registered for GST",
+        "pan": "PAN",
+        "address": "Address",
+        "note": "Note"
+      }
+    },
+    "imports": {
+      "title": "Imports",
+      "intro": "Files that fill a list in one go.",
+      "add": "New import",
+      "views": "Imports by where they stand",
+      "tabs": {
+        "to_finish": "To finish",
+        "ended": "Added"
+      },
+      "failed": "The imports could not be read",
+      "listOf": {
+        "to_finish": "Imports to finish",
+        "ended": "Imports that ended"
+      },
+      "columns": {
+        "holds": "What it holds",
+        "stands": "Where it stands",
+        "came": "What came of it",
+        "for": "For",
+        "startedBy": "Started by",
+        "startedOn": "Started on",
+        "actions": "Go on"
+      },
+      "file": "{file}, {count, plural, one {{shown} row} other {{shown} rows}}",
+      "forAll": "For every company",
+      "you": "You",
+      "formerMember": "A former team member",
+      "goOn": "Go on",
+      "goOnOf": "Go on with {file}",
+      "stands": {
+        "uploaded": "Columns to match",
+        "mapped": "Rows to check",
+        "toCorrect": "{count, plural, one {{shown} row to correct} other {{shown} rows to correct}}",
+        "ready": "{count, plural, one {{shown} row ready} other {{shown} rows ready}}",
+        "nothingReady": "Nothing to add",
+        "partly": "{shown} added, {leftShown} to look at",
+        "committing": "Being added",
+        "failed": "Stopped part way",
+        "left": "Left too long",
+        "committed": "{left, plural, =0 {{shown} added} other {{shown} added, {leftShown} left out}}",
+        "rolled_back": "Taken back",
+        "discarded": "Thrown away"
+      },
+      "filters": {
+        "label": "Find an import",
+        "search": "Name of the file",
+        "kind": "What it held",
+        "anyKind": "Any kind"
+      },
+      "empty": {
+        "to_finish": {
+          "title": "No import is waiting",
+          "note": "A file you start and leave half done stands here until its rows are added."
+        },
+        "ended": {
+          "title": "Nothing was added from a file yet",
+          "note": "Each file stands here once its rows are added, with what came of it."
+        },
+        "noMatch": "No import matches",
+        "noMatchNote": "Try another part of the file’s name, or another kind.",
+        "showAll": "Show every import"
+      },
+      "missing": "This import was not found",
+      "missingNote": "It may belong to a company you are not viewing. Choose it at the top, or open it from the list.",
+      "unread": "This import could not be read",
+      "toList": "Open the imports",
+      "holds": {
+        "title": "What does the file hold?"
+      },
+      "from": {
+        "title": "{kind, select, leads {Leads from a file} accounts {Customers from a file} vendors {Vendors from a file} items {Items from a file} opening_stock {Opening stock from a file} installed_base {Products sold earlier, from a file} pin_codes {PIN codes from a file} other {Rows from a file}}",
+        "needed": "These columns must be there",
+        "helpful": "Good to have",
+        "ready": "Not sure? Fill in ours. It has the right columns in its top row."
+      },
+      "noCompany": {
+        "title": "You can’t bring in a file here",
+        "note": "Choose a company you work in at the top, or ask your manager."
+      },
+      "about": {
+        "leads": "Each row becomes a new lead with its customer.",
+        "accounts": "Farms, homes and dealers you already sell to.",
+        "vendors": "Who you buy from, with the person to call.",
+        "items": "What you sell and stock, with codes and units.",
+        "opening_stock": "What stands in one company’s hubs on the first day.",
+        "installed_base": "Serial numbers customers already have, so that a warranty claim can be started on them.",
+        "pin_codes": "India Post’s list of post offices. It fills in the tehsil and district of every address."
+      },
+      "more": {
+        "leads": "Each row becomes a new lead with its customer.",
+        "accounts": "Each row becomes a customer of this company, or of the company a Company column names. Rows with the same mobile number become one customer.",
+        "pin_codes": "India Post’s list of post offices and their PIN codes. It fills in the tehsil and district of every address, for every company.",
+        "vendors": "Each row becomes a vendor every company sees. A row with the GSTIN of a vendor already on the list updates that vendor and adds the row’s person to it.",
+        "opening_stock": "Each row is stock of this company in one hub and bin on the first day, with its cost, and one row for each serial number of an item that has them. Opening stock is entered once for a company.",
+        "items": "The items every company sells, with their codes, HSN codes, units, warranties and barcodes. A code already in the catalogue changes that item, and a new code adds one. Pumps, motors, solar modules, controllers, pipes and inverters need their details, so add new ones of those on the item’s own page.",
+        "installed_base": "Each row is a product with a serial number that this company sold earlier, with the customer’s mobile number and the delivery date. Add the customers first. Stock does not change."
+      }
+    }
   }
 }

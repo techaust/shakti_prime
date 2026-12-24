@@ -4,9 +4,9 @@ import type {
   ImportDedupeMatch,
   ImportField,
   ImportJobDto,
-  ImportJobState,
   ImportKind,
   ImportMapping,
+  ImportReconciliationDto,
   ImportRowDto,
   ImportRowErrorCode,
   ImportRowState,
@@ -25,45 +25,23 @@ import type { StatusTone } from '@shakti/ui';
 // the column matching form, the rows' findings and the progress line. Only types come from the
 // contracts, so no schema reaches the browser; `import-wizard.test.ts` keeps the lists equal.
 
-/** How a job's state looks in the lists and on its page. */
-export const JOB_STATE_TONE: Record<ImportJobState, StatusTone> = {
-  uploaded: 'neutral',
-  mapped: 'neutral',
-  previewed: 'accent',
-  committing: 'info',
-  committed: 'success',
-  rolled_back: 'neutral',
-  failed: 'danger',
-};
-
-/** How a row's state looks in the check step's grid. */
-export const ROW_STATE_TONE: Record<ImportRowState, StatusTone> = {
-  pending: 'neutral',
-  valid: 'success',
-  invalid: 'danger',
-  committed: 'success',
-  skipped: 'warning',
-  rolled_back: 'neutral',
-};
+/** A row's state, or that an undo left its record because it is in use. */
+export type ShownRowState = ImportRowState | 'kept';
 
 /**
- * What a row's status says. After an undo, a row whose change the undo leaves as it is (a customer
- * given another company, or an item or post office it changed, which names no record) still reads
- * as added, as the counts have it.
+ * What a row's status says. After an undo, a row it left because the record is in use reads as kept,
+ * and a row whose change the undo leaves as it is (a customer given another company, or an item or
+ * post office it changed, which names no record) still reads as added, as the counts have it.
  */
 export function shownRowState(
-  row: Pick<ImportRowDto, 'state' | 'createdType'>,
+  row: Pick<ImportRowDto, 'state' | 'createdType' | 'kept'>,
   kind: ImplementedImportKind,
-): ImportRowState {
+): ShownRowState {
+  if (row.kept) return 'kept';
   const stays =
     row.createdType === 'account_link' ||
     (row.createdType === null && (kind === 'items' || kind === 'pin_codes'));
   return row.state === 'rolled_back' && stays ? 'committed' : row.state;
-}
-
-/** Where a job opens: its own page, which shows the step it waits at. */
-export function jobHref(job: Pick<ImportJobDto, 'entityId' | 'id'>) {
-  return `/imports/${String(job.entityId)}/${job.id}` as const;
 }
 
 /** The lead fields a file column can fill, in the order the matching form offers them. */
@@ -169,6 +147,76 @@ export const IMPORT_FIELDS_BY_KIND: Record<ImplementedImportKind, readonly Impor
   installed_base: INSTALLED_BASE_IMPORT_FIELDS,
 };
 
+/** What an import waits for or how it ended, in the words of `buying.imports.stands`. */
+export interface ImportStanding {
+  key:
+    | 'uploaded'
+    | 'mapped'
+    | 'toCorrect'
+    | 'ready'
+    | 'nothingReady'
+    | 'partly'
+    | 'committing'
+    | 'failed'
+    | 'left'
+    | 'committed'
+    | 'rolled_back'
+    | 'discarded';
+  tone: StatusTone;
+  /** The rows the words count. */
+  count: number;
+  /** Rows of an added file that stayed out of the list, or those of a partly added one that wait. */
+  leftOut: number;
+}
+
+export function importStanding(
+  job: Pick<
+    ImportJobDto,
+    'state' | 'validRows' | 'invalidRows' | 'skippedRows' | 'committedRows' | 'purgedAt'
+  >,
+): ImportStanding {
+  const leftOut = job.invalidRows + job.skippedRows;
+  const says = (key: ImportStanding['key'], tone: StatusTone, count = 0): ImportStanding => ({
+    key,
+    tone,
+    count,
+    leftOut,
+  });
+  switch (job.state) {
+    case 'committed':
+      return says('committed', 'success', job.committedRows);
+    case 'rolled_back':
+      return says('rolled_back', 'neutral');
+    case 'discarded':
+      return says('discarded', 'neutral');
+    case 'committing':
+      return says('committing', 'info');
+    case 'failed':
+      return says('failed', 'danger');
+    default:
+      // Its rows were cleared before it was finished, so there is nothing left to go on with.
+      if (job.purgedAt !== null) return says('left', 'neutral');
+      if (job.state === 'uploaded') return says('uploaded', 'info');
+      if (job.state === 'mapped') return says('mapped', 'info');
+      if (isPartlyAdded(job)) {
+        const waiting = job.validRows - job.committedRows;
+        return { ...says('partly', 'warning', job.committedRows), leftOut: waiting };
+      }
+      if (job.invalidRows > 0) return says('toCorrect', 'warning', job.invalidRows);
+      return job.validRows > 0
+        ? says('ready', 'accent', job.validRows)
+        : says('nothingReady', 'neutral');
+  }
+}
+
+/**
+ * A job back at its check with some of its rows added: the others were left out while they went in,
+ * since a customer or vendor they may be came onto the list.
+ */
+export function isPartlyAdded(job: Pick<ImportJobDto, 'state' | 'committedRows'>): boolean {
+  return job.state === 'previewed' && job.committedRows > 0;
+}
+
 /** A job's kind as the screens treat it; a kind not built yet reads as leads, which it cannot be. */
 export function screenKind(kind: ImportKind): ImplementedImportKind {
   return kind === 'accounts' ||
@@ -209,32 +257,6 @@ export function isDefaultable(
   return (DEFAULTABLE_BY_KIND[kind] as readonly string[]).includes(field);
 }
 
-/** The four steps of an import, as the step list names them. */
-export const IMPORT_STEPS = ['upload', 'map', 'check', 'add'] as const;
-export type ImportStep = (typeof IMPORT_STEPS)[number];
-
-/** The step a job in this state is waiting at; a finished job stays on the last step. */
-export function stepOf(state: ImportJobState): ImportStep {
-  switch (state) {
-    case 'uploaded':
-      return 'map';
-    case 'mapped':
-    case 'previewed':
-      return 'check';
-    default:
-      return 'add';
-  }
-}
-
-/** Whether a step is behind the job, is where it waits, or is still to come. */
-export function stepStatus(step: ImportStep, state: ImportJobState): 'done' | 'current' | 'next' {
-  const finished = state === 'committed' || state === 'rolled_back';
-  const at = IMPORT_STEPS.indexOf(stepOf(state));
-  const index = IMPORT_STEPS.indexOf(step);
-  if (index < at || (finished && index === at)) return 'done';
-  return index === at ? 'current' : 'next';
-}
-
 /** The matching form as the person fills it: a file column per field, and values for empty cells. */
 export interface MappingDraft {
   columns: Partial<Record<ImportField, string>>;
@@ -243,11 +265,22 @@ export interface MappingDraft {
 
 const normalise = (text: string) => text.toLowerCase().replaceAll(/[^a-z0-9]/g, '');
 
-/** Headings people give each field in their spreadsheets, compared without case or spaces. */
+/**
+ * Headings people give each field in their spreadsheets, compared without case or spaces, and the
+ * field's own name in the catalogue, which heads its column in the ready-made file
+ * (`import-ready-file.ts`), so that file is matched as it stands.
+ */
 const HEADINGS: Record<ImportField, readonly string[]> = {
   contactName: ['name', 'customername', 'customer', 'contactname', 'contact', 'farmername'],
   phone: ['mobile', 'mobileno', 'mobilenumber', 'phone', 'phoneno', 'phonenumber', 'contactno'],
-  accountName: ['farmname', 'businessname', 'firmname', 'company', 'accountname'],
+  accountName: [
+    'farmname',
+    'businessname',
+    'firmname',
+    'company',
+    'accountname',
+    'farmorbusinessname',
+  ],
   accountType: ['customertype', 'type', 'accounttype'],
   preferredLanguage: ['language', 'preferredlanguage'],
   village: ['village', 'town', 'villagetown', 'city', 'place'],
@@ -266,13 +299,27 @@ const HEADINGS: Record<ImportField, readonly string[]> = {
   gstin: ['gstin', 'gst', 'gstno', 'gstnumber', 'gstinno'],
   pan: ['pan', 'panno', 'pannumber'],
   addressLine: ['address', 'addressline', 'address1', 'street'],
-  city: ['city', 'town', 'citytown'],
-  paymentTermsDays: ['paymentterms', 'paymenttermsdays', 'creditdays', 'credit'],
-  leadTimeDays: ['leadtime', 'leadtimedays', 'deliverydays', 'deliverytime'],
-  personName: ['contactperson', 'person', 'personname', 'contactname'],
-  personRole: ['designation', 'role', 'personrole'],
-  personPhone: ['mobile', 'mobileno', 'mobilenumber', 'phone', 'phoneno', 'contactno'],
-  personEmail: ['email', 'emailid', 'mail'],
+  city: ['city', 'town', 'citytown', 'townorcity'],
+  paymentTermsDays: [
+    'paymentterms',
+    'paymenttermsdays',
+    'paymenttermsindays',
+    'creditdays',
+    'credit',
+  ],
+  leadTimeDays: ['leadtime', 'leadtimedays', 'deliverydays', 'deliverytime', 'deliverytimeindays'],
+  personName: ['contactperson', 'person', 'personname', 'contactname', 'personsname'],
+  personRole: ['designation', 'role', 'personrole', 'personsrole'],
+  personPhone: [
+    'mobile',
+    'mobileno',
+    'mobilenumber',
+    'phone',
+    'phoneno',
+    'contactno',
+    'personsmobilenumber',
+  ],
+  personEmail: ['email', 'emailid', 'mail', 'personsemail'],
   // H1 opening stock
   hub: ['hub', 'hubcode', 'godown', 'warehouse', 'site'],
   bin: ['bin', 'bincode', 'rack', 'location'],
@@ -302,23 +349,34 @@ const HEADINGS: Record<ImportField, readonly string[]> = {
   category: ['category', 'itemcategory', 'productcategory'],
   hsn: ['hsn', 'hsncode', 'hsnsac'],
   unit: ['unit', 'uom', 'stockunit', 'units'],
-  purchaseUnit: ['purchaseunit', 'buyingunit', 'purchaseuom'],
+  purchaseUnit: ['purchaseunit', 'buyingunit', 'purchaseuom', 'unititisboughtin'],
   purchaseUnitFactor: [
     'purchaseunitfactor',
     'factor',
     'conversion',
     'conversionfactor',
     'perpurchaseunit',
+    'stockunitsinoneboughtunit',
   ],
   // Not "Serial" or "Serial number": price sheets head their row count so, and a column of
   // serial numbers is no yes or no.
-  isSerialTracked: ['serialtracked', 'serialised', 'serialized'],
-  isDcr: ['dcr'],
+  isSerialTracked: ['serialtracked', 'serialised', 'serialized', 'serialnumberoneachpiece'],
+  isDcr: ['dcr', 'madewithindiancellsdcr'],
   almmRef: ['almm', 'almmref', 'almmlisting'],
-  warrantyMonths: ['warranty', 'warrantymonths', 'customerwarranty'],
-  supplierWarrantyMonths: ['supplierwarranty', 'supplierwarrantymonths', 'vendorwarranty'],
+  warrantyMonths: [
+    'warranty',
+    'warrantymonths',
+    'customerwarranty',
+    'monthsofwarrantytothecustomer',
+  ],
+  supplierWarrantyMonths: [
+    'supplierwarranty',
+    'supplierwarrantymonths',
+    'vendorwarranty',
+    'monthsofthesupplierswarranty',
+  ],
   barcode: ['barcode', 'ean', 'upc', 'gtin'],
-  serialPattern: ['serialpattern', 'serialformat'],
+  serialPattern: ['serialpattern', 'serialformat', 'shapeofitsserialnumbers'],
 };
 
 /**
@@ -362,12 +420,48 @@ function draftOf(mapping: ImportMapping): MappingDraft {
   return { columns: { ...mapping.columns }, defaults };
 }
 
-/** The draft with `field` read from `column`, or from no column when `column` is empty. */
-export function withColumn(draft: MappingDraft, field: ImportField, column: string): MappingDraft {
+/** The field a column of the file fills in this draft, if any. */
+export function fieldOfColumn(draft: MappingDraft, column: string): ImportField | undefined {
+  return (Object.keys(draft.columns) as ImportField[]).find((f) => draft.columns[f] === column);
+}
+
+/**
+ * The draft with `column` filling `field`, or nothing when `field` is empty. A column fills one
+ * field and a field is filled by one column, so a field another column filled is taken from it.
+ */
+export function withField(
+  draft: MappingDraft,
+  column: string,
+  field: ImportField | '',
+): MappingDraft {
   const columns = Object.fromEntries(
-    Object.entries(draft.columns).filter(([f]) => f !== field),
+    Object.entries(draft.columns).filter(([f, c]) => c !== column && f !== field),
   ) as MappingDraft['columns'];
-  return { ...draft, columns: column === '' ? columns : { ...columns, [field]: column } };
+  return { ...draft, columns: field === '' ? columns : { ...columns, [field]: column } };
+}
+
+/** How many columns and values two drafts differ in. */
+export function draftChanges(a: MappingDraft, b: MappingDraft, columns: readonly string[]): number {
+  return (
+    columns.filter((column) => fieldOfColumn(a, column) !== fieldOfColumn(b, column)).length +
+    DEFAULTABLE_FIELDS.filter((field) => a.defaults[field] !== b.defaults[field]).length
+  );
+}
+
+/**
+ * The layout a file is matched by on its own: the one saved last whose every column the file has,
+ * so that the next file of the same shape needs no matching.
+ */
+export function fittingTemplate(
+  templates: readonly ImportTemplateDto[],
+  columns: readonly string[],
+): ImportTemplateDto | undefined {
+  return templates
+    .filter((x) => {
+      const named = Object.values(x.mapping.columns);
+      return named.length > 0 && named.every((column) => columns.includes(column));
+    })
+    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
 }
 
 /** The draft with `value` for rows whose `field` is empty, or no value when `value` is empty. */
@@ -400,7 +494,7 @@ export function draftForFile(mapping: ImportMapping, columns: readonly string[])
 export type MappingProblem = 'columnRequired' | 'columnRepeated' | 'pipelineRequired';
 
 /** The columns each kind must take from the file. */
-const REQUIRED_COLUMNS: Record<ImplementedImportKind, readonly ImportField[]> = {
+export const REQUIRED_COLUMNS: Record<ImplementedImportKind, readonly ImportField[]> = {
   leads: ['contactName', 'phone'],
   accounts: ['contactName', 'phone'],
   pin_codes: ['pin', 'officeName', 'district'],
@@ -498,34 +592,74 @@ export function buildMapInput(args: {
   return { ...ref, mapping, ...(name === '' ? {} : { saveAsTemplate: { name } }) };
 }
 
-/** Which rows the check step lists; the choices map to the rows query's filters. */
+/** The parts of a file the rows are looked at in, each a filter of the rows query. */
 export const ROW_VIEWS = [
   'attention',
   'suggested',
   'valid',
-  'skipped',
   'committed',
-  'all',
+  'taken_back',
+  'skipped',
 ] as const;
 export type RowView = (typeof ROW_VIEWS)[number];
 
 /** The rows query's filter for a view. */
-export function rowFilterOf(view: RowView): { state?: ImportRowState; suggested?: true } {
+export function rowFilterOf(view: RowView): { state: ImportRowState } | { suggested: true } {
   switch (view) {
     case 'attention':
       return { state: 'invalid' };
     case 'suggested':
       return { suggested: true };
-    case 'all':
-      return {};
+    case 'taken_back':
+      return { state: 'rolled_back' };
     default:
       return { state: view };
   }
 }
 
-/** The views to choose from: the rows that may already be on the list only when there are some. */
-export function rowViews(suggested: number): readonly RowView[] {
-  return ROW_VIEWS.filter((view) => view !== 'suggested' || suggested > 0);
+/** A part of the file's rows and how many it holds. */
+export interface RowPart {
+  view: RowView;
+  count: number;
+}
+
+/**
+ * The parts of a file whose rows were checked, in the order they are worth looking at: what a
+ * person has to do comes first until the rows are added, and what was added first after. A part
+ * with no rows is left out, but for the ready ones before anything is added.
+ */
+export function rowParts(
+  job: Pick<ImportJobDto, 'state' | 'totalRows' | 'invalidRows' | 'skippedRows' | 'committedRows'>,
+  counts: Pick<ImportReconciliationDto, 'created' | 'attached' | 'undone' | 'kept' | 'suggested'>,
+): RowPart[] {
+  const moved = counts.created + counts.attached + counts.undone + counts.kept;
+  const attention = { view: 'attention' as const, count: job.invalidRows };
+  const skipped = { view: 'skipped' as const, count: job.skippedRows };
+  const waiting = {
+    view: 'valid' as const,
+    count: job.totalRows - job.invalidRows - job.skippedRows - moved,
+  };
+  if (job.state === 'previewed') {
+    const suggested = { view: 'suggested' as const, count: counts.suggested };
+    // Where some rows went in, the ones left out for a match are what the person is asked about.
+    const parts = isPartlyAdded(job) ? [suggested, attention] : [attention, suggested];
+    const rest = [{ view: 'committed' as const, count: moved }, skipped];
+    return [
+      ...parts.filter((part) => part.count > 0),
+      waiting,
+      ...rest.filter((part) => part.count > 0),
+    ];
+  }
+  const added = {
+    view: job.state === 'rolled_back' ? 'taken_back' : 'committed',
+    count: moved,
+  } as const;
+  // Where adding stopped, the rows that did not go in are what the person came to see.
+  const parts =
+    job.state === 'failed'
+      ? [attention, waiting, added, skipped]
+      : [added, attention, waiting, skipped];
+  return parts.filter((part) => part.count > 0);
 }
 
 /**
@@ -570,16 +704,6 @@ export function rowProblemKey(
   if (field !== 'row' && isDefaultable(field, kind)) return `rowErrors.${code}`;
   if (code === 'invalid' && YES_NO_FIELDS.includes(field)) return 'fileErrors.yesNo';
   return `fileErrors.${code}`;
-}
-
-/** The rows worth looking at first: where adding stopped, the rows to correct, or all of them. */
-export function initialRowView(
-  job: Pick<ImportJobDto, 'state' | 'invalidRows' | 'committedRows'>,
-): RowView {
-  if (job.state === 'failed') return 'valid';
-  if (job.state === 'committed') return 'committed';
-  if (job.state === 'rolled_back') return 'all';
-  return job.invalidRows > 0 ? 'attention' : 'all';
 }
 
 /** One thing to say about a row, in the order the grid lists them. */
@@ -672,11 +796,6 @@ export function commitProgress(job: Pick<ImportJobDto, 'validRows' | 'committedR
   return { done, total, percent: total === 0 ? 100 : Math.floor((done * 100) / total) };
 }
 
-/** The job is still adding rows: the screen keeps asking for its progress. */
-export function isCommitting(state: ImportJobState): boolean {
-  return state === 'committing';
-}
-
 /** How long adding may show no progress before the screen offers to carry on. */
 export const STALL_AFTER_MS = 90_000;
 
@@ -691,65 +810,4 @@ export function failedBatchRange(
   batchSize: number,
 ): { from: number; to: number } {
   return { from: (failedBatch - 1) * batchSize + 1, to: failedBatch * batchSize };
-}
-
-/** A job can be undone once, after its leads went in or adding stopped. */
-export function canRollBack(state: ImportJobState): boolean {
-  return state === 'committed' || state === 'failed';
-}
-
-/** The limits of one file, as the upload form states them and checks them first. */
-export interface UploadLimits {
-  maxFileBytes: number;
-  maxRows: number;
-}
-
-const ACCEPTED = /\.(csv|xlsx)$/i;
-
-/**
- * A file the upload would refuse anyway, found before its bytes are sent: empty, too big, or not
- * a CSV or .xlsx file by its name. The answer is an `errors.*` key; the server checks again.
- */
-export function fileProblem(
-  file: { name: string; size: number },
-  limits: UploadLimits,
-): 'import_file_empty' | 'import_file_too_large' | 'import_file_type' | undefined {
-  if (file.size === 0) return 'import_file_empty';
-  if (file.size > limits.maxFileBytes) return 'import_file_too_large';
-  if (!ACCEPTED.test(file.name)) return 'import_file_type';
-  return undefined;
-}
-
-/** The limits in the words the upload form uses: whole megabytes and rows grouped the Indian way. */
-export function limitsInWords(limits: UploadLimits): { megabytes: number; rows: string } {
-  return {
-    megabytes: Math.floor(limits.maxFileBytes / (1024 * 1024)),
-    rows: new Intl.NumberFormat('en-IN').format(limits.maxRows),
-  };
-}
-
-export { formatCount } from './format';
-
-/** A file's size in words: kilobytes below one megabyte, else megabytes to one place. */
-export function fileSize(bytes: number): { unit: 'kb' | 'mb'; value: string } {
-  if (bytes < 1024 * 1024)
-    return { unit: 'kb', value: String(Math.max(1, Math.ceil(bytes / 1024))) };
-  return { unit: 'mb', value: (bytes / (1024 * 1024)).toFixed(1) };
-}
-
-/** The types an import file is uploaded as: a CSV file or an Excel workbook. */
-export const IMPORT_CONTENT_TYPES = [
-  'text/csv',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-] as const;
-
-/**
- * The type an import file is uploaded as, known by its name: a computer with Excel calls a CSV
- * file `application/vnd.ms-excel`, and some browsers give a file no type at all. Anything else
- * keeps the browser's guess, which the uploader then refuses.
- */
-export function importContentType(file: { name: string; type: string }): string {
-  if (/\.csv$/i.test(file.name)) return IMPORT_CONTENT_TYPES[0];
-  if (/\.xlsx$/i.test(file.name)) return IMPORT_CONTENT_TYPES[1];
-  return file.type;
 }

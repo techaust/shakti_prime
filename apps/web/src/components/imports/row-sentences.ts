@@ -3,7 +3,8 @@
 import type { ImplementedImportKind, ImportRowErrorDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { MORE_SITES_MAX } from '../../screens/contract-values';
-import { formatCount, rowProblemKey, type RowFinding } from '../../screens/import-wizard';
+import { formatCount } from '../../screens/format';
+import { rowProblemKey, type RowFinding } from '../../screens/import-wizard';
 import { namesakeWords } from '../../screens/vendor-namesakes';
 
 /**
@@ -50,7 +51,7 @@ export function useRowSentences(kind: ImplementedImportKind): {
       case 'vendor':
         return f.vendor === undefined
           ? t('check.finding.vendorHidden')
-          : t('check.finding.vendor', {
+          : t(f.vendor.archived ? 'check.finding.vendorArchived' : 'check.finding.vendor', {
               vendor: namesakeWords(f.vendor, (gstin) => t('check.finding.vendorGstin', { gstin })),
             });
       case 'sameNameRow':

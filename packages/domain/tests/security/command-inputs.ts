@@ -186,6 +186,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
   'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
   'catalogue.item.archive': { itemId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'catalogue.item.create': {
     sku: 'REFUSED-1',
     name: 'Refused item',
@@ -428,6 +429,8 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // vs-buying: an import is thrown away by a person, as one is started by a person.
+  'imports.job.discard': { entityId: 1, jobId: newId() },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',
@@ -703,6 +706,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.duplicate.dismiss': { entityId: 1, candidateId: newId() },
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   'crm.sizing.record': {
     entityId: 1,

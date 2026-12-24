@@ -30,9 +30,10 @@ import {
 } from '../../imports/installed-base';
 import { assertImportJobMove } from '../../imports/job-state';
 import { importRowKey } from '../../imports/row-key';
-import { keepMappedCells } from '../../imports/vendor-rows';
+import { keepMappedCells, lockFileVendors } from '../../imports/vendor-rows';
 import { commitVendorRow } from '../../imports/vendors';
 import { createLead } from '../crm/create-lead';
+import { addsPeopleOrVendors, checkJobRows, rowsMatchedSince } from './preview-job';
 import {
   assertContentNotImported,
   assertEntityInScope,
@@ -46,6 +47,7 @@ import {
   implementedKind,
   jobState,
   loadJob,
+  lockAdding,
   parseMappingFor,
   toImportJobDto,
   updateJob,
@@ -66,8 +68,9 @@ const HELD_BY_COLLEAGUE: ImportRowErrorDto = { field: 'phone', code: 'customer_h
 
 /**
  * The refusals of one row that set the row aside with a reason of its own, the rest of the batch
- * going on: a customer a colleague looks after, and a referral code no active partner of the
- * company has (a code stopped, or its partner archived, since the preview checked it).
+ * going on: a customer a colleague looks after, a referral code no active partner of the company
+ * has (a code stopped, or its partner archived, since the preview checked it), and a vendor a
+ * person archived since then.
  */
 function rowRefusal(error: unknown): ImportRowErrorDto | undefined {
   if (isHeldByColleague(error)) return HELD_BY_COLLEAGUE;
@@ -77,6 +80,9 @@ function rowRefusal(error: unknown): ImportRowErrorDto | undefined {
   if (error instanceof InstalledBaseRowRefused) return error.finding;
   if (error instanceof DomainError && error.details?.reason === 'referral_code_unknown') {
     return { field: 'referralCode', code: 'referral_code_unknown' };
+  }
+  if (error instanceof DomainError && error.details?.reason === 'vendor_archived') {
+    return { field: 'gstin', code: 'vendor_archived' };
   }
   return undefined;
 }
@@ -139,9 +145,12 @@ const LEAD_WRITE = [
  * `imports.job.commit` (IMP-01): a previewed job with valid rows starts committing, unless a job of
  * another upload with the same content is adding its rows or has added them in the company
  * (`import_file_duplicate`, asked under the company's lock on that content, so two such jobs never
- * both commit). The rows go
- * in batch by batch through `imports.job.commit_batch`, run by the import worker; asking again
- * while the job commits changes nothing, so the screen can ask the worker to carry on.
+ * both commit). The customers and vendors its rows may be are looked up again first: when one has
+ * come since the check, the whole check runs again and the job is answered still `previewed`, with
+ * the new match on its row, for the person to see before they add it. A job its batches sent back
+ * part way starts again the same way, with the rows that wait. The rows go in batch by batch
+ * through `imports.job.commit_batch`, run by the import worker; asking again while the job commits
+ * changes nothing, so the screen can ask the worker to carry on.
  */
 export const commitImportJob = defineCommand({
   name: 'imports.job.commit',
@@ -150,7 +159,16 @@ export const commitImportJob = defineCommand({
   alsoRequires: LEAD_WRITE,
   input: CommitImportJobInput,
   output: ImportJobDto,
-  auditFields: ['state', 'validRows', 'committedRows'],
+  auditFields: [
+    'state',
+    'validRows',
+    'committedRows',
+    'invalidRows',
+    'skippedRows',
+    'suggested',
+    'linked',
+    'companies',
+  ],
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
     const loaded = await loadJob(ctx.tx, input.entityId, input.jobId, true);
@@ -174,10 +192,22 @@ export const commitImportJob = defineCommand({
       .limit(1);
     if (!content) throw new DomainError('internal', 'an import job without its file');
     await assertContentNotImported(ctx.tx, input.entityId, content, true);
-    if (loaded.job.validRows === 0) {
+    // Of a job back at its check part way, the rows added are ready rows still.
+    if (loaded.job.validRows <= loaded.job.committedRows) {
       throw new DomainError('validation_failed', 'no valid rows to import', {
         reason: 'import_nothing_to_commit',
       });
+    }
+    if ((await rowsMatchedSince(ctx.tx, loaded)).length > 0) {
+      const checked = await checkJobRows(ctx, loaded);
+      ctx.audit({
+        aggregateType: 'import_job',
+        aggregateId: loaded.job.id,
+        entityId: input.entityId,
+        before: { state: before },
+        after: checked.found,
+      });
+      return toImportJobDto(checked.job);
     }
     // U1 review L9: once a vendor list is committed, its rows keep only the mapped columns' cells.
     if (implementedKind(loaded.job) === 'vendors') {
@@ -222,6 +252,7 @@ async function refuseDealerRows(
     .update(r)
     .set({
       state: 'invalid',
+      heldBack: false,
       errorsJson: [{ field: 'accountType', code: 'dealer_needs_executive' }],
       updatedBy: ctx.principal.id,
     })
@@ -248,18 +279,22 @@ async function refuseDealerRows(
  * a relationship per company; offices of the PIN code master), then row by row when the batch
  * holds anything the set-based path does not handle or a row is refused, so the row at fault is
  * the one recorded. A row refused because a colleague looks after that customer in the company
- * (`customer_held_by_colleague`) is marked invalid with that reason, and the rest of the batch
- * goes on. Any other row that fails rolls the whole batch back, and the job stops there as
- * `failed` with the batch and the row recorded; the rows committed by earlier batches stay until
- * the job is rolled back.
+ * (`customer_held_by_colleague`), or because a person archived its vendor since the check
+ * (`vendor_archived`), is marked invalid with that reason, and the rest of the batch goes on. A row that may be a customer or vendor who came since the check is held back before any
+ * is added (`rowsMatchedSince`), and the rest go on; the look is made under the lock that lets one
+ * job at a time add in the company (`lockAdding`), kept until the batch commits, so of two files
+ * with one new name the second sees what the first has added. When only rows held back are left,
+ * they are checked again and the job goes back to `previewed` with their matches shown, for the
+ * person to add or leave (`handBack`). Any other row that fails rolls the whole batch back, and the
+ * job stops there as `failed` with the batch and the row recorded; the rows committed by earlier
+ * batches stay until the job is rolled back.
  *
  * The batch keeps to the time of `importBatchSettings`: the set-based try has one deadline across
  * all its statements, each cut off at the time left until it (`statement_timeout`), and is not
  * made with less than `SET_BASED_MIN_MS` left; a row-by-row slice then runs for
  * `ROW_BY_ROW_SLICE_MS` at most, the rows done so far are the batch, and the rest wait for the
  * next. No number lock: `crm.lead.create` leaves it out for an import row (`inImportBatch`), so a
- * batch waits on no lead form and no other job's batch; batches of one job still take turns on
- * the job row. A lock wait that runs out (55P03) or a statement cut off (57014) outside the
+ * batch waits on no lead form; batches of one job still take turns on the job row. A lock wait that runs out (55P03) or a statement cut off (57014) outside the
  * set-based try fails nothing: the error goes to the worker to try the batch again, and the job
  * fails only after the queue's last retry (`imports.job.fail`). When no valid row is left the job
  * is `committed`. Each batch takes the next number from the job's count of batches, a batch whose
@@ -285,6 +320,13 @@ export const commitImportBatch = defineCommand({
     'failedRow',
     'errorCode',
     'refusedRows',
+    'heldBackRows',
+    'validRows',
+    'invalidRows',
+    'skippedRows',
+    'suggested',
+    'linked',
+    'companies',
   ],
   async handler(ctx, input) {
     // The batch's time runs from here: a wait for the job's row, held by another batch, counts.
@@ -296,8 +338,8 @@ export const commitImportBatch = defineCommand({
     // The worker acts for the companies the preview found; a person who has lost one stops here.
     assertJobCompaniesCovered(ctx.entityIds, found.job);
     const kind = implementedKind(found.job);
-    const loaded = await refuseDealerRows(ctx, found, kind);
-    const job = loaded.job;
+    let loaded = await refuseDealerRows(ctx, found, kind);
+    let job = loaded.job;
     if (kind === 'pin_codes') await assertGroupImport(ctx);
     if (kind === 'vendors') assertVendorImport(ctx.principal);
     if (kind === 'items') await assertItemImport(ctx);
@@ -307,14 +349,19 @@ export const commitImportBatch = defineCommand({
     const r = schema.importRows;
     const batchNo = job.batchCount + 1;
 
-    const rows = await ctx.tx
+    const next = await ctx.tx
       .select({ rowNo: r.rowNo, input: r.normalisedJson })
       .from(r)
-      .where(and(eq(r.jobId, job.id), eq(r.state, 'valid')))
+      .where(and(eq(r.jobId, job.id), eq(r.state, 'valid'), eq(r.heldBack, false)))
       .orderBy(asc(r.rowNo))
       .limit(input.batchSize);
 
-    if (rows.length === 0) {
+    if (next.length === 0) {
+      if ((await countRows(ctx.tx, job.id, 'valid')) > 0) {
+        loaded = await handBack(ctx, loaded);
+        job = loaded.job;
+        if (jobState(job) === 'previewed') return toImportJobDto(loaded);
+      }
       const committed = await updateJob(ctx.tx, loaded, { state: 'committed', updatedBy: actor });
       ctx.audit({
         aggregateType: 'import_job',
@@ -332,6 +379,26 @@ export const commitImportBatch = defineCommand({
       });
       return toImportJobDto(committed);
     }
+
+    // Who came since the check is looked for now, with no other job adding until this batch ends.
+    let held: number[] = [];
+    if (addsPeopleOrVendors(kind)) {
+      await lockAdding(ctx.tx, job, kind);
+      held = await rowsMatchedSince(
+        ctx.tx,
+        loaded,
+        next.map((row) => row.rowNo),
+      );
+      if (held.length > 0) {
+        await ctx.tx
+          .update(r)
+          .set({ heldBack: true, updatedBy: actor })
+          .where(and(eq(r.jobId, job.id), inArray(r.rowNo, held)));
+      }
+    }
+    const heldRows = new Set(held);
+    const rows = next.filter((row) => !heldRows.has(row.rowNo));
+    if (kind === 'vendors') await lockFileVendors(ctx.tx, rows);
 
     // Every row the batch went through is committed; a row that made a record names it, of the
     // kind's type unless the row says otherwise (a customers row linked to an existing customer).
@@ -441,7 +508,7 @@ export const commitImportBatch = defineCommand({
           const sliceStarted = settings.now();
           const created: Made[] = [];
           const went: number[] = [];
-          const heldRows: number[] = [];
+          const refusedRows: number[] = [];
           const findings = new Map<number, ImportRowErrorDto>();
           // At least one row, even after a set-based try that used the time up.
           for (const [index, row] of rows.entries()) {
@@ -466,7 +533,7 @@ export const commitImportBatch = defineCommand({
               outcome = 'refused';
             }
             if (outcome === 'refused') {
-              heldRows.push(row.rowNo);
+              refusedRows.push(row.rowNo);
             } else {
               went.push(row.rowNo);
               if (outcome.id !== null) {
@@ -476,10 +543,10 @@ export const commitImportBatch = defineCommand({
           }
           failedRow = undefined;
           await markCommitted(sp, went, created);
-          if (heldRows.length > 0) {
-            await refuseRows(sp, heldRows, (rowNo) => findings.get(rowNo) ?? HELD_BY_COLLEAGUE);
+          if (refusedRows.length > 0) {
+            await refuseRows(sp, refusedRows, (rowNo) => findings.get(rowNo) ?? HELD_BY_COLLEAGUE);
           }
-          refused = heldRows;
+          refused = refusedRows;
         });
       }
     } catch (error) {
@@ -539,8 +606,9 @@ export const commitImportBatch = defineCommand({
       ...(finished ? { state: 'committed' as const } : {}),
       updatedBy: actor,
     });
-    const first = done[0]?.rowNo ?? 0;
-    const lastRow = done[done.length - 1]?.rowNo ?? first;
+    const went = [...done.map((row) => row.rowNo), ...held].sort((x, y) => x - y);
+    const first = went[0] ?? 0;
+    const lastRow = went[went.length - 1] ?? first;
     ctx.audit({
       aggregateType: 'import_job',
       aggregateId: job.id,
@@ -554,6 +622,7 @@ export const commitImportBatch = defineCommand({
         rows: done.length,
         committedRows,
         ...(refused.length > 0 ? { refusedRows: refused.length } : {}),
+        ...(held.length > 0 ? { heldBackRows: held.length } : {}),
       },
     });
     if (finished) {
@@ -568,6 +637,27 @@ export const commitImportBatch = defineCommand({
     return toImportJobDto(after);
   },
 });
+
+/**
+ * Ends the adding of a job whose only rows left are the ones its batches held back: they are
+ * checked again, each with who it may be, and the job goes back to `previewed`, where a person adds
+ * them or leaves them. Answers the job still committing when the check left none of them ready.
+ */
+async function handBack(ctx: CommandContext, loaded: LoadedJob): Promise<LoadedJob> {
+  const checked = await checkJobRows(ctx, loaded);
+  if (checked.job.job.validRows <= checked.job.job.committedRows) {
+    return updateJob(ctx.tx, checked.job, { state: 'committing', updatedBy: ctx.principal.id });
+  }
+  assertImportJobMove('committing', 'previewed');
+  ctx.audit({
+    aggregateType: 'import_job',
+    aggregateId: loaded.job.id,
+    entityId: loaded.job.entityId,
+    before: { state: 'committing' },
+    after: { ...checked.found, committedRows: loaded.job.committedRows },
+  });
+  return checked.job;
+}
 
 /*
  * What each kind's rows make, set-based and one row at a time. Kept below the batch command that

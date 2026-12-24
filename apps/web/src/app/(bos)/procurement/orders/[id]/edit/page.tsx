@@ -3,16 +3,19 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPurchaseOrder } from '../../../../../../actions/purchase-orders';
+import { ReadAgainLater } from '../../../../../../components/procurement/read-again-later';
 import { OrderForm } from '../../../../../../components/procurement/order-form';
-import { hasRates } from '../../../../../../components/procurement/order-sheet';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../../screens/access';
-import { orderFormChoices } from '../../order-form-data';
+import { addressId } from '../../../../../../screens/buying-list';
+import { savedLine } from '../../../../../../screens/order-draft';
+import { purchaseHref } from '../../../../../../screens/buying-links';
+import { hasRates } from '../../../../../../screens/purchase-orders';
+import { firstFailure } from '../../../../../../screens/result';
+import { orderFormHubs, orderFormVendor } from '../../order-form-data';
 
 export const dynamic = 'force-dynamic';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(
@@ -28,42 +31,55 @@ export default async function EditPurchaseOrderPage({
   params: Promise<{ id: string }>;
 }) {
   const { access } = await screenAccess(navRequires('procurement'));
-  const { id } = await params;
-  if (!UUID.test(id)) notFound();
+  const id = addressId((await params).id);
+  if (id === undefined) notFound();
   const result = await getPurchaseOrder({ purchaseOrderId: id });
-  if (!result.ok) notFound();
+  if (!result.ok && result.error === 'purchase_order_missing') notFound();
+  if (!result.ok) {
+    const [t, order] = await Promise.all([
+      getTranslations('procurement.orderForm'),
+      getTranslations('buying.order'),
+    ]);
+    return (
+      <Page
+        width="form"
+        title={t('editTitle')}
+        back={{ href: purchaseHref(id), label: order('title') }}
+      >
+        <ReadAgainLater
+          title={order('failed')}
+          failure={firstFailure(result) ?? { error: 'internal', attempt: 0 }}
+        />
+      </Page>
+    );
+  }
   const order = result.data;
-  const grants = access.entities.find((e) => e.entityId === order.entityId)?.grants ?? [];
+  const entity = access.entities.find((e) => e.entityId === order.entityId);
+  const grants = entity?.grants ?? [];
   if (order.state !== 'draft' || !hasGrant(grants, 'procurement.po.write', 'entity')) notFound();
-  const t = await getTranslations('procurement.orderForm');
-  const { vendors, hubs } = await orderFormChoices();
-  const rates = hasRates(order) ? order.lines : undefined;
+  const [t, hubs, sheet] = await Promise.all([
+    getTranslations('procurement.orderForm'),
+    orderFormHubs(),
+    orderFormVendor(order.vendorId),
+  ]);
+  const rates = new Map(hasRates(order) ? order.lines.map((l) => [l.id, l.unitRate]) : []);
   return (
-    <Page title={t('editHeading', { number: order.poNo })} description={t('editIntro')}>
-      <OrderForm
-        entityId={order.entityId}
-        orderId={order.id}
-        vendors={
-          vendors.some((v) => v.id === order.vendorId)
-            ? vendors
-            : [...vendors, { id: order.vendorId, name: order.vendorName }]
-        }
-        hubs={hubs}
-        canRate={hasGrant(grants, 'procurement.rate.read', 'entity')}
-        initial={{
-          vendorId: order.vendorId,
-          hubId: order.deliverToWarehouseId,
-          expectedAt: order.expectedAt,
-          notes: order.notes,
-          lines: order.lines.map((l) => ({
-            key: l.id,
-            itemId: l.itemId,
-            qty: l.qty.replace(/\.?0+$/, ''),
-            rate: rates?.find((r) => r.id === l.id)?.unitRate?.replace(/\.?0+$/, '') ?? '',
-            fromQuote: false,
-          })),
-        }}
-      />
-    </Page>
+    <OrderForm
+      title={t('editHeading', { number: order.poNo })}
+      description={t('editIntro', { company: entity?.entityName ?? '', vendor: order.vendorName })}
+      back={{ href: purchaseHref(order.id), label: `${order.poNo}, ${order.vendorName}` }}
+      entityId={order.entityId}
+      sheet={sheet}
+      hubs={hubs}
+      canRate={hasGrant(grants, 'procurement.rate.read', 'entity')}
+      draft={{
+        id: order.id,
+        vendor: { id: order.vendorId, name: order.vendorName },
+        hubId: order.deliverToWarehouseId,
+        expectedAt: order.expectedAt,
+        notes: order.notes,
+        lines: order.lines.map((line) => savedLine(line, rates.get(line.id))),
+      }}
+    />
   );
 }

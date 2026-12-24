@@ -32,6 +32,8 @@ const NO_RECORD = [
   ...['/catalogue', '/price-master'].flatMap((base) =>
     ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
   ),
+  // A vendor is the group's: its page opens in every company, with that company's orders.
+  '/procurement/vendors/[id]',
 ];
 
 describe('the pages of one record', () => {

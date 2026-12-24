@@ -124,23 +124,31 @@ const MAX_NAMESAKES = 5;
 /**
  * The active vendors the caller sees with each of these names, by `matchKey`: the names are
  * compared as an import of customers compares theirs, so `Ram Traders`, `RAM TRADERS.` and
- * `Ram-Traders` are one name. At most five a name. The vendor list is a few hundred rows, so a
- * statement reads it once rather than keeping a compared name of its own in the table.
+ * `Ram-Traders` are one name. At most five a name. `archivedToo` adds the archived ones, after
+ * them, and `exceptJob` leaves out the vendors that import has added itself. The vendor list is a
+ * few hundred rows, so a statement reads it once rather than keeping a compared name of its own in
+ * the table.
  */
-export async function activeVendorsNamed(
+export async function vendorsNamed(
   tx: RequestTx,
   names: readonly string[],
+  options: { archivedToo?: boolean; exceptJob?: string } = {},
 ): Promise<Map<string, VendorNamesakeDto[]>> {
   const found = new Map<string, VendorNamesakeDto[]>();
   const keys = [...new Set(names.map(matchKey).filter((key) => key !== ''))];
   for (let start = 0; start < keys.length; start += NAMES_PER_STATEMENT) {
     const wanted = JSON.stringify(keys.slice(start, start + NAMES_PER_STATEMENT));
     const rows = (await tx.execute(sql`
-      select w.key, v.id, v.name, v.gstin, v.address_json ->> 'city' as city
+      select w.key, v.id, v.name, v.gstin, v.address_json ->> 'city' as city,
+             not v.is_active as archived
         from jsonb_array_elements_text(${wanted}::jsonb) as w(key)
-        join vendors v on regexp_replace(lower(v.name), '[^a-z0-9]+', '', 'g') = w.key
-       where v.is_active
-       order by w.key, v.name, v.id`)) as unknown as (VendorNamesakeDto & { key: string })[];
+        join vendors v on app.match_key(v.name) = w.key
+       where (v.is_active or ${options.archivedToo === true})
+         and not exists (select 1 from import_rows r
+                          where r.created_id = v.id and r.job_id = ${options.exceptJob ?? null}::uuid)
+       order by w.key, v.is_active desc, v.name, v.id`)) as unknown as (VendorNamesakeDto & {
+      key: string;
+    })[];
     for (const { key, ...vendor } of rows) {
       const list = found.get(key) ?? [];
       if (list.length < MAX_NAMESAKES) list.push(vendor);
@@ -163,6 +171,7 @@ export async function vendorNamesakes(
       name: v.name,
       gstin: v.gstin,
       city: sql<string | null>`${v.addressJson} ->> 'city'`,
+      archived: sql<boolean>`not ${v.isActive}`,
     })
     .from(v)
     .where(inArray(v.id, [...new Set(ids)]));
@@ -187,7 +196,16 @@ export async function readItemLinks(
   const iv = schema.itemVendors;
   const i = schema.items;
   const rows = await tx
-    .select({ link: iv, item: { sku: i.sku, name: i.name, category: i.category, unit: i.unit } })
+    .select({
+      link: iv,
+      item: {
+        sku: i.sku,
+        name: i.name,
+        category: i.category,
+        unit: i.unit,
+        bought: i.purchaseUnit,
+      },
+    })
     .from(iv)
     .innerJoin(i, eq(i.id, iv.itemId))
     .where(
@@ -203,7 +221,7 @@ export async function readItemLinks(
     sku: r.item.sku,
     itemName: r.item.name,
     category: r.item.category as ItemVendorDto['category'],
-    unit: r.item.unit as ItemVendorDto['unit'],
+    unit: (r.item.bought ?? r.item.unit) as ItemVendorDto['unit'],
     vendorItemCode: r.link.vendorItemCode,
     isPreferred: r.link.isPreferred,
   }));
@@ -217,6 +235,7 @@ export async function readVendorSheet(tx: RequestTx, vendorId: string): Promise<
   const vendor = await readVendor(tx, vendorId);
   return {
     vendor: toVendorDto(vendor),
+    takenOffByUndo: vendor.archivedByImport !== null,
     contacts: await readContacts(tx, vendorId),
     items: await readItemLinks(tx, vendorId),
   };
@@ -256,7 +275,7 @@ export async function readQuotes(
     .select({
       quote: q,
       vendorName: v.name,
-      item: { sku: i.sku, name: i.name, unit: i.unit },
+      item: { sku: i.sku, name: i.name, unit: i.unit, bought: i.purchaseUnit },
     })
     .from(q)
     .innerJoin(v, eq(v.id, q.vendorId))
@@ -271,7 +290,7 @@ export async function readQuotes(
     itemId: r.quote.itemId,
     sku: r.item.sku,
     itemName: r.item.name,
-    unit: r.item.unit as VendorQuoteDto['unit'],
+    unit: (r.item.bought ?? r.item.unit) as VendorQuoteDto['unit'],
     entityId: r.quote.entityId,
     rate: r.quote.rate,
     moq: r.quote.moq,

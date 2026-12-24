@@ -45,19 +45,6 @@ export function quoteCompanies(
   return [...(group ? [{ entityId: null, name: groupName }] : []), ...companies];
 }
 
-/**
- * U2: the order and receipt tabs' words for whoever reads a company's purchase orders (its stock
- * readers and order writers), else none.
- */
-export function orderTabs(
-  can: (key: 'inventory.stock.read' | 'procurement.po.write', scope: 'entity') => boolean,
-  t: (key: 'ordersTab' | 'receiptsTab') => string,
-): { orders?: string; receipts?: string } {
-  return can('inventory.stock.read', 'entity') || can('procurement.po.write', 'entity')
-    ? { orders: t('ordersTab'), receipts: t('receiptsTab') }
-    : {};
-}
-
 /** The companies whose purchase orders the person reads, by id, from what the shell knows. */
 export function orderCompanies(
   principal: Pick<Principal, 'entityIds'>,
