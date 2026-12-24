@@ -445,7 +445,7 @@ The full security suite passed on `30e430d13`, in one unbroken run through the l
 | Unit tests of every workspace, forced, on `063bc9a19` | contracts 382, ui 253, tokens 218, copy-lint 20, db 242, tally-connector 148 and 1 skipped, voice 51, voice-agent 71, domain 4,477, web 3,247 and 1 skipped: all passed |
 | `format:check`; `copy-lint`; `db:generate`; `db:docs`; `machines:docs`, on `063bc9a19` | clean; clean; nothing to change; both leave the tree as it is |
 | `build`; `js-budget`, on `063bc9a19` | passed; 143 pages within budget |
-| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names `docs/status-23-12` |
+| `check-doc-links.py` | one finding, not of this slice: `fu-label-files.md` names a branch, `status-23-12`, by a path |
 
 After the journeys, which ran on `104b3c023`, only words and one test changed: two sentences of the help page of Subsidy approvals, one error sentence, documents, and the sweep's argument above.
 

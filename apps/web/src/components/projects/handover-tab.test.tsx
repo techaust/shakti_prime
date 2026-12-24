@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { HandoverSignatureViewDto, ProjectHandoverDto } from '@shakti/contracts';
+import type { DiscomPackDto, HandoverSignatureViewDto, ProjectHandoverDto } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { mount, settled, unmount } from '../../testing/mount';
@@ -80,6 +80,7 @@ describe('the customer’s signature', () => {
 });
 
 describe('a pack that takes long', () => {
+  const BY_HAND: DiscomPackDto['reason'] = 'prepared';
   it.each([
     [true, en.discomPacks.slow],
     [false, en.discomPacks.slowReader],
@@ -92,7 +93,7 @@ describe('a pack that takes long', () => {
             id: '01990000-0000-7000-8000-000000000005',
             gateId: 'gate',
             state: 'preparing',
-            reason: 'manual',
+            reason: BY_HAND,
             requestedBy: 'Project Manager',
             requestedAt: '2026-12-01T06:00:00.000Z',
             fileId: null,
