@@ -849,9 +849,10 @@ export const LABEL_TYPES: Record<LabelKind, LabelType> = {
 };
 
 /**
- * A sheet of labels as the worker prints it: its PDF is stored as a `label_sheet` file under the
- * sheet's id, which the screen that asked for it waits for. A label the worker may no longer
- * print (a bin archived or a dispatch cancelled since) is left out; a sheet left with none is refused for good.
+ * A sheet of labels as the worker prints it: its PDF is stored as a `label_sheet` file (a
+ * `package_label_sheet` for a dispatch's packages) under the sheet's id, which the screen that asked
+ * for it waits for. A label the worker may no longer print (a bin archived or a dispatch cancelled
+ * since) is left out; a sheet left with none is refused for good.
  */
 export async function printLabelSheet(
   target: LabelsTarget,

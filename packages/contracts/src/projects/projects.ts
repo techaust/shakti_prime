@@ -108,11 +108,31 @@ export const CancelForOrderDto = z.discriminatedUnion('outcome', [
 ]);
 export type CancelForOrderDto = z.infer<typeof CancelForOrderDto>;
 
-/** A project of a company: `projects.project.resume` and `.complete`. */
+/**
+ * What the end of a project does to its visits now: how many still to come it cancels, proposed or
+ * confirmed, and how many of those are confirmed, whose engineers or crews are told.
+ */
+export const VisitsToComeDto = z
+  .object({ toCome: z.number().int().min(0), told: z.number().int().min(0) })
+  .strict();
+export type VisitsToComeDto = z.infer<typeof VisitsToComeDto>;
+
+/**
+ * The visits the person was told of before ending the project: when the end would cancel or tell of
+ * other ones, it is refused (`project_visits_changed`), so they decide again on what is so. Null
+ * when they were told no number.
+ */
+export const SeenVisitsSchema = VisitsToComeDto.nullable().default(null);
+
+/** A project of a company: `projects.project.resume`. */
 export const ProjectRefInput = z.object({ entityId: EntityIdSchema, projectId: IdSchema }).strict();
 export type ProjectRefInput = z.input<typeof ProjectRefInput>;
 
-/** `projects.project.hold` and `.cancel`: a project and why, in the person's words. */
+/** `projects.project.complete`: a project, with the visits its question named. */
+export const CompleteProjectInput = ProjectRefInput.extend({ seenVisits: SeenVisitsSchema });
+export type CompleteProjectInput = z.input<typeof CompleteProjectInput>;
+
+/** `projects.project.hold`: a project and why, in the person's words. */
 export const ProjectReasonInput = z
   .object({
     entityId: EntityIdSchema,
@@ -121,6 +141,10 @@ export const ProjectReasonInput = z
   })
   .strict();
 export type ProjectReasonInput = z.input<typeof ProjectReasonInput>;
+
+/** `projects.project.cancel`: a project and why, with the visits its question named. */
+export const CancelProjectInput = ProjectReasonInput.extend({ seenVisits: SeenVisitsSchema });
+export type CancelProjectInput = z.input<typeof CancelProjectInput>;
 
 /** `projects.milestone.complete`: the next open step of a project, by its key. */
 export const CompleteMilestoneInput = z

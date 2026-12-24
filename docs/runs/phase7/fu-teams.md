@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who sees whose leads, customers, quotes and orders hangs on a person's team |
 | Usage | drafted by seat 4 (lane 633), Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed twice, corrected; on the merge line (its migrations are 0447 to 0450 there) |
+| State | built, reviewed twice, corrected; on the merge line (its migrations are 0455 to 0458) |
 | Next step | the owner's `checks-ok` (`js-budget.json`, `playwright.config.ts`); the points of the check and the pictures are done (last report) |
 
 ## Brief

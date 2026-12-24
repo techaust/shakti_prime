@@ -33,12 +33,15 @@ interface Module {
 }
 
 function resolveImport(from: string, spec: string): string | undefined {
+  const kit = join(root, 'packages', 'ui', 'src');
   const base =
     spec === '@shakti/ui'
-      ? join(root, 'packages', 'ui', 'src', 'index.ts')
-      : spec.startsWith('.')
-        ? resolve(dirname(from), spec)
-        : undefined;
+      ? join(kit, 'index.ts')
+      : spec.startsWith('@shakti/ui/')
+        ? join(kit, spec.slice('@shakti/ui/'.length))
+        : spec.startsWith('.')
+          ? resolve(dirname(from), spec)
+          : undefined;
   if (base === undefined) return undefined;
   return [base, `${base}.tsx`, `${base}.ts`, join(base, 'index.tsx'), join(base, 'index.ts')].find(
     (path) => /\.tsx?$/.test(path) && existsSync(path) && statSync(path).isFile(),
@@ -177,6 +180,39 @@ describe('the first load of every signed-in page', () => {
       '/admin/activity',
       '/admin/integrations',
     ]);
+  });
+});
+
+describe('the message catalogue', () => {
+  it('is in no page: what holds it whole stays on the server', () => {
+    const holders = [
+      'apps/web/src/screens/result.ts',
+      'apps/web/src/i18n/error-words-file.ts',
+      'apps/web/src/i18n/request.ts',
+      'apps/web/src/auth/errors.ts',
+      'apps/web/src/auth/public-errors.ts',
+    ];
+    expect(holders.filter((file) => pagesLoading(file).length > 0)).toEqual([]);
+    const shell = firstLoad(SHELL);
+    expect(holders.filter((file) => shell.has(file))).toEqual([]);
+    // The part that asks for the file of error sentences is what the shell brings instead.
+    expect(shell).toContain('apps/web/src/i18n/error-words.ts');
+  });
+});
+
+describe('the pages a visitor only reads', () => {
+  const pub = join(src, 'app', '(public)');
+  it('add no file of ours to the browser: the landing page and the privacy notice', () => {
+    const files = [
+      join(pub, 'layout.tsx'),
+      join(pub, 'page.tsx'),
+      join(pub, 'privacy', 'page.tsx'),
+    ];
+    expect([...firstLoad(files)]).toEqual([]);
+    // The walk does see the kit's parts and the pages that have a form.
+    const signIn = firstLoad([join(pub, 'sign-in', 'page.tsx')]);
+    expect(signIn).toContain('apps/web/src/components/auth/sign-in-form.tsx');
+    expect(signIn).toContain('packages/ui/src/notice-band.tsx');
   });
 });
 

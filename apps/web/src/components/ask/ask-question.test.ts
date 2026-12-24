@@ -73,6 +73,6 @@ describe('a typed question', () => {
       ['failure', 'ask_interrupted'],
     ]);
     vi.stubGlobal('fetch', () => Promise.reject(new TypeError('no network')));
-    expect(await ask()).toEqual([['failure', 'internal']]);
+    expect(await ask()).toEqual([['failure', 'connection_lost']]);
   });
 });
