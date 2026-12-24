@@ -29,7 +29,7 @@ import {
   loadPushBrowser as loadPushBrowserQuery,
   markAllNoticesRead as markAllCommand,
   markNoticesRead as markCommand,
-  noticeTypesReached,
+  loadNoticeTypesReached,
   setNotificationSettings as setSettingsCommand,
   subscribePush as subscribeCommand,
   unsubscribePush as unsubscribeCommand,
@@ -204,17 +204,17 @@ export async function notificationSettings(): Promise<ActionResult<NotificationS
     const principal = await signedIn();
     const roles = await rolesHeld();
     const { requestId } = await requestMeta();
-    const everywhere = { ...principal, entityIds: roles.map((r) => r.entityId) };
-    return executeQuery(
-      everywhere,
+    const { settings, reached } = await executeQuery(
+      { ...principal, entityIds: roles.map((r) => r.entityId) },
       { requestId },
-      async (context) => {
-        const settings = await loadSettingsQuery(context);
-        const mine = new Set([...noticeTypesFor(roles), ...(await noticeTypesReached(context))]);
-        return { ...settings, types: settings.types.filter((row) => mine.has(row.type)) };
-      },
+      async (context) => ({
+        settings: await loadSettingsQuery(context),
+        reached: await loadNoticeTypesReached(context),
+      }),
       { name: 'notificationSettings' },
     );
+    const shown = new Set([...noticeTypesFor(roles), ...reached]);
+    return { ...settings, types: settings.types.filter((row) => shown.has(row.type)) };
   });
 }
 

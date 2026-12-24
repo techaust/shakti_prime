@@ -158,7 +158,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
-        'notificationSettings loadNotificationSettings',
+        'notificationSettings loadNotificationSettings, loadNoticeTypesReached',
         'pushBrowser loadPushBrowser',
       ],
       'apps/web/src/actions/profile.ts': ['listSavedViews listSavedViews'],

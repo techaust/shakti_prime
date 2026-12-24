@@ -49,7 +49,7 @@ const REACHED_WITHIN_DAYS = 90;
  * crew, or whose role changed while a lead is still theirs, is told of things their role does not
  * bring, and must be able to turn those off too.
  */
-export async function noticeTypesReached(
+export async function loadNoticeTypesReached(
   ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
 ): Promise<NoticeType[]> {
   const n = schema.notifications;

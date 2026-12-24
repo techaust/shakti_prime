@@ -56,7 +56,22 @@ vi.mock('next/headers', () => ({
 vi.mock('../src/auth/current-principal', () => ({
   currentPrincipal: () => Promise.resolve(request.principal),
   currentPrincipalQuietly: () => Promise.resolve(request.principal),
-  currentSession: () => Promise.resolve(undefined),
+  // The person's role in each of their companies, which the settings go by.
+  currentSession: () => {
+    const p = request.principal;
+    return Promise.resolve(
+      p && {
+        principal: p,
+        access: {
+          entities: p.entityIds.map((entityId) => ({
+            entityId,
+            roleKey: p.roleKey,
+            grants: p.permissions,
+          })),
+        },
+      },
+    );
+  },
   forgetPrincipal: () => Promise.resolve(),
 }));
 

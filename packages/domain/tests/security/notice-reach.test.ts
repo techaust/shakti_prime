@@ -18,7 +18,7 @@ import {
   tierId,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { noticeTypesReached } from '../../src/queries/notifications/settings';
+import { loadNoticeTypesReached } from '../../src/queries/notifications/settings';
 
 // The kinds of notice each role is shown in its notification settings (`NOTICE_REACH`), held
 // against the notify worker's own definers: whoever they name must find that kind in their
@@ -396,7 +396,7 @@ describe('a person told by their place and not by their role', () => {
     await add(colleague, 1, 'project_step_late', 1);
     const reached = (id: string, entityIds: number[]) =>
       asPrincipal(principalFor('store_manager', entityIds, { id }), (ctx) =>
-        noticeTypesReached(ctx),
+        loadNoticeTypesReached(ctx),
       );
     expect(shown('store_manager')).not.toContain('visit_assigned');
     expect(await reached(store, [1, 2])).toEqual(['visit_assigned', 'material_dispatched']);

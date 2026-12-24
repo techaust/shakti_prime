@@ -158,7 +158,7 @@ const BRIEFING: NoticeReach['grants'] = [
  * and so does this table for their kinds. It decides which kinds the notification settings show,
  * never who is told, and a suite on real Postgres holds it against the definers. Anyone of a
  * company may be put on a project or a crew, whatever their role: the settings show such a person
- * those kinds because they reached them (`noticeTypesReached()`), not because of this table.
+ * those kinds because they reached them (`loadNoticeTypesReached()`), not because of this table.
  */
 export const NOTICE_REACH: Readonly<Record<NoticeType, readonly NoticeReach[]>> = {
   lead_assigned: [LEADS],

@@ -1153,7 +1153,7 @@ export { countNotices, listNotices, listNoticesAcross } from './queries/notifica
 export {
   loadNotificationSettings,
   loadPushBrowser,
-  noticeTypesReached,
+  loadNoticeTypesReached,
 } from './queries/notifications/settings';
 export {
   choiceFor,

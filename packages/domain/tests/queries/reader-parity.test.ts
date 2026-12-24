@@ -94,6 +94,7 @@ import {
 import {
   loadNotificationSettings,
   loadPushBrowser,
+  loadNoticeTypesReached,
 } from '../../src/queries/notifications/settings';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { listUsers, listUserSessions } from '../../src/queries/admin/list-users';
@@ -709,6 +710,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listNoticesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countNotices: (ctx) => countNotices(ctx),
   loadNotificationSettings: (ctx) => loadNotificationSettings(ctx),
+  loadNoticeTypesReached: (ctx) => loadNoticeTypesReached(ctx),
   loadPushBrowser: (ctx) =>
     loadPushBrowser(ctx, { endpoint: 'https://fcm.googleapis.com/fcm/send/reader-parity' }),
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
