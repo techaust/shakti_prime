@@ -128,7 +128,9 @@ const html = async (node: ReactNode) =>
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       {await settled(node)}
     </NextIntlClientProvider>,
-  );
+  )
+    // The kit keeps a date on one line; here a sentence is read whole.
+    .replaceAll(/<span class="whitespace-nowrap">([\d-]+)<\/span>/g, '$1');
 /** What a person reads of it. */
 const words = (markup: string) => markup.replaceAll(/<[^>]*>/g, ' ').replaceAll(/\s+/g, ' ');
 

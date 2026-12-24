@@ -958,7 +958,7 @@ describe('procurement.grn.post: what was in when the person began to count', () 
     const { po, line, seen } = await ordered();
     await expect(
       run(manager, postGoodsReceipt, { purchaseOrderId: po.id, ...count(line, '1') }),
-    ).rejects.toMatchObject({ code: 'validation_failed' });
+    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'conflict' } });
     const receipt = await run<ReceiptRef>(checker, postGoodsReceipt, {
       purchaseOrderId: po.id,
       seen,
