@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { claimChanged, newLine, type Editing } from './claim-lines';
+import {
+  claimChanged,
+  namesSpend,
+  newLine,
+  partName,
+  refusedSpend,
+  type Editing,
+} from './claim-lines';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -29,5 +36,34 @@ describe('a claim with something unsaved', () => {
     const saved: Editing = { ...last, known: true };
     expect(claimChanged(last, saved)).toBe(false);
     expect(claimChanged(last, { ...last, lines: [{ ...line, amount: '90' }] })).toBe(false);
+  });
+});
+
+describe('the spend a refusal is about', () => {
+  const [first, second] = [newLine(), { ...newLine(), receiptFileId: 'a' }];
+  const sent = [first, second];
+
+  it('is the one at the place the claim was sent with', () => {
+    expect(refusedSpend('lines.1.receiptFileId', sent)).toEqual({
+      line: second,
+      part: 'receiptFileId',
+    });
+    expect(refusedSpend('lines.0.projectId', sent)).toEqual({ line: first, part: 'projectId' });
+  });
+
+  it('is none for no field, another part of a spend, or a place the claim does not have', () => {
+    for (const field of [undefined, 'lines', 'lines.1.amount', 'lines.2.projectId', 'entityId']) {
+      expect(refusedSpend(field, sent)).toBeUndefined();
+    }
+  });
+
+  it('keeps its name while the receipt is the same, wherever the spend stands', () => {
+    const name = partName(second, 'receiptFileId');
+    expect(namesSpend(name)).toBe(true);
+    expect(namesSpend('lines.1.receiptFileId')).toBe(false);
+    expect(namesSpend(undefined)).toBe(false);
+    expect(partName({ ...second, amount: '5.00' }, 'receiptFileId')).toBe(name);
+    expect(partName({ ...second, receiptFileId: 'b' }, 'receiptFileId')).not.toBe(name);
+    expect(partName({ ...second, id: 'other' }, 'receiptFileId')).not.toBe(name);
   });
 });

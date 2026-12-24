@@ -20,7 +20,6 @@ import {
   markNoticesRead,
   type NoticeView,
 } from '../../actions/notifications';
-import { helpNavItem } from '../../help/registry';
 
 /** A page of notices as the centre reads it. */
 interface NoticePage {
@@ -206,7 +205,6 @@ function NoticeRow({
   onRead: () => void;
 }) {
   const t = useTranslations('notifications');
-  const nav = useTranslations('nav');
   const mark = useCommand(markNoticesRead);
   // AG2: a late step's notice is marked Not needed where it is, with why.
   const dismiss = useCommand(dismissLateStep);
@@ -214,8 +212,7 @@ function NoticeRow({
   const unread = notice.readAt === null;
   const href = noticeHref(notice);
   // HP1: who sent the feedback, about which screen.
-  const feedbackItem = notice.feedback === null ? undefined : helpNavItem(notice.feedback.screen);
-  const feedbackScreen = feedbackItem === undefined ? t('otherScreens') : nav(feedbackItem.label);
+  const feedbackScreen = notice.feedback?.screenName ?? '';
   const feedbackLine =
     notice.feedback?.from == null
       ? t('feedbackAbout', { screen: feedbackScreen })

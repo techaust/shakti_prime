@@ -40,6 +40,44 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
+    const clash = {
+      kind: 'unavailable',
+      personId: '01990000-0000-7000-8000-00000000c501',
+      slotId: null,
+      projectNo: null,
+      unavailabilityId: null,
+      unavailabilityKind: 'leave',
+      neededMin: null,
+      gapMin: null,
+    };
+    const refusal = (details: Record<string, unknown>) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'clash', { reason: 'schedule_conflict', ...details }),
+      );
+    expect(refusal({ conflicts: [clash], inner: 'kept back' })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+      conflicts: [clash],
+    });
+    // Conflicts of another kind, or a clash with anything beside it, are not answered.
+    expect(refusal({ conflicts: [{ ...clash, startsAt: '2098-12-02' }] })).toEqual({
+      ok: false,
+      error: 'schedule_conflict',
+    });
+    expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
+  });
+
+  it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
+    const e = new DomainError('conflict', '2 people are still in the team', {
+      reason: 'team_has_people',
+      inTheWay: 2,
+      userId: 'someone',
+    });
+    expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
+  });
+
   it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [
@@ -52,6 +90,70 @@ describe('action results (review 3)', () => {
       error: 'validation_failed',
       field: 'contact.phone',
     });
+  });
+
+  it('name the field a domain error names itself, whatever its code', () => {
+    for (const code of ['not_found', 'conflict', 'validation_failed', 'forbidden'] as const) {
+      const e = new DomainError(code, 'file 0197 is not usable', {
+        reason: 'expense_receipt_missing',
+        field: 'lines.2.receiptFileId',
+      });
+      expect(actionFailure('x', e)).toEqual({
+        ok: false,
+        error: 'expense_receipt_missing',
+        field: 'lines.2.receiptFileId',
+      });
+    }
+  });
+
+  it('keep the input problem’s own field when an error names both', () => {
+    const e = new DomainError('validation_failed', 'bad', {
+      issues: [{ path: 'contact.phone', message: 'x' }],
+      field: 'contact',
+    });
+    expect(actionFailure('x', e).field).toBe('contact.phone');
+  });
+
+  it('hand on no other detail, and no field that is not a path of the input', () => {
+    const itemId = '01970000-0000-7000-8000-000000000001';
+    const facts = { reason: 'stock_insufficient', itemId, line: 2, serialNo: 'SN 1', sku: 'A-1' };
+    expect(actionFailure('x', new DomainError('conflict', 'short', facts))).toEqual({
+      ok: false,
+      error: 'stock_insufficient',
+    });
+    for (const field of [
+      itemId,
+      `lines.${itemId}`,
+      'lines.2.',
+      '.lines',
+      '2',
+      '',
+      'the file is gone',
+      'lines.2.receiptFileId\n',
+      `lines.${'9'.repeat(10)}.amount`,
+      'x'.repeat(200),
+      7,
+      null,
+      ['lines'],
+    ]) {
+      expect(
+        actionFailure('x', new DomainError('not_found', 'x', { field })),
+        JSON.stringify(field),
+      ).toEqual({ ok: false, error: 'not_found' });
+    }
+  });
+
+  it('never name a field for a failure of ours or of a service', () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      for (const code of ['internal', 'integration_unavailable'] as const) {
+        const result = actionFailure('x', new DomainError(code, 'x', { field: 'lines.2.amount' }));
+        expect(result).not.toHaveProperty('field');
+        expect(result.reference).toHaveLength(REFERENCE_LENGTH);
+      }
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('log an unexpected failure and answer the reference for support, never the message', () => {

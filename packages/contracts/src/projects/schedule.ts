@@ -76,8 +76,27 @@ const purpose = {
 /** When a visit is: a start before its end, at most `SCHEDULE_SLOT_MAX_HOURS` long. */
 const when = { startsAt: z.iso.datetime(), endsAt: z.iso.datetime() };
 
-/** Why a visit is saved over its conflicts, in the person's words; null when there are none. */
-const override = { overrideReason: ReasonSchema.nullable().default(null) };
+/**
+ * One person's time away as the form named it before the reason was given: who, and its kind, null
+ * for another company's, whose kind is not shown.
+ */
+export const SeenAwaySchema = z
+  .object({ personId: IdSchema, kind: UnavailabilityKindSchema.nullable() })
+  .strict();
+export type SeenAway = z.infer<typeof SeenAwaySchema>;
+
+const override = {
+  /** Why a visit is saved over its conflicts, in the person's words; null when there are none. */
+  overrideReason: ReasonSchema.nullable().default(null),
+  /**
+   * The time away the reason was given for, as the form showed it. A save that finds any other is
+   * refused and names it, reason or not: nobody is booked over leave the scheduler was not told of.
+   */
+  seenAway: z
+    .array(SeenAwaySchema)
+    .max(CREW_MEMBERS_MAX * (UnavailabilityKindSchema.options.length + 1))
+    .default([]),
+};
 
 function checkVisit(
   v: { engineerId: string | null; crewId: string | null; startsAt: string; endsAt: string },
@@ -244,8 +263,8 @@ export const RemoveUnavailabilityInput = z
 export type RemoveUnavailabilityInput = z.input<typeof RemoveUnavailabilityInput>;
 
 /**
- * `projects.unavailability.record_leave` (the platform, on `hr.leave.approved`): the approved
- * leave whose days become the person's time away.
+ * `projects.unavailability.record_leave` (the platform, on `hr.leave.approved` and
+ * `hr.leave.changed`): the leave whose days are the person's time away while it is approved.
  */
 export const RecordLeaveUnavailabilityInput = z
   .object({ entityId: EntityIdSchema, leaveRequestId: IdSchema })
@@ -253,11 +272,31 @@ export const RecordLeaveUnavailabilityInput = z
 export type RecordLeaveUnavailabilityInput = z.input<typeof RecordLeaveUnavailabilityInput>;
 
 /**
- * How many stretches of time away this call wrote (one for each 90 days of the leave): none when
- * they were written before, or the leave belongs on no schedule.
+ * `projects.unavailability.record_person_leave` (the platform): every leave of one person, named by
+ * their staff record (`hr.employee.sign_in_changed`) or by their sign-in
+ * (`projects.visit_people.changed`), never both.
+ */
+export const RecordPersonLeaveUnavailabilityInput = z.union([
+  z.object({ entityId: EntityIdSchema, employeeId: IdSchema }).strict(),
+  z.object({ entityId: EntityIdSchema, personId: IdSchema }).strict(),
+]);
+export type RecordPersonLeaveUnavailabilityInput = z.input<
+  typeof RecordPersonLeaveUnavailabilityInput
+>;
+
+/**
+ * `projects.unavailability.settle_leave` (the platform, once a day): the leave of everybody in the
+ * company who goes on no visits any more, since a visit passes with no event to say so.
+ */
+export const SettleLeaveUnavailabilityInput = z.object({ entityId: EntityIdSchema }).strict();
+export type SettleLeaveUnavailabilityInput = z.input<typeof SettleLeaveUnavailabilityInput>;
+
+/**
+ * How many stretches of time away the call wrote (one for each 90 days of a leave) and took off:
+ * none when the schedule already held the leave as it stands, or the leave belongs on none.
  */
 export const RecordLeaveUnavailabilityDto = z
-  .object({ recorded: z.number().int().min(0) })
+  .object({ recorded: z.number().int().min(0), removed: z.number().int().min(0) })
   .strict();
 export type RecordLeaveUnavailabilityDto = z.infer<typeof RecordLeaveUnavailabilityDto>;
 

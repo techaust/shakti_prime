@@ -94,6 +94,8 @@ export type VendorQuoteDto = z.infer<typeof VendorQuoteDto>;
 export const VendorSheetDto = z
   .object({
     vendor: VendorDto,
+    /** Archived by the undo of an import, so a later file brings it back unless a person archives it. */
+    takenOffByUndo: z.boolean(),
     contacts: z.array(VendorContactDto),
     items: z.array(ItemVendorDto),
   })

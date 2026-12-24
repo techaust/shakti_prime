@@ -57,6 +57,7 @@ const reconciliation: ImportReconciliationDto = {
   refused: 1,
   waiting: 2,
   undone: 0,
+  kept: 0,
   suggested: 2,
   refusedByReason: [],
 };
@@ -70,6 +71,7 @@ const row = (over: Partial<ImportRowDto>): ImportRowDto => ({
   createdType: null,
   createdId: null,
   committedBatch: null,
+  kept: false,
   ...over,
 });
 
@@ -86,7 +88,10 @@ const rows = [
 /** A sentence as the markup holds it. */
 const html = (text: string) => text.replaceAll("'", '&#x27;');
 
-function render(over: Partial<ImportJobDto> = {}, props: { suggested?: number; to?: string } = {}) {
+function render(
+  over: Partial<ImportJobDto> = {},
+  props: { suggested?: number; to?: string; rows?: ImportRowDto[]; archived?: boolean } = {},
+) {
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       <JobScreen
@@ -97,10 +102,18 @@ function render(over: Partial<ImportJobDto> = {}, props: { suggested?: number; t
         pipelines={[]}
         sources={[]}
         initialRows={{
-          rows,
+          rows: props.rows ?? rows,
           nextAfter: null,
           customers: {},
-          vendors: { [VENDOR]: { id: VENDOR, name: 'BALAJI PIPES', gstin: null, city: 'Ajmer' } },
+          vendors: {
+            [VENDOR]: {
+              id: VENDOR,
+              name: 'BALAJI PIPES',
+              gstin: null,
+              city: 'Ajmer',
+              archived: props.archived ?? false,
+            },
+          },
         }}
         initialView="all"
         batchSize={500}
@@ -133,6 +146,12 @@ describe('the check step of a vendor list', () => {
     expect(page).toContain(`<option value="suggested">${check.views.suggested}</option>`);
     // The person decides: every ready row can still be added.
     expect(page).toContain('Add 2 vendors');
+  });
+
+  it('says that the vendor of the name was archived, and what the row does', () => {
+    const page = render({}, { archived: true });
+    expect(page).toContain('Same name as an archived vendor: BALAJI PIPES, Ajmer. This row adds a');
+    expect(page).not.toContain('Same name as a vendor on your list');
   });
 
   it('says nothing of the list when no ready row may be on it', () => {
@@ -179,6 +198,23 @@ describe('the end of an import', () => {
     expect(render({ state: 'rolled_back' }, { to: '/procurement/vendors' })).not.toContain(
       'See the vendors',
     );
+  });
+
+  it('says which rows an undo left because their record is in use', () => {
+    const undone = { state: 'rolled_back', createdType: 'vendor_update' } as const;
+    const page = render(
+      { state: 'rolled_back', committedRows: 2 },
+      { rows: [row({ ...undone, kept: true }), row({ ...undone, rowNo: 2 })] },
+    );
+    const { kept, rolled_back: takenBack } = check.rowState;
+    expect(kept).toBe(en.imports.reconcile.lines.kept);
+    // One row of each; the grid holds a row twice, for a wide screen and for a phone.
+    expect(page.split(`${takenBack}<`)).toHaveLength(3);
+    const counts = page.indexOf('import-rows-title');
+    expect(page.slice(counts).split(kept)).toHaveLength(3);
+    // An archived vendor is counted as taken back, an update left alone as kept.
+    expect(page).toContain('is archived, so its records stay, and is counted as taken back');
+    expect(page).toContain('except any changed or archived since, which are counted as kept');
   });
 
   it('names a sold product by its serial number, never by a customer name its file has none of', () => {
