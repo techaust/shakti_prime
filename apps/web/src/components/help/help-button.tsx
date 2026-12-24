@@ -1,10 +1,10 @@
 'use client';
 
 import { Button } from '@shakti/ui';
-import { CircleHelp } from 'lucide-react';
+import { HelpIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { isHelpShortcut, otherDialogOpen } from '../../screens/help';
 import { preload, useShellPart } from '../shell/shell-part';
 import { OPEN_HELP_EVENT } from './open-help';
@@ -19,20 +19,31 @@ const preloadPanel = preload(loadPanel);
  * their role's one-page guide. The key is the screen's own where it uses it
  * (`SCREENS_WITH_OWN_HELP_KEY`: Converting's list of keys); the button works everywhere. Below the
  * `md` breakpoint the button is hidden, since the top bar would no longer fit a phone's width, and
- * the account menu's "Help for this screen" opens the panel (`openHelp`); the key works on every
+ * "Help for this screen" in the menu's sheet opens the panel (`openHelp`); the key works on every
  * width.
  */
 export function HelpButton() {
   const t = useTranslations('help');
   const { open, setOpen, show, draw } = useShellPart('help', loadPanel);
+  // Set while the phone's menu, which is gone by then, opened the panel.
+  const [from, setFrom] = useState<HTMLElement | null>(null);
+  const showHere = () => {
+    setFrom(null);
+    show();
+  };
   const pathname = usePathname();
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (!isHelpShortcut(event, otherDialogOpen(), pathname)) return;
     event.preventDefault();
     if (open) setOpen(false);
-    else show();
+    else showHere();
   });
-  const onOpen = useEffectEvent(show);
+  const onOpen = useEffectEvent((event: Event) => {
+    setFrom(
+      event instanceof CustomEvent && event.detail instanceof HTMLElement ? event.detail : null,
+    );
+    show();
+  });
 
   useEffect(() => {
     window.addEventListener('keydown', onKey);
@@ -56,11 +67,15 @@ export function HelpButton() {
         className="max-md:hidden"
         onPointerEnter={preloadPanel}
         onFocus={preloadPanel}
-        onClick={show}
+        onClick={showHere}
       >
-        <CircleHelp aria-hidden />
+        <HelpIcon aria-hidden />
       </Button>
-      {draw({ open, onOpenChange: setOpen })}
+      {draw({
+        open,
+        onOpenChange: setOpen,
+        returnFocusTo: from === null ? undefined : () => [from],
+      })}
     </>
   );
 }

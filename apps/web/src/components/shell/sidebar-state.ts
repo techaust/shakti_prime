@@ -29,11 +29,3 @@ export function rememberSidebar(collapsed: boolean): void {
     // the choice lasts until the page is reloaded
   }
 }
-
-/** The small company dot (docs/08-design-system.md §2.4: `entity-1` … `entity-4`, never a surface). */
-const ENTITY_DOTS = ['bg-entity-1', 'bg-entity-2', 'bg-entity-3', 'bg-entity-4'] as const;
-
-export function entityDotClass(entityId: number): string {
-  const index = (((entityId - 1) % ENTITY_DOTS.length) + ENTITY_DOTS.length) % ENTITY_DOTS.length;
-  return ENTITY_DOTS[index] ?? 'bg-entity-1';
-}

@@ -3,6 +3,12 @@
 @import '@shakti/tokens/tailwind.css';
 @import '@shakti/ui/styles.css';
 
+/* Where a page's buttons stand in a bar at a phone's foot, and where a form's header stays in sight.
+   In a low window (a phone on its side, a page zoomed to 400 %) both move with the page instead,
+   since the bars would leave little of it (WCAG 1.4.10). */
+@custom-variant foot-bar (@media (max-width: 767px) and (min-height: 480px));
+@custom-variant form-head (@media (min-width: 768px) and (min-height: 480px));
+
 /* The root keeps the browser's text size, so a user's own setting is respected and every rem
    (Tailwind spacing, control heights) keeps its designed size (docs/08-design-system.md §3). */
 html {
@@ -18,14 +24,6 @@ body {
   line-height: var(--font-body-line);
 }
 
-/* Phone layouts: larger body text (docs/08-design-system.md §3). */
-@media (max-width: 767.98px) {
-  body {
-    font-size: var(--font-body-phone-size);
-    line-height: var(--font-body-phone-line);
-  }
-}
-
 h1,
 h2,
 h3 {
@@ -34,7 +32,64 @@ h3 {
 
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus);
-  outline-offset: var(--focus-ring-offset);
+}
+
+/* In the base layer, so that a part whose edge clips the ring can draw it inside. */
+@layer base {
+  :focus-visible {
+    outline-offset: var(--focus-ring-offset);
+  }
+}
+
+/* A message can be answered while a sheet or a dialog is open under it, which takes the presses off
+   the rest of the page. */
+[data-sonner-toaster] {
+  pointer-events: auto;
+}
+
+/* The shell's bars stay in place while the page moves under them: whatever the keyboard or a link
+   brings into sight stops clear of them (WCAG 2.4.11). */
+html:has([data-shell]) {
+  scroll-padding-top: calc(var(--topbar-height) + 0.5rem);
+}
+
+/* A form's header stays in sight under the top bar, and says how tall it is (`FormPage`). */
+@media (min-width: 768px) and (min-height: 480px) {
+  html:has([data-shell]) {
+    scroll-padding-top: calc(var(--topbar-height) + var(--page-header-room, 0px) + 0.5rem);
+  }
+}
+
+@media (max-width: 767px) {
+  html:has([data-shell]) {
+    scroll-padding-bottom: calc(var(--spacing-phone-bar) + 0.5rem);
+  }
+}
+
+@media (max-width: 767px) and (min-height: 480px) {
+  [data-form-page] {
+    padding-bottom: calc(var(--page-bar-room, 6rem) + 0.5rem);
+  }
+
+  /* A page with its own bar of actions (`Page`) has it above the shell's; a form's says its height. */
+  html:has([data-action-bar]) {
+    scroll-padding-bottom: calc(
+      var(--spacing-phone-bar) + var(--page-bar-room, calc(var(--control-phone) + 1.25rem)) +
+        0.75rem
+    );
+  }
+}
+
+/* A device's own contrast theme draws a transparent border like any other, so every line of a menu
+   and every tab would look like the open one. The open one alone has a line there. */
+@media (forced-colors: active) {
+  nav .border-transparent {
+    border-color: Canvas;
+  }
+
+  nav [aria-current]:not([aria-current='false']) {
+    border-color: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

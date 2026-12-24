@@ -69,9 +69,11 @@
   --breakpoint-md: 768px;
   --breakpoint-lg: 1024px;
   --breakpoint-xl: 1280px;
+  --breakpoint-2xl: 1536px;
   --spacing-sidebar: var(--sidebar-width);
   --spacing-sidebar-collapsed: var(--sidebar-collapsed);
   --spacing-topbar: var(--topbar-height);
+  --spacing-phone-bar: calc(var(--phone-bar-height) + env(safe-area-inset-bottom, 0px));
   --spacing-control: var(--control-desktop);
   --spacing-control-phone: var(--control-phone);
   --spacing-row: var(--row-comfortable);
@@ -93,6 +95,9 @@
   --text-h2: var(--font-h2-size);
   --text-h2--line-height: var(--font-h2-line);
   --text-h2--font-weight: var(--font-h2-weight);
+  --text-question: var(--font-question-size);
+  --text-question--line-height: var(--font-question-line);
+  --text-question--font-weight: var(--font-question-weight);
   --text-h3: var(--font-h3-size);
   --text-h3--line-height: var(--font-h3-line);
   --text-h3--font-weight: var(--font-h3-weight);

@@ -89,7 +89,6 @@ const WORDS: Readonly<Record<string, string>> = {
   'settings-payment-terms': 'advance, balance, payment term, instalment, credit days',
   'settings-lenders': 'bank, loan, finance scheme, financer, emi',
   'admin-privacy': 'data, consent, erase, delete customer data, grievance, complaint',
-  design: 'colour, theme, button',
   // The palette's own screens, which the menu does not list (`OWN_SCREENS`).
   profile: 'my account, dark mode, dark theme, light theme, contrast, away, my phone, signed in',
   'change-password': 'password, new password, forgot password, reset password, security',
