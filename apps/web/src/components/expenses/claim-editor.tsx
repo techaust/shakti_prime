@@ -163,7 +163,9 @@ export function ClaimEditor({
 
   /** Takes a spend off; the keyboard goes to the next one's Remove, or to Add a spend. */
   function removeSpend(index: number) {
-    const next = draft.lines[index + 1] ?? draft.lines[index - 1];
+    // The last spend left has no Remove of its own.
+    const next =
+      draft.lines.length > 2 ? (draft.lines[index + 1] ?? draft.lines[index - 1]) : undefined;
     firstFocusable([
       next === undefined ? undefined : removeButtons.get(next.id),
       addButton.current,

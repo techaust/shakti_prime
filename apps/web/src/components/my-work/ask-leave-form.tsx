@@ -14,7 +14,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { readLeavePreview, requestLeave } from '../../actions/hr';
 import { dayWithName, monthName, monthOfDay } from '../../screens/calendar-days';
-import { formatDate } from '../../screens/format';
 import { MY_LEAVE_HREF } from '../../screens/my-work';
 import { MonthCalendar, MonthSteps } from '../hr/month-calendar';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
@@ -48,7 +47,7 @@ export function AskLeaveForm({
 }: {
   records: readonly [LeaveRecord, ...LeaveRecord[]];
   today: string;
-  /** The first and the last day the calendar offers. */
+  /** The first and the last day the calendar offers; a day farther away is typed. */
   first: string;
   last: string;
 }) {
@@ -71,7 +70,7 @@ export function AskLeaveForm({
   const changes = [from ?? to, note.trim() === '' ? undefined : note].filter(Boolean).length;
   const guard = useLeaveGuard(changes > 0);
 
-  const whole = from !== undefined && to !== undefined && from <= to && first <= from && to <= last;
+  const whole = from !== undefined && to !== undefined && from <= to;
   const preview = usePreview(
     whole && kind !== undefined
       ? { employeeId: record.employeeId, leaveTypeId: kind, fromDate: from, toDate: to }
@@ -83,9 +82,7 @@ export function AskLeaveForm({
       ? t('dateWrong')
       : from === undefined || to === undefined
         ? t('noDays')
-        : from > to
-          ? t('backwards')
-          : t('outside', { first: formatDate(first), last: formatDate(last) })
+        : t('backwards')
     : noWork
       ? t('noWork')
       : undefined;

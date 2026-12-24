@@ -16013,7 +16013,6 @@
         "noDays": "Choose the days of your leave.",
         "dateWrong": "Write a day as DD-MM-YYYY.",
         "backwards": "The last day is before the first.",
-        "outside": "Choose days from {first} to {last}.",
         "count": "<b>{count, plural, one {# working day} other {# working days}}</b>, {span}.",
         "then": "{after, plural, one {# day} other {# days}} of your {balance, plural, one {# day} other {# days}} of {type} then remain.",
         "below": "That is {over, plural, one {# day} other {# days}} more than you have left. You can still ask.",

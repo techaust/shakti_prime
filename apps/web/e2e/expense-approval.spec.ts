@@ -18,7 +18,7 @@ import {
 // sent for approval: one with a job line over the seed's test limit and an office line, and one
 // Accounts reject; and her manager, the team lead, a claim of his own. In order: the manager sees
 // her claim waiting with its line over the limit and approves it, and finds no Approve on his own;
-// Accounts approve it and reject the other with a reason, which Neha reads on My expenses, where
+// Accounts approve it and reject the other with a reason, which Neha reads under My work, where
 // she opens the claim and copies it to a new one with its receipt, once, and is then led to that one;
 // Accounts pay last month (desktop-light alone, the month made payable again by every seed) and
 // download a paid month's file; a Field Engineer has no Expense claims and is shown the
@@ -188,13 +188,29 @@ test.describe('the Accounts step', () => {
 test.describe('the person', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('reads why her claim was turned down on My expenses', async ({ page }) => {
-    await page.goto('/expenses');
-    const grid = dataGrid(page, 'Your expense claims, newest first');
-    const row = rowOf(grid, shownRupees(J.reject(projectName()).total)).first();
-    await expect(row.getByText(`: ${J.rejectReason}`, { exact: false })).toBeVisible();
-    await expect(row.getByText('Turned down', { exact: true }).first()).toBeVisible();
+  /** Her own claims, and one of them turned down, opened. */
+  const mine = (on: Page) => dataGrid(on, 'Your claims, newest first');
+  async function openTurnedDown(on: Page, total: string) {
+    await on.goto('/my-work/claims');
+    const row = rowOf(mine(on), shownRupees(total)).filter({ hasText: 'Turned down' }).first();
+    await (await hydrated(row.getByRole('link', { name: /^Open the claim of / }))).click();
+    await expect(on.getByRole('heading', { name: /^Claim of /, level: 1 })).toBeVisible();
+  }
+
+  test('reads why her claim was turned down on My work', async ({ page }) => {
+    await page.goto('/my-work/claims');
+    const row = rowOf(mine(page), shownRupees(J.reject(projectName()).total)).first();
+    await expect(row).toContainText('Turned down');
+    await expect(row).toContainText(J.rejectReason);
     await expectNoAxeViolations(page);
+    // And it stands among what she has to do.
+    await page.goto('/my-work');
+    await expect(
+      page
+        .getByRole('list', { name: 'What waits for you' })
+        .getByRole('listitem')
+        .filter({ hasText: shownRupees(J.reject(projectName()).total) }),
+    ).toContainText('was turned down');
   });
 
   test('opens it, copies it to a new claim with its receipt, and cannot copy it twice', async ({
@@ -202,91 +218,71 @@ test.describe('the person', () => {
     context,
   }) => {
     const total = J.reject(projectName()).total;
-    await page.goto('/expenses');
-    const grid = dataGrid(page, 'Your expense claims, newest first');
-    const open = async (on: Page = page) => {
-      await on.goto('/expenses');
-      const turnedDown = rowOf(
-        dataGrid(on, 'Your expense claims, newest first'),
-        shownRupees(total),
-      )
-        .filter({ hasText: 'Turned down' })
-        .first();
-      await (await hydrated(turnedDown.getByRole('button', { name: /^Open the claim/ }))).click();
-      await expect(on.getByRole('heading', { name: /^Claim started on / })).toBeVisible();
-    };
+    const saved = 'The receipt is saved.';
     // Another window on the same claim, copied there but not saved yet.
     const other = await context.newPage();
-    await open(other);
-    await other.getByRole('button', { name: 'Copy to a new claim' }).click();
-    await open();
-    await expect(page.getByText(`: ${J.rejectReason}`, { exact: false })).toBeVisible();
+    await openTurnedDown(other, total);
+    await other.getByRole('link', { name: 'Copy into a new claim' }).click();
+    await expect(other.getByRole('heading', { name: 'Copy of a claim', level: 1 })).toBeVisible();
+    await openTurnedDown(page, total);
+    await expect(page.getByText(/^Turned down by /)).toBeVisible();
+    await expect(page.getByText(J.rejectReason, { exact: false })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'expense-claim-turned-down', {
-      // The days are the seed's, which moves with the clock.
-      mask: [page.getByText(/\d{2}-\d{2}-\d{4}/)],
+      // The days are the seed's, which moves with the clock; its receipts have no file.
+      mask: [
+        page.getByText(/\d{2}-\d{2}-\d{4}/),
+        page.getByRole('region', { name: 'Receipt', exact: true }),
+      ],
     });
 
-    await page.getByRole('button', { name: 'Copy to a new claim' }).click();
-    await expect(page.getByRole('heading', { name: 'New expense claim' })).toBeFocused();
+    await page.getByRole('link', { name: 'Copy into a new claim' }).click();
+    await expect(page.getByRole('heading', { name: 'Copy of a claim', level: 1 })).toBeVisible();
     await expect(page.getByLabel('Amount in rupees')).toHaveValue(total);
-    await expect(
-      page.getByText('A receipt is already saved for this spend. Upload another to replace it.'),
-    ).toBeVisible();
+    await expect(page.getByText(saved)).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByLabel('What you bought or paid for').fill('Petrol for the site visit');
+    await (
+      await hydrated(page.getByLabel('What did you buy or pay for?'))
+    ).fill('Petrol for the site visit');
     await page.getByRole('button', { name: 'Save for later' }).click();
     await expect(page.getByText('Claim saved. You can finish it later.')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to your claims' }).click();
+    await page.getByRole('link', { name: 'Your claims' }).click();
     await expect(
-      rowOf(grid, shownRupees(total)).filter({ hasText: 'Not sent yet' }).first(),
+      rowOf(mine(page), shownRupees(total)).filter({ hasText: 'Not sent yet' }).first(),
     ).toBeVisible();
 
     // The receipt is on the new claim now, so the copy of the other window is refused at the spend
     // it is about, which says no longer that it has a receipt, in words that ask for no second
     // photo of the bill.
-    await other.getByRole('button', { name: 'Save for later' }).click();
+    await (await hydrated(other.getByRole('button', { name: 'Save for later' }))).click();
     const refusedSpend = other.getByRole('group', { name: 'Spend 1' });
     await expect(refusedSpend.getByRole('alert')).toHaveText(
       'A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.',
     );
     await expect(refusedSpend.locator(RECEIPT_BUTTON)).toBeFocused();
-    await expect(
-      other.getByText('A receipt is already saved for this spend. Upload another to replace it.'),
-    ).toHaveCount(0);
+    await expect(other.getByText(saved)).toHaveCount(0);
     await expectNoAxeViolations(other);
 
     // And the claim turned down leads to the one that holds its receipt, in place of a copy.
-    await open();
-    await expect(
-      page.getByText(`These spends are already on your claim of ${shownRupees(total)}`),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Copy to a new claim' })).toHaveCount(0);
+    await openTurnedDown(page, total);
+    await expect(page.getByText(/^These spends are already on your claim of /)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Copy into a new claim' })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Open that claim' }).click();
-    await expect(page.getByRole('heading', { name: 'Expense claim not sent yet' })).toBeFocused();
-    await expect(page.getByLabel('What you bought or paid for')).toHaveValue(
+    await page.getByRole('link', { name: 'Open that claim' }).click();
+    await expect(page.getByRole('heading', { name: 'Claim not sent yet', level: 1 })).toBeVisible();
+    await expect(page.getByLabel('What did you buy or pay for?')).toHaveValue(
       'Petrol for the site visit',
     );
   });
-});
 
-test.describe('the copy of a claim with a receipt that cannot be used', () => {
-  test.use(signedInAs('teleCaller'));
-
-  test('names the spend whose photo to add again, and that one alone', async ({ page }) => {
-    await page.goto('/expenses');
-    const turnedDown = rowOf(
-      dataGrid(page, 'Your expense claims, newest first'),
-      shownRupees(J.unread(projectName()).total),
-    ).first();
-    await (await hydrated(turnedDown.getByRole('button', { name: /^Open the claim/ }))).click();
-    await page.getByRole('button', { name: 'Copy to a new claim' }).click();
+  test('is told which spend’s photo to add again, and of that one alone', async ({ page }) => {
+    await openTurnedDown(page, J.unread(projectName()).total);
+    await page.getByRole('link', { name: 'Copy into a new claim' }).click();
     const spend = (n: number) => page.getByRole('group', { name: `Spend ${String(n)}` });
-    const saved = 'A receipt is already saved for this spend. Upload another to replace it.';
+    const saved = 'The receipt is saved.';
     await expect(page.getByText(saved)).toHaveCount(3);
 
-    await page.getByRole('button', { name: 'Save for later' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Save for later' }))).click();
     const sentence = "We couldn't find this receipt photo. Add the photo again.";
     await expect(spend(2).getByRole('alert')).toHaveText(sentence);
     await expect(spend(2).locator(RECEIPT_BUTTON)).toBeFocused();
@@ -298,7 +294,7 @@ test.describe('the copy of a claim with a receipt that cannot be used', () => {
     // The first spend taken off, the sentence stays with its own, now the first of two.
     await spend(1).getByRole('button', { name: 'Remove spend 1' }).click();
     await expect(spend(1).getByRole('alert')).toHaveText(sentence);
-    await expect(spend(1).getByLabel('What you bought or paid for')).toHaveValue(
+    await expect(spend(1).getByLabel('What did you buy or pay for?')).toHaveValue(
       'Lunch at the dealer',
     );
     await expect(spend(2).getByText(saved)).toBeVisible();

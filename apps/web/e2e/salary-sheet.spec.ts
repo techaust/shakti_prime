@@ -215,20 +215,16 @@ test.describe('the salary sheet for the CA', () => {
   }) => {
     const j = journey();
     const reason = `A correction of ${shownDate(j.days.corrected)} approved after the sheet`;
-    await page.goto(
-      `/hr/attendance/team?company=${String(j.entityId)}&date=${j.days.corrected}&month=${j.month}`,
-    );
-    await expect(page.getByRole('heading', { name: 'Team attendance', level: 1 })).toBeVisible();
-    const request = rowOf(
-      dataGrid(page, 'Corrections waiting for a decision, oldest day first'),
-      j.person,
-    );
-    await (
-      await hydrated(request.getByRole('button', { name: `Approve ${j.person}'s correction` }))
-    ).click();
-    await expect(
-      page.getByText('Correction approved. The day now counts with its times.'),
-    ).toBeVisible();
+    await page.goto(`/hr/attendance/team?company=${String(j.entityId)}`);
+    await expect(page.getByRole('heading', { name: 'Attendance', level: 1 })).toBeVisible();
+    const request = rowOf(dataGrid(page, 'What waits for you, oldest first'), j.person).filter({
+      hasText: shownDate(j.days.corrected),
+    });
+    await (await hydrated(request.getByRole('button', { name: /^Accept / }))).click();
+    const question = page.getByRole('alertdialog');
+    await expect(question).toContainText(`for ${j.person}?`);
+    await question.getByRole('button', { name: 'Accept' }).click();
+    await expect(page.getByText('Accepted. The day now counts with it.')).toBeVisible();
 
     await openMonth(page, true);
     const people = dataGrid(page, `Each person's figures for ${j.label}`);
