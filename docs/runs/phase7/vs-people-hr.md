@@ -83,10 +83,12 @@ Stands on `feat/vs-people` at `9cb66b555`, its fix round included, and is not to
 | Journeys `hr`, `incentives`, `salary-sheet`, and `who-sees-pay` on the computer in light | 38, 36 and 36 passed (light, dark, phone) | `a8eb51d53` |
 | Journeys `shell`, `help`, `margins`, `attendance`, `my-work`, `leads`, `public` | passed in light; `help`, `margins`, `attendance` in dark and on the phone, `shell` on the phone | `ac9d35bc7`, not again since |
 | `who-sees-pay.test.ts`, 12 tests on Postgres | passed | `a8eb51d53` |
-| `phase5-isolation.test.ts` | **2 failed:** the two form pages' guard stood where the inventory does not read it; mended in the pages, in `16db1ada0` | `a8eb51d53` |
+| `phase5-isolation.test.ts` | **2 failed:** the two form pages' guard stood where the inventory does not read it; mended in the pages and in my two lines of the inventory, which now name the right to write under `also` | `a8eb51d53` |
 | `several-company-reads` and six more suites of the domain's reads and sheets | 107 passed, **2 failed**, both in `attendance-review`: see below | `a8eb51d53` |
 | `check-doc-links.py` | one bad path, in `fu-label-files.md`, not of this slice | `30716b2ec` |
-| `phase5-isolation`, `who-sees-pay.test.ts`, the build, unit tests and the journeys once more, after the mend | waiting for the lock | the last commit |
+| `phase5-isolation` and `who-sees-pay.test.ts` again | 56 passed, 12 of them who sees pay | `d4dd2bbd7` |
+| Typecheck of `web` and `db`; eslint of `hr` and the testing lists; unit tests, `web` (3,473 passed); build and `js-budget` | clean | `d4dd2bbd7` |
+| Journeys `hr`, `incentives`, `salary-sheet`, `who-sees-pay`, `help`, in light | 45 passed, 1 skipped | `d4dd2bbd7`; dark and phone not again since `a8eb51d53` |
 
 **`pnpm test:security` has not passed as a whole.** It ran once, about `076f2a33a`: the `db` package gave 3,918 passed and 1 failed, and the run stops there, so the whole suites of `domain` and `web` have **not been run**; only the files above. The three failures left are of a database the journeys have used, as far as their rows show:
 - `alert-counts` puts in a setting for the Caller Co-pilot in company 3, which the journeys' seed has put there already.
