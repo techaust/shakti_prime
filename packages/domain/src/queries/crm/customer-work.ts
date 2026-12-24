@@ -319,7 +319,7 @@ export async function lastContactsOf(
  * The lead a call to each customer would be logged on: of their open and followed-up leads that the
  * reader's right to call covers, the one changed last. None for a reader who logs no calls.
  */
-export async function callLeadsOf(
+async function callLeadsOf(
   ctx: Ctx,
   accounts: readonly string[],
 ): Promise<ReadonlyMap<string, string>> {

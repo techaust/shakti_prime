@@ -27,7 +27,7 @@ export type LoadCustomerInput = z.input<typeof LoadCustomerInput>;
 
 const whole = Account360Dto.shape;
 
-/** Who the customer is, who looks after them, how to call, and what the reader may do. */
+/** Who the customer is, who looks after them, what waits, how to call, and what the reader may do. */
 export const CustomerHeaderDto = z
   .object({
     accountId: IdSchema,
@@ -37,7 +37,9 @@ export const CustomerHeaderDto = z
     type: AccountTypeSchema,
     village: z.string().nullable(),
     owner: z.object({ id: IdSchema, name: z.string().nullable() }).strict().nullable(),
-    phoneLast4: z.string().nullable(),
+    /** The most pressing thing open, as their row of the list has it, and how many are. */
+    open: CustomerWorkDto.nullable(),
+    openCount: z.number().int().min(0),
     /** Why their number cannot be called; null when it can. */
     callBlock: CallBlockSchema.nullable(),
     /** The open lead a call would be logged on; null when the reader may call for none. */

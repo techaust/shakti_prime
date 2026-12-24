@@ -50,15 +50,28 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/converting.ts': ['loadConvertingTeam companyRead'],
       'apps/web/src/actions/crm.ts': [
+        'listBoardLeads companyRead',
+        'listBoardStageLeads companyRead',
         'listCustomers companyRead',
         'listLeads read',
         'listMyTasks companyRead',
       ],
+      'apps/web/src/actions/customers.ts': [
+        'countCustomerViews companyRead',
+        'listCustomersWithWork companyRead',
+      ],
       'apps/web/src/actions/duplicates.ts': [
         'listAccountDuplicates companyRead',
         'listDuplicates companyRead',
+        'loadDuplicatePair companyRead',
       ],
       'apps/web/src/actions/files.ts': ['openFile.file companyRead'],
+      'apps/web/src/actions/leads-list.ts': [
+        'countBoardKinds companyRead',
+        'countLeadViews companyRead',
+        'listLeadHolders companyRead',
+        'listLeadRows companyRead',
+      ],
       'apps/web/src/actions/messaging.ts': ['chatPage companyRead'],
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
       'apps/web/src/actions/orders.ts': ['listOrders read'],
@@ -87,6 +100,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
+      'apps/web/src/actions/customers.ts': [
+        'loadCustomerHeader loadCustomerHeader',
+        'loadCustomerOpen loadCustomerOpen',
+        'loadCustomerPeople loadCustomerPeople',
+        'loadCustomerSales loadCustomerSales',
+      ],
       'apps/web/src/actions/leads-page.ts': ['loadLeadPage loadLeadPage'],
       'apps/web/src/actions/duplicates.ts': [
         'dismissDuplicate.scope companyRead',
@@ -139,10 +158,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/calling.ts': ['listCallQueue listCallQueue'],
       'apps/web/src/actions/converting.ts': ['loadConvertingBoard loadConvertingBoard'],
-      'apps/web/src/actions/crm.ts': [
-        'listBoardLeads listBoardLeads',
-        'listBoardStageLeads listBoardStageLeads',
-      ],
       'apps/web/src/actions/targets.ts': ['teamProgress teamProgress'],
     },
   },

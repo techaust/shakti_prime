@@ -375,7 +375,7 @@ describe('a customer’s page by view', () => {
     const input = { accountId: account[key], entityId };
     return inCompany(who, entityId, async (ctx) => ({
       whole: await loadAccount360(ctx, input),
-      header: await loadCustomerHeader(ctx, input),
+      header: await loadCustomerHeader(ctx, input, NOW),
       open: await loadCustomerOpen(ctx, input, NOW),
       sales: await loadCustomerSales(ctx, input),
       people: await loadCustomerPeople(ctx, input),
@@ -430,7 +430,8 @@ describe('a customer’s page by view', () => {
   it('lists what is open as the list’s row has it, the most pressing first', async () => {
     for (const who of [gm, caller]) {
       const row = (await withWork(who)).items.find((r) => r.accountId === account.ordered);
-      const { open } = await parts(who, 'ordered');
+      const { open, header } = await parts(who, 'ordered');
+      expect(header).toMatchObject({ open: row?.open, openCount: row?.openCount });
       expect(open.work[0]).toEqual(row?.open);
       expect(open.work).toHaveLength(row?.openCount ?? -1);
     }

@@ -74,8 +74,8 @@ import {
   takeEnquiry as takeEnquiryCommand,
   executeCommand,
   executeQuery,
-  listBoardLeads as listBoardLeadsQuery,
-  listBoardStageLeads as listBoardStageLeadsQuery,
+  listBoardLeadsAcross,
+  listBoardStageLeadsAcross,
   listLeadAssignees as listLeadAssigneesQuery,
   listLeadSources,
   listLeadsAcross,
@@ -95,6 +95,7 @@ import {
   parseInput,
   requestMeta,
   signedIn,
+  testNow,
   type Schema,
 } from './support';
 
@@ -167,26 +168,27 @@ export async function listLeads(rawInput: unknown): Promise<ActionResult<LeadRow
 }
 
 /**
- * The leads board of one pipeline (docs/08-design-system.md §6). A board for one company is read with the
- * request narrowed to it, so a team lead viewing All companies sees their team there (AUDIT M24).
+ * The leads board of one kind of work (docs/08-design-system.md §6), of every company being viewed: a
+ * team lead's of several is read company by company (`listBoardLeadsAcross()`).
  */
 export async function listBoardLeads(rawInput: unknown): Promise<ActionResult<LeadBoardDto>> {
   return toResult('listBoardLeads', async () => {
     const principal = await signedIn();
     const input = parseInput(ListBoardLeadsInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    const now = await testNow();
+    return listBoardLeadsAcross(
       principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listBoardLeadsQuery(context, input),
-      { name: 'listBoardLeads' },
+      companyRead(principal, requestId, 'listBoardLeads'),
+      input,
+      now,
     );
   });
 }
 
 /**
  * The next cards of one stage of the board (its "Load more"), after the cursor the board or the
- * previous page gave, read with the request narrowed to the board's company as the board is.
+ * previous page gave, read as the board is.
  */
 export async function listBoardStageLeads(
   rawInput: unknown,
@@ -195,11 +197,12 @@ export async function listBoardStageLeads(
     const principal = await signedIn();
     const input = parseInput(ListBoardStageLeadsInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    const now = await testNow();
+    return listBoardStageLeadsAcross(
       principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => listBoardStageLeadsQuery(context, input),
-      { name: 'listBoardStageLeads' },
+      companyRead(principal, requestId, 'listBoardStageLeads'),
+      input,
+      now,
     );
   });
 }

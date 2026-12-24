@@ -22,9 +22,9 @@ import {
   tierNameOf,
   type CustomerHere,
 } from './customer-parts';
-import { callLeadsOf, openWorkWith, workDetails } from './customer-work';
+import { customerFacts, openWorkWith, workDetails } from './customer-work';
 import { checkCustomerRead } from './customers';
-import { callBlockOf, customersOf } from './list-leads';
+import { customersOf } from './list-leads';
 
 /*
  * A customer's page (`/customers/[accountId]`, vs-customers point 13), a view at a time, so that a
@@ -49,24 +49,31 @@ async function customerFor(
 }
 
 /** What stands above every view: who they are, who looks after them, how to call them. */
-export async function loadCustomerHeader(ctx: Ctx, rawInput: unknown): Promise<CustomerHeaderDto> {
+export async function loadCustomerHeader(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<CustomerHeaderDto> {
   const { here, otherEntityIds } = await customerFor(ctx, rawInput, 'crm.customer.header');
   const { id, name, type } = here.account;
   // One transaction answers one statement at a time, so these run in turn.
   const sites = await sitesOf(ctx, id);
-  const customer = (await customersOf(ctx, [id])).get(id);
-  const callLeads = await callLeadsOf(ctx, [id]);
+  const { entityId } = here;
+  const { open, openCount, callBlock, callLeadId } = (
+    await customerFacts(ctx, [{ accountId: id, entityId }], now)
+  )(id, entityId);
   return CustomerHeaderDto.parse({
     accountId: id,
-    entityId: here.entityId,
+    entityId,
     otherEntityIds,
     name,
     type,
     village: villageOf(sites),
     owner: here.ownerId === null ? null : { id: here.ownerId, name: here.ownerName },
-    phoneLast4: customer?.phone?.slice(-4) ?? null,
-    callBlock: customer === undefined ? 'no_number' : callBlockOf(customer),
-    callLeadId: callLeads.get(`${id}:${String(here.entityId)}`) ?? null,
+    open,
+    openCount,
+    callBlock,
+    callLeadId,
     ...(await customerRights(ctx, here)),
   });
 }
