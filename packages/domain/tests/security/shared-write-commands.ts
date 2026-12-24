@@ -66,6 +66,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'agents.config.set',
       'agents.killswitch.set',
       'agents.promotion.signoff',
+      'agents.settings.save',
       'crm.disposition.set',
       'crm.pipeline.update',
       'crm.score_rule.set',
@@ -249,6 +250,7 @@ export const SHARED_WRITES_BESIDE: Readonly<
   },
   'agents.config.set': { company: REVERSAL },
   'agents.promotion.signoff': { company: REVERSAL },
+  'agents.settings.save': { company: REVERSAL },
   'crm.enquiry.take': { company: REVERSAL },
   'crm.lead.create': { company: REVERSAL },
   'imports.job.commit_batch': {

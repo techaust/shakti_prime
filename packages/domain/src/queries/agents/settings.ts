@@ -26,6 +26,17 @@ function istMidnight(at: Date): Date {
   return new Date(`${istCalendarDate(at)}T00:00:00+05:30`);
 }
 
+/** The agents screen's reads are for whoever holds either agent control for every company. */
+export function assertAgentControl(ctx: Pick<Ctx, 'principal'>): void {
+  const perms = ctx.principal.permissions;
+  if (
+    !hasGrant(perms, 'agents.killswitch', 'all') &&
+    !hasGrant(perms, 'agents.autonomy.write', 'all')
+  ) {
+    throw new DomainError('forbidden', 'the agents screen needs an agent control');
+  }
+}
+
 /** An action type no setting names: resolving at it applies only the agent's own rows. */
 const NO_ACTION_TYPE = '';
 
@@ -42,13 +53,7 @@ export async function loadAgentSettings(
   ctx: Ctx,
   options: { now?: Date } = {},
 ): Promise<AgentSettingsDto> {
-  const perms = ctx.principal.permissions;
-  if (
-    !hasGrant(perms, 'agents.killswitch', 'all') &&
-    !hasGrant(perms, 'agents.autonomy.write', 'all')
-  ) {
-    throw new DomainError('forbidden', 'the agents screen needs an agent control');
-  }
+  assertAgentControl(ctx);
   const level = ctx.entityIds.length === 1 ? (ctx.entityIds[0] ?? null) : null;
   const c = schema.agentConfigs;
   const rows: (AgentConfigRow & { demotedAt: Date | null; demotionCause: string | null })[] = (

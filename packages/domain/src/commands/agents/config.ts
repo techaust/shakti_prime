@@ -2,8 +2,12 @@ import {
   AgentConfigDto,
   DomainError,
   newId,
+  SaveAgentSettingsInput,
+  SavedAgentSettingsDto,
   SetAgentConfigInput,
   SetKillSwitchInput,
+  type AgentAutonomy,
+  type AgentRoleKey,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
@@ -103,12 +107,71 @@ export async function upsertAgentConfig(
   return { before, after };
 }
 
+/** One row's place: an agent (or every agent), an action type (or every one), a company or the group. */
+type ConfigKey = Parameters<typeof upsertAgentConfig>[1];
+
+/**
+ * What every change of an agent's settings by a person is held to (`agents.config.set` and
+ * `agents.settings.save`): the level is one this request may set, the agent takes each action type
+ * named, a kind that runs no command stays in Shadow (A1), and Automatic is never set here: only the
+ * Executive's sign-off on the promotion report sets it (`agents.promotion.signoff`, AU1). An
+ * autonomy left out is not being changed.
+ */
+async function assertAgentSettings(
+  ctx: CommandContext,
+  agent: AgentRoleKey,
+  entityId: number | null,
+  wanted: readonly { actionType: string | null; autonomy?: AgentAutonomy | null }[],
+): Promise<void> {
+  await assertScope(ctx, entityId);
+  for (const { actionType, autonomy } of wanted) {
+    if (actionType !== null) {
+      const type = actionTypeOf(actionType);
+      if (!type.agents.includes(agent)) {
+        throw new DomainError('validation_failed', `${agent} does not take this action`, {
+          reason: 'agent_action_unknown',
+        });
+      }
+      if (type.command === undefined && autonomy != null && autonomy !== 'shadow') {
+        throw new DomainError('validation_failed', `${type.name} stays in Shadow`, {
+          reason: 'agent_action_shadow_only',
+        });
+      }
+    }
+    if (autonomy === 'automatic') {
+      throw new DomainError('conflict', 'Automatic is set by the sign-off', {
+        reason: 'autonomy_automatic_by_signoff',
+      });
+    }
+  }
+}
+
+/** Writes one row's autonomy or cap, checked before, with its audit row. */
+async function writeAgentSetting(
+  ctx: CommandContext,
+  key: ConfigKey,
+  changes: Partial<Pick<ConfigRow, 'autonomy' | 'dailySpendCapPaise'>>,
+): Promise<AgentConfigDto> {
+  const { before, after } = await upsertAgentConfig(ctx, key, changes);
+  const recorded = (row: ConfigRow) => ({
+    autonomy: row.autonomy,
+    dailySpendCap: capInRupees(row.dailySpendCapPaise),
+  });
+  ctx.audit({
+    aggregateType: 'agent_config',
+    aggregateId: after.id,
+    entityId: after.entityId,
+    before: before === undefined ? null : recorded(before),
+    after: recorded(after),
+  });
+  return toDto(after);
+}
+
 /**
  * `agents.config.set` (`agents.autonomy.write`): an agent's autonomy, for every action type or
  * one, and its daily spend cap in paise, for one company or the group, patch-style: a field left
- * out keeps its value. Automatic is never set here (`autonomy_automatic_by_signoff`): only the
- * Executive's sign-off on the promotion report sets it (`agents.promotion.signoff`, AU1); any other
- * autonomy set on an Automatic action type takes it back by hand.
+ * out keeps its value. Automatic is never set here (`assertAgentSettings()`); any other autonomy
+ * set on an Automatic action type takes it back by hand.
  */
 export const setAgentConfig = defineCommand({
   name: 'agents.config.set',
@@ -120,48 +183,77 @@ export const setAgentConfig = defineCommand({
   constraintReasons: { agent_configs_cap_per_agent_check: 'spend_cap_per_agent' },
   auditFields: ['autonomy', 'dailySpendCap'],
   async handler(ctx, input) {
-    await assertScope(ctx, input.entityId);
-    if (input.actionType !== null) {
-      const type = actionTypeOf(input.actionType);
-      if (!type.agents.includes(input.agent)) {
-        throw new DomainError('validation_failed', `${input.agent} does not take this action`, {
-          reason: 'agent_action_unknown',
-        });
-      }
-      // A kind that runs no command is recorded only in Shadow (A1).
-      if (type.command === undefined && input.autonomy != null && input.autonomy !== 'shadow') {
-        throw new DomainError('validation_failed', `${type.name} stays in Shadow`, {
-          reason: 'agent_action_shadow_only',
-        });
-      }
-    }
-    // Automatic comes only from the Executive's sign-off on the promotion report (AU1).
-    if (input.autonomy === 'automatic') {
-      throw new DomainError('conflict', 'Automatic is set by the sign-off', {
-        reason: 'autonomy_automatic_by_signoff',
-      });
-    }
+    await assertAgentSettings(ctx, input.agent, input.entityId, [input]);
     const key = { agent: input.agent, actionType: input.actionType, entityId: input.entityId };
-    const { before, after } = await upsertAgentConfig(ctx, key, {
+    return writeAgentSetting(ctx, key, {
       ...(input.autonomy === undefined ? {} : { autonomy: input.autonomy }),
       ...(input.dailySpendCapPaise === undefined
         ? {}
         : { dailySpendCapPaise: input.dailySpendCapPaise }),
     });
-    ctx.audit({
-      aggregateType: 'agent_config',
-      aggregateId: after.id,
-      entityId: after.entityId,
-      before:
-        before === undefined
-          ? null
-          : {
-              autonomy: before.autonomy,
-              dailySpendCap: capInRupees(before.dailySpendCapPaise),
-            },
-      after: { autonomy: after.autonomy, dailySpendCap: capInRupees(after.dailySpendCapPaise) },
-    });
-    return toDto(after);
+  },
+});
+
+/**
+ * `agents.settings.save` (`agents.autonomy.write`): one agent's page saved with one press, its
+ * daily spend cap and the autonomy of its action types at one level, all of it or nothing, under
+ * the checks of `agents.config.set` (`assertAgentSettings()`). It takes the agent's settings lock
+ * first and holds each setting the page showed to the value stored now, so a change by someone
+ * else, or the nightly check taking an action type back from Automatic, refuses the save
+ * (`agent_settings_changed`) rather than being written over. A setting left as it was is held to
+ * the same and never written, so an Automatic action type stays as the sign-off left it. One audit
+ * row for each setting changed.
+ */
+export const saveAgentSettings = defineCommand({
+  name: 'agents.settings.save',
+  permission: 'agents.autonomy.write',
+  minScope: 'all',
+  peopleOnly: true,
+  input: SaveAgentSettingsInput,
+  output: SavedAgentSettingsDto,
+  auditFields: ['autonomy', 'dailySpendCap'],
+  async handler(ctx, input) {
+    const { agent, entityId, autonomies, dailySpendCapPaise: cap } = input;
+    await assertAgentSettings(
+      ctx,
+      agent,
+      entityId,
+      autonomies.map(({ actionType, seen, value }) => ({
+        actionType,
+        ...(value === seen ? {} : { autonomy: value }),
+      })),
+    );
+    await lockAgentSettingsForChange(ctx.tx, agent);
+    const c = schema.agentConfigs;
+    const rows = await ctx.tx
+      .select({
+        actionType: c.actionType,
+        autonomy: c.autonomy,
+        dailySpendCapPaise: c.dailySpendCapPaise,
+      })
+      .from(c)
+      .where(and(eq(c.agent, agent), isNullOr(c.entityId, entityId)));
+    const stored = (actionType: string | null) => rows.find((r) => r.actionType === actionType);
+    const stale =
+      (cap !== undefined && (stored(null)?.dailySpendCapPaise ?? null) !== cap.seen) ||
+      autonomies.some((a) => (stored(a.actionType)?.autonomy ?? null) !== a.seen);
+    if (stale) {
+      throw new DomainError('conflict', 'the settings are not what the person saw', {
+        reason: 'agent_settings_changed',
+      });
+    }
+    const settings: AgentConfigDto[] = [];
+    if (cap !== undefined && cap.value !== cap.seen) {
+      const key = { agent, actionType: null, entityId };
+      settings.push(await writeAgentSetting(ctx, key, { dailySpendCapPaise: cap.value }));
+    }
+    for (const { actionType, seen, value } of autonomies) {
+      if (value === seen) continue;
+      settings.push(
+        await writeAgentSetting(ctx, { agent, actionType, entityId }, { autonomy: value }),
+      );
+    }
+    return { settings };
   },
 });
 

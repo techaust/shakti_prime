@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MoneySchema } from './catalogue/enums';
 import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
 import { AgentRoleKeySchema } from './roles';
@@ -232,6 +233,46 @@ export const SetAgentConfigInput = z
   });
 export type SetAgentConfigInput = z.infer<typeof SetAgentConfigInput>;
 
+/** A setting of the assistant's page as the person saw it, and as they want it. */
+const Changed = <T extends z.ZodType>(value: T) => ({ seen: value, value });
+
+/**
+ * `agents.settings.save`: one agent at one level (a company, or the group with `entityId` null, in
+ * a request for every company), its daily spend cap and the autonomy of its action types saved
+ * together. Each setting carries the value the person saw (`seen`, null for none set at this
+ * level) beside the one wanted: a value that is no longer what they saw refuses the whole save
+ * with `conflict`, one left as it was is checked and not written. `actionType` null is the agent's
+ * own autonomy, for each action type with none of its own.
+ */
+export const SaveAgentSettingsInput = z
+  .object({
+    agent: AgentRoleKeySchema,
+    entityId: EntityIdSchema.nullable(),
+    dailySpendCapPaise: z.object(Changed(PaiseSchema.nullable())).strict().optional(),
+    autonomies: z
+      .array(
+        z
+          .object({
+            actionType: AgentActionTypeSchema.nullable(),
+            ...Changed(AgentAutonomySchema.nullable()),
+          })
+          .strict(),
+      )
+      .max(20)
+      .refine((all) => new Set(all.map((a) => a.actionType)).size === all.length, {
+        error: 'named_twice',
+      }),
+  })
+  .strict()
+  .refine(
+    (i) =>
+      (i.dailySpendCapPaise !== undefined &&
+        i.dailySpendCapPaise.value !== i.dailySpendCapPaise.seen) ||
+      i.autonomies.some((a) => a.value !== a.seen),
+    { path: ['autonomies'], error: 'nothing_to_change' },
+  );
+export type SaveAgentSettingsInput = z.infer<typeof SaveAgentSettingsInput>;
+
 /**
  * `agents.killswitch.set`: stops (or lets run again) every agent (`agent` null) or one, in every
  * company (`entityId` null, in a request for every company) or one.
@@ -258,6 +299,10 @@ export const AgentConfigDto = z
   })
   .strict();
 export type AgentConfigDto = z.infer<typeof AgentConfigDto>;
+
+/** What `agents.settings.save` answers: the rows it wrote, one for each setting changed. */
+export const SavedAgentSettingsDto = z.object({ settings: z.array(AgentConfigDto) }).strict();
+export type SavedAgentSettingsDto = z.infer<typeof SavedAgentSettingsDto>;
 
 /**
  * The action an agent proposes or takes: the command's input and what it is about. An action type
@@ -598,6 +643,24 @@ export const AgentSettingsDto = z
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;
+
+/**
+ * What the agents spent at the level viewed, as the assistants' page heads it, in rupees (IST days):
+ * today beside the most the daily limits let them spend there (null when no agent has one), and
+ * this month so far beside last month up to the end of the same day of the month (its last day when
+ * last month was shorter). Talk to Shakti's own spend is not in it.
+ */
+export const AgentSpendSummaryDto = z
+  .object({
+    /** The company, or null for every company of the request together. */
+    entityId: EntityIdSchema.nullable(),
+    today: MoneySchema,
+    dailyLimit: MoneySchema.nullable(),
+    monthToDate: MoneySchema,
+    lastMonthToSameDay: MoneySchema,
+  })
+  .strict();
+export type AgentSpendSummaryDto = z.infer<typeof AgentSpendSummaryDto>;
 
 // --- AU1: promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) -------------
 

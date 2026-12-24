@@ -124,6 +124,11 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     entityId: 1,
     autonomy: 'needs_approval',
   },
+  'agents.settings.save': {
+    agent: 'agent:copilot',
+    entityId: 1,
+    autonomies: [{ actionType: 'crm.task.create', seen: null, value: 'needs_approval' }],
+  },
   'agents.inbox.approve': { entityId: 1, itemId: newId() },
   'agents.inbox.edit': { entityId: 1, itemId: newId(), changes: { title: 'Refused edit' } },
   'agents.inbox.reject': { entityId: 1, itemId: newId() },
@@ -619,6 +624,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'agents.inbox.edit',
       'agents.inbox.reject',
       'agents.killswitch.set',
+      'agents.settings.save',
       // AU1
       'agents.promotion.signoff',
     ].map((name) => [name, RESTRICTED_INPUTS[name]]),

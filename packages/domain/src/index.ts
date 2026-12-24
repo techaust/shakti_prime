@@ -1127,7 +1127,7 @@ export {
   pushPlan,
   QUOTE_EXPIRY_NOTICE_MS,
 } from './notifications/push-plan';
-export { setAgentConfig, setKillSwitch } from './commands/agents/config';
+export { saveAgentSettings, setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, listInbox } from './queries/agents/inbox';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
@@ -1145,7 +1145,8 @@ export {
   loadSizingSample,
   loadSizingShadowReport,
 } from './queries/agents/shadow-pack';
-export { readAgentSpend } from './queries/agents/spend';
+export { loadAgentSpendSummary, readAgentSpend } from './queries/agents/spend';
+export { loadAgentWeeks } from './queries/agents/record-weeks';
 export {
   addKnowledgeFile,
   archiveKnowledgeFile,
