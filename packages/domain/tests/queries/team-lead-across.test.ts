@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  INBOX_COUNT_LIMIT,
   newId,
   type PermissionKey,
   type Principal,
@@ -558,10 +559,10 @@ describe('the other reads of a team lead of two companies (All companies)', () =
         true,
         true,
       ]);
-      // The number in the top bar is the list's.
+      // The number in the top bar is the list's, and each stops at the limit.
       const open = async (who: Principal) => (await countInboxAcross(who, readOf(who))).open;
       const [both, one, two] = await views(edited, open);
-      expect(both).toBe((one ?? 0) + (two ?? 0));
+      expect(both).toBe(Math.min((one ?? 0) + (two ?? 0), INBOX_COUNT_LIMIT));
     } finally {
       await asMigrator((m) =>
         m.begin(async (tx) => {
