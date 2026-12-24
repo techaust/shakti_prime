@@ -3,6 +3,7 @@ import type {
   IncentivePayeeKind,
   IncentivePayeeWaitDto,
 } from '@shakti/contracts';
+import { StatusBadge } from '@shakti/ui';
 import { Figure, Figures } from '@shakti/ui/figure';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { WaitBand } from '@shakti/ui/wait-band';
@@ -118,14 +119,22 @@ export async function MonthPayees({
 }) {
   const t = await getTranslations('incentiveMonth');
   const nothing = <span className="text-text-muted">{t('nothing')}</span>;
-  const waits = ({ waitsFor }: IncentivePayeeWaitDto) =>
-    [
-      waitsFor.month && t(confirms ? 'forYou' : 'forHr'),
-      waitsFor.orders > 0 && t('forOrders', { count: waitsFor.orders }),
-      waitsFor.settled > 0 && t('forSettled', { count: waitsFor.settled }),
-    ]
-      .filter((part) => part !== false)
-      .join(t('separator'));
+  const waits = ({ waitsFor: { month: forMonth, orders, settled } }: IncentivePayeeWaitDto) =>
+    !forMonth && orders + settled === 0 ? (
+      nothing
+    ) : (
+      <span className="flex flex-wrap gap-1.5">
+        {forMonth ? (
+          <StatusBadge tone="warning">{t(confirms ? 'forYou' : 'forHr')}</StatusBadge>
+        ) : null}
+        {orders > 0 ? (
+          <StatusBadge tone="info">{t('forOrders', { count: orders })}</StatusBadge>
+        ) : null}
+        {settled > 0 ? (
+          <StatusBadge tone="danger">{t('forSettled', { count: settled })}</StatusBadge>
+        ) : null}
+      </span>
+    );
   const together = (of: 'earned' | 'released' | 'waiting') =>
     formatRupees(rupeesTogether(rows.map((r) => r.totals[of])));
   return (
@@ -170,7 +179,7 @@ export async function MonthPayees({
           numeric: true,
           cell: (r) => (isNothing(r.totals.waiting) ? nothing : formatRupees(r.totals.waiting)),
         },
-        { id: 'waitsFor', header: t('waitsFor'), cell: (r) => waits(r) || nothing },
+        { id: 'waitsFor', header: t('waitsFor'), cell: waits },
       ]}
       rows={rows}
       rowKey={(r) => r.id}

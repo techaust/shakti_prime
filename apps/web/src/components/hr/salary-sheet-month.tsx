@@ -169,7 +169,7 @@ export async function MonthByPerson({
         !line.employed ? t('notEmployed') : line.hasShift ? '' : t('noShiftSet'),
       ]
         .filter(Boolean)
-        .join(t('separator')),
+        .join(t('aside')),
       days(line, UNDER),
     ].filter(Boolean);
   const sum = (of: 'daysPresent' | 'extraMinutes') =>

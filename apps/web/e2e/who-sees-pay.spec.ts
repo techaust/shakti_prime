@@ -1,5 +1,5 @@
 import type { APIRequestContext, Browser } from '@playwright/test';
-import { expect, hydrated, isPhone, projectName, signedInAs, test } from './support/fixtures';
+import { expect, hydrated, projectName, signedInAs, test } from './support/fixtures';
 import { journeyMonth, SALARY_SHEET_FIGURES, SALARY_SHEET_JOURNEY } from './support/salary-sheet';
 import { HR_JOURNEY, seededUsers, storageStatePath, type SignedInRole } from './support/users';
 
@@ -138,7 +138,7 @@ test.describe('pay and personal details, in what the server sends', () => {
     page,
     browser,
   }) => {
-    test.skip(isPhone(), 'what the server answers is one for every screen');
+    test.skip(projectName() !== 'desktop-light', 'what the server answers is one for every screen');
     const { entityId, months } = seededUsers().incentives;
     const { month } = months['desktop-light'];
     await page.goto(`/hr/incentives?company=${String(entityId)}&month=${month}`);

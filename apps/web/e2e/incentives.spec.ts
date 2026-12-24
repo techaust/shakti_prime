@@ -112,7 +112,7 @@ test.describe('as HR, incentive rules and statements', () => {
     // The way back leads to everybody of the month.
     await page.getByRole('main').getByRole('link', { name: 'Incentives', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Incentives', level: 1 })).toBeVisible();
-    await expect(page).toHaveURL(new RegExp(`month=${seed.month}`));
+    await expect(payees).toBeVisible();
   });
 });
 

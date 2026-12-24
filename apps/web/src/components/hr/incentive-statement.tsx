@@ -179,13 +179,18 @@ async function StillWaits({ lines }: { lines: readonly IncentiveStatementLineDto
             header: t('forWhat'),
             cell: (l) => (l.metric === null ? '' : metrics(l.metric)),
           },
-          {
-            id: 'kw',
-            header: t('kw'),
-            align: 'end',
-            numeric: true,
-            cell: (l) => (l.metric === 'kw' && l.measure !== null ? unitsText(l.measure) : ''),
-          },
+          ...(lines.some((l) => l.metric === 'kw')
+            ? [
+                {
+                  id: 'kw',
+                  header: t('kw'),
+                  align: 'end' as const,
+                  numeric: true,
+                  cell: (l: IncentiveStatementLineDto) =>
+                    l.metric === 'kw' && l.measure !== null ? unitsText(l.measure) : '',
+                },
+              ]
+            : []),
           {
             id: 'then',
             header: t('then'),

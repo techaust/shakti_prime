@@ -16138,7 +16138,7 @@
     "emptyNote": "A month's incentives show here the day after it ends, once the company has an incentive rule.",
     "waitsYou": "{month} waits for you to confirm it",
     "waitsHr": "{month} is not confirmed yet",
-    "waitsNote": "{people, plural, =0 {Nothing waits for it.} one {{amount} for # person is paid out when you do.} other {{amount} for # people is paid out when you do.}} Orders and kW are paid out by themselves as customers pay.",
+    "waitsNote": "{people, plural, =0 {Confirming it pays out nothing more.} one {{amount} for # person is paid out when you do.} other {{amount} for # people is paid out when you do.}} Orders and kW are paid out by themselves as customers pay.",
     "waitsHrNote": "{people, plural, =0 {Nothing waits for it.} one {{amount} for # person waits for it.} other {{amount} for # people waits for it.}}",
     "waitsWho": "HR or the Executive confirms it.",
     "earned": "Earned",
@@ -16376,6 +16376,7 @@
         "runMonth": "Paid with the month",
         "total": "Total"
       }
-    }
+    },
+    "aside": " · "
   }
 }

@@ -167,7 +167,8 @@ describe('a month of incentives', () => {
       q: 'ravi',
       limit: 50,
     });
-    expect(html).toContain('1 order to be paid, 1 order to look at');
+    expect(html).toContain('1 order to be paid');
+    expect(html).toContain('1 order to look at');
     expect(html).not.toContain('Together');
     expect(html).toMatch(/href="\/hr\/incentives\?company=3&month=2026-10&payee=partner%3A/);
     actions.listIncentivePayees.mockReturnValue(listed([]));

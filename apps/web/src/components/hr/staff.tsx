@@ -109,6 +109,7 @@ export async function StaffMissingList({ rows, companies }: StaffProps) {
         {
           id: 'joined',
           header: t('joined'),
+          hideOnPhone: true,
           numeric: true,
           cell: (r) => formatDate(r.joinedOn),
         },
