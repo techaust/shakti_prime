@@ -3083,9 +3083,7 @@
     },
     "sessions": {
       "address": "Network address {address}",
-      "started": "Signed in {time}",
-      "lastSeen": "Last active {time}",
-      "endedAt": "Ended {time}",
+      "started": "Since <time>{when}</time>",
       "signOut": "Sign out",
       "signOutLabel": "Sign out {device}",
       "done": "That device is signed out.",
@@ -3121,9 +3119,7 @@
     "phones": {
       "phone": "Android phone",
       "started": "Signed in {time}",
-      "lastUsed": "Last used {time}",
       "version": "App version {version}",
-      "endedAt": "Signed out {time}",
       "signOut": "Sign out",
       "signOutLabel": "Sign out {phone}",
       "done": "That phone is signed out. The app asks for the email and password the next time it is opened.",

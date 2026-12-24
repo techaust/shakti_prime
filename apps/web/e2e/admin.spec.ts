@@ -3,7 +3,6 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
-  rowOf,
   signedInAs,
   snap,
   test,

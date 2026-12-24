@@ -162,16 +162,15 @@ function About({
   const said = person.needs.some(
     (need) => need.kind === 'never_signed_in' || need.kind === 'leaves_open_leads',
   );
+  const gaps = person.needs.filter((need) => need.kind === 'needs_team');
   return (
     <span className="flex flex-col items-start gap-1.5">
-      {person.needs.map((need) => (
-        <Need
-          key={need.kind === 'needs_team' ? `team-${String(need.entityId)}` : need.kind}
-          need={need}
-          person={person}
-          companyNames={companyNames}
-        />
-      ))}
+      {person.needs.map((need) =>
+        need.kind === 'needs_team' ? null : <Need key={need.kind} need={need} person={person} />,
+      )}
+      {gaps.length === 0 ? null : (
+        <NeedsTeam person={person} gaps={gaps} companyNames={companyNames} />
+      )}
       {said || (person.status === 'active' && person.needs.length > 0) ? null : (
         <StatusBadge tone={PERSON_STATUS_TONE[person.status]}>
           {t(`status.${person.status}`)}
@@ -181,23 +180,22 @@ function About({
   );
 }
 
+const DETAIL = 'text-text-muted text-body-dense block';
+
 function Need({
   need,
   person,
-  companyNames,
 }: {
-  need: PersonNeed;
+  need: Exclude<PersonNeed, { kind: 'needs_team' }>;
   person: PersonRowDto;
-  companyNames: Record<number, string>;
 }) {
   const t = useTranslations('users');
-  const detail = 'text-text-muted text-body-dense';
   switch (need.kind) {
     case 'sign_in_refused':
       return (
         <span>
           <StatusBadge tone="danger">{t('need.sign_in_refused')}</StatusBadge>
-          <span className={`${detail} block`}>
+          <span className={DETAIL}>
             {t.rich('need.sign_in_refusedDetail', momentValues(need.at))}
           </span>
         </span>
@@ -208,9 +206,7 @@ function Need({
           <StatusBadge tone={PERSON_STATUS_TONE[person.status]}>
             {t(`status.${person.status}`)}
           </StatusBadge>
-          <span className={`${detail} block`}>
-            {t('need.leaves_open_leads', { count: need.leads })}
-          </span>
+          <span className={DETAIL}>{t('need.leaves_open_leads', { count: need.leads })}</span>
         </span>
       );
     case 'never_signed_in':
@@ -219,28 +215,40 @@ function Need({
           <StatusBadge tone="info">
             {t('need.never_signed_in', { date: formatDate(need.since) })}
           </StatusBadge>
-          <span className={`${detail} block`}>{t('need.never_signed_inDetail')}</span>
-        </span>
-      );
-    case 'needs_team':
-      return (
-        <span>
-          <StatusBadge tone="warning">{t('need.needs_team')}</StatusBadge>
-          <span className={`${detail} block`}>
-            {t(`need.needs_teamDetail.${need.gap}`, {
-              company: companyNames[need.entityId] ?? '',
-            })}
-          </span>
-          {person.canChangeAccess ? (
-            <Link
-              href={`${personHref(person.id)}?change=roles`}
-              aria-label={t('need.chooseTeamFor', { name: person.displayName })}
-              className="text-accent-text text-body-dense max-md:min-h-control-phone inline-flex items-center font-medium underline-offset-4 hover:underline"
-            >
-              {t('need.chooseTeam')}
-            </Link>
-          ) : null}
+          <span className={DETAIL}>{t('need.never_signed_inDetail')}</span>
         </span>
       );
   }
+}
+
+/** Where they need a team and why, with the one way to give them one. */
+function NeedsTeam({
+  person,
+  gaps,
+  companyNames,
+}: {
+  person: PersonRowDto;
+  gaps: readonly Extract<PersonNeed, { kind: 'needs_team' }>[];
+  companyNames: Record<number, string>;
+}) {
+  const t = useTranslations('users');
+  return (
+    <span>
+      <StatusBadge tone="warning">{t('need.needs_team')}</StatusBadge>
+      {gaps.map((need) => (
+        <span key={need.entityId} className={DETAIL}>
+          {t(`need.needs_teamDetail.${need.gap}`, { company: companyNames[need.entityId] ?? '' })}
+        </span>
+      ))}
+      {person.canChangeAccess ? (
+        <Link
+          href={`${personHref(person.id)}?change=roles`}
+          aria-label={t('need.chooseTeamFor', { name: person.displayName })}
+          className="text-accent-text text-body-dense max-md:min-h-control-phone inline-flex items-center font-medium underline-offset-4 hover:underline"
+        >
+          {t('need.chooseTeam')}
+        </Link>
+      ) : null}
+    </span>
+  );
 }
