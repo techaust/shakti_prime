@@ -162,6 +162,14 @@ import {
   listBoardStageLeadsAcross,
 } from '../../src/queries/crm/list-board-leads';
 import { listLeadRows } from '../../src/queries/crm/list-lead-rows';
+import {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from '../../src/queries/crm/customer-page';
+import { countCustomerViews, listCustomersWithWork } from '../../src/queries/crm/customer-views';
+import { loadDuplicatePair } from '../../src/queries/crm/duplicate-pair';
 import { countLeadViews } from '../../src/queries/crm/lead-views';
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
@@ -647,6 +655,15 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCustomers: (ctx) => listCustomers(ctx, { limit: 20 }),
   searchCustomers: (ctx) => listCustomers(ctx, { q: 'ram', limit: 20 }),
   searchCustomersByPhone: (ctx) => listCustomers(ctx, { q: '98765', limit: 20 }),
+  loadCustomerHeader: (ctx) => loadCustomerHeader(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerOpen: (ctx) => loadCustomerOpen(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerPeople: (ctx) => loadCustomerPeople(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerSales: (ctx) => loadCustomerSales(ctx, { accountId: newId(), entityId: 1 }),
+  listCustomersWithWork: (ctx) =>
+    listCustomersWithWork(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
+  countCustomerViews: (ctx) => countCustomerViews(ctx.principal, (_, read) => read(ctx), {}),
+  loadDuplicatePair: (ctx) =>
+    loadDuplicatePair(ctx.principal, (_, read) => read(ctx), { entityId: 1, candidateId: newId() }),
   loadAccount360: (ctx) => loadAccount360(ctx, { accountId: newId(), entityId: 1 }),
   listDuplicates: (ctx) => listDuplicates(ctx, { limit: 20 }),
   listAccountDuplicates: (ctx) => listAccountDuplicates(ctx, { entityId: 1, accountId: newId() }),

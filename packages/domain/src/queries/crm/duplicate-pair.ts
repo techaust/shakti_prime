@@ -8,7 +8,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { checkPermission, checkPerson } from '../../command/run-command';
 import { customerScope, readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { parseQueryInput } from '../parse-input';
@@ -132,7 +132,9 @@ async function sideFacts(
     ? await ctx.tx
         .select({ accountId: doc.accountId, n: sql<number>`count(*)::int` })
         .from(doc)
-        .where(inArray(doc.accountId, accounts))
+        .where(
+          and(inArray(doc.accountId, accounts), eq(doc.entityId, entityId), isNull(doc.unfiledAt)),
+        )
         .groupBy(doc.accountId)
     : [];
   return ({ accountId }) => ({
