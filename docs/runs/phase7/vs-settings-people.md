@@ -5,9 +5,9 @@
 | Branch | `feat/vs-settings-people` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026 |
-| State | briefed; every choice confirmed and the ten questions answered by the lead, 23-12-2026 |
-| Next step | the build lane, once everything under "Needs" is on `main` |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) in the cloud, Opus 5.6 at high, 24-12-2026 |
+| State | the early check is built: the read and the pure functions with their tests, 24-12-2026; no screen yet |
+| Next step | the lead reads the early check; the screens, once `vs-shell`, `vs-money`, `vs-people` and `fu-settings-safety` are on `main` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives five settings pages of HR their new form: Shifts, Kinds of leave, Holidays, Offices and Incentive rules. No other brief has them: `vs-settings` leaves them to `vs-money`, and `vs-money` leaves them to `vs-settings` (border 2 of `git show origin/docs/visual-borders:docs/runs/phase7/visual-borders.md`).
@@ -220,5 +220,64 @@ Only an HR Admin and an Executive: Shifts, Kinds of leave, Holidays and Offices 
 | `close` (border 3 of the borders) | proposed | last: removes the old question part and dead keys |
 
 ## Report
+
+### Early check, 24-12-2026, seat 5 (lane 819), in the cloud
+`main` at 4ca005c5c (#475) is taken in by a merge commit. Only what "Early check" lists is built: no page, component, menu, help, journey or word of the catalogue. No migration, policy, permission, command or event. No skill was needed: the brief names none, and nothing here is a new command, table or screen.
+
+**Built**
+| What | Where | What it does |
+|---|---|---|
+| The read `countShiftPeople(ctx)` | `packages/domain/src/queries/hr/settings.ts`, its answer `ShiftPeopleDto` in `packages/contracts/src/hr/settings-screens.ts` | `{ shifts: [{ shiftId, people }], withoutShift }`. `hr.employee.write` for every company, then row security. One statement reads the people once, so all counts are of one moment. It names every shift the request reads, those not in use too: a shift nobody works says 0, one that is not named was not counted, and a read that fails throws |
+| Which rule is in force | `packages/domain/src/hr/incentive-rule-standing.ts` | `incentiveRuleStandings(rules, month)`: for each role and measure `inForce`, `coming`, `earlier`, `neverBegan`. `newVersionEffect(rules, next)`: what publishing or stopping from a month replaces and what then never begins (points 14 and 15). `incentiveMonthAt(now)`: the month in India |
+| The office's box | `apps/web/src/screens/office-place.ts` | `readPlace()` answers `place`, `outside_india`, `swapped` (put right), `one_number`, `no_such_place`, `link`, `unreadable` or `empty`; `placeText()` writes six decimals, which it reads back |
+| The year's order | `apps/web/src/screens/holidays.ts` | `holidayOrder(holidays, year, now)`: `next`, `toCome`, `earlier`, by the day in India |
+
+Appended: the export lines of the two packages, `ShiftPeopleDto` in `packages/db/src/testing/phase5.ts`, the read's row in `reader-parity.test.ts` and in the domain's `phase5-isolation.test.ts` (that sweep must name every query, so the read is also refused or empty there for every principal on both pools).
+
+**Tests, all new**
+- `packages/domain/tests/queries/hr-settings.test.ts`, 9 on real Postgres: every company; one company on a shared shift; people who left; people with no shift; the sum against the table owner's count; a failed count thrown, a shift made later not named; a company outside the reader's own refused; every one of the platform's roles over four sets of companies, where only HR Admin and Executive are answered; and the rules below.
+- The rules: the eight histories of the brief and eight more made from fixed seeds, published and stopped through the two commands, then held against `app.incentive_close_facts()` for 14 months ahead. Its one definition is still `0357`'s; no later migration changes it, and the close's own check in `0416` reads the same order, highest version first. The rows are taken out again at the end.
+- `packages/domain/src/hr/incentive-rule-standing.test.ts` 15; `apps/web/src/screens/office-place.test.ts` 22; `apps/web/src/screens/holidays.test.ts` 7.
+- The nine were seen to fail: with `where e.active` taken out and the latest month put in place of the highest version, 7 of them fail, the comparison with the close among them.
+
+**The plan at volume** (`packages/domain/tests/spike/hr-settings-explain.ts`, new, which explains the very statement the read sends: 2,000 people and 12 shifts in each of four companies, 4 shared shifts, one in ten gone, fresh statistics; the people and shifts removed afterwards, and counted to be gone):
+| Reader | The scan of `employees` | Execution | The read, 20 times |
+|---|---|---|---|
+| HR, four companies | sequential, 7,206 rows, 2.3 ms | 4.3 ms | p50 6.6 ms, p95 13.8 ms |
+| HR, one company | sequential, 1,804 rows, 2.3 ms | 3.0 ms | p50 5.1 ms, p95 6.6 ms |
+| Executive, four companies | sequential, 7,206 rows, 2.8 ms | 4.9 ms | p50 5.5 ms, p95 8.2 ms |
+
+The brief expected `employees_shift_idx`. The planner reads the table instead, because a count over everybody needs nearly every row. At 8,000 people, far more than the group has, it is 5 ms, so no index is added.
+
+**The people with no shift: one number.** Not on `main` yet. `feat/vs-people` has it as `counts.missing.shift` of `listStaff()` (`packages/domain/src/queries/hr/staff.ts`, the condition `LACKS.shift`: on the staff and `shift_id is null`). **`vs-people` exports the number**, as it merges first. `withoutShift` here is the same condition under the same row security, and comes free with the count by shift. In the lane after its merge, one test holds the two equal; if the lead wants one text of the condition too, `vs-people` exports `LACKS.shift` and this read takes it.
+
+**For the screens' lane**
+- On `main` now: vs-kit, vs-shared, fu-money-confirm, fu-hr-leave, fu-field-jobs, fu-shell-search, fu-page-weight. **Not yet: vs-shell, vs-money, vs-people, fu-settings-safety.**
+- The calendar on `feat/vs-people` (`components/hr/month-calendar.tsx`) has what point 3 asks: one day chosen, marks with spoken words, a first and a last day, and it says it stands in a dialog.
+- The server action for the read (`actions/hr.ts`) is left for the page that calls it.
+- `newVersionEffect()` is the domain's, and browser code takes no value from there: the rule's page asks for it on the server, or is given its answers for the months offered.
+
+**Decisions the brief did not settle**
+- A version replaced within its own first month counts as never begun, since a month is paid whole when it closes.
+- Today's holiday is still the next one, until midnight in India. `next` is a list: the group's and the companies' holidays of one day may have different names. Another year has no `next`.
+- The box also takes a compass letter after each number, brackets round the pair and the marks some phones copy unseen, because map apps copy these. Degrees with minutes and a comma for the decimal point are refused, never guessed at.
+- More than six decimals are rounded to six, which is what the column keeps, so the page shows what is saved.
+
+**Checks**
+| Check | Result |
+|---|---|
+| `test:security`, db | 120 files, 3,898 passed |
+| `test:security`, domain | 200 of 202 files, 3,309 of 3,311 passed; the two that failed are `main`'s, below |
+| `test:security`, web (run by itself, since the domain's failure stops the chain) | 77 files, 859 passed, 3 skipped as on `main` |
+| `pnpm test` | 12 of 12 tasks passed; domain 170 files, web 305, contracts 33, db 18, ui 21 |
+| `pnpm typecheck` | 12 of 12 tasks passed. The first run found three type errors in the new test; after the fix that file passed again on Postgres, 9 of 9 |
+| ESLint, no warning allowed | `packages/domain` whole, `packages/contracts/src/hr` and its `index.ts`, `packages/db/src/testing`, `apps/web/src/screens`: clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+
+No build, page weight or journey: nothing a page loads has changed yet.
+
+**For the lead: two of `main`'s tests fail by chance, and nothing leaked.** In the whole domain suite `packages/domain/tests/queries/margins.test.ts:355` and `packages/domain/tests/commands/documents.test.ts:143` failed. Each looks for four digits in a text that also holds random ids. `8419` stood only inside the person's id `01a2a6b1-2b32-75d8-b527-868419e97d1b`, and `0123` only inside `accountId` `01a2a6b7-915a-7690-aac6-830123fc35ce`; with the ids taken out, neither text holds its digits. Both files then passed whole, three times over (32 of 32). This slice changes neither file nor what they test. `packages/db/tests/security/handover-cmc.test.ts:698` has the same fault. Each should take the ids out of the text before it looks for the digits.
+
+**Unfinished or uncertain:** nothing of the early check.
 
 ## Review
