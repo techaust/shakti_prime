@@ -30,6 +30,12 @@ export function monthParts(month: string): { year: number; month: number } {
   return { year, month: mon };
 }
 
+/** The day a month can be closed from: the first of the next, `2027-01-01` for `2026-12`. */
+export function firstDayAfter(month: string): string {
+  const { year, month: mon } = monthParts(month);
+  return mon === 12 ? `${String(year + 1)}-01-01` : `${monthOf(year, mon + 1)}-01`;
+}
+
 /** Whether `month` has ended by `current` (the month it is now in India). */
 export function monthIsOver(month: string, current: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month < current;

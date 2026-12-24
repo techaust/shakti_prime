@@ -1,5 +1,5 @@
-import { ScreenSkeleton } from '../../../../../components/screens/screen';
+import { MoneyRecordSkeleton } from '../../../../../components/finance/page-skeletons';
 
 export default function Loading() {
-  return <ScreenSkeleton />;
+  return <MoneyRecordSkeleton />;
 }

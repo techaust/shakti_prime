@@ -2425,7 +2425,10 @@
       "viewRenamed": "The view is now called {name}.",
       "viewDeleted": "{name} is deleted."
     },
-    "openFailed": "This did not open. Check your connection, then try again or refresh the page."
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "tryAgain": "Try again",
+    "shown": "{count, plural, one {{count, number} shown} other {{count, number} shown}}",
+    "firstShown": "The first {count, number} are shown. Search or filter to find the others."
   },
   "companies": {
     "title": "Companies",
@@ -12100,73 +12103,12 @@
       }
     },
     "expenses": {
-      "title": "Expense claims",
-      "intro": "Claims sent for approval in this company. Approve or turn down the ones waiting for you, and see where each claim stands.",
-      "company": "Company",
-      "openPayments": "Monthly payments",
-      "payments": {
-        "title": "Monthly expense payments",
-        "intro": "Pay each month's approved expense claims once the month is over, and download the list for the bank and the accountant.",
-        "choose": "Choose a month",
-        "company": "Company",
-        "month": "Month",
-        "show": "Show month",
-        "backToClaims": "Back to claims",
-        "monthHeading": "{month}",
-        "alreadyPaid": "This month's claims have already been paid. Its file is in the list below.",
-        "nothingToPay": "There are no approved claims to pay for this month.",
-        "toPay": "{count} approved {claims, plural, one {claim} other {claims}} to pay, {total} in all.",
-        "claimLine": "{person}, approved on {date}",
-        "moreClaims": "And {count} more.",
-        "pay": "Pay this month",
-        "runsHeading": "Months paid",
-        "caption": "Months paid",
-        "noRuns": "No month has been paid yet.",
-        "columns": {
-          "month": "Month",
-          "claims": "Claims",
-          "total": "Total",
-          "paid": "Paid on",
-          "file": "File"
-        },
-        "download": "Download file",
-        "downloadLabel": "Download file for {month}",
-        "downloaded": "File downloaded",
-        "fileName": "expense-payments-{month}.csv",
-        "paid": "{month} paid",
-        "file": {
-          "person": "Person",
-          "company": "Company",
-          "submitted": "Sent on",
-          "approved": "Approved on",
-          "total": "Total",
-          "categories": "Spends"
-        }
+      "categories": {
+        "travel": "Travel",
+        "fuel": "Fuel",
+        "food": "Food",
+        "site_purchase": "Bought for a site"
       },
-      "views": "Which claims to show",
-      "viewNames": {
-        "waiting": "Waiting for me",
-        "submitted": "Waiting for approval",
-        "manager_approved": "Approved by the manager",
-        "approved": "Approved",
-        "rejected": "Turned down",
-        "reimbursed": "Paid back"
-      },
-      "caption": "Expense claims: {view}",
-      "columns": {
-        "person": "Person",
-        "submitted": "Sent on",
-        "total": "Total",
-        "limit": "Spending limit",
-        "state": "Status"
-      },
-      "withinLimit": "Within the limit",
-      "overLimit": "{count, plural, one {# spend over the limit} other {# spends over the limit}}",
-      "yours": "Your own claim",
-      "empty": "There are no claims here.",
-      "emptyWaiting": "No claim is waiting for you.",
-      "firstPage": "First page",
-      "nextPage": "Next page",
       "states": {
         "draft": "Not sent yet",
         "submitted": "Waiting for approval",
@@ -12175,67 +12117,64 @@
         "rejected": "Turned down",
         "reimbursed": "Paid back"
       },
-      "lineColumns": {
-        "category": "Spend",
-        "day": "Day",
-        "amount": "Amount",
-        "for": "For",
-        "limit": "Spending limit",
-        "receipt": "Receipt"
-      },
-      "categories": {
-        "travel": "Travel",
-        "fuel": "Fuel",
-        "food": "Food",
-        "site_purchase": "Bought for a site"
-      },
       "overhead": "Office spending",
       "aJob": "A job",
       "job": "Job {number}",
       "overBy": "{over} over the limit of {limit}",
-      "noLimit": "No limit",
+      "noLimit": "No limit set",
       "withinLimitOf": "Within the limit of {limit}",
-      "openReceipt": "Open receipt",
-      "openReceiptLabel": "Open receipt for {category} on {day}",
-      "backToList": "Back to claims",
-      "approveManager": "Approve as manager",
-      "approveAccounts": "Approve for payment",
-      "reject": "Turn down",
-      "managerApproved": "Claim approved. It now waits for Accounts.",
-      "accountsApproved": "Claim approved. It will be paid with its month.",
-      "rejected": "Claim turned down. The person can see your reason.",
-      "notYet": "Not yet",
-      "stepBy": "{name}, {when}",
-      "claimTitle": "Expense claim of {person}",
-      "sentOn": "Sent on {date}, {company}",
-      "yoursNote": "This is your own claim, so someone else decides it.",
-      "fields": {
-        "total": "Total",
-        "sent": "Sent",
-        "manager": "Manager's approval",
-        "accounts": "Accounts' approval",
-        "rejected": "Turned down",
-        "paid": "Paid back"
+      "spends": "Spends",
+      "receipt": "Receipt",
+      "receiptOf": "{category} on {day}, {amount}",
+      "noReceipt": "No receipt was added to this spend.",
+      "total": "Total",
+      "approve": {
+        "open": "Approve",
+        "openSum": "Approve {total}",
+        "ofPerson": "Approve the claim of {person}",
+        "question": "Approve {total} for {person}?",
+        "next": {
+          "manager": "The claim then goes to Accounts, who check it before it is paid.",
+          "accounts": "The claim is then paid with the other claims of its month."
+        },
+        "confirm": "Approve the claim",
+        "done": {
+          "manager": "Claim approved. It now waits for Accounts.",
+          "accounts": "Claim approved. It will be paid with its month."
+        }
       },
-      "rejectedBy": "{name}, {when}: {reason}",
-      "linesCaption": "Spends on this claim",
-      "noLines": "This claim has no spends.",
-      "rejectDialog": {
-        "title": "Turn down this claim",
-        "intro": "The whole claim of {person} is turned down. To be paid, they make a new claim.",
+      "turnDown": {
+        "open": "Turn down",
+        "question": "Turn down the claim of {person}?",
+        "detail": "The whole claim is turned down. To be paid, the person makes a new claim.",
+        "confirm": "Turn down the claim",
+        "keep": "Keep the claim",
         "reason": "Reason",
         "reasonHelper": "The person reads this on their expenses page.",
-        "reasonInvalid": "Write a reason of 3 to 300 characters.",
-        "submit": "Turn down claim"
+        "reasonMissing": "Write a reason of at least 3 characters.",
+        "done": "Claim turned down. The person can see your reason."
       },
-      "payDialog": {
-        "title": "Pay {month}",
-        "intro": "{count} approved {claims, plural, one {claim} other {claims}} will be marked paid, {total} in all. This can't be undone.",
-        "submit": "Mark as paid"
+      "pay": {
+        "open": "Pay {total}",
+        "question": "Mark {total} for {month} as paid?",
+        "detail": "{count, plural, one {{shown} approved claim is marked as paid. This cannot be undone.} other {{shown} approved claims are marked as paid. This cannot be undone.}}",
+        "confirm": "Mark as paid",
+        "done": "{month} paid"
       },
-      "yourTurn": {
-        "submitted": "Your turn, as the manager",
-        "manager_approved": "Your turn, for Accounts"
+      "payments": {
+        "download": "Download",
+        "downloadList": "Download the list",
+        "downloadLabel": "Download the list for {month}",
+        "downloaded": "The file is in your downloads.",
+        "fileName": "expense-payments-{month}.csv",
+        "file": {
+          "person": "Person",
+          "company": "Company",
+          "submitted": "Sent on",
+          "approved": "Approved on",
+          "total": "Total",
+          "categories": "Spends"
+        }
       }
     },
     "jobCosts": {
@@ -12744,21 +12683,9 @@
   },
   "collections": {
     "ageing": {
-      "title": "Payments due by age",
-      "intro": "What each customer and dealer still owes the company today, grouped by how long ago each payment fell due.",
-      "filters": "Choose what to show",
-      "company": "Company",
-      "kind": "Whose payments",
-      "kinds": {
-        "all": "Customers and dealers",
-        "customer": "Customers",
-        "dealer": "Dealers"
-      },
-      "apply": "Show",
-      "download": "Download file",
+      "download": "Download the list",
       "downloaded": "The file is in your downloads.",
       "fileName": "payments-due-{date}.csv",
-      "caption": "Payments due by customer and age",
       "columns": {
         "customer": "Customer",
         "kind": "Kind",
@@ -12775,9 +12702,7 @@
       },
       "hidden": "Customer you cannot see",
       "totals": "All customers",
-      "asOf": "Amounts still due on {date}, counted from the day each payment fell due.",
-      "truncated": "Only the {count} customers who owe the most are listed. The totals include everyone.",
-      "empty": "Nothing is due for this choice."
+      "downloadedPart": "The file is in your downloads. It lists the {count} customers who owe the most, and its last line counts everyone."
     },
     "reminders": {
       "heading": "Payment reminders",
@@ -15242,5 +15167,267 @@
   },
   "formPage": {
     "changes": "{count, plural, one {# change not saved} other {# changes not saved}}"
+  },
+  "money": {
+    "company": "Company",
+    "loadingList": "Loading the list",
+    "loadingRecord": "Loading the page",
+    "loadingForm": "Loading the form"
+  },
+  "paymentsDue": {
+    "title": "Payments due",
+    "late": "{count, plural, one {{owed} is past its day, from {shown} customer of {company}.} other {{owed} is past its day, from {shown} customers of {company}.}}",
+    "noneLate": "Nothing owed to {company} is past its day.",
+    "toMatch": "{count, plural, one {{shown} record from Tally waits to be matched} other {{shown} records from Tally wait to be matched}}",
+    "toMatchNote": "A payment among them may already be in the bank. Until it is matched to its order, the customer still shows here.",
+    "openTallyWork": "Open Tally work",
+    "ages": {
+      "title": "What is owed, by age",
+      "summary": "{total} in all, by the days since each payment fell due.",
+      "age": "Days since the payment fell due",
+      "owed": "Owed",
+      "upTo": "0 to {to} days",
+      "between": "{from} to {to} days",
+      "over": "Over {from} days",
+      "none": "Nothing is owed."
+    },
+    "tabsLabel": "Payments due by how late they are",
+    "tabs": {
+      "long_late": "Past {days} days",
+      "newly_late": "1 to {days} days",
+      "all": "All"
+    },
+    "longLateUrgent": "late, call them first",
+    "filters": {
+      "label": "Find a customer who owes",
+      "search": "Customer, village or order number",
+      "sort": "Order of the list",
+      "oldest": "Oldest first",
+      "largest": "Largest sum first",
+      "kind": "Whose payments",
+      "everyone": "Customers and dealers",
+      "customers": "Customers",
+      "dealers": "Dealers",
+      "company": "Company"
+    },
+    "caption": {
+      "long_late": "Customers with a payment long past its day",
+      "newly_late": "Customers with a payment newly past its day",
+      "all": "Everyone who owes"
+    },
+    "columns": {
+      "customer": "Customer",
+      "late": "Late by",
+      "reminders": "Reminders",
+      "owes": "Owes",
+      "call": "Call the customer"
+    },
+    "hidden": "Customer you cannot see",
+    "days": "{count, plural, one {{count, number} day} other {{count, number} days}}",
+    "notLate": "Not late yet",
+    "orders": "{count, plural, one {{count, number} order} other {{count, number} orders}}",
+    "lastReminder": "Last on <time>{day}</time>",
+    "neverReminded": "None sent yet",
+    "call": "Call",
+    "callName": "Call {name}",
+    "total": "{count, plural, one {Total, {shown} customer} other {Total, {shown} customers}}",
+    "failed": "The payments due did not load",
+    "empty": {
+      "nobody": "Nobody owes anything today",
+      "nobodyNote": "Every payment due to {company} is in. A customer comes here on the day a payment falls due.",
+      "noneLongLate": "No payment is more than {days} days late",
+      "noneNewlyLate": "No payment is 1 to {days} days late",
+      "others": "{count, plural, one {{shown} customer owes something. Look under All.} other {{shown} customers owe something. Look under All.}}",
+      "noMatch": "Nobody here matches",
+      "notFound": "Nobody who owes matches “{text}”",
+      "noMatchNote": "Look at everyone who owes, or search for another name, village or order number.",
+      "showAll": "Show all who owe"
+    },
+    "customer": {
+      "tabTitle": "What a customer owes",
+      "failed": "What this customer owes did not load",
+      "daysLate": "{count, plural, one {{shown} day late} other {{shown} days late}}",
+      "nothingOwed": "Nothing owed",
+      "owes": "Owes {owed} to {company}.",
+      "owesNothing": "Owes nothing to {company} today.",
+      "message": "Message",
+      "more": "More about {name}",
+      "openCustomer": "Open the customer",
+      "openOrder": "Open order {order}",
+      "facts": {
+        "label": "In short",
+        "owes": "Owes in all",
+        "oldest": "Oldest payment",
+        "none": "None",
+        "days": "{count, plural, one {{shown} day late} other {{shown} days late}}",
+        "fellDue": "Falls due on <time>{day}</time>",
+        "soldBy": "Sold by",
+        "notKnown": "Not known",
+        "company": "Company"
+      },
+      "payments": {
+        "title": "Payments due",
+        "caption": "Payments this customer still owes, oldest first",
+        "order": "Order",
+        "payment": "Payment",
+        "due": "Fell due",
+        "owed": "Owed",
+        "partPaid": "Part paid, of {amount}",
+        "total": "Total",
+        "none": "Every payment is in",
+        "noneNote": "A payment comes here on the day it falls due."
+      },
+      "band": {
+        "stopped": "The reminders have stopped",
+        "mayGo": "A reminder may still go on WhatsApp",
+        "lastWent": "{count, plural, =0 {The last one went on <time>{day}</time>, the day the payment fell due.} one {The last one went on <time>{day}</time>, {count, number} day after the payment fell due.} other {The last one went on <time>{day}</time>, {count, number} days after the payment fell due.}}",
+        "noneWent": "None has gone for these payments.",
+        "callNext": "A call is the next step.",
+        "rule": "{count, plural, one {None goes later than {count, number} day after a payment falls due.} other {None goes later than {count, number} days after a payment falls due.}}"
+      },
+      "reminders": {
+        "title": "Reminders on WhatsApp",
+        "note": "For the payments still owed",
+        "caption": "Reminders sent for the payments still owed, newest first",
+        "none": "None has gone for these payments.",
+        "day": "Sent on",
+        "about": "Reminder",
+        "amount": "Owed that day",
+        "when": "{count, plural, =0 {On the due day, {order}} one {{count, number} day after the due day, {order}} other {{count, number} days after the due day, {order}}}",
+        "withLink": "{payment}, with a payment link"
+      }
+    }
+  },
+  "expenseClaims": {
+    "title": "Expense claims",
+    "payMonth": "Pay a month",
+    "tabsLabel": "Expense claims by what they wait for",
+    "tabs": {
+      "waiting": "Waits for you",
+      "others": "With others",
+      "approved": "To be paid"
+    },
+    "waitingUrgent": "waiting for you",
+    "filters": {
+      "label": "Which claims to show",
+      "state": "State of the claims",
+      "byTab": "Claims still open",
+      "company": "Company"
+    },
+    "caption": {
+      "waiting": "Claims that wait for you, oldest first",
+      "others": "Claims that wait for others, oldest first",
+      "approved": "Approved claims to be paid, newest first"
+    },
+    "captionState": "Claims by state: {state}",
+    "columns": {
+      "person": "Person",
+      "sent": "Sent",
+      "spends": "Spends",
+      "turn": "Your step",
+      "where": "Where it is",
+      "total": "Total",
+      "action": "Open or approve"
+    },
+    "yours": "Your own claim",
+    "waited": "{count, plural, =0 {Sent today} one {Waiting {count, number} day} other {Waiting {count, number} days}}",
+    "overLimit": "{count, plural, one {{count, number} spend over the limit} other {{count, number} spends over the limit}}",
+    "withinLimits": "Within the limits",
+    "noLimit": "No limit set",
+    "yourTurn": {
+      "manager": "Your turn, as the manager",
+      "accounts": "Your turn, for Accounts"
+    },
+    "open": "Open",
+    "openOf": "Open the claim of {person}",
+    "total": "{count, plural, one {Total, {shown} claim} other {Total, {shown} claims}}",
+    "failed": "The claims did not load",
+    "empty": {
+      "waiting": {
+        "title": "No claim waits for you",
+        "note": "A claim comes here when its next step is yours. Look under With others for the rest."
+      },
+      "others": {
+        "title": "No claim waits for others",
+        "note": "Every claim sent for approval is decided, or waits for you."
+      },
+      "approved": {
+        "title": "No claim is to be paid",
+        "note": "A claim comes here once Accounts have approved it, until its month is paid."
+      },
+      "state": {
+        "title": "No claim here: {state}",
+        "note": "Choose another state, or go back to one of the tabs."
+      }
+    },
+    "claim": {
+      "title": "Expense claim",
+      "failed": "This claim did not load",
+      "about": "{count, plural, one {{total} for {count, number} spend, sent to {company} on <time>{day}</time>.} other {{total} for {count, number} spends, sent to {company} on <time>{day}</time>.}}",
+      "steps": "Steps taken",
+      "sent": "Sent",
+      "manager": "Manager's approval",
+      "accounts": "Accounts' approval",
+      "paid": "Paid back",
+      "notYet": "Not yet"
+    },
+    "band": {
+      "you": "This claim waits for you",
+      "youManager": "Once you approve it, it goes to Accounts for payment.",
+      "youAccounts": "Its manager has approved it. Once you approve it, it is paid with its month.",
+      "mine": "This is your own claim, so someone else decides it.",
+      "waitsManager": "This claim waits for its manager",
+      "waitsManagerNote": "After the manager, Accounts check it before it is paid.",
+      "waitsAccounts": "This claim waits for Accounts",
+      "waitsAccountsNote": "Its manager has approved it.",
+      "approved": "Approved, to be paid",
+      "approvedNote": "It is paid with the other claims of its month.",
+      "paid": "Paid back",
+      "paidNote": "It was paid with the other claims of its month.",
+      "turnedDown": "Turned down",
+      "turnedDownBy": "Turned down by {person} on <time>{day}</time>"
+    },
+    "pay": {
+      "tabTitle": "Pay a month's claims",
+      "title": "Claims of {month}",
+      "back": "Expense claims",
+      "isPaid": "Paid",
+      "about": "{count, plural, one {{company}. {shown} approved claim, {total} in all.} other {{company}. {shown} approved claims, {total} in all.}}",
+      "filters": {
+        "label": "Choose a month",
+        "month": "Month",
+        "company": "Company"
+      },
+      "failed": "This month did not load",
+      "list": {
+        "caption": "Who is paid for the month",
+        "person": "Person",
+        "approved": "Approved on",
+        "amount": "Amount",
+        "total": "Total",
+        "more": "{count, plural, one {And {shown} more claim, counted in the total.} other {And {shown} more claims, counted in the total.}}"
+      },
+      "empty": {
+        "paid": "This month is paid",
+        "paidNote": "Its file is in the list below. A claim approved since then is paid with the next month.",
+        "nothing": "Nothing to pay for this month",
+        "nothingNote": "No approved claim is left to pay up to the end of this month."
+      },
+      "soFar": {
+        "title": "{month} so far",
+        "see": "See them",
+        "approved": "{count, plural, one {{shown} approved claim, {total}{above, select, yes {, counting those above that are not paid yet} other {}}.} other {{shown} approved claims, {total}{above, select, yes {, counting those above that are not paid yet} other {}}.}}",
+        "from": "The month can be paid from {day}."
+      },
+      "paid": {
+        "title": "Months paid",
+        "none": "No month has been paid yet.",
+        "month": "Month",
+        "claims": "Claims",
+        "total": "Total",
+        "on": "Paid on",
+        "file": "File"
+      }
+    }
   }
 }

@@ -16,6 +16,8 @@ import {
   type ExpenseReimbursementExportDto,
   type ExpenseReimbursementListDto,
   type ExpenseReimbursementPreviewDto,
+  CountExpenseClaimsInput,
+  type ExpenseClaimCountsDto,
 } from '@shakti/contracts';
 import {
   accountsApproveExpenseClaim as accountsApproveCommand,
@@ -30,6 +32,7 @@ import {
   reimburseExpenses as reimburseCommand,
   rejectExpenseClaim as rejectCommand,
   type AnyCommand,
+  countExpenseClaims as countExpenseClaimsQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
@@ -191,4 +194,21 @@ export async function exportExpenseReimbursement(
     rawInput,
     idempotencyKey,
   );
+}
+
+/** How many claims stand under each tab, and their sums. */
+export async function countExpenseClaims(
+  rawInput: unknown,
+): Promise<ActionResult<ExpenseClaimCountsDto>> {
+  return toResult('countExpenseClaims', async () => {
+    const principal = await signedIn();
+    const input = parseInput(CountExpenseClaimsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => countExpenseClaimsQuery(context, input),
+      { name: 'countExpenseClaims' },
+    );
+  });
 }
