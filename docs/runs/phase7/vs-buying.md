@@ -626,3 +626,15 @@ The form's rate boxes and the new order's, given to everybody, change nothing a 
 | S3, data | mended | run: refused to an Inventory Manager and to an Executive, also on a page read before |
 
 New so far, all low: N1 to N4, below in the last version.
+
+**New findings so far, none high and none medium**
+
+| # | Severity | Where | What goes wrong, for whom | How sure; on `main` too? | Smallest fix |
+|---|---|---|---|---|---|
+| N1 | low | `app.goods_receipt_unpost()` (0480) | A receipt cannot be taken back although its goods lie in the bin again: one metre was moved out and that movement was reversed, or moved back by hand, or a loss was booked and reversed. The Inventory Manager reads that the stock has moved on, and the order goes on saying received | run, each of the three; the same on `main` | Leave out a movement that was itself reversed: `and not exists (select 1 from stock_movements u where u.reverses_id = x.id)` |
+| N2 | low | `app.import_vendors_undo()` (0481), `v_written` | A vendor a colleague wrote in is archived with all of it, but not named as kept, when the import's rows were purged before the undo: the purge writes the rows' time, and *written since* is judged from it. Nothing is lost | run, with the purge's own update; the slice's | Judge a vendor the file added by the vendor's own times, as `v_free` does |
+| N3 | low | the same | A vendor that got a quote, an item or an order since is archived, and its row counts as *Taken back*, not as *Kept* | run; so on `main` | Answer every archived id, not the written ones alone |
+| N4 | low | `queries/procurement/vendor-work.ts` (`openOrdersOf`) | S4 is mended on the order's page alone: the vendors' list counts an approved order past its day, never sent, as *1 late* | run for the count, read for the red badge; the slice's | Count late only what was sent |
+| N5 | low | `apps/web/src/screens/receive-goods.ts` (`countOf`) | *7,5* typed for seven and a half metres is received as 75, where it was refused before S9; the question says 75. The order's form does the same on `main` | run; new in receiving | Take commas only where thousands are grouped |
+
+**Planted faults, first round:** all seven of seat 15 and both of seat 4's are caught. Of my own, three are caught by nothing: the refusal naming the first receiver instead of the last; a GSTIN that moved to another vendor since the check; the notice comparing with the last reading instead of the page as it was opened. The machine's disk was full while this round ran, so all of it is being run again.
