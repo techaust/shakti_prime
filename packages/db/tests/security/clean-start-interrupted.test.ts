@@ -324,6 +324,7 @@ describe('the end of the run', () => {
     };
     const error = await refused();
     expect(['connection-changed', 'database-unreadable']).toContain(error.code);
+    expect(error.message).toContain('Whether another run has ended this since is not known');
     // The other run's five steps alone, after this one's two: this one did not seed.
     expect(bench.steps).toEqual([
       ...['empty', 'migrate'],
@@ -345,6 +346,23 @@ describe('the end of the run', () => {
       await worked?.(step);
     };
     expect((await refused()).message).toContain('nothing is left to do');
+  });
+
+  it('does not take a note that is gone for an end', async () => {
+    const worked = bench.hooks.worked;
+    bench.hooks.worked = async (step) => {
+      if (step === 'seed') {
+        await bench.admin.unsafe(
+          `comment on database ${bench.project.split('/')[1] ?? ''} is null`,
+        );
+      }
+      await worked?.(step);
+    };
+    const error = await refused();
+    expect(error.code).toBe('no-mark');
+    expect(error.message).toContain("this run's note was taken off by hand");
+    expect(error.message).not.toContain('nothing is left to do');
+    expect((await bench.state()).signIn).toEqual([false, false]);
   });
 
   it('changes nothing when the emptying itself fails', async () => {

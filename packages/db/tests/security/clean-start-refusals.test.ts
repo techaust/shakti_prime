@@ -1,5 +1,5 @@
-import { chmodSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import postgres from 'postgres';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CleanStartRefused, type RefusalCode } from '../../src/clean-start/refusal';
@@ -467,7 +467,8 @@ describe('the site', () => {
     for (const reply of [
       { status: 503, body: '<html>Service Unavailable</html>' },
       { status: 503, body: json({ status: 'closed' }) },
-      { status: 503, body: json({ status: 'closed', time: now(), more: 1 }) },
+      { status: 503, body: json({ status: 'closed', time: now(), commit: null, more: 1 }) },
+      { status: 503, body: json({ status: 'closed', time: now() }) },
       closedAnswer(new Date(Date.now() - 5 * 60_000)),
       closedAnswer(new Date(Date.now() + 5 * 60_000)),
     ]) {
@@ -477,6 +478,21 @@ describe('the site', () => {
     // A port nothing listens on.
     setEnv({ CLEAN_START_LOCAL_SITE: 'http://127.0.0.1:1' });
     await refusedUntouched('site-unreadable');
+  });
+
+  it('refuses when this folder is not the commit the site runs, or was changed', async () => {
+    const [own, other] = ['c'.repeat(40), 'd'.repeat(40)];
+    bench.site.reply = () => closedAnswer(new Date(), other);
+    await refusedUntouched('other-commit');
+    bench.site.reply = () => closedAnswer(new Date(), own);
+    bench.tools.commit = () => Promise.resolve({ sha: own, changed: true });
+    await refusedUntouched('other-commit');
+    // Two releases answering at once are no answer.
+    bench.site.reply = () => closedAnswer(new Date(), bench.site.asked % 2 === 0 ? own : other);
+    await refusedUntouched('site-unreadable');
+    bench.tools.commit = () => Promise.resolve({ sha: own, changed: false });
+    bench.site.reply = () => closedAnswer(new Date(), own);
+    await cleanStart(bench.tools);
   });
 
   it('refuses a redirect, and does not follow it to a page that says it is shut', async () => {
@@ -528,8 +544,12 @@ describe('the copy', () => {
     await refusedUntouched('copy-does-not-open');
   });
 
-  it('refuses one that is not there', async () => {
+  it('refuses one that is not there, or stands only where it goes after a day', async () => {
     rmSync(bench.copyFile);
+    expect((await refusedUntouched('copy-missing')).message).toContain('30 days');
+    const [, key = ''] = /^Kept (\S+),/.exec(bench.copyLine) ?? [];
+    mkdirSync(join(bench.spec.copies, dirname(key)), { recursive: true });
+    writeFileSync(join(bench.spec.copies, key), 'the copy');
     await refusedUntouched('copy-missing');
   });
 

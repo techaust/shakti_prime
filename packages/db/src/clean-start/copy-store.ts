@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, rmdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { NamedCopy } from './copy';
+import { keptKey, type NamedCopy } from './copy';
 import { awsAnswer } from './files-store';
 
 /** What the store says of a copy: a file to read, not there, or there and not to be opened. */
@@ -34,7 +34,8 @@ function clearEarlier(temporary: string): void {
 }
 
 /**
- * The backup bucket, read with the AWS command line as the person is signed in to it. The copy is
+ * The backup bucket, read with the AWS command line as the person is signed in to it: the copy that
+ * is kept for 30 days, whose bytes `checkCopy` holds to what its build wrote down. It is
  * downloaded into a folder only this person reads, and removed once it was checked. Only AWS's
  * plain word that there is no such copy means missing; any other failure means it does not open.
  */
@@ -62,9 +63,7 @@ export function bucketCopies(aws: RunAws = awsAnswer, temporary = tmpdir()): Cop
           '--bucket',
           BUCKET,
           '--key',
-          copy.key,
-          '--version-id',
-          copy.version,
+          keptKey(copy.key),
           '--region',
           REGION,
           file,
@@ -84,7 +83,7 @@ export function bucketCopies(aws: RunAws = awsAnswer, temporary = tmpdir()): Cop
 export function folderCopies(folder: string): CopyStore {
   return {
     open(copy) {
-      const file = join(folder, copy.key);
+      const file = join(folder, keptKey(copy.key));
       try {
         const found = statSync(file);
         return Promise.resolve(

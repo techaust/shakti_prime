@@ -20,12 +20,19 @@ export type HealthResponse = z.infer<typeof HealthResponse>;
 
 /**
  * What `GET /api/v1/health` answers while the site is shut for maintenance, with status 503 and
- * nothing else: `time` is when the answer was made, so a kept one is told from the site's own. The
- * tool that empties the database before go-live refuses to run without it
+ * nothing else: `time` is when the answer was made, so a kept one is told from the site's own, and
+ * `commit` is `HealthResponse`'s. The tool that empties the database before go-live refuses to run without it
  * (docs/runs/phase7/production-only.md).
  */
 export const ClosedResponse = z
-  .object({ status: z.literal('closed'), time: z.iso.datetime() })
+  .object({
+    status: z.literal('closed'),
+    time: z.iso.datetime(),
+    commit: z
+      .string()
+      .regex(/^[0-9a-f]{40}$/)
+      .nullable(),
+  })
   .strict();
 export type ClosedResponse = z.infer<typeof ClosedResponse>;
 

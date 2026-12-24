@@ -51,8 +51,15 @@ export function readKeptLine(line: string, kind: 'hosted' | 'local'): NamedCopy 
   return { key, version, sha256: sha, keptAt };
 }
 
-/** The backup locks each copy for a day and then removes it (infra/aws/backups.yaml). */
-export const keptUntil = (keptAt: Date) => new Date(keptAt.getTime() + 24 * HOUR_MS);
+/**
+ * Where the copy of a clean start is kept, and for how long: the backup removes every other copy
+ * after a day (infra/aws/backups.yaml), so the owner puts this one beside them, under a name of its
+ * own, before the run. It is this one that the run opens, so it is known to be there and whole.
+ */
+export const keptKey = (key: string) =>
+  key.replace(/^backups\/(\w+)\/.*\/([^/]+)$/, 'clean-start/$1/$2');
+const KEPT_DAYS = 30;
+export const keptUntil = (keptAt: Date) => new Date(keptAt.getTime() + KEPT_DAYS * 24 * HOUR_MS);
 
 /** Refuses a copy started more than an hour before `now`, the database's time. */
 export function assertWithinTheHour(at: Date, now: Date): void {

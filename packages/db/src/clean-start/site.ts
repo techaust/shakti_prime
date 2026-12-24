@@ -9,9 +9,14 @@ const TIMES_ASKED = 3;
 /**
  * Refuses unless the site says that it is shut, each time it is asked: status 503 with exactly the
  * body of `ClosedResponse`, made just now. A redirect, a fault, a gateway's own 503 page and
- * silence are not that answer.
+ * silence are not that answer. Answers the commit the site runs, the same each time.
  */
-export async function assertSiteShut(ask: typeof fetch, site: string, now: Date): Promise<void> {
+export async function assertSiteShut(
+  ask: typeof fetch,
+  site: string,
+  now: Date,
+): Promise<string | null> {
+  const commits = new Set<string | null>();
   for (let i = 0; i < TIMES_ASKED; i += 1) {
     let status: number;
     let text: string;
@@ -43,5 +48,9 @@ export async function assertSiteShut(ask: typeof fetch, site: string, now: Date)
     if (Math.abs(now.getTime() - Date.parse(answer.data.time)) > FRESH_MS) {
       refuse('site-unreadable', `it was made at ${answer.data.time}`);
     }
+    commits.add(answer.data.commit);
   }
+  const [commit = null, other] = [...commits];
+  if (other !== undefined) refuse('site-unreadable', 'two commits answer at once');
+  return commit;
 }

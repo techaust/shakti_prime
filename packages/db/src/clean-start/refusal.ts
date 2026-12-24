@@ -115,6 +115,10 @@ const REFUSALS = {
     is: "This tool's migrations are not the ones this database has, so it would be made again as another release",
     todo: 'Start this from the commit that production runs, with nothing changed in the folder',
   },
+  'other-commit': {
+    is: 'This tool does not run from the commit that the site runs, unchanged',
+    todo: 'Take that commit into this folder, with nothing changed in it, then start again',
+  },
   // The site.
   'site-serves': {
     is: 'The site still serves',
@@ -134,8 +138,8 @@ const REFUSALS = {
     todo: 'Make a new copy by hand and start again with its line',
   },
   'copy-missing': {
-    is: 'The copy that was named is not there',
-    todo: 'Make a new copy by hand and start again with its line',
+    is: 'The copy that was named is not among those kept for 30 days',
+    todo: 'Keep it with the command that stands with the owner’s steps, or make a new copy and keep that, then start again with its line',
   },
   'copy-does-not-open': {
     is: 'The copy does not open, or is not the file its build wrote down',
@@ -197,7 +201,8 @@ const REFUSALS = {
 export type RefusalCode = keyof typeof REFUSALS;
 
 /** What stands in the database when the run stops; it ends every refusal's message. */
-export type Standing = 'untouched' | 'earlier-run' | 'unknown' | 'emptied' | 'ending' | 'ended';
+export type Standing =
+  'untouched' | 'earlier-run' | 'unknown' | 'emptied' | 'lost' | 'note-gone' | 'ending' | 'ended';
 const STANDING: Record<Standing, string> = {
   untouched: 'Nothing was changed.',
   'earlier-run':
@@ -206,6 +211,9 @@ const STANDING: Record<Standing, string> = {
     'Whether the database was emptied is not known. Keep the site shut and start again: the tool reads it from the database.',
   emptied:
     "The database is emptied, and the site must stay shut: the app's logins are barred until a run ends this. Start again to end it.",
+  lost: 'The database was emptied. Whether another run has ended this since is not known: keep the site shut and start again, and the tool reads it from the database.',
+  'note-gone':
+    "The database is emptied and the app's logins are barred, but this run's note was taken off by hand, and without it no run can go on. Keep the site shut and ask the lead developer, who puts it back.",
   ending:
     'Whether this last step was kept is not known. Keep the site shut and start again: if the tool then says that the database was started fresh already, it was kept and all is done.',
   ended: 'Another run has ended this clean start in the meantime: nothing is left to do.',

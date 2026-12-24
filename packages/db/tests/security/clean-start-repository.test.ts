@@ -183,6 +183,7 @@ describe('the clean start', () => {
       files.map((f) => f.slice(TOOL.length + 1)).filter((f) => !f.endsWith('.test.ts')),
     ).toEqual([
       'address.ts',
+      'commit.ts',
       'contents.ts',
       'copy-store.ts',
       'copy.ts',

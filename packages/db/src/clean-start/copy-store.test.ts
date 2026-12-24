@@ -26,7 +26,7 @@ const failing = (stderr: string) =>
   bucketCopies(() => Promise.reject(Object.assign(new Error('exit 254'), { stderr })), temporary);
 
 describe('bucketCopies', () => {
-  it('downloads the version named, and leaves no file behind', async () => {
+  it('downloads the copy that is kept, and leaves no file behind', async () => {
     const calls: string[][] = [];
     const store = bucketCopies((args) => {
       calls.push(args);
@@ -35,15 +35,14 @@ describe('bucketCopies', () => {
     }, temporary);
     const found = await store.open(copy);
     if (found.state !== 'open') throw new Error('not open');
-    expect(calls[0]?.slice(0, 8)).toEqual([
+    expect(calls[0]?.slice(0, 6)).toEqual([
       's3api',
       'get-object',
       '--bucket',
       'shakti-prime-production-backups',
       '--key',
-      copy.key,
-      '--version-id',
-      copy.version,
+      // The one kept for 30 days, not the one that goes after a day.
+      'clean-start/production/20261224T062305Z-41.dump',
     ]);
     found.done();
     expect(readdirSync(temporary)).toEqual([]);

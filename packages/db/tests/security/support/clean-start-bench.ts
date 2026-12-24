@@ -18,6 +18,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import postgres from 'postgres';
+import { keptKey } from '../../../src/clean-start/copy';
 import { folderCopies } from '../../../src/clean-start/copy-store';
 import { folderFiles } from '../../../src/clean-start/files-store';
 import type { CleanStartTools } from '../../../src/clean-start/run';
@@ -104,6 +105,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
     copies: () => folderCopies(spec.copies),
     files: () => folderFiles(spec.files),
     loginRoles: spec.loginRoles,
+    commit: () => Promise.resolve({ sha: 'c'.repeat(40), changed: false }),
     work: {
       async empty(tx) {
         await own(tx);
@@ -167,9 +169,9 @@ export interface Bench {
   close(): Promise<void>;
 }
 
-export const closedAnswer = (at = new Date()) => ({
+export const closedAnswer = (at = new Date(), commit: string | null = null) => ({
   status: 503,
-  body: JSON.stringify({ status: 'closed', time: at.toISOString() }),
+  body: JSON.stringify({ status: 'closed', time: at.toISOString(), commit }),
 });
 
 /** What a run of these tests that was stopped left behind: databases and logins of the bench alone. */
@@ -304,7 +306,7 @@ esac
       const day = kept.toISOString().slice(0, 10).replaceAll('-', '/');
       const key = `backups/local/${day}/${compact}-7.dump`;
       const bytes = randomBytes(64);
-      bench.copyFile = join(copies, key);
+      bench.copyFile = join(copies, keptKey(key));
       mkdirSync(dirname(bench.copyFile), { recursive: true });
       writeFileSync(bench.copyFile, bytes);
       const sha = createHash('sha256').update(bytes).digest('hex');

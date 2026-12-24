@@ -2,6 +2,7 @@ import type postgres from 'postgres';
 import { LOGIN_ROLES } from '../login-roles';
 import { assertNamed, assertOwnShell, cleanStartTarget, type CleanStartTarget } from './address';
 import { assertWithinTheHour, checkCopy, keptUntil, readKeptLine, type CheckedCopy } from './copy';
+import { assertSameCommit, ownCommit, type OwnCommit } from './commit';
 import type { CopyStore } from './copy-store';
 import {
   assertCopied,
@@ -20,7 +21,7 @@ import {
 } from './database';
 import type { FilesStore } from './files-store';
 import { pgRestore } from './pg-tools';
-import { CleanStartRefused, refuse, type Standing } from './refusal';
+import { CleanStartRefused, refuse, type RefusalCode, type Standing } from './refusal';
 import { assertSiteShut } from './site';
 import { assertPerson, type Terminal } from './starter';
 
@@ -46,11 +47,23 @@ export interface CleanStartTools {
   work: CleanStartWork;
   /** The app's logins, barred while a clean start is under way; the tests have their own. */
   loginRoles?: readonly string[];
+  /** The commit this runs from, read from git unless a test gives its own. */
+  commit?: () => Promise<OwnCommit>;
   /** The tests' alone: a local database called `postgres`, the only one that schedules jobs. */
   rehearsal?: true;
 }
 
 const TIMES_ASKED = 3;
+
+/** What some refusals mean once this run has emptied the database, where its note was a moment ago. */
+const AFTER_THE_EMPTYING: Partial<Record<RefusalCode, Standing>> = {
+  // An end leaves the day of the clean start behind.
+  live: 'ended',
+  'no-mark': 'note-gone',
+  'other-mark': 'note-gone',
+  'connection-changed': 'lost',
+  'database-unreadable': 'lost',
+};
 
 const inIndia = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -121,7 +134,8 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
   const database = await CleanStartDatabase.open(target.url, env);
   let standing: Standing = 'untouched';
   const siteShut = async () => {
-    await assertSiteShut(tools.fetch, target.site, await database.now());
+    const served = await assertSiteShut(tools.fetch, target.site, await database.now());
+    assertSameCommit(await (tools.commit ?? ownCommit)(), served, target.kind);
   };
 
   const files = tools.files(target);
@@ -238,9 +252,8 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
     if (error instanceof CleanStartRefused) {
       // That refusal is read from the note of a run that is still open.
       const early = error.code === 'live-too-early' && standing === 'untouched';
-      // The note was there when this run emptied the database: only another run's end takes it off.
-      const ended = standing === 'emptied' && ['live', 'no-mark'].includes(error.code);
-      throw error.at(early ? 'earlier-run' : ended ? 'ended' : standing);
+      const later = standing === 'emptied' ? AFTER_THE_EMPTYING[error.code] : undefined;
+      throw error.at(early ? 'earlier-run' : (later ?? standing));
     }
     throw new CleanStartRefused('work-failed', undefined, standing, { cause: error });
   } finally {

@@ -1,5 +1,6 @@
 import { LOGIN_ROLES } from '../login-roles';
 import { assertNamed, readTarget, shellProblems } from './address';
+import { assertSameCommit, ownCommit } from './commit';
 import {
   assertNobodyElse,
   assertNoStrangers,
@@ -88,7 +89,13 @@ export async function lookAhead(
     await check(() => database.look((tx) => assertNoStrangers(tx, loginRoles)));
     await check(() => database.tryOnly((tx) => assertRights(tx, loginRoles)));
     const now = await check(() => database.look(clockIn));
-    if (now !== undefined) await check(() => assertSiteShut(tools.fetch, target.site, now));
+    if (now !== undefined) {
+      const own = await check(tools.commit ?? ownCommit);
+      await check(async () => {
+        const served = await assertSiteShut(tools.fetch, target.site, now);
+        if (own !== undefined) assertSameCommit(own, served, target.kind);
+      });
+    }
     if (phase?.kind === 'again') {
       terminal.say('An earlier clean start was stopped in the middle. The next run would end it.');
       await check(() => database.look((tx) => noWork(tx, 'records-came-back')));
