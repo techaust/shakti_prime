@@ -28,7 +28,7 @@ function run(env: Record<string, string>) {
 
 describe('scripts/demo-data.ts', () => {
   it(
-    'refuses a production address before it opens any connection',
+    'refuses an address of the project to keep out before it opens any connection',
     () => {
       const address = (role: string) =>
         `postgresql://${role}:pw@db.${PRODUCTION_PROJECT_REF}.invalid:5432/postgres`;
@@ -38,11 +38,12 @@ describe('scripts/demo-data.ts', () => {
         DATABASE_URL_MIGRATOR: address('postgres'),
         DATABASE_URL_OUTBOX: address('outbox_publisher'),
         DATABASE_URL_READER: address('app_reader'),
-        BOS_ENVIRONMENT: 'staging',
         PRODUCTION_PROJECT_REF,
       });
       expect(result.status).toBe(1);
-      expect(result.stderr).toMatch(/refused: DATABASE_URL names the production project/);
+      expect(result.stderr).toMatch(
+        /refused: DATABASE_URL names the project in PRODUCTION_PROJECT_REF/,
+      );
       expect(result.stdout).not.toMatch(/acting as/);
       // A connection attempt would have failed on the address instead.
       expect(result.stderr).not.toMatch(/ENOTFOUND|getaddrinfo|ECONNREFUSED/);

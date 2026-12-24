@@ -13,6 +13,7 @@
     "./webhooks": "./src/webhook-client.ts",
     "./grants": "./src/auth/user-grants.ts",
     "./bootstrap": "./src/bootstrap.ts",
+    "./made-up-data": "./src/made-up-data.ts",
     "./project-address": "./src/project-address.ts",
     "./testing": "./src/testing/index.ts"
   },

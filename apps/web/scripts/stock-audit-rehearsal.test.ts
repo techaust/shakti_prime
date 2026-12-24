@@ -56,8 +56,8 @@ describe('scripts/stock-audit-rehearsal.ts', () => {
       );
       for (const action of ['run', 'remove']) {
         refusedBeforeConnecting(
-          run({ ...production, BOS_ENVIRONMENT: 'staging', PRODUCTION_PROJECT_REF }, action),
-          /refused: DATABASE_URL names the production project/,
+          run({ ...production, PRODUCTION_PROJECT_REF }, action),
+          /refused: DATABASE_URL names the project in PRODUCTION_PROJECT_REF/,
         );
       }
       refusedBeforeConnecting(
@@ -72,11 +72,11 @@ describe('scripts/stock-audit-rehearsal.ts', () => {
   );
 
   it(
-    'refuses any other host unless it is the staging project named',
+    'refuses any other host unless its project is named',
     () => {
       refusedBeforeConnecting(
         run(addresses((role) => `postgresql://${role}:pw@db.example.invalid:5432/postgres`)),
-        /refused: The database is not on this machine, and BOS_ENVIRONMENT is not staging/,
+        /refused: The database is not on this machine: name its project with --pre-launch-ref/,
       );
     },
     CHILD_TIMEOUT_MS + 30_000,

@@ -1,8 +1,9 @@
 // The demo data of the screen review (docs/13-client-packs/wireframe-review.md §1a), on a local
-// database or the staging project only, never production.
+// database, or on production's before the group uses it, when the database itself carries the
+// owner's mark for made-up data; from the clean start and go-live on it refuses.
 // Usage, from the repository root:
-//   pnpm --filter web exec tsx scripts/demo-data.ts load [--email-domain <domain>] [--staging-ref <ref>] [--new-links] [--assign]
-//   pnpm --filter web exec tsx scripts/demo-data.ts remove [--email-domain <domain>] [--staging-ref <ref>]
+//   pnpm --filter web exec tsx scripts/demo-data.ts load [--email-domain <domain>] [--pre-launch-ref <ref>] [--new-links] [--assign]
+//   pnpm --filter web exec tsx scripts/demo-data.ts remove [--email-domain <domain>] [--pre-launch-ref <ref>]
 // `load` prints each demo account with its role and set-password link; run again, it changes
 // nothing (`--new-links` gives the people still invited a fresh link, withdrawing the earlier
 // one). Once the demo people have set their passwords, `load --assign` gives the demo leads to
@@ -11,7 +12,7 @@
 //
 // The environment comes from the repository's .env, as for every script: the database package
 // loads it when imported and opens no connection before the first query, so the target is
-// decided below before anything connects.
+// decided below, and a hosted database asked for its mark, before anything is written.
 import { defaultAuthDeps } from '../src/auth/deps';
 import { firstExecutive } from '../src/auth/operator-principal';
 import { invalidatePrincipal } from '../src/auth/session-principal';
@@ -24,7 +25,7 @@ import {
   removeDemoData,
   setPasswordLinks,
 } from './demo-data-loader';
-import { DemoTargetRefused, demoTarget, type DemoTarget } from './demo-data-target';
+import { DemoTargetRefused, madeUpDataTarget } from './demo-data-target';
 
 function arg(name: string): string | undefined {
   const index = process.argv.indexOf(`--${name}`);
@@ -34,14 +35,15 @@ function arg(name: string): string | undefined {
 const action = process.argv[2];
 if (action !== 'load' && action !== 'remove') {
   console.error(
-    'usage: demo-data.ts load|remove [--email-domain <domain>] [--staging-ref <project ref>] [--new-links] [--assign]',
+    'usage: demo-data.ts load|remove [--email-domain <domain>] [--pre-launch-ref <project ref>] [--new-links] [--assign]',
   );
   process.exit(1);
 }
 
-let target: DemoTarget;
 try {
-  target = demoTarget(process.env, arg('staging-ref'));
+  await madeUpDataTarget(process.env, arg('pre-launch-ref'), (line) => {
+    console.log(line);
+  });
 } catch (error) {
   if (error instanceof DemoTargetRefused) {
     console.error(`refused: ${error.message}`);
@@ -49,12 +51,6 @@ try {
   }
   throw error;
 }
-console.log(
-  target.kind === 'local'
-    ? 'target: the database on this machine'
-    : `target: the staging project ${target.projectRef}`,
-);
-
 const emailDomain = (arg('email-domain') ?? 'example.com').trim().toLowerCase();
 if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/.test(emailDomain)) {
   console.error(`not an email domain: ${emailDomain}`);
