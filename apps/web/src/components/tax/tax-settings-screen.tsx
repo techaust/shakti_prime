@@ -1,53 +1,61 @@
 'use client';
 
 import type { CompositeRuleRow, TaxRateListRowDto, TaxSettingsDto } from '@shakti/contracts';
-import { Button, DataGrid, EmptyState, type DataGridColumn } from '@shakti/ui';
+import { Button, EmptyState } from '@shakti/ui';
+import { Fold } from '@shakti/ui/fold';
+import { AddIcon } from '@shakti/ui/icons';
+import { NoticeBand } from '@shakti/ui/notice-band';
+import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
+import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
-import { readTaxSettings } from '../../actions/tax';
 import { formatDate } from '../../screens/format';
-import { FailureMessage } from '../screens/failure';
-import { useQuery } from '../screens/use-command';
+import { byForce, type TaxView } from '../../screens/tax';
+import { Page } from '../shell/page';
 
 /** The two forms, fetched when first opened rather than with the page. */
-const RateDialog = dynamic(() => import('./rate-dialog').then((m) => m.RateDialog));
-const RuleDialog = dynamic(() => import('./rule-dialog').then((m) => m.RuleDialog));
+const RateDialog = dynamic(() => import('./rate-dialog').then((m) => m.RateDialog), {
+  loading: () => null,
+});
+const RuleDialog = dynamic(() => import('./rule-dialog').then((m) => m.RuleDialog), {
+  loading: () => null,
+});
 
 /**
- * Settings › Tax rates: the GST rates and the composite supply splits with the dates they apply.
- * Both belong to every company, so the add buttons show only while the person acts for all of
- * them; otherwise the screen says to choose All companies first, or, to someone who has no such
- * choice, who can change them.
+ * Settings › Prices and tax: the GST rates, and how solar is split between goods and services, each
+ * on a tab of its own with what applies now first. Both belong to every company, so the button
+ * that adds shows only while the person acts for all of them; otherwise the page says to choose
+ * All companies first, or, to someone who has no such choice, who can change them.
  */
 export function TaxSettingsScreen({
-  initial,
+  settings,
+  view,
+  today,
   canChooseAll,
 }: {
-  initial: TaxSettingsDto;
+  settings: TaxSettingsDto;
+  view: TaxView;
+  /** The day in India, as `YYYY-MM-DD`. */
+  today: string;
   /** Whether the person is showing one company of several, and may choose All companies. */
   canChooseAll: boolean;
 }) {
   const t = useTranslations('taxSettings');
   const activity = useTranslations('activity');
   const common = useTranslations('common');
-  const [settings, setSettings] = useState(initial);
-  const [dialog, setDialog] = useState<'rate' | 'rule' | undefined>();
-  const rateButton = useRef<HTMLButtonElement>(null);
-  const ruleButton = useRef<HTMLButtonElement>(null);
-  const { load, pending, failure } = useQuery<TaxSettingsDto>();
+  const router = useRouter();
+  const [adding, setAdding] = useState(false);
+  const addButton = useRef<HTMLButtonElement>(null);
   const canChange = settings.coversAllCompanies;
-
-  function reload() {
-    load(readTaxSettings, (next) => {
-      setSettings(next);
-    });
-  }
+  const rates = view === 'rates';
 
   const percent = (value: string) => t('percent', { value: String(Number(value)) });
   const until = (to: string | null) => (to === null ? t('openEnded') : formatDate(to));
 
-  const rateColumns: DataGridColumn<TaxRateListRowDto>[] = [
+  const rateColumns: PlainTableColumn<TaxRateListRowDto>[] = [
     {
       id: 'target',
       header: t('columns.target'),
@@ -72,7 +80,7 @@ export function TaxSettingsScreen({
       cell: (r) => r.sourceRef ?? <span className="text-text-muted">{common('notSet')}</span>,
     },
   ];
-  const ruleColumns: DataGridColumn<CompositeRuleRow>[] = [
+  const ruleColumns: PlainTableColumn<CompositeRuleRow>[] = [
     {
       id: 'segment',
       header: t('columns.segment'),
@@ -111,88 +119,119 @@ export function TaxSettingsScreen({
     { id: 'to', header: t('columns.to'), cell: (r) => until(r.effectiveTo) },
   ];
 
+  const dialog = {
+    returnFocusTo: () => [addButton.current],
+    onClose: () => {
+      setAdding(false);
+    },
+    onSaved: () => {
+      setAdding(false);
+      router.refresh();
+    },
+  };
   return (
-    <div className="flex min-w-0 flex-col gap-8">
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      primary={
+        canChange ? (
+          <Button
+            ref={addButton}
+            onClick={() => {
+              setAdding(true);
+            }}
+          >
+            <AddIcon aria-hidden />
+            {rates ? t('addRate') : t('addRule')}
+          </Button>
+        ) : undefined
+      }
+      tabs={
+        <PageTabs label={t('views')}>
+          <PageTab current={rates} asChild>
+            <Link href="/settings/tax">{t('ratesHeading')}</Link>
+          </PageTab>
+          <PageTab current={!rates} asChild>
+            <Link href="/settings/tax?view=split">{t('rulesHeading')}</Link>
+          </PageTab>
+        </PageTabs>
+      }
+    >
       {canChange ? null : (
-        <p role="note" className="bg-info-soft border-border rounded-md border px-4 py-3">
-          {canChooseAll ? t('groupNote') : t('groupAsk')}
-        </p>
+        <NoticeBand tone="plain" title={t('groupTitle')} detail={canChooseAll ? t('groupNote') : t('groupAsk')} />
       )}
-      <FailureMessage failure={failure} />
-      <section aria-labelledby="tax-rates" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tax-rates" className="text-h2">
-            {t('ratesHeading')}
-          </h2>
-          {canChange ? (
-            <Button
-              ref={rateButton}
-              onClick={() => {
-                setDialog('rate');
-              }}
-            >
-              {t('addRate')}
-            </Button>
-          ) : null}
-        </div>
-        <DataGrid
-          caption={t('ratesCaption')}
-          columns={rateColumns}
+      {rates ? (
+        <RowsByForce
           rows={settings.rates}
-          rowKey={(r) => r.id}
-          loading={pending}
-          empty={<EmptyState message={t('ratesEmpty')} />}
+          columns={rateColumns}
+          today={today}
+          caption={t('ratesCaption')}
+          none={t('ratesEmpty')}
+          noneNow={t('ratesNoneNow')}
+          earlier={t('earlierRates')}
+          earlierCaption={t('earlierRatesCaption')}
         />
-      </section>
-      <section aria-labelledby="tax-rules" className="flex min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="tax-rules" className="text-h2">
-            {t('rulesHeading')}
-          </h2>
-          {canChange ? (
-            <Button
-              ref={ruleButton}
-              onClick={() => {
-                setDialog('rule');
-              }}
-            >
-              {t('addRule')}
-            </Button>
-          ) : null}
-        </div>
-        <DataGrid
-          caption={t('rulesCaption')}
-          columns={ruleColumns}
+      ) : (
+        <RowsByForce
           rows={settings.compositeRules}
-          rowKey={(r) => r.id}
-          loading={pending}
-          empty={<EmptyState message={t('rulesEmpty')} />}
+          columns={ruleColumns}
+          today={today}
+          caption={t('rulesCaption')}
+          none={t('rulesEmpty')}
+          noneNow={t('rulesNoneNow')}
+          earlier={t('earlierRules')}
+          earlierCaption={t('earlierRulesCaption')}
         />
-      </section>
-      {dialog === 'rate' ? (
-        <RateDialog
-          returnFocusTo={() => [rateButton.current]}
-          onClose={() => {
-            setDialog(undefined);
-          }}
-          onSaved={() => {
-            setDialog(undefined);
-            reload();
-          }}
+      )}
+      {!adding ? null : rates ? <RateDialog {...dialog} /> : <RuleDialog {...dialog} />}
+    </Page>
+  );
+}
+
+/** What applies now or soon, as the page's table, and what has ended, folded under it. */
+function RowsByForce<T extends TaxRateListRowDto | CompositeRuleRow>({
+  rows,
+  columns,
+  today,
+  caption,
+  none,
+  noneNow,
+  earlier,
+  earlierCaption,
+}: {
+  rows: readonly T[];
+  columns: readonly PlainTableColumn<T>[];
+  today: string;
+  caption: string;
+  none: string;
+  noneNow: string;
+  earlier: string;
+  earlierCaption: string;
+}) {
+  const split = byForce(rows, today);
+  return (
+    <>
+      {split.inForce.length === 0 ? (
+        <EmptyState message={rows.length === 0 ? none : noneNow} />
+      ) : (
+        <PlainTable
+          caption={caption}
+          columns={columns}
+          rows={split.inForce}
+          rowKey={(row) => row.id}
         />
-      ) : null}
-      {dialog === 'rule' ? (
-        <RuleDialog
-          returnFocusTo={() => [ruleButton.current]}
-          onClose={() => {
-            setDialog(undefined);
-          }}
-          onSaved={() => {
-            setDialog(undefined);
-            reload();
-          }}
-        />
-      ) : null}
-    </div>
+      )}
+      {split.earlier.length === 0 ? null : (
+        <Fold title={earlier} count={split.earlier.length}>
+          <PlainTable
+            caption={earlierCaption}
+            columns={columns}
+            rows={split.earlier}
+            rowKey={(row) => row.id}
+          />
+        </Fold>
+      )}
+    </>
   );
 }

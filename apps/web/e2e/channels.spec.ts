@@ -107,8 +107,8 @@ test.describe('company numbers as an Executive', () => {
     await sales.getByRole('button', { name: /out of use/ }).click();
     await expect(notSet).toBeVisible();
     await list.getByRole('button', { name: 'Close' }).first().click();
-    const old = numbers.getByRole('group');
-    await old.getByText('Numbers out of use').click();
+    const old = numbers.locator('summary').filter({ hasText: 'Numbers out of use' });
+    await old.click();
     await expectNoAxeViolations(page);
     const back = numbers.getByRole('button', { name: 'Bring back +91 14000 00401' });
     await back.filter({ visible: true }).click();
@@ -125,7 +125,7 @@ test.describe('company numbers as an Executive', () => {
     await expect(sales.getByText('+91 14000 00403')).toBeVisible();
     await list.getByRole('button', { name: 'Close' }).first().click();
     const shown = back.filter({ visible: true });
-    if (!(await shown.isVisible())) await old.getByText('Numbers out of use').click();
+    if (!(await shown.isVisible())) await old.click();
     await shown.click();
     await expect(
       numbers.getByText(

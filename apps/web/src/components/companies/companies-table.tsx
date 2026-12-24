@@ -14,7 +14,7 @@ export interface CompanyRow {
 export function PapersBadge({ missing }: { missing: readonly CompanyPaperDetail[] }) {
   const t = useTranslations('companies');
   return missing.length === 0 ? (
-    <StatusBadge tone="success">{t('ready')}</StatusBadge>
+    <StatusBadge tone="success">{t('papersReady')}</StatusBadge>
   ) : (
     <StatusBadge tone="warning">{t('missing', { count: missing.length })}</StatusBadge>
   );
