@@ -349,16 +349,16 @@ async function customer(
                                           body_masked, file_id)
     values (${ids.message}, 1, ${ids.thread}, 'inbound', 'media', ${`wamid.privacy.${ids.message}`},
             ${marker}, ${media})`;
-  const [pressed, sent] = [newId(), newId()];
+  const [pressed, told] = [newId(), newId()];
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, provider_message_id,
                                           body_masked, button_payload, media_summary)
     values (${pressed}, 1, ${ids.thread}, 'inbound', 'button', ${`wamid.privacy.${pressed}`},
             ${marker}, ${marker}, ${tx.json({ name: marker, contentType: 'image/jpeg' })})`;
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
                                           template_params, status, sent_by)
-    values (${sent}, 1, ${ids.thread}, 'outbound', 'template', 'privacy_fixture',
+    values (${told}, 1, ${ids.thread}, 'outbound', 'template', 'privacy_fixture',
             ${tx.json([marker])}, 'sent', ${o})`;
-  add(rows, 'whatsapp_messages', ids.message, pressed, sent);
+  add(rows, 'whatsapp_messages', ids.message, pressed, told);
   const disposition = await tx<{ id: string }[]>`
     select d.id from call_dispositions d
      where d.entity_id is null and d.segment is null and d.archived_at is null
