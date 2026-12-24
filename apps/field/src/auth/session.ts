@@ -874,15 +874,16 @@ export function createSession(
 
     /** The PIN typed; answers the tries left after a wrong one, or none when it opened. */
     async unlockWithPin(pin: string): Promise<{ triesLeft: number } | undefined> {
-      const at = closed;
-      if (await store.pinMatches(pin)) {
+      const at = signIn;
+      const matches = await store.pinMatches(pin);
+      const tries = matches ? 0 : (await store.pinTries()) + 1;
+      // Signed out or emptied as it was read: there is no PIN any more, right or wrong.
+      if (signIn !== at) return undefined;
+      if (matches) {
         await store.savePinTries(0);
         await opened();
         return undefined;
       }
-      const tries = (await store.pinTries()) + 1;
-      // Signed out or emptied as it was read: there is no PIN any more to be wrong.
-      if (closed !== at) return undefined;
       if (tries >= PIN_TRIES) {
         await signOutHere('unlock.tooManyTries');
         return { triesLeft: 0 };

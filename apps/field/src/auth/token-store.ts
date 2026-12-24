@@ -133,16 +133,18 @@ function sameDigest(a: string, b: string): boolean {
 export function createTokenStore() {
   /** The writes under way, so that an emptying waits for each before it removes and looks. */
   const writing = new Set<Promise<void>>();
+  function underWay(write: Promise<void>): Promise<void> {
+    writing.add(write);
+    const done = () => writing.delete(write);
+    write.then(done, done);
+    return write;
+  }
   /** While the phone empties itself nothing new is kept: a late write of work under way is dropped. */
   let closed = false;
 
   function set(key: string, value: string): Promise<void> {
     if (closed && !LEFT_WHEN_EMPTY.has(key)) return Promise.resolve();
-    const write = SecureStore.setItemAsync(key, value, OPTIONS);
-    writing.add(write);
-    const done = () => writing.delete(write);
-    write.then(done, done);
-    return write;
+    return underWay(SecureStore.setItemAsync(key, value, OPTIONS));
   }
 
   const endedSignIn = () =>
@@ -190,10 +192,13 @@ export function createTokenStore() {
     /** Whether a PIN has been chosen on this phone since the person signed in. */
     hasPin: async () => (await get(KEYS.pin)) !== null,
     /** Keeps the PIN as a salted SHA-256, never as typed, and starts its wrong tries again. */
-    savePin: async (pin: string) => {
+    savePin(pin: string): Promise<void> {
       const salt = hex(Crypto.getRandomBytes(16));
-      await set(KEYS.pin, `v1:${salt}:${await pinDigest(salt, pin)}`);
-      await remove(KEYS.pinTries);
+      const save = async () => {
+        await set(KEYS.pin, `v1:${salt}:${await pinDigest(salt, pin)}`);
+        await remove(KEYS.pinTries);
+      };
+      return underWay(save());
     },
     /** Whether the PIN typed is the one chosen; false when none is kept or it cannot be read. */
     async pinMatches(pin: string): Promise<boolean> {
