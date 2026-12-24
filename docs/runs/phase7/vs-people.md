@@ -431,3 +431,6 @@ Run on this slice's own database: migrations and the journeys' seed, one throwaw
 Not run: the security suite, the unit tests, lint, typecheck, the repository's journeys, Linux pictures, Lighthouse, the secret scan. Not opened: a real phone, a screen reader, a stored photo or receipt that loads (the made-up files have no picture behind them).
 
 The database on 54333 now holds the made-up people, leave and claims of these trials: journeys and pictures need a fresh one.
+
+### Check of the fixes, 24-12-2026, seat 19 (lane 934)
+In work: the fifteen findings tried again the way they were found, on real Postgres and in the built app. First result, on 41,185 made-up days with no approved correction or one, today and past: status, marks, times, minutes and the sheet's figures are the same as before the fixes, every one.
