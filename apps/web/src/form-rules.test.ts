@@ -135,7 +135,8 @@ function formFaults({ name, file }: Source): string[] {
     if (at.has('formAction') || at.has('formMethod')) return ['a button that says how to send'];
     if (called === 'button' && at.get('type') === 'submit') return ["not the kit's button"];
     if (called !== 'form') return [];
-    if (at.has('method')) return ['its boxes go in the address'];
+    if (at.has('method'))
+      return [at.get('method') === 'get' ? 'its boxes go in the address' : 'a post'];
     // `action={…}` is a function, which React keeps; an address is not.
     if (at.has('action') && at.get('action') !== undefined) return ['sent to an address'];
     return at.has('onSubmit') || at.has('action') || name in SENT_BY_A_HOOK
@@ -143,8 +144,12 @@ function formFaults({ name, file }: Source): string[] {
       : ['nothing sends it'];
   });
   const buttons = all.some(({ at }) => at.get('type') === 'submit');
-  const forms = all.some(({ called, at }) => called === 'form' && !at.has('method'));
-  return forms && !buttons ? [...faults, 'no submit button'] : faults;
+  // Its button may stand in another file, by the form's id, or in the header of its `FormPage`.
+  const alone = all.some(
+    ({ called, at }) => called === 'form' && !at.has('method') && !at.has('id'),
+  );
+  const paged = all.some(({ called }) => called === 'FormPage');
+  return alone && !buttons && !paged ? [...faults, 'no submit button'] : faults;
 }
 
 /** The dialogs a file fetches with `dynamic()` or `lazy()`: by name, or by the word it closes with. */
@@ -182,15 +187,28 @@ const named = <T>(files: Source[], say: (source: Source) => T[]) =>
 const screens = sources(web);
 
 describe('a form pressed before the page is ready', () => {
-  it('is held by the first thing in every page', () => {
-    const layout = screens.find(({ name }) => name === 'app/layout.tsx')?.file.text ?? '';
-    const body = layout.slice(layout.indexOf('<body>'));
-    expect(body.indexOf('__html: EARLY_PRESS_SCRIPT')).toBeGreaterThan(0);
-    expect(body.indexOf('__html: EARLY_PRESS_SCRIPT')).toBeLessThan(body.indexOf('{children}'));
-    expect(body.slice(0, body.indexOf('EARLY_PRESS_SCRIPT')).match(/<[A-Za-z]+/g)).toEqual([
-      '<body',
-      '<script',
-    ]);
+  it('is held by the first thing in every staff page', () => {
+    const layout = screens.find(({ name }) => name === 'app/(bos)/layout.tsx');
+    const drawn = layout === undefined ? [] : tags(layout.file).map(({ called }) => called);
+    expect(drawn.slice(0, 2)).toEqual(['ClientMessages', 'script']);
+    expect(layout?.file.text).toContain('__html: EARLY_PRESS_SCRIPT');
+  });
+
+  it('is kept by React on a public page, which has no such script', () => {
+    const open = screens.filter(({ name }) =>
+      /^(app\/\(public\)|components\/(auth|public))\//.test(name),
+    );
+    const kept = open.flatMap(({ name, file }) =>
+      name in SENT_BY_A_HOOK
+        ? []
+        : tags(file).flatMap(({ called, at }) =>
+            called === 'form'
+              ? [`${name}: ${at.has('action') ? 'action' : 'sent by the page'}`]
+              : [],
+          ),
+    );
+    expect(kept.length).toBeGreaterThan(4);
+    expect(kept.filter((form) => !form.endsWith(': action'))).toEqual([]);
   });
 
   it('never sends its boxes by its address, but for the searches named here', () => {
@@ -217,13 +235,13 @@ describe('a form pressed before the page is ready', () => {
     expect(faults(`<form action="/leads" onSubmit={save}>${save}</form>`)).toEqual([
       'sent to an address',
     ]);
-    expect(faults(`<form method="post" onSubmit={save}>${save}</form>`)).toEqual([
-      'its boxes go in the address',
-    ]);
+    expect(faults(`<form method="post" onSubmit={save}>${save}</form>`)).toEqual(['a post']);
+    expect(faults(`<form method="get">${save}</form>`)).toEqual(['its boxes go in the address']);
     expect(faults('<form onSubmit={save}><button type="submit">Save</button></form>')).toEqual([
       "not the kit's button",
     ]);
-    expect(faults(`<form onSubmit={save}><input /></form>`)).toEqual(['no submit button']);
+    expect(faults('<form onSubmit={save}><input /></form>')).toEqual(['no submit button']);
+    expect(faults('<FormPage><form onSubmit={save}><input /></form></FormPage>')).toEqual([]);
     expect(faults('<Button formAction="/leads">Save</Button>')).toEqual([
       'a button that says how to send',
     ]);

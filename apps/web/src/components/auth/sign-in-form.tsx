@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState } from 'react';
 import { signIn } from '../../actions/auth';
 import type { SIGN_IN_REASONS } from '../../auth/sign-in-reasons';
 import { TURNSTILE_SIGN_IN_ACTION } from '../../auth/turnstile';
@@ -13,6 +12,7 @@ import { FormNotice } from './form-notice';
 import { PasswordTextInput } from './password-text-input';
 import { TurnstileWidget } from './turnstile-widget';
 import { useCheckedForm } from './use-checked-form';
+import { useTypedEmail } from './use-typed-email';
 
 export function SignInForm({
   turnstileSiteKey,
@@ -34,7 +34,7 @@ export function SignInForm({
   const { errorId, attempt, formRef } = useFormFeedback(state, '#password');
   // React clears a form after every submit; the email is kept so a mistyped password is the
   // only thing to type again (AUDIT M52).
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useTypedEmail(formRef);
   const refused = state.error !== undefined;
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} className="flex flex-col gap-4">

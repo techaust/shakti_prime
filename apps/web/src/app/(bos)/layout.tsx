@@ -1,4 +1,5 @@
 import { hasGrant, ThemeSchema } from '@shakti/contracts';
+import { EARLY_PRESS_SCRIPT } from '@shakti/ui/early-press';
 import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -16,6 +17,7 @@ import type { ShellSettings } from '../../components/shell/staff-menu';
 import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
+import { requestNonce } from '../../nonce';
 import {
   menuWords,
   searchReach,
@@ -64,6 +66,12 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
     <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
+      {/* Before any form, so that none ever sends itself. The browser hides the nonce it was given. */}
+      <script
+        nonce={await requestNonce()}
+        dangerouslySetInnerHTML={{ __html: EARLY_PRESS_SCRIPT }}
+        suppressHydrationWarning
+      />
       <ThemeSync saved={theme} />
       {contrastStale ? <ContrastSync saved={high} /> : null}
       <AppShell

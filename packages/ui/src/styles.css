@@ -11,7 +11,7 @@
 }
 
 /* Pressed before the page could act on it (`early-press.ts`): the look of a button that waits. */
-[data-pressed-early] {
+button[data-pressed-early] {
   opacity: 0.6;
   cursor: progress;
 }

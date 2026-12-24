@@ -13,7 +13,9 @@ import { useHeadingFocus } from '../public/use-heading-focus';
 import { FormField } from './form-field';
 import { FormNotice } from './form-notice';
 import { TurnstileWidget } from './turnstile-widget';
+import { formText } from '../screens/form-data';
 import { useCheckedForm } from './use-checked-form';
+import { useTypedEmail } from './use-typed-email';
 
 /** What both halves of the page need for the robot check. */
 interface CheckProps {
@@ -76,13 +78,13 @@ function AskForm({
 }: CheckProps & { onSent: (email: string) => void }) {
   const t = useTranslations('auth.forgotPassword');
   const sayError = useSayError();
-  const [email, setEmail] = useState('');
   const { state, action, onSubmit, pending, check } = useCheckedForm(async (previous, form) => {
     const answer = await requestNewPassword(previous, form);
-    if (answer.done === true) onSent(email.trim());
+    if (answer.done === true) onSent(formText(form, 'email'));
     return answer;
   });
   const { errorId, attempt, formRef } = useFormFeedback(state, '#email');
+  const [email, setEmail] = useTypedEmail(formRef);
   const wrong = state.field === 'email';
   return (
     <form ref={formRef} action={action} onSubmit={onSubmit} className="flex flex-col gap-4">

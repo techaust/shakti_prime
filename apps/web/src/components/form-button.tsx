@@ -1,7 +1,6 @@
 'use client';
 
-import { FormReady } from '@shakti/ui/form-ready';
-import { useRef, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { buttonLook, type ButtonSize, type ButtonVariant } from './button-look';
 
 /**
@@ -21,7 +20,6 @@ export function Button({
   size?: ButtonSize;
   pending?: boolean;
 }) {
-  const label = useRef<HTMLSpanElement>(null);
   return (
     <button
       {...props}
@@ -39,8 +37,7 @@ export function Button({
       }}
       className={`disabled:opacity-60 aria-disabled:opacity-60 ${buttonLook(variant, size)} ${className}`}
     >
-      <span ref={label}>{children}</span>
-      {props.type === 'submit' ? <FormReady inside={label} /> : null}
+      {children}
     </button>
   );
 }

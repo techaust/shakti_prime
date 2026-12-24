@@ -27,8 +27,10 @@ declare global {
  * what its boxes then hold.
  *
  * Three kinds of form are let go: one the page's code has already taken (`defaultPrevented`), one
- * that says how it is sent (`method`: a server action's own post, or a search that belongs in the
- * address) and one React keeps by itself (a `javascript:` address, `use-checked-form.ts`).
+ * that says how it is sent (a server action's own post, which has an `action` too, or `get` for a
+ * search that belongs in the address) and one React keeps by itself (a `javascript:` address,
+ * `use-checked-form.ts`). A bare `method="post"` is held like the rest: the page it asks for would
+ * come back with every box empty.
  */
 function earlyPress(): void {
   const mark = 'data-pressed-early';
@@ -40,15 +42,18 @@ function earlyPress(): void {
   addEventListener('submit', (event) => {
     const form = event.target as HTMLFormElement;
     // Whatever becomes of this press, the ones before it are over.
-    for (const part of form.elements) part.removeAttribute(mark);
+    for (const part of [form, ...form.elements]) part.removeAttribute(mark);
+    const action = form.getAttribute('action');
+    const method = form.getAttribute('method');
     if (
       event.defaultPrevented ||
-      form.hasAttribute('method') ||
-      /^javascript:/.test(form.getAttribute('action') ?? '')
+      method?.toLowerCase() === 'get' ||
+      (method !== null && action !== null) ||
+      action?.startsWith('javascript:')
     )
       return;
     event.preventDefault();
-    event.submitter?.setAttribute(mark, '');
+    (event.submitter ?? form).setAttribute(mark, '');
   });
 
   addEventListener('input', (event) => {
@@ -91,17 +96,21 @@ function earlyPress(): void {
     const place = button ? button.form : part && pageOf(part);
     if (!place || ready.has(place)) return;
     ready.add(place);
+    const parts = button
+      ? [place, ...(place as HTMLFormElement).elements]
+      : place.querySelectorAll('*');
     // Once every part of the page has made itself ready.
     queueMicrotask(() => {
-      for (const box of button ? (place as HTMLFormElement).elements : place.querySelectorAll('*'))
-        if ('typedEarly' in box) tell(box as Kept);
+      for (const part of parts) if ('typedEarly' in part) tell(part as Kept);
     });
     setTimeout(() => {
-      // The mark is gone when the person pressed again before this. A form has it on one button.
-      for (const at of button ? (place as HTMLFormElement).elements : [])
-        if (at.hasAttribute(mark)) {
-          at.removeAttribute(mark);
-          (at as HTMLElement).click();
+      // The mark is gone when the person pressed again before this. A form has one, on the button
+      // that was pressed, or on itself when it has none and Enter was.
+      for (const part of parts)
+        if (part.hasAttribute(mark)) {
+          part.removeAttribute(mark);
+          if ('requestSubmit' in part) (part as HTMLFormElement).requestSubmit();
+          else (part as HTMLElement).click();
         }
     });
   };

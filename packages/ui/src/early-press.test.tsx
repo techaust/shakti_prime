@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { runInNewContext } from 'node:vm';
-import { act, useEffect, useState, type ReactNode } from 'react';
+import { act, createRef, useEffect, useState, type ReactNode } from 'react';
 import { hydrateRoot, createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Button } from './button';
 import { EARLY_PRESS_SCRIPT } from './early-press';
+import { FormReady } from './form-ready';
 import { Input, Select, Textarea } from './input';
 
 // A page as a slow phone meets it: the server's HTML with the first script of every page, a person
@@ -164,9 +165,7 @@ function typeAll() {
   type('name', TYPED.name);
   type('note', TYPED.note);
   type('village', TYPED.village);
-  const company = box('company');
-  company.value = '2';
-  company.dispatchEvent(new Event('change', { bubbles: true }));
+  type('company', '2');
   box('agreed').click();
   document.getElementById('farm')?.click();
 }
@@ -272,6 +271,34 @@ describe('a form pressed before the page is ready', () => {
     expect(sentByBrowser).not.toHaveBeenCalled();
   });
 
+  it('goes from a page that is one form, whose Save is no part of the form', async () => {
+    const saved = vi.fn();
+    const page = createRef<HTMLDivElement>();
+    const screen = (
+      <div data-form-page="">
+        <div ref={page}>
+          <Button>Save</Button>
+        </div>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved(new FormData(event.currentTarget).get('title'));
+          }}
+        >
+          <Input name="title" />
+        </form>
+        <FormReady inside={page} />
+      </div>
+    );
+    draw(screen);
+    type('title', 'Rate contract');
+    // Enter in its one box.
+    box('title').form?.requestSubmit();
+    await ready(screen);
+    expect(saved.mock.calls).toEqual([['Rate contract']]);
+    expect(sentByBrowser).not.toHaveBeenCalled();
+  });
+
   it('is said nothing of when it was drawn in the browser', async () => {
     const heard = vi.fn();
     await act(async () => {
@@ -309,6 +336,11 @@ describe('the script that holds an early press', () => {
     press('<form method="get"><button>Show</button></form>');
     press('<form method="POST" action=""><button>Save</button></form>');
     expect(sentByBrowser).toHaveBeenCalledTimes(2);
+  });
+
+  it('holds a bare post, whose page would come back empty', () => {
+    press('<form method="post"><input name="name"><button>Save</button></form>');
+    expect(sentByBrowser).not.toHaveBeenCalled();
   });
 
   it('leaves a form that React keeps to React, whose own script comes after', () => {
