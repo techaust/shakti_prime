@@ -5,8 +5,8 @@
 | Branch | `fix/fu-missing-papers` on GitHub, from `main` once fu-test-suites, fu-messaging-controls and fu-calling-lead are on it (the last two change `channels.spec.ts`) |
 | Tier | A: a definer decides who reads what (the lead confirms it). Point 1 is small and may go alone if the lead wants the checks elsewhere |
 | Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 19 (lane 779), Opus 5.6 at high |
-| State | early check: points 1 and 2 built and tested (`f2416e023`); point 3 looked at, not built |
-| Next step | the lead reads the early check; then point 3 |
+| State | points 1 to 3 built; the security suites and the channels journeys are the lead's to run before `done` |
+| Next step | the suites' results, then the report's last lines |
 
 ## Brief
 Point 1 was found by fu-test-suites (`fix/fu-test-suites` at `23084d5c5`, "For the lead", 2). Its lines are those of `main` `04af8a9dd` unless another branch is named.
@@ -146,5 +146,23 @@ An earlier round showed no case for the owner's customer, so one was added (`3cc
 ### 24-12-2026, the lead's answers to the early check
 
 Approved: the definer and its proof stand; go straight on. Point 3 whole, with these: `first-load.test.ts` gets its limit here too, since both branches that touch the file leave that case alone. `nudgeOutbox()` runs until a claim comes back empty, with a bound, and `handover.spec.ts`'s own save can go when `feat/vs-shell` has merged. And one more, since it stopped your suite: `dcr-loan-gates.test.ts:574` takes a price list of its own in place of the first row (`duplicates.test.ts` is `fix/fu-customers-across`'s). Take in `origin/main` (#475). Then `done`.
+
+### 24-12-2026, seat 19 (lane 823, cloud): point 3, with the lead's additions
+
+**`main` taken in** to #475 (`6266f1bbe`): the migration moves from 0461 to `0455_fu_missing_papers_project_check.sql`, its SQL byte for byte the same, its journal time after `main`'s last. No branch on GitHub, and nothing new on `main`, writes `app.documents_missing()`.
+
+**Built** (`3ddc335d7`)
+- **`nudgeOutbox()`** (`apps/web/src/workers/outbox.ts`): with no queue and not hosted, it runs the publisher until a claim finds nothing, so an event a worker writes goes out with the change that caused it. Each pass is given only what is left of `LOCAL_NUDGE_BUDGET_MS`, and none starts once it is spent. With a queue it asks QStash once, as before; hosted without one it does nothing, as before. `docs/04-architecture.md` §6 says so.
+- **`turn-timing.test.ts`:** the first audio is compared with its own steps, in three runs of one turn each, where every median is the turn's own figure. The 3 ms stand. `turnStats` gives medians only, and three turns of (0, 10, 10), (10, 0, 10) and (10, 10, 0) have totals of 20 and step medians that add to 30, which is how the old check failed.
+- **`first-load.test.ts` and `i18n/precompile.test.ts`:** the two named cases have 30 seconds. No assertion changed.
+- **`dcr-loan-gates.test.ts`:** its quote takes a price list of its own, archived and dated 2090, as `fix/fu-customers-across` writes it in `duplicates.test.ts`.
+- **`channels.spec.ts`:** mended on `main` by the lead (`2e2c834dc`), nothing to change.
+- `handover.spec.ts` is left alone. `feat/vs-shell`'s own save in it can go once that branch has merged.
+
+**Tests of the nudge** (8 new in `outbox.test.ts`, 20 in all; 5 fail on the old function): the event a worker wrote is delivered; one claim when nothing waits; a worker that fails ends it, its event waiting out the backoff; a worker that always writes another, and one that always leaves one that fails, stop at the budget (7 claims of a second and a half each, none started after it); the second pass has only what is left; with a queue, one call and no claim; hosted, neither.
+
+**Shown to catch a mistake:** with the first audio timed from the final transcript in `session.ts`, both cases of `turn-timing.test.ts` fail.
+
+**Ten runs of each unit check,** one file at a time beside the other lane's heavy run (load 1.6 to 3.9 on this VM): all passed. The two long cases took 0.7 to 1.0 s and 0.8 to 1.3 s.
 
 ## Review
