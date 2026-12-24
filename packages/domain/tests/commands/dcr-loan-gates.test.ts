@@ -12,6 +12,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -329,7 +330,7 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
       readDispatchGates(ctx, { entityId: E, dispatchId }),
     );
     expect(gates.loan).toEqual({ dispatch: 'pending', loanState: 'sanctioned', reason: null });
-    expect(JSON.stringify(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
+    expect(withoutIds(gates)).not.toMatch(/150000|J8 suite bank|lender/i);
     await run(exec, disburseCustomerLoan, { entityId: E, loanId });
     const out = await depart(dispatchId);
     expect(out.state).toBe('in_transit');
@@ -474,7 +475,7 @@ describe('every reason a dispatch waits is named before Send off', () => {
     expect(await dispatchState(dispatchId)).toBe('draft');
     const waiting = await sheet(dispatchId);
     expect(waiting).toMatchObject({ payment: 'open', loan: none, eway: null });
-    expect(JSON.stringify([waiting, await orderGates(orderId)])).not.toMatch(/1234|4321|amount/i);
+    expect(withoutIds([waiting, await orderGates(orderId)])).not.toMatch(/1234|4321|amount/i);
     const onReader = await withRequestContext(
       manager,
       {},

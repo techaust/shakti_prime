@@ -18,6 +18,7 @@ import { inLetters } from './tag';
 export { closeDb } from '../client';
 export { testPhone } from './phone';
 export { inLetters, testTag } from './tag';
+export { withoutIds } from './without-ids';
 export { whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
 // J8: solar modules picked on a dispatch, for the DCR serial gate's suites.
 export { dcrDispatch, removeDcrDispatches } from './dcr-fixture';

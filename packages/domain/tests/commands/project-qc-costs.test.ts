@@ -14,6 +14,7 @@ import {
   createTestUser,
   principalFor,
   tierId,
+  withoutIds,
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -513,7 +514,7 @@ describe('projects.cost.add and .reverse: restricted charges on a project', () =
         after: { costKind: 'labour' },
       },
     ]);
-    expect(JSON.stringify(rows)).not.toMatch(/1200|3000|2\.5|fitters/);
+    expect(withoutIds(rows)).not.toMatch(/1200|3000|2\.5|fitters/);
   });
 
   it('a contractor’s charge names an active contractor', async () => {
