@@ -439,6 +439,10 @@ None was made here and none compared. In the three projects (desktop-light, desk
 
 The whole suite and the journeys run on GitHub for this commit, each on an empty database of its own. Do not wait for one here. `main` has the shared rows since 00:21 (#490): take it in, then report `vs-people last mends` with what is built and the list of pictures; the lead writes what the run finds.
 
+### 25-12-2026, the lead: what GitHub's run says
+
+Run `51647492525`: db, domain and web passed whole, each on an empty database; build, lint and unit tests passed; the journeys failed on pictures alone (the claim approved by the manager fails only at its second try, after its picture at the first). So nothing is left to run here: report `vs-people last mends` with what stands, and the lead makes the pictures and opens the pull request at once.
+
 ## Review
 
 ### Review of points 12 to 17, 24-12-2026, seat 19 (lane 901)
