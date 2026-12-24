@@ -374,3 +374,7 @@ By the builder's own eyes, from opened pictures beside the drawing: each page in
 - Moving a paper from a page opened earlier puts back "must have" that somebody else had just changed.
 - Moving Qualified to the top of a pipeline takes its leads, and every new lead, out of the callers' queue, and the page says nothing.
 - `crm.pipeline.save` held in 30 races of 30: one saved, one was told the pipeline changed.
+- In the browser, a paper changed to "Good to have" in one tab stood as "Must have" again once it was moved up in a tab opened before.
+- A website key whose answer was lost on the way is on and working, the form says only that the answer did not arrive, and the next press is refused as already sent; the key's list shows it after a reload.
+- Leaving the page, or saving the source, while a key is shown loses the key with no question.
+- The key itself was found in no table, log line, audit row, list, address, browser storage or page source; a turned-off key answers 401.
