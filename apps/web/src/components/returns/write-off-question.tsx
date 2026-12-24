@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { scrapSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
-import { lineQty } from '../../screens/returns';
+import { lineQty, QTY_WORDS } from '../../screens/returns';
 import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 import type { LeftoverLot } from './leftover-more';
@@ -60,9 +60,9 @@ export function WriteOffQuestion({
               problem:
                 amount.kind === 'qty'
                   ? undefined
-                  : amount.kind === 'wrong' && amount.why === 'over'
-                    ? t('over', { qty: plainQty(lot.qty) })
-                    : t('noNumber'),
+                  : t(amount.kind === 'wrong' ? QTY_WORDS[amount.why] : 'noNumber', {
+                      qty: plainQty(lot.qty),
+                    }),
             },
           })}
       reason={{

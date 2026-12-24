@@ -12,7 +12,7 @@ import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from
 import { disposeReturn } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
 import { stockCardHref } from '../../screens/inventory';
-import { lineQty, undecided } from '../../screens/returns';
+import { lineQty, QTY_WORDS, undecided } from '../../screens/returns';
 import { SaveFailure } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -172,7 +172,7 @@ function DecideForm({
     qty:
       line.tracked || qty.kind === 'qty'
         ? undefined
-        : t(qty.kind === 'wrong' && qty.why === 'over' ? 'over' : 'noNumber', {
+        : t(qty.kind === 'wrong' ? QTY_WORDS[qty.why] : 'noNumber', {
             qty: plainQty(left),
           }),
     serials: line.tracked && serials.length === 0 ? t('noSerial') : undefined,

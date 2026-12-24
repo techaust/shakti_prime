@@ -2,6 +2,7 @@
 // (docs/03-roadmap-appendix/phase3.md §9.1). Nothing here computes a value or a cost. Hiding a
 // button is a courtesy: every command checks again, and row security decides the rows.
 
+import { numberProblem } from '@shakti/ui/number-value';
 import type { Route } from 'next';
 import type { RETURN_STATES } from './contract-values';
 
@@ -14,6 +15,9 @@ export const LEFTOVERS_LOG_PATH = '/inventory/surplus/log';
 /** The tabs of Returns and leftovers, in their order. */
 export const RETURN_TABS = ['to_do', 'leftovers', 'finished'] as const;
 export type ReturnTab = (typeof RETURN_TABS)[number];
+
+/** The words for what is wrong with a typed quantity, in the forms that ask for one. */
+export const QTY_WORDS = { no_number: 'noNumber', over: 'over', decimals: 'decimals' } as const;
 
 /** What the address asks Returns and leftovers for. */
 export interface ReturnsAsk {
@@ -201,12 +205,18 @@ export function sourceLines(
 export function lineQty(
   typed: string,
   most: string,
-): { kind: 'none' } | { kind: 'qty'; qty: string } | { kind: 'wrong'; why: 'no_number' | 'over' } {
+):
+  | { kind: 'none' }
+  | { kind: 'qty'; qty: string }
+  | { kind: 'wrong'; why: 'no_number' | 'over' | 'decimals' } {
   const text = typed.trim();
-  if (text === '' || /^0+(\.0*)?$/.test(text)) return { kind: 'none' };
-  const qty = typedQty(text);
-  if (qty === undefined) return { kind: 'wrong', why: 'no_number' };
-  return Number(qty) > Number(most) ? { kind: 'wrong', why: 'over' } : { kind: 'qty', qty };
+  if (text === '') return { kind: 'none' };
+  if (!/^\d{1,9}(\.\d+)?$/.test(text)) return { kind: 'wrong', why: 'no_number' };
+  const qty = Number(text);
+  if (qty === 0) return { kind: 'none' };
+  const problem = numberProblem(qty, { max: Number(most), decimals: 3 });
+  if (problem === undefined) return { kind: 'qty', qty: String(qty) };
+  return { kind: 'wrong', why: problem === 'decimals' ? 'decimals' : 'over' };
 }
 
 /**
@@ -221,10 +231,4 @@ export function usualBin(
     .filter((row) => bins.some((bin) => bin.id === row.binId) && Number(row.onHand) > 0)
     .sort((a, b) => Number(b.onHand) - Number(a.onHand));
   return held[0]?.binId ?? (bins.length === 1 ? bins[0]?.id : undefined);
-}
-
-/** A typed quantity as the commands take it, or undefined when it is not a quantity. */
-export function typedQty(value: string): string | undefined {
-  const v = value.trim();
-  return /^\d{1,9}(\.\d{1,3})?$/.test(v) && Number(v) > 0 ? v : undefined;
 }

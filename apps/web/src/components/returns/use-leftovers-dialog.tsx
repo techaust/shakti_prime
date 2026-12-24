@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { reuseSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
-import { lineQty } from '../../screens/returns';
+import { lineQty, QTY_WORDS } from '../../screens/returns';
 import { FormDialog } from '../dispatch/dispatch-actions';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
@@ -64,14 +64,7 @@ export function UseLeftoversDialog({
           typed.flatMap(({ lot, qty }) =>
             qty.kind !== 'wrong'
               ? []
-              : [
-                  [
-                    lot.lotId,
-                    qty.why === 'over'
-                      ? t('lotOver', { qty: plainQty(lot.qty) })
-                      : t('lotNoNumber'),
-                  ],
-                ],
+              : [[lot.lotId, t(QTY_WORDS[qty.why], { qty: plainQty(lot.qty) })]],
           ),
         );
         const taken = typed.flatMap(({ lot, qty }) =>

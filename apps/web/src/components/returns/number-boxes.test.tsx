@@ -172,6 +172,22 @@ describe('a number box of a return', () => {
     } else expect(sent(writes.disposeReturn)).toMatchObject({ lineId: 'l1', qty, binId: 'b1' });
   });
 
+  it('says that a number has too many decimals, and which number is asked for', async () => {
+    await mount(
+      <SourceForm source={source} purpose="customer" back={{ href: '/', label: 'Back' }} />,
+    );
+    for (const [typed, words] of [
+      ['2.5555', 'Write a number with up to three decimals.'],
+      ['7.', 'Write a number above zero, or leave it empty.'],
+      ['90', 'Only 40.5 '],
+    ] as const) {
+      await type(box('return-source-qty-sl1'), typed);
+      await acted(() => document.querySelector('form')?.requestSubmit());
+      await settled();
+      expect(page()).toContain(words);
+    }
+  });
+
   it.each(TYPED)('writes “%s” of a leftover off', async (typed, qty) => {
     await mount(
       <WriteOffQuestion

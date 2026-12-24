@@ -10,7 +10,14 @@ import { useRef, useState, type SyntheticEvent } from 'react';
 import { createReturn, logSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
 import { withQuery } from '../../screens/grown-list';
-import { lineQty, returnHref, RETURNS_PATH, sourceLines, stockQty } from '../../screens/returns';
+import {
+  lineQty,
+  QTY_WORDS,
+  returnHref,
+  RETURNS_PATH,
+  sourceLines,
+  stockQty,
+} from '../../screens/returns';
 import { ScanField } from '../../screens/scan/scan-field';
 import type { ScanResolution } from '../../screens/scan/scan-state';
 import { useFieldFailure } from '../screens/failure';
@@ -213,7 +220,7 @@ export function SourceForm({
           error={
             qty.kind === 'wrong' && (tried || qty.why === 'over')
               ? t(
-                  qty.why !== 'over' ? 'noNumber' : purpose === 'supplier' ? 'overReceipt' : 'over',
+                  qty.why === 'over' && purpose === 'supplier' ? 'overReceipt' : QTY_WORDS[qty.why],
                   { qty: most },
                 )
               : undefined
