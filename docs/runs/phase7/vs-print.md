@@ -442,7 +442,7 @@ Findings A, B and C of the check of the fixes are mended. The handover kit had B
 | Order of events | Challan: stored, opens | Proforma: stored, opens |
 |---|---|---|
 | Cancelled before the worker prints; the events in order, out of order, and each twice | marked only, marked | marked only, marked |
-| Cancelled during the first print, the marked one done first (**B**) | both, marked | both, marked; before, the first print with "Pay now" and a code |
+| Cancelled during the first print, the marked one done first (**B**) | both, marked | both, marked; the check had found the first there, with "Pay now" and a code |
 | The same, each event delivered again | not tried | both, marked, no failure |
 | Cancelled during the first print, the marked one after it | both, marked | first only, nothing until the marked one is there; then both, marked |
 | Cancelled after the print, before the marked one; for the proforma the first event again too | first only, nothing | first only, nothing |
@@ -459,7 +459,7 @@ The kit was tried the same way: asked for again during the first print, it names
 3. The definer answers a word and not yes or no, so that the worker can tell a late print from a real mismatch. A mismatch still fails and is tried again.
 4. The audit trail of a cancel that waited behind a "ready" now says the dispatch was `ready` before. It said `draft`, from the same early read.
 
-**Beside it, not mended:** a proof page printed late retires nothing newer, but it stays `ready` itself until the next proof, so a bank account changed in those seconds stays readable in that one file by its id, to whoever may edit companies. It is as old as the proof page.
+**Beside it, not mended:** a proof page printed late retires nothing newer, but it stays `ready` itself until the next proof, so a bank account changed in those seconds stays readable in that one file by its id, to whoever may edit companies. It is as old as the proof page, and was read in the code, not tried.
 
 **Pictures:** none changes. The one proforma picture that could, `print-proforma`, has a bank account.
 
