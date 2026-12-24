@@ -64,7 +64,7 @@ import {
   type ProjectTab,
 } from '../../../../../screens/projects';
 import { firstFailure } from '../../../../../screens/result';
-import { bookVisitHref } from '../../../../../screens/schedule';
+import { bookVisitHref } from '../../../../../screens/visit-links';
 
 export const dynamic = 'force-dynamic';
 

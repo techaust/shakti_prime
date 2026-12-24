@@ -18,7 +18,7 @@ import { formatDate, formatDateTime } from '../../screens/format';
 import type { ProjectView } from '../../screens/project-list';
 import type { ProjectMove, ProjectRights } from '../../screens/project-page';
 import { projectFormHref, projectHref } from '../../screens/projects';
-import { istTime } from '../../screens/schedule';
+import { istTime } from '../../screens/visit-links';
 import { useVisitStepName } from '../schedule/use-visit-step-name';
 import { Happened, type Happening } from './happened';
 import { StepAct } from './step-act';
