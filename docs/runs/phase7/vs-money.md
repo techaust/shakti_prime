@@ -5,9 +5,9 @@
 | Branch | `feat/vs-money` on GitHub, from `main`; the second half on a branch of its own, `feat/vs-people` (point 1) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads inside one company, no new write. It becomes A if the lead keeps a read across companies (point 21) (lead to confirm). The marks (lead to confirm) are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `money` |
-| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; built by seat 17 (lane 706), Opus 5.6 at high |
-| State | early check approved; the screens are built; the pictures and the last journeys are being made |
-| Next step | the builder runs each project's journeys on a fresh database, then reports `done` |
+| Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 10 (lane 546), Opus 5.6; the reads built by seat 17 (lane 706) and the screens in a cloud session of the push, both Opus 5.6 at high |
+| State | built and reported `done` on 24-12-2026; waits for its review |
+| Next step | a review by another seat; five pictures of `shell.spec.ts` come from seat 18; the pull request needs the owner's `checks-ok` |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the drawing's lane `money`, and Staff and Incentives of its lane `rest`. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`); the drawing's `money.js`, `rest.js` (Staff, Incentives) and their reports (`git show origin/docs/design-proposal:docs/runs/phase7/design-proposal.md`, "money" and "rest"); the audit [finance-hr](../../14-reviews/2026-12-ux-audit/finance-hr.md), whose numbers stand in brackets below; [phase 5's design](../../03-roadmap-appendix/phase5.md) §4 to §8 for what each figure means.
@@ -253,5 +253,115 @@ What counts as owed is now one rule, `OPEN_PAYMENT` (`finance/open-payments.ts`)
 - **Two of the three failures were this slice's own, and are mended.** The test of a record's place ordered `tally_vouchers` by a column it does not have; it now goes by `received_at`. The four new pages were missing from the list of the phase's pages (`packages/db/src/testing/phase5.ts`); each stands there with its own guard. Neither was a fault of the product.
 - `pnpm build` and `js-budget` on 5a502f072: every page inside its limit.
 - The loading and the failed states of Payments due, Tally work and Expense claims were looked at on a computer and a phone, light, with their tables locked: the title, the tabs and the filters stay, and Try again stands under a plain sentence.
+
+### 24-12-2026, in the cloud: done
+**Red, given to seat 18 by the lead:** five pictures of `shell.spec.ts` that nobody has made: `menu-executive`, `menu-tele-caller`, `person-menu`, `settings`, and `phone-bar` on the phone only. Nothing else fails.
+
+The two checks that the entry before this one calls red are settled: vs-shell mended both, `settings-page.test.ts` and the picture `job-cost-variance`.
+
+**For the lead first**
+1. **`js-budget.json` has four new lines, so the pull request waits for the owner's `checks-ok`:** `/finance/ageing/[accountId]` 189 kB, `/finance/reconciliation/[voucherId]` 194, `/finance/stock-valuation/new` 196, `/tally-checks/[snapshotId]` 191. No limit that existed was raised. (`/settings` in the same diff against `main` is vs-shell's.)
+2. **The message that stood in `stock-valuation-month` is mended here** (3df46a0a6), and in `expense-payments`. vs-shell's newest entry asks seat 18 for it: it needs no second mend.
+3. **Shared files I changed, to confirm:**
+   - `e2e/support/snap.ts`: a column as narrow as its one button keeps its width in a picture. `e2e/support/alignment.ts`: the bar at a page's foot is measured in its own place, and nothing is skipped.
+   - `packages/ui/src/cn-classes.ts` (the kit's): one line that a merge had lost.
+   - `components/screens/{read-failed,grow-list,more-link}` and `screens/grown-list.ts`, which vs-stock has too. `withQuery()` now returns a `Route`, so vs-stock's `as Route` beside it fails lint after the merge; `eslint --fix` takes it out.
+   - `nav.*` in `en.json`, words only: "Payments due", "Tally work", "Daily check", "Month-end stock". The old words still find the screens in search.
+4. **Dealer credit is not here.** The brief and [the borders](visual-borders.md) give it to `sales`.
+5. **No written answer of the lead stands in this file.** I went by the borders page, section 2, the rows `money`.
+
+**What was built** (paths from `apps/web/src`)
+
+| Screen | Address | Main files |
+|---|---|---|
+| Payments due | `/finance/ageing` | `components/finance/payments-due-{list,download}.tsx`, `screens/payments-due.ts` |
+| What one customer owes, new | `/finance/ageing/[accountId]` | its page, `call-button.tsx`, `beside-facts.tsx` |
+| Expense claims | `/finance/expenses` | `expense-claims-list.tsx`, `claim-questions.tsx` |
+| One claim beside its receipts | `/finance/expenses/[id]` | `claim-spends.tsx`, with the shared picture viewer |
+| Pay a month | `/finance/expenses/reimbursements` | `month-payments.tsx`, `months-paid.tsx` |
+| Tally work: To match, Matched | `/finance/reconciliation` | `tally-work-page.tsx`, `records-to-match.tsx`, `matched-records.tsx`, `tally-record-questions.tsx` |
+| Find the order, new | `/finance/reconciliation/[voucherId]` | `orders-to-choose.tsx` |
+| Daily check; one check, new | `/tally-checks`, `/tally-checks/[snapshotId]` | `components/tally/mark-removed.tsx` |
+| Month-end stock; its form, new | `/finance/stock-valuation`, `.../new` | `month-stock.tsx`, `month-stock-form.tsx` |
+| Job costs; one job | `/finance/job-costs`, `.../[orderId]` | `jobs-list.tsx`, `job-totals.tsx`, the job's page |
+
+- The nine old screens are gone. Every address still answers, and an old `?view=<state>` leads to its tab.
+- Each list has its loading, empty and failed state. A failed read keeps the title, the tabs and the filters, with Try again. With no signal, a question stays open, a typed figure stays, and the sentence says what happened.
+- The one form with typed figures, a month's stock, asks before unsaved work is lost (`useLeaveGuard`).
+- A record opened from another company says whose it is: two more kinds of record, `tallyCheck` and `tallyRecord`, in contracts, domain and web.
+- No migration, command, policy or permission changed. The web action `readAgeing` was unused and is gone; its query stays.
+
+**Tests added since the early check:** web unit, ten new files: payments due 14, claims 14, job costs 11, Tally work 12, month-end stock 8, daily checks 5, the month's form 5, a record's questions 3, a growing list 5, the tabs of Tally work 2; more cases in the files that were there. The six journeys are written anew. In the suites: the two new kinds of record, and the four new pages in the list of guarded pages.
+
+**Checks.** The code is 24e1c4ce3; only documents follow it.
+
+| Check | Commit | Result |
+|---|---|---|
+| `pnpm test:security`, one run on an empty database | 24e1c4ce3 | **passed, exit 0:** db 3,906, domain 3,493, web 918 passed and 3 skipped |
+| `pnpm lint`, whole repository | 24e1c4ce3 | passed |
+| `pnpm format:check` | the report's commit | passed |
+| Typecheck of contracts, field, domain, web | 24e1c4ce3 | passed |
+| Typecheck of db, ui, tokens | 7c802e96b (unchanged since) | passed |
+| Unit tests | 24e1c4ce3 | contracts 382, web 3,313 passed and 1 skipped, field passed |
+| Unit tests of db, domain, ui, tokens, copy-lint | 7c802e96b (unchanged since) | passed (db 242) |
+| `pnpm copy-lint`, `pnpm build`, `js-budget` | 24e1c4ce3 | passed; the money pages weigh 179.0 to 188.1 kB, each inside its limit |
+| `check-doc-links.py` | the report's commit | one bad link, in `fu-label-files.md`, not of this slice |
+
+**Journeys, in the Linux image, each project on a fresh database of its own, nothing written**
+
+| Project | Commit | Six money specs | `margins.spec.ts` | `shell.spec.ts` |
+|---|---|---|---|---|
+| Light | 24e1c4ce3 | 33 passed | 6 passed | 46 passed, 4 failed, 9 skipped |
+| Dark | 7c802e96b | 32 passed, 1 skipped | 6 passed | 46 passed, 4 failed, 9 skipped |
+| Phone | 2e3298c71 | 32 passed, 1 skipped | 6 passed | 47 passed, 5 failed, 7 skipped |
+
+- The failures are the five missing pictures. With pictures not compared, `shell.spec.ts` had no failure in light and on the phone.
+- **Dark and phone stand for the final code.** Between 2e3298c71 and 24e1c4ce3 the web app changed, outside pictures, only in `src/auth/mobile-{devices,routes,tokens}.ts` and two of its suites; the kit, the tokens, the words, the domain, the database and the journeys did not change. Between 7c802e96b and 2e3298c71 only the place of one label in `en.json` and the phone's own pictures did.
+- The pictures of my six specs were made on fresh databases, except four of light's (Payments due, To match, no daily check waiting, and the paid month) and the turned-down claim, made again on a used one after a mask or a wait was added. Light's last run compared all of them on a fresh one.
+- What the journeys showed and I mended: tabs and counts are masked whole, because a longer count moved its neighbours; two pictures wait until the messages have gone; and the case of a match somebody else changed waits for the list to be read again.
+
+**`EXPLAIN` figures** are those of the early check, in [finance](../../04-architecture-appendix/finance.md#the-money-screens-reads-vs-money). The screens added no read. They were not taken again after `main` was merged in.
+
+**The 10/10 checklist.** My own scores, not a reviewer's. Points 1 to 9 hold for every screen, with these limits: Lighthouse was not run (7), and the critique (10) is by my own eyes and the audit's questions, since the design skill is not in this session.
+
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Payments due | 9 | Four ages in place of the drawing's three; the search box is too narrow for its hint; on a phone the band and the ages stand above the first customer |
+| One customer's dues | 9 | No day for the next reminder, since none can be promised; Accounts get no Message, as they may not send one |
+| Expense claims | 9 | No search or sort, since no read offers it; every row says Open until the client sets limits |
+| One claim | 9 | On a phone the receipt pushes the next spend far down; the seed has no real receipt, so the journeys never compare one |
+| Pay a month | 9 | The list can be downloaded only once the month is paid; "Clear them" beside a single choice reads oddly |
+| To match, Matched | 9 | On a phone the last tab is cut until it is pushed aside; Undo has no icon |
+| Find the order | 9 | At most five orders near the sum; on a phone the page is long |
+| Daily check, one check | 9 | The sum that is taken back is not shown, by the borders page |
+| Month-end stock, its form | 9 | The stock value misses 300 ms on a large ledger (early check, point 2) |
+| Job costs | 8 | "Commercial solar projects" is cut in the filter, and five columns are dense at 1280 px; no search |
+| One job | 9 | The page is long where a job has many costs |
+
+**Job costs is under the 9 that point 10 of the checklist asks.** The cut filter is the shell's (`ListFilters`), which I may not change. The search needs a read of its own.
+
+**Where it differs from the drawing**
+- No search, sort or kind in the lists of claims, Tally records and jobs: no read offers them.
+- Four ages, not three. Sums keep their paise. The company is named once.
+- No "next reminder on", and no sum on a daily check. Nobody is said to have been told.
+- A claim's own list of spends in place of the kit's `ListBeside`, because its receipt opens under the spend on a phone.
+- Added: "Find another order" on a record, "Your step" on a claim, the material budget in the totals of Job costs.
+- The margin counts every cost of the period's jobs, not only of the billed ones.
+- The choice of the month stays on Pay a month and on the form.
+
+**Assumptions**
+- Approve asks first on a claim's own page too.
+- The menu More of one customer lists at most five orders.
+- The month still running shows its sum so far, and cannot be paid.
+- Job costs opens on Over budget. The periods are fixed choices; other days come only by an old link.
+- Correcting a month uses the same form page as recording it.
+- A menu opened on a match in the instant its row is replaced goes away with that row. I left it, since the row is then another match.
+
+**For the shell, the kit and others**
+- `ListFilters`: a long choice is cut; "Clear them" for one choice; a wider search box. The kit's table has no icon for Undo.
+- Some reasons in `js-budget.json` for old pages describe screens that are gone. I left them.
+- `check-doc-links.py` names one bad link, in `fu-label-files.md`, which is not this slice's.
+
+No skill was loaded: the brief names none.
 
 ## Review
