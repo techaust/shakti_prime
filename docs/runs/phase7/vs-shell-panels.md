@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
-| State | built, points 10 to 14 and the lead's notes on the bar and the filter row; `feat/vs-kit-rows` is still to come in |
-| Next step | `feat/vs-kit-rows` by a merge commit, the checks on the final code, the done report |
+| State | built, points 10 to 14 and the lead's notes on the bar and the filter row; `feat/vs-kit-rows` is in |
+| Next step | `pnpm test:security` and the journeys on the final code, each on a database of its own; the done report |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -109,7 +109,7 @@ From Projects: with five filters at 1280 and 1440 px, *Clear them* stands alone 
 From `feat/vs-settings` (its report, "For the lead, first", 2, has the case and the proof): **a link pressed within 300 ms of the last letter typed is undone.** `ListFilters` sends what was typed after `TYPING_REST_MS`; a link pressed in that time starts its page, and then the row's own `router.replace()` takes the person back to the list. The wait ends when the person goes anywhere, by link, key or button, and never moves a page that is on its way. A test that presses a row's link right after typing. Every list has this row, so it comes before the rest.
 
 ### 24-12-2026, seat 14, lane 873: the draft of the done report (cloud worktree)
-Written before `feat/vs-kit-rows` has come in. The checks at its end stand for `53b8e7cb7`, not for the final code. The brief names no skill, so none was loaded.
+The brief names no skill, so none was loaded.
 
 **1. What was built**
 
@@ -126,6 +126,14 @@ Written before `feat/vs-kit-rows` has come in. The checks at its end stand for `
 - **The fault:** a link pressed within 0.3 s of the last letter was undone. A press or a key anywhere outside the row now ends the wait at once and asks for the words before the press does its own work, so the page opened comes last and wins; the way back drops the words. The journey (link, key, way back, and a press on nothing) failed on the old code with the address `find=pump`.
 - "Clear" for one filter or several; never alone on a line, and its place is kept, so choosing moves nothing. The search box is as wide as its hint, a choice as wide as what is chosen.
 - A row that slides (tabs, and the filters on a phone) fades at the side where there is more. It is a style alone, by the scroll's own timeline; a browser without it shows the row as before.
+
+**What came in with `feat/vs-kit-rows`** (`786c191b8`, merge `473f7bc62`)
+- It stands on `main` at `831cac5fe`, which holds part one, the field app, the first of the areas and two migrations. The one conflict was in `docs/08-design-system.md`; its side was kept for all that is not this slice's. Five files had been changed on both sides (`shell.spec.ts`, `en.json`, `settings-page.test.ts`, `source-rules.test.ts`, that document): each was read, and none lost or doubled a line of either.
+- **Its phone's rows** are for lists. The notices, the results of the search and the kinds of the settings are no tables of records: each notice and result is a line of its own already, and the settings are two columns of tick boxes, which fit 320 px. No column had a place to choose.
+- **Its header** is that of the settings and of the person's page without a change of theirs. **Its dates** hold together in the notices and among the sign-ins, which both draw them through `DateTime`; no sentence of this slice writes a date itself.
+- **The top bar that its report found 10 px too wide** at 320 px with doubled text is mended here (`CountBadge`), with a journey for each role.
+- `en.json` holds `empty` twice in the words of a stock count, as `main` did at `831cac5fe`; `main` has mended it since.
+- **Weight:** right after the merge `/calling` stood at 198.9 kB, and two pages were over: an order's page at 212.1 of 212 and the settings of the notices at 188.0 of 188. The looks of the phone's bar and of the top bar's ways went from the script of every page to the stylesheet: `/calling` 198.8, the order 211.9, the settings 187.9.
 
 **2. Shared parts that changed, and who uses them**
 
