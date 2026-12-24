@@ -828,6 +828,7 @@
     "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
     "expense_receipt_used": "One of these receipts is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",

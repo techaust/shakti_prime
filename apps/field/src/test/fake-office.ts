@@ -345,6 +345,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
             occurredAt: input.at,
             attendanceSiteId: null,
             projectId: input.projectId ?? null,
+            siteId: input.siteId ?? null,
           });
           effect();
         }

@@ -14,10 +14,12 @@ import {
   type Part,
 } from '../components/ui';
 import { useTextSize } from '../components/text-size';
+import { dayKey } from '../dates';
 import { t } from '../i18n';
 import { PhotoTiles } from '../uploads/photo-tiles';
 import { useRemovePhoto } from '../uploads/remove-photo';
 import {
+  dayTyped,
   EXPENSE_CATEGORIES,
   lineGaps,
   moneyText,
@@ -73,11 +75,15 @@ export function SpendPage({
   const [asking, setAsking] = useState(false);
   const [parts] = useState(() => new Map<LineGap, Part | null>());
   const removing = useRemovePhoto();
-  const gaps = lineGaps(line).filter((gap) => !LATER.has(gap));
+  const gaps = lineGaps(line, dayKey(now)).filter((gap) => !LATER.has(gap));
+  // A day still to come is wrong as it stands; what is empty is asked for on Save.
+  const toCome = dayTyped(line.spentOn) !== undefined && gaps.includes('day');
   const wrong = (gap: LineGap) =>
-    tried && gaps.includes(gap)
-      ? t(`expenses.wrong.${gap as Exclude<LineGap, 'receipt'>}`)
-      : undefined;
+    gap === 'day' && toCome
+      ? t('expenses.wrong.dayToCome')
+      : tried && gaps.includes(gap)
+        ? t(`expenses.wrong.${gap as Exclude<LineGap, 'receipt'>}`)
+        : undefined;
   const at = (gap: LineGap) => (part: Part | null) => {
     parts.set(gap, part);
   };

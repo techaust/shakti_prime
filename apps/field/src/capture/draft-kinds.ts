@@ -1,6 +1,13 @@
 import type { ChecklistAnswer } from '../jobs/job-actions';
 import type { Stroke } from '../jobs/png';
-import { claimLines, typedDay, type CheckInType, type ClaimWork, type OpenClaim } from './capture';
+import {
+  claimLines,
+  typedDay,
+  type CheckInType,
+  type ClaimWork,
+  type OpenClaim,
+  type Position,
+} from './capture';
 
 /**
  * What each screen keeps of work not saved yet (`drafts.ts`), and what is left of it once a
@@ -34,15 +41,19 @@ export interface SignatureDraft {
 export type ArrivalDraft = Record<string, string>;
 
 /**
- * A check-in from the shutter until its command is kept: the phone is still finding the place. It
- * holds all but the place, so an app closed meanwhile sends it with none (`check-in.ts`).
+ * A check-in from the shutter until its command is kept: the phone is still finding the place, so
+ * an app closed meanwhile sends it with none, or could not keep the command (`check-in.ts`).
  */
 export interface CheckInDraft {
   id: string;
   type: CheckInType;
   entityId: number;
-  /** When the photo was taken. */
+  /** When the photo was taken, by the office's clock as the phone last measured it. */
   at: string;
+  /** The same by the phone's own clock. */
+  phoneAt?: string;
+  /** Where the person was, once the phone has found it. */
+  position?: Position;
   /** The photo's local id. */
   photoId: string;
   visit?: { projectId: string; siteId: string };

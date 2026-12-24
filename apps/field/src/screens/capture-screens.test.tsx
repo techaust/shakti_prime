@@ -113,6 +113,7 @@ const event = (type: string, occurredAt: string, projectId: string | null = null
   occurredAt,
   attendanceSiteId: null,
   projectId,
+  siteId: projectId === null ? null : officeId(),
 });
 
 describe('the Check in screen', () => {

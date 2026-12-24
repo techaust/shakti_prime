@@ -178,6 +178,7 @@
     "reasons": {
       "state_changed": "Someone at the office moved this on before your change arrived, so it was not made.",
       "field_newer_on_server": "Someone else changed this after you did. Choose which one is right.",
+      "claim_changed": "This claim was also changed on the website. Choose the one to keep. If you sent it for approval, the one you keep is sent.",
       "record_removed": "This is no longer on your list, so your change was not made.",
       "stock_short": "There was not enough stock for this, so it was not recorded.",
       "step_already_done": "Someone else had already marked this step done, so there was nothing left to change."
@@ -190,6 +191,7 @@
       "sync_command_unknown": "This change can't be sent from the app. Make it on the website instead.",
       "site_edit_no_fields": "This change to the site didn't say which details you changed, so it was not made. Make the change again.",
       "documents_missing": "Some documents this step needs are not filed yet. File them, then mark the step done again.",
+      "expense_day_to_come": "One of the spends has a day still to come, so the claim was not saved. Make the claim again with the day you paid.",
       "photo_missing": "The photo for this change is no longer on this phone, so it was not sent. Make the change again with a new photo.",
       "other": "This change was not accepted.",
       "survey_incomplete": "Some survey answers were missing, so it was not submitted. Answer them, then submit again.",
@@ -226,6 +228,9 @@
       "expense_claim_missing": "This claim is not at the office, so it was not sent. Make the claim again.",
       "expense_claim_not_draft": "This claim was already sent for approval, so this change to it was not made."
     },
+    "claimWords": "₹{total}: {spends}",
+    "spendWords": "{what} ₹{amount}",
+    "noSpends": "No spends",
     "commands": {
       "completeStep": "Step done",
       "editSite": "Site details",
@@ -244,6 +249,7 @@
       "sendClaim": "Expense claim to approve"
     },
     "fields": {
+      "claim": "Which claim is right?",
       "step": "Step",
       "type": "Kind of site",
       "address": "Address",
@@ -340,6 +346,7 @@
     "turnOnLocation": "Or turn on location on your phone.",
     "tryAgain": "Find me again",
     "noOffice": "No office is set up for checking in yet.",
+    "noSite": "The office has no site for {job} yet, so you cannot check in there. Ask your manager to add it.",
     "noSitePosition": "This job's site has no map point yet.",
     "withoutPlace": "You can still check in, and the office looks at it later.",
     "distance": "{away} from {place}",
@@ -383,6 +390,17 @@
     "turnedDownWhy": "Why: {reason}",
     "askWhy": "Ask your manager why.",
     "claimOf": "Claim of {day}",
+    "typedAfter": "What you typed here is not in it. Open it to see both.",
+    "crossedTitle": "This claim was sent without what you typed here",
+    "crossedWhy": "It was sent for approval from the website. What the office has stands below what you typed.",
+    "typedHere": "Typed on this phone",
+    "atOffice": "At the office",
+    "noAmount": "No amount yet",
+    "newWithMine": "Put mine in a new claim",
+    "giveUp": "Take mine off",
+    "askGiveUp": "Take off what you typed?",
+    "askGiveUpWhy": "What you typed of this claim goes from this phone. The claim at the office stays as it is.",
+    "giveUpYes": "Take it off",
     "claimTitle": "Expense claim",
     "keptAsTyped": "Kept on this phone as you type. You can leave and come back.",
     "backToAll": "Back to my claims",
@@ -436,7 +454,8 @@
       "amount": "Type the amount in rupees, like 640 or 640.50.",
       "category": "Choose what it was for.",
       "description": "Say in a few words what you paid for.",
-      "day": "Type the day, month and year, like 23-12-2026."
+      "day": "Type the day, month and year, like 23-12-2026.",
+      "dayToCome": "This day is still to come. Type the day you paid."
     },
     "moreForSpend": "More for this spend",
     "removeLine": "Remove this spend",

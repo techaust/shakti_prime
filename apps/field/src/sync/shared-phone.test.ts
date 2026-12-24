@@ -71,6 +71,7 @@ const checkInRecord = (occurredAt: string) => ({
   occurredAt,
   attendanceSiteId: null,
   projectId: null,
+  siteId: null,
 });
 const claimRecord = () => ({
   entityId: ENTITY,

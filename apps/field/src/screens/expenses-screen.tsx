@@ -10,6 +10,7 @@ import {
   type DraftLine,
   type OpenClaim,
 } from '../capture/capture';
+import { ClaimCrossed } from '../capture/claim-crossed';
 import { ClaimList, isOpen } from '../capture/claim-list';
 import { ClaimPage, spendName } from '../capture/claim-page';
 import {
@@ -17,7 +18,11 @@ import {
   claimRows,
   claimWork,
   dropReceipt,
+  dropSpentDrafts,
+  giveUpTyped,
   handOverClaim,
+  onlyTyped,
+  reviseClaim,
   sendClaim,
 } from '../capture/claims';
 import { deviceCapture, type Capture } from '../capture/device';
@@ -29,6 +34,7 @@ import { dayKey, dayOf } from '../dates';
 import { t } from '../i18n';
 import { useJobRecords } from '../jobs/job-records';
 import { jobName } from '../jobs/names';
+import { useOfficeNow } from '../use-now';
 import { usePhoneBack } from '../navigation/use-phone-back';
 import { useSyncEngine } from '../sync/sync-context';
 import { madeAt } from '../sync/uuid';
@@ -65,11 +71,13 @@ export function ExpensesScreen({
     office: records.claims,
     waiting: records.waitingClaims,
     drafts: values as ClaimWork[],
+    before: records.claimDrafts,
   };
-  const work =
-    claimId === undefined
-      ? undefined
-      : (claimWork(claimId, sources) ?? (begun?.claim?.id === claimId ? begun : undefined));
+  const now = useOfficeNow(engine, capture.now);
+  const kept = claimId === undefined ? undefined : claimWork(claimId, sources);
+  // Something of it is on the phone: what the page began with says nothing of it any more.
+  if (begun !== undefined && kept !== undefined) setBegun(undefined);
+  const work = kept ?? (begun?.claim?.id === claimId ? begun : undefined);
   const claim = work?.claim ?? undefined;
   const spendAt = claim?.lines.findIndex((l) => l.id === spendId) ?? -1;
   const spend = claim?.lines[spendAt];
@@ -99,6 +107,10 @@ export function ExpensesScreen({
       away.remove();
     };
   }, [engine, shown]);
+  // A draft that says no more than what was handed over is over: the office's may be the later one.
+  useEffect(() => {
+    void dropSpentDrafts(engine, open.current).catch(() => undefined);
+  }, [engine, records]);
   useEffect(
     () => () => {
       const id = open.current;
@@ -122,7 +134,7 @@ export function ExpensesScreen({
   const newLine = (): DraftLine => ({
     id: engine.newRecordId(),
     category: null,
-    spentOn: typedDay(dayKey(capture.now())),
+    spentOn: typedDay(dayKey(now)),
     amount: '',
     description: '',
     receiptFileId: null,
@@ -160,10 +172,13 @@ export function ExpensesScreen({
   }
 
   // What is open left the phone, or was sent from elsewhere: nothing of it opens again by itself.
-  const standing = claimRows(sources).find((row) => row.id === claimId)?.standing;
+  const row = claimRows(sources).find(({ id }) => id === claimId);
+  const standing = row?.standing;
+  const crossed = row?.crossed === true;
   if (
     claimId !== undefined &&
     !sending &&
+    !crossed &&
     (claim === undefined || (standing !== undefined && !isOpen(standing)))
   ) {
     setClaimId(undefined);
@@ -222,6 +237,41 @@ export function ExpensesScreen({
   const claimName = t('expenses.claimOf', { day: dayOf(began) });
   const { entityId } = claim;
 
+  if (crossed && work !== undefined && record !== undefined) {
+    const mine = onlyTyped(work, record);
+    return (
+      <ClaimCrossed
+        at={began}
+        standing={standing ?? record.state}
+        mine={claim.lines}
+        office={record.lines}
+        left={mine.length}
+        onNewClaim={() => {
+          // Spends of their own, with their receipts: what the office has stays as it is.
+          const id = engine.newRecordId();
+          const next: ClaimWork = {
+            claim: {
+              id,
+              entityId,
+              known: false,
+              lines: mine.map((l) => ({ ...l, id: engine.newRecordId() })),
+            },
+            saved: null,
+            localPhotos: work.localPhotos,
+          };
+          changeClaim(engine, next, (held) => held);
+          void giveUpTyped(engine, { ...work, localPhotos: [] });
+          setClaimId(id);
+        }}
+        onGiveUp={() => {
+          void giveUpTyped(engine, work);
+          leaveClaim();
+        }}
+        onBack={leaveClaim}
+      />
+    );
+  }
+
   if (spend !== undefined && camera && entityId !== null) {
     const { id } = spend;
     return (
@@ -231,17 +281,21 @@ export function ExpensesScreen({
         onTaken={async (photo, replaces) => {
           const at = capture.now().toISOString();
           const local = await keepReceipt(engine, { entityId, photo, at });
-          changeClaim(engine, work ?? { claim, saved: null, localPhotos: [] }, (now) => ({
-            ...now,
-            localPhotos: [...now.localPhotos.filter((p) => p !== replaces), local],
+          // An alert may have opened a job meanwhile: the claim is handed over by now, and a spend
+          // with nothing in it but this photo was left out of it.
+          await reviseClaim(engine, work ?? { claim, saved: null, localPhotos: [] }, (held) => ({
+            ...held,
+            localPhotos: [...held.localPhotos.filter((p) => p !== replaces), local],
             claim:
-              now.claim === null
+              held.claim === null
                 ? null
                 : {
-                    ...now.claim,
-                    lines: now.claim.lines.map((l) =>
-                      l.id === id ? { ...l, receiptFileId: local } : l,
-                    ),
+                    ...held.claim,
+                    lines: held.claim.lines.some((l) => l.id === id)
+                      ? held.claim.lines.map((l) =>
+                          l.id === id ? { ...l, receiptFileId: local } : l,
+                        )
+                      : [...held.claim.lines, { ...spend, receiptFileId: local }],
                   },
           }));
           // Taken again: the earlier one goes only once the new one is kept.
@@ -275,7 +329,7 @@ export function ExpensesScreen({
           .filter((p) => p.entityId === entityId && p.state === 'active')
           .sort((a, b) => a.projectNo.localeCompare(b.projectNo))
           .map((p) => ({ id: p.id, label: jobName(p), number: p.projectNo }))}
-        now={capture.now()}
+        now={now}
         notKept={notKept}
         onChange={(patch) => {
           change(spend.id, patch);
@@ -304,6 +358,7 @@ export function ExpensesScreen({
       claim={claim}
       at={began}
       standing={standing ?? 'onPhone'}
+      today={dayKey(now)}
       companies={records.companies}
       placeName={(projectId) => {
         const project = jobs.projects.find((p) => p.id === projectId);

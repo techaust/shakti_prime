@@ -31,6 +31,7 @@ describe('a check-in in the pull', () => {
     occurredAt: '2026-11-28T04:30:00Z',
     attendanceSiteId: null,
     projectId: null,
+    siteId: null,
   };
 
   it('is when, in or out, and where, and takes no photo, coordinates or distance', () => {

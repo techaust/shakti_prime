@@ -1,0 +1,610 @@
+import type { Database } from '@nozbe/watermelondb';
+import logger from '@nozbe/watermelondb/utils/common/logger';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { closeDrafts, keptDrafts } from '../capture/drafts';
+import { hourOf } from '../dates';
+import { t } from '../i18n';
+import type { OutboxModel, PhotoModel } from '../sync/models';
+import { SYNC_TABLES } from '../sync/schema';
+import { fakeCapture } from '../test/fake-capture';
+import {
+  attendanceSiteRecord,
+  companyRecord,
+  ENTITY,
+  fakeOffice,
+  officeId,
+  PERSON,
+  projectRecord,
+  siteRecord,
+  slotRecord,
+  stepRecord,
+} from '../test/fake-office';
+import { memoryDatabase } from '../test/memory-database';
+import { officeApi, openApp } from '../test/open-app';
+
+jest.mock('../../global.css', () => ({}));
+jest.mock('../observability/sentry', () => ({ startSentry: () => false }));
+jest.mock('../auth/api', () => ({
+  ...(jest.requireActual('../auth/api') as object),
+  createApi: () => mockPhone.api,
+}));
+jest.mock('../sync/native-database', () => ({ phoneDatabase: () => mockPhone.database }));
+jest.mock('../jobs/photo-files', () => ({
+  devicePhotoFiles: {
+    keep: (uri: string) => Promise.resolve(uri),
+    write: (_bytes: Uint8Array, name: string) => Promise.resolve(`file:///documents/${name}`),
+    drop: () => undefined,
+  },
+}));
+jest.mock('../capture/device', () => ({
+  get deviceCapture() {
+    return mockPhone.capture;
+  },
+}));
+
+// The person's own work on its way from what is typed, to what waits, to what the office has, with
+// the real app: nothing of it leaves the page between, is made twice or is written over unseen,
+// whatever the signal does, whoever changes it on the website, and whatever the phone's clock says.
+
+logger.silence();
+const TEST_MS = 60_000;
+const HOUR_MS = 60 * 60_000;
+const HERE = { lat: 26.4508, lng: 74.6399, accuracyM: 12 };
+let n = 0;
+let mockPhone: {
+  api: ReturnType<typeof officeApi>;
+  database: Database;
+  capture: ReturnType<typeof fakeCapture>;
+};
+
+/** A phone and an office with one job of the person's; `clock` is how far the phone's is ahead. */
+async function opened(clock = 0) {
+  const office = fakeOffice();
+  office.advance(Date.now() - office.now());
+  const [siteId, projectId, stepId] = [officeId(), officeId(), officeId()];
+  office.put('reference', '00000000-0000-7000-8000-000000000002', companyRecord());
+  office.put('attendance_sites', officeId(), attendanceSiteRecord());
+  office.put('customer_sites', siteId, siteRecord(officeId()));
+  office.put('projects', projectId, projectRecord(siteId));
+  office.put('project_milestones', stepId, stepRecord(projectId, 1, 'survey'));
+  n += 1;
+  const api = officeApi(office);
+  /** What the signal does to the next answers of a pull: lost, while it is false. */
+  const signal = { pulls: true };
+  const pull = api.syncPull;
+  api.syncPull = (...args) =>
+    signal.pulls
+      ? pull(...args)
+      : (Promise.resolve({ ok: false, reason: 'offline' }) as ReturnType<typeof pull>);
+  mockPhone = {
+    api,
+    database: memoryDatabase(`hands-${String(n)}`),
+    capture: fakeCapture({ position: HERE }),
+  };
+  mockPhone.capture.now = () => new Date(Date.now() + clock);
+  const phone = await openApp();
+  await waitFor(() => {
+    expect(screen.getByText(t('today.otherJobs'))).toBeTruthy();
+  });
+  return { office, siteId, projectId, stepId, phone, signal };
+}
+type Opened = Awaited<ReturnType<typeof opened>>;
+
+const press = async (name: string | RegExp) =>
+  fireEvent.press(await screen.findByRole('button', { name }));
+const pick = async (name: string | RegExp) =>
+  fireEvent.press(await screen.findByRole('radio', { name }));
+const type = async (label: string, value: string) =>
+  fireEvent.changeText(await screen.findByLabelText(label), value);
+const tab = (name: 'checkIn' | 'expenses' | 'conflicts') =>
+  fireEvent.press(screen.getByRole('tab', { name: new RegExp(`^${t(`tabs.${name}`)}`) }));
+const outbox = async () =>
+  (await mockPhone.database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch()).sort(
+    (x, y) => x.seq - y.seq,
+  );
+const claimsAt = ({ office }: Opened) =>
+  [...office.records.values()]
+    .filter((r) => r.collection === 'expense_claims')
+    .map((r) => r as typeof r & { record: { lines: Line[]; state: string; total: string } });
+interface Line {
+  id: string;
+  description: string;
+  amount: string;
+}
+const spendsAt = (at: Opened) =>
+  claimsAt(at).map(({ record }) => record.lines.map((l) => `${l.description} ${l.amount}`));
+
+const beginClaim = async () => {
+  await tab('expenses');
+  await press(t('expenses.newClaim'));
+};
+const fill = async (amount: string, what: string, photograph = true) => {
+  await type(t('expenses.amount'), amount);
+  await pick(t('expenses.categories.fuel'));
+  await type(t('expenses.description'), what);
+  if (photograph) {
+    await press(t('expenses.photograph'));
+    await press('shutter');
+    await screen.findByText(t('expenses.receiptPhoto'));
+  }
+};
+const saveSpend = () => press(t('expenses.saveSpend'));
+/** The website changes the claim: its spends as they are to be. */
+const onWebsite = (
+  { office }: Opened,
+  change: (record: { lines: Line[] }) => Record<string, unknown>,
+) => {
+  const [claim] = [...office.records.values()].filter((r) => r.collection === 'expense_claims');
+  if (claim === undefined) throw new Error('the office has no claim');
+  const record = { ...claim.record, ...change(claim.record as unknown as { lines: Line[] }) };
+  office.put('expense_claims', claim.id, record);
+};
+const spend = (description: string, amount: string) => ({
+  id: officeId(),
+  category: 'fuel',
+  spentOn: '2026-11-27',
+  amount,
+  description,
+  receiptFileId: officeId(),
+  projectId: null,
+  overLimit: false,
+});
+const total = (lines: readonly Line[]) =>
+  lines.reduce((sum, l) => sum + Number(l.amount), 0).toFixed(2);
+const adding = (line: ReturnType<typeof spend>) => (record: { lines: Line[] }) => {
+  const lines = [...record.lines, line];
+  return { lines, total: total(lines) };
+};
+
+describe('a claim the office has', () => {
+  it(
+    'is changed, not made again, when the pull after its first sending was lost',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      // Put away: it is handed over and sent, and the answer that would show it never comes.
+      at.signal.pulls = true;
+      const pull = mockPhone.api.syncPull;
+      let pulls = 0;
+      mockPhone.api.syncPull = (...args) => {
+        pulls += 1;
+        return pulls > 1
+          ? (Promise.resolve({ ok: false, reason: 'offline' }) as ReturnType<typeof pull>)
+          : pull(...args);
+      };
+      await at.phone.wake();
+      await waitFor(async () => {
+        await at.phone.wake();
+        pulls = 0;
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      await at.phone.today();
+      await tab('expenses');
+      await press(/^Claim of|₹640\.00/);
+      await press(t('expenses.addLine'));
+      await fill('180', 'Lunch for two');
+      await saveSpend();
+      mockPhone.api.syncPull = pull;
+      await press(t('expenses.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Lunch for two 180.00']]);
+    },
+    TEST_MS,
+  );
+
+  it(
+    'keeps a spend whose photo was being kept as an alert opened a job',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      await press(t('expenses.addLine'));
+      // The photo takes its time, and an alert opens a job meanwhile.
+      const photos = mockPhone.database.get(SYNC_TABLES.photos);
+      const create = photos.create.bind(photos);
+      let kept: () => void = () => undefined;
+      const slow = new Promise<void>((resolve) => {
+        kept = resolve;
+      });
+      const write = mockPhone.database.write.bind(mockPhone.database);
+      const spy = jest
+        .spyOn(photos, 'create')
+        .mockImplementation(((...args: Parameters<typeof create>) => create(...args)) as never);
+      await press(t('expenses.photograph'));
+      const real = mockPhone.database.write;
+      mockPhone.database.write = (async (work: () => Promise<unknown>) => {
+        mockPhone.database.write = real;
+        await slow;
+        return write(work);
+      }) as typeof real;
+      await press('shutter');
+      await at.phone.tapNotice(at.projectId);
+      await screen.findByRole('header', { name: 'Bhanwar Lal' });
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      await act(async () => {
+        kept();
+        await Promise.resolve();
+      });
+      spy.mockRestore();
+      await tab('expenses');
+      await press(/₹640\.00/);
+      // The second spend is there, with its photo and nothing else yet.
+      await press(/^Spend 2/);
+      await type(t('expenses.amount'), '180');
+      await pick(t('expenses.categories.food'));
+      await type(t('expenses.description'), 'Lunch for two');
+      await saveSpend();
+      await press(t('expenses.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Lunch for two 180.00']]);
+    },
+    TEST_MS,
+  );
+
+  it(
+    'is one claim when its sending stopped half-way, with what was added after',
+    async () => {
+      const at = await opened();
+      at.office.setOnline(false);
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      // The phone is full between the claim and its sending.
+      const table = mockPhone.database.get<OutboxModel>(SYNC_TABLES.outbox);
+      const create = table.create.bind(table);
+      let rows = 0;
+      table.create = ((...args: Parameters<typeof create>) => {
+        rows += 1;
+        if (rows === 2) return Promise.reject(new Error('full'));
+        return create(...args);
+      }) as typeof create;
+      await press(t('expenses.send'));
+      expect(await screen.findByText(t('drafts.notDone'))).toBeTruthy();
+      table.create = create;
+      await press(t('expenses.addLine'));
+      await fill('90', 'Tea');
+      await saveSpend();
+      await press(t('expenses.send'));
+      expect(await screen.findByText(t('expenses.sent'))).toBeTruthy();
+      expect((await outbox()).map((r) => r.name)).toEqual([
+        'finance.expense.claim.create',
+        'finance.expense.claim.update',
+        'finance.expense.claim.submit',
+      ]);
+      at.office.setOnline(true);
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Tea 90.00']]);
+    },
+    TEST_MS,
+  );
+
+  it(
+    'shows what the website added, and the next change keeps it',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      // Put away with the claim open: it is sent, and the phone closes the app.
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      onWebsite(at, adding(spend('Toll', '500.00')));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(screen.getByText('₹1,140.00')).toBeTruthy();
+      });
+      await press(t('expenses.addLine'));
+      await fill('90', 'Tea');
+      await saveSpend();
+      await press(t('expenses.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Toll 500.00', 'Tea 90.00']]);
+      expect(await keptDrafts(engineLike())).toEqual([]);
+    },
+    TEST_MS,
+  );
+
+  it.each([['mine'], ['theirs']])(
+    'changed here with no signal and on the website, is a choice of the two side by side: %s',
+    async (side) => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      at.office.setOnline(false);
+      await press(t('expenses.addLine'));
+      await fill('90', 'Tea');
+      await saveSpend();
+      await press(t('expenses.send'));
+      expect(await screen.findByText(t('expenses.sent'))).toBeTruthy();
+      onWebsite(at, adding(spend('Toll', '500.00')));
+      at.office.setOnline(true);
+      await at.phone.wake();
+      await waitFor(() => {
+        expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
+      });
+      // Neither was written over: the office has the website's, the phone the person's.
+      expect(spendsAt(at)).toEqual([['Diesel for the van 640.00', 'Toll 500.00']]);
+      await tab('conflicts');
+      expect(await screen.findByText(t('conflicts.reasons.claim_changed'))).toBeTruthy();
+      expect(
+        await screen.findByRole('radio', {
+          name: /^₹1,140\.00: Diesel for the van ₹640\.00, Toll ₹500\.00/,
+        }),
+      ).toBeTruthy();
+      await pick(side === 'mine' ? /Tea ₹90\.00/ : /Toll ₹500\.00/);
+      await press(t('conflicts.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([
+        ['Diesel for the van 640.00', side === 'mine' ? 'Tea 90.00' : 'Toll 500.00'],
+      ]);
+    },
+    TEST_MS,
+  );
+
+  it.each([['newClaim'], ['giveUp']])(
+    'sent from the website while more is typed here, shows both, and %s loses neither unseen',
+    async (what) => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)).toHaveLength(1);
+      });
+      await press(t('expenses.addLine'));
+      await type(t('expenses.amount'), '90');
+      await at.phone.today();
+      onWebsite(at, () => ({ state: 'submitted', submittedAt: '2026-11-28T05:00:00.000Z' }));
+      await waitFor(async () => {
+        await at.phone.wake();
+        await tab('expenses');
+        expect(screen.getByText(t('expenses.typedAfter'))).toBeTruthy();
+      });
+      // The list says how it stands at the office, and with the office's sum.
+      expect(screen.getByText(t('expenses.states.submitted'))).toBeTruthy();
+      await press(/₹640\.00/);
+      expect(await screen.findByText(t('expenses.crossedTitle'))).toBeTruthy();
+      expect(screen.getByRole('header', { name: t('expenses.typedHere') })).toBeTruthy();
+      expect(screen.getByRole('header', { name: t('expenses.atOffice') })).toBeTruthy();
+      expect(screen.getByText('₹730.00')).toBeTruthy();
+      if (what === 'giveUp') {
+        await press(t('expenses.giveUp'));
+        await press(t('expenses.giveUpYes'));
+        await waitFor(() => {
+          expect(screen.queryByText(t('expenses.typedAfter'))).toBeNull();
+        });
+        expect(await keptDrafts(engineLike())).toEqual([]);
+      } else {
+        await press(t('expenses.newWithMine'));
+        await press(/^Spend 1.*₹90\.00/);
+        await pick(t('expenses.categories.food'));
+        await type(t('expenses.description'), 'Tea');
+        await press(t('expenses.photograph'));
+        await press('shutter');
+        await saveSpend();
+        await press(t('expenses.send'));
+        await waitFor(async () => {
+          await at.phone.wake();
+          expect(claimsAt(at).map((c) => c.record.state)).toEqual(['submitted', 'submitted']);
+        });
+      }
+      expect(spendsAt(at)).toEqual([
+        ['Diesel for the van 640.00'],
+        ...(what === 'giveUp' ? [] : [['Tea 90.00']]),
+      ]);
+      expect((await outbox()).filter((r) => r.status !== 'sent')).toEqual([]);
+    },
+    TEST_MS,
+  );
+
+  it(
+    'takes no day still to come, and says so',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await type(t('expenses.spentOn'), '01-12-2099');
+      expect(await screen.findByText(t('expenses.wrong.dayToCome'))).toBeTruthy();
+      await at.phone.wake();
+      await at.phone.today();
+      await at.phone.wake();
+      expect(await outbox()).toEqual([]);
+      expect(claimsAt(at)).toEqual([]);
+    },
+    TEST_MS,
+  );
+});
+
+/** Whose drafts the phone holds, as the engine asks. */
+const engineLike = () => ({ database: mockPhone.database, owner: PERSON, now: () => Date.now() });
+
+describe('a check-in', () => {
+  const checkIn = async () => {
+    await tab('checkIn');
+    await press(t('checkIn.takePhoto'));
+    await press('shutter');
+  };
+  const nowhere = () => screen.queryByText(t('checkIn.notYet'));
+
+  it(
+    'stays on the page from the shutter to the office’s own record, however long that takes',
+    async () => {
+      const at = await opened();
+      const seen: string[] = [];
+      const watch = setInterval(() => {
+        if (nowhere() !== null) seen.push('not checked in');
+      }, 1);
+      await checkIn();
+      expect(await screen.findByText(t('checkIn.inTitle'))).toBeTruthy();
+      seen.length = 0;
+      // The office takes it, and no pull after that comes through.
+      const pull = mockPhone.api.syncPull;
+      const push = mockPhone.api.syncPush;
+      mockPhone.api.syncPush = (...args) => {
+        at.signal.pulls = false;
+        return push(...args);
+      };
+      await waitFor(async () => {
+        at.signal.pulls = true;
+        await at.phone.wake();
+        expect(at.office.checkIns.size).toBe(1);
+      });
+      for (let i = 0; i < 3; i += 1) await at.phone.wake();
+      expect(screen.getByText(t('checkIn.inTitle'))).toBeTruthy();
+      expect(screen.getAllByText(t('checkIn.waits'))).toHaveLength(1);
+      expect(await outbox()).toHaveLength(1);
+
+      mockPhone.api.syncPush = push;
+      mockPhone.api.syncPull = pull;
+      at.signal.pulls = true;
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(screen.getByText(t('checkIn.hasIt'))).toBeTruthy();
+      });
+      expect(await outbox()).toEqual([]);
+      expect(at.office.checkIns.size).toBe(1);
+      clearInterval(watch);
+      expect(seen).toEqual([]);
+    },
+    TEST_MS,
+  );
+
+  it.each([[-2 * 24], [-2], [3]])(
+    'is made at the office’s time on a phone whose clock is %s hours off, with its own beside',
+    async (hours) => {
+      const at = await opened(hours * HOUR_MS);
+      const before = Date.now();
+      await checkIn();
+      expect(
+        await screen.findByText(
+          t('checkIn.since', { place: t('checkIn.theOffice'), hour: hourOf(before) }),
+        ),
+      ).toBeTruthy();
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(at.office.checkIns.size).toBe(1);
+      });
+      const [sent] = [...at.office.checkIns.values()];
+      expect(Math.abs(Date.parse(String(sent?.at)) - before)).toBeLessThan(60_000);
+      expect(Math.abs(Date.parse(String(sent?.phoneAt)) - before - hours * HOUR_MS)).toBeLessThan(
+        60_000,
+      );
+      // Sent, it is still today's: the person is not asked to check in again.
+      expect(screen.getByText(t('checkIn.inTitle'))).toBeTruthy();
+    },
+    TEST_MS,
+  );
+
+  it(
+    'is not offered at a job with no site, which is named, and never becomes one at the office',
+    async () => {
+      const at = await opened();
+      const noon = new Date(Date.now()).toISOString();
+      at.office.put('projects', at.projectId, { ...projectRecord(at.siteId), siteId: null });
+      at.office.put('schedule_slots', officeId(), slotRecord(at.projectId, at.stepId, noon));
+      await at.phone.wake();
+      await tab('checkIn');
+      expect(
+        await screen.findByText(t('checkIn.noSite', { job: 'Bhanwar Lal, Kishangarh' })),
+      ).toBeTruthy();
+      expect(screen.queryByRole('radio', { name: /Bhanwar Lal/ })).toBeNull();
+      expect(screen.getByRole('radio', { selected: true }).props.accessibilityLabel).not.toMatch(
+        /Survey/,
+      );
+    },
+    TEST_MS,
+  );
+
+  it(
+    'out of a job the office took away is out of that job, not of the office',
+    async () => {
+      const at = await opened();
+      await tab('checkIn');
+      await pick(/Bhanwar Lal/);
+      await press(t('checkIn.takePhoto'));
+      await press('shutter');
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(at.office.checkIns.size).toBe(1);
+        expect(screen.getByText(t('checkIn.hasIt'))).toBeTruthy();
+      });
+      at.office.remove(at.projectId);
+      await at.phone.wake();
+      await press(t('checkIn.checkOut'));
+      await press(t('checkIn.askOutYes'));
+      await press('shutter');
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(at.office.checkIns.size).toBe(2);
+      });
+      const [, out] = [...at.office.checkIns.values()];
+      expect(out).toMatchObject({
+        type: 'site_out',
+        projectId: at.projectId,
+        siteId: at.siteId,
+      });
+      expect(
+        await screen.findByText(t('checkIn.outAt', { place: t('checkIn.aJob') })),
+      ).toBeTruthy();
+    },
+    TEST_MS,
+  );
+
+  it(
+    'stays when the phone cannot keep the change, with its place, and goes when it can',
+    async () => {
+      const at = await opened();
+      const table = mockPhone.database.get<OutboxModel>(SYNC_TABLES.outbox);
+      const create = table.create.bind(table);
+      table.create = (() => Promise.reject(new Error('full'))) as typeof create;
+      await checkIn();
+      expect(await screen.findByText(t('checkIn.inTitle'))).toBeTruthy();
+      await waitFor(async () => {
+        const [draft] = await keptDrafts(engineLike());
+        expect(draft?.value).toMatchObject({ type: 'office_in', position: HERE });
+      });
+      await at.phone.wake();
+      expect(screen.getByText(t('checkIn.inTitle'))).toBeTruthy();
+      expect(at.office.checkIns.size).toBe(0);
+      table.create = create;
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(at.office.checkIns.size).toBe(1);
+      });
+      expect([...at.office.checkIns.values()][0]).toMatchObject({ geo: HERE });
+      const photos = await mockPhone.database.get<PhotoModel>(SYNC_TABLES.photos).query().fetch();
+      expect(photos).toHaveLength(1);
+      closeDrafts(mockPhone.database);
+    },
+    TEST_MS,
+  );
+});

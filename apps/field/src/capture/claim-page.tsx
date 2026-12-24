@@ -57,11 +57,14 @@ export const spendName = (line: DraftLine, index: number): string =>
     : t(`expenses.categories.${line.category}`);
 
 /** The one thing to do first: what a claim that has spends still lacks, and on which. */
-function missingWords(lines: readonly DraftLine[]): { title: string; detail: string } | undefined {
-  const problem = draftProblem({ lines }, true);
+function missingWords(
+  lines: readonly DraftLine[],
+  today: string,
+): { title: string; detail: string } | undefined {
+  const problem = draftProblem({ lines }, true, today);
   if (problem === undefined || problem === 'noLines') return undefined;
   const lacking = lines
-    .map((line, index) => ({ gaps: lineGaps(line), name: spendName(line, index) }))
+    .map((line, index) => ({ gaps: lineGaps(line, today), name: spendName(line, index) }))
     .filter(({ gaps }) => gaps.length > 0);
   const spends = lacking.map(({ name }) => t('expenses.quoted', { name })).join(', ');
   const count = lacking.length;
@@ -75,6 +78,7 @@ export function ClaimPage({
   claim,
   at,
   standing,
+  today,
   companies,
   placeName,
   notKept,
@@ -88,6 +92,8 @@ export function ClaimPage({
   claim: OpenClaim;
   at: number;
   standing: ClaimStanding;
+  /** Today by the office's clock, `2026-12-23`: a spend of a later day is not complete. */
+  today: string;
   companies: readonly { entityId: number; name: string }[];
   /** A job's place in a word, for a spend made for it. */
   placeName: (projectId: string) => string;
@@ -105,8 +111,8 @@ export function ClaimPage({
   // The receipts are filed under the claim's company as they are taken, so it stays with them.
   const choosing = several && !claim.known && lines.every((l) => l.receiptFileId === null);
   const company = companies.find((c) => c.entityId === entityId)?.name;
-  const problem = draftProblem(claim, true);
-  const missing = missingWords(lines);
+  const problem = draftProblem(claim, true, today);
+  const missing = missingWords(lines, today);
   const first = lines.length === 0;
   const add = (
     <Button
@@ -178,6 +184,7 @@ export function ClaimPage({
               <SpendRow
                 key={line.id}
                 line={line}
+                today={today}
                 name={spendName(line, index)}
                 place={
                   line.projectId === null ? t('expenses.officeSpend') : placeName(line.projectId)
@@ -210,11 +217,13 @@ const THUMB = 44;
 
 function SpendRow({
   line,
+  today,
   name,
   place,
   onPress,
 }: {
   line: DraftLine;
+  today: string;
   name: string;
   place: string;
   onPress: () => void;
@@ -226,7 +235,7 @@ function SpendRow({
   const detail = [place, day === undefined ? undefined : dayOf(`${day}T06:30:00.000Z`)]
     .filter((v) => v !== undefined)
     .join(', ');
-  const gaps = lineGaps(line).map((gap) => t(MISSING[gap]));
+  const gaps = lineGaps(line, today).map((gap) => t(MISSING[gap]));
   const missing =
     gaps.length === 0 ? undefined : t('expenses.stillMissing', { what: gaps.join(', ') });
   return (

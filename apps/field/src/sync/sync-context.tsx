@@ -53,13 +53,20 @@ export function sessionPhotoTransport(
  * at once when the authenticator code asked again has been accepted).
  * A refusal goes to the session: an app below the minimum version shows the update gate, a phone
  * signed out at the office signs out here. A check-in the app was closed on, while it found the
- * place, is sent first.
+ * place, or that the phone could not keep as a change, is sent first, and as the app comes back.
  */
 export function SyncProvider({ engine, children }: { engine: SyncEngine; children: ReactNode }) {
   const session = useSession();
   useEffect(() => {
     // One the phone cannot keep now (it is full, or the app must be updated) stays for next time.
-    void sendLeftCheckIns(engine).catch(() => undefined);
+    const send = () => void sendLeftCheckIns(engine).catch(() => undefined);
+    send();
+    const back = AppState.addEventListener('change', (next) => {
+      if (next === 'active') send();
+    });
+    return () => {
+      back.remove();
+    };
   }, [engine]);
   useEffect(
     () =>

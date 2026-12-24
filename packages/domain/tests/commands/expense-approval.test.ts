@@ -153,7 +153,7 @@ async function submitted(
     lines.push({
       id: newId(),
       category: spec.category ?? 'fuel',
-      spentOn: '2031-03-02',
+      spentOn: '2026-03-02',
       amount: spec.amount ?? '120.00',
       description: 'Diesel for the site visit',
       receiptFileId: await upload(who.principal.id),

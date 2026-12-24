@@ -6,8 +6,9 @@ import { changeDraft, keptDrafts } from './drafts';
 /**
  * A check-in or check-out, kept on the phone from the shutter on: the photo, then the check-in as a
  * draft while the phone finds the place, then the command, which takes the draft away. An app
- * closed or locked meanwhile loses nothing: the check-in goes when the person next opens it, with
- * the time of the photo and no place, since a place found later is not where they were.
+ * closed or locked meanwhile, or a phone too full to keep the command, loses nothing: the check-in
+ * goes when the person next comes to the app, with the time of the photo and the place found then,
+ * or none, since a place found later is not where they were.
  */
 
 const formOf = (id: string) => ({ kind: `check-in:${id}`, projectId: null });
@@ -17,11 +18,16 @@ const beingPlaced = new Set<string>();
 
 type Engine = Pick<SyncEngine, 'database' | 'owner' | 'now' | 'enqueue'>;
 
+const geoOf = ({ lat, lng, accuracyM }: Position) => ({
+  lat,
+  lng,
+  accuracyM: Math.min(10_000, Math.max(0, accuracyM)),
+});
+
 /** Keeps the check-in's command, which waits for its photo, and takes its draft away. */
 async function send(
   engine: Engine,
-  { id, type, entityId, at, photoId, visit }: CheckInDraft,
-  position: Position | undefined,
+  { id, type, entityId, at, phoneAt, photoId, visit, position }: CheckInDraft,
 ): Promise<void> {
   await engine.enqueue({
     recordId: id,
@@ -32,15 +38,8 @@ async function send(
       entityId,
       type,
       at,
-      ...(position === undefined
-        ? {}
-        : {
-            geo: {
-              lat: position.lat,
-              lng: position.lng,
-              accuracyM: Math.min(10_000, Math.max(0, position.accuracyM)),
-            },
-          }),
+      ...(phoneAt === undefined ? {} : { phoneAt }),
+      ...(position === undefined ? {} : { geo: geoOf(position) }),
       selfieFileId: photoId,
       ...(visit === undefined ? {} : { projectId: visit.projectId, siteId: visit.siteId }),
     },
@@ -50,49 +49,49 @@ async function send(
 }
 
 /**
- * A check-in made now, at the place the phone is finding. A site check-in names the visit's project
- * and site. With location off there is no place: the check-in goes without one and the office
- * marks it for review.
+ * A check-in made now, at the place the phone is finding, `at` the time on the phone's clock: it is
+ * recorded at the office's time, as every edit is, with the phone's beside it. A site check-in names
+ * the visit's project and site. With location off there is no place: the check-in goes without one
+ * and the office marks it for review. It ends with an error only when nothing of it was kept.
  */
 export async function recordCheckIn(
   engine: SyncEngine,
-  args: Omit<CheckInDraft, 'id' | 'photoId'> & {
+  args: Omit<CheckInDraft, 'id' | 'photoId' | 'phoneAt' | 'position'> & {
     photo: TakenPhoto;
     position: Position | undefined | Promise<Position | undefined>;
   },
 ): Promise<string> {
-  const { photo, position, ...made } = args;
+  const { photo, position, at: phoneAt, ...made } = args;
   const id = engine.newRecordId();
   beingPlaced.add(id);
   try {
+    const at = new Date(await engine.officeTime(Date.parse(phoneAt))).toISOString();
     const photoId = await engine.addPhoto({
       purpose: 'attendance_selfie',
       entityId: made.entityId,
       uri: photo.uri,
-      name: `check-in-${made.at.slice(0, 10)}.${extension(photo.contentType)}`,
+      name: `check-in-${at.slice(0, 10)}.${extension(photo.contentType)}`,
       contentType: photo.contentType,
       size: photo.size,
       sha256: photo.sha256,
-      takenAt: made.at,
+      takenAt: phoneAt,
     });
-    const draft: CheckInDraft = { ...made, id, photoId };
+    const draft: CheckInDraft = { ...made, id, at, phoneAt, photoId };
     changeDraft(engine, formOf(id), () => draft);
     // A place that cannot be read is no place: the check-in still goes.
     const place = await Promise.resolve(position).catch(() => undefined);
-    try {
-      await send(engine, draft, place);
-    } catch (error) {
-      // The screen still holds the selfie, for another press: this one is not sent beside it later.
-      changeDraft(engine, formOf(id), () => undefined);
-      throw error;
-    }
+    const placed = place === undefined ? draft : { ...draft, position: place };
+    changeDraft(engine, formOf(id), () => placed);
+    // One the phone cannot keep as a command (it is full, or the app must be updated) stays the
+    // draft it is, which the page shows, and goes when it can (`sendLeftCheckIns`).
+    await send(engine, placed).catch(() => undefined);
     return id;
   } finally {
     beingPlaced.delete(id);
   }
 }
 
-/** Sends the check-ins the app was closed on while it found their place; answers how many. */
+/** Sends the check-ins that are drafts still, each as it was left; answers how many. */
 export async function sendLeftCheckIns(engine: Engine): Promise<number> {
   let sent = 0;
   for (const { kind, value } of await keptDrafts(engine)) {
@@ -100,7 +99,7 @@ export async function sendLeftCheckIns(engine: Engine): Promise<number> {
     if (!kind.startsWith('check-in:') || beingPlaced.has(draft.id)) continue;
     beingPlaced.add(draft.id);
     try {
-      await send(engine, draft, undefined);
+      await send(engine, draft);
       sent += 1;
     } finally {
       beingPlaced.delete(draft.id);
