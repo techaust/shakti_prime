@@ -330,7 +330,17 @@ test('sets a holiday for one company, sees it in its year and takes it off again
   await expect(day).toHaveAttribute('aria-pressed', 'true');
   await expect(date).toHaveValue(dmy(iso));
   await expectNoAxeViolations(page);
-  await snap(page, 'settings-holiday-form', { element: main(page) });
+  // Next year's month moves with the year of the run: its days, its name and the day chosen.
+  const month = page.getByRole('group', { name: 'Day' });
+  await snap(page, 'settings-holiday-form', {
+    element: main(page),
+    mask: [
+      month.getByRole('table'),
+      month.getByText(monthOf(iso)),
+      date,
+      month.getByText(named(iso, 'long'), { exact: true }),
+    ],
+  });
   await page.getByLabel('Name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Save and add another' }).click();
   await expect(page.getByText('Holiday saved.')).toBeVisible();
@@ -399,8 +409,8 @@ test('sets a holiday for one company, sees it in its year and takes it off again
     .getByRole('button', { name: 'Remove the holiday' })
     .click();
   await expect(rowOf(list, second)).toHaveCount(0);
-  // The keyboard stays among the holidays: on another one's More, or on Add a holiday.
-  await expect(page.locator('button:focus')).toHaveAccessibleName(/^(Actions for |Add a holiday$)/);
+  // The keyboard stays among the holidays: on the button of the one beside it, or on Add a holiday.
+  await expect(page.locator('button:focus')).toHaveAccessibleName(/^(Rename |Add a holiday$)/);
 });
 
 test.describe('offices', () => {
