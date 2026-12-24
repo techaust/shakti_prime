@@ -193,8 +193,18 @@ describe('agents.settings.save', () => {
       ...agent,
       permissions: [...agent.permissions, { key: 'agents.autonomy.write', scope: 'all' }],
     };
-    for (const who of [gm, accounts, caller, agent, armed]) {
-      await expect(save(who, input)).rejects.toMatchObject({ code: 'forbidden' });
+    for (const who of [gm, accounts, caller]) {
+      // By the command's own permission, before the table's policy is asked.
+      await expect(save(who, input)).rejects.toMatchObject({
+        code: 'forbidden',
+        details: { permission: 'agents.autonomy.write', scope: 'all' },
+      });
+    }
+    for (const who of [agent, armed]) {
+      await expect(save(who, input)).rejects.toMatchObject({
+        code: 'forbidden',
+        ...reason('people_only'),
+      });
     }
     expect(await settingsNow()).toEqual({});
   });

@@ -47,8 +47,8 @@ async function run(at: string, costPaise = 0, entityId = E): Promise<string> {
 }
 
 describe('agents.record.weeks: approvals', () => {
-  // A Monday, some whole number of weeks after Monday 1 January 1990.
-  const monday = Date.UTC(1990, 0, 1) + Math.floor(Math.random() * 900) * 7 * 86_400_000;
+  // A Monday, some whole number of weeks after Monday 3 January 1949.
+  const monday = Date.UTC(1949, 0, 3) + Math.floor(Math.random() * 3_000) * 7 * 86_400_000;
   const day = (n: number) => new Date(monday + n * 86_400_000).toISOString().slice(0, 10);
   const [FROM, TO] = [day(0), day(20)];
 
@@ -160,7 +160,12 @@ describe('agents.spend.summary', () => {
   const paise = (rupees: string) => Math.round(Number(rupees) * 100);
 
   it('sets this month beside last month to the same day, for the company or for all', async () => {
-    const before = { one: await viewed(inCompany()), all: await viewed(executive) };
+    const onTenth = () => viewed(inCompany(), new Date(`${march}10T09:00:00+05:30`));
+    const before = {
+      one: await viewed(inCompany()),
+      all: await viewed(executive),
+      tenth: await onTenth(),
+    };
     await run(`${march}31T00:10:00+05:30`, 1);
     await run(`${march}31T23:50:00+05:30`, 2);
     await run(`${march}01T00:10:00+05:30`, 10);
@@ -179,8 +184,8 @@ describe('agents.spend.summary', () => {
     expect(more('one', 'lastMonthToSameDay')).toBe(300);
     expect(more('all', 'today')).toBe(70_003);
     // On the 10th, last month counts to its own 10th.
-    const tenth = await viewed(inCompany(), new Date(`${march}10T09:00:00+05:30`));
-    expect(paise(tenth.lastMonthToSameDay)).toBe(paise(after.one.lastMonthToSameDay) - 100);
+    const tenth = await onTenth();
+    expect(paise(tenth.lastMonthToSameDay) - paise(before.tenth.lastMonthToSameDay)).toBe(200);
     // A General Manager reads the same figures of their company.
     expect(await viewed(gm)).toEqual(after.one);
   });
