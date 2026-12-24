@@ -1,15 +1,7 @@
 seat: 20
 max_agents: 2
-updated: 24-12-2026 05:59 UTC
+updated: 24-12-2026 09:16 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 846
-role: build
-branch: feat/vs-people
-run_file: docs/runs/phase7/vs-people.md
-wait_for: none
-done_when: report: vs-people done
-note: Continue, after the review of the team figures: the lead's answers stand at the end of the report. Take in origin/feat/vs-shell (its line with the teams and the error sentences comes with it) and vs-money's newest state. The screens: my work (leave, attendance, my figures), attendance, leave to decide, staff and one person, incentives, salary sheets, each as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost. Change nothing under components/shell or components of the kit: what is missing you report. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10.
 
 lane: 852
 role: review
