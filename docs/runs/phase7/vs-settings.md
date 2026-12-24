@@ -480,6 +480,54 @@ Then `report: vs-settings fixes` with your scores and the list of pictures; seat
 
 4,646 answers and none different; the rest joins the round: **D1 and D3** are H1. **D2:** a rate or a split nobody has used yet (no quote, order, invoice or price that carries it) can be taken back by whoever may set it, with its reason in the trail; one that was used cannot, and the refusal says so; a sooner rate may be set before one that is to come, which then follows it. The command by the recipe of `add-command`, with its denied, wrong-company and happy tests. **D5** is M8, for sign-ins and phones. **D7:** the check character, and a GSTIN another company of the group has is refused by name. **D8:** the trail names what changed of a bank account, never the figures. **D9:** numbers out of use, their reference and the DLT header to `admin.entities.write` alone. **D4 and D6** go to `fix/fu-person-leaves`.
 
+### 24-12-2026, seat 16 (lane 944): the fix round
+
+**Not finished: the journeys on a fresh database and the one clean run of the security suite are still to be made.** What is below was tried on a database earlier suites had used.
+
+**Open, first**
+- **H2, the bank account overwritten by an older form, is not mended here.** `report: fu-read-then-done helper` (3d0ad48d4) came during the round, but the lead's later entry there has its review's faults mended first (`helper mends`) and the areas take the helper from `main`. To take it now would be to build on a helper that was sent back, with 541 commits of `main`. For the lead: say so if it is wanted all the same.
+- **M1, D4, D6:** the command is `fix/fu-person-leaves`'s. Here are only the sentence and the way in.
+- `main` was not taken in.
+
+**What was done.** "Failed first" is the new test run against the code as it was at 8ef955a71, by putting the old files back; H1 and D3 by taking the conversion out, which is what the old code did.
+
+| No. | Done | Test, and how it failed on the old code |
+|---|---|---|
+| H1, D1, D3 | A person types and reads the last day. The two ways to end a rate meet in `packages/domain/src/tax/last-day.ts` alone; the engine and the tables are unchanged. Pages, dialogs, help and trail say "Last day" | `last-day.test.ts`, `tax.test.ts`, `quotes.test.ts`: the day before, the day, the day after, through the engine, for a code, an item, a split and a kit. Without the conversion 10 unit and 9 Postgres tests fail |
+| H2 | Left, above | |
+| M1 | Somebody who never signed in is told to be sent to *Forgot your password?* | `roles-form.test.tsx`: the old sentence promised their own password |
+| M2 | *No access* says how many open leads stay, with *Move all leads*; Needs you names somebody at work whose leads were left in a company | `roles-form.test.tsx`, `people.test.ts`: neither was said |
+| M3, D7 | The check character is checked in `EntityGstinSchema`, which companies, vendors, the vendor import and customers use; a GSTIN another company has is refused by its name, and by a unique index for two at once | `gstin.test.ts`, `update-entity.test.ts`, `import-vendors.test.ts`, `company-gstin.test.ts`: the wrong one was saved |
+| M4 | 26 reasons, given by the schemas, each with its sentence | `actions.test.ts`: 13 values of a company and bank, 2 of an invitation, 4 of a rate and split; each answered `validation_failed` |
+| M5 | *Applying now*, *Still to come*, then the earlier ones; a first day more than a year away is asked about | `tax-settings-screen.test.tsx`: the old page had no such parts and no question. `tax.test.ts` holds the page's rule to the engine's |
+| M6 | A question that names what stops, for which company and number | `channels-dialog.test.tsx`: one press did it |
+| M7 | A message is switched off without a template, and on only with one | `message-form.test.tsx`, `whatsapp-quotes.test.ts`: refused |
+| M8, D5 | One rule, `assertPersonInRequest()`, for a person, their sign-ins and their phones | `admin-lists.test.ts`, `field-foundation.test.ts`: both reads answered |
+| L1 | The boxes are counted after the draw | `tax-settings-screen.test.tsx`: Cancel lost the date with no question |
+| L2 | Each wrong payment says so at its own box, the first has the focus, and the older failure goes | `terms-editor.test.ts` holds the form's rules to the schema's. **Not shown failing:** the old form had no such function |
+| L3 | "This browser", without a Sign out beside it | `people.test.tsx`: not marked |
+| L4 | "Look for them in People", at the email | `admin-users.test.ts`, `actions.test.ts`: no box was named |
+| L5 | The band names the companies, with how many in each | `people.test.tsx`: not named |
+| L6 | The badges in these rows wrap on a phone (`wrapping-badge.tsx`; the kit's badge is unchanged). Main's People page did the same, and is mended too | Measured at 400 px and twice the text: 496, 412 and 423 before, 400 after. `settings-people.spec.ts` keeps it. A long role in a closed `select` is still cut by the browser |
+| L7 | The role on the line of its company's name, still 44 px high | `settings-people.spec.ts`. **Not run on the old code** |
+| D2 | `tax.rate.take_back`, `tax.composite.take_back`, with a reason; one a quote, an order or a purchase order carries is refused; a sooner rate goes before one to come | `tax.test.ts`, `quotes.test.ts`, `tax-take-back.test.ts`: denied, one company, happy, a quote made at the same moment. New commands, so nothing old to fail |
+| D8 | The trail says whether an account was recorded and which parts changed, no digit of it | `bank-details.test.ts`: trail, event and notices searched for every figure and the last four digits, which the old trail held |
+| D9 | Numbers out of use, their reference and DLT header by `admin.entities.write` alone, in the read and in the action | `dial-rules.test.ts`, `actions.test.ts`, each role: a General Manager was answered |
+
+**Migrations:** 0459 to 0462, to be renumbered: `planned_to` and its indexes; the two definers that take back and `app.unused_tax_rows()`; a milestone without a template and `entities_gstin_unique`; `app.company_with_gstin()`. **0461 fails on a database where two companies have one GSTIN**; none is hosted.
+
+**Decided here, for the lead to overrule**
+- Tally's own GSTIN schema stays by shape alone: a mistyped one in the accountant's books must not lose a voucher.
+- The phone number's sentence comes from the shared schema, so every form that takes one now names it, not this slice's alone.
+- `planned_to` keeps the end a person gave when a sooner rate shortens it, so that taking that one back gives it back.
+- Opening Prices and tax to take a rate back is for whoever may set it, for every company.
+
+**Test data put right,** made-up GSTINs with a wrong check character: `update-entity`, `customer-edits`, `unmasked-fields`, `actions`, `companies`, `settings-company.spec.ts`, `setup/reconciliation.ts`, the print fixtures. Seeds hold none. Left, since they never pass the schema: contracts `api/fixtures.ts`, `masking/model-text.test.ts`; domain `redact`, `tax`, `golden`, `input-masking`, `export`, `logger`, `sizing-agent`; db `vendors.test.ts`; web `company.test.tsx` and the Tally and print template tests; the connector's.
+
+**For other slices:** referral rules (`crm.commission_rule.set`, `vs-settings-work`) and price lists (`price-master-screen.tsx`, `vs-prices`) show their end date as H1 did, the first day without.
+
+**Plans,** 506 rates, `EXPLAIN (ANALYZE)`: the list of rates 0.54 ms, the unused ones 0.34 ms. The quote, order and purchase order lines were few (35, 22, 4), read whole; with full reads turned off the plan takes the three new indexes, 0.36 ms. Not tried on a large number of lines.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
