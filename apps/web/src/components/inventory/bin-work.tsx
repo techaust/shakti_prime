@@ -195,10 +195,13 @@ export function WorkLines({
           {(all ? lines : lines.slice(0, LINES_SHOWN)).map((line) => {
             const words = (
               <>
-                <span className="bg-surface-2 max-w-24 min-w-11 shrink-0 rounded-md px-2 py-2 text-center font-semibold break-all">
-                  <span className="sr-only">{t('bin')} </span>
-                  {line.bin ?? t('noBin')}
-                </span>
+                {/* What is picked has left its bin. */}
+                {line.bin === undefined ? null : (
+                  <span className="bg-surface-2 max-w-24 min-w-11 shrink-0 rounded-md px-2 py-2 text-center font-semibold break-all">
+                    <span className="sr-only">{t('bin')} </span>
+                    {line.bin}
+                  </span>
+                )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="font-semibold break-words">{line.name}</span>
                   <span className="text-text-muted">{line.detail}</span>

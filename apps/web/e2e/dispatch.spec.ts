@@ -300,7 +300,9 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await page.goto(sheet);
       await sendOff(page);
       await recordArrival(page);
-      await expect(page.getByText(DISPATCH_JOURNEY.serial[projectName()]).first()).toBeVisible();
+      await expect(
+        page.getByText(DISPATCH_JOURNEY.serial[projectName()]).filter({ visible: true }).first(),
+      ).toBeVisible();
       await expectNoAxeViolations(page);
       // The notice that it was delivered fades on its own; the picture waits for it.
       await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });

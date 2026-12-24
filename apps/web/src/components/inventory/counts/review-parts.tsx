@@ -42,6 +42,11 @@ export async function ReviewBand({
     );
   }
   if (count.state === 'posted') return null;
+  if (progress.itemsInBins === 0 && count.state !== 'review') {
+    return (
+      <WaitBand tone="others" title={t('none')} detail={t('noneNote')} who={t('storeCounts')} />
+    );
+  }
   if (left > 0 || count.state !== 'review') {
     return (
       <WaitBand

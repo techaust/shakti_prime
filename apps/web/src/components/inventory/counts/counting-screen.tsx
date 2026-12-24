@@ -137,6 +137,19 @@ export function CountingScreen({
     </Button>
   ) : undefined;
 
+  const addUnlisted = (
+    <Button
+      ref={addButton}
+      variant={rows.length === 0 ? 'secondary' : 'ghost'}
+      onClick={() => {
+        setAdding(true);
+      }}
+    >
+      <AddIcon aria-hidden />
+      {t('addUnlisted')}
+    </Button>
+  );
+
   return (
     <Page
       width="form"
@@ -145,7 +158,7 @@ export function CountingScreen({
       description={
         live
           ? left === 0
-            ? t('allCounted')
+            ? t(progress.itemsInBins === 0 ? 'noneListed' : 'allCounted')
             : t('progress', { count: left, all: progress.itemsInBins })
           : t('closed')
       }
@@ -171,7 +184,9 @@ export function CountingScreen({
       {live ? null : (
         <NoticeBand
           tone={count.state === 'cancelled' ? 'plain' : 'done'}
-          title={t(`ended.${count.state === 'cancelled' ? 'cancelled' : 'sent'}`)}
+          title={t(
+            `ended.${count.state === 'cancelled' || count.state === 'posted' ? count.state : 'sent'}`,
+          )}
           {...(count.cancelReason === null ? {} : { detail: count.cancelReason })}
         />
       )}
@@ -235,9 +250,12 @@ export function CountingScreen({
         </WorkCard>
       )}
       {live && rows.length === 0 && current === undefined ? (
-        <EmptyState title={t('empty')} message={t('emptyNote')} />
-      ) : null}
-      {live ? (
+        <EmptyState
+          title={t('empty')}
+          message={t('emptyNote')}
+          {...(bins.length === 0 ? {} : { action: addUnlisted })}
+        />
+      ) : live ? (
         <WorkLines
           title={t('next')}
           lines={waiting
@@ -252,20 +270,7 @@ export function CountingScreen({
             setChosen(waiting.find((row) => keyOf(row) === id));
           }}
         >
-          {bins.length === 0 ? null : (
-            <div>
-              <Button
-                ref={addButton}
-                variant="ghost"
-                onClick={() => {
-                  setAdding(true);
-                }}
-              >
-                <AddIcon aria-hidden />
-                {t('addUnlisted')}
-              </Button>
-            </div>
-          )}
+          {bins.length === 0 ? null : <div>{addUnlisted}</div>}
         </WorkLines>
       ) : null}
       <WorkLines

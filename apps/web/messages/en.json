@@ -10378,7 +10378,7 @@
         "allBins": "All bins",
         "binChoice": "{bin}: {count, plural, =0 {all counted} one {# item left} other {# items left}}",
         "progress": "{count, number} of {all, number} items left to count",
-        "empty": "Nothing is listed in this bin",
+        "empty": "Nothing is listed here",
         "counted": "Counted",
         "recount": "Count this one again",
         "youEntered": "You entered {qty}",
@@ -10398,7 +10398,7 @@
         "closed": "The counting is over.",
         "reviewLink": "Review this count",
         "allCounted": "Every item is counted.",
-        "emptyNote": "Add what you find here.",
+        "emptyNote": "Add what you find, then count it.",
         "look": "Count what you see on the shelf.",
         "scanEach": "Scan each serial number",
         "countIn": "{unit, select, set {Count in sets} metre {Count in metres} kg {Count in kilograms} litre {Count in litres} kw {Count in kW} hour {Count in hours} other {Count them}}",
@@ -10412,12 +10412,14 @@
         "failed": "The count did not load",
         "ended": {
           "sent": "This count is sent for review",
-          "cancelled": "This count was cancelled"
+          "cancelled": "This count was cancelled",
+          "posted": "This count is finished"
         },
         "sendTitle": "Send the count of {hub} for review?",
         "sendDetail": "The Inventory Manager checks it. You can no longer change what is counted, unless one is asked for again.",
         "sendKeep": "Go on counting",
-        "sendFailed": "The question did not open. Try again."
+        "sendFailed": "The question did not open. Try again.",
+        "noneListed": "The records list nothing to count here."
       },
       "printSheet": {
         "title": "Stock count sheet",
@@ -10512,7 +10514,9 @@
           "sameNote": "Posting it closes the count. No stock changes.",
           "differ": "{count, number} of {all, number} items differ from the records",
           "differNote": "Check them, or have one counted again. Then post the count, and the stock changes to what was found.",
-          "post": "Post the count"
+          "post": "Post the count",
+          "none": "The records list nothing to count here",
+          "noneNote": "The store adds what it finds, then sends the count for review. Or cancel it."
         }
       },
       "cancelCount": "Cancel the count",
