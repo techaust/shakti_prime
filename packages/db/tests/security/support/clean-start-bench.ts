@@ -21,6 +21,7 @@ import postgres from 'postgres';
 import { folderCopies } from '../../../src/clean-start/copy-store';
 import { folderFiles } from '../../../src/clean-start/files-store';
 import type { CleanStartTools } from '../../../src/clean-start/run';
+import { migrationHashes } from '../../../src/clean-start/known';
 import { PRE_LAUNCH_MARK } from '../../../src/database-marks';
 import { requireEnv } from '../../../src/env';
 import { assertLocalDatabase } from '../../../src/testing/local-database';
@@ -39,6 +40,11 @@ const TABLES = `
   create table public.stock_movements (id int primary key, qty numeric(12,2), "to" text);
   create table public.audit_logs (id uuid default gen_random_uuid(),
     created_at timestamptz not null default now()) partition by range (created_at);
+  create schema drizzle;
+  create table drizzle.__drizzle_migrations (id serial primary key, hash text not null, created_at bigint);
+  insert into drizzle.__drizzle_migrations (hash) values ${migrationHashes()
+    .map((hash) => `('${hash}')`)
+    .join(', ')};
   create schema audit_partitions;
   create table audit_partitions.audit_logs_default partition of public.audit_logs default;`;
 
@@ -102,7 +108,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
       async empty(tx) {
         await own(tx);
         await tx.unsafe(
-          `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions;
+          `drop table if exists public.audit_logs cascade; drop schema if exists audit_partitions, drizzle cascade;
            drop table if exists public.principals, public.entities, public.stock_movements, ${RECORD_TABLES.map((t) => `public.${t}`).join(', ')}`,
         );
         await worked('empty');
@@ -300,7 +306,7 @@ esac
       const sha = createHash('sha256').update(bytes).digest('hex');
       const tables = await admin<{ schema: string; name: string }[]>`
         select schemaname as schema, tablename as name from pg_tables
-         where schemaname in ('public', 'audit_partitions') and tablename <> 'audit_logs'
+         where schemaname in ('public', 'audit_partitions', 'drizzle') and tablename <> 'audit_logs'
          order by 1, 2`;
       writeFileSync(
         join(pgTools, 'list'),

@@ -1,4 +1,4 @@
-const LOCAL_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
+import { plainAddress, THIS_MACHINE } from '../project-address';
 
 /**
  * The suites migrate, seed, disable an append-only trigger and leave test users behind, so they
@@ -9,13 +9,12 @@ export function assertLocalDatabase(
   url: string,
   allowRemote = process.env.ALLOW_REMOTE_TEST_DB === '1',
 ): void {
-  let host: string;
-  try {
-    host = new URL(url).hostname;
-  } catch {
+  if (allowRemote) return;
+  const host = plainAddress(url)?.hostname;
+  if (host === undefined) {
     throw new Error('the test database address cannot be read; refusing to run the suites');
   }
-  if (!LOCAL_HOSTS.has(host) && !allowRemote) {
+  if (!THIS_MACHINE.has(host)) {
     throw new Error(
       `the suites run only against a local database; refusing ${host}. Set ALLOW_REMOTE_TEST_DB=1 to override.`,
     );

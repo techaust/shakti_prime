@@ -12,6 +12,9 @@ describe('database connections (AUDIT M11)', () => {
     expect(isLocalDatabase('postgres://u:p@localhost/db')).toBe(true);
     expect(isLocalDatabase('postgres://u:p@postgres:5432/db')).toBe(true);
     expect(isLocalDatabase(hosted)).toBe(false);
+    // The driver goes where the settings say, not to the host before them.
+    expect(isLocalDatabase(`${local}?host=db.example.com`)).toBe(false);
+    expect(isLocalDatabase('postgres://u:p@localhost,db.example.com:5432/db')).toBe(false);
   });
 
   it('connects locally without TLS, and names the pool', () => {

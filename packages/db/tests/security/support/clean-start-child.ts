@@ -15,6 +15,8 @@ const end = (point: string): Promise<void> => {
   // The signal ends the process; nothing after this point may run.
   return new Promise(() => undefined);
 };
+/** The first day is checked twice: before the files, and inside the last transaction. */
+let checks = 0;
 /** The lines that stand between two steps with no work of their own. */
 const LINES: Record<string, string> = {
   'The database is emptied': 'emptied',
@@ -39,6 +41,9 @@ await cleanStart(
         if (line.startsWith(start) && point === at) process.kill(process.pid, 'SIGKILL');
       }
     },
-    worked: end,
+    worked: async (step) => {
+      checks += step === 'problems' ? 1 : 0;
+      await end(step === 'problems' && checks === 2 ? 'last' : step);
+    },
   }),
 );

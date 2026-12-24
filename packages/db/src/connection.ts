@@ -1,14 +1,12 @@
 import type { Options } from 'postgres';
+import { plainAddress, THIS_MACHINE } from './project-address';
 
 /** A database on this machine or in the CI service container; everything else is hosted. */
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]', 'postgres']);
+const LOCAL_HOSTS = new Set([...THIS_MACHINE, 'postgres']);
 
 export function isLocalDatabase(url: string): boolean {
-  try {
-    return LOCAL_HOSTS.has(new URL(url).hostname);
-  } catch {
-    return false;
-  }
+  const address = plainAddress(url);
+  return address !== undefined && LOCAL_HOSTS.has(address.hostname);
 }
 
 /**

@@ -61,7 +61,7 @@ const OBJECTS = { 'Fn::Sub': '${FilesBucket.Arn}/*' };
 const BUCKET = { 'Fn::GetAtt': ['FilesBucket', 'Arn'] };
 
 describe('the file storage template', () => {
-  it('makes the one environment's stack, production, and takes no other name', () => {
+  it('makes the stack of the one environment, production, and takes no other name', () => {
     expect(template.Parameters.EnvironmentName?.AllowedValues).toEqual(['production']);
     expect(bucket.BucketName).toEqual({ 'Fn::Sub': 'shakti-prime-${EnvironmentName}-files' });
     expect(template.Resources.FilesBucket?.DeletionPolicy).toBe('Retain');
@@ -282,7 +282,7 @@ describe('the app stack', () => {
     Resource: '*',
   };
 
-  it('makes the one environment's stack, named after it', () => {
+  it('makes the stack of the one environment, named after it', () => {
     expect(app.Parameters.EnvironmentName?.AllowedValues).toEqual(['production']);
     expect(executionRole.RoleName).toEqual({ 'Fn::Sub': 'shakti-prime-app-${EnvironmentName}' });
     const secret = resourceOf(app, 'AppSecret', 'AWS::SecretsManager::Secret');

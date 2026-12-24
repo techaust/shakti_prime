@@ -1,9 +1,11 @@
 import postgres from 'postgres';
+import { createHash } from 'node:crypto';
+import { APP_SCHEMAS } from '../app-schemas';
 import { connectionOptions } from '../connection';
-import { madeUpDataOnly, readDatabaseMarks } from '../database-marks';
+import { madeUpDataOnly, readDatabaseMarks, STARTED_FRESH } from '../database-marks';
 import { differingTables, type TableContents } from './contents';
 import type { NamedCopy } from './copy';
-import { APP_SCHEMAS, madeByMigrations, migrationTexts, strangersIn } from './known';
+import { madeByMigrations, migrationHashes, migrationTexts, strangersIn } from './known';
 import { CleanStartRefused, refuse } from './refusal';
 
 /** What the person is told of by name, each with its table. */
@@ -22,11 +24,11 @@ export interface DatabaseCount {
 }
 
 /** Where the database stands: marked and full, or emptied by a run that never ended. */
-export type Phase = { kind: 'first' } | { kind: 'again'; copy: string };
+export type Phase = { kind: 'first' } | { kind: 'again'; copy: string; migrations: string };
 
 const NOTE = 'shakti clean start under way: ';
 const WHOLE_NOTE =
-  /^shakti clean start under way: since \d{4}-\d{2}-\d{2}T[\d:.]+Z, copy (backups\/\S+\.dump), version \S+, SHA-256 [0-9a-f]{64}$/;
+  /^shakti clean start under way: since \d{4}-\d{2}-\d{2}T[\d:.]+Z, copy (backups\/\S+\.dump), version \S+, SHA-256 [0-9a-f]{64}, migrations ([0-9a-f]{64})$/;
 
 /** Postgres gave up a lock that another session holds. */
 const BUSY = new Set(['55P03', '40P01']);
@@ -63,12 +65,13 @@ export function assertOneSession(sessions: readonly number[]): void {
 
 export async function phaseIn(tx: postgres.ISql): Promise<Phase> {
   const marks = await readDatabaseMarks(tx);
-  if (marks.live) refuse('live');
+  const note = WHOLE_NOTE.exec(marks.database ?? '');
+  // Emptied and barred, so nobody works in it: that mark was set too soon, and has a way back.
+  if (marks.live) refuse(note === null ? 'live' : 'live-too-early');
   if (madeUpDataOnly(marks)) return { kind: 'first' };
   if (marks.database === null || marks.database === '') refuse('no-mark');
-  const note = WHOLE_NOTE.exec(marks.database);
-  if (note?.[1] === undefined) refuse('other-mark');
-  return { kind: 'again', copy: note[1] };
+  if (note?.[1] === undefined || note[2] === undefined) refuse('other-mark');
+  return { kind: 'again', copy: note[1], migrations: note[2] };
 }
 
 interface Table {
@@ -102,7 +105,8 @@ export async function countIn(tx: postgres.ISql): Promise<DatabaseCount> {
   // One statement, so every table is read at the same moment. The names come from the catalogue.
   const rows = await tx.unsafe<{ plain: string; n: string }[]>(
     tables
-      .filter((t) => t.leaf)
+      // The migrator's record of what it applied is no record of anybody's.
+      .filter((t) => t.leaf && !t.plain.startsWith('drizzle.'))
       .map((t) => `select ${literal(t.plain)} as plain, count(*)::text as n from ${t.name}`)
       .join(' union all '),
   );
@@ -145,6 +149,32 @@ export async function recordsIn(tx: postgres.ISql): Promise<number> {
     records += row?.n ?? 0;
   }
   return records;
+}
+
+/** One name for this folder's migrations, for the note a run leaves. */
+const migrationsName = () => createHash('sha256').update(migrationHashes().join()).digest('hex');
+
+/**
+ * Refuses unless the database has exactly this folder's migrations, each as it is here: it is made
+ * again from them, and must be the release that production runs. An emptied one names them in its note.
+ */
+export async function assertOwnMigrations(tx: postgres.ISql): Promise<void> {
+  const phase = await phaseIn(tx);
+  if (phase.kind === 'again' && phase.migrations !== migrationsName()) refuse('other-migrations');
+  const [record] = await tx<{ there: boolean }[]>`
+    select to_regclass('drizzle.__drizzle_migrations') is not null as there`;
+  if (record?.there !== true) {
+    if (phase.kind === 'again') return;
+    refuse('not-the-app', '__drizzle_migrations');
+  }
+  const applied = await tx<{ hash: string }[]>`select hash from drizzle.__drizzle_migrations`;
+  const here = new Set(migrationHashes());
+  const there = new Set(applied.map((row) => row.hash));
+  const more = [...there].filter((hash) => !here.has(hash)).length;
+  const fewer = [...here].filter((hash) => !there.has(hash)).length;
+  if (more + fewer > 0) {
+    refuse('other-migrations', `${String(more)} only there, ${String(fewer)} only here`);
+  }
 }
 
 /** Refuses when something stands here that neither the app nor Supabase made, naming all of it. */
@@ -204,6 +234,7 @@ export async function assertRights(
   const takenBack = new Error('the trial is taken back');
   const attempts: [string, (sp: postgres.TransactionSql) => Promise<void>][] = [
     ["change the database's mark", clearNote],
+    ['write the day of the clean start', noteStartedFresh],
     ["bar the app's logins", (sp) => setLogins(sp, logins, false)],
     ["let the app's logins back in", (sp) => setLogins(sp, logins, true)],
   ];
@@ -348,6 +379,7 @@ export class CleanStartDatabase {
   /** Refuses when something unknown stands here, or this login may not do all that the run needs. */
   async assertReady(logins: readonly string[]): Promise<void> {
     await this.transaction(async (tx) => {
+      await assertOwnMigrations(tx);
       await assertNoStrangers(tx, logins);
       await assertRights(tx, logins);
     });
@@ -460,7 +492,7 @@ export async function noteUnderWay(
 ): Promise<void> {
   // A second run keeps the first one's note, which names the copy that holds the records.
   if (copy === undefined) return;
-  const note = `${NOTE}since ${now.toISOString()}, copy ${copy.key}, version ${copy.version}, SHA-256 ${copy.sha256}`;
+  const note = `${NOTE}since ${now.toISOString()}, copy ${copy.key}, version ${copy.version}, SHA-256 ${copy.sha256}, migrations ${migrationsName()}`;
   if (!WHOLE_NOTE.test(note)) refuse('work-failed', 'the note could not be written');
   await onThisDatabase(
     tx,
@@ -473,5 +505,17 @@ export async function clearNote(tx: postgres.ISql): Promise<void> {
   await onThisDatabase(
     tx,
     tx`select format('comment on database %I is null', current_database()) as statement`,
+  );
+}
+
+/**
+ * Leaves the day of the clean start in the place of the go-live mark, where any words refuse: from
+ * here on no mark set by hand lets this tool, the demo data or the load test in again.
+ */
+export async function noteStartedFresh(tx: postgres.ISql): Promise<void> {
+  await onThisDatabase(
+    tx,
+    tx`select format('comment on schema public is %L',
+         ${STARTED_FRESH}::text || to_char(now() at time zone 'Asia/Kolkata', 'DD-MM-YYYY')) as statement`,
   );
 }

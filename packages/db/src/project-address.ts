@@ -9,6 +9,22 @@ export const THIS_MACHINE: ReadonlySet<string> = new Set([
   '[::1]',
 ]);
 
+/**
+ * A database address read as the driver will use it, or undefined. postgres.js takes `a,b` as two
+ * hosts, and lets an address's own settings (`?host=…`) name another host than the one that stands
+ * before them, so an address with either says nothing about where it leads and is not read at all.
+ */
+export function plainAddress(address: string): URL | undefined {
+  if (/[?#,\s]/.test(address) || address.indexOf('@') !== address.lastIndexOf('@'))
+    return undefined;
+  try {
+    const url = new URL(address);
+    return /^postgres(ql)?:$/.test(url.protocol) ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** A Supabase project ref: twenty lower-case letters. */
 export const PROJECT_REF = /^[a-z]{20}$/;
 

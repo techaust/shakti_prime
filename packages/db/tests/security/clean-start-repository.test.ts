@@ -4,15 +4,17 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { afterAll, describe, expect, it } from 'vitest';
-import { GO_LIVE_PLACE, PRE_LAUNCH_MARK, readDatabaseMarks } from '../../src/database-marks';
+import {
+  GO_LIVE_MARK,
+  GO_LIVE_PLACE,
+  PRE_LAUNCH_MARK,
+  readDatabaseMarks,
+  STARTED_FRESH,
+} from '../../src/database-marks';
+import { APP_SCHEMAS } from '../../src/app-schemas';
 import { assertOwnShell } from '../../src/clean-start/address';
 import { countIn } from '../../src/clean-start/database';
-import {
-  APP_SCHEMAS,
-  madeByMigrations,
-  migrationTexts,
-  strangersIn,
-} from '../../src/clean-start/known';
+import { madeByMigrations, migrationTexts, strangersIn } from '../../src/clean-start/known';
 import { requireEnv } from '../../src/env';
 import { closeDb } from '../../src/testing/index';
 
@@ -96,7 +98,12 @@ describe('the mark of go-live', () => {
   it('is set by nothing in the repository', () => {
     expect(GO_LIVE_PLACE).toBe('the comment on the schema public');
     const files = filesWith('comment\\s+on\\s+schema').filter((f) => !ownTest(f));
-    expect(files.filter((f) => !DOCUMENTS.includes(f))).toEqual([]);
+    expect(files).toEqual([...DOCUMENTS, `${TOOL}/database.ts`, `${TOOL}/refusal.ts`]);
+    // The day of the clean start, which refuses as that mark does, and the words that take one off.
+    const written = readFileSync(join(root, TOOL, 'database.ts'), 'utf8');
+    expect(written.match(/comment on schema[^']*/g)).toEqual(['comment on schema public is %L']);
+    expect(written).toContain('${STARTED_FRESH}::text ||');
+    expect(GO_LIVE_MARK.startsWith(STARTED_FRESH)).toBe(false);
     expect(filesWith('shakti live').filter((f) => !ownTest(f))).toEqual([
       ...DOCUMENTS,
       'packages/db/src/database-marks.ts',
@@ -156,6 +163,11 @@ describe('the clean start', () => {
   it('is named by no workflow, action, script, seed, migration, setting or app', () => {
     const files = filesWith(names).filter((f) => !ownTest(f) && !inFolder(TOOL)(f));
     expect(files).toEqual(DOCUMENTS);
+  });
+
+  it('has a switch for its rehearsal that only the tests set', () => {
+    const files = filesWith('rehearsal: true|rehearsal = true').filter((f) => f.includes('db/'));
+    expect(files.filter((f) => !ownTest(f))).toEqual([]);
   });
 
   it('is imported by nothing outside its folder and its tests', () => {

@@ -51,6 +51,9 @@ export function readKeptLine(line: string, kind: 'hosted' | 'local'): NamedCopy 
   return { key, version, sha256: sha, keptAt };
 }
 
+/** The backup locks each copy for a day and then removes it (infra/aws/backups.yaml). */
+export const keptUntil = (keptAt: Date) => new Date(keptAt.getTime() + 24 * HOUR_MS);
+
 /** Refuses a copy started more than an hour before `now`, the database's time. */
 export function assertWithinTheHour(at: Date, now: Date): void {
   if (now.getTime() - at.getTime() > HOUR_MS) refuse('copy-too-old', at.toISOString());
