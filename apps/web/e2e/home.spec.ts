@@ -97,8 +97,11 @@ async function byKeyboard(page: Page): Promise<{ parts: string[]; backUp: number
     await page.keyboard.press('Tab');
     const at = await page.evaluate(() => {
       const on = document.activeElement;
-      const part = on?.closest('main [role="group"], main section[aria-labelledby]');
-      if (on === null || part === null || part === undefined) return null;
+      // The part itself, not a choice of a period that stands inside it.
+      const part = [
+        ...document.querySelectorAll('main [role="group"], main section[aria-labelledby]'),
+      ].find((p) => p.contains(on));
+      if (part === undefined) return null;
       const title = part.getAttribute('aria-labelledby');
       const { x, y } = part.getBoundingClientRect();
       return {
@@ -108,7 +111,6 @@ async function byKeyboard(page: Page): Promise<{ parts: string[]; backUp: number
           '',
         x,
         y: y + window.scrollY,
-        inside: on.closest('main') !== null,
       };
     });
     if (at === null) {
