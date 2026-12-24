@@ -189,6 +189,10 @@
       "maxKb": 194,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the leads grid and saved views. Measured 184.5 kB on 22-12-2026, plus 5 %."
     },
+    "/leads/[entityId]/[opportunityId]": {
+      "maxKb": 205,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one lead: its header, its call and its tabs. The stages, the outcomes, the questions, sizing, the quote and the chats load beside the page. Measured 195.6 kB on 24-12-2026, plus 5 %."
+    },
     "/leads/board": {
       "maxKb": 193,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the board and its cards. Measured 183.6 kB on 22-12-2026, plus 5 %."

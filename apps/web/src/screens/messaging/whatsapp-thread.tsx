@@ -179,7 +179,7 @@ export const WhatsAppThread = forwardRef<
             ) : (
               <Link
                 href={customerHref(thread.accountId, entityId)}
-                className="underline decoration-1 underline-offset-4"
+                className="underline underline-offset-4"
               >
                 {name}
               </Link>
@@ -237,7 +237,7 @@ export const WhatsAppThread = forwardRef<
         aria-label={t('messagesLabel')}
         // It scrolls inside itself beside its list, so the keyboard must reach it.
         tabIndex={0}
-        className="flex min-w-0 flex-col gap-2 scroll-pb-4 max-md:scroll-mb-64 md:max-h-[55dvh] md:overflow-y-auto md:pr-1"
+        className="flex min-w-0 flex-col gap-2 max-md:scroll-mb-64 md:max-h-[55dvh] md:overflow-y-auto md:pr-1"
       >
         {byDay(messages).flatMap(({ day, messages: ofDay }) =>
           ofDay.map((message, index) => (
@@ -433,8 +433,8 @@ function MessageItem({
       <div
         className={
           inbound
-            ? 'bg-surface-3 flex max-w-5/6 min-w-0 flex-col gap-1 self-start rounded-xl rounded-bl-sm px-3.5 py-2.5'
-            : 'bg-accent-soft flex max-w-5/6 min-w-0 flex-col gap-1 self-end rounded-xl rounded-br-sm px-3.5 py-2.5'
+            ? 'bg-surface-3 flex max-w-5/6 min-w-0 flex-col gap-1 self-start rounded-xl px-3.5 py-2.5'
+            : 'bg-accent-soft flex max-w-5/6 min-w-0 flex-col gap-1 self-end rounded-xl px-3.5 py-2.5'
         }
       >
         {message.templateName === null ? null : (
