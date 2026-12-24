@@ -313,4 +313,8 @@ Before the last merges (`ba9d2569c` and the commits just before it), on a databa
 - *Time away* lists 200 lines at most and its count has no such end, so they part in a company with more than 200.
 - [phase4](../../03-roadmap-appendix/phase4.md) §7.1's outline still says "the project page's Subsidy tab".
 
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
 ## Review
