@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high |
-| State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys |
-| Next step | a review by another seat, then the pictures in the Linux image |
+| State | built on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys; the last journeys run waits for a fresh database |
+| Next step | the lead makes a fresh database on 54331, the builder runs the journeys on it; then a review by another seat, and the pictures in the Linux image |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -140,7 +140,7 @@ Then the screens. `feat/vs-stock` goes on beside you: agree with its parts, and 
 
 ### 24-12-2026, seat 10 (lane 840), in the cloud: the slice to its end
 
-**Stands on** `feat/vs-stock` at 668891de8, its finished state, which holds `feat/vs-shell` at b53d380c0, and `main` at 4ca005c5c. `main` had nothing newer when the final checks began. Skills loaded: `add-command`, `vercel-react-best-practices`, `web-design-guidelines`. The last one reads its rules from a site this session may not reach, so I went by the design system and by axe.
+**Stands on** `feat/vs-stock` at 37b78a1ce, its finished state, which holds `feat/vs-shell` at b53d380c0, and `main` at 740c52083 (#478), which came after the checks and holds only the secret scan's list. Skills loaded: `add-command`, `vercel-react-best-practices`, `web-design-guidelines`. The last one reads its rules from a site this session may not reach, so I went by the design system and by axe.
 
 #### The commands and the policy, by the lead's answers
 | | What it does now | Refuses |
@@ -246,6 +246,16 @@ On 969169e51, each through the lock. After it came one sentence of the form (03c
 | Lighthouse | not run: CI runs it |
 
 **The final checks found one fault of mine, now mended:** the event of a product found was sent from a helper, so the catalogue named one command where two send it. Both send it themselves now, and `docs/data/events.md` names both.
+
+**Journeys**, on production builds and this lane's used database, pictures not compared:
+
+| Specs | Projects | Result |
+|---|---|---|
+| `warranty`, 5 tests | all three | passed, on the build before the last sentence changed (34 with the sign-ins) |
+| `returns`, 8 tests | all three | **not whole.** Over several runs, on earlier builds of this lane for some: 8 of 8 passed on desktop-dark, 7 of 8 on the phone, 4 of 8 on desktop-light. The tests use up their goods, and each waits for the one before. Not yet passed: on the phone *logs leftovers*; on desktop-light *takes back everything*, *cancels the order*, *reaches the oldest return* and *sees returns and leftovers*. The refusal added last, for too much of a receipt, has not run yet in any |
+| `inventory-home`, `dispatch`, `dispatch-gates`, `procurement`, `customers`, `orders`, `labels`, `job-costs` | desktop-light, phone | 135 passed, 2 skipped |
+
+The whole run in the three projects needs a fresh database, which this lane may not make.
 
 #### Pictures for the lead's prep
 - **New:** `return-form`, `return-to-decide`, `return-send-dialog`, `leftovers-list`, `warranty-start`, `warranty-send-dialog`, `warranty-answer-dialog`.
