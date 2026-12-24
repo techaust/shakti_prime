@@ -1,6 +1,6 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 23:48 UTC
+updated: 24-12-2026 23:59 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1076
@@ -35,13 +35,13 @@ wait_for: report: vs-people-hr fixes
 done_when: review: vs-people-hr check
 note: Your findings by the ways you found them, your scores, and the sheet once more against your own count.
 
-lane: 1051
+lane: 1082
 role: fix
 branch: feat/vs-settings
 run_file: docs/runs/phase7/vs-settings.md
 wait_for: none
 done_when: report: vs-settings ready
-note: Start now: make your slice ready for main while seat 4 checks its fixes; the check's points come on top. The lead's word at the end of the run file says how.
+note: The check of seat 7 is in. The lead's list of 25-12-2026 at the end of the report is all that is left.
 
 lane: 1060
 role: fix
