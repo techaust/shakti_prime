@@ -5,8 +5,8 @@
 | Branch | `fix/fu-early-press` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report |
-| State | briefed |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, Opus 5.6 at high, from 24-12-2026 |
+| State | being built |
 | Next step | try it in a browser first, then the build |
 
 ## Brief
@@ -35,6 +35,24 @@
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### The trial of point 1, 24-12-2026, seat 8
+
+**It is so.** The production build of `main` with `feat/vs-shell`, Chromium, the script files held back by the test and let through later, made-up people. What the browser did:
+
+| Page | Typed, then pressed before the scripts | What went over the line | What the page then showed |
+|---|---|---|---|
+| New lead | the company, the name, the mobile number; Save | `GET /leads/new?entityId=2&pipelineKey=&name=Kamla+Devi+Meena&phone=9829012345&accountType=&language=hinglish&…`, referrer `/leads/new` | the same page with every box empty, nothing saved and no word of it. The address stays in the address bar and in the history after the scripts are in |
+| Customers, the search | a name; Enter | `GET /customers?q=Kamla+Devi+Meena`, referrer `/customers` | the whole list, the box empty: the page does not read `q` |
+| Orders, the search | a name; Enter | `GET /orders?q=Kamla+Devi+Meena`, referrer `/orders` | the same |
+| Settings, my profile, change my password | three phrases; Save | `POST /settings/profile`, multipart: nothing in the address | the page with "That password is not right": the server action's own form, which answers without scripts |
+| Sign-in, forgotten password | the email; the button | nothing: React keeps the form (its `action` is a `javascript:` address, which the page's policy refuses too) | it waits and is sent once the page is ready, as `use-checked-form.ts` says |
+
+- **The referrer:** `Referrer-Policy` is `strict-origin-when-cross-origin`, so what the page asks of our own site after that carries the whole address: 20 script files, 19 reads, the style sheet and the font each had the number in their referrer. Another site would get only our domain. *Leads* and then Back brought the address with the name and the number up again.
+- **The log:** `next start` writes no line for an address, so the app's own log held neither the name nor the number (searched). A hosting's access log writes every address, and the new deployment has one.
+- **How many:** 43 of the 132 staff pages have a form in the HTML the server sends an Executive (seven pages of single records were not reached); on 39 of them it has no `method`, so it goes by its address. A dialog is never among them: the kit's dialogs are drawn in the browser only, so nothing in one can be pressed early.
+- **A plain post is no way out.** The same form posted as text gives the page again with every box empty and no word; posted as multipart, as a file box needs, the framework answers 400 and a bare line, "Invalid Server Actions request", in place of the page (500 when the browser hides where it comes from). So a form is not given `method="post"`: the press itself has to be held.
+- **What was typed is lost in more places than the press.** The company chosen on New lead before the scripts went back to "Choose one" as they arrived, with no press at all. On sign-in an email typed early stays until the page draws itself again (a press that waits for the robot check does that), and then the box is empty: the state behind it never heard the typing.
 
 ### 24-12-2026, the lead: one more point, of the same kind
 
