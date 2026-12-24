@@ -104,15 +104,31 @@ const someone = async (c: Customer): Promise<Someone> => {
   return { person: c.person, name: c.personName, phone: c.phone, phoneId: phone?.id ?? '' };
 };
 
-async function lead(account: string, site: string | null = null): Promise<string> {
+/** A lead of the customer, which names the person who asked when one is given. */
+async function lead(
+  account: string,
+  site: string | null = null,
+  person: string | null = null,
+): Promise<string> {
   const id = newId();
   await asMigrator(
     (
       m,
-    ) => m`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, created_by)
-      values (${id}, 1, ${account}, ${site}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`,
+    ) => m`insert into opportunities (id, entity_id, account_id, site_id, contact_id, pipeline_id, stage_id, created_by)
+      values (${id}, 1, ${account}, ${site}, ${person}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${exec.id})`,
   );
   return id;
+}
+
+/** An enquiry added to an open lead, with who asked again when that is known. */
+async function askedAgain(account: string, leadId: string, person: string | null): Promise<void> {
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into activities (id, entity_id, account_id, opportunity_id, type, actor_principal_id, payload_json)
+      values (${newId()}, 1, ${account}, ${leadId}, 'enquiry_repeated', ${exec.id},
+              ${m.json({ channel: 'walk_in', ...(person === null ? {} : { contactId: person }) })})`,
+  );
 }
 
 async function note(account: string, body: string, leadId: string | null = null): Promise<string> {
@@ -581,6 +597,127 @@ describe('two people typed on one customer', () => {
     await erase(contact(first.person), 'keep');
     expect(await rowsOf('audit_logs', 'id', row)).toEqual(before);
     expect(await rowsOf('contacts', 'id', stays.person)).toMatchObject([{ row: { name: same } }]);
+  });
+});
+
+describe('a lead that names the person who asked', () => {
+  /** Two people typed onto one customer, a lead of each made later, in steps of their own. */
+  async function eachWithALead() {
+    const first = await customer();
+    const [one, two] = [await someone(first), await addPerson(first.account)];
+    return {
+      first,
+      one: { ...one, lead: await lead(first.account, null, one.person) },
+      two: { ...two, lead: await lead(first.account, null, two.person) },
+    };
+  }
+  const state = async (id: string) => {
+    const [row] = await asMigrator(
+      (m) => m<{ erased: boolean; person: string | null }[]>`
+        select anonymised_at is not null as erased, contact_id as person
+          from opportunities where id = ${id}`,
+    );
+    return row;
+  };
+  const askedLeads = async (person: string) =>
+    lines(await itemsOf(await inHand('erasure', contact(person)))).filter((l) =>
+      l.startsWith('lead:'),
+    );
+
+  it.each(['one', 'two'] as const)(
+    'goes with them and with nobody else, when the asker is person %s',
+    async (who) => {
+      const f = await eachWithALead();
+      const [asks, stays] = who === 'one' ? [f.one, f.two] : [f.two, f.one];
+      const before = await rowsOf('opportunities', 'id', stays.lead);
+      const answer = await erase(contact(asks.person), 'keep');
+      expect(lines(answer.asked).filter((l) => l.startsWith('lead:'))).toEqual([]);
+      expect(await rowsOf('opportunities', 'id', stays.lead)).toEqual(before);
+      // An erased lead keeps the link, so that a later request reads it as somebody else's.
+      expect(await state(asks.lead)).toEqual({ erased: true, person: asks.person });
+      const next = await erase(contact(stays.person), 'keep');
+      expect(lines(next.asked).filter((l) => l.startsWith('lead:'))).toEqual([]);
+      expect(await state(stays.lead)).toEqual({ erased: true, person: stays.person });
+      expect(await placesOf([...theirValues(asks), ...theirValues(stays)])).toEqual([]);
+    },
+  );
+
+  it('is theirs whoever was saved in the same step, and whosever customer it came from', async () => {
+    const f = await eachWithALead();
+    // Made in the step that saved the first person, for the second.
+    await asMigrator(
+      (m) => m`update opportunities set contact_id = ${f.two.person} where id = ${f.first.lead}`,
+    );
+    expect(await askedLeads(f.one.person)).toEqual([]);
+    await erase(contact(f.one.person), 'keep');
+    expect(await state(f.first.lead)).toEqual({ erased: false, person: f.two.person });
+
+    const [kept, joined] = [await customer(), await customer()];
+    const visitor = await addPerson(joined.account);
+    await asMigrator((m) => m`delete from account_contacts where contact_id = ${visitor.person}`);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by, created_at)
+          values (${joined.account}, ${visitor.person}, 'family', ${exec.id}, now() + interval '1 hour')`;
+        await tx`update opportunities set contact_id = ${visitor.person} where id = ${joined.lead}`;
+      }),
+    );
+    await join(kept.account, joined.account);
+    await erase(contact(joined.person), 'keep');
+    expect(await state(joined.lead)).toEqual({ erased: false, person: visitor.person });
+  });
+
+  it('is asked about for a chat or a call of another only when it names nobody', async () => {
+    const f = await eachWithALead();
+    const nobodys = await lead(f.first.account);
+    for (const id of [f.one.lead, f.first.lead, nobodys]) {
+      await call(id, f.two.phoneId, 'Her call');
+    }
+    await chat(f.first.account, f.two, 'Her message', f.one.lead);
+    // The first lead was saved in one step with the first person, and names nobody.
+    expect(await askedLeads(f.one.person)).toEqual(
+      [`lead:${f.first.lead}`, `lead:${nobodys}`].sort(),
+    );
+    expect(await askedLeads(f.two.person)).toEqual(
+      [`lead:${f.first.lead}`, `lead:${nobodys}`].sort(),
+    );
+  });
+
+  it('is asked about when another person asked again on it, and by nobody else’s asking', async () => {
+    const f = await eachWithALead();
+    await askedAgain(f.first.account, f.one.lead, f.one.person);
+    await askedAgain(f.first.account, f.one.lead, null);
+    await askedAgain(f.first.account, f.two.lead, f.one.person);
+    // Empty itself, and made in the step that saved the first person.
+    await askedAgain(f.first.account, f.first.lead, f.two.person);
+    const both = [`lead:${f.two.lead}`, `lead:${f.first.lead}`].sort();
+    expect(await askedLeads(f.one.person)).toEqual(both);
+    expect(await askedLeads(f.two.person)).toEqual(both);
+    // Someone erased before is somebody else too.
+    const g = await eachWithALead();
+    await askedAgain(g.first.account, g.two.lead, g.one.person);
+    await erase(contact(g.one.person), 'keep');
+    expect(await askedLeads(g.two.person)).toEqual([`lead:${g.two.lead}`]);
+  });
+
+  it('that stays by choice names nobody; one that goes by choice names no one still known', async () => {
+    const f = await eachWithALead();
+    await askedAgain(f.first.account, f.one.lead, f.two.person);
+    await askedAgain(f.first.account, f.two.lead, f.one.person);
+    await erase(contact(f.one.person), (i) => (i.recordId === f.two.lead ? 'erase' : 'keep'));
+    expect(await state(f.one.lead)).toEqual({ erased: false, person: null });
+    expect(await state(f.two.lead)).toEqual({ erased: true, person: null });
+    expect(await placesOf(theirValues(f.one))).toEqual([]);
+  });
+
+  it('is in its own person’s copy, and in no other’s', async () => {
+    const f = await eachWithALead();
+    const [one, two] = [await copyOf(contact(f.one.person)), await copyOf(contact(f.two.person))];
+    // The lead saved with the first person, and their own.
+    expect(one.leads).toHaveLength(2);
+    expect(two.leads).toHaveLength(1);
+    for (const value of theirValues(f.two)) expect(JSON.stringify(one)).not.toContain(value);
+    for (const value of theirValues(f.one)) expect(JSON.stringify(two)).not.toContain(value);
   });
 });
 
