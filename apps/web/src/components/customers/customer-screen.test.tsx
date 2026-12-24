@@ -36,6 +36,7 @@ const work = {
   stageName: 'Qualified',
   ownerName: 'Lead owner',
   waitsFor: null,
+  at: AT,
 };
 
 function header(change: Partial<CustomerHeaderDto> = {}): CustomerHeaderDto {

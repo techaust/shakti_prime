@@ -47,7 +47,6 @@ export default async function CustomersPage({
 }) {
   const { principal, access, can } = await screenAccess(navRequires('customers'));
   const query = await searchParams;
-  const t = await getTranslations('customersList');
   const words = await getTranslations('customers');
   const leads = await getTranslations('leads');
   const views = customerViewsOf(principal);

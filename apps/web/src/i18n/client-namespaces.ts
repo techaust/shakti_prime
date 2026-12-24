@@ -144,6 +144,8 @@ export const CLIENT_SCOPES = {
     'files',
     // What is wrong with a person's number, in the words of the New lead form.
     'leadNew.problem',
+    // J2: the loans under Quotes and orders.
+    'loans',
     'messaging',
     'pinLookup',
     'qualification',

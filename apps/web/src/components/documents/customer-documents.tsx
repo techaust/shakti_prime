@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { loadCustomerDocuments } from '../../actions/documents';
 import { DOCUMENT_FLOWS } from '../../screens/document-values';
 import { formatDate } from '../../screens/format';
-import { papersFor } from '../../screens/papers';
+import { papersFor, type PaperAsked } from '../../screens/papers';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
@@ -58,7 +58,7 @@ export function CustomerDocuments({
   function add(requirementKey: DocumentRequirementDto['requirementKey'] | null) {
     setDialog({ kind: 'upload', requirementKey });
   }
-  const needed = (rows: readonly DocumentRequirementDto[], label: string) => (
+  const needed = (rows: readonly PaperAsked[], label: string) => (
     <TodoList label={label}>
       {rows.map((row) => {
         const requirement = t(`requirement.${row.requirementKey}`);

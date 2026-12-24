@@ -52,7 +52,6 @@ const pages = (dir: string): string[] =>
 const SCREENS_IN_ONE_LUMP = [
   'agents/agent-shadow-report-page.tsx',
   'agents/shadow-review-page.tsx',
-  'customers/account-screen.tsx',
   'finance/expense-claim-screen.tsx',
   'inventory/serial-screen.tsx',
   'inventory/warranty-claim-screen.tsx',

@@ -37,9 +37,6 @@ let run: Run;
 
 const emailOf = (name: string) => `${name.toLowerCase().replaceAll(' ', '-')}@shakti.test`;
 
-/** A mobile number no earlier run used. */
-const freshMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-
 /** Team members, narrowed to the company; the switcher keeps it for the pages after. */
 async function openAdmin(page: Page, path: '/admin/teams' | '/admin/users'): Promise<void> {
   await page.goto(path);

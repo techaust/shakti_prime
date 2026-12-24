@@ -28,6 +28,8 @@ const NO_RECORD = [
   '/reports/[report]',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
+  // Two records that may be one; in another company the list of its pairs opens in its place.
+  '/duplicates/[entityId]/[candidateId]',
 ];
 
 describe('the pages of one record', () => {

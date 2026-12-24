@@ -1,4 +1,9 @@
-import type { AccountLoanRowDto, CustomerHeaderDto, CustomerSalesDto } from '@shakti/contracts';
+import type {
+  AccountLoanRowDto,
+  CustomerHeaderDto,
+  CustomerSalesDto,
+  OrderWithoutPricesRowDto,
+} from '@shakti/contracts';
 import { StatusBadge, type StatusTone } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
@@ -44,6 +49,19 @@ export async function SalesView({
   const quotes = await getTranslations('quotes');
   const orders = await getTranslations('orders');
   const priced = view.ordersWithoutPrices === null;
+  const orderRow = (
+    o: CustomerSalesDto['orders'][number] | OrderWithoutPricesRowDto,
+    total: string | null,
+  ): SalesRow => ({
+    id: o.id,
+    href: orderHref(o.entityId, o.id),
+    number: o.soNo,
+    what: t('order'),
+    stands: o.creditHeld ? orders('heldForCredit') : orders(`state.${o.state}`),
+    tone: o.creditHeld ? 'warning' : ORDER_STATE_TONE[o.state],
+    at: o.createdAt,
+    total,
+  });
   const rows: SalesRow[] = [
     ...view.quotes.map((q): SalesRow => ({
       id: q.id,
@@ -51,7 +69,7 @@ export async function SalesView({
       number: q.quoteNo,
       what: t('quote'),
       stands:
-        q.state === 'sent' || q.state === 'viewed'
+        q.state === 'sent'
           ? t('validUntil', {
               state: quotes(`state.${q.state}`),
               date: formatDate(q.validUntil),
@@ -61,16 +79,8 @@ export async function SalesView({
       at: q.createdAt,
       total: q.grandTotal,
     })),
-    ...(view.ordersWithoutPrices ?? view.orders).map((o): SalesRow => ({
-      id: o.id,
-      href: orderHref(o.entityId, o.id),
-      number: o.soNo,
-      what: t('order'),
-      stands: o.creditHeld ? orders('heldForCredit') : orders(`state.${o.state}`),
-      tone: o.creditHeld ? 'warning' : ORDER_STATE_TONE[o.state],
-      at: o.createdAt,
-      total: 'grandTotal' in o ? o.grandTotal : null,
-    })),
+    ...(view.ordersWithoutPrices?.map((o) => orderRow(o, null)) ??
+      view.orders.map((o) => orderRow(o, o.grandTotal))),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
   const columns: PlainTableColumn<SalesRow>[] = [
     {

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { loadDuplicatePair } from '../../../../../actions/duplicates';
 import { PairScreen } from '../../../../../components/duplicates/pair-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -20,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * One pair that may be one record, for whoever may join them. A pair the person does not see, and
- * an address that names none, show the not-found screen.
+ * One pair that may be one record, for whoever may join them. A pair the person does not see gives
+ * way to the list, and an address that names none shows the not-found screen.
  */
 export default async function PairPage({
   params,
@@ -33,7 +33,8 @@ export default async function PairPage({
   const entityId = companyParam(rawEntityId);
   if (entityId === undefined || !UUID.test(candidateId)) notFound();
   const pair = await loadDuplicatePair({ entityId, candidateId });
-  if (!pair.ok && ['duplicate_missing', 'forbidden'].includes(pair.error)) notFound();
+  // Not one of the company chosen now, or not theirs to see: the pairs that are stand in the list.
+  if (!pair.ok && ['duplicate_missing', 'forbidden'].includes(pair.error)) redirect(PAIRS_HREF);
   if (pair.ok) {
     return (
       <PairScreen

@@ -6,13 +6,11 @@ import en from '../../../messages/en.json';
 import { JoinedRecords } from './joined-records';
 
 vi.mock('../../actions/duplicates', () => ({
-  listJoinedRecords: vi.fn(),
   unmergeCustomers: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 function render(merge: Pick<CustomerMergeSummaryDto, 'mergedAccountName' | 'undoable'>): string {
-  const accountId = '01990000-0000-7000-8000-00000000b001';
   const none = {
     contacts: 0,
     sites: 0,

@@ -25,6 +25,8 @@ vi.mock('next/navigation', () => ({
 }));
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
+/** Why the pair was put forward; no reason of a refusal, which the catalogue's check looks for. */
+const SAME_PHONE = 'phone' as const;
 const [FIRST, SECOND, PAIR, NEXT] = [id(1), id(2), id(3), id(4)];
 const NONE = {
   contacts: 0,
@@ -69,7 +71,7 @@ function pair(change: Partial<DuplicatePairDto['pair']> = {}, next = true): Dupl
       id: PAIR,
       entityId: 1,
       kind: 'customer',
-      reason: 'phone',
+      reason: SAME_PHONE,
       signals: ['same_phone', 'same_village'],
       confidence: 95,
       state: 'open',

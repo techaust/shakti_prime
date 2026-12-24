@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { JOURNEY_SERVER_ENV } from './setup/server-env';
-import { expect, hydrated, projectName, signedInAs, test } from './support/fixtures';
+import { expect, projectName, signedInAs, test } from './support/fixtures';
 import { WHATSAPP } from './support/users';
 import { deliveryFrom, postDelivery, signatureOf } from './support/whatsapp-delivery';
 import { openCustomer, openView } from './support/customers';

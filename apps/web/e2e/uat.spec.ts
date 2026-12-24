@@ -9,7 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { freshMobile, heldLine, openLead, sendHeld } from './support/lead-work';
+import { heldLine, openLead, sendHeld } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 import { solidPng } from './support/png';
 import {

@@ -1,4 +1,4 @@
-# May be the same
+# Duplicates
 
 Customers and leads that may have been entered twice. Each pair says what the two have in common.
 

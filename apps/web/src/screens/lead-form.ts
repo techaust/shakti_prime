@@ -138,7 +138,7 @@ export interface BoxProblem {
 
 /** The digits of an Indian mobile as people type it, without the country's or the trunk's. */
 function mobileDigits(typed: string): string {
-  const digits = typed.replaceAll(/\D/g, '');
+  const digits = typed.replaceAll(/\D/g, '').replace(/^00/, '');
   if (digits.length === 12 && digits.startsWith('91')) return digits.slice(2);
   return digits.length === 11 && digits.startsWith('0') ? digits.slice(1) : digits;
 }

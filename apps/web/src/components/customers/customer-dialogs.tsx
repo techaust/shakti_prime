@@ -508,11 +508,11 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
         </Select>
       </Field>
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-text-muted mb-1 text-sm font-medium">{t('numbers')}</legend>
+        <legend className="text-text-muted mb-1 font-medium">{t('numbers')}</legend>
         {contact.phones.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <span className="min-w-32 tabular-nums">{p.e164}</span>
-            <label className="inline-flex min-h-8 items-center gap-2 text-sm">
+            <label className="inline-flex min-h-8 items-center gap-2 max-md:min-h-control-phone">
               <input
                 type="radio"
                 name="primary"
@@ -522,7 +522,7 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
               />
               {t('makeMain')}
             </label>
-            <label className="inline-flex min-h-8 items-center gap-2 text-sm">
+            <label className="inline-flex min-h-8 items-center gap-2 max-md:min-h-control-phone">
               <input type="checkbox" name="remove" value={p.id} className="accent-accent size-4" />
               {t('removeNumber')}
             </label>
@@ -537,7 +537,7 @@ function ContactForm({ view, onDone, onCancel, contactId }: FormProps & { contac
       >
         <Input name="newPhone" type="tel" inputMode="tel" maxLength={20} autoComplete="off" />
       </Field>
-      <label className="inline-flex min-h-8 items-center gap-2 text-sm">
+      <label className="inline-flex min-h-8 items-center gap-2 max-md:min-h-control-phone">
         <input type="checkbox" name="newIsWhatsapp" className="accent-accent size-4" />
         {t('newIsWhatsapp')}
       </label>
@@ -651,7 +651,7 @@ function SiteForm({ view, onDone, onCancel, siteId }: FormProps & { siteId?: str
             />
           </Field>
         </div>
-        <p className="text-text-muted text-sm">{t('locationHelper')}</p>
+        <p className="text-text-muted">{t('locationHelper')}</p>
       </fieldset>
       <FailureMessage failure={formFailure} />
       <Footer onCancel={onCancel} pending={pending}>
@@ -961,7 +961,7 @@ function TagList({ view, onDone }: { view: Account360Dto; onDone: () => void }) 
   if (tags.length === 0) return null;
   return (
     <section aria-labelledby="tag-list-heading" className="flex flex-col gap-2">
-      <h3 id="tag-list-heading" className="text-text-muted text-sm font-medium">
+      <h3 id="tag-list-heading" className="text-text-muted font-medium">
         {t('tagListTitle')}
       </h3>
       <ul className="flex flex-col gap-1">

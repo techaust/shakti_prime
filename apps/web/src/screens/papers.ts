@@ -1,6 +1,12 @@
 import type { CustomerDocumentsDto, DocumentFlow, DocumentRequirementDto } from '@shakti/contracts';
 import { DOCUMENT_STEP_KEYS } from './document-values';
 
+type Flows = typeof DOCUMENT_STEP_KEYS;
+/** A paper that a step of a project asks for; the step is one the app has words for. */
+export type PaperAsked = DocumentRequirementDto & {
+  stepKey: { [F in keyof Flows]: Flows[F][number] }[keyof Flows];
+};
+
 /**
  * What a project of one kind still asks of a customer, in the order of its steps: the papers it
  * cannot go on without, and those that may be added. A paper that is there already is in neither.
@@ -8,10 +14,10 @@ import { DOCUMENT_STEP_KEYS } from './document-values';
 export function papersFor(
   view: Pick<CustomerDocumentsDto, 'requirements' | 'missing' | 'documents'>,
   flow: DocumentFlow,
-): { missing: DocumentRequirementDto[]; optional: DocumentRequirementDto[] } {
+): { missing: PaperAsked[]; optional: PaperAsked[] } {
   const inOrder = DOCUMENT_STEP_KEYS[flow].flatMap((stepKey) =>
     view.requirements
-      .filter((r) => r.flow === flow && r.stepKey === stepKey)
+      .filter((r): r is PaperAsked => r.flow === flow && r.stepKey === stepKey)
       .sort((a, b) => a.position - b.position),
   );
   const isMissing = (r: DocumentRequirementDto) =>

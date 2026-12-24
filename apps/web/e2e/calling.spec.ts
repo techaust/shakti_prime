@@ -1,5 +1,4 @@
 import {
-  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
