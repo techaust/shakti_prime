@@ -378,7 +378,7 @@ async function settingOf(path: { agent: string; actionType: string }) {
 async function record(
   path: { agent: AgentRoleKey; actionType: string },
   at: Date,
-  counts: { unedited?: number; edited?: number; rejected?: number },
+  counts: { unedited?: number; edited?: number; rejected?: number; overtaken?: number },
 ): Promise<void> {
   const runId = newId();
   const agent = agentPrincipal(path.agent, E).id;
@@ -386,14 +386,21 @@ async function record(
     m.begin(async (tx) => {
       await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
                values (${runId}, ${E}, ${path.agent}, ${agent}, 'record', ${path.actionType}, 'proposed', 'record')`;
-      const decided = (n: number, state: string, edited: boolean) =>
-        tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, edited, decided_by, decided_at, created_by)
+      const decided = (
+        n: number,
+        state: string,
+        edited: boolean,
+        overtaken: string | null = null,
+      ) =>
+        tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, edited, overtaken_by, decided_by, decided_at, created_by)
            select gen_random_uuid(), ${E}, ${runId}, ${path.agent}, ${path.actionType}, '{}'::jsonb,
-                  'needs_approval', ${state}, ${edited}, ${executive.id}, ${at}, ${agent}
+                  'needs_approval', ${state}, ${edited}, ${overtaken}, ${executive.id}, ${at}, ${agent}
              from generate_series(1, ${n})`;
       if ((counts.unedited ?? 0) > 0) await decided(counts.unedited ?? 0, 'approved', false);
       if ((counts.edited ?? 0) > 0) await decided(counts.edited ?? 0, 'approved', true);
       if ((counts.rejected ?? 0) > 0) await decided(counts.rejected ?? 0, 'rejected', false);
+      if ((counts.overtaken ?? 0) > 0)
+        await decided(counts.overtaken ?? 0, 'rejected', false, 'step_visit');
     }),
   );
 }
@@ -740,6 +747,9 @@ describe.each(PATHS.map((p) => [p.actionType, p] as const))(
       await record(path, at, { unedited: 9, rejected: 1 });
       expect(await check()).toMatchObject({ demoted: 0 });
       expect(await settingOf(path)).toMatchObject({ autonomy: 'automatic', demoted: false });
+      // Rejections of suggestions overtaken by a visit or the project's end count for nothing.
+      await record(path, at, { overtaken: 5 });
+      expect(await check()).toMatchObject({ demoted: 0 });
       // 9 of 11.
       await record(path, at, { rejected: 1 });
       expect(await check()).toMatchObject({ demoted: 1 });

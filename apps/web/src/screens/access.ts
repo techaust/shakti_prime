@@ -56,14 +56,31 @@ function holdsAll(
 /**
  * A screen's browser-tab title, given only to a caller who may open the screen: anyone else gets
  * the app's own name, as the not-found screen does, so the tab does not name a screen the
- * address hides.
+ * address hides. `anyOf` is the choice of grants of a screen that has one (`navAnyOf()`).
  */
 export async function screenTitle(
   required: PermissionGrant | readonly PermissionGrant[] | undefined,
   title: string,
+  anyOf: readonly PermissionGrant[] = [],
 ): Promise<Metadata> {
   const principal = (await currentSession())?.principal;
-  return principal && holdsAll(principal, required) ? { title } : {};
+  if (!principal || !holdsAll(principal, required)) return {};
+  const chosen =
+    anyOf.length === 0 || anyOf.some((g) => hasGrant(principal.permissions, g.key, g.scope));
+  return chosen ? { title } : {};
+}
+
+/**
+ * Whether the person shows one of the several companies they work in, so that choosing All
+ * companies at the top is open to them. Someone of one company has no such choice, and is told who
+ * can change what every company shares instead.
+ */
+export function canChooseAllCompanies(
+  screen: Pick<ScreenAccess, 'activeEntityId'> & {
+    access: { entities: readonly unknown[] };
+  },
+): boolean {
+  return screen.activeEntityId !== undefined && screen.access.entities.length > 1;
 }
 
 /** Company names by id, from the companies the caller holds a role in. */

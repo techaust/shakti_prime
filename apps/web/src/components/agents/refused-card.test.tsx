@@ -31,6 +31,7 @@ function suggestion(refusalReason: string | null): InboxItemDto {
     accountId: '01990000-0000-7000-8000-00000000d003',
     assigneeId: '01990000-0000-7000-8000-00000000d004',
     refusalReason,
+    visitEnded: false,
     project: null,
     answers: null,
     summary: [],
@@ -67,6 +68,23 @@ describe('a suggestion the agent could not carry out on its own (AU1)', () => {
     const html = render(suggestion('forbidden'));
     expect(html).toContain(en.agents.inbox.refused);
     expect(html).toContain(en.errors.forbidden.replaceAll("'", '&#x27;'));
+  });
+
+  it('leaves a reply about a visit of an ended project only to be rejected, and says why (fu-visits-end)', () => {
+    const reply = {
+      ...suggestion(null),
+      actionType: 'messaging.reply.send',
+      fields: [{ name: 'body', kind: 'text', value: 'Our engineer can visit.' }],
+    } as InboxItemDto;
+    const open = render(reply);
+    expect(open).not.toContain(en.agents.inbox.visitEnded);
+    expect(open).toContain('aria-keyshortcuts="A"');
+    expect(open).toContain('aria-keyshortcuts="E"');
+    const ended = render({ ...reply, visitEnded: true });
+    expect(ended).toContain(en.agents.inbox.visitEnded);
+    expect(ended).not.toContain('aria-keyshortcuts="A"');
+    expect(ended).not.toContain('aria-keyshortcuts="E"');
+    expect(ended).toContain('aria-keyshortcuts="R"');
   });
 
   it('says nothing of it on an ordinary suggestion', () => {

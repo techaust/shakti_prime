@@ -13,12 +13,12 @@ import {
 import { PRIVACY_JOURNEY, privacyJourneyOf } from './support/users';
 
 // DP1's privacy rights (docs/runs/phase7/dp1-privacy-rights.md). The seed gives each project a
-// customer of company 1 with one person, and a second whose person is erased, made again after a
+// customer of company 1 with one person, and two more whose persons are erased, made again after a
 // run erased them (`e2e/setup/privacy.ts`). The Executive logs a case where the person asks to see
 // their records, takes it in hand, prepares the copy (the worker builds it in the app's own
 // process, as no queue is set up locally), downloads it and marks the case answered; logs an
 // erasure, confirms it and reads what the law kept (DP1b: with the subsidy application of the
-// customer's project); records an incident, when the Board was told,
+// customer's project), and is told first of a customer merged into another's; records an incident, when the Board was told,
 // a step and the close; and saves RCREF's grievance officer, which the public notice shows, and
 // reads the missing-officer notice of a company with none.
 // The General Manager reads the register and a case and cannot change them. Anyone can read the
@@ -128,6 +128,37 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
   });
 
+  test('says that a customer merged into the person’s is erased too, before it is confirmed', async ({
+    page,
+  }) => {
+    const j = privacyJourneyOf(projectName());
+    await logCase(page, 'Erase their records', j.joinedPerson, 'Asked by letter to be forgotten');
+    await page.getByRole('button', { name: 'Start work' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Erase their records' }))).click();
+    const erase = page.getByRole('dialog', { name: "Erase this person's records" });
+    await expect(
+      erase.getByText(
+        "Another customer was merged into this person's customer. That customer's details are erased too.",
+      ),
+    ).toBeVisible();
+    await expect(
+      erase.getByText(
+        "If a customer was merged by mistake, undo that merge on the customer's page first. It can't be undone after this.",
+      ),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    await erase.getByLabel("I understand the records can't be brought back.").check();
+    await erase.getByRole('button', { name: 'Erase records' }).click();
+    await expect(page.getByText('Details erased', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 customer records')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Mark answered' }).click();
+    const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
+    await answer.getByLabel('What they were told').fill('Your records are erased.');
+    await answer.getByRole('button', { name: 'Mark answered' }).click();
+    await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+  });
+
   test('records an incident, when the Board was told, a step and its close', async ({ page }) => {
     const nature = `A price list with phone numbers went to a dealer, ${String(Date.now()).slice(-6)}`;
     await page.goto(`/admin/privacy/incidents?company=${String(PRIVACY_JOURNEY.entityId)}`);
@@ -142,11 +173,11 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByRole('heading', { name: 'Privacy incident', level: 1 })).toBeVisible();
     await expect(page.getByText(nature)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Board told' }).click();
+    await page.getByRole('button', { name: 'Mark the Board as told' }).click();
     const told = page.getByRole('dialog', { name: 'When was the Board told?' });
     await told.getByLabel('Told at').fill('2026-11-03T09:00');
     await told.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Board told' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark the Board as told' })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Add step' }).click();
     const step = page.getByRole('dialog', { name: 'Add a step' });
@@ -200,9 +231,18 @@ test.describe('as the Executive, privacy cases', () => {
 
     await page.goto('/privacy');
     await expect(page.getByRole('heading', { name: 'Grievance officers' })).toBeVisible();
-    await expect(
-      page.getByText(`${contactCompany.name}: ${officer.name}, ${officer.email}, +91 98765 43210`),
-    ).toBeVisible();
+    const shown = page
+      .getByRole('listitem')
+      .filter({ has: page.getByText(contactCompany.name, { exact: true }) });
+    await expect(shown.getByText(officer.name)).toBeVisible();
+    await expect(shown.getByRole('link', { name: officer.email })).toHaveAttribute(
+      'href',
+      `mailto:${officer.email}`,
+    );
+    await expect(shown.getByRole('link', { name: '+91 98765 43210' })).toHaveAttribute(
+      'href',
+      'tel:+919876543210',
+    );
   });
 });
 
@@ -244,7 +284,9 @@ test.describe('the privacy notice', () => {
       'How long we keep it',
       'Your rights',
     ]) {
-      await expect(page.getByRole('heading', { name: heading, level: 2 })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: heading, level: 2, exact: true }),
+      ).toBeVisible();
     }
     await expectNoAxeViolations(page);
     // The seed's officer of RCREF is always the one shown, so nothing is masked.

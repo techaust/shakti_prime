@@ -7,8 +7,9 @@ import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { listLenders, updateLender } from '../../actions/loans';
 import { FailureMessage } from '../screens/failure';
-import { settle } from '../screens/settle';
-import { useCommand, type CommandFailure } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
+import { useScopedList } from '../screens/use-scoped-list';
 
 /** The add and rename dialog loads on first use. */
 const LenderDialog = dynamic(() => import('./lender-dialog').then((m) => m.LenderDialog));
@@ -22,7 +23,8 @@ interface Company {
  * Settings › Lenders (docs/03-roadmap-appendix/phase4.md §6.2): one company's lenders at a time,
  * by name. The Executive adds a lender, renames one, or switches one off (it is then no longer
  * offered for new loans, and the loans that name it keep it) or on again. While a company has no
- * lender in use, people type the lender's name when they record a loan.
+ * lender in use, people type the lender's name when they record a loan. While a company's list is
+ * read, and when it does not load, nothing is shown or changed.
  */
 export function LendersScreen({
   companies,
@@ -34,24 +36,20 @@ export function LendersScreen({
   initial: readonly LenderDto[];
 }) {
   const t = useTranslations('loans.lenders');
-  const [company, setCompany] = useState(initialCompany);
-  const [lenders, setLenders] = useState(initial);
+  const list = useScopedList<number, readonly LenderDto[]>(initialCompany, initial, (entityId) =>
+    listLenders({ entityId }),
+  );
+  const { scope: company, data: lenders } = list;
   const [editing, setEditing] = useState<LenderDto | 'new' | undefined>();
-  const [failure, setFailure] = useState<CommandFailure | undefined>();
-  const toggle = useCommand(updateLender);
+  const toggle = useCommand(updateLender, String(company));
 
-  async function load(entityId: number) {
-    const result = await settle(() => listLenders({ entityId }));
-    if (result.ok) {
-      setLenders(result.data);
-      setFailure(undefined);
-    } else {
-      setFailure((previous) => ({
-        error: result.error,
-        reference: result.reference,
-        attempt: (previous?.attempt ?? 0) + 1,
-      }));
-    }
+  /** Shows a lender as it was saved, in its place by name, in the company it was saved for. */
+  function show(saved: LenderDto) {
+    list.update(saved.entityId, (all) =>
+      [...all.filter((l) => l.id !== saved.id), saved].sort((a, b) =>
+        a.name.localeCompare(b.name, 'en'),
+      ),
+    );
   }
 
   return (
@@ -63,9 +61,7 @@ export function LendersScreen({
               <Select
                 value={String(company)}
                 onChange={(e) => {
-                  const next = Number(e.target.value);
-                  setCompany(next);
-                  void load(next);
+                  list.choose(Number(e.target.value));
                 }}
               >
                 {companies.map((c) => (
@@ -79,6 +75,7 @@ export function LendersScreen({
         ) : null}
         <Button
           className="self-start"
+          disabled={lenders === undefined}
           onClick={() => {
             setEditing('new');
           }}
@@ -86,8 +83,16 @@ export function LendersScreen({
           {t('add')}
         </Button>
       </div>
-      <FailureMessage failure={failure ?? toggle.failure} />
-      {lenders.length === 0 ? (
+      <FailureMessage failure={toggle.failure} />
+      {lenders === undefined ? (
+        <ListWait
+          failure={list.failure}
+          boxId="lenders-company"
+          onRetry={() => {
+            list.choose(company);
+          }}
+        />
+      ) : lenders.length === 0 ? (
         <p className="text-text-muted">{t('empty')}</p>
       ) : (
         <ul aria-label={t('caption')} className="border-border flex flex-col rounded-lg border">
@@ -127,7 +132,7 @@ export function LendersScreen({
                       { entityId: company, lenderId: lender.id, isActive: !lender.isActive },
                       (saved) => {
                         toast.success(saved.isActive ? t('switchedOn') : t('switchedOff'));
-                        void load(company);
+                        show(saved);
                       },
                     );
                   }}
@@ -146,10 +151,10 @@ export function LendersScreen({
           onClose={() => {
             setEditing(undefined);
           }}
-          onSaved={(saved) => {
+          onSaved={(saved, notice) => {
             setEditing(undefined);
-            toast.success(saved);
-            void load(company);
+            toast.success(notice);
+            show(saved);
           }}
         />
       )}

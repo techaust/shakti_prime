@@ -62,6 +62,7 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
 
     await (await hydrated(page.getByRole('button', { name: 'Complete project' }))).click();
     const dialog = page.getByRole('dialog', { name: `Complete ${projectNo}` });
+    await expect(dialog.getByText('The project has no visits still to come.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Complete project' }).click();
     await expect(page.getByText('Project completed.')).toBeVisible();
 

@@ -317,6 +317,28 @@ describe('an upload from a screen, end to end on the development store', () => {
     expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
   });
 
+  it('opens no package labels past their days, though the sheet’s row stays ready', async () => {
+    const id = newId();
+    const store = request.store;
+    if (store === undefined) throw new Error('no store');
+    const key = `1/package_label_sheet/${id}.pdf`;
+    await store.put(key, new TextEncoder().encode('%PDF-1.4 labels'), 'application/pdf');
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
+        values (${id}, 1, 'package_label_sheet', ${store.bucket}, ${key}, '3 labels.pdf', 'application/pdf', 15, ${'a'.repeat(64)}, 'ready', ${executive.id})`,
+    );
+    request.principal = await createTestPrincipal('inventory_manager', [1]);
+    expect(await openFile(id)).toMatchObject({ ok: true });
+    await asMigrator((m) => m`update files set deleted_at = now() where id = ${id}`);
+    // Its own words: why it is gone, and how to have another.
+    expect(await openFile(id)).toEqual({ ok: false, error: 'package_labels_deleted' });
+    // Another company's person learns nothing of it.
+    request.principal = await createTestPrincipal('inventory_manager', [2]);
+    expect(await openFile(id)).toEqual({ ok: false, error: 'file_missing' });
+  });
+
   it('opens no file that is not ready', async () => {
     const started = await startUpload({
       entityId: 1,

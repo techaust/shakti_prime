@@ -53,7 +53,10 @@ const NO_GATES: DispatchGateFacts = {
 };
 
 /** The order's loan gate, or null when `app.order_loan_gate()` gives no answer to the caller. */
-async function loanGateOf(ctx: TxContext, orderId: string): Promise<OrderLoanGateDto | null> {
+export async function loanGateOf(
+  ctx: TxContext,
+  orderId: string,
+): Promise<OrderLoanGateDto | null> {
   const [row] = (await ctx.tx.execute(
     sql`select app.order_loan_gate(${orderId}::uuid) as gate`,
   )) as unknown as { gate: unknown }[];

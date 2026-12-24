@@ -64,6 +64,15 @@ export const AgentActionStateSchema = z.enum(AGENT_ACTION_STATES);
 export type AgentActionState = z.infer<typeof AgentActionStateSchema>;
 
 /**
+ * `agent_actions.overtaken_by`: what happened after a suggestion was made that had its approval
+ * refused, on the rejection that followed: the step got a visit, or the project ended. Such a
+ * rejection is left out of the agent's record.
+ */
+export const AGENT_ACTION_OVERTAKEN = ['step_visit', 'project_end'] as const;
+export const AgentActionOvertakenSchema = z.enum(AGENT_ACTION_OVERTAKEN);
+export type AgentActionOvertaken = z.infer<typeof AgentActionOvertakenSchema>;
+
+/**
  * Why the deterministic output filter refused what the model proposed (`agent_runs.filter_reason`):
  * an answer that could not be read, a pipeline, candidate or person the run did not offer, a score
  * change outside its bounds, or a text field carrying a phone number, an identity number or an
@@ -392,11 +401,18 @@ export const InboxProjectDto = z
 export type InboxProjectDto = z.infer<typeof InboxProjectDto>;
 
 /**
- * The customer's message a drafted WhatsApp reply answers: the newest one before the draft, as the
- * chat keeps it (masked). `body` is null for a photo or file sent without words.
+ * The customer's message a drafted WhatsApp reply answers: the newest one the assistant had read, as
+ * the chat keeps it (masked). `body` is null for a photo or file sent without words. `wroteAgainAt`
+ * is when the customer last wrote a message the assistant had not read, null when they have not:
+ * the time alone, since the chat (`threadId`) is where a person reads on.
  */
 export const InboxAnsweredMessageDto = z
-  .object({ body: z.string().nullable(), sentAt: z.iso.datetime() })
+  .object({
+    threadId: IdSchema,
+    body: z.string().nullable(),
+    sentAt: z.iso.datetime(),
+    wroteAgainAt: z.iso.datetime().nullable(),
+  })
   .strict();
 export type InboxAnsweredMessageDto = z.infer<typeof InboxAnsweredMessageDto>;
 
@@ -424,6 +440,11 @@ export const InboxItemDto = z
       .string()
       .regex(/^[a-z_]{1,64}$/)
       .nullable(),
+    /**
+     * The Concierge's reply offers times for a visit, or gives thanks for one, whose project has
+     * ended since: it is not sent (`visit_reply_project_ended`), and the card says so.
+     */
+    visitEnded: z.boolean(),
     /** AG2: the project a suggestion is about, when the viewer reads it; null otherwise. */
     project: InboxProjectDto.nullable(),
     /** The message a drafted reply answers, when the viewer reads the chat; null otherwise. */
