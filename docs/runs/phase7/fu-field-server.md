@@ -5,9 +5,9 @@
 | Branch | `fix/fu-field-server` on GitHub, from `feat/vs-field-2` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): attendance and claims written by a phone, a policy and a check |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from "For the lead" in the fix report of [vs-field-2](vs-field-2.md) |
-| State | briefed |
-| Next step | the build |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from "For the lead" in the fix report of [vs-field-2](vs-field-2.md); built on Opus 5.6 at high, seat 12 (lane 969) |
+| State | building: the early check is whole |
+| Next step | the last checks and the report |
 
 ## Brief
 The phone sends the truth and the office refuses it, four times. Each is mended at the office; the app changes only where it then may say more.
@@ -34,5 +34,8 @@ Every refusal has its sentence in the app, and nothing a person did on the road 
 - **Usage line:** record your model and effort (Opus 5.6 at high) and your seat in the header.
 
 ## Report
+
+### Early check, 24-12-2026, seat 12 (lane 969)
+The four points were all as the brief says on the code of `feat/vs-field-2`; none was mended already. The schema, the contracts and the commands are whole, each with its tests, which failed first on the code before them. The done report below says what was built and what each check answered.
 
 ## Review

@@ -5,8 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { TeamAttendanceScreen } from './team-attendance-screen';
 
-vi.mock('../../actions/attendance', () => ({}));
-vi.mock('../../actions/files', () => ({}));
+vi.mock('../../actions/attendance', () => ({
+  approveRegularisation: vi.fn(),
+  cancelRegularisation: vi.fn(),
+  rejectRegularisation: vi.fn(),
+  reviewCheckIns: vi.fn(),
+}));
+vi.mock('../../actions/files', () => ({ openFile: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 
 // What Team attendance says of a check-in at a job, rendered with the catalogue: a distance only
