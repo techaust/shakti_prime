@@ -436,3 +436,60 @@ After the journeys, which ran on `104b3c023`, only words and one test changed: t
 **The 3 skipped tests of web** need the English OCR model, whose folder `OCR_LANG_PATH` names; it is empty in this VM's `.env`, and CI sets it, so they are left to run there. None is this slice's:
 - `phase4-identity.test.ts`: "reads no eight digits of the number off a kept copy, a picture the model saw or a page printed";
 - `customer-documents.test.ts`: "keeps a photo of an identity paper only masked, with its last four digits" and "keeps a scanned PDF of an identity paper only as its masked pages".
+
+### Second review, data and rights (seat 7)
+24-12-2026 (UTC), lane 918, by data and not by eye. **No critical or high finding. Six medium and four low.** The code tested is `8c8cdcc08`; what I took in from seat 2 while I worked was documents only.
+
+**What I judged.** The branch leaves `feat/vs-shell` at `df57628ea`, which is also the merge base of the two, so `git diff df57628ea 8c8cdcc08` is this slice alone: 180 files, and the migrations `0461_vs_projects_handed_in` and `0462_vs_projects_reads`.
+
+**How.** On this slot's own Postgres (54332), migrated and seeded through the lock, with my own scripts against the domain's commands and reads and made-up rows. "Tried" means run there and seen; "read" means read in the code only. I did not run the full security suite again: the report above has it passing on `30e430d13`, and I judged that my own probes would tell more than a second run.
+
+| # | Severity | Where | What is wrong, and how it fails | Fix | How I know |
+|---|---|---|---|---|---|
+| D1 | Medium, a small fix: mend before the merge | `packages/domain/src/commands/projects/subsidy-gates.ts`, `recordAnswer()` (line 187) | It reads the application without a lock, then hands every field to `projects.subsidy.application.update`, which writes them all. A Project Manager saves a new consumer number and portal number while a General Manager records the approval with its day: both are told it is saved, and the old numbers are back, under the approver's audit row. The consumer number goes into the pack for the electricity company | Lock the application row before `readApplication()`, or write the answer's own fields only | Confirmed, tried: 1111… to 2222… and `NP-OLD` to `NP-NEW` were both undone. The same race with no day given keeps the new numbers |
+| D2 | Medium | `apps/web/src/components/projects/details-form.tsx` (lines 56 and 97) with `updateSubsidyApplication` | *Portal details* sends every field as it stood when the page opened. Opened before an answer is recorded and saved after it, it takes the approval's day off again and says it is saved. The command replaced everything before this slice; the slice now writes that day from another page | Send only the fields changed, or refuse when the application changed since the page opened | Confirmed, tried with the form's input: `feasibility_approved_on` went from 2026-12-20 to empty |
+| D3 | Medium | `packages/domain/src/projects/waiting.ts`, the `visit_to_confirm` rule (line 247) | It takes any kept visit of the project, whatever step it is for (`forStep` is not asked). A visit kept for *Install*, the step then marked done: the project says "confirm the visit" at *Handover*, and still at *Close out*. Confirming is refused (`slot_step_closed`), and what the step really needs stays hidden until the visit is cancelled or its time passes | Leave out visits whose step is done, skipped or passed | Confirmed, tried through the commands |
+| D4 | Medium | `0462_vs_projects_reads.sql`, `app.projects_goods()` (lines 172 to 181) | It looks at the dispatches made so far, never at whether the order still has goods to send. An order sent in two loads reads `arrived` once the first is delivered and the second is not yet made, so the project says the step is ready to be marked done, and marking it done is accepted | Answer `waiting` while the order is `partially_dispatched` | Confirmed, tried with rows: order `partially_dispatched`, one delivery delivered, the band `step_ready` with `complete`. That a part delivery sets that state is read, in `dispatch.ts` |
+| D5 | Medium | `apps/web/src/screens/project-page.ts` line 65 (`files`), `papers-tab.tsx`, and `file_papers` in `waiting.ts` (line 229) | `documents.write` at `own` scope means the customer's owner, not whoever is on the project. A Field Engineer on a project gets *File it* on each paper, *File another paper* and *Check the papers*; the first two fail at their first read, and the third leads to a filing that is refused | Offer them for `documents.write` over the company, or to the customer's owner | Confirmed, tried: the reads behind *File it* and `documents.intake.file` both end in 42501 for an engineer on the project. The buttons are read, not seen |
+| D6 | Medium | `answer-form.tsx` (line 203), `send/page.tsx`, `waiting.ts` | Feasibility's papers can be sent with no load recorded. The answer page then asks for the load, and refuses any load typed (`sanctioned_load_under_review`) and none (`sanctioned_load_missing`). The only way on is to record a return that never happened, add the load and send again. The commands' rules are older; the page that invites it is new | Ask for the load before feasibility is sent, or have the answer page say so when there is none | Confirmed, tried on the commands; the page is read |
+| D7 | Low | `packages/contracts/src/projects/reads.ts`, `ProjectViewDto` | The comment about the people now stands over `mapPoint`, and `people` has none | Move one line | Confirmed, read |
+| D8 | Low | `projects.subsidy.gate.submit` | The day handed in has no earliest day: `0001-01-01` is kept. An answer's day before the day handed in is kept too, which the report above names as an assumption | A sensible earliest day | Confirmed, tried |
+| D9 | Low | `packages/domain/tests/queries/project-board.test.ts` | No case has a visit kept for a closed step, or an order partly delivered, so D3 and D4 pass it | Add the two with the fixes | Confirmed, read |
+| D10 | Low | `readProjectBoard()` | Every list, tab count and lane reads every project going on. At 8,700 of them an Executive's whole read is near half a second | Watch it. `lists.md` already says where it passes 200 ms | Confirmed, tried |
+
+#### Checked and found sound
+All tried on the database, unless it says read.
+
+- **The two migrations.** `app.subsidy_gates_guard()` and `app.project_search_ids()` differ from their last versions only by the day handed in and by the village (read, as a diff). A direct update of the day by a Project Manager on a sent gate is refused; by Accounts and by an engineer not on the project it changes no row.
+- **The two new definers.** Execute is held by `app_user` and `app_reader` only. With no context, for a role without `projects.read`, for four agents (triage, concierge, copilot, sizing) and for `system:workers` and `system:tally_connector` they refuse. The two agents that hold `projects.read` (orchestrator, chief) and a voice session get what their own scope reads, and are refused the search, which is for people. A Project Manager with no company, or with another, gets no row. An engineer and a Lead Coordinator get their own projects only.
+- **Every new read, by each of the eleven roles**, in company 1, in company 2 and in both, and by one person who is a manager in one and an engineer in the other, on the reading pool: 8,157 comparisons with the tables asked directly, none different. They hold the five views, each tab's count against its whole list, the lanes, the filters, the contracts, the band against its line, the papers and the staff. A first run differed 51 times, all by the likeness of my own made-up customer names to the village searched for; I renamed those customers and ran it again. The five roles without `projects.read` are refused by all eight reads.
+- **Two people at once.** Two approvals, or an approval and a return: one wins, the other is refused. Two sign-offs that close the step, six times: one wins, the step is done once, with two audit rows. A sign-off against a return, a hold or a cancellation, six times each: never half done; when the step cannot be closed the check is signed alone and says so.
+- **A repeated press.** The same key at once and later gives the same answer with nothing written twice; the same key with another day, or from another person, is refused. A step closed twice: one, then a refusal.
+- **An approval of a load nobody sent.** On a gate never sent, and with another load than the one sent: refused, nothing written. The sender's own approval is refused.
+- **Whose papers and photos open**, by the document's id and by its file's id, for ten people. An identity paper opens for the Project Manager and Accounts only; a General Manager sees that it is filed, by name alone. An engineer or a Lead Coordinator who is on the project but does not own the customer opens none; the customer's owner opens the ordinary ones. An engineer not on the project, HR, the store and another company's manager open nothing. A survey photo, a check's photo and a signature open for whoever took them and for the company's readers, not for another engineer on the same project. That `openFile` refuses every customer document is read.
+- **What a Field Engineer's answers hold**: every field of the project, band, papers, subsidy, survey, signature, checks and handover reads. No phone, cost, price or value; a paper they may not open is only its name, with no number, file or date. Beyond their screen there are only ids. My rows held no survey, so that answer was empty.
+- **Each line's own button**, pressed as eight people in changes taken back. Besides D3, D5 and D6, the refusals came from my rows (no WhatsApp template, visits that overlap, a rooftop on hold, an order with no solar modules).
+- **The pages by address** (read): `answer`, `send`, `details` and `people` each ask the reader's rights before they show a form, a project not the reader's is not found, and `?tab=costs` is not found without the costs' permission.
+
+#### The plans at volume, once
+`project-board-explain.ts`, 10,000 projects over four companies beside my own 318, the third run of each, on this VM while other lanes worked.
+
+| Read | `EXPLAIN (ANALYZE)` | Whole read |
+|---|---|---|
+| The facts, an Executive over four companies (8,760 rows) | 288 ms | 495 ms (Needs attention), 444 ms (Going on) |
+| The facts, a Project Manager of one company (3,486) | 110 ms | 179 ms |
+| The facts, a Field Engineer's own (12) | 7 ms | 28 ms |
+| Found by a village | 27 ms | 76 ms |
+| One project's band | 2 ms | 10 ms |
+| `app.projects_missing_documents()`, `app.projects_goods()`, 8,219 projects | 36 ms, 12 ms | |
+| Finished, a page and its count | 0.9 ms, 0.3 ms | 8 ms |
+| Maintenance contracts | | 19 ms |
+| The people of the filter; people on the project | 50 ms; 26 ms | |
+| A project's papers | 0.2 ms | 15 ms |
+| The search by village | 14 ms | |
+
+#### Not checked
+- **No journey was run:** I cannot sign in here. I read the changed lines of `subsidy`, `qc-costs`, `discom-packs`, `project-visits`, `project-handover`, `job-costs` and `document-collection`, and only searched `projects`. Of the changed specs, `dispatch-gates`, `field-jobs` and `field-notices` were neither run nor read.
+- No screen, picture, wording, dark theme or phone width, which are seat 2's; no server action through a signed-in session, and no file's short-lived address.
+- No typecheck, lint, unit test, build, page budget or security suite of my own.
+- The packs for the electricity company, the handover kit and the job cost sheet: their file rules are read, not tried.
