@@ -116,4 +116,13 @@ They hold: each purpose with and without a record, a day before and after the li
 | The refused files due | `Index Scan` on `files_unused_kept_idx` | 1.0 ms; the definer 45 ms |
 | 1,000 keys against the rows (`app.printed_keys_unnamed()`) | | 101 ms |
 
+### 25-12-2026, the lead: the early check, answered
+
+Point 4 and point 6 are right and stay as built, the catalogue read at run time above all.
+
+- **Point 7 goes out of this slice.** My doing: `fix/fu-files-certain` (seat 15) was given a round over every key of the store against the rows, for every kind of file, with the row written before the bytes from now on. Two passes over one bucket are one too many. Take `app.printed_keys_*`, `files.printed_keys.record` and its part of the job out here; your tests of the shape of a key and of a key asked again just before it goes are worth keeping: name them in the report, seat 15 takes them over.
+- **The legal hold** stays, as a flag of a company or the group, over what this slice deletes; `fix/fu-files-certain` asks it too. Whether it also stops the older deletions is the owner's to say, and is asked.
+- **The migrations** are renumbered at the merge.
+- Then on: `origin/main` in (#490 and #491 hold the field app's second part), the point about a refused claim (above), the rest of the brief. `report: fu-phone-keeps done`.
+
 ## Review
