@@ -191,6 +191,10 @@ Plans: no query changed; a count of leads is only left out when its reader may n
 
 `fix/fu-customers-across` has been on `main` since #483 (only its last review note is not), so both files stand there: do the list of point 2 and the two counts of point 3 now, on `main` as it is. A review of the rest begins at the same time. Your notes on the shift's rows written before (the approver's words in old audit rows) need nothing: no such row exists outside test databases.
 
+### 24-12-2026, the lead: the review, into the same last points
+
+All six are small and mended with the last points, by the reviewer's fixes; 1 first: the approver's words leave the kept answers too, and one test searches every table for a marked note. For 2 the sentence never says "your team" to somebody of no team, nor that nobody had leads when that is not known. For 3 the letter tells both waits. Take in `main` with #486 as the review says and run the new case of `hr.test.ts` after it. Then `report: fu-small-ones last points`: it goes on the merge line, no second look needed but the lead's.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 936): the review
