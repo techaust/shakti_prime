@@ -84,6 +84,7 @@ const clear = () =>
     await tx`delete from projects where entity_id = ${COMPANY}`;
     await tx`delete from whatsapp_threads where entity_id = ${COMPANY}`;
     await tx`delete from user_entity_roles where entity_id = ${COMPANY}`;
+    await tx`delete from team_membership_changes where entity_id = ${COMPANY}`;
   });
 
 /** A person of the company with the seeded role, as the identity tables and a request hold them. */

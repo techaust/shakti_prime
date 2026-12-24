@@ -45,7 +45,8 @@ export async function getImportJob(
   return toImportJobDto(await loadJob(ctx.tx, input.entityId, input.jobId));
 }
 
-type ReconciliationBucket = 'created' | 'attached' | 'skipped' | 'refused' | 'waiting' | 'undone';
+type ReconciliationBucket =
+  'created' | 'attached' | 'skipped' | 'refused' | 'waiting' | 'undone' | 'kept';
 
 /**
  * Whether a committed row that names a record of each type made it, or was added to one already
@@ -86,10 +87,10 @@ function isSuggested(state: SQL, dedupe: SQL): SQL {
  * primary key's `job_id` prefix). A committed row made a record (`created`) or was added to one
  * already there (`attached`), by the record it names (`MADE_NEW`); a row is `refused` when the check found it
  * wrong or the commit stopped at it, under the reason of its first finding; `waiting` rows are
- * checked or about to be and not added yet; `undone` rows were taken back by the rollback. A row
+ * checked or about to be and not added yet; `undone` rows were taken back by the rollback, and
+ * `kept` ones name a record it left as it was because it is in use, which it marks on the row. A row
  * whose change a rollback leaves as it is stays `attached`: a customer given another company, or an
- * item or office changed. A record the rollback kept because it is in use
- * is still counted `undone`, since no mark on its row tells it apart.
+ * item or office changed.
  */
 export async function getImportReconciliation(
   ctx: QueryContext,
@@ -104,6 +105,7 @@ export async function getImportReconciliation(
              when r.state = 'committed' and r.created_type in (${NEW_TYPES}) then 'created'
              when r.state = 'committed' then 'attached'
              when r.state = 'skipped' then 'skipped'
+             when r.state = 'rolled_back' and r.kept_in_use then 'kept'
              when r.state = 'rolled_back'
                   and (r.created_type = 'account_link'
                        or (${unnamedStays}::boolean and r.created_type is null)) then 'attached'
@@ -133,6 +135,7 @@ export async function getImportReconciliation(
     refused: 0,
     waiting: 0,
     undone: 0,
+    kept: 0,
   };
   const byReason = new Map<string, number>();
   for (const row of rows) {
@@ -200,6 +203,7 @@ export async function listImportRows(
       createdType: row.createdType,
       createdId: row.createdId,
       committedBatch: row.committedBatch,
+      kept: row.keptInUse,
     }),
   );
   return ImportRowPage.parse({

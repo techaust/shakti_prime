@@ -93,6 +93,10 @@ async function removeRows(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+      // leave the company, and are never removed themselves: the audit trail names them.
+      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
+                 (select id from users where name = 'field jobs field_engineer')`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
       await tx`delete from survey_photos where project_id in (${projects})`;
