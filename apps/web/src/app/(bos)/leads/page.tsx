@@ -53,7 +53,7 @@ export default async function LeadsPage({
   ]);
   const pipelines = options.ok ? options.data.pipelines : [];
   const people = holders.ok ? holders.data : [];
-  const tabs = { views, current: view, query };
+  const tabs = { views, current: view, query, converters: can('crm.lead.assign', 'team') };
   const narrowed = Object.keys(filters).length > 0;
   return (
     <Page

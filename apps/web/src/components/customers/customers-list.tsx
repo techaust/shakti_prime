@@ -1,0 +1,166 @@
+'use client';
+
+import type { CustomerPageDto, CustomerRowDto, CustomerView } from '@shakti/contracts';
+import { Button } from '@shakti/ui';
+import { CallIcon } from '@shakti/ui/icons';
+import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
+import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { listCustomers } from '../../actions/crm';
+import { listCustomersWithWork } from '../../actions/customers';
+import { customerHref } from '../../screens/customers';
+import type { customersAddress } from '../../screens/customers-list';
+import { formatCount } from '../../screens/format';
+import { leadPageHref } from '../../screens/lead-page';
+import { ShortTime } from '../calling/near-time';
+import { PartFailure, SignalPlace } from '../calling/signal';
+import { ListFoot } from '../screens/list-foot';
+import { usePages } from '../screens/use-pages';
+import { WorkBadge } from './work-badge';
+
+/**
+ * One view of the customers list (docs/runs/phase7/vs-customers.md, point 12): who, the most
+ * pressing thing that is open, who looks after them, the last contact, and Call, which opens the
+ * lead the call is logged on. A number that may not be called has no button, and the row says why.
+ */
+export function CustomersList({
+  initial,
+  view,
+  filters,
+  companies,
+  empty,
+}: {
+  initial: CustomerPageDto;
+  view: Exclude<CustomerView, 'may_be_same'>;
+  filters: ReturnType<typeof customersAddress>['filters'];
+  /** The companies' names while several are viewed: a customer of two is a row of each. */
+  companies: Readonly<Record<number, string>> | undefined;
+  empty: ReactNode;
+}) {
+  const t = useTranslations('customersList');
+  const work = useTranslations('customerWork');
+  const kinds = useTranslations('leads.accountType');
+  const leads = useTranslations('leadsList');
+  const pages = usePages(initial, (cursor) =>
+    view === 'with_work'
+      ? listCustomersWithWork({ ...filters, cursor })
+      : listCustomers({ ...filters, ...(view === 'dealers' ? { type: 'dealer' } : {}), cursor }),
+  );
+
+  const open = (row: CustomerRowDto) =>
+    row.open === null ? (
+      <span className="text-text-muted text-body-dense">{work('nothing')}</span>
+    ) : (
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <WorkBadge work={row.open} />
+        {row.openCount > 1 ? (
+          <span className="text-text-muted text-caption">
+            {work('andMore', { count: row.openCount - 1 })}
+          </span>
+        ) : null}
+      </span>
+    );
+  const columns: PlainTableColumn<CustomerRowDto>[] = [
+    {
+      id: 'customer',
+      header: t('columns.customer'),
+      primary: true,
+      cell: (row) => (
+        <span className="flex min-w-0 flex-col items-start gap-0.5">
+          <Link
+            href={customerHref(row.accountId, row.entityId)}
+            className="font-semibold underline-offset-4 hover:underline max-md:min-h-6"
+          >
+            {row.name}
+          </Link>
+          <span className="text-text-muted text-body-dense font-normal">
+            {[kinds(row.type), row.village, companies?.[row.entityId]]
+              .filter((part) => part !== null && part !== undefined && part !== '')
+              .join(', ')}
+          </span>
+          {/* On a phone the row is these three lines and its button. */}
+          <span className="font-normal @md:hidden">{open(row)}</span>
+        </span>
+      ),
+    },
+    { id: 'open', header: t('columns.open'), hideOnPhone: true, cell: open },
+    {
+      id: 'with',
+      header: t('columns.with'),
+      hideOnPhone: true,
+      cell: (row) =>
+        row.ownerName ?? <span className="text-text-muted">{t('nobody')}</span>,
+    },
+    {
+      id: 'last',
+      header: t('columns.last'),
+      align: 'end',
+      numeric: true,
+      hideOnPhone: true,
+      cell: (row) =>
+        row.lastContact === null ? (
+          <span className="text-text-muted">{t('noContact')}</span>
+        ) : (
+          <ShortTime value={row.lastContact.at} />
+        ),
+    },
+  ];
+
+  const action = (row: CustomerRowDto) => {
+    if (row.callLeadId === null) return null;
+    if (row.callBlock !== null) {
+      return (
+        <span className="text-text-muted text-caption inline-block max-w-36 text-right whitespace-normal max-md:text-left">
+          {leads(`cannotCall.${row.callBlock}`)}
+        </span>
+      );
+    }
+    return (
+      <Button asChild variant="secondary" size="sm">
+        <Link
+          href={leadPageHref(row.entityId, row.callLeadId)}
+          aria-label={leads('callName', { name: row.name })}
+        >
+          <CallIcon aria-hidden />
+          {leads('call')}
+        </Link>
+      </Button>
+    );
+  };
+
+  return (
+    <SignalPlace>
+      <div className="flex min-w-0 flex-col gap-4">
+        {pages.items.length === 0 ? (
+          empty
+        ) : (
+          <PlainTable
+            caption={t('caption')}
+            columns={columns}
+            rows={pages.items}
+            rowKey={(row) => row.id}
+            {...(pages.items.some((row) => row.callLeadId !== null)
+              ? { actions: { label: t('columns.actions'), cell: action } }
+              : {})}
+          />
+        )}
+        <PartFailure
+          failure={pages.failure}
+          {...(pages.more === undefined ? {} : { onRetry: pages.more })}
+        />
+        {pages.items.length === 0 ? null : (
+          <ListFoot
+            shown={t('allShown', {
+              count: pages.items.length,
+              shown: formatCount(pages.items.length),
+            })}
+            moreLabel={t('showMore')}
+            onMore={pages.more}
+            pending={pages.pending}
+          />
+        )}
+      </div>
+    </SignalPlace>
+  );
+}

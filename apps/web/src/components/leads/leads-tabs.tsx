@@ -16,14 +16,18 @@ export async function LeadsTabs({
   views,
   current,
   query,
+  converters,
   counts,
 }: {
   views: readonly LeadView[];
   current: LeadView;
   query: Query;
+  /** The reader chooses who takes qualified leads: that screen is the last tab here. */
+  converters: boolean;
   counts?: LeadViewCountsDto | undefined;
 }) {
   const t = await getTranslations('leadsList');
+  const nav = await getTranslations('nav');
   const own = views.includes('to_call');
   return (
     <PageTabs label={t('viewsLabel')}>
@@ -48,6 +52,11 @@ export async function LeadsTabs({
           </PageTab>
         );
       })}
+      {converters ? (
+        <PageTab asChild>
+          <Link href="/converters">{nav('converters')}</Link>
+        </PageTab>
+      ) : null}
     </PageTabs>
   );
 }
@@ -60,6 +69,7 @@ export async function CountedLeadsTabs({
   views: readonly LeadView[];
   current: LeadView;
   query: Query;
+  converters: boolean;
   filters: LeadsAddress['filters'];
 }) {
   const counts = await countLeadViews(filters);

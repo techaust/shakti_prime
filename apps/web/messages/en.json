@@ -15754,5 +15754,154 @@
       "filtered": "No lead matches. Check the spelling, or take a filter off."
     },
     "seeOpen": "See all open leads"
+  },
+  "customerWork": {
+    "order": {
+      "held": "Order held for credit",
+      "draft": "Order to confirm",
+      "confirmed": "Order to send",
+      "partially_dispatched": "Order partly sent"
+    },
+    "project": {
+      "active": "Project under way",
+      "on_hold": "Project on hold"
+    },
+    "andMore": "{count, plural, one {and # more} other {and # more}}",
+    "nothing": "Nothing now"
+  },
+  "customersList": {
+    "caption": "Customers",
+    "viewsLabel": "Views of the customers",
+    "view": {
+      "with_work": "With open work",
+      "dealers": "Dealers",
+      "all": "All",
+      "may_be_same": "May be the same"
+    },
+    "needYou": "{count, plural, one {# pair needs you} other {# pairs need you}}",
+    "filtersLabel": "Find customers",
+    "find": "Name, village or last 4 digits",
+    "with": "Looked after by",
+    "anyone": "Anyone",
+    "kind": "Kind of customer",
+    "anyKind": "Any kind of customer",
+    "columns": {
+      "customer": "Customer",
+      "open": "What is open",
+      "with": "Looked after by",
+      "last": "Last contact",
+      "actions": "Actions"
+    },
+    "nobody": "Nobody",
+    "noContact": "Not yet",
+    "allShown": "{count, plural, one {The one customer is shown} other {All {shown} are shown}}",
+    "showMore": "Show more",
+    "truncated": "This search found more than {count} customers. Only the first are shown, so type more letters.",
+    "empty": {
+      "with_work": "Nothing is open with your customers now.",
+      "dealers": "No dealer yet.",
+      "all": "No customers yet. A customer appears here when a lead is added for them.",
+      "filtered": "No customer matches. Check the spelling, or take a filter off."
+    },
+    "seeAll": "See all customers"
+  },
+  "pairs": {
+    "caption": "Pairs that may be one",
+    "columns": {
+      "two": "The two",
+      "why": "Why",
+      "sure": "How sure",
+      "actions": "Actions"
+    },
+    "and": "{first} and {second}",
+    "customers": "Two customers",
+    "leads": "Two leads, {work}",
+    "sure": {
+      "very": "Very likely",
+      "likely": "Likely",
+      "maybe": "Maybe"
+    },
+    "compare": "Compare",
+    "compareName": "Compare {first} and {second}",
+    "allShown": "{count, plural, one {The one pair is shown} other {All {shown} pairs are shown}}",
+    "empty": "No two records look like one now.",
+    "back": "May be the same",
+    "titleCustomer": "Is this one customer?",
+    "titleLead": "Is this one lead?",
+    "place": "Pair {number} of {total}.",
+    "signals": {
+      "same_phone": "the same phone number",
+      "same_name": "the same name",
+      "same_village": "the same village",
+      "same_customer": "the same customer"
+    },
+    "have": "They have {list}.",
+    "join": "Join them",
+    "notSame": "Not the same",
+    "keepLabel": "Which one to keep",
+    "keep": "Keep this one",
+    "addedFirst": "Added first",
+    "addedLater": "Added later",
+    "sidesCaption": "The two records, side by side",
+    "row": {
+      "added": "Added",
+      "lookedAfterBy": "Looked after by",
+      "lead": "Lead",
+      "leads": "Leads",
+      "quotes": "Quotes",
+      "orders": "Orders",
+      "papers": "Papers",
+      "lastContact": "Last contact",
+      "phone": "Phone number",
+      "village": "Village",
+      "company": "Company"
+    },
+    "addedBy": "{when}, by {name}",
+    "nobody": "Nobody",
+    "none": "None",
+    "notRecorded": "Not recorded",
+    "noContact": "Not yet",
+    "endsIn": "Ends in {digits}",
+    "keepOpen": "The open lead is kept, because it is the one being worked on.",
+    "askJoin": "Join these two customers?",
+    "askJoinLeads": "Join these two leads?",
+    "joinDetail": "You keep {name}. {moves} You can undo this from the page of {name}.",
+    "joinLeadsDetail": "You keep the lead {lead} of {name}. The other lead's open tasks and tags move to it, and the other lead is closed. This cannot be undone.",
+    "moves": "{list} of the other one move to this record, with the whole history.",
+    "movesNothing": "The whole history of the other one moves to this record.",
+    "counting": "We are counting what moves.",
+    "confirmJoin": "Join them",
+    "cancel": "Cancel",
+    "askApart": "Are these two different customers?",
+    "askApartLeads": "Are these two different leads?",
+    "apartDetail": "Both stay as they are, and we do not ask about this pair again.",
+    "confirmApart": "They are different",
+    "joined": "The two customers are one now.",
+    "joinedLeads": "The two leads are one now.",
+    "apart": "We do not ask about this pair again.",
+    "byManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to join them.",
+    "answered": {
+      "merged": "These two were joined.",
+      "dismissed": "Someone said that these two are different."
+    },
+    "next": "Next pair",
+    "done": "That was the last pair.",
+    "mayBeSame": "This may be the same as {name}",
+    "mayBeSameDetail": "They have {list}.",
+    "count": {
+      "leads": "{count, plural, one {# lead} other {# leads}}",
+      "archivedLeads": "{count, plural, one {# closed lead} other {# closed leads}}",
+      "contacts": "{count, plural, one {# person} other {# people}}",
+      "sites": "{count, plural, one {# place} other {# places}}",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "consents": "{count, plural, one {# consent} other {# consents}}",
+      "quotes": "{count, plural, one {# quote} other {# quotes}}",
+      "orders": "{count, plural, one {# order} other {# orders}}",
+      "projects": "{count, plural, one {# project} other {# projects}}",
+      "documents": "{count, plural, one {# paper} other {# papers}}",
+      "products": "{count, plural, one {# product} other {# products}}",
+      "claims": "{count, plural, one {# warranty claim} other {# warranty claims}}"
+    },
+    "showMore": "Show more"
   }
 }
