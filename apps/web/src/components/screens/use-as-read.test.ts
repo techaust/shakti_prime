@@ -146,6 +146,16 @@ describe('useAsRead', () => {
     await order.leave();
   });
 
+  it('never calls the old value the one now, where a fact can be shown only later', async () => {
+    const named = { ...words, pumps: { label: 'Pumps' } };
+    const order = await mount({ page, words: named, failure: refusal(1) });
+    await order.render({ page, words, failure: { error: 'connection_lost', attempt: 2 } });
+    expect(order.current().seen).toEqual(page);
+    expect(order.current().changed?.facts).toEqual([{ id: 'pumps', label: 'Pumps' }]);
+    expect(order.current().changed?.openAgain).toBeDefined();
+    await order.leave();
+  });
+
   it('opens the page again by loading it, where the form has no way of its own', async () => {
     const order = await mount({ page, words: { ...words, pumps: { label: 'Pumps' } } });
     const load = vi.fn();

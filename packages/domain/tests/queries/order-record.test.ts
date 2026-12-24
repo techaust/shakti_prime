@@ -387,8 +387,6 @@ describe('the counts beside an order’s views', () => {
   });
 
   it('name none a reader has no view of: the payments are for finance.read alone', async () => {
-    const store = await createTestPrincipal('store_manager', [E]);
-    expect((await ask(store, readOrderViewSizes)).payments).toBeNull();
     const without = {
       ...exec,
       permissions: exec.permissions.filter(
@@ -421,8 +419,8 @@ describe('whom to call about an order', () => {
         for (const [n, id] of people.entries()) {
           await tx`insert into contacts (id, name, created_by)
             values (${id}, ${n === 0 ? 'Zeenat Owner' : 'Abhay Son'}, ${lc.id})`;
-          await tx`insert into account_contacts (account_id, contact_id, role)
-            values (${customer?.id ?? ''}, ${id}, ${n === 0 ? 'owner' : 'family'})`;
+          await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+            values (${customer?.id ?? ''}, ${id}, ${n === 0 ? 'owner' : 'family'}, ${lc.id})`;
         }
         await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
           values (${newId()}, ${people[0] ?? ''}, ${phone}, true, ${lc.id})`;

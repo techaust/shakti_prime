@@ -731,7 +731,7 @@ describe('ready, held against sales.quote.create', () => {
     }
   });
 
-  it('tells no price, phone number or name', async () => {
+  it('tells no price, phone number or customer’s name, and of the list its name alone', async () => {
     const lead = await newLead('commercial_epc');
     const facts = await asPrincipal(converter, (ctx) =>
       quoteReadinessFactsOf(ctx, { leadIds: [lead] }, NOW),
@@ -744,9 +744,11 @@ describe('ready, held against sales.quote.create', () => {
       'quotes',
       'segment',
       'size',
+      'sized',
       'stagePosition',
       'state',
       'tierId',
+      'tierName',
     ]);
   });
 });
