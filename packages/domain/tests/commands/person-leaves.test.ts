@@ -787,7 +787,8 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     for (const id of [wide.id, narrow.id]) {
       expect(out.closedUserIds).not.toContain(id);
       expect(await statusOf(id)).toBe('active');
-      expect(await waiting(exec, id)).toBeDefined();
+      // Told from the day after: this night has had its turn.
+      expect(await waiting(exec, id, morning(1))).toBeDefined();
     }
     // By hand, an Executive does.
     await run(exec, suspendUser, { userId: narrow.id });
@@ -906,7 +907,7 @@ describe('hr.sign_in.close_left: the platform closes it itself, where the settin
     expect(people.map((p) => out.closedUserIds.includes(p.id))).toEqual([false, true, false, true]);
     for (const p of [elsewhere, lastDayToCome]) {
       expect(await statusOf(p.id)).toBe('active');
-      expect(await waiting(exec, p.id)).toBeDefined();
+      expect(await waiting(exec, p.id, morning(1))).toBeDefined();
     }
   });
 
@@ -1320,11 +1321,11 @@ describe("what still stands in a person's name", () => {
           // Visits of a project that is not there: only whose they are is asked of them.
           await tx`set local session_replication_role = replica`;
           await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id,
-                                               crew_id, starts_at, ends_at, state, proposed_by, created_by)
+                                               crew_id, starts_at, ends_at, state, cancel_reason, proposed_by, created_by)
                    values (${id}, ${E}, ${newId()}, ${newId()}, ${who.engineer ?? null}, ${who.crew ?? null},
                            now() + ${ahead}::int * interval '1 day',
                            now() + ${ahead}::int * interval '1 day' + interval '1 hour',
-                           ${state}, ${exec.id}, ${exec.id})`;
+                           ${state}, ${state === 'cancelled' ? 'other' : null}, ${exec.id}, ${exec.id})`;
         }),
       );
     };
