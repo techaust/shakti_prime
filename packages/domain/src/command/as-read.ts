@@ -82,16 +82,19 @@ export interface ChangedBy {
   at?: Date | string | null | undefined;
 }
 
-export interface AsReadCheck<F extends Record<string, unknown>> {
+/** A page's DTO: an object of facts. */
+type Facts = z.ZodType<Record<string, unknown>>;
+
+export interface AsReadCheck<D extends Facts> {
   /** The facts the page showed, from the input. One the page did not show is left out. */
-  seen: NoInfer<F>;
+  seen: NoInfer<z.input<D>>;
   /** The same facts, read again under the lock. */
   now: Record<string, unknown>;
   /**
    * The page's own DTO **for this caller**: what they may read, and nothing else. A plain
    * `z.object` drops the rest from both sides, so it is neither compared, named nor given.
    */
-  dto: z.ZodType<F>;
+  dto: D;
   by: ChangedBy;
   /** Its sentence under `errors.*`, where `changed_since_read` does not say it. */
   reason?: string;
@@ -102,9 +105,9 @@ export interface AsReadCheck<F extends Record<string, unknown>> {
  * by whom, when, and how they are now (`details.asRead`, `AsReadChange`). Called on the locked row,
  * before anything is written, so that of two who press at once the second is told.
  */
-export async function assertAsRead<F extends Record<string, unknown>>(
+export async function assertAsRead<D extends Facts>(
   ctx: Pick<CommandContext, 'tx' | 'principal'>,
-  { seen, now, dto, by, reason = 'changed_since_read' }: AsReadCheck<F>,
+  { seen, now, dto, by, reason = 'changed_since_read' }: AsReadCheck<D>,
 ): Promise<void> {
   const shown = dto.safeParse(seen);
   if (!shown.success) {

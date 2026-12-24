@@ -1,4 +1,10 @@
-import { AsReadChange, DomainError, newId, type Principal } from '@shakti/contracts';
+import {
+  AsReadChange,
+  DomainError,
+  ExpectedUpdatedAtSchema,
+  newId,
+  type Principal,
+} from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { assertAsRead, markOf, type AsReadCheck } from './as-read';
@@ -20,8 +26,8 @@ function ctx(found?: { kind: string; name: string }) {
   return { principal, tx } as unknown as Pick<CommandContext, 'tx' | 'principal'>;
 }
 
-async function refusal<F extends Record<string, unknown>>(
-  check: Omit<AsReadCheck<F>, 'by'> & Partial<Pick<AsReadCheck<F>, 'by'>>,
+async function refusal<D extends z.ZodType<Record<string, unknown>>>(
+  check: Omit<AsReadCheck<D>, 'by'> & Partial<Pick<AsReadCheck<D>, 'by'>>,
   context = ctx(),
 ): Promise<DomainError | undefined> {
   try {
@@ -171,6 +177,56 @@ describe('the refusal', () => {
     expect(own?.details?.asRead).toMatchObject({ by: { kind: 'self' } });
     const nobody = await refusal({ seen, now, dto: Terms }, ctx({ kind: 'user', name: 'Meera' }));
     expect(nobody?.details?.asRead).toMatchObject({ by: null, at: AT.toISOString() });
+  });
+});
+
+describe('what the commands that hold a form to its page already send', () => {
+  it('the time of the last change alone', async () => {
+    // The input has it as text, the row as a `Date`.
+    const OfSetting = z.object({ updatedAt: z.union([ExpectedUpdatedAtSchema, z.date()]) });
+    const check = { dto: OfSetting, seen: { updatedAt: AT.toISOString() }, by: { at: AT } };
+    expect(await refusal({ ...check, now: { updatedAt: AT } })).toBeUndefined();
+    const later = new Date(AT.getTime() + 1);
+    const error = await refusal({ ...check, now: { updatedAt: later }, reason: 'conflict' });
+    expect(error?.details).toMatchObject({
+      reason: 'conflict',
+      asRead: { changed: ['updatedAt'], now: { updatedAt: later.toISOString() } },
+    });
+  });
+
+  it('a value beside each one that is set, which may be none', async () => {
+    const Settings = z.object({
+      cap: z.number().nullable(),
+      autonomy: z.record(z.string(), z.string().nullable()),
+    });
+    const seen = { cap: null, autonomy: { call: 'suggest', message: null } };
+    const now = { cap: null, autonomy: { call: 'suggest' } };
+    expect(await refusal({ dto: Settings, seen, now })).toBeUndefined();
+    const error = await refusal({ dto: Settings, seen, now: { ...now, cap: 5000 } });
+    expect(error?.details?.asRead).toMatchObject({ changed: ['cap'] });
+  });
+
+  it('a version with the choices of a person, in any order', async () => {
+    const Seen = z.object({
+      version: z.string(),
+      choices: z
+        .array(z.object({ id: z.string(), choice: z.string() }))
+        .transform((all) => all.toSorted((a, b) => a.id.localeCompare(b.id))),
+    });
+    const [a, b] = [
+      { id: 'a', choice: 'keep' },
+      { id: 'b', choice: 'erase' },
+    ];
+    const seen = { version: 'v', choices: [b, a] };
+    expect(
+      await refusal({ dto: Seen, seen, now: { version: 'v', choices: [a, b] } }),
+    ).toBeUndefined();
+    const error = await refusal({
+      dto: Seen,
+      seen,
+      now: { version: 'v', choices: [a, { ...b, choice: 'keep' }] },
+    });
+    expect(error?.details?.asRead).toMatchObject({ changed: ['choices'] });
   });
 });
 
