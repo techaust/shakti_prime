@@ -337,21 +337,26 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 
 ### Review, people and screens (seat 4, lane 948)
 
-**Under way, not finished: no verdict yet.** Seat 15 reviews the same branch by data and rights under its own heading.
+**Under way, not finished: no verdict yet.** Seat 15 reviews the same branch by data and rights under its own heading. Pressed in the browser on this slot's database, each step compared with the rows. Paths are under `apps/web/src`.
 
-**Read in the code only, each still to be met in the browser:**
-
-| # | Severity | Where | What a person meets | Smallest fix |
+| # | Severity | Where | What a person meets, and the evidence | Smallest fix |
 |---|---|---|---|---|
-| 1 | low | `app/(bos)/procurement/vendors/[id]/page.tsx:209` | A vendor with more than ten open orders: *See all of them* opens the tab of orders on their way, which leaves out the approved ones not yet sent that the page counted | Lead to a list that holds every open order, or say what the link shows |
-| 2 | low | `components/procurement/order-band.tsx:34` | An approved order that was never sent, past its day: the list says *To send*, its own page *N days late* | Count no day late before the order is sent |
-| 3 | low | `help/procurement.md:1` | Help is still titled *Procurement*; the lead's answer says *Buying* there too | The title, and the permissions' words after a check |
+| S1 | medium, confirmed | `components/procurement/receive-screen.tsx` (`save`), `app/(bos)/procurement/orders/[id]/receive/page.tsx` | **After somebody else received, the count goes round in circles.** Order of 10, a colleague saves 6, the second person's 6 is refused with *More is entered than the order still expects*. The page still says *10 pieces ordered* and *4 short*, names no line and no colleague, and the next press is refused the same. If the order was finished or cancelled meanwhile, the sentence is *Refresh the page to see where it stands*, and the refreshed page says *We couldn't find this screen. The link may be old or typed wrongly* | Read the page again after a refusal, keep what was typed, and say what came in meanwhile; for an order that waits for nothing, lead to the order's page |
+| S2 | medium, confirmed | `components/procurement/order-band.tsx:159,175`, `buying.order.band.receiveWho`, `lateNote`, `receiveNote` | **The Store Manager is told *Count the goods when they do* and *The store receives the goods*, and has no button:** the role has no `procurement.grn.write`; the Inventory Manager and the Executive have it. A General Manager and Accounts read the same | Name who can: *The Inventory Manager receives the goods*, and leave out the order to count for whoever cannot |
+| S3 | medium, confirmed | `components/procurement/order-band.tsx`, `order-form.tsx`, `purchase_order_vendor_inactive` | **A draft to a vendor archived since is approved with no word of it.** The archive's question says *takes no new orders*; the draft keeps *To approve*, neither the order's page nor the approval's question says that the vendor is archived, and an Executive approved it. Changing it is refused with *Choose an active vendor for the purchase order*, which the draft's form cannot do. The vendor's page does not show the draft either (S5) | Say on the draft that its vendor is archived, with *Cancel* as the way out, and offer no Approve |
+| S4 | low, confirmed | `components/procurement/order-band.tsx:34` | An approved order that was never sent, past its day: its page says *14 days late* in red over *Send it to Revathi Pumps*; the list says *To send* | Count no day late before the order is sent |
+| S5 | low, only read | `app/(bos)/procurement/vendors/[id]/page.tsx:209` | More than ten open orders: *See all of them* leads to a tab without the approved ones not sent. Drafts are not among a vendor's open orders at all, though the drawing shows one there (*PO-0421, To approve*) | Lead to a list that holds every open order; count the drafts as the drawing does |
+| S6 | low, confirmed | `help/procurement.md:1` | Help is still titled *Procurement* | The title |
 
-**Still to test:** the words *The store receives the goods* beside a Store Manager without the right to receive; the receiving page after somebody else received the same line; goods that came partly broken (one place per line); the arrivals for a role with the right to receive alone; the vendor filter's first 200 names; a rate filled in from a quote on a draft's line.
+**Known, and met again:** two people who count the same delivery of 4 both save, and 8 are in stock (`fu-read-then-done`, the row of `procurement.grn.post`).
+
+**Tried and sound so far.** *Rates:* 14 addresses (the lists, an order, its form, receiving, the PDF, vendors, the comparison) as the Store Manager, General Manager, Project Manager, Field Engineer, a caller, and the Inventory Manager of another company: no rate, amount or total in any page, page data or action answer; the PDF answers 404 to each; Accounts, the Inventory Manager and the Executive have them. The letter to the vendor names no amount; no rate stands in the audit trail, the events, the notices or the kept answers. *Receiving:* the answer lost and pressed again, twice at once: one receipt; no signal: the count stays and is saved later; 7 of 6, below zero, letters and Hindi digits refused under the box; 50.25 metres; 8 good and 2 into *held for checking* as a second receipt; a receipt reversed, with its movement back. A vendor's quote changed after the order: the receipt takes the order's rate. The goods of an archived vendor's sent order come in.
 
 | Check | Result |
 |---|---|
 | Security suite on an empty database, whole, at b9361461a | passed, exit 0: db 3,963 tests in 122 files, domain 3,704 in 216, web 928 in 81 (3 skipped) |
+| Build; `js-budget` | passed; a draft's form 188.0 of 188 kB, a new order 187.8 of 188, receiving 205.3 of 206 |
+| Journeys `purchase-orders`, `procurement`, `imports`, light, without pictures | 43 passed, set-up included |
 
 ### Review 2, data and rights (seat 15, lane 957)
 
