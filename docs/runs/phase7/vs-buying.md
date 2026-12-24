@@ -366,7 +366,7 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 
 ### Review 2, data and rights (seat 15, lane 957)
 
-Tested on 70a65402c, on the slot's own database, each read and command called as each principal in the app's own request context and compared with what the owner role finds in the tables. *Slice* = this slice adds it; *main* = it was so before.
+**Verdict: nothing high, so nothing here blocks the merge; D1 and D2 are the slice's own and small, and belong in its fix round.** Tested on 70a65402c; since then only this file has changed on the branch (compared at the end). On the slot's own database, each read and command called as each principal in the app's own request context and compared with what the owner role finds in the tables. *Slice* = this slice adds it; *main* = it was so before.
 
 | # | Weight | Where | What happens, and to whom | How to see it | Smallest mend |
 |---|---|---|---|---|---|
@@ -379,7 +379,7 @@ Tested on 70a65402c, on the slot's own database, each read and command called as
 | D7 | Low, slice | `purchase-work.ts:251` (`placesQuery`, the received view) | The list of received orders reads and sorts every finished order of the companies for each page; its comment says that each part keeps no more than a page. 17 ms at 38,000 finished orders, so nobody waits yet | The plans below | An index on `(entity_id, state, state_changed_at desc, id desc)`, in the next slice with a migration |
 | D8 | Low, main | `commands/imports/preview-job.ts:785` (`rowsMatchedSince`) | A row checked as a new vendor, whose GSTIN a colleague enters by hand before the adding, goes over the colleague's vendor without a second look: name, city and days are the file's. A row without a GSTIN is held back and checked again. The undo gives the colleague's values back | Check a file, create the GSTIN by hand under another name, add: one vendor, with the file's name | Hold back a row whose GSTIN was nobody's at the check |
 
-**Beside seat 4's section:** its three findings are about the screens; the data agrees with its first (the list *due* leaves out approved orders that `listVendorWork` counts as open). Nothing here contradicts it.
+**Beside seat 4's section:** the data confirms its S2 (only the Inventory Manager and the Executive hold the right to receive), S3 (the approval of a draft to an archived vendor goes through) and S5 (the list *due* leaves out approved orders that `listVendorWork` counts as open). Nothing here contradicts it.
 
 **Who sees a rate, a value or a margin.** 3,888 calls of the slice's reads and of the order, vendor and import reads beside them, as each of the eleven roles, the agents and the workers, in one company, another, both and three: every row, count and right as the tables have it, no other company's order, rate or quote, and no rate, amount or total for a caller without `procurement.rate.read`, also not in an error's text or details. The order's PDF, the quote files, the comparison, the search and the rows of an opening stock file: the same, for the voice agent too. A person with one role in one company and another in the next, both chosen, holds only what both roles hold. The trail, the events, the orders, lines, receipts and movements hold no rate typed in the tests (the same search finds them in `po_line_rates`).
 
@@ -401,10 +401,10 @@ Tested on 70a65402c, on the slot's own database, each read and command called as
 | Tabs of orders, vendors | under 1 ms | stop at 100 |
 | Totals of 100 orders; arrivals of one | 2 ms; under 1 ms | the page |
 | Vendors, and their search | 1 ms; 12 ms | the page; the vendors |
-| Imports, and their tabs | 4 ms; 2 ms | the imports |
+| Imports, and their tabs | 4 ms; 4 to 9 ms with the round trip | the imports |
 | Imports: search by file name | 142 ms | every import, since each file's rule is asked (3,000 imports; a company has hundreds) |
 
-**The tests, by planted faults:** 40 rounds, one fault each and restored after it, over the slice's own suites (the control round passed, 238 tests). 28 were caught. Two leave the answer as it is, since row security says the same (the company named again in the worth and the arrivals), and one sat in a branch nothing calls (`placeIn('received')`, which can go). **Nine or fewer lines of tests would catch the rest (D9, low, slice):**
+**The tests, by planted faults:** 40 rounds, one fault each and restored after it, over the slice's own suites (the control round passed, 238 tests). 29 were caught. Two leave the answer as it is, since row security says the same (the company named again in the worth and the arrivals), and one sat in a branch nothing calls (`placeIn('received')`, which can go). **Seven were caught by nothing (D9, low, slice; the row of `app.discard_import_job()` is about a second line of defence, since the command asks the same right):**
 
 | Fault nothing caught | What a test should hold |
 |---|---|
@@ -415,3 +415,7 @@ Tested on 70a65402c, on the slot's own database, each read and command called as
 | Opening stock offered and thrown away without `finance.cost.read` | A role with `inventory.stock.adjust` and no cost grant |
 | `app.discard_import_job()` without its own check of `imports.write` | The function called straight by a person without it |
 | A batch's vendors held in no order | As the test of the undo does, with the file's rows reversed |
+
+*Observation, main:* the tag of `import-vendors.test.ts` turns every digit into a K, so a run on a database that has been used before now and then meets the names of an older run and two or three cases fail (twice in 38 runs here: 36 different tags, two met again). A fresh database, as CI has, is not affected.
+
+**Not checked:** the whole security suite, typecheck, lint and build (seat 4 ran the suite and the build on this code); letters really sent and PDFs really printed (who may read the file was tried, with file rows made by hand); the screens, which are seat 4's; adding by hand between check and adding for customers, items and opening stock (the slice changes the vendors' adding alone); two receipts of different companies into one hub at the same moment; the plans at more than 40,000 orders.
