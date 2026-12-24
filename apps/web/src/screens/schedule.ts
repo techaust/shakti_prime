@@ -4,6 +4,7 @@
 
 import type {
   BoardSlotDto,
+  ProjectState,
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
@@ -17,63 +18,146 @@ const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The board's first and last hour columns in the day view, IST (the working day with an hour each side). */
-export const DAY_VIEW_HOURS = { first: 8, last: 19 } as const;
-
 /** How each state of a visit reads as a badge. */
 export const SLOT_STATE_TONE: Record<ScheduleSlotState, StatusTone> = {
   proposed: 'warning',
-  confirmed: 'accent',
-  done: 'success',
+  confirmed: 'info',
+  done: 'neutral',
   cancelled: 'neutral',
 };
 
-/** The board's tabs, in order: the key that names each in `schedule.tabs`. */
-export const SCHEDULE_TABS = ['board', 'queue', 'away', 'crews'] as const;
+/** The views of the schedule, in order: the key that names each in `schedule.tabs`. */
+export const SCHEDULE_TABS = ['day', 'week', 'away', 'crews'] as const;
 export type ScheduleTab = (typeof SCHEDULE_TABS)[number];
 
-export function scheduleTab(value: string | undefined): ScheduleTab {
-  return (SCHEDULE_TABS as readonly string[]).includes(value ?? '')
-    ? (value as ScheduleTab)
-    : SCHEDULE_TABS[0];
-}
+/** Whose rows the board shows: one engineer's (`e:` and their id) or the crews'; else every engineer's. */
+export type ScheduleWho = `e:${string}` | 'crews';
 
-/** What the board shows, as the address carries it. */
-export interface BoardState {
+/** What the schedule shows, as its address says it. */
+export interface ScheduleAddress {
   entityId: number;
   tab: ScheduleTab;
   day: string;
-  range: 'day' | 'week';
-  view: ScheduleView;
+  who?: ScheduleWho | undefined;
+  /** The map of the day is open. */
+  map?: boolean | undefined;
 }
 
-/** The address of the board in a state. */
-export function scheduleHref(state: BoardState): Route {
-  const q = new URLSearchParams({
-    company: String(state.entityId),
-    tab: state.tab,
-    day: state.day,
-    range: state.range,
-    view: state.view,
+type Query = Readonly<Record<string, string | string[] | undefined>>;
+
+const text = (value: string | string[] | undefined): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined;
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const ID = new RegExp(`^${UUID}$`, 'i');
+
+/** Whether a value has the form of a record's id. */
+export const isId = (value: string | undefined): value is string =>
+  value !== undefined && ID.test(value);
+
+function whoShown(query: Query): ScheduleWho | undefined {
+  const who = text(query.who);
+  if (who === 'crews' || text(query.view) === 'crew') return 'crews';
+  return who?.startsWith('e:') === true && isId(who.slice(2)) ? `e:${who.slice(2)}` : undefined;
+}
+
+/**
+ * What an address asks the schedule for; a value it does not know asks for nothing. The addresses
+ * the page had before still open the right thing: `tab=board` with its `range` and `view`, and a
+ * company and a day alone.
+ */
+export function scheduleAddress(query: Query, today: string): Omit<ScheduleAddress, 'entityId'> {
+  const day = text(query.day);
+  const asked = text(query.tab);
+  const tab =
+    asked === 'board'
+      ? text(query.range) === 'day'
+        ? 'day'
+        : 'week'
+      : (SCHEDULE_TABS.find((one) => one === asked) ?? 'day');
+  return {
+    tab,
+    day: isDay(day) ? day : today,
+    who: whoShown(query),
+    map: text(query.map) === '1',
+  };
+}
+
+/** The address of a view of the schedule. */
+export function scheduleHref({ entityId, tab, day, who, map }: ScheduleAddress): Route {
+  const q = new URLSearchParams({ company: String(entityId), tab });
+  if (tab === 'day' || tab === 'week') {
+    q.set('day', day);
+    if (who !== undefined) q.set('who', who);
+    if (map === true) q.set('map', '1');
+  }
+  return `/projects/schedule?${q.toString()}` as Route;
+}
+
+/** A place on the board as an address carries it: who goes, and when it starts, in India's time. */
+export interface VisitPlace {
+  /** `e:` or `c:` and the id of the engineer or the crew. */
+  who: string;
+  /** `2026-12-23T14:00`. */
+  at: string;
+}
+
+const PLACE_WHO = new RegExp(`^[ec]:${UUID}$`, 'i');
+
+/** The place in an address, when it names a whole one. */
+export function placeOf(query: Query): VisitPlace | undefined {
+  const [who, at] = [text(query.who), text(query.at)];
+  if (who === undefined || !PLACE_WHO.test(who)) return undefined;
+  if (at === undefined || !isDay(at.slice(0, 10))) return undefined;
+  return /^T([01]\d|2[0-3]):[0-5]\d$/.test(at.slice(10)) ? { who, at } : undefined;
+}
+
+/** A move on the board as a place an address carries. */
+export function placeOfMove(move: Pick<SlotMove, 'engineerId' | 'crewId' | 'startsAt'>): VisitPlace {
+  return {
+    who: whoOf(move.engineerId, move.crewId),
+    at: `${istDay(new Date(move.startsAt))}T${istTime(move.startsAt)}`,
+  };
+}
+
+function addressOf(path: string, params: Readonly<Record<string, string | undefined>>): Route {
+  const q = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) if (value !== undefined) q.set(name, value);
+  return (q.size === 0 ? path : `${path}?${q.toString()}`) as Route;
+}
+
+/** Book a visit: for a project when one is named, at a place when one was dropped on. */
+export function bookVisitHref(entityId: number, projectId?: string, place?: VisitPlace): Route {
+  return addressOf('/projects/schedule/new', {
+    company: String(entityId),
+    project: projectId,
+    who: place?.who,
+    at: place?.at,
   });
-  return `/projects/schedule?${q.toString()}` as Route;
 }
 
-/** The queue of a project's company with Book a visit open for the project, from its page. */
-export function bookVisitHref(entityId: number, projectId: string): Route {
-  const q = new URLSearchParams({ company: String(entityId), tab: 'queue', project: projectId });
-  return `/projects/schedule?${q.toString()}` as Route;
+/** One visit's own page. */
+export function visitHref(entityId: number, slotId: string): Route {
+  return `/projects/schedule/${String(entityId)}/${slotId}` as Route;
+}
+
+/** The form that moves a visit, at the place it was dropped on or offered. */
+export function moveVisitHref(entityId: number, slotId: string, place?: VisitPlace): Route {
+  return addressOf(`${visitHref(entityId, slotId)}/move`, { who: place?.who, at: place?.at });
+}
+
+export function recordAwayHref(entityId: number): Route {
+  return addressOf('/projects/schedule/away/new', { company: String(entityId) });
+}
+
+/** A crew's form; a new one's when none is named. */
+export function crewHref(entityId: number, crewId?: string): Route {
+  return addressOf(`/projects/schedule/crews/${crewId ?? 'new'}`, { company: String(entityId) });
 }
 
 /** The day a visit is on, on the board of its company. */
 export function visitDayHref(entityId: number, startsAt: string): Route {
-  return scheduleHref({
-    entityId,
-    tab: 'board',
-    day: istDay(new Date(startsAt)),
-    range: 'day',
-    view: 'engineer',
-  });
+  return scheduleHref({ entityId, tab: 'day', day: istDay(new Date(startsAt)) });
 }
 
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
@@ -83,20 +167,16 @@ export function isDay(value: string | undefined): value is string {
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
 }
 
-const DAY_IN_WORDS = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
 
-/** A day in words with its date, "Monday, 2 June 2098", put together here so every browser reads alike. */
-export function dayInWords(day: string): string {
-  const parts = DAY_IN_WORDS.formatToParts(new Date(`${day}T00:00:00Z`));
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('weekday')}, ${part('day')} ${part('month')} ${part('year')}`;
+/** "Wednesday", the day of the week of a calendar day. */
+export function weekdayOf(day: string): string {
+  return WEEKDAY.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "23-12", a day of the week shown. */
+export function dayOfMonth(day: string): string {
+  return `${day.slice(8, 10)}-${day.slice(5, 7)}`;
 }
 
 /** The day `count` days after `day`. */
@@ -135,34 +215,6 @@ export function lastMinuteAway(endsAt: string): string {
   return istTime(endsAt) === '00:00' ? new Date(Date.parse(endsAt) - 60_000).toISOString() : endsAt;
 }
 
-/** The hour in IST an instant falls in. */
-export function istHour(at: Date | string): number {
-  return new Date(new Date(at).getTime() + IST_OFFSET_MS).getUTCHours();
-}
-
-/** The board's columns: its days for a week, its hours for a day. */
-export function boardColumns(day: string, range: 'day' | 'week'): string[] {
-  if (range === 'week') return boardDays(day, 'week');
-  return Array.from(
-    { length: DAY_VIEW_HOURS.last - DAY_VIEW_HOURS.first + 1 },
-    (_, i) => `${day}T${pad(DAY_VIEW_HOURS.first + i)}`,
-  );
-}
-
-/**
- * The column a visit sits in: its start's day in the week view, its start's hour in the day view
- * (before the first hour in the first, after the last in the last). A visit that started the day
- * before sits in the day view's first column.
- */
-export function slotColumn(startsAt: string, day: string, range: 'day' | 'week'): string {
-  if (range === 'week') return istDay(new Date(startsAt));
-  if (istDay(new Date(startsAt)) < day) return `${day}T${pad(DAY_VIEW_HOURS.first)}`;
-  const hour = Math.min(Math.max(istHour(startsAt), DAY_VIEW_HOURS.first), DAY_VIEW_HOURS.last);
-  return `${day}T${pad(hour)}`;
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /**
  * How a visit belongs to a row of the board: `own` in its engineer's row or its crew's row, where
  * it is dragged; `member` in the row of an engineer who is in its crew (the engineer view), shown
@@ -189,28 +241,35 @@ export interface SlotMove {
   endsAt: string;
 }
 
-/**
- * Where dropping a visit on a cell takes it: the cell's engineer or crew, and in the week view
- * the cell's day at the same time of day, in the day view the cell's hour at the same minute;
- * the visit keeps its length.
- */
-export function moveToCell(
+/** What a scheduler may still do with a visit; the commands decide again on every press. */
+export function visitActs(
+  visit: Pick<BoardSlotDto, 'state' | 'startsAt'>,
+  projectState: ProjectState,
+  now: Date,
+): { confirm: boolean; move: boolean; done: boolean; cancel: boolean } {
+  const open = visit.state === 'proposed' || visit.state === 'confirmed';
+  const started = Date.parse(visit.startsAt) <= now.getTime();
+  const active = projectState === 'active';
+  return {
+    confirm: visit.state === 'proposed' && !started && active,
+    move: open && active,
+    done: visit.state === 'confirmed' && started,
+    cancel: open,
+  };
+}
+
+/** Where a visit dropped on a day of the week goes: that day at the same time, with its length kept. */
+export function moveToDay(
   slot: Pick<BoardSlotDto, 'startsAt' | 'endsAt'>,
   row: { id: string; kind: ScheduleView },
-  column: string,
-  range: 'day' | 'week',
+  day: string,
 ): SlotMove {
-  const length = Date.parse(slot.endsAt) - Date.parse(slot.startsAt);
-  const time = istTime(slot.startsAt);
-  const start =
-    range === 'week'
-      ? istInstant(column, time)
-      : istInstant(column.slice(0, 10), `${column.slice(11, 13)}:${time.slice(3, 5)}`);
+  const start = istInstant(day, istTime(slot.startsAt)).getTime();
   return {
     engineerId: row.kind === 'engineer' ? row.id : null,
     crewId: row.kind === 'crew' ? row.id : null,
-    startsAt: start.toISOString(),
-    endsAt: new Date(start.getTime() + length).toISOString(),
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(start + Date.parse(slot.endsAt) - Date.parse(slot.startsAt)).toISOString(),
   };
 }
 
@@ -347,12 +406,6 @@ export function lengthMinutes(startsAt: string, endsAt: string): number {
 
 /** The visit lengths the forms offer, in minutes. */
 export const VISIT_LENGTHS = [30, 60, 90, 120, 180, 240, 360, 480] as const;
-
-/** A day's name in the board's header, `Mon 2 Dec`, read in IST from the day itself. */
-export function dayLabel(day: string): { weekday: number; date: number; month: number } {
-  const at = new Date(`${day}T00:00:00Z`);
-  return { weekday: at.getUTCDay(), date: at.getUTCDate(), month: at.getUTCMonth() };
-}
 
 /** The map's points of a day: the visits that start that day and whose site has coordinates. */
 export function dayPoints(slots: readonly BoardSlotDto[], day: string): BoardSlotDto[] {
