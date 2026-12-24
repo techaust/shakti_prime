@@ -592,6 +592,25 @@ Light's database was seeded twice, since its first try was cut off while it seed
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 25-12-2026, the lead: the review's findings, ruled
+
+Every finding stands and is mended in this round, each high and medium one with a test that fails without the mend. First take `origin/feat/vs-projects` in (`1fc6ae422` or later: it holds `main` up to #491, its migrations are 0477 to 0479, and its pictures are final). A migration of this slice comes after its last one.
+
+- **H1:** the form sends only people who still work for the company, and names the one who left ("no longer works here, and is taken off when you save"). When that person led the crew, a new lead is asked for. An archive never checks the members.
+- **H2 and H3, with `seen` from #491:** the form sends the clashes it showed (visits and time away) and the visits of the step it showed. Under the project's lock a clash or a visit that was not among them is refused as a change since the page was read; what was typed stays, and the page then shows what is new. A reason covers only the clashes it was typed for. Test two people at once, in both orders, for a booking and for a move.
+- **M1:** the visit's own person or crew is always among the options, marked when no longer to be chosen for another visit; `main`'s `visit-form.test.tsx` is carried over, and M6's name with it.
+- **M2:** the hours `app.schedule_busy()` knows are shown on the board's column and beside the form as "Busy in another company", with the hours alone: no customer, place or company's name.
+- **M3:** people who are not active are not offered, and the command refuses them. A visit they already have stays, marked as a clash to be solved.
+- **M4:** the form says before saving whether the customer can be told, as the cancel question does; when they cannot, the same kind of notice to call is raised. `fix/fu-told-whatsapp` works on those notices now: read its branch first, use its names and add no second kind.
+- **M5:** whoever a visit is taken from is told, once, in the words of a cancelled visit.
+- **M6:** the question before an archive counts the visits still to come and leads to them; a crew with such visits is not archived until they are moved. The phone names an archived crew.
+- **M7:** saving a crew assigns its new members to the visits still to come, and tells them. A member taken off follows M5.
+- **L1, L3 to L9:** as the review proposes. L3 is a notice to whoever looks after the project. L5: those with visits first, then by name.
+- **L2:** the holiday and a Sunday are named on the day and beside each free time, and nothing is refused: pumps are mended on holidays too.
+- **`approvals-queue.ts`** follows the rule of `feat/vs-projects` on who files an identity paper, with a test.
+
+Not to weaken: `/projects` stands at 191.9 of 192 kB. If a page needs more, load its part later; no limit is raised. Then the area's suites, the journeys you touched, your scores again, and `report: vs-visits fixes`.
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
