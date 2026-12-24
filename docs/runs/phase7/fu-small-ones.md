@@ -45,4 +45,9 @@ Each stands in a review and is too small for a slice of its own. A point that tu
 
 The next run on Windows ran out of 5 seconds in two other cases (`service.test.ts`, "many waits leave one listener…"; `snapshot-parts.test.ts`, "applies a part whose answer was lost once…"). So every test file of the connector that starts a service, a timer or a server sets its own limit (`vi.setConfig({ testTimeout: 30_000 })` at its head, as other files do); the config file is a checks file and stays.
 
+### 24-12-2026, the lead: one more, and point 9 is taken
+
+- **Point 9 is on its way:** the connector's tests of `71e66730d` stand on `fix/fu-missing-papers` too, byte for byte, since they stop that pull request. They passed on a Windows PC, 148 and 4 skipped. Leave them as they are.
+- **Point 10:** moving a visit of somebody who is no Field Engineer, the visit form shows "Choose who goes", though the visit keeps its person and saves (`visit-form.tsx`, the list "Engineer or crew"). The visit's own person stands in the list.
+
 ## Review
