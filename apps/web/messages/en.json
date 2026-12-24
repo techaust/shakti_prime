@@ -770,7 +770,7 @@
     "stock_check_month_open": "This month isn't over yet. Record its stock check once the month has ended.",
     "stock_check_exists": "This month's stock check is already recorded. Open it to correct the figures.",
     "stock_check_missing": "This month has no stock check yet. Record one first.",
-    "subsidy_flow_missing": "This project's subsidy steps have not started yet. Start them on the Subsidy tab.",
+    "subsidy_flow_missing": "This project's subsidy steps have not started yet. Start them on the project's page.",
     "subsidy_flow_open": "This project's subsidy steps have already started. Refresh the page to see them.",
     "subsidy_flow_standard": "This project follows the standard steps, so it has no subsidy steps.",
     "subsidy_flow_closed": "The subsidy steps of this project have ended, so nothing more can change.",
