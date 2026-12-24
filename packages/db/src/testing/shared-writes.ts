@@ -174,6 +174,7 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   set_own_theme: { rule: 'own', reason: "A person's own display setting." },
   voice_session_open: { rule: 'own', reason: 'A voice session of the caller, in its companies.' },
   // Customers.
+  erase_privacy_left: { rule: 'customer', reason: ERASED },
   erase_privacy_subject: { rule: 'customer', reason: ERASED },
   merge_customers: { rule: 'customer', reason: CUSTOMER },
   record_routed_consent: { rule: 'customer', reason: CUSTOMER },

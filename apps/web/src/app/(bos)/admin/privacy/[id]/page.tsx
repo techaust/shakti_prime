@@ -2,7 +2,8 @@ import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { getPrivacyRequest } from '../../../../../actions/privacy';
+import { getPrivacyRequest, listPrivacyItems } from '../../../../../actions/privacy';
+import { ErasureAfter, ErasureBefore } from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
@@ -32,7 +33,8 @@ export default async function PrivacyCasePage({
 }) {
   const { principal, access, activeEntityId } = await screenAccess(navRequires('admin-privacy'));
   const { id } = await params;
-  const asked = companyParam((await searchParams).company);
+  const query = await searchParams;
+  const asked = companyParam(query.company);
   const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
   if (entityId === undefined || !principal.entityIds.includes(entityId) || !UUID.test(id)) {
     notFound();
@@ -47,11 +49,29 @@ export default async function PrivacyCasePage({
       </Page>
     );
   }
+  const { data } = request;
+  const canWrite = hasGrant(principal.permissions, 'privacy.write', 'entity');
+  const chooses =
+    canWrite && data.kind === 'erasure' && data.state === 'in_progress' && data.erasedAt === null;
+  const read = chooses
+    ? await listPrivacyItems({ entityId, requestId: id, theirs: query.theirs === 'all' })
+    : undefined;
+  // Undefined when it could not be read: the page then says so and erases nothing.
+  const before = read?.ok === true ? read.data : undefined;
+  const companies = companyNames(access);
   return (
     <PrivacyCaseScreen
-      request={request.data}
-      company={companyNames(access)[entityId] ?? ''}
-      canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
+      request={data}
+      before={before}
+      told={
+        before !== undefined ? (
+          <ErasureBefore request={data} before={before} companies={companies} />
+        ) : data.erasure !== null ? (
+          <ErasureAfter request={data} />
+        ) : null
+      }
+      companies={companies}
+      canWrite={canWrite}
     />
   );
 }

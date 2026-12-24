@@ -1,32 +1,44 @@
-import { newId, type Principal, type PrivacyRequestDto } from '@shakti/contracts';
+import {
+  newId,
+  type Principal,
+  type PrivacyErasure,
+  type PrivacyRequestDto,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
-  PIPELINE_SEED,
   seedCustomerPair,
-  stageId,
-  testGstin,
   testPhone,
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { databaseAuditSink as audit } from '../../src/audit/sink';
-import type { AnyCommand } from '../../src/command/define-command';
-import { runCommand } from '../../src/command/run-command';
-import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
+import { unmergeCustomers } from '../../src/commands/crm/merges';
 import { beginUpload } from '../../src/commands/files/begin-upload';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
-import {
-  erasePrivacyRequest,
-  exportPrivacyRequest,
-  logPrivacyRequest,
-  startPrivacyRequest,
-} from '../../src/commands/privacy/requests';
-import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { erasePrivacyRequest, exportPrivacyRequest } from '../../src/commands/privacy/requests';
 import { listAccountDuplicates } from '../../src/queries/crm/duplicates';
 import { getPrivacyRequest } from '../../src/queries/privacy/privacy';
+import {
+  seenNow,
+  accounts,
+  BLANK,
+  claimOf,
+  customer,
+  erase,
+  erasureExecutive,
+  inHand,
+  join,
+  named,
+  onePerson,
+  placesOf,
+  reasonOf,
+  rowsOf,
+  run,
+  undo,
+  valuesOf,
+} from './erasure-support';
 
 /**
  * An erasure of customers that were joined (docs/runs/phase7/fu-joined-customers.md, SECURITY §5):
@@ -42,201 +54,14 @@ let exec: Principal;
 let workers: Principal;
 
 beforeAll(async () => {
-  exec = await createTestPrincipal('executive');
+  exec = await erasureExecutive();
   workers = await createTestPrincipal('system:workers', [1]);
 });
-
-function run<T = { id: string }>(who: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(who, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
-  ) as Promise<T>;
-}
-
-async function reasonOf(promise: Promise<unknown>): Promise<string | undefined> {
-  try {
-    await promise;
-  } catch (e) {
-    return (e as { details?: { reason?: string } }).details?.reason ?? String(e);
-  }
-  return undefined;
-}
-
-const join = (kept: string, merged: string) =>
-  run(exec, mergeCustomers, { entityId: 1, keptAccountId: kept, mergedAccountId: merged });
-const undo = (mergeId: string) => run(exec, unmergeCustomers, { entityId: 1, mergeId });
-
-async function inHand(kind: string, subject: { kind: string; id: string }): Promise<string> {
-  const made = await run(exec, logPrivacyRequest, {
-    entityId: 1,
-    kind,
-    subject,
-    receivedOn: '2026-11-25',
-    details: 'Asked by letter',
-  });
-  await run(exec, startPrivacyRequest, { entityId: 1, requestId: made.id });
-  return made.id;
-}
-
-interface Answer {
-  erased: Record<string, number>;
-  kept: { record: string; count: number; reason: string }[];
-}
-
-async function erase(subject: { kind: string; id: string }): Promise<Answer & { id: string }> {
-  const requestId = await inHand('erasure', subject);
-  const done = await run<{ erasure: Answer }>(exec, erasePrivacyRequest, {
-    entityId: 1,
-    requestId,
-    confirm: true,
-  });
-  return { id: requestId, ...done.erasure };
-}
-
-interface Customer {
-  account: string;
-  person: string;
-  phone: string;
-  gstin: string;
-  lead: string;
-  site: string;
-  /** What the customer's own record is called, and its person: found by `placesOf()`. */
-  name: string;
-  personName: string;
-}
-
-/** A customer with one person, a phone, a site and a lead, each value found nowhere else. */
-async function customer(
-  options: { personName?: string; phone?: string; entityId?: number } = {},
-): Promise<Customer> {
-  const mark = testTag(10);
-  const c: Customer = {
-    account: newId(),
-    person: newId(),
-    phone: options.phone ?? `+91${testPhone()}`,
-    gstin: testGstin('08').gstin,
-    lead: newId(),
-    site: newId(),
-    name: `Farm ${mark}`,
-    personName: options.personName ?? `Person ${mark}`,
-  };
-  const entityId = options.entityId ?? 1;
-  await asMigrator((m) =>
-    m.begin(async (tx) => {
-      await tx`insert into accounts (id, type, name, gstin, created_by)
-        values (${c.account}, 'farm', ${c.name}, ${c.gstin}, ${exec.id})`;
-      await tx`insert into account_entities (id, account_id, entity_id, created_by)
-        values (${newId()}, ${c.account}, ${entityId}, ${exec.id})`;
-      await tx`insert into contacts (id, name, created_by) values (${c.person}, ${c.personName}, ${exec.id})`;
-      await tx`insert into account_contacts (account_id, contact_id, role, created_by)
-        values (${c.account}, ${c.person}, 'owner', ${exec.id})`;
-      await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
-        values (${newId()}, ${c.person}, ${c.phone}, true, ${exec.id})`;
-      await tx`insert into customer_sites (id, account_id, type, address, village, created_by)
-        values (${c.site}, ${c.account}, 'borewell', ${`${c.name} road`}, ${`Village ${mark}`}, ${exec.id})`;
-      await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, created_by)
-        values (${c.lead}, ${entityId}, ${c.account}, ${c.site}, ${PIPELINE_SEED[0]?.id ?? ''},
-                ${stageId(1, 1)}, ${exec.id})`;
-      await tx`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
-                                       aggregate_type, aggregate_id, outcome, input_json)
-        values (${newId()}, ${entityId}, ${exec.id}, 'user', 'test.joined_erasure', 'customer', ${c.account}, 'ok',
-                ${tx.json({ accountId: c.account, name: c.name, person: c.personName, phone: c.phone })})`;
-    }),
-  );
-  return c;
-}
-
-/** A warranty claim: a record the law keeps, in the customer's own name. */
-async function claimOf(accountId: string): Promise<string> {
-  const id = newId();
-  await asMigrator(
-    (
-      m,
-    ) => m`insert into warranty_claims (id, entity_id, claim_no, account_id, reported_fault, state, created_by)
-      values (${id}, 1, ${`JE/${id}`}, ${accountId}, 'No water flow', 'raised', ${exec.id})`,
-  );
-  return id;
-}
-
-/**
- * Every place the database still holds a value, read as its owner: each text, list and json
- * column, generated ones too, of every table of every schema of ours, as `table.column`.
- */
-async function placesOf(values: readonly string[]): Promise<string[]> {
-  return asMigrator(async (m) => {
-    const columns = await m<{ schema: string; table: string; columns: string[] }[]>`
-      select n.nspname as schema, c.relname as table,
-             array_agg(a.attname::text order by a.attnum) as columns
-        from pg_class c
-        join pg_namespace n on n.oid = c.relnamespace
-        join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
-       where n.nspname in ('public', 'app') and c.relkind in ('r', 'p') and not c.relispartition
-         and a.atttypid in ('text'::regtype, 'text[]'::regtype, 'varchar'::regtype,
-                            'json'::regtype, 'jsonb'::regtype)
-       group by n.nspname, c.relname`;
-    const found: string[] = [];
-    for (const t of columns) {
-      // The rows that hold a value anywhere, then which of their columns do.
-      const texts = t.columns.map((c) => `x."${c}"::text`);
-      const counts = t.columns
-        .map(
-          (c, i) => `count(*) filter (where lower(${texts[i] ?? ''}) like any ($1))::int as "${c}"`,
-        )
-        .join(', ');
-      const [row] = await m.unsafe<Record<string, number>[]>(
-        `select ${counts} from ${t.schema}."${t.table}" x
-          where lower(concat_ws(' ', ${texts.join(', ')})) like any ($1)`,
-        [values.map((v) => `%${v.toLowerCase()}%`)],
-      );
-      for (const [column, n] of Object.entries(row ?? {})) {
-        if (n > 0) found.push(`${t.table}.${column}`);
-      }
-    }
-    return found.sort();
-  });
-}
-
-/** Every value that names the customer or its person: names, number, number backwards, GSTIN. */
-const valuesOf = (c: Customer) => [
-  c.name,
-  c.personName,
-  c.personName.toLowerCase().replace(/[^a-z0-9]+/g, ''),
-  c.phone.slice(-10),
-  Array.from(c.phone.slice(-10)).reverse().join(''),
-  c.gstin,
-];
-
-interface AccountRow {
-  name: string;
-  gstin: string | null;
-  anonymised: boolean;
-  archived: boolean;
-  reached: boolean;
-}
-
-async function accounts(...ids: string[]): Promise<AccountRow[]> {
-  return asMigrator(
-    (m) => m<AccountRow[]>`
-      select a.name, a.gstin, a.anonymised_at is not null as anonymised,
-             a.archived_at is not null as archived,
-             a.erasure_reached_at is not null as reached
-        from accounts a where a.id = any (${ids}::uuid[])
-       order by array_position(${ids}::uuid[], a.id)`,
-  );
-}
-
-const BLANK = { name: '', gstin: null, archived: true, reached: true };
-const named = (c: Customer) => ({ name: c.name, gstin: c.gstin, reached: true });
-
-/** Rows as they are, to show an erasure left them alone. */
-async function rowsOf(table: string, column: string, id: string): Promise<unknown[]> {
-  return asMigrator((m) =>
-    m.unsafe(`select to_jsonb(x) as row from public."${table}" x where x."${column}" = $1`, [id]),
-  );
-}
 
 describe('a customer an erasure reached never comes back', () => {
   it('not when both were kept for their own orders', async () => {
     const pair = await seedCustomerPair();
+    await onePerson(pair.kept.contactId, pair.merged.contactId);
     const merge = await join(pair.kept.accountId, pair.merged.accountId);
     await erase({ kind: 'lead', id: pair.kept.leadId });
     const both = [pair.kept.accountId, pair.merged.accountId] as const;
@@ -270,6 +95,7 @@ describe('a customer an erasure reached never comes back', () => {
 
   it('nor for a person who may merge but not erase, and the card offers no undoing', async () => {
     const pair = await seedCustomerPair();
+    await onePerson(pair.kept.contactId, pair.merged.contactId);
     const merge = await join(pair.kept.accountId, pair.merged.accountId);
     const gm = await createTestPrincipal('general_manager');
     const card = () =>
@@ -286,6 +112,7 @@ describe('a customer an erasure reached never comes back', () => {
 
   it('and the card of a merge names no one once the name is gone', async () => {
     const [kept, merged] = [await customer(), await customer()];
+    await onePerson(kept.person, merged.person);
     await claimOf(kept.account);
     await join(kept.account, merged.account);
     await erase({ kind: 'lead', id: kept.lead });
@@ -355,8 +182,12 @@ describe('one person typed in twice and then joined', () => {
       await rowsOf('customer_sites', 'id', wife.site),
     ];
     const before = await hers();
-    const answer = await erase({ kind: 'contact', id: again.person });
-    expect(answer.erased).toMatchObject({ people: 2, phones: 2, leads: 0, sites: 0 });
+    const answer = await erase({ kind: 'contact', id: again.person }, 'keep');
+    // What was made for either of their own customers goes with them (fu-erase-own). The customer
+    // that stays was theirs alone before hers was joined into it, so its name is asked about.
+    expect(answer.erased).toMatchObject({ people: 2, phones: 2, leads: 2, sites: 2, customers: 1 });
+    expect(answer.asked).toMatchObject([{ kind: 'customer', recordId: first.account }]);
+    expect(answer.kept).toContainEqual({ record: 'customer', count: 1, reason: 'may_be_others' });
     expect(await hers()).toEqual(before);
     // Both records of the person are gone, by whichever the case named; the customer is hers now.
     expect(await placesOf([first.personName, first.personName.toLowerCase()])).toEqual([]);
@@ -386,7 +217,7 @@ describe('one person typed in twice and then joined', () => {
       await rowsOf('contacts', 'id', other.person),
       await rowsOf('contact_phones', 'contact_id', other.person),
     ];
-    const answer = await erase({ kind: 'contact', id: asks.person });
+    const answer = await erase({ kind: 'contact', id: asks.person }, 'keep');
     expect(answer.erased).toMatchObject({ people: 2, phones: 2 });
     expect([
       await rowsOf('contacts', 'id', other.person),
@@ -408,7 +239,7 @@ describe('one person typed in twice and then joined', () => {
       await rowsOf('contact_phones', 'contact_id', namesake.person),
     ];
     const before = await theirs();
-    await erase({ kind: 'contact', id: asks.person });
+    await erase({ kind: 'contact', id: asks.person }, 'keep');
     expect(await theirs()).toEqual(before);
   });
 });
@@ -430,11 +261,10 @@ describe('a joined customer whose only person asks, on a customer with others', 
       { ...named(stays), archived: false },
       BLANK,
     ]);
-    // Its site and its lead are the customer's, whose other people they serve now; its name is on
-    // the site's address alone.
-    expect(await placesOf([asks.personName, asks.phone.slice(-10), asks.gstin])).toEqual([]);
-    expect(await placesOf([asks.name])).toEqual(['customer_sites.address']);
-    expect(answer.erased).toMatchObject({ people: 1, phones: 1, customers: 1, leads: 0 });
+    // Its site and its enquiry were made for the customer that was theirs alone, so they go too
+    // (fu-erase-own).
+    expect(await placesOf(valuesOf(asks))).toEqual([]);
+    expect(answer.erased).toMatchObject({ people: 1, phones: 1, customers: 1, leads: 1, sites: 1 });
     expect(answer.kept).toContainEqual({
       record: 'shared_customer',
       count: 1,
@@ -442,7 +272,7 @@ describe('a joined customer whose only person asks, on a customer with others', 
     });
   });
 
-  it('names the customer whenever a paper or a note of theirs stays on it, joined or not', async () => {
+  it('names the customer that stays, and a paper of it nothing shows to be theirs, joined or not', async () => {
     const [stays, asks, shared] = [await customer(), await customer(), await customer()];
     const second = newId();
     const notes: string[] = [];
@@ -468,12 +298,21 @@ describe('a joined customer whose only person asks, on a customer with others', 
     }
     await join(stays.account, asks.account);
     for (const [i, c] of [asks, shared].entries()) {
-      const answer = await erase({ kind: 'contact', id: c.person });
-      expect(await rowsOf('activities', 'id', notes[i] ?? '')).toHaveLength(1);
+      const answer = await erase({ kind: 'contact', id: c.person }, 'keep');
+      // The note hangs on their own lead, and goes with it (fu-erase-own). So does the paper of the
+      // customer that was theirs alone; one of a customer of two people is asked about, and kept.
+      expect(await rowsOf('activities', 'id', notes[i] ?? '')).toEqual([]);
+      const joined = c === asks;
       expect(await fileRows([papers[i] ?? ''])).toEqual([
-        { name: 'Light bill.jpg', deleted: false, pending: false },
+        joined
+          ? { name: 'Erased file', deleted: true, pending: true }
+          : { name: 'Light bill.jpg', deleted: false, pending: false },
       ]);
-      // The one line of the answer that stands for them; its words are the catalogue's
+      expect(answer.asked.map((item) => item.kind)).toEqual(joined ? [] : ['document']);
+      const kept = { record: 'documents', count: 1, reason: 'may_be_others' };
+      if (joined) expect(answer.kept).not.toContainEqual(kept);
+      else expect(answer.kept).toContainEqual(kept);
+      // The line of the answer that stands for what is the others'; its words are the catalogue's
       // (`privacy.kept.shared_customer`, apps/web's erasure-answer.test.tsx).
       expect(answer.kept).toContainEqual({
         record: 'shared_customer',
@@ -512,6 +351,7 @@ describe('a name is kept for the customer’s own tax record, whichever merge br
   it('and for no other customer’s, up a chain of merges', async () => {
     const { merged: last } = await seedCustomerPair();
     const [top, middle] = [await customer(), await customer()];
+    await onePerson(top.person, middle.person, last.contactId);
     await join(middle.account, last.accountId);
     await join(top.account, middle.account);
     const answer = await erase({ kind: 'lead', id: top.lead });
@@ -547,6 +387,7 @@ describe('a name is kept for the customer’s own tax record, whichever merge br
   it('and the customer kept has its own from the merge on: a proforma made for it', async () => {
     const { merged: last } = await seedCustomerPair();
     const top = await customer();
+    await onePerson(top.person, last.contactId);
     await join(top.account, last.accountId);
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -617,6 +458,7 @@ const GONE_FILE = { name: 'Erased file', deleted: true, pending: true };
 describe('the papers of joined customers', () => {
   it('go with the customer they were of, and an upload never filed goes with anyone’s', async () => {
     const [kept, joined] = [await customer(), await customer()];
+    await onePerson(kept.person, joined.person);
     await claimOf(kept.account);
     const filedKept = await paper(kept.account, { name: `Bill ${kept.name}.jpg`, filed: true });
     const looseKept = await paper(kept.account, { name: `Loose ${kept.name}.jpg`, filed: false });
@@ -641,6 +483,7 @@ describe('the papers of joined customers', () => {
   it('stay with a kept project, though the customer they are on now loses its name', async () => {
     const { merged: last } = await seedCustomerPair();
     const top = await customer();
+    await onePerson(top.person, last.contactId);
     const onProject = await paper(last.accountId, {
       name: 'Net metering.jpg',
       filed: true,
@@ -680,6 +523,7 @@ describe('the question before an erasure', () => {
       await customer(),
       await customer(),
     ];
+    await onePerson(top.person, middle.person, last.person);
     await join(middle.account, last.account);
     await join(top.account, middle.account);
     const requestId = await inHand('erasure', { kind: 'lead', id: top.lead });
@@ -687,10 +531,11 @@ describe('the question before an erasure', () => {
     // One who only reads the case is asked nothing.
     const gm = await createTestPrincipal('general_manager', [1]);
     expect((await caseOf(gm, requestId)).joinedCustomers).toBeNull();
-    const done = await run<{ erasure: Answer }>(exec, erasePrivacyRequest, {
+    const done = await run<{ erasure: PrivacyErasure }>(exec, erasePrivacyRequest, {
       entityId: 1,
       requestId,
       confirm: true,
+      seen: await seenNow(requestId, exec),
     });
     expect(done.erasure.erased.customers).toBe(3);
     expect((await caseOf(exec, requestId)).joinedCustomers).toBeNull();

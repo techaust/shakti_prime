@@ -1,0 +1,82 @@
+import type { PrivacyItemDto } from '@shakti/contracts';
+import { StatusBadge } from '@shakti/ui';
+import { Fold } from '@shakti/ui/fold';
+import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import type { Route } from 'next';
+import { customerHref } from '../../screens/customers';
+import { formatDate } from '../../screens/format';
+import { useItemText } from './use-item-text';
+
+// One record of an erasure as the case shows it, whether it is asked about or goes unasked.
+
+/** Longer words are cut here, with the whole of them behind one press. */
+const SHOWN_WORDS = 240;
+
+/** What a record is and where it belongs: never its author, which nothing here can tell. */
+export function ItemAbout({
+  item,
+  entityId,
+  companies,
+}: {
+  item: PrivacyItemDto;
+  /** The case's company, which is not named again. */
+  entityId: number;
+  companies: Readonly<Record<number, string>>;
+}) {
+  const t = useTranslations('privacy.choices');
+  const detail = useItemText().itemDetail(item.kind, item.detail);
+  const company = item.entityId === null ? undefined : companies[item.entityId];
+  const { customer } = item;
+  const link = (words: React.ReactNode, to: Route) => (
+    <Link href={to} className="text-accent-text break-words hover:underline">
+      {words}
+    </Link>
+  );
+  return (
+    <p className="text-text-muted flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+      {detail === undefined ? null : <span>{detail}</span>}
+      <span>{formatDate(item.at)}</span>
+      {company === undefined || item.entityId === entityId ? null : <span>{company}</span>}
+      {item.owner === null ? null : <span>{t('owner', { name: item.owner })}</span>}
+      {customer === null || customer.name === '' ? null : (
+        <span className="break-words">
+          {item.kind === 'customer'
+            ? link(customer.name, customerHref(customer.id, entityId))
+            : t.rich('onCustomer', {
+                name: customer.name,
+                // An enquiry is worked on its customer's page, in the list of them.
+                link: (name) =>
+                  link(
+                    name,
+                    `${customerHref(customer.id, item.entityId ?? entityId)}${
+                      item.kind === 'lead' ? '#account-leads' : ''
+                    }` as Route,
+                  ),
+              })}
+        </span>
+      )}
+      {item.namesAsker ? <StatusBadge tone="neutral">{t('named')}</StatusBadge> : null}
+    </p>
+  );
+}
+
+/** A record's own words, long ones behind one press. */
+export function ItemWords({ item }: { item: PrivacyItemDto }) {
+  const t = useTranslations('privacy.choices');
+  const text = item.text ?? '';
+  if (text === '') {
+    return item.kind === 'call' ? null : <p className="text-text-muted text-sm">{t('noWords')}</p>;
+  }
+  if (text.length <= SHOWN_WORDS) {
+    return <p className="break-words whitespace-pre-line">{text}</p>;
+  }
+  return (
+    <>
+      <p className="break-words whitespace-pre-line">{`${text.slice(0, SHOWN_WORDS).trimEnd()}…`}</p>
+      <Fold title={t('readAll')}>
+        <p className="break-words whitespace-pre-line">{text}</p>
+      </Fold>
+    </>
+  );
+}
