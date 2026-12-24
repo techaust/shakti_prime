@@ -48,27 +48,26 @@ const html = (node: ReactNode) =>
     </NextIntlClientProvider>,
   );
 
-const work = (over: Partial<ReturnWorkRowDto> = {}) =>
-  ({
-    id: ID,
-    entityId: 1,
-    returnNo: 41,
-    kind: 'customer',
-    state: 'draft',
-    waitsFor: 'receive',
-    party: 'Dudu Agro Centre',
-    lines: 3,
-    linesToDecide: 3,
-    firstItem: 'Pump controller',
-    reason: 'One too many',
-    cancelReason: null,
-    sourceNo: '944',
-    sourceId: 'd1',
-    hubName: 'Jaipur godown',
-    createdAt: '2030-03-05T05:00:00.000Z',
-    stateChangedAt: '2030-03-05T05:00:00.000Z',
-    ...over,
-  });
+const work = (over: Partial<ReturnWorkRowDto> = {}): ReturnWorkRowDto => ({
+  id: ID,
+  entityId: 1,
+  returnNo: 41,
+  kind: 'customer',
+  state: 'draft',
+  waitsFor: 'receive',
+  party: 'Dudu Agro Centre',
+  lines: 3,
+  linesToDecide: 3,
+  firstItem: 'Pump controller',
+  reason: 'One too many',
+  cancelReason: null,
+  sourceNo: '944',
+  sourceId: 'd1',
+  hubName: 'Jaipur godown',
+  createdAt: '2030-03-05T05:00:00.000Z',
+  stateChangedAt: '2030-03-05T05:00:00.000Z',
+  ...over,
+});
 
 const BOTH: ReturnRights = { customer: true, supplier: true };
 const NONE: ReturnRights = { customer: false, supplier: false };
@@ -166,7 +165,6 @@ const sheet = (over: Partial<ReturnSheetDto> = {}): ReturnSheetDto => ({
   customerName: 'Dudu Agro Centre',
   vendorName: null,
   place: 'Dudu',
-  hubId: 'h1',
   hubName: 'Jaipur godown',
   value: null,
   ewbNo: null,
@@ -178,6 +176,8 @@ const sheet = (over: Partial<ReturnSheetDto> = {}): ReturnSheetDto => ({
   closedAt: null,
   lines: [line()],
   storageBins: [],
+  qty: '3.000',
+  lineCount: 1,
   ...over,
 });
 
@@ -237,9 +237,9 @@ describe('a return’s page', () => {
       qtyToStorage: '1.000',
       qtyScrapped: '1.000',
       serials: [
-        { serialId: 's1', serialNo: 'PC-1', decision: 'storage' },
-        { serialId: 's2', serialNo: 'PC-2', decision: 'scrapped' },
-        { serialId: 's3', serialNo: 'PC-3', decision: null },
+        { serialNo: 'PC-1', decision: 'storage' },
+        { serialNo: 'PC-2', decision: 'scrapped' },
+        { serialNo: 'PC-3', decision: null },
       ],
     });
     const element = await ReturnDecided({ lines: [decided, line({ id: 'l2' })] });
@@ -255,7 +255,7 @@ describe('a return’s page', () => {
   });
 });
 
-const leftover = (over: Partial<LeftoverRowDto> = {}) =>
+const leftover = (over: Partial<LeftoverRowDto> = {}): LeftoverRowDto =>
   ({
     id: ID,
     entityId: 1,
@@ -292,7 +292,9 @@ describe('LeftoverList', () => {
     expect(quiet).toContain('No dispatch needs it today');
     expect(quiet).toContain('Dispatch 944, Kisan Seva Kendra');
     expect(quiet).not.toMatch(/₹/);
-    const wanted = leftover({ uses: [{ dispatchId: 'd9', dispatchNo: 962, qty: '20.000' }] });
+    const wanted = leftover({
+      uses: [{ dispatchId: 'd9', dispatchNo: 962, customerName: 'Sita Devi', qty: '20.000' }],
+    });
     const text = await leftovers(wanted, false);
     expect(text).toContain('Dispatch 962 could take 20');
     expect(text).toContain('href="/inventory/dispatch/d9"');

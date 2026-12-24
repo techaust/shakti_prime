@@ -33,7 +33,7 @@ const html = (node: ReactNode) =>
     </NextIntlClientProvider>,
   );
 
-const row = (over: Partial<ClaimWorkRowDto> = {}) =>
+const row = (over: Partial<ClaimWorkRowDto> = {}): ClaimWorkRowDto =>
   ({
     id: ID,
     entityId: 1,
@@ -136,34 +136,38 @@ describe('ClaimWorkList', () => {
   });
 });
 
-const serial = { id: 's1', serialNo: 'PC-1', state: 'with_customer', warrantyUntil: '2031-01-31' };
+const serial: NonNullable<WarrantyClaimDto['serial']> = {
+  id: 's1',
+  serialNo: 'PC-1',
+  state: 'with_customer',
+  warrantyUntil: '2031-01-31',
+};
 
-const claim = (over: Partial<WarrantyClaimDto> = {}) =>
-  ({
-    id: ID,
-    entityId: 1,
-    claimNo: 'WC-33',
-    state: 'raised',
-    stateChangedAt: '2030-03-04T10:00:00.000Z',
-    createdAt: '2030-03-04T10:00:00.000Z',
-    account: { id: 'a1', name: 'Hari Singh Rathore' },
-    site: null,
-    item: null,
-    serial: null,
-    reportedFault: 'The motor does not start.',
-    replacementSerial: null,
-    vendor: null,
-    supplierRmaRef: null,
-    settlement: null,
-    supplierSerial: null,
-    rejectedReason: null,
-    ...over,
-  }) as WarrantyClaimDto;
+const claim = (over: Partial<WarrantyClaimDto> = {}): WarrantyClaimDto => ({
+  id: ID,
+  entityId: 1,
+  claimNo: 'WC-33',
+  state: 'raised',
+  stateChangedAt: '2030-03-04T10:00:00.000Z',
+  createdAt: '2030-03-04T10:00:00.000Z',
+  account: { id: 'a1', name: 'Hari Singh Rathore' },
+  site: null,
+  item: null,
+  serial: null,
+  reportedFault: 'The motor does not start.',
+  replacementSerial: null,
+  vendor: null,
+  supplierRmaRef: null,
+  settlement: null,
+  supplierSerial: null,
+  rejectedReason: null,
+  ...over,
+});
 
-const found = {
+const found: Partial<WarrantyClaimDto> = {
   item: { id: 'i1', sku: 'PC', name: 'Pump controller' },
   serial,
-} as Partial<WarrantyClaimDto>;
+};
 const vendor = { id: 'v1', name: 'Vikas Electricals' };
 
 const band = async (it: WarrantyClaimDto, rights: ClaimRights) => {
@@ -201,7 +205,7 @@ describe('a claim’s page', () => {
     expect(await band(out, NONE)).toContain('still with the customer');
     const back = claim({
       ...out,
-      serial: { ...serial, state: 'faulty' } as WarrantyClaimDto['serial'],
+      serial: { ...serial, state: 'faulty' },
     });
     expect(await band(back, NONE)).toContain('The faulty one is still here');
   });
@@ -243,7 +247,7 @@ describe('a claim’s page', () => {
       ...found,
       state: 'rma_raised',
       vendor,
-      replacementSerial: { ...serial, id: 's2', serialNo: 'PC-2' } as WarrantyClaimDto['serial'],
+      replacementSerial: { ...serial, id: 's2', serialNo: 'PC-2' },
     });
     const aside = async (costs?: Parameters<typeof ClaimAside>[0]['costs']) =>
       html(await ClaimAside({ claim: it_, log: undefined, costs, opensOrder: true }));
