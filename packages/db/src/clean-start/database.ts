@@ -298,11 +298,14 @@ export async function assertLocks(tx: postgres.ISql): Promise<void> {
            current_setting('max_connections')::int
              + current_setting('max_prepared_transactions')::int as sessions`;
   if (row === undefined) return refuse('database-unreadable');
-  const planned = row.each * row.sessions;
-  if (need <= planned) return;
+  compareLocks(need, row.each, row.sessions);
+}
+
+export function compareLocks(need: number, each: number, sessions: number): void {
+  if (need <= each * sessions) return;
   refuse(
     'locks-few',
-    `about ${String(need)} are needed and ${String(planned)} planned for: max_locks_per_transaction from ${String(row.each)} to ${String(Math.ceil(need / row.sessions))}`,
+    `about ${String(need)} are needed and ${String(each * sessions)} planned for: max_locks_per_transaction from ${String(each)} to ${String(Math.ceil(need / sessions))}`,
   );
 }
 

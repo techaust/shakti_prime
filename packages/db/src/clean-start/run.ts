@@ -137,9 +137,13 @@ export async function cleanStart(tools: CleanStartTools): Promise<void> {
 
   const database = await CleanStartDatabase.open(target.url, env);
   let standing: Standing = 'untouched';
+  let said = false;
   const siteShut = async () => {
     const served = await assertSiteShut(tools.fetch, target.site, await database.now());
-    assertSameCommit(await (tools.commit ?? ownCommit)(), served, target.kind);
+    const own = await (tools.commit ?? ownCommit)();
+    if (!said) terminal.say(`This runs from the commit ${own.sha.slice(0, 9)}.`);
+    said = true;
+    assertSameCommit(own, served, target.kind);
   };
 
   const files = tools.files(target);

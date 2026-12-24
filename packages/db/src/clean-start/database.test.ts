@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertOneSession, untilNone } from './database';
+import { assertOneSession, compareLocks, untilNone } from './database';
 import { madeByMigrations } from './known';
 
 describe('assertOneSession', () => {
@@ -13,6 +13,17 @@ describe('assertOneSession', () => {
         assertOneSession(sessions);
       }).toThrow('another session for each step');
     }
+  });
+});
+
+describe('compareLocks', () => {
+  it('refuses when the server plans for fewer, and says what to raise to what', () => {
+    expect(() => {
+      compareLocks(3000, 64, 60);
+    }).not.toThrow();
+    expect(() => {
+      compareLocks(3000, 64, 30);
+    }).toThrow('max_locks_per_transaction from 64 to 100');
   });
 });
 
