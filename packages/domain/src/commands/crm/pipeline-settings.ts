@@ -290,7 +290,10 @@ export const updatePipeline = defineCommand({
   },
 });
 
-/** Adds an open stage at `position`, a place no stage of the pipeline has. */
+/**
+ * Adds an open stage at `position`, a place no stage of the pipeline has. The caller has checked
+ * its name and its needs.
+ */
 export async function insertStage(
   ctx: CommandContext,
   pipeline: PipelineRow,
@@ -298,7 +301,6 @@ export async function insertStage(
 ): Promise<StageRow> {
   const id = newId();
   const fields = stage.requiredFields ?? [];
-  assertRecorded(fields);
   const [created] = await ctx.tx
     .insert(ps)
     .values({
@@ -368,9 +370,20 @@ export interface StageEdit {
   after: Record<string, unknown>;
 }
 
+const NO_EDIT: StageEdit = { set: {}, before: {}, after: {} };
+
+/** Two edits of one stage, of different things, written and audited as one. */
+export function bothEdits(a: StageEdit, b: StageEdit): StageEdit {
+  return {
+    set: { ...a.set, ...b.set },
+    before: { ...a.before, ...b.before },
+    after: { ...a.after, ...b.after },
+  };
+}
+
 /** The stage's new name, which the caller has found free; empty when it keeps the one it has. */
 export function nameEdit(stage: StageRow, name: string): StageEdit {
-  if (name === stage.name) return { set: {}, before: {}, after: {} };
+  if (name === stage.name) return NO_EDIT;
   return { set: { name }, before: { name: stage.name }, after: { name } };
 }
 
@@ -386,7 +399,7 @@ export function requiredFieldsEdit(
   }
   assertRecorded(requiredFields);
   const current = requiredFieldsOf(stage);
-  if (current.join(',') === requiredFields.join(',')) return { set: {}, before: {}, after: {} };
+  if (current.join(',') === requiredFields.join(',')) return NO_EDIT;
   const rules = ExitRules.safeParse(stage.stageExitRulesJson);
   return {
     set: { stageExitRulesJson: { ...(rules.success ? rules.data : {}), requiredFields } },
@@ -424,13 +437,12 @@ export const updateStage = defineCommand({
     const { stage, stages } = await lockStage(ctx, input.stageId);
     const name = input.name ?? stage.name;
     if (name !== stage.name) assertNameFree(stages, name, stage.id);
-    const edit = nameEdit(stage, name);
-    if (input.requiredFields !== undefined) {
-      const needs = requiredFieldsEdit(stage, input.requiredFields);
-      Object.assign(edit.set, needs.set);
-      Object.assign(edit.before, needs.before);
-      Object.assign(edit.after, needs.after);
-    }
+    const edit = bothEdits(
+      nameEdit(stage, name),
+      input.requiredFields === undefined
+        ? NO_EDIT
+        : requiredFieldsEdit(stage, input.requiredFields),
+    );
     if (Object.keys(edit.set).length === 0) return toStageDto(stage);
 
     const updated = await writeStage(ctx, stage, edit.set);

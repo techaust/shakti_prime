@@ -17,7 +17,7 @@ export function pipelineMaker() {
   const ids: string[] = [];
   return {
     /** `entityId` null for a pipeline shared by all companies. */
-    async make(entityId: number | null = null): Promise<TestPipeline> {
+    make: async (entityId: number | null = null): Promise<TestPipeline> => {
       const id = newId();
       const key = `c3-${tag}-${ids.length.toString()}`;
       ids.push(id);
@@ -36,7 +36,7 @@ export function pipelineMaker() {
       });
       return { id, key, stages };
     },
-    async clean(): Promise<void> {
+    clean: async (): Promise<void> => {
       await asMigrator(async (m) => {
         await m`delete from opportunities where pipeline_id = any(${ids}::uuid[])`;
         await m`delete from pipeline_stages where pipeline_id = any(${ids}::uuid[])`;

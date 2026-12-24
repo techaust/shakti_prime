@@ -105,6 +105,18 @@ const J6_COST_INPUTS: Record<string, unknown> = {
   'projects.cost.reverse': { entityId: 1, lineId: newId() },
 };
 
+/** A pipeline and its stages saved at once: restricted (crm.config.write) and for people only. */
+const PIPELINE_SAVE_INPUTS: Record<string, unknown> = {
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
+};
+
 export const RESTRICTED_INPUTS: Record<string, unknown> = {
   // RP1a: the stock valuation's download names `finance.cost.read`.
   'reports.report.export': {
@@ -169,14 +181,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     segment: null,
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
-  'crm.pipeline.save': {
-    pipelineId: newId(),
-    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
-    name: 'Refused pipeline',
-    lockHours: 24,
-    firstContactSlaMinutes: null,
-    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
-  },
+  ...PIPELINE_SAVE_INPUTS,
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,
@@ -433,6 +438,7 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  ...PIPELINE_SAVE_INPUTS,
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',

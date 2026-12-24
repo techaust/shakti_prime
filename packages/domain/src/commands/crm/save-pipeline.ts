@@ -10,6 +10,7 @@ import {
   assertNameFree,
   assertRemovable,
   assertRecorded,
+  bothEdits,
   insertStage,
   lockPipeline,
   lockStages,
@@ -137,14 +138,12 @@ async function planStages(
       });
       continue;
     }
-    const edit = nameEdit(stage, row.name);
+    let edit = nameEdit(stage, row.name);
     if (row.requiredFields.join(',') !== requiredFieldsOf(stage).join(',')) {
       const needs = await at(`${path}.requiredFields`, () =>
         requiredFieldsEdit(stage, row.requiredFields),
       );
-      Object.assign(edit.set, needs.set);
-      Object.assign(edit.before, needs.before);
-      Object.assign(edit.after, needs.after);
+      edit = bothEdits(edit, needs);
     }
     if (Object.keys(edit.set).length > 0) plan.edits.set(stage.id, edit);
   }
