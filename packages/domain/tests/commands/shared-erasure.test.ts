@@ -2430,19 +2430,30 @@ describe('a copy that leaves something out', () => {
     expect((await copyOf(contact(alone.person))).leftOut).toBe(false);
   });
 
-  it.each([
-    ['on the enquiry they had', true],
-    ['on their customer, before it was joined', false],
-  ])('holds no note and no task of a person erased before, %s', async (_, onLead) => {
+  it('holds no note and no task of a person erased before, on the enquiry they had', async () => {
     const [stays, asked] = [await customer(), await customer()];
-    const words = testTag(10);
-    const leadId = onLead ? asked.lead : null;
-    await note(asked.account, `Kept for the other ${words} ${stays.personName}`, leadId);
-    await task(asked.account, `Kept as well ${words} ${stays.personName}`, leadId);
     await join(stays.account, asked.account);
+    const words = testTag(10);
+    await note(stays.account, `Kept for the other ${words} ${stays.personName}`, asked.lead);
+    await task(stays.account, `Kept as well ${words} ${stays.personName}`, asked.lead);
     await erase(contact(asked.person), 'keep');
-    expect((await placesOf([words])).length).toBeGreaterThan(1);
+    expect(await placesOf([words])).toEqual(
+      expect.arrayContaining(['activities.body', 'tasks.title']),
+    );
     const copy = await copyOf(contact(stays.person));
+    expect(JSON.stringify(copy)).not.toContain(words);
+    expect(copy.leftOut).toBe(true);
+  });
+
+  it('holds no note and no task that name somebody else, on the person’s own enquiry', async () => {
+    const [stays, asked] = [await customer(), await customer()];
+    await join(stays.account, asked.account);
+    const [words, own] = [testTag(10), testTag(10)];
+    await note(stays.account, `${stays.personName} will pay ${words}`, asked.lead);
+    await task(stays.account, `Call ${stays.personName} ${words}`, asked.lead);
+    await note(stays.account, `Wants it by Monday ${own}`, asked.lead);
+    const copy = await copyOf(contact(asked.person));
+    expect(JSON.stringify(copy)).toContain(own);
     expect(JSON.stringify(copy)).not.toContain(words);
     expect(copy.leftOut).toBe(true);
   });
