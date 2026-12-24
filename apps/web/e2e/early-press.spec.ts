@@ -325,7 +325,7 @@ test.describe('a box changed while the page takes over', () => {
     test.slow();
     const { name, phone } = someone();
     const sent = sentWith(page, name);
-    const parts = await holdScriptsInParts(page, 'walk-in-company');
+    const parts = await holdScriptsInParts(page);
     await page.goto('/leads/walk-in', { waitUntil: 'commit' });
     const save = page.getByRole('button', { name: 'Save walk-in' });
     const village = page.getByLabel('Village or town');
@@ -339,7 +339,7 @@ test.describe('a box changed while the page takes over', () => {
 
     // React has the page and not yet the form: it keeps what is typed there from the page.
     parts.shell();
-    await hydrated(page.getByRole('button', { name: /^Your account: |^Menu$/ }).first());
+    await hydrated(page.locator('[data-shell] header'));
     expect(await isReady(save)).toBe(false);
     await village.fill('');
     await interest.selectOption({ label: 'Choose one' });
@@ -698,14 +698,14 @@ test.describe('the profile on a slow line', () => {
   }) => {
     test.slow();
     await signIn(page);
-    const parts = await holdScriptsInParts(page, 'dial-phone-');
+    const parts = await holdScriptsInParts(page);
     await page.goto('/settings/profile', { waitUntil: 'commit' });
     const section = page.locator('#dial-phone');
     const number = section.getByLabel('Your phone number');
     const save = section.getByRole('button', { name: 'Save' });
     await number.fill('98000 00192');
     parts.shell();
-    await hydrated(page.getByRole('button', { name: /^Your account: |^Menu$/ }).first());
+    await hydrated(page.locator('[data-shell] header'));
     expect(await isReady(save)).toBe(false);
     await number.fill('98000 00193');
     await save.click();

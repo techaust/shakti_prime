@@ -17,13 +17,17 @@ export async function holdScripts(page: Page): Promise<() => void> {
 }
 
 /**
- * Keeps the scripts back in two parts, as a slow line brings them: the shell first and, later, the
- * code of one form, known by a text of its own (`mark`, a box's id). In between React has the page
- * and that form is still the server's.
+ * A word of the error screen (`errorPage` in the catalogue). Its code comes with the page and not
+ * with the shell, and the page's part waits for it, whichever way the build shares out the rest.
+ */
+const OF_THE_PAGE = 'bodyNoReference';
+
+/**
+ * Keeps the scripts back in two parts, as a slow line brings them: the shell first and the page's
+ * part later. In between React has the page, and the forms are still the server's.
  */
 export async function holdScriptsInParts(
   page: Page,
-  mark: string,
 ): Promise<{ shell: () => void; form: () => void }> {
   const gate = () => {
     let open: () => void = () => undefined;
@@ -37,7 +41,7 @@ export async function holdScriptsInParts(
   await page.route('**/_next/static/**/*.js*', async (route) => {
     const response = await route.fetch();
     const body = await response.text();
-    await (body.includes(mark) ? form : shell).opened;
+    await (body.includes(OF_THE_PAGE) ? form : shell).opened;
     // A page that was left meanwhile wants no answer any more.
     await route.fulfill({ response, body }).catch(() => undefined);
   });
