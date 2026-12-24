@@ -5,9 +5,9 @@
 | Branch | `fix/fu-person-leaves` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who can sign in |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from part 2 of the review of `feat/vs-settings-people` |
-| State | briefed |
-| Next step | the build |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from part 2 of the review of `feat/vs-settings-people`; the early check built with Opus 5.6 at high, seat 20 (lane 920) |
+| State | the early check is built; the screens are not begun |
+| Next step | the lead reads the early check, then the screens |
 
 ## Brief
 Found by reading and by running, on `main`:
@@ -43,5 +43,42 @@ Found by reading and by running, on `main`:
 ### 24-12-2026, the lead: two proofs for points 2 and 3
 
 Both seen again by the reviews of `feat/vs-settings` (D4, D6, M1): an Executive whose only company is archived counts as one who remains, though they can open nothing: they do not count. And somebody let back who never signed in reads "with their own password", stands under Working and cannot be invited again: with the status of before, *Send the invitation again* is their way in, and the sentence says so.
+
+### 24-12-2026, seat 20 (lane 920): the early check
+
+The commands, the notice, the count of Executives and the reads, with their tests; no screen. **Taken in:** `origin/fix/fu-team-day` at `cd7d3ea12` (with `fix/fu-leave-cancel` at `0d57d3d7c`), clean, and the lead's answer above. Skill loaded: `add-command`.
+
+**Built, by point**
+1. **Leaving.** `hr.employee.deactivate` emits `hr.employee.left` in the same transaction.
+   - *Told:* each active Executive of the company but the person themselves, once a last day (`left_can_sign_in`), while the person's sign-in is open (`active` or `invited`) and they still hold a role there. At once when the last day has come in India, else on the day by the five-minute scan, between 09:00 and 21:00; a run that did not come is made up, one that came twice tells nobody again. The row holds no name: the name, the day and whether they can still sign in are read as the reader may see them.
+   - *What waits:* `listLeftSignIns()`, from the staff lists and the sign-ins as they stand, never from a mark. *HR's question:* `readEmployeeSignIn()`, a yes or no.
+   - *Closing by itself:* `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `tell`. At `close`, the night's HR run (00:30 in India) closes it from the day after the last day through `hr.sign_in.close_left`, whose definer finds the people itself; sessions, phones and cached access end as with *Suspend*, with one audit row a person. A failure of it never stops the incentive close.
+2. **The last Executive.** The count is now of live companies held by the widest active Executive, and no change may make it fewer. Every such command takes the one lock first, then reads again that whoever acts is active and manages people in every company of the request (`own_access_changed`); *Reset authenticator app*, which took the lock already, gains the same check. Companies in the archive never count. Writing a company's archived mark takes the same lock, and archiving is refused where the last active Executive would be left with no company in use (`app.entities_archive_guard()`); taking one back is never refused.
+3. **Reactivate** gives Active to whoever has a password and Invited to whoever never set one, read from the password and not from a kept status, so a link used while suspended counts. It also takes off a team archived meanwhile. The question on the page was untrue for such a person and now says to send the invitation again.
+4. **`offboarded` is set, not taken out:** by *Suspend* and by the closing, for a person on no company's staff list any more. The team archive, the team counts and Team members already read it, and the status needs no change in the database; taking it out would have meant a narrower check constraint, a redefined trigger and tests removed. Its sentence sent the reader to invite them again, which is refused; it now says to reactivate first.
+5. **What stands in their name.** Reads there are: `countOpenLeads()` (open leads by company, for whoever manages people; *Move all leads* is `crm.lead.reassign_all`) and `listTeamPeople()` (a team's people and lead). The visit board and the Agent Inbox read by company or for the caller, never for one person. **The one read the page needs:** for one person, by company of the request and each part only by the viewer's own right to it: open leads, visits still to come, requests waiting for their decision, and teams they lead that have no other lead.
+
+**Seen failing on the old code** (`main`'s three admin files put back): 14 of the domain tests, all five races of two Executives among them, and the invitation test through the real sign-in. **Seen failing with one rule of the new code broken at a time:** the last Executive kept, the day after, another company, the lock, the phones, not the person themselves, a role taken away, a person taken back, the hours, the day, the event, the setting (12 of 12; the lock only after its test was made stronger).
+
+**Tests replaced, not weakened:** the two on `app.active_executive_count()` (gone) became tests of the companies held. Tests in which an Executive changes a person now use one with a sign-in (`createTestExecutive()`), since the commands read it.
+
+**Plans** (`tests/spike/left-sign-ins-explain.ts`, 5,000 people added, 4,000 of them left): one company's people 4.0 ms, the Executive's list over four companies 22.5 ms.
+
+**Assumptions**
+- Told while the person holds a role in the company they left; taking the role away ends it as well as closing the sign-in.
+- At `close`, the Executives are told only of whom the night could not close, the day after the last day.
+- A notice removed by the retention sweep while the sign-in is still open is told again.
+
+**Questions for the lead**
+1. *Several companies.* The closing leaves whoever holds a role in a company whose staff list does not say they left. The team is shared, so most people have one staff record and several roles, and few would be closed by themselves. Is leaving the only staff list they were on enough? Until answered they stay open and the Executives are told.
+2. At `close`, a person an Executive lets back in while the staff list still says they left is closed again the next night. No command takes a person back on the staff list. Is one wanted?
+3. A company taken back into use that no active Executive holds: nobody can give a role in it from the screens, as with a company just added; `invite-executive --force` is the way. No command archives a company or takes one back.
+
+**What the screens need**
+- HR's question: `readEmployeeSignIn()`, and who closes it.
+- Home and Team members: `listLeftSignIns()`, with *Suspend* one press away; *Change roles* in its place where `onStaffElsewhere`; the every-company hint where `canChangeAccess` is false.
+- Team members offers *Reactivate* on Left (`userActions()` hides it), and *Send the invitation again* after a person goes back to Invited.
+- The notice's line with the name, the day and whether it is still open (`NoticeDto.left`); its link leads to the person on Team members.
+- The page of point 5 and its read.
 
 ## Review
