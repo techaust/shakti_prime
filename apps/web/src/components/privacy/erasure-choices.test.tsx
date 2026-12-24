@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { CaseFacts } from './case-facts';
 import { ErasureSection } from './erasure-section';
 import { ErasureAfter, ErasureBefore } from './erasure-told';
 import { ErasePoints } from './privacy-dialogs';
@@ -395,5 +396,23 @@ describe('the answer to the person', () => {
     expect(short.length).toBeLessThanOrEqual(260);
     expect(short.split('\n').at(-1)).toBe(en.privacy.answerDraft.more);
     expect(short).toContain('WhatsApp chats');
+  });
+});
+
+describe('the person of a case', () => {
+  const said = (over: Partial<PrivacyRequestDto>) =>
+    drawn(<CaseFacts request={{ ...CASE, ...over }} />).text;
+
+  it('is told from another of the same name by their customer and phone', () => {
+    const text = said({ subjectCustomer: 'Rao farm', subjectPhoneLast4: '0021' });
+    expect(text).toContain('On the customer Rao farm, phone ending 0021');
+    expect(said({ subjectCustomer: null, subjectPhoneLast4: null })).not.toContain(
+      'On the customer',
+    );
+  });
+
+  it('is named as erased, or as not shown, never by an empty name', () => {
+    expect(said({ subject: { ...CASE.subject, name: '' } })).toContain(en.privacy.personErased);
+    expect(said({ subject: { ...CASE.subject, name: null } })).toContain(en.privacy.personHidden);
   });
 });

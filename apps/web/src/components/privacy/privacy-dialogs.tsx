@@ -6,6 +6,7 @@ import type {
   PrivacyIncidentParty,
   PrivacyItemsDto,
   PrivacyJoinedCustomers,
+  PrivacyRequestDto,
   PrivacyRequestKind,
   PrivacySubjectKind,
   PrivacySubjectMatchDto,
@@ -50,6 +51,7 @@ import type { Chosen } from './erasure-choices';
 import type { EraseQuestion } from './erasure-section';
 import { useAnswerDraft } from './use-answer-draft';
 import { usePrivacyText } from './use-privacy-text';
+import { useSubjectText } from './use-subject-text';
 
 /** A dialog of Admin › Privacy, opened from a button and closed back to it. */
 function Frame({
@@ -466,31 +468,24 @@ const ERASE_CHANGED = ['privacy_erasure_changed', 'privacy_erasure_choices_missi
  * nor a merge it reached; the Executive ticks that they understand before the button erases.
  */
 export function EraseDialog({
-  entityId,
-  requestId,
-  person,
-  known,
-  staff,
-  joined,
+  request,
   question: { chosen, page, seen, left },
   returnFocusTo,
   onClose,
   onSaved,
   onChanged,
 }: DialogProps & {
-  entityId: number;
-  requestId: string;
-  person: string;
-  /** What tells them from another of the same name: their customer, a phone's last digits. */
-  known: string;
-  staff: boolean;
-  joined: PrivacyJoinedCustomers | null;
+  request: Pick<
+    PrivacyRequestDto,
+    'id' | 'entityId' | 'subject' | 'subjectCustomer' | 'subjectPhoneLast4' | 'joinedCustomers'
+  >;
   /** What the page showed when it was asked: it stays as it was while this is open. */
   question: EraseQuestion;
   /** The case is no longer as the question shows it, so the page behind is read again. */
   onChanged: () => void;
 }) {
   const t = useTranslations('privacy.dialogs');
+  const { person, known } = useSubjectText(request);
   const { run, pending, failure } = useCommand(erasePrivacyRequest);
   const [understood, setUnderstood] = useState(false);
   const [problem, setProblem] = useState(false);
@@ -504,7 +499,7 @@ export function EraseDialog({
     }
     setProblem(false);
     run(
-      { entityId, requestId, confirm: true, seen },
+      { entityId: request.entityId, requestId: request.id, confirm: true, seen },
       ({ erasure }) => {
         // Nothing may go at all: somebody on the staff, or a person whose every record the law keeps.
         const nothing = Object.values(erasure.erased).every((n) => n === 0);
@@ -537,7 +532,12 @@ export function EraseDialog({
         {left ? (
           <p className="text-sm">{t('eraseFinal')}</p>
         ) : (
-          <ErasePoints joined={joined} chosen={chosen} page={page} staff={staff} />
+          <ErasePoints
+            joined={request.joinedCustomers}
+            chosen={chosen}
+            page={page}
+            staff={request.subject.kind === 'employee'}
+          />
         )}
         <Field
           id="erase-understood"

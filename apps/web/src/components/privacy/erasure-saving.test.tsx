@@ -214,6 +214,19 @@ describe('one press', () => {
 });
 
 describe('the last question', () => {
+  const REQUEST = {
+    id: '01a2a4b1-de10-7043-9c48-dc321fda95b7',
+    entityId: 1,
+    subject: {
+      kind: 'contact' as const,
+      id: '01a2a4b1-de10-7043-9c48-dc321fda95b8',
+      name: 'Asha',
+      accountId: null,
+    },
+    subjectCustomer: 'Rao farm',
+    subjectPhoneLast4: '0021',
+    joinedCustomers: null,
+  };
   const SEEN = {
     version: 'v1',
     choices: [{ kind: 'note' as const, recordId: NOTE.recordId, choice: 'keep' as const }],
@@ -230,12 +243,7 @@ describe('the last question', () => {
     const counts = { saves: 0, reads: 0 };
     await mount(
       <EraseDialog
-        entityId={1}
-        requestId="01a2a4b1-de10-7043-9c48-dc321fda95b7"
-        person="Asha"
-        known="On the customer Rao farm, phone ending 0021"
-        staff={false}
-        joined={null}
+        request={REQUEST}
         question={{
           chosen: { erase: [], keep: [{ kind: 'note', count: 1 }] },
           page: null,

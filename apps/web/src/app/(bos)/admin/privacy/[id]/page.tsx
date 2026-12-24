@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getPrivacyRequest, listPrivacyItems } from '../../../../../actions/privacy';
+import { CaseFacts } from '../../../../../components/privacy/case-facts';
 import { ErasureAfter, ErasureBefore } from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -62,6 +63,7 @@ export default async function PrivacyCasePage({
   return (
     <PrivacyCaseScreen
       request={data}
+      facts={<CaseFacts request={data} />}
       before={before}
       told={
         before !== undefined ? (

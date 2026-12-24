@@ -10,7 +10,7 @@ import { openFile } from '../../actions/files';
 import { exportPrivacyRequest, startPrivacyRequest } from '../../actions/privacy';
 import { PRIVACY_EXPORT_SECTIONS } from '../../screens/contract-values';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
-import { PRIVACY_STATE_TONE, privacyListHref, privacySubjectHref } from '../../screens/privacy';
+import { PRIVACY_STATE_TONE, privacyListHref } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -25,15 +25,6 @@ type Open =
   | { kind: 'erase'; question: EraseQuestion; returnFocusTo: ReturnFocusTo }
   | undefined;
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col">
-      <dt className="text-text-muted text-sm">{label}</dt>
-      <dd className="break-words whitespace-pre-line">{children}</dd>
-    </div>
-  );
-}
-
 /**
  * A privacy case's page (DP1): what the person asked and when, the day it is due, where it
  * stands and who handles it; an access case's copy of the person's records (asked for, being
@@ -41,12 +32,15 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
  */
 export function PrivacyCaseScreen({
   request,
+  facts,
   before,
   told,
   companies,
   canWrite,
 }: {
   request: PrivacyRequestDto;
+  /** What the case says of itself (`CaseFacts`), drawn on the server. */
+  facts: ReactNode;
   /** What an erasure in hand shows first; undefined for any other case, or when it could not be read. */
   before: PrivacyItemsDto | undefined;
   /** What the case tells of its erasure, drawn on the server. */
@@ -70,26 +64,6 @@ export function PrivacyCaseScreen({
   const ref = { entityId: request.entityId, requestId: request.id };
   const inHand = request.state === 'in_progress';
   const closed = request.state === 'answered' || request.state === 'refused';
-  const subjectHref = privacySubjectHref(request.subject, request.entityId);
-  const person =
-    request.subject.name === null
-      ? t('personHidden')
-      : request.subject.name === ''
-        ? t('personErased')
-        : request.subject.name;
-  // Two people of one name are told apart here and in the last question, as in the finder.
-  const known = [
-    request.subjectCustomer === null
-      ? undefined
-      : request.subject.kind === 'employee'
-        ? request.subjectCustomer
-        : t('case.onCustomer', { name: request.subjectCustomer }),
-    request.subjectPhoneLast4 === null
-      ? undefined
-      : t('dialogs.phoneEnding', { digits: request.subjectPhoneLast4 }),
-  ]
-    .filter((x) => x !== undefined)
-    .join(', ');
   const exported = request.export;
   const company = companies[request.entityId] ?? '';
   // What an open order holds back keeps the case open; an erasure case is answered once erased.
@@ -185,34 +159,7 @@ export function PrivacyCaseScreen({
       actions={actions}
     >
       <FailureMessage failure={start.failure} />
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        <Fact label={t('case.person')}>
-          {subjectHref === null ? (
-            person
-          ) : (
-            <Link href={subjectHref} className="text-accent-text hover:underline">
-              {person}
-            </Link>
-          )}
-          <span className="text-text-muted block text-sm">
-            {text.subject(request.subject.kind)}
-          </span>
-          {known === '' ? null : <span className="text-text-muted block text-sm">{known}</span>}
-        </Fact>
-        <Fact label={t('case.due')}>{formatDate(request.dueOn)}</Fact>
-        <Fact label={t('case.details')}>{request.details}</Fact>
-        <Fact label={t('case.handledBy')}>{request.handledBy ?? t('case.notTaken')}</Fact>
-        {request.answer === null ? null : (
-          <Fact label={t('case.answerShown')}>{request.answer}</Fact>
-        )}
-        {request.refusedReason === null ? null : (
-          <Fact label={t('case.refusedReason')}>{request.refusedReason}</Fact>
-        )}
-      </dl>
-      <p className="text-text-muted text-sm">{t('case.dueNote')}</p>
-      {request.kind === 'correction' && !closed ? (
-        <p className="text-sm">{t('case.correctionNote')}</p>
-      ) : null}
+      {facts}
       {request.kind === 'access' ? (
         <section className="flex flex-col gap-2" aria-labelledby="case-copy">
           <h2 id="case-copy" className="text-lg font-semibold">
@@ -334,11 +281,7 @@ export function PrivacyCaseScreen({
       ) : null}
       {open?.kind === 'erase' && Dialogs !== undefined ? (
         <Dialogs.EraseDialog
-          {...ref}
-          person={person}
-          known={known}
-          staff={request.subject.kind === 'employee'}
-          joined={request.joinedCustomers}
+          request={request}
           question={open.question}
           returnFocusTo={open.returnFocusTo}
           onChanged={() => {
