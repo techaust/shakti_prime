@@ -422,11 +422,15 @@ All fourteen findings of part 1 are mended but for one part of 9, a holiday (bel
 | `pnpm typecheck` | 12 of 12 tasks |
 | `pnpm test` | all passed: web 3,508 and domain 4,481. Its first run found a class the kit's table does not know; mended in the class |
 | Six suite files on Postgres, before the screens | 235 passed |
+| `test:security`, the whole run on a fresh database, at `a952e1524` | **1 failed, this round's own:** db 121 files, 3,919 passed; domain 220 files, 3,654 passed and 1 failed (`phase5-isolation.test.ts`, below); web 80 files, 893 passed and 3 skipped |
+| After the mend, on a database made new, the files it can reach and no whole run again | domain 10 files, 255 passed; db 7 files, 897 passed; web `phase5-isolation` 43 passed |
 | `pnpm lint`, whole repository, no warning allowed | clean; the four files changed after it, by themselves, clean |
 | `pnpm build`, `js-budget` | every page within its limit; no limit changed |
 | `pnpm format:check` | clean |
 | `pnpm copy-lint` | 1 issue, vs-people's `recordPlace.title.checkIn`, as before |
 | Links of the documents | 1 broken, `main`'s own, in `fu-label-files.md`, as before |
+
+**The one failure of the suites.** `phase5-isolation.test.ts` holds every field a query answers with, and the time a shift was last changed came along into a person's page (`EmployeeSheetDto`), inside its shift. That page changes no shift and has no use for the time, so it is left out there and not listed: `getEmployee()` answers the shift without it, and `hr.test.ts` holds that. The guard stops at its first difference, so the other three answers with the time were looked for by hand: the lists of shifts, of kinds of leave and of offices. There the field is listed, because it is meant to be there: only the three settings pages read these lists, and their forms send the time back. No other answer holds one of the three; the incentive rules' answers are unchanged.
 
 **Scores after the fixes**
 | Page | Review | Now | What keeps it from 10 |

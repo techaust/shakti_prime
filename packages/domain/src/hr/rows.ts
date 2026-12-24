@@ -38,7 +38,8 @@ export function toEmployeeDto(row: EmployeeRow): EmployeeDto {
   };
 }
 
-export function toShiftDto(row: ShiftRow): ShiftDto {
+/** A shift as a person's page shows it, without what only the form that changes it needs. */
+export function toShownShift(row: ShiftRow): Omit<ShiftDto, 'updatedAt'> {
   return {
     id: row.id,
     entityId: row.entityId,
@@ -49,8 +50,11 @@ export function toShiftDto(row: ShiftRow): ShiftDto {
     graceMinutes: row.graceMin,
     weeklyOffDays: [...row.weeklyOffDays].sort((a, b) => a - b),
     archived: row.archivedAt !== null,
-    updatedAt: row.updatedAt.toISOString(),
   };
+}
+
+export function toShiftDto(row: ShiftRow): ShiftDto {
+  return { ...toShownShift(row), updatedAt: row.updatedAt.toISOString() };
 }
 
 export function toLeaveTypeDto(row: LeaveTypeRow): LeaveTypeDto {

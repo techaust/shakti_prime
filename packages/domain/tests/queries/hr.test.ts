@@ -233,6 +233,8 @@ describe('getEmployee', () => {
     ]);
     const leadSheet = await asPrincipal(lead, (ctx) => getEmployee(ctx, { id: leadEmployee.id }));
     expect(leadSheet.shift?.name).toBe(`Reads day ${TAG}`);
+    // When the shift was last changed is for the form that changes it, not for a person's page.
+    expect(leadSheet.shift).not.toHaveProperty('updatedAt');
   });
 
   it('offers a request the leave types in use, not an archived one the person still holds days of', async () => {
