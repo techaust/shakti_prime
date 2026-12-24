@@ -35,7 +35,7 @@ test.describe('documents waiting in another company, for the Executive', () => {
     await (await hydrated(page.getByRole('link', { name: /^Shakti Supreme \(\d+\)$/ }))).click();
     await expect(page).toHaveURL(/[?&]company=1(&|$)/);
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
-    await page.getByLabel('Company', { exact: true }).selectOption('2');
+    await (await hydrated(page.getByLabel('Company', { exact: true }))).selectOption('2');
     await expect(page).toHaveURL(/[?&]company=2(&|$)/);
     await page.reload();
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('2');
@@ -61,12 +61,18 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
     const survey = tab.getByRole('listitem').filter({ hasText: 'Survey' });
     await expect(survey.getByText(/^Still needed: /)).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'project-documents', { element: tab });
 
     const ask = await hydrated(survey.getByRole('button', { name: 'Ask on WhatsApp for Survey' }));
-    await ask.click();
-    await expect(page.getByText('Asked the customer on WhatsApp.')).toBeVisible();
+    // The seed's ask is of 1 April. When a later test of this file fails, the whole file runs again
+    // on the same database, where this one has already asked today: the tab then holds that ask's
+    // time, and another ask is refused, so the picture and the first ask belong to the seed's state.
+    if (await survey.getByText(/^Asked on 01-04-2026 10:00\./).isVisible()) {
+      await snap(page, 'project-documents', { element: tab });
+      await ask.click();
+      await expect(page.getByText('Asked the customer on WhatsApp.')).toBeVisible();
+    }
     await expect(survey.getByText(/^Asked on /)).toBeVisible();
+    await expect(survey.getByText(/^Asked on 01-04-2026/)).toHaveCount(0);
     // A second ask for the step the same day is refused, with what to do instead.
     await ask.click();
     await expect(

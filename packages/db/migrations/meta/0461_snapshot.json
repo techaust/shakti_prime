@@ -1,6 +1,6 @@
 {
-  "id": "ca6158d4-b630-4281-9358-627c969bf7b3",
-  "prevId": "55d676ba-f631-415c-8cfd-6ec3fd07bc8d",
+  "id": "20e4e493-9680-4a99-b0ff-348e5710c563",
+  "prevId": "b53ae0d8-7b95-4bd6-9c4d-375471928d45",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -5574,12 +5574,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "planned_to": {
-          "name": "planned_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5655,10 +5649,6 @@
         "composite_supply_rules_effective_check": {
           "name": "composite_supply_rules_effective_check",
           "value": "\"composite_supply_rules\".\"effective_to\" is null or \"composite_supply_rules\".\"effective_to\" > \"composite_supply_rules\".\"effective_from\""
-        },
-        "composite_supply_rules_planned_check": {
-          "name": "composite_supply_rules_planned_check",
-          "value": "\"composite_supply_rules\".\"planned_to\" is null or (\"composite_supply_rules\".\"effective_to\" is not null and \"composite_supply_rules\".\"effective_to\" <= \"composite_supply_rules\".\"planned_to\")"
         }
       },
       "isRLSEnabled": false
@@ -12134,24 +12124,7 @@
           "notNull": false
         }
       },
-      "indexes": {
-        "entities_gstin_unique": {
-          "name": "entities_gstin_unique",
-          "columns": [
-            {
-              "expression": "gstin",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "where": "\"entities\".\"gstin\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "entities_created_by_principals_id_fk": {
           "name": "entities_created_by_principals_id_fk",
@@ -24596,21 +24569,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "po_lines_tax_rate_idx": {
-          "name": "po_lines_tax_rate_idx",
-          "columns": [
-            {
-              "expression": "tax_rate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -30096,38 +30054,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "quote_lines_tax_rate_idx": {
-          "name": "quote_lines_tax_rate_idx",
-          "columns": [
-            {
-              "expression": "tax_rate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "quote_lines_composite_rule_idx": {
-          "name": "quote_lines_composite_rule_idx",
-          "columns": [
-            {
-              "expression": "composite_rule_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "quote_lines_entity_id_entities_id_fk": {
           "name": "quote_lines_entity_id_entities_id_fk",
@@ -33725,36 +33652,6 @@
           "columns": [
             {
               "expression": "kit_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_order_lines_tax_rate_idx": {
-          "name": "sales_order_lines_tax_rate_idx",
-          "columns": [
-            {
-              "expression": "tax_rate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_order_lines_composite_rule_idx": {
-          "name": "sales_order_lines_composite_rule_idx",
-          "columns": [
-            {
-              "expression": "composite_rule_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -43039,12 +42936,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "planned_to": {
-          "name": "planned_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source_ref": {
           "name": "source_ref",
           "type": "text",
@@ -43139,10 +43030,6 @@
         "tax_rates_effective_check": {
           "name": "tax_rates_effective_check",
           "value": "\"tax_rates\".\"effective_to\" is null or \"tax_rates\".\"effective_to\" > \"tax_rates\".\"effective_from\""
-        },
-        "tax_rates_planned_check": {
-          "name": "tax_rates_planned_check",
-          "value": "\"tax_rates\".\"planned_to\" is null or (\"tax_rates\".\"effective_to\" is not null and \"tax_rates\".\"effective_to\" <= \"tax_rates\".\"planned_to\")"
         }
       },
       "isRLSEnabled": false
@@ -47338,7 +47225,7 @@
           "name": "template_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "is_active": {
           "name": "is_active",
@@ -47463,10 +47350,6 @@
         "whatsapp_milestones_milestone_check": {
           "name": "whatsapp_milestones_milestone_check",
           "value": "\"whatsapp_milestones\".\"milestone\" in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'installed', 'payment_due', 'handover_kit')"
-        },
-        "whatsapp_milestones_active_check": {
-          "name": "whatsapp_milestones_active_check",
-          "value": "\"whatsapp_milestones\".\"template_id\" is not null or not \"whatsapp_milestones\".\"is_active\""
         }
       },
       "isRLSEnabled": false

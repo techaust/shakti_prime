@@ -56,7 +56,7 @@ export function TeamsTable({
           cell: (team) => (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {t('peopleCount', { count: team.people })}
-              {team.leadsLeft === 0 ? null : (
+              {team.leadsLeft === 0 || team.leadsLeft === null ? null : (
                 <WrappingBadge tone="warning">
                   {t('leadsLeft', { count: team.leadsLeft })}
                 </WrappingBadge>

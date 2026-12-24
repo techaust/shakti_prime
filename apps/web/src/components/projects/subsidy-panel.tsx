@@ -976,7 +976,7 @@ function CreditDialog({
           <DialogTitle>{t('creditTitle')}</DialogTitle>
           <DialogDescription>{t('creditIntro')}</DialogDescription>
         </DialogHeader>
-        <VisitsToComeLine visits={visits} />
+        <VisitsToComeLine visits={visits} project={projectRef} />
         <Field
           id="subsidy-credited-on"
           label={t('creditedOn')}
@@ -1034,7 +1034,7 @@ function CancelDialog({
           <DialogTitle>{t('cancelTitle', { projectNo })}</DialogTitle>
           <DialogDescription>{t('cancelIntro')}</DialogDescription>
         </DialogHeader>
-        <VisitsToComeLine visits={visits} />
+        <VisitsToComeLine visits={visits} project={projectRef} />
         <Field
           id="subsidy-cancel-reason"
           label={t('reason')}

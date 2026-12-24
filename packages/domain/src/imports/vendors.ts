@@ -7,7 +7,7 @@ import {
   type VendorImportMapping,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../command/context';
 import { setVendorContacts } from '../commands/procurement/vendor-links';
 import { createVendor, updateVendor } from '../commands/procurement/vendors';
@@ -136,7 +136,7 @@ export interface KnownVendor {
   isActive: boolean;
   /**
    * Archived by the rollback of an earlier import that added it (review M4): an import of its
-   * GSTIN brings it back, where any other archived vendor is refused.
+   * GSTIN brings it back, where one a person archived is refused.
    */
   archivedByRollback: boolean;
 }
@@ -150,14 +150,18 @@ export async function vendorsByGstin(
   for (const gstin of new Set(gstins)) {
     const [row] = (await tx.execute(sql`
       select v.id, v.is_active as "isActive",
-             (not v.is_active and exists (
-               select 1 from import_rows r
-                where r.created_type = 'vendor' and r.created_id = v.id
-                  and r.state = 'rolled_back')) as "archivedByRollback"
+             (not v.is_active and v.archived_by_import is not null) as "archivedByRollback"
         from vendors v where v.gstin = ${gstin} limit 1`)) as unknown as KnownVendor[];
     if (row) found.set(gstin, row);
   }
   return found;
+}
+
+/** The refusal of a GSTIN whose vendor a person archived. */
+function vendorArchived(): DomainError {
+  return new DomainError('conflict', 'the GSTIN is an archived vendor\u2019s', {
+    reason: 'vendor_archived',
+  });
 }
 
 /**
@@ -181,9 +185,7 @@ export async function commitVendorRow(
   const existing =
     v.gstin === undefined ? undefined : (await vendorsByGstin(tx, [v.gstin])).get(v.gstin);
   if (existing !== undefined && !existing.isActive && !existing.archivedByRollback) {
-    throw new DomainError('conflict', 'the GSTIN is an archived vendor\u2019s', {
-      reason: 'vendor_archived',
-    });
+    throw vendorArchived();
   }
 
   let vendorId: string;
@@ -197,10 +199,13 @@ export async function commitVendorRow(
     if (!existing.isActive) {
       // Archived by an earlier import's rollback: the job adds it again, and its own rollback
       // archives it again.
-      await tx
+      const back = await tx
         .update(schema.vendors)
-        .set({ isActive: true, updatedBy: ctx.principal.id })
-        .where(eq(schema.vendors.id, existing.id));
+        .set({ isActive: true, archivedByImport: null, updatedBy: ctx.principal.id })
+        .where(and(eq(schema.vendors.id, existing.id), isNotNull(schema.vendors.archivedByImport)))
+        .returning({ id: schema.vendors.id });
+      // A person archived it meanwhile, so it stays archived.
+      if (back.length === 0) throw vendorArchived();
     }
     const [current] = await tx
       .select()

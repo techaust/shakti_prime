@@ -918,6 +918,24 @@ describe('crm.lead.reassign_all', () => {
     expect(again.moved).toBe(0);
   });
 
+  it('says that leads may stay, to whoever may move any but reads a team’s alone', async () => {
+    const { leaver } = await leaverWith(1, 0);
+    const input = { entityId: CO, fromUserId: leaver.id, toUserId: converterX.id };
+    const reading = (scope: 'team' | 'own'): Principal => ({
+      ...gm,
+      teamId: otherTeam,
+      permissions: gm.permissions.map((g) => (g.key === 'crm.lead.read' ? { ...g, scope } : g)),
+    });
+    for (const scope of ['team', 'own'] as const) {
+      expect(await run(reading(scope), reassignAllLeads, input), scope).toMatchObject({
+        moved: 0,
+        remaining: 0,
+        teamOnly: true,
+      });
+    }
+    expect(await run(gm, reassignAllLeads, input)).toMatchObject({ moved: 1, teamOnly: false });
+  });
+
   it('gives the leads out in turn to the converters who qualify', async () => {
     // Two fresh converters with no leads, the only ones present.
     await asMigrator(

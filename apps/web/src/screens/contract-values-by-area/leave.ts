@@ -15,6 +15,7 @@ export const LEAVE_REQUEST_STATES = [
 export const LEAVE_MOVEMENT_KINDS = [
   'grant',
   'use',
+  'return',
   'adjust',
 ] as const satisfies readonly LeaveMovementKind[];
 

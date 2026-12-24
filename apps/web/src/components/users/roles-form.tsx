@@ -62,8 +62,8 @@ export function RolesForm({
   const [needsRole, setNeedsRole] = useState(false);
   const changes = changedRoles(before, choices);
   const guard = useLeaveGuard(changes > 0);
-  const { load } = useQuery<OpenLeadsDto[]>();
-  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
+  const { load } = useQuery<OpenLeadsDto[] | null>();
+  const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | null | undefined>();
   const countAgain = useCallback(() => {
     load(() => countOpenLeads({ userId: user.id }), setOpenLeads);
   }, [load, user.id]);

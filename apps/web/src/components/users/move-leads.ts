@@ -12,8 +12,10 @@ type Companies = readonly { id: number; name: string }[];
 export function useMoveLeadsNotice(): (result: ReassignAllDto, name: string) => string {
   const t = useTranslations('users.moveLeadsDialog');
   return (result, name) => {
+    // Whoever sees a part of the leads only is never told that there were none, nor whose the rest are.
+    if (result.teamOnly && result.moved === 0) return t('noneSeen', { name });
     const done = t('done', { count: result.moved, remaining: result.remaining, name });
-    return result.teamOnly ? `${done} ${t('doneTeamOnly', { name })}` : done;
+    return result.teamOnly ? `${done} ${t('doneSeenOnly', { name })}` : done;
   };
 }
 

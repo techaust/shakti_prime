@@ -18,9 +18,11 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { saveCrew } from '../../actions/schedule';
+import { seenAwayIn } from '../../screens/schedule';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { ConflictList } from './conflict-list';
 
 /**
  * The company's crews (docs/03-roadmap-appendix/phase4.md §7.2, §14): each with its lead and
@@ -89,6 +91,7 @@ export function CrewsPanel({
           entityId={entityId}
           crew={editing === 'new' ? undefined : editing}
           people={people}
+          nameOf={nameOf}
           onClose={() => {
             setEditing(undefined);
           }}
@@ -106,12 +109,14 @@ function CrewDialog({
   entityId,
   crew,
   people,
+  nameOf,
   onClose,
   onDone,
 }: {
   entityId: number;
   crew: CrewDto | undefined;
   people: readonly { id: string; name: string }[];
+  nameOf: (personId: string) => string;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -121,8 +126,8 @@ function CrewDialog({
   const { fieldError, formFailure } = useFieldFailure(failure, ['name', 'leadId', 'memberIds']);
   const [members, setMembers] = useState<readonly string[]>(crew?.memberIds ?? []);
   const [missing, setMissing] = useState<'name' | 'lead' | undefined>();
-  // Someone joining clashes with the crew's visits to come: the save asks a reason to go on.
-  const clashing = failure?.error === 'crew_schedule_conflict';
+  // Someone joining clashes with the crew's visits to come: the save names each and asks a reason.
+  const clashes = failure?.conflicts;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -147,7 +152,8 @@ function CrewDialog({
         leadId,
         memberIds: [...new Set([leadId, ...members])],
         archived: data.get('archived') === 'on',
-        overrideReason: clashing ? formText(data, 'clashReason') || null : null,
+        overrideReason: clashes === undefined ? null : formText(data, 'clashReason') || null,
+        seenAway: seenAwayIn(clashes),
       },
       onDone,
     );
@@ -218,8 +224,9 @@ function CrewDialog({
               {t('archiveLabel')}
             </label>
           )}
+          <ConflictList of="crew" conflicts={clashes ?? []} nameOf={nameOf} />
           <FailureMessage failure={formFailure} />
-          {clashing ? (
+          {clashes !== undefined ? (
             <Field id="crew-clash-reason" label={t('clashReason')} helper={t('clashReasonHelper')}>
               <Textarea name="clashReason" rows={3} maxLength={300} />
             </Field>

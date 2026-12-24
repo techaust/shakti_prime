@@ -9,6 +9,7 @@ import {
   type Contrast,
   type Theme,
 } from '@shakti/tokens';
+import { Button } from '@shakti/ui';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata } from 'next';
 import { getMessages, getTranslations } from 'next-intl/server';
@@ -20,12 +21,14 @@ import { BoardPreview } from '../../../components/design/pattern-previews';
 import { FormPreview } from '../../../components/design/form-preview';
 import { MoreView } from '../../../components/design/more-gallery';
 import { PartsView } from '../../../components/design/parts-view';
+import { RowsView } from '../../../components/design/rows-gallery';
 import { PrintPreview } from '../../../components/design/print-preview';
 import { menuIconsHref } from '../../../components/shell/menu-icons';
 import { shellNav } from '../../../components/shell/nav-entries';
 import type { ShellNavEntry } from '../../../components/shell/nav-entry';
 import { PANELS, ThemeFrame } from '../../../components/design/theme-frame';
 import { Page } from '../../../components/shell/page';
+import { PageMore } from '../../../components/shell/page-more';
 import { screenAccess, screenTitle } from '../../../screens/access';
 import { spikeLabels, spikeQuote } from '../../../print/fixtures/spike-documents';
 import { renderLabelsHtml } from '../../../print/label-template';
@@ -37,6 +40,9 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('design');
   return screenTitle(undefined, t('title'));
 }
+
+/** The views beside the tokens, each by its address: `?view=parts`. */
+const VIEWS = ['parts', 'more', 'rows', 'form'] as const;
 
 const TYPE_ROLES = [
   'display',
@@ -76,7 +82,7 @@ const MOTIONS = Object.entries(scale.motion);
  * contrast on a card, the status scales, type sizes, spacing, corners, shadows, motion and focus,
  * the §2.5 contrast pairs, the kanban column and card, and the print preview, which is light only.
  * `?view=parts` and `?view=more` show the shared parts of §6 instead (`parts-view.tsx`,
- * `more-gallery.tsx`), and `?view=form` the page of a form (`form-preview.tsx`).
+ * `more-gallery.tsx`), `?view=rows` a list's rows on a phone (`rows-gallery.tsx`), and `?view=form` the page of a form (`form-preview.tsx`).
  */
 export default async function DesignPage({
   searchParams,
@@ -88,7 +94,7 @@ export default async function DesignPage({
   const copy: DesignCopy = (await getMessages()).design;
   const { view, reply, sort } = await searchParams;
   const one = (value: typeof reply) => (typeof value === 'string' ? value : undefined);
-  const shown = view === 'parts' || view === 'more' || view === 'form' ? view : 'tokens';
+  const shown = VIEWS.find((known) => known === view) ?? 'tokens';
   const screens = shellNav(principal.permissions);
   const tabs = (
     <PageTabs label={t('views')}>
@@ -101,12 +107,39 @@ export default async function DesignPage({
       <PageTab current={shown === 'more'} asChild>
         <Link href="/design?view=more">{t('viewMore')}</Link>
       </PageTab>
+      <PageTab current={shown === 'rows'} asChild>
+        <Link href="/design?view=rows">{t('viewRows')}</Link>
+      </PageTab>
       <PageTab current={shown === 'form'} asChild>
         <Link href="/design?view=form">{t('viewForm')}</Link>
       </PageTab>
     </PageTabs>
   );
   if (shown === 'form') return <FormPreview tabs={tabs} />;
+  if (shown === 'rows') {
+    // With everything a page's header can hold, but the tabs of its own.
+    return (
+      <Page
+        title={t('title')}
+        description={t('rows.intro')}
+        back={{ href: '/design?view=parts', label: t('form.back') }}
+        primary={
+          <Button asChild>
+            <Link href="/design?view=form">{t('rows.openForm')}</Link>
+          </Button>
+        }
+        more={
+          <PageMore
+            label={t('rows.moreName')}
+            items={[{ id: 'more', label: t('viewMore'), href: '/design?view=more' }]}
+          />
+        }
+        tabs={tabs}
+      >
+        <RowsView />
+      </Page>
+    );
+  }
   if (shown !== 'tokens') {
     return (
       <Page title={t('title')} description={t('parts.intro')}>

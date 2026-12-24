@@ -8,7 +8,7 @@ import {
   test,
 } from './support/fixtures';
 import type { Page } from '@playwright/test';
-import { snap } from './support/snap';
+import { savedMessagesGone, snap } from './support/snap';
 import type { ProjectName } from './support/users';
 
 // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3): Accounts of
@@ -84,6 +84,7 @@ test.describe('the month-end stock check as Accounts', () => {
     ).toBeVisible();
     await expect(history.getByText('₹12,50,000.00', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'stock-valuation-month', { element: panel });
   });
 });

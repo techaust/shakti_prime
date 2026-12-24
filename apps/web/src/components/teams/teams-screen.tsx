@@ -62,7 +62,8 @@ const needing = (data: TeamsScreenDto, entityId: number) =>
  * Admin › Teams, one company at a time: who should be in a team and is not; the teams, each with
  * who leads it and how many are in it; and who may do without one. The name of a team opens its
  * people, each leading to their own page, where the team is changed, with the open leads that
- * people who left it have left on it. A change reads the page again.
+ * people who left it have left on it; for whoever does not see every lead the page says so, in
+ * place of a number. A change reads the page again.
  */
 export function TeamsScreen({
   data,
@@ -156,16 +157,21 @@ export function TeamsScreen({
       {live.length === 0 ? (
         <EmptyState title={t('emptyTitle')} message={t('empty')} />
       ) : (
-        <TeamsTable
-          company={company}
-          teams={live}
-          places={places}
-          peoplePlace={peoplePlace}
-          onOpen={(kind, team) => {
-            archived.current = false;
-            setOpen({ kind, team });
-          }}
-        />
+        <div className="flex flex-col gap-3">
+          <TeamsTable
+            company={company}
+            teams={live}
+            places={places}
+            peoplePlace={peoplePlace}
+            onOpen={(kind, team) => {
+              archived.current = false;
+              setOpen({ kind, team });
+            }}
+          />
+          {live.some((team) => team.leadsLeft === null) ? (
+            <p className="text-text-muted">{t('leadsNotSeen')}</p>
+          ) : null}
+        </div>
       )}
       {may.length === 0 ? null : (
         <Section title={t('without.mayHeading', { count: countPeople(may) })}>

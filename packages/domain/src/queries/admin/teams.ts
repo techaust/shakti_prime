@@ -1,6 +1,7 @@
 import {
   CountOpenLeadsInput,
   DomainError,
+  hasGrant,
   ListTeamPeopleInput,
   OpenLeadsDto,
   STAFF_ROLE_KEYS,
@@ -23,6 +24,15 @@ type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 /** Every team screen reads other people's roles, as People does. */
 function checkAdministrator(ctx: AdminContext): void {
   checkPermission(ctx.principal, 'admin.users.write', 'all');
+}
+
+/**
+ * Whether the caller reads every lead of the request's companies. The leads they do not read are not
+ * counted, so anyone else is given no number, never a smaller one: it would send an administrator
+ * away while leads are still in the way.
+ */
+function countsEveryLead(ctx: AdminContext): boolean {
+  return hasGrant(ctx.principal.permissions, 'crm.lead.read', 'entity');
 }
 
 /** The roles whose work is to call. Others hold the same rights beside other work. */
@@ -181,7 +191,8 @@ export async function peopleWithoutTeam(
  * query, each with who leads it and how many are in it; the open leads left on a team by people who
  * are not in it, which keep it from being archived; and the people whose role wants a team and who
  * have none, those who see only their own work first. A person who has left counts nowhere, as the
- * archive counts them; a team lead who never signed in is marked as invited.
+ * archive counts them; a team lead who never signed in is marked as invited. The leads left behind
+ * are null for a reader who does not see every lead (`countsEveryLead()`).
  */
 export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
   checkAdministrator(ctx);
@@ -209,19 +220,21 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
     .orderBy(...teamOrder);
 
   const o = schema.opportunities;
-  const leftRows = await ctx.tx
-    .select({ teamId: o.teamId, openLeads: sql<number>`count(*)::int` })
-    .from(o)
-    .where(and(inArray(o.entityId, entities), isNotNull(o.teamId), leftOnItsTeam))
-    .groupBy(o.teamId);
-  const left = new Map(leftRows.map((row) => [row.teamId, row.openLeads]));
+  const leftRows = countsEveryLead(ctx)
+    ? await ctx.tx
+        .select({ teamId: o.teamId, openLeads: sql<number>`count(*)::int` })
+        .from(o)
+        .where(and(inArray(o.entityId, entities), isNotNull(o.teamId), leftOnItsTeam))
+        .groupBy(o.teamId)
+    : null;
+  const left = leftRows && new Map(leftRows.map((row) => [row.teamId, row.openLeads]));
 
   const withGap = await peopleWithoutTeam(ctx);
   return TeamsScreenDto.parse({
     teams: teams.map((row) => ({
       ...row,
       archivedAt: row.archivedAt?.toISOString() ?? null,
-      leadsLeft: left.get(row.id) ?? 0,
+      leadsLeft: left && (left.get(row.id) ?? 0),
     })),
     withoutTeam: GAP_ORDER.flatMap((gap) => withGap.filter((row) => row.gap === gap)),
   });
@@ -229,7 +242,8 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
 
 /**
  * The people in one team of the request's companies, whoever leads it first, then by name, and
- * whose open leads are still on it though they are not in it, so the leads can be moved.
+ * whose open leads are still on it though they are not in it, so the leads can be moved; null in
+ * place of those for a reader who does not see every lead (`countsEveryLead()`).
  */
 export async function listTeamPeople(ctx: AdminContext, rawInput: unknown): Promise<TeamPeopleDto> {
   const input = parseQueryInput(ListTeamPeopleInput, rawInput, 'admin.teams.people');
@@ -255,6 +269,7 @@ export async function listTeamPeople(ctx: AdminContext, rawInput: unknown): Prom
     .innerJoin(r, eq(r.id, uer.roleId))
     .where(eq(uer.teamId, team.id))
     .orderBy(sql`${r.key} <> 'sales_team_lead'`, asc(u.name), asc(u.id));
+  if (!countsEveryLead(ctx)) return TeamPeopleDto.parse({ people, leadsLeft: null });
   const o = schema.opportunities;
   const p = schema.principals;
   const leadsLeft = await ctx.tx
@@ -274,14 +289,16 @@ export async function listTeamPeople(ctx: AdminContext, rawInput: unknown): Prom
 /**
  * How many open leads a person has in each company of the request, those set aside for later
  * included, as Move all leads counts them: what Change roles says goes along to a new team. A
- * company where they have none is left out.
+ * company where they have none is left out. Null for a reader who does not see every lead
+ * (`countsEveryLead()`).
  */
 export async function countOpenLeads(
   ctx: AdminContext,
   rawInput: unknown,
-): Promise<OpenLeadsDto[]> {
+): Promise<OpenLeadsDto[] | null> {
   const input = parseQueryInput(CountOpenLeadsInput, rawInput, 'admin.teams.open_leads');
   checkAdministrator(ctx);
+  if (!countsEveryLead(ctx)) return null;
   const o = schema.opportunities;
   const rows = await ctx.tx
     .select({ entityId: o.entityId, openLeads: sql<number>`count(*)::int` })

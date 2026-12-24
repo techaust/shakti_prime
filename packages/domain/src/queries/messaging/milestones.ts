@@ -104,6 +104,52 @@ export async function readMilestoneSubject(
   };
 }
 
+/** What the customer was told of the visits one act cancelled, as the visit worker reads it. */
+export interface VisitsTold {
+  /** Each visit named that is the project's, the one last spoken of first. */
+  visits: {
+    slotId: string;
+    /** The start its last booking or reminder that reached WhatsApp names; null when none did. */
+    toldAt: Date | null;
+    /** The chat that message went to. */
+    threadId: string | null;
+  }[];
+  /** WhatsApp has a message of one of them and its answer is not recorded yet. */
+  answerWaited: boolean;
+  /** The times the act's own cancellation names, once it is queued. */
+  calledOff: Date[];
+}
+
+/**
+ * What the customer was last really told of a project's visits through `app.visit_messages_told()`
+ * (`messaging.process`): the messages WhatsApp took, never one that waits or that was refused, held
+ * or not delivered. A visit that is not the project's, or a project of another company, has no row.
+ */
+export async function readVisitsTold(
+  ctx: Ctx,
+  input: { entityId: number; projectId: string; slotIds: readonly string[] },
+): Promise<VisitsTold> {
+  const rows = (await ctx.tx.execute(sql`
+    select visit_id, told_at, thread_id, answer_waited, to_json(called_off) as called_off
+      from app.visit_messages_told(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                   ${`{${input.slotIds.join(',')}}`}::uuid[])`)) as unknown as {
+    visit_id: string;
+    told_at: Date | string | null;
+    thread_id: string | null;
+    answer_waited: boolean;
+    called_off: string[] | null;
+  }[];
+  return {
+    visits: rows.map((r) => ({
+      slotId: r.visit_id,
+      toldAt: r.told_at === null ? null : new Date(r.told_at),
+      threadId: r.thread_id,
+    })),
+    answerWaited: rows.some((r) => r.answer_waited),
+    calledOff: rows.flatMap((r) => (r.called_off ?? []).map((at) => new Date(at))),
+  };
+}
+
 /** One line of a STATUS answer: one of the customer's quotes, orders or projects. */
 export interface StatusLine {
   kind: 'quote' | 'order' | 'project';

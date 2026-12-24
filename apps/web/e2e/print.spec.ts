@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { writtenPapers } from './support/papers';
 import { openCompany } from './support/settings';
 
 /** The template pages the seed writes (`e2e/setup/print-pages.ts`), with the spike's data. */
@@ -31,6 +32,14 @@ async function show(tab: Page, html: string, size: { width: number; height: numb
   await tab.evaluate(() => document.fonts.ready.then(() => undefined));
 }
 
+/** How many lines the element of exactly these words takes. */
+const linesOf = (tab: Page, words: string) =>
+  tab.getByText(words, { exact: true }).evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return range.getClientRects().length;
+  });
+
 test.describe('the print templates (ADR 0009), light only', () => {
   test.beforeEach(() => {
     // Printed documents are always light, whatever the screen: one project holds the baselines.
@@ -41,8 +50,10 @@ test.describe('the print templates (ADR 0009), light only', () => {
     page: tab,
   }) => {
     await show(tab, printPage('quote'), A4);
-    await expect(tab.getByRole('heading', { name: 'Agro Solar Hub' })).toBeVisible();
+    await expect(tab.getByRole('heading', { name: 'Agro Solar Hub', level: 1 })).toBeVisible();
     await expect(tab.getByText('Bank account for payment')).toBeVisible();
+    // Beside several terms and the code to scan, the label keeps to one line.
+    expect(await linesOf(tab, 'Terms')).toBe(1);
     await snap(tab, 'print-quote');
   });
 
@@ -55,7 +66,7 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
     // The quote's own dates change with the day the seed made it.
     await snap(tab, 'print-quote-real', {
-      mask: [tab.locator('.meta dd'), tab.locator('.terms li')],
+      mask: [tab.locator('.meta dd'), tab.locator('.band .value'), tab.locator('.terms')],
     });
   });
 
@@ -65,12 +76,12 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await show(tab, printPage('proforma'), A4);
     await expect(tab.getByRole('heading', { name: 'Proforma invoice' })).toBeVisible();
     await expect(tab.getByText(/^Rupees .* only$/)).toBeVisible();
-    await expect(tab.getByText('UPI ID: agrosolarhub@sbi')).toBeVisible();
+    await expect(tab.getByText('agrosolarhub@sbi')).toBeVisible();
     await snap(tab, 'print-proforma');
   });
 
   // J11: the handover kit's pages, one after another as the template lays them out.
-  test('the handover kit, with its warranty cards and a certificate', async ({ page: tab }) => {
+  test('the handover kit, with its warranties and a certificate', async ({ page: tab }) => {
     await show(tab, printPage('handover-kit'), A4);
     await expect(tab.getByRole('heading', { name: 'Handover kit' })).toBeVisible();
     await expect(tab.getByText('ASH-MOD-240100')).toBeVisible();
@@ -94,6 +105,47 @@ test.describe('the print templates (ADR 0009), light only', () => {
     await snap(tab, 'print-discom-pack');
   });
 
+  // The papers of a purchase, a delivery and a count, from the tests' own records.
+  for (const [paper, heading] of [
+    ['purchase-order', 'Purchase order'],
+    ['challan-delivery', 'Delivery challan'],
+    ['count-sheet-no-values', 'Stock count sheet'],
+  ] as const) {
+    test(`the ${heading.toLowerCase()}`, async ({ page: tab }) => {
+      await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
+      await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(tab.getByText('Signature').first()).toBeVisible();
+      await snap(tab, `print-${paper}`);
+    });
+  }
+
+  // The same papers once they no longer hold: the box says so where the answers stood.
+  for (const [paper, heading] of [
+    ['purchase-order-cancelled', 'Purchase order'],
+    ['challan-cancelled', 'Delivery challan'],
+    ['proforma-cancelled', 'Proforma invoice'],
+  ] as const) {
+    test(`the ${heading.toLowerCase()}, cancelled`, async ({ page: tab }) => {
+      await show(tab, writtenPapers().named[paper]?.html ?? '', A4);
+      await expect(tab.getByRole('heading', { name: heading })).toBeVisible();
+      await expect(tab.getByText(/^Cancelled on \d{2}-\d{2}-\d{4}$/)).toBeVisible();
+      await snap(tab, `print-${paper}`);
+    });
+  }
+
+  // The vendor, the hub and the place of supply stand side by side on a cancelled order, and a long
+  // address between them squeezes neither side: at the width the paper leaves between its margins
+  // (180 mm) each of these keeps to one line.
+  test('the sides of a cancelled purchase order keep their width', async ({ page: tab }) => {
+    const order = writtenPapers().cancelled.find(({ paper }) =>
+      paper.html.includes('behind the Ring Road crossing'),
+    );
+    await show(tab, order?.paper.html ?? '', { ...A4, width: 680 });
+    for (const words of ['Place of supply', 'Rajasthan (08)', 'GSTIN: 08ABCDE1234F1Z5']) {
+      expect.soft({ words, lines: await linesOf(tab, words) }).toEqual({ words, lines: 1 });
+    }
+  });
+
   test('the company proof page', async ({ page: tab }) => {
     await show(tab, printPage('proof'), A4);
     await expect(tab.getByRole('heading', { name: 'Proof page' })).toBeVisible();
@@ -111,19 +163,25 @@ test.describe('the print templates (ADR 0009), light only', () => {
       await snap(tab, `print-label-${kind}`);
     });
 
-    // The longest words the contracts allow, and the same in the widest letters.
-    for (const words of ['longest', 'widest'] as const) {
+    // An ordinary label, the longest words the contracts allow, and the same in the widest letters.
+    for (const words of ['ordinary', 'longest', 'widest'] as const) {
       test(`the ${kind} label with the ${words} codes, nothing cut (INV-07)`, async ({
         page: tab,
       }) => {
-        await show(tab, printPage(`label-${kind}-${words}`), LABELS[size]);
+        const name = words === 'ordinary' ? `label-${kind}` : `label-${kind}-${words}`;
+        await show(tab, printPage(name), LABELS[size]);
         const cut = await tab.locator('.label').evaluate((label) => {
           const paper = label.getBoundingClientRect();
-          return [...label.querySelectorAll('.over, .name, .field, .field b')]
+          const code = label.querySelector('.qr')?.getBoundingClientRect();
+          return [...label.querySelectorAll('.text div, .text .value')]
             .filter((part) => {
               const box = part.getBoundingClientRect();
               const outside =
-                box.top < paper.top || box.bottom > paper.bottom || box.right > paper.right;
+                box.top < paper.top ||
+                box.bottom > paper.bottom ||
+                box.right > paper.right ||
+                box.left < (code?.right ?? Infinity) ||
+                part.scrollWidth > part.clientWidth + (part.matches('.over') ? Infinity : 1);
               // A serial's item name may end in "…": its item code and serial stand under it.
               const shortened = part.scrollHeight > part.clientHeight + 1 && part.matches('.name');
               return outside || (shortened && !label.matches('.serial'));

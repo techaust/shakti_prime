@@ -1,5 +1,5 @@
 {
-  "id": "ca2d29ec-a786-4add-92c9-d26ae4560cbc",
+  "id": "4542b792-ac24-4be5-a3fe-74078b926bfb",
   "prevId": "d4fcb399-f271-4c09-b0a7-1a853d2f7897",
   "version": "7",
   "dialect": "postgresql",
@@ -5574,12 +5574,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "planned_to": {
-          "name": "planned_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5655,10 +5649,6 @@
         "composite_supply_rules_effective_check": {
           "name": "composite_supply_rules_effective_check",
           "value": "\"composite_supply_rules\".\"effective_to\" is null or \"composite_supply_rules\".\"effective_to\" > \"composite_supply_rules\".\"effective_from\""
-        },
-        "composite_supply_rules_planned_check": {
-          "name": "composite_supply_rules_planned_check",
-          "value": "\"composite_supply_rules\".\"planned_to\" is null or (\"composite_supply_rules\".\"effective_to\" is not null and \"composite_supply_rules\".\"effective_to\" <= \"composite_supply_rules\".\"planned_to\")"
         }
       },
       "isRLSEnabled": false
@@ -24579,21 +24569,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "po_lines_tax_rate_idx": {
-          "name": "po_lines_tax_rate_idx",
-          "columns": [
-            {
-              "expression": "tax_rate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -30079,38 +30054,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "quote_lines_tax_rate_idx": {
-          "name": "quote_lines_tax_rate_idx",
-          "columns": [
-            {
-              "expression": "tax_rate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "quote_lines_composite_rule_idx": {
-          "name": "quote_lines_composite_rule_idx",
-          "columns": [
-            {
-              "expression": "composite_rule_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "quote_lines_entity_id_entities_id_fk": {
           "name": "quote_lines_entity_id_entities_id_fk",
@@ -33708,36 +33652,6 @@
           "columns": [
             {
               "expression": "kit_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_order_lines_tax_rate_idx": {
-          "name": "sales_order_lines_tax_rate_idx",
-          "columns": [
-            {
-              "expression": "tax_rate_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_order_lines_composite_rule_idx": {
-          "name": "sales_order_lines_composite_rule_idx",
-          "columns": [
-            {
-              "expression": "composite_rule_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -43022,12 +42936,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "planned_to": {
-          "name": "planned_to",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "source_ref": {
           "name": "source_ref",
           "type": "text",
@@ -43122,10 +43030,6 @@
         "tax_rates_effective_check": {
           "name": "tax_rates_effective_check",
           "value": "\"tax_rates\".\"effective_to\" is null or \"tax_rates\".\"effective_to\" > \"tax_rates\".\"effective_from\""
-        },
-        "tax_rates_planned_check": {
-          "name": "tax_rates_planned_check",
-          "value": "\"tax_rates\".\"planned_to\" is null or (\"tax_rates\".\"effective_to\" is not null and \"tax_rates\".\"effective_to\" <= \"tax_rates\".\"planned_to\")"
         }
       },
       "isRLSEnabled": false
