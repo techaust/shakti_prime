@@ -279,6 +279,16 @@ describe('what was decided', () => {
     expect(shown.every((i) => i.entityId === HERE && i.decidedBy === gm.id)).toBe(true);
   });
 
+  it('leaves out an item closed with its suggestion undecided, and shows the others', async () => {
+    const shown = await suggestion(TASK, { decided: { by: gm } });
+    const closed = await suggestion(TASK);
+    await write(
+      (tx) => tx`update inbox_items set state = 'done', done_by = ${gm.id},
+                        done_at = ${'2026-12-23T08:00:00Z'}::text::timestamptz where id = ${closed}`,
+    );
+    expect(await decidedIds(gm)).toEqual([shown]);
+  });
+
   it('shows a caller their own, a team lead their team’s, and neither another team’s', async () => {
     const caller = await person('tele_caller_cc', team);
     const mate = await person('tele_caller_cc', team);

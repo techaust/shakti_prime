@@ -1,6 +1,7 @@
 import {
   IdSchema,
   INBOX_DECIDED_DAYS,
+  INBOX_OUTCOMES,
   InboxDecidedItemDto,
   ListInboxDecidedInput,
   PgTimeTextSchema,
@@ -22,6 +23,8 @@ import { inboxGroup } from './inbox-waiting';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 const DAY_MS = 86_400_000;
+/** The states of a suggestion that somebody decided; work passed on is `completed` instead. */
+const DECIDED = INBOX_OUTCOMES.filter((outcome) => outcome !== 'completed');
 const DecidedCursor = z.object({ t: PgTimeTextSchema, id: IdSchema }).strict();
 
 /** The list's statement: one page and one row more, after the cursor's row, since `from`. */
@@ -72,6 +75,9 @@ export function inboxDecidedQuery(
     .where(
       and(
         eq(i.state, 'done'),
+        // Closed with its suggestion still open, it was decided by nobody: one such row must not
+        // take the list away from everyone.
+        or(eq(i.kind, 'routed_work'), inArray(a.state, [...DECIDED])),
         gte(i.doneAt, from),
         inArray(i.entityId, [...ctx.entityIds]),
         inboxScope(ctx),
