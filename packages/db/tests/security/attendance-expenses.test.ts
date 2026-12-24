@@ -8,7 +8,9 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  inLetters,
   testTag,
+  tierId,
   withoutContext,
 } from '../../src/testing/index';
 
@@ -310,6 +312,158 @@ describe('F4 check-in writes', () => {
     expect((await failure(add(gm))).code).toBe('42501');
     expect((await failure(add(caller))).code).toBe('42501');
     await expect(add(hr)).resolves.toBeDefined();
+  });
+});
+
+describe('a check-in at a job, straight through the table', () => {
+  let engineer: Principal;
+  let engineerEmployee: string;
+  let colleague: Principal;
+  let colleagueEmployee: string;
+
+  beforeAll(async () => {
+    engineer = await person('field_engineer');
+    colleague = await person('field_engineer');
+    [engineerEmployee, colleagueEmployee] = [newId(), newId()];
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, created_by) values
+        (${engineerEmployee}, ${E}, ${engineer.id}, 'security engineer', '2030-01-01', ${hr.id}),
+        (${colleagueEmployee}, ${E}, ${colleague.id}, 'security colleague', '2030-01-01', ${hr.id})`,
+    );
+  });
+
+  /** A project of company `entityId` with the engineer on it, its site its own unless told not. */
+  async function job({ noSite = false, entityId = E } = {}) {
+    const [account, site, order, project] = [newId(), newId(), newId(), newId()];
+    const onProject = noSite ? null : site;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into accounts (id, type, name, created_by)
+          values (${account}, 'farm', 'security customer', ${hr.id})`;
+        await tx`insert into customer_sites (id, account_id, type, village, lat, lng, created_by)
+          values (${site}, ${account}, 'borewell', 'security village', 28.0229, 73.3119, ${hr.id})`;
+        await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
+                   tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst,
+                   tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
+          values (${order}, ${entityId}, ${`SEC/SO/2098-99/${inLetters(order.slice(-6))}`}, '2098-99',
+                  ${account}, 'farm', ${onProject}, ${tierId('dealer')}, '08', 'intra', 'confirmed',
+                  0, 0, 0, 0, 0, 0, 0, now(), ${hr.id}, ${hr.id})`;
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
+                   segment, scheme, flow, created_by)
+          values (${project}, ${entityId}, ${`SEC/PRJ/2098-99/${inLetters(project.slice(-6))}`},
+                  '2098-99', ${order}, ${account}, ${onProject}, 'farmer_pumps', 'none', 'standard',
+                  ${hr.id})`;
+        await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+          values (${newId()}, ${entityId}, ${project}, ${engineer.id}, ${hr.id})`;
+      }),
+    );
+    return { project, site };
+  }
+
+  /** A row as the caller would write it: at the project and site given, `hours` ago. */
+  async function record(
+    p: Principal,
+    employeeId: string,
+    type: string,
+    at: { project: string; site: string | null; hours?: number; distance?: number },
+  ): Promise<string> {
+    const selfie = await upload('attendance_selfie', p.id);
+    const row = asPrincipal(p, ({ tx }) =>
+      tx.execute(sql`insert into attendance_events (id, entity_id, employee_id, type, occurred_at,
+                       lat, lng, accuracy_m, distance_m, within_geofence, needs_review, project_id,
+                       customer_site_id, selfie_file_id, created_by)
+                     values (${newId()}, ${E}, ${employeeId}, ${type},
+                             now() - make_interval(mins => ${Math.round((at.hours ?? 0) * 60)}),
+                             28.0229, 73.3119, 10, ${at.distance ?? null}, false, true, ${at.project},
+                             ${at.site}, ${selfie}, ${p.id})`),
+    );
+    return row.then(
+      () => 'taken',
+      async () => (await failure(row)).code ?? 'failed',
+    );
+  }
+  const mine = (type: string, at: Parameters<typeof record>[3]) =>
+    record(engineer, engineerEmployee, type, at);
+
+  it('names no site only where the project has none, and then no distance', async () => {
+    const none = await job({ noSite: true });
+    const known = await job();
+    expect(await mine('site_in', { project: none.project, site: null })).toBe('taken');
+    expect(await mine('site_in', { project: none.project, site: null, distance: 40 })).toBe(
+      '23514',
+    );
+    // A site the project does not have, and a site it has that is left out.
+    expect(await mine('site_in', { project: none.project, site: none.site })).toBe('42501');
+    expect(await mine('site_in', { project: known.project, site: null })).toBe('42501');
+    expect(await mine('site_in', { project: known.project, site: known.site })).toBe('taken');
+    // An office check-in names neither, as before.
+    expect(await mine('office_in', { project: none.project, site: null })).toBe('23514');
+  });
+
+  it('is the person’s own at a job of theirs in their company, with a site or without', async () => {
+    for (const noSite of [true, false]) {
+      const { project, site } = await job({ noSite });
+      const at = { project, site: noSite ? null : site };
+      expect(await record(colleague, colleagueEmployee, 'site_in', at)).toBe('42501');
+      const other = await job({ noSite, entityId: 1 });
+      expect(
+        await mine('site_in', { project: other.project, site: noSite ? null : other.site }),
+      ).toBe('42501');
+      expect(await mine('site_in', { project: newId(), site: null })).toBe('42501');
+    }
+  });
+
+  it('off the job, takes the end of the person’s own check-in and nothing else', async () => {
+    const { project, site } = await job();
+    expect(await mine('site_in', { project, site, hours: 5 })).toBe('taken');
+    await asMigrator((m) => m`delete from project_assignments where project_id = ${project}`);
+    const out = { project, site, hours: 1 };
+    expect(await mine('site_in', out)).toBe('42501');
+    expect(await mine('site_out', { ...out, site: null })).toBe('42501');
+    expect(await record(colleague, colleagueEmployee, 'site_out', out)).toBe('42501');
+    // Theirs in the colleague's name, which is not theirs to give.
+    expect(await record(engineer, colleagueEmployee, 'site_out', out)).toBe('42501');
+    expect(await mine('site_out', out)).toBe('taken');
+    expect(await mine('site_out', { ...out, hours: 0 })).toBe('42501');
+  });
+
+  it('answers a person’s open check-in to them alone, and to nobody without the grant', async () => {
+    const { project, site } = await job();
+    await mine('site_in', { project, site, hours: 5 });
+    const open = async (p: Principal, entityIds = [E]) => {
+      const rows = await withRequestContext(p, { entityIds }, ({ tx }) =>
+        tx.execute(sql`select site_id, lat::float8 as lat from app.attendance_open_visit(
+                         ${E}::smallint, ${project}::uuid, now())`),
+      );
+      return [...(rows as unknown as unknown[])];
+    };
+    expect(await open(engineer)).toEqual([{ site_id: site, lat: 28.0229 }]);
+    for (const p of [colleague, hr, executive, gm]) expect(await open(p)).toEqual([]);
+    expect(await open({ ...engineer, permissions: [] })).toEqual([]);
+    const both = { ...engineer, entityIds: [1, E] };
+    expect(await open(both, [1])).toEqual([]);
+    await asMigrator(
+      (m) =>
+        m`update employees set active = false, left_on = '2031-01-01' where id = ${engineerEmployee}`,
+    );
+    expect(await open(engineer)).toEqual([]);
+    await asMigrator(
+      (m) => m`update employees set active = true, left_on = null where id = ${engineerEmployee}`,
+    );
+    expect(
+      (
+        await failure(
+          withRequestContext(
+            engineer,
+            {},
+            ({ tx }) =>
+              tx.execute(sql`select * from app.attendance_open_visit(
+                               ${E}::smallint, ${project}::uuid, now())`),
+            { reader: true },
+          ),
+        )
+      ).code,
+    ).toBe('42501');
   });
 });
 

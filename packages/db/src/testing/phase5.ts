@@ -1002,6 +1002,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: FILES,
   },
+  'app.attendance_open_visit(smallint,uuid,timestamp with time zone)': {
+    slice: 'F4',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('hr.attendance.record', 'own'),
+  },
   'app.drop_attendance_selfie(smallint,uuid,timestamp with time zone)': {
     slice: 'F4',
     kind: 'definer',

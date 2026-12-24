@@ -3,6 +3,8 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type AttendanceEventDto,
   type AttendanceSiteDto,
+  type CheckInsToReviewDto,
+  type CheckInToReviewDto,
   type ExpenseClaimDto,
   type Principal,
   type RoleKey,
@@ -36,7 +38,9 @@ import {
   setAttendanceSite,
 } from '../../src/commands/hr/attendance';
 import { notifyEvent } from '../../src/commands/notifications/notify';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { listCheckInsToReview, readMyAttendanceMonth } from '../../src/queries/hr/attendance';
 import { SYNC_REGISTRY } from '../../src/sync/collections';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
@@ -733,6 +737,75 @@ describe('a check-in at a job whose site is not entered', () => {
       await siteInput(engineer, 'site_in', known.project, { siteId: known.site }),
     );
     expect(await said(known.project)).toEqual([]);
+  });
+
+  it('says how far to nobody: not on the days, in the review or in the copy of their records', async () => {
+    const walker = await person('field_engineer', 'f4 walker');
+    const { project, site } = await projectAt(OFFICE, walker.id);
+    const none = await noSite(walker.id);
+    const ids: string[] = [];
+    for (const visit of [
+      { siteId: undefined, of: none.project },
+      { siteId: site, of: project },
+    ]) {
+      const { id } = await run<AttendanceEventDto>(
+        walker,
+        checkIn,
+        await siteInput(walker, 'site_in', visit.of, { siteId: visit.siteId, geo: FAR }),
+      );
+      ids.push(id);
+    }
+    const [siteless = '', far = ''] = ids;
+    const [record] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from employees where user_id = ${walker.id}`,
+    );
+    const employeeId = record?.id ?? '';
+
+    const rows: CheckInToReviewDto[] = [];
+    let cursor: string | null = null;
+    do {
+      const at: string | null = cursor;
+      const page: CheckInsToReviewDto = await asPrincipal(hr, (ctx) =>
+        listCheckInsToReview(ctx, { entityId: E, cursor: at }),
+      );
+      rows.push(...page.rows.filter((r) => ids.includes(r.id)));
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    expect(rows.find((r) => r.id === siteless)).toMatchObject({
+      atSite: true,
+      noJobSite: true,
+      distanceM: null,
+      accuracyM: 12,
+    });
+    expect(rows.find((r) => r.id === far)).toMatchObject({ noJobSite: false, distanceM: 1112 });
+
+    const today = istCalendarDate(new Date());
+    const mine = await asPrincipal(walker, (ctx) =>
+      readMyAttendanceMonth(ctx, { month: today.slice(0, 7) }),
+    );
+    // The one that was away says so, and the one at the job with no site says that instead.
+    const day = mine.days.find((d) => d.checkIns.length > 0);
+    expect(day?.marks).toEqual(['outside_geofence', 'no_job_site']);
+
+    const [request, file] = [newId(), newId()];
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into privacy_requests (id, entity_id, kind, subject_kind, employee_id, details,
+                 received_on, due_on, state, handled_by, export_requested_at,
+                 export_requested_file_id, created_by)
+        values (${request}, ${E}, 'access', 'employee', ${employeeId}, 'f4 asked for a copy',
+                '2026-11-20', '2026-12-20', 'in_progress', ${hr.id}, now(), ${file}, ${hr.id})`,
+    );
+    const workers = principalFor('system:workers', [E], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+    const [copy] = await asPrincipal(workers, ({ tx }) =>
+      tx.execute<{ within: (boolean | null)[] }>(sql`
+        select array(select (a ->> 'withinSite')::boolean
+                       from jsonb_array_elements(app.privacy_export_records(
+                              ${E}::smallint, ${request}::uuid, ${file}::uuid) -> 'attendance') a
+                      order by a ->> 'at', a ->> 'type') as within`),
+    );
+    expect(copy?.within).toEqual([null, false]);
   });
 
   it('is told once a project to whoever may correct it, also when two arrive at once', async () => {
