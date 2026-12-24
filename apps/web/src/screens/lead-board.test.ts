@@ -5,6 +5,7 @@ import {
   applyChange,
   boardColumns,
   boardHref,
+  daysSince,
   boardShowFrom,
   cardActions,
   kindAsked,
@@ -336,5 +337,14 @@ describe('the kinds of work, as the board’s views', () => {
       { value: SITE_VISIT.key, label: SITE_VISIT.name },
       { value: 'survey', label: 'Survey' },
     ]);
+  });
+});
+
+describe('daysSince', () => {
+  it('counts whole days, and reads a clock a little ahead as today', () => {
+    const now = new Date('2026-09-28T10:00:00Z');
+    expect(daysSince('2026-09-28T09:00:00Z', now)).toBe(0);
+    expect(daysSince('2026-09-26T10:00:00Z', now)).toBe(2);
+    expect(daysSince('2026-09-29T10:00:00Z', now)).toBe(0);
   });
 });

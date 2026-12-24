@@ -16,7 +16,7 @@ import {
   SNAPSHOT_QUOTE_LEAD,
   seededUsers,
 } from './support/users';
-import { chooseMore } from './support/customers';
+import { chooseMore, openView } from './support/customers';
 
 // Quotes (docs/03-roadmap-appendix/phase1.md §7.3). The seed makes a price tier of its own with two items and
 // a price list of it in the journeys' company and the snapshot company, test values for the
@@ -143,7 +143,10 @@ test.describe('as an Executive, the board', () => {
     await page.goto(
       `/leads/board?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&pipeline=residential_rooftop`,
     );
-    await expect(page.getByText(/\d kWp · In this stage/).first()).toBeVisible();
+    await expect(page.getByText(/\d kWp/).first()).toBeVisible();
+    await expect(
+      page.getByText(/^In this stage (since today|for \d+ days?)$/).first(),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -184,14 +187,15 @@ test.describe('the quotes of the snapshot company', () => {
     await snap(page, 'quote-builder');
   });
 
-  test('Account 360 lists the customer’s quotes', async ({ page }) => {
+  test('the customer’s page lists their quotes', async ({ page }) => {
     const { quotes } = seededUsers();
     await page.goto(`/quotes/${String(SNAPSHOT_COMPANY.entityId)}/${quotes.snapshotQuoteId}`);
     await page.getByRole('link', { name: SNAPSHOT_QUOTE_LEAD.name }).click();
     await expect(
       page.getByRole('heading', { name: SNAPSHOT_QUOTE_LEAD.name, level: 1 }),
     ).toBeVisible({ timeout: 30_000 });
-    const list = section(page, 'Quotes');
+    await openView(page, 'Quotes and orders');
+    const list = dataGrid(page, 'Quotes and orders');
     await expect(list.getByRole('link', { name: quotes.snapshotQuoteNo })).toBeVisible();
     await expectNoAxeViolations(page);
   });

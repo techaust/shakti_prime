@@ -15,6 +15,7 @@ import {
   toast,
   useDeferredPart,
   useFocusTargets,
+  cn,
 } from '@shakti/ui';
 import { Bookmark } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -119,7 +120,10 @@ export function ViewsMenu({
         trigger={
           <Button ref={trigger.ref('views')} variant="secondary" size="sm">
             <Bookmark aria-hidden />
-            <span className="max-w-40 truncate">{active?.name ?? t('viewsButton')}</span>
+            {/* On a phone a list's own two buttons need the room of the word. */}
+            <span className={cn('max-w-40 truncate', keeps === 'filters' && 'max-md:sr-only')}>
+              {active?.name ?? t('viewsButton')}
+            </span>
           </Button>
         }
       >

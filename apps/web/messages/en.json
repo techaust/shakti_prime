@@ -2926,7 +2926,8 @@
     },
     "sla": {
       "warn": "Due soon"
-    }
+    },
+    "inStage": "{count, plural, =0 {In this stage since today} one {In this stage for {shown} day} other {In this stage for {shown} days}}"
   },
   "leadNew": {
     "title": "New lead",

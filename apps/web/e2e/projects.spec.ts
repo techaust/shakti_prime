@@ -142,7 +142,7 @@ test.describe('as the Project Manager, an order with no project', () => {
     // The customer's page before: no project with this company yet, so nothing is said of any.
     await page.goto(customerPage);
     const section = page.getByRole('region', { name: 'Projects' });
-    await expect(page.getByText(soNo)).toBeVisible();
+    await expect(rowOf(dataGrid(page, 'Quotes and orders'), soNo)).toBeVisible();
     await expect(section).toHaveCount(0);
 
     await page.goto(`/orders/${String(PROJECT_JOURNEY.entityId)}/${start.orderIds[project]}`);

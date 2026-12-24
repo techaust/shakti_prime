@@ -41,6 +41,7 @@ import {
   statesFor,
   type BoardColumn as StageColumn,
   type BoardShow,
+  daysSince,
 } from '../../screens/lead-board';
 import { formatDateTime } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
@@ -401,7 +402,8 @@ function Column({
 }
 
 /**
- * A lead card: who, where and what size, what the lead waits for and whose it is, with its Call.
+ * A lead card: who, where and what size, how long it has stood in its stage, what it waits for and
+ * whose it is, with its Call.
  */
 function Card({
   lead,
@@ -424,6 +426,8 @@ function Card({
   const leads = useTranslations('leads');
   const list = useTranslations('leadsList');
   const size = useSizeWords();
+  const [now] = useState(() => new Date());
+  const days = daysSince(lead.stageSince, now);
   const href = leadPageHref(lead.entityId, lead.id);
   const place = [lead.village ?? t('villageUnknown'), size(lead.size), company]
     .filter((part) => part !== undefined)
@@ -454,6 +458,11 @@ function Card({
             {leads(`state.${lead.state}`)}
           </StatusBadge>
         ) : undefined
+      }
+      detail={
+        <span suppressHydrationWarning>
+          {t('inStage', { count: days, shown: formatCount(days) })}
+        </span>
       }
       age={lead.waitsFor === null ? '' : <WaitBadge wait={lead.waitsFor} />}
       owner={

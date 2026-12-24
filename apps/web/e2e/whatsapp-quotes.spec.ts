@@ -136,7 +136,7 @@ test.describe('as an Executive, a quote sent on WhatsApp', () => {
       `/customers/${lead.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
     );
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
-    await section(page, 'Leads').getByRole('link', { name: 'Make a quote' }).click();
+    await page.getByRole('link', { name: 'Make a quote' }).click();
     await page
       .getByLabel('Item or kit')
       .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });

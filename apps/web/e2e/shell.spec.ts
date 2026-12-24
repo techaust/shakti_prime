@@ -1108,9 +1108,9 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     });
     await expect(frame.locator('[aria-current="page"]')).toHaveText('Leads');
     expect(await lined(frame)).toEqual(['Leads']);
-    expect(await lined(page.getByRole('navigation', { name: 'Views of the leads' }))).toEqual([
-      'Leads',
-    ]);
+    const views = await lined(page.getByRole('navigation', { name: 'Views of the leads' }));
+    expect(views).toHaveLength(1);
+    expect(views[0]).toMatch(/^Needs attention/);
     if (isPhone()) return;
     await page.goto('/settings/companies');
     const settings = page.getByRole('main').getByRole('navigation', { name: 'Settings' });

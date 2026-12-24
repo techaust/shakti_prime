@@ -217,6 +217,13 @@ export function appendStagePage(board: LeadBoardDto, page: BoardStagePageDto): L
   };
 }
 
+const DAY_MS = 86_400_000;
+
+/** Whole days from `since` to `now`; never negative, so a clock a little ahead reads 0. */
+export function daysSince(since: string, now: Date): number {
+  return Math.max(Math.floor((now.getTime() - Date.parse(since)) / DAY_MS), 0);
+}
+
 export { formatCount } from './format';
 
 /**
