@@ -11713,7 +11713,7 @@
       "find": "Choose the year",
       "year": "Year",
       "thisYear": "This year, {year}",
-      "next": "Next: {names}, {day}",
+      "next": "Next: {names}, <date>{day}</date>",
       "today": "Today: {names}",
       "nameFor": "{name} for {who}",
       "earlier": "Earlier this year",

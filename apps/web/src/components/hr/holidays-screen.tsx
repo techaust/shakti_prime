@@ -199,7 +199,7 @@ export function HolidaysScreen({
           id: 'day',
           header: t('columns.day'),
           numeric: true,
-          cell: (h) => dayWithName(h.date),
+          cell: (h) => <span className="whitespace-nowrap">{dayWithName(h.date)}</span>,
         },
         {
           id: 'name',
@@ -258,7 +258,11 @@ export function HolidaysScreen({
           <p className="text-h3">
             {next.date === today
               ? t('today', { names: nextNames })
-              : t('next', { names: nextNames, day: dayWithName(next.date, 'long') })}
+              : t.rich('next', {
+                  names: nextNames,
+                  day: dayWithName(next.date, 'long'),
+                  date: (day) => <span className="whitespace-nowrap">{day}</span>,
+                })}
           </p>
         )}
         {shown.length === 0 ? (

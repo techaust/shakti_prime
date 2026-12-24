@@ -235,7 +235,11 @@ export function ShiftsScreen({
                 id: 'people',
                 header: t('columns.people'),
                 cell: (shift) => (
-                  <span className={workedBy(shift) === undefined ? 'text-text-muted' : undefined}>
+                  <span
+                    className={
+                      workedBy(shift) === undefined ? 'text-text-muted' : 'whitespace-nowrap'
+                    }
+                  >
                     {peopleText(shift)}
                   </span>
                 ),
