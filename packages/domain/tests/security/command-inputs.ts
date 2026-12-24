@@ -394,12 +394,12 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
   'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
   'privacy.request.export': { entityId: 1, requestId: newId() },
-  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true, seen: null },
   'privacy.request.item.choose': {
     entityId: 1,
     requestId: newId(),
     kind: 'note',
-    recordId: newId(),
+    recordIds: [newId()],
     choice: 'keep',
   },
   'privacy.incident.record': {
