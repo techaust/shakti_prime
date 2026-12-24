@@ -1,6 +1,6 @@
 seat: 4
 max_agents: 2
-updated: 24-12-2026 14:44 UTC
+updated: 24-12-2026 14:51 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 925
@@ -15,7 +15,7 @@ lane: 948
 role: review
 branch: feat/vs-buying
 run_file: docs/runs/phase7/vs-buying.md
-wait_for: None
+wait_for: none
 done_when: review: vs-buying done
 note: Moved here from seat 3, which began the slice: start now. As an Inventory Manager who orders for four hubs, a Store Manager, Accounts, an Executive: an order sent and changed, received in parts, too much, too little, broken, a vendor's price that changed, a vendor archived; who may see a rate, in every answer, file and letter. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
 

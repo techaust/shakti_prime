@@ -14,4 +14,4 @@ for n in sorted(s,key=int):
         log=[x.split('\t',2) for x in g('log','-60','--format=%ct\t%an\t%s','origin/main..'+b).split('\n') if x]
         own=[x for x in log if x[1]=='Claude']
         done=any(x[2]==l['done_when'] for x in log)
-        print(f"    {l['lane']} {l['role']:6} {l['branch'].split('/')[-1]:22}", 'DONE' if done else 'started %d min ago'%((now-st[0])/60) if st and st[1]==int(n) else 'NOT STARTED', '| last push %d min ago: %s'%((now-int(own[0][0]))/60,own[0][2][:80]) if own else '', '| waits: '+l['wait_for'] if l.get('wait_for') else '')
+        print(f"    {l['lane']} {l['role']:6} {l['branch'].split('/')[-1]:22}", 'DONE' if done else 'started %d min ago'%((now-st[0])/60) if st and st[1]==int(n) else 'NOT STARTED', '| last push %d min ago: %s'%((now-int(own[0][0]))/60,own[0][2][:80]) if own else '', '| waits: '+l['wait_for'] if (l.get('wait_for') or 'none')!='none' else '')
