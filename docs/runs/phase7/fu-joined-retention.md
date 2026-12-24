@@ -263,3 +263,66 @@ Slice builder, Opus 5.6 at high, seat 4 (lane 931), in the same worktree, Postgr
 **Not run:** the whole domain suite again after the one test was mended; the secret scan (it needs docker), for the prep; journeys, since no screen or word of the app changed here; anything against #487.
 
 ## Review
+### Review by data (seat 7)
+24-12-2026 (UTC), lane 932, by data and not by eye. **One high finding, which blocks the merge. Four medium and three low.** The code tested is `dac653551`; `1777aeab8` above it is this lane's start.
+
+**What I judged.** The branch holds `main` to `7ccf03c51` and the erasure's branch to `d85e3289c`. The slice's own commits are `git log --no-merges HEAD ^7ccf03c51 ^origin/fix/fu-erase-own`, and its own migrations `0474_fu_joined_retention` and `0475_fu_joined_retention_rls`; 0472 and 0473 are the erasure's. What `main` or the erasure has already is marked *older*.
+
+**How.** On this slot's own Postgres (54332), migrated and seeded from empty through the lock, with my own scripts against the domain's commands and the job itself, and made-up rows. "Tried" means run there and seen; "read" means read in the code only. I did not run the full security suite or the three retention suites: I judged that my own probes would tell more.
+
+| # | Severity | Where | What is wrong, and how it fails | Fix | How I know |
+|---|---|---|---|---|---|
+| R1 | **High, blocks the merge** | `0475_fu_joined_retention_rls.sql`, `app.customer_idle()` (line 148) and `app.lead_idle()` (line 103) | **A paper filed today does not count as contact, and the clean-up now deletes papers.** A customer quiet for two years sends an identity paper; staff upload and file it today. That writes no timeline line and touches no row the idle check reads. That night the customer is blanked, the document and its identity row are deleted, and the file is marked for the hourly sweep, which removes its bytes for good. The same happens to a paper uploaded and not yet filed, and to one unfiled today. It happens to a customer never joined as well. On `main` the name went too (older), but the paper stayed: deleting it is new here | In `customer_idle()`, for the whole group: no `documents` row with `filed_at` or `updated_at` within the period, and no `customer_document` file with `created_at` or `updated_at` within it. A test for each through the real commands | Confirmed, tried: `files.upload.begin`, `documents.document.file`, then `crm.lead.anonymise`, for one never joined and for a joined pair. The upload's check result was set by SQL |
+| R2 | Medium, the same root: mend with R1 | The same two functions | Other work of today that does not count: the consumer number and bill typed today (`lead_qualifications.updated_at`), which this slice now wipes; and, older, a call placed from the app with no result logged yet, a missed call on a lead with no owner (`provider_calls`), a WhatsApp message staff sent (`whatsapp_messages`), and an agent's action that names the customer and no lead | One condition for each. The first belongs to this slice | Confirmed. The first and the calls tried by command or row; the last two by setting only that row's date to today |
+| R3 | Medium | No guard on `files` or `documents`; `refuse_anonymised` stands on leads, sites, people's links, tasks, timeline, quotes and orders | **A paper can be put on a customer already cleaned, and is never reached again.** Someone files a paper while the clean-up runs: they wait, and are then accepted. The customer is blank, and the new file, its name and an identity paper's last four digits stay, since no later run looks at that customer. If the file had been uploaded before, the new document points to an erased file. The gap is older, but papers are the clean-up's from this slice on | The same guard, before insert, on `documents` and on `files` with purpose `customer_document`; a test in the race's cases | Confirmed, tried: both commands, during the run and after it, as the Executive. A Sales Team Lead has no right to upload |
+| R4 | Medium, shared with the erasure | `files.scan_result`, never cleared by `app.anonymise_stale_leads()` or `app.erased_files_gone()` (0372, line 444) | The check of an uploaded paper keeps the last four digits it found (`lastFour`: Aadhaar, bank account). They stay on the file's row after the clean-up and after the sweep has removed the bytes, beside `account_id`. The identity row is deleted for those same digits | Take `lastFour` out in `app.erased_files_gone()`, which holds the `files.process` that column needs, and once for files gone before | Confirmed, tried: on every erased paper of my customers, after the real sweep on the memory store |
+| R5 | Medium, older, shared with the erasure: a follow-up | `anonymise_stale_leads()`: `agent_actions` (cleared by `opportunityId` only, and only some keys), `whatsapp_messages` sent by staff | The Concierge's draft reply (`input_json.body`), which names the chat and the customer but no lead, stays whole. So do the text and template values of messages sent to the person, which often greet them by name. The comment at line 553, "nothing in a chat names the person", is not true | Clear the drafts by `accountId` and `threadId` too; the owner decides on sent messages. Correct the comment now | Confirmed, tried: marks put in every text column, searched for afterwards |
+| R6 | Low | `joined-retention.test.ts` (line 896, and `CONTACTS`, line 833) | The digits' test writes `identity_documents` by SQL and leaves `scan_result` empty, so it cannot see R4. None of the newer-contact cases is a paper, so nothing sees R1 | Add both with the fixes | Confirmed, read |
+| R7 | Low | `app.retention_customers()` in the checks of a batch | The time grows with all the live joins in the database, not only the group's: 250 groups of three took 12 to 13 s with about 20,000 live joins, and 5.4 to 6.9 s with about 1,600. With the window's 3 s that is still inside the 20 s left to the last batch | None now. Lower the batch if joins ever reach that number | Confirmed, tried; I did not find the cause |
+| R8 | Low, older | `whatsapp_messages.provider_message_id`, `whatsapp_message_keys` | WhatsApp's own message ids are said to hold the sender's number in coded form. The clean-up clears a call's id for that reason, and keeps these | Look at a real id once an account exists | Plausible, not tried |
+
+#### The tables that name a customer
+I took them from the schema (foreign keys, name and phone columns, lists and JSON), filled about thirty tables for three customers in a chain, put a mark of their own in every text, and searched every column of every table before and after. 36 columns held a mark before. After the clean-up these did:
+
+- the tehsil and district of a site, and the name of a consent's evidence file: kept on purpose, as the documents say;
+- R4 and R5;
+- rows of my own making that no command writes: an import row skipped for a known customer, and a sent file not tied to a chat.
+
+Nothing was left in the customers, people, phones, sites, chats' numbers, tasks, inbox notes, sizings, qualification answers, copilot notes, traces, voice commands, search names or audit rows. File keys, outbox events, notifications and the joins' own records hold ids and codes only.
+
+#### Checked and found sound
+All tried on the database, unless it says read.
+
+- **Who stays.** In a chain of three, with the reason on the top, the middle or the last one: a quote, an order (in company 2 too), a serial number or warranty claim, dealer terms or credit, a referral partner, a dealer's type, a won or once-qualified lead, a company that knows one of them with no lead there, a person's request in hand or answered lately. Each keeps all three.
+- **One alive in one company alone.** Three joined customers with leads in companies 1, 2 and 3. A note today in company 3 kept all three, and none of their marked text changed. The same three with nothing new went together in company 1's turn.
+- **Newer contact on any one** of three: 18 kinds of date hold the group, among them the customer, person, phone, consent, site, lead, task, timeline, inbox item, sizing and a message received. Those that do not are R1 and R2.
+- **Undone joins.** Either side goes alone, and the other's rows are unchanged. Joined, undone and joined the other way round: both go.
+- **A person who writes while it runs**, 15 kinds of write. When the person is first, the whole group waits for another night. When the clean-up is first, the writer waits and is refused, but for R3, a message received (kept as a new chat of nobody) and a privacy request (logged, harmless).
+- **The same night twice**, through `runLeadAnonymise`. The dry run counted 42 leads and changed no table; the run cleaned those 42 with 22 joined customers; the second changed only its own audit and run records. Three at once: each group is cleaned once.
+- **An erasure beside it.** While one is in hand the group stays. After one, asked by the kept or by the joined customer, with or without another person there, the rest goes when due and nothing is left.
+- **The files.** With the memory store, the real sweep removed every object of my customers, the unmasked originals too. It takes 100 files a company each hour, so a large night takes several.
+- **The audit trail.** One row for each lead and one for each joined customer, by the system, with the time alone. A lead of another company is recorded with no company, as the code says. Earlier rows keep their action, actor and time, with the personal values blanked.
+- **Rights.** `app.anonymise_stale_leads()` runs for `app_user` alone and `app.stale_leads()` for `app_user` and `app_reader`; the seven helpers for no request role. The two refuse with no context, for five roles of people, for six agents and the Tally connector, and for the workers with another company or none. The clean-up refuses a period of 11 or 121 months, or none.
+- **The restated functions** (read, as diffs against 0142, 0207 and 0224): beside the group, what differs is what the brief names. No migration between redefines them. No test was weakened: the changed ones follow the owner's decision that a join keeps nobody.
+
+#### The plans at volume, once
+20,000 groups of three beside my own rows, 60,000 leads and 180,000 audit rows over four companies, on this VM while other lanes worked. Each batch was taken back.
+
+| What | About 20,000 live joins | About 1,600 |
+|---|---|---|
+| Window of 250, never joined | 0.12 to 0.14 s | 0.10 to 0.16 s |
+| Window of 250, groups of three | 2.8 to 3.2 s | 0.6 to 0.8 s |
+| Batch of 250 leads, never joined | 1.7 s | 1.8 s |
+| Batch of 250 leads in 84 groups | 3.9 s | 1.7 s |
+| Batch of 250 groups, 750 leads | 12.1 to 12.9 s | 5.4 to 6.9 s |
+
+By `EXPLAIN (ANALYZE)` the window reads `opportunities_retention_idx`, the joins `customer_merges_kept_idx`, the papers `documents_account_idx`, the uploads `files_account_idx`, and the audit rows their own indexes (sequential only on empty months).
+
+#### Not checked
+- The full security suite, the unit suites, `typecheck`, lint and the build: the report above has them.
+- The journeys: I cannot sign in here and ran none. The slice changes no screen, and I did not read their specs through; `customers`, `documents`, `duplicates`, `leads` and `privacy` are the ones that touch these records.
+- A real S3 store, WhatsApp or telephone account; an upload whose bytes arrive after the sweep; the hand-over between two calls of the job through the queue.
+- The erasure's own changes (0472, 0473), but where the two meet.
+- The generated `docs/data/`, and every line of DATABASE and SECURITY against the code: I read only what they say of the clean-up.
+
+This slot's database now holds my volume rows, some set by SQL: it needs `fresh-db.sh` before any suite or journey.
