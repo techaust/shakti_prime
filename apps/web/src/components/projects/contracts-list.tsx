@@ -124,7 +124,9 @@ export function ContractsList({
             ? {
                 actions: {
                   label: words('list.columns.action'),
-                  cell: (line) => <span className="inline-block min-w-20">{renew(line)}</span>,
+                  cell: (line: CmcRegisterLineDto) => (
+                    <span className="inline-block min-w-20">{renew(line)}</span>
+                  ),
                 },
               }
             : {})}
