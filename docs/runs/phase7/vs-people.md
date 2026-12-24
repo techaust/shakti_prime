@@ -403,8 +403,37 @@ Nothing was renumbered: **this slice has no migration of its own.** The four it 
 
 **The money files this branch only carries** were settled for this branch alone; `feat/vs-money` is not taken in and has its own mends of the same journeys and of `actions/result.ts`, `use-command.ts` and `use-asking.ts`, where this lane added a line each (`dayTimes`, `failure`).
 
-#### Still to run
-The slice's journeys on a fresh database, then the whole security suite on a second one; the list of pictures comes with the journeys.
+**One thing seen while looking, not mended:** a day absent in both companies stands once, but "14 other days are like this" counts it once for each company. It is older than A.
+
+#### Checks, on the merged tree
+| Check | Result |
+|---|---|
+| Typecheck, all, nothing from the cache; whole lint; `format:check`; copy lint | passed |
+| Unit tests, every package, forced | passed: domain 4,511; web 3,816 and 1 skipped; field 591; contracts 382; ui 253; db 249; tokens 218; tally-connector 151 and 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
+| `db:generate`; `db:docs`, `machines:docs` | no change; made again |
+| `pnpm build`, `js-budget` | passed, 153 pages inside their limits (`/my-work` 181.3 of 190, attendance 191.2 of 201, a claim 198.5 of 209) |
+| Migrations on an empty database | all 477, `main`'s |
+| Journeys `my-work attendance hr expenses expense-approval incentives salary-sheet`, with `reconciliation` and `stock-valuation`, on a fresh database, `--ignore-snapshots` | **189 passed** (63 in each of the three projects), none tried again |
+| `shell`, whose journey of My work this slice changed, afterwards | 173 cases passed with a trial's own four; two cases of the Tele-Caller failed because my trial had put her on a second company. With that taken out both passed in every project |
+| Document links | one broken, in `fu-label-files.md`, not of this slice |
+
+**Looked at** on the built app at 1280 light and 400 light, in one and in two companies: the Overview, the calendar and the day chosen with a check-in that waits on a holiday, a day in another company, and the team's day.
+
+#### Pictures to make on Linux
+None was made here and none compared. In the three projects (desktop-light, desktop-dark, phone) unless said otherwise.
+
+| Pictures | Why |
+|---|---|
+| `my-work-overview`, `my-work-claims-empty` | new |
+| `attendance-ask-dialog`, `attendance-turn-down-dialog`, `leave-approve-dialog`, `leave-asked-by-approver`, `expenses-new-claim`, `incentive-statement-hr`, `incentive-statement-own` | the screens of this slice in place of the old ones |
+| `expense-claim-waiting`, `expense-claim-turned-down`, `expense-payments` | `main`'s file taken, of the page before; the first two show the receipt's sign too |
+| `job-cost-sheet`, `stock-valuation-month` | `main`'s file taken, of the page before; money's pages |
+| `stock-valuation-record`, phone | there is none; money's page |
+| May change: `tally-connector-card` | `main`'s file taken; the card itself is as on `main` |
+| May change: `expense-claims-waiting`, `job-costs-*`, `payments-due*`, `tally-*` | money's own, made on its branch before this `main` |
+| May change: `leave-cancel-dialog` | the place of its failure alone, which the picture does not show |
+
+`feat/vs-money` makes money's pictures itself: whichever merges second takes the first's.
 
 ### 25-12-2026, the lead: GitHub in place of the fresh database
 
