@@ -120,8 +120,9 @@ test.describe('as Accounts, Tally work', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'tally-to-match', {
       mask: [
-        // What waits and what is matched moves with the other projects' journeys.
-        page.getByRole('navigation', { name: 'Parts of Tally work' }).locator('span'),
+        // What waits and what is matched moves with the other projects' journeys. The tabs whole,
+        // since a count of one figure more moves the tabs after it.
+        page.getByRole('navigation', { name: 'Parts of Tally work' }),
         page.getByText(/^Read from Tally|^Nothing has been read/),
         dataGrid(page, TO_MATCH).locator('tbody tr, li').filter({ hasNotText: receipt.voucherNo }),
       ],

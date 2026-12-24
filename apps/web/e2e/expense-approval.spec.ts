@@ -69,10 +69,8 @@ async function openClaim(page: Page, tab: string, caption: string, total: string
   await expect(page.getByRole('heading', { level: 1, name: person })).toBeVisible();
 }
 
-/** What waits and what is to be paid moves with the other projects' claims. */
-const moving = (page: Page) => [
-  page.getByRole('navigation', { name: /^Expense claims by/ }).locator('span'),
-];
+/** The tabs, whole: their counts move with the other projects' claims, and the tabs with them. */
+const moving = (page: Page) => [page.getByRole('navigation', { name: /^Expense claims by/ })];
 
 test.describe('the manager step', () => {
   test.use(signedInAs('teamLead'));
