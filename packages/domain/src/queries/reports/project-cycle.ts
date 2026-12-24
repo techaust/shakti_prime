@@ -5,7 +5,7 @@ import {
   SUBSIDY_GATE_KEYS,
   type ProjectCycleKind,
 } from '@shakti/contracts';
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import { parseQueryInput } from '../parse-input';
 import {
   capRows,
@@ -95,6 +95,13 @@ async function countProjects(
   return row?.n ?? 0;
 }
 
+interface WaitingStep {
+  key: string;
+  title: string | null;
+  position: number;
+  n: number;
+}
+
 /**
  * How many projects wait at each step now: the company's active projects of the kind, whenever they
  * started, by their first open step, as the projects list finds them by that step.
@@ -103,30 +110,43 @@ async function waitingAtSteps(
   ctx: ReportCtx,
   entityId: number,
   kind: ProjectCycleKind | null,
-): Promise<Map<string, number>> {
-  const rows = (await ctx.tx.execute(sql`
-    select w.key, count(*)::int as n
-      from (select distinct on (m.project_id) m.key
+): Promise<WaitingStep[]> {
+  return (await ctx.tx.execute(sql`
+    select w.key, max(w.title) as title, min(w.position)::int as position, count(*)::int as n
+      from (select distinct on (m.project_id) m.key, m.title, m.position
               from projects pr
               join project_milestones m on m.project_id = pr.id and m.entity_id = pr.entity_id
              where pr.entity_id = ${entityId} and pr.state = 'active' and m.state = 'open'
                    ${ofKind(kind)}
              order by m.project_id, m.position) w
-     group by w.key`)) as unknown as { key: string; n: number }[];
-  return new Map(rows.map((r) => [r.key, r.n]));
+     group by w.key
+     order by min(w.position), w.key`)) as unknown as WaitingStep[];
 }
 
-/** The checklists the period's projects of a kind were made with, the newest first. */
-async function checklists(
-  ctx: ReportCtx,
-  entityId: number,
-  period: ReportPeriod,
-  kind: ProjectCycleKind,
-): Promise<string[][]> {
+/** The active projects of a kind that wait at one of these steps now, whenever they started. */
+function waitingProjectsSql(entityId: number, kind: ProjectCycleKind, steps: readonly string[]) {
+  return sql`
+    select pr.id, pr.created_at
+      from projects pr
+      cross join lateral (
+        select m.key
+          from project_milestones m
+         where m.project_id = pr.id and m.entity_id = pr.entity_id and m.state = 'open'
+         order by m.position
+         limit 1) w
+     where pr.entity_id = ${entityId} and pr.state = 'active'
+       and w.key = any (array[${sql.join(
+         steps.map((step) => sql`${step}`),
+         sql`, `,
+       )}]::text[]) ${ofKind(kind)}`;
+}
+
+/** The checklists these projects were made with, the newest first. */
+async function checklists(ctx: ReportCtx, entityId: number, projects: SQL): Promise<string[][]> {
   const rows = (await ctx.tx.execute(sql`
     select c.keys
       from (select p.created_at, array_agg(m.key order by m.position) as keys
-              from (${periodProjectsSql(entityId, period, kind)}) p
+              from (${projects}) p
               join project_milestones m on m.project_id = p.id and m.entity_id = ${entityId}
              group by p.id, p.created_at) c
      group by c.keys
@@ -140,7 +160,8 @@ async function checklists(
  * did it, skipped it or still have it open, and the median days from the step before it was done
  * (the last step done earlier in the flow, or the project's start) to it being done, and the days
  * nine in ten took at most. Skipped steps are counted and left out of both. Beside them, how many
- * projects wait at the step now. `reports.read` and `projects.read`; row security decides the
+ * projects wait at the step now, whenever they started: a step only they stand at is a row too, with
+ * nothing timed, so where projects wait never depends on the days chosen. `reports.read` and `projects.read`; row security decides the
  * projects.
  *
  * With a `kind` (docs/runs/phase7/vs-insight.md point 6) only that kind's projects are read, and the
@@ -187,15 +208,47 @@ export async function readProjectCycle(
     >,
     countProjects(ctx, input.entityId, period, kind),
     waitingAtSteps(ctx, input.entityId, kind),
-    kind === null ? null : checklists(ctx, input.entityId, period, kind),
+    kind === null
+      ? null
+      : checklists(ctx, input.entityId, periodProjectsSql(input.entityId, period, kind)),
   ]);
-  const order = lists === null ? null : workOrder(lists);
-  const rows =
-    order === null
-      ? found
-      : found
-          .map((r) => ({ ...r, position: order.indexOf(r.key) + 1 }))
-          .sort((x, y) => x.position - y.position);
+  // A step where somebody waits is a row whichever days were chosen, with nothing timed.
+  const timed = new Set(found.map((r) => r.key));
+  const others = waiting.filter((step) => !timed.has(step.key));
+  const steps = [
+    ...found,
+    ...others.map(({ key, title, position }) => ({
+      key,
+      title,
+      position,
+      done: 0,
+      skipped: 0,
+      open: 0,
+      median_days: null,
+      p90_days: null,
+    })),
+  ];
+  let rows = steps.sort((x, y) => x.position - y.position);
+  if (kind !== null && lists !== null) {
+    // The period's own checklists set the order; those of the projects that wait add their steps.
+    const older =
+      others.length === 0
+        ? []
+        : await checklists(
+            ctx,
+            input.entityId,
+            waitingProjectsSql(
+              input.entityId,
+              kind,
+              others.map((step) => step.key),
+            ),
+          );
+    const order = workOrder([...lists, ...older]);
+    rows = steps
+      .sort((x, y) => order.indexOf(x.key) - order.indexOf(y.key))
+      .map((r, i) => ({ ...r, position: i + 1 }));
+  }
+  const waitingAt = new Map(waiting.map((step) => [step.key, step.n]));
   const gates = (await ctx.tx.execute(sql`
     with p as materialized (${periodProjectsSql(input.entityId, period, kind)})
     select g.gate,
@@ -234,7 +287,7 @@ export async function readProjectCycle(
       open: r.open,
       medianDays: numberOrNull(r.median_days),
       p90Days: numberOrNull(r.p90_days),
-      waitingNow: waiting.get(r.key) ?? 0,
+      waitingNow: waitingAt.get(r.key) ?? 0,
     })),
     gates: gates.map((g) => ({
       gate: g.gate,

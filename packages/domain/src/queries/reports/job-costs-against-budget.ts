@@ -7,7 +7,7 @@ import { overBudget } from '../../finance/job-cost';
 import { fromPaise, toPaise } from '../../money/paise';
 import { parseQueryInput } from '../parse-input';
 import { readJobCostVariance } from './job-cost-variance';
-import { chosenPeriod, type ReportCtx } from './shared';
+import { chosenPeriod, dayAsked, type ReportCtx } from './shared';
 
 /** How far over its budget a job is, in paise; null for one within it or without a full budget. */
 function overBy({ rollup }: JobCostRowDto): bigint | null {
@@ -35,7 +35,7 @@ export async function readJobCostsAgainstBudget(
     raw,
     'reports.job_costs_against_budget',
   );
-  const { from, to } = chosenPeriod(input.period, input.filters, now);
+  const { from, to } = chosenPeriod(input.period, input.filters, dayAsked(input.today, now));
   const answer = await readJobCostVariance(
     ctx,
     { ...input.filters, entityId: input.entityId, from, to },

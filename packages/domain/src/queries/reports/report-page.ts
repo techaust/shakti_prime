@@ -9,7 +9,7 @@ import { fulfilmentTotals, readFulfilment } from './fulfilment';
 import { readLoanStatus } from './loan-status';
 import { projectCycleBefore, readProjectCycle } from './project-cycle';
 import { quoteToOrderTotals, readQuoteToOrder } from './quote-to-order';
-import { chosenPeriod, comparedPeriod, requireReport, type ReportCtx } from './shared';
+import { chosenPeriod, comparedPeriod, dayAsked, requireReport, type ReportCtx } from './shared';
 import { readSubsidyStatus } from './subsidy-status';
 
 /**
@@ -22,7 +22,7 @@ export async function readReportPage(
   now: Date = new Date(),
 ): Promise<ReportPageDto> {
   const input = parseQueryInput(ReportPageInput, raw, 'reports.page');
-  const { from, to } = chosenPeriod(input.period, input.filters, now);
+  const { from, to } = chosenPeriod(input.period, input.filters, dayAsked(input.today, now));
   /** What the report's own query takes: the filters, with the chosen days. */
   const asked = <F>(filters: F) => ({ ...filters, entityId: input.entityId, from, to });
   switch (input.report) {
@@ -51,7 +51,10 @@ export async function readReportBefore(
 ): Promise<ReportBeforeDto> {
   const input = parseQueryInput(ReportBeforeInput, raw, 'reports.before');
   requireReport(ctx, input.entityId, input.report);
-  const earlier = comparedPeriod(input.period, chosenPeriod(input.period, input.filters, now));
+  const earlier = comparedPeriod(
+    input.period,
+    chosenPeriod(input.period, input.filters, dayAsked(input.today, now)),
+  );
   const { from, to } = earlier;
   const query = { ...input.filters, entityId: input.entityId };
   switch (input.report) {

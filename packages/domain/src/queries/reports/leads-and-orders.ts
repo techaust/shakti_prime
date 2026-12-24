@@ -1,11 +1,17 @@
 import {
+  hasGrant,
   LeadsAndOrdersBeforeDto,
   LeadsAndOrdersDto,
   LeadsAndOrdersInput,
   REPORT_ROWS_MAX,
+  type ConfirmedOrdersDto,
   type LeadsAndOrdersFiguresDto,
+  type Segment,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
+import { isAgent } from '../../command/run-command';
+import { moneyFromPaise, toPaise } from '../../money/paise';
+import { salesBySegmentSql } from '../home/home';
 import { parseQueryInput } from '../parse-input';
 import {
   FUNNEL_FIGURES,
@@ -15,7 +21,14 @@ import {
   type FunnelFiguresRow,
   type OrderFiguresRow,
 } from './lead-figures';
-import { chosenPeriod, comparedPeriod, requireReport, type ReportCtx } from './shared';
+import {
+  chosenPeriod,
+  comparedPeriod,
+  dayAsked,
+  requireReport,
+  type ReportCtx,
+  type ReportPeriod,
+} from './shared';
 
 type FiguresRow = FunnelFiguresRow & OrderFiguresRow;
 
@@ -40,12 +53,36 @@ const figuresOf = (r: FiguresRow): LeadsAndOrdersFiguresDto => ({
 });
 
 /** The page's input, checked, with the gate both reports share. */
-function asked(ctx: ReportCtx, raw: unknown) {
+function asked(ctx: ReportCtx, raw: unknown, now: Date) {
   const input = parseQueryInput(LeadsAndOrdersInput, raw, 'reports.leads_and_orders');
   requireReport(ctx, input.entityId, 'funnel');
   requireReport(ctx, input.entityId, 'ad_roi');
   const { groupBy, segment = null, ...dates } = input.filters;
-  return { entityId: input.entityId, choice: input.period, groupBy, segment, dates };
+  const period = chosenPeriod(input.period, dates, dayAsked(input.today, now));
+  return { entityId: input.entityId, choice: input.period, groupBy, segment, period };
+}
+
+/**
+ * The orders confirmed in the days themselves, by Home's own statement (`salesBySegmentSql()`), for
+ * whoever Home answers: a person who reads the company's leads. Null for anyone else. Row security
+ * decides the orders, as it does there.
+ */
+async function confirmedOrders(
+  ctx: ReportCtx,
+  entityId: number,
+  period: ReportPeriod,
+  segment: Segment | null,
+): Promise<ConfirmedOrdersDto | null> {
+  if (isAgent(ctx.principal)) return null;
+  if (!hasGrant(ctx.principal.permissions, 'crm.lead.read', 'entity')) return null;
+  const lines = (await ctx.tx.execute(
+    salesBySegmentSql([entityId], new Date(period.start), new Date(period.end)),
+  )) as unknown as { segment: string | null; orders: number; orders_value: string }[];
+  const counted = lines.filter((line) => segment === null || line.segment === segment);
+  return {
+    orders: counted.reduce((n, line) => n + line.orders, 0),
+    ordersValue: moneyFromPaise(counted.reduce((n, line) => n + toPaise(line.orders_value), 0n)),
+  };
 }
 
 /**
@@ -54,18 +91,19 @@ function asked(ctx: ReportCtx, raw: unknown) {
  * one its own report gives. The rows and the totals are one statement over the period's leads, read
  * once. A caller and a business line have no order figures: a lead's orders are told by where the
  * lead came from. Needs both reports' grants (`reports.read` and `crm.lead.read`); row security
- * decides the leads and their orders, so a team lead's page is their team's.
+ * decides the leads and their orders, so a team lead's page is their team's. Beside the orders of
+ * these leads stand the orders confirmed in the days (`confirmedOrders()`), which Home counts.
  */
 export async function readLeadsAndOrders(
   ctx: ReportCtx,
   raw: unknown,
   now: Date = new Date(),
 ): Promise<LeadsAndOrdersDto> {
-  const { entityId, choice, groupBy, segment, dates } = asked(ctx, raw);
-  const period = chosenPeriod(choice, dates, now);
+  const { entityId, groupBy, segment, period } = asked(ctx, raw, now);
   const group = LEAD_GROUPS[groupBy];
   const max = REPORT_ROWS_MAX.funnel;
-  const answered = (await ctx.tx.execute(sql`
+  const [found, confirmed] = await Promise.all([
+    ctx.tx.execute(sql`
     with l as materialized (${leadsQuotedWithOrdersSql(entityId, period, segment)}),
     g as (
       select false as is_total, ${group.key} as key, ${group.name} as name,
@@ -78,7 +116,10 @@ export async function readLeadsAndOrders(
     select * from g
     union all
     select true, null, null, ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l
-     order by is_total, leads desc, key nulls last`)) as unknown as (FiguresRow & {
+     order by is_total, leads desc, key nulls last`),
+    confirmedOrders(ctx, entityId, period, segment),
+  ]);
+  const answered = found as unknown as (FiguresRow & {
     is_total: boolean;
     key: string | null;
     name: string | null;
@@ -99,6 +140,7 @@ export async function readLeadsAndOrders(
     })),
     truncated: groups.length > max,
     totals: figuresOf(answered.find((r) => r.is_total) ?? NOTHING),
+    confirmed,
   });
 }
 
@@ -112,8 +154,8 @@ export async function readLeadsAndOrdersBefore(
   raw: unknown,
   now: Date = new Date(),
 ): Promise<LeadsAndOrdersBeforeDto> {
-  const { entityId, choice, segment, dates } = asked(ctx, raw);
-  const before = comparedPeriod(choice, chosenPeriod(choice, dates, now));
+  const { entityId, choice, segment, period } = asked(ctx, raw, now);
+  const before = comparedPeriod(choice, period);
   const [totals = NOTHING] = (await ctx.tx.execute(sql`
     with l as materialized (${leadsQuotedWithOrdersSql(entityId, before, segment)})
     select ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l`)) as unknown as FiguresRow[];

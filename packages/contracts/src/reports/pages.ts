@@ -88,9 +88,17 @@ export const REPORT_PERIODS = ['this_month', 'last_month', 'last_3_months', 'dat
 export const ReportPeriodSchema = z.enum(REPORT_PERIODS);
 export type ReportPeriodChoice = z.infer<typeof ReportPeriodSchema>;
 
-const PeriodChoice = { period: ReportPeriodSchema.default('this_month') };
+const PeriodChoice = {
+  period: ReportPeriodSchema.default('this_month'),
+  /**
+   * The day in India on which the page asked, which every choice but chosen dates counts from. A
+   * page reads several times, and each has to mean the days its header names, though midnight
+   * passes between two of them. Without it the server's own clock is asked.
+   */
+  today: z.iso.date().optional(),
+};
 
-/** Chosen dates name their first day; every other choice names none, so the server's clock decides. */
+/** Chosen dates name their first day; every other choice names none, so the day asked decides. */
 function checkChoice(
   v: {
     period: ReportPeriodChoice;
@@ -121,6 +129,13 @@ export type LeadsAndOrdersInput = z.input<typeof LeadsAndOrdersInput>;
 const count = z.number().int().min(0);
 
 /**
+ * The orders confirmed in the chosen days, as Home counts them: whichever lead they came from, or
+ * none.
+ */
+export const ConfirmedOrdersDto = z.object({ orders: count, ordersValue: MoneySchema }).strict();
+export type ConfirmedOrdersDto = z.infer<typeof ConfirmedOrdersDto>;
+
+/**
  * The funnel's figures, with ad ROI's orders confirmed from the same leads and their value. `won`
  * counts leads that ordered; `orders` counts orders.
  */
@@ -148,6 +163,8 @@ export const LeadsAndOrdersDto = z
     /** More groups matched than the page keeps; the totals still count every lead. */
     truncated: z.boolean(),
     totals: LeadsAndOrdersFiguresDto,
+    /** Beside the orders of these leads; null for a reader Home shows no such count. */
+    confirmed: ConfirmedOrdersDto.nullable(),
   })
   .strict();
 export type LeadsAndOrdersDto = z.infer<typeof LeadsAndOrdersDto>;

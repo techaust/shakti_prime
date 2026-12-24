@@ -92,6 +92,13 @@ export function chosenPeriod(
 }
 
 /**
+ * The moment a page's choice counts from: noon in India on the day the page asked (`today`), or now.
+ * The page asks the clock once and sends the day to each of its reads.
+ */
+export const dayAsked = (today: string | undefined, now: Date): Date =>
+  today === undefined ? now : new Date(`${today}T12:00:00+05:30`);
+
+/**
  * The earlier days a chosen period is set beside, so a part of a month is never compared with a
  * whole one: this month with last month to the same day (its last day when it is shorter), last
  * month with the month before it, the last 3 months with the 3 before them to the same day, and

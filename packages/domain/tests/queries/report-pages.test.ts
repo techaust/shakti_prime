@@ -31,6 +31,7 @@ import {
   readStockOnHand,
 } from '../../src/queries/inventory/reports';
 import { readStockValuation } from '../../src/queries/inventory/stock';
+import { homeSales, homeSalesBySegment } from '../../src/queries/home/home';
 import { listProjects } from '../../src/queries/projects/list-projects';
 import {
   readAdRoi,
@@ -341,6 +342,85 @@ describe('where leads and orders come from (point 3)', () => {
   });
 });
 
+describe('the orders confirmed in the days, beside the orders of these leads (review F3)', () => {
+  // The fixture's month as it ends: the days so far are the whole month Home counts.
+  const inMonth = () => new Date(`${data.to}T18:00:00+05:30`);
+  const read = (who: Principal, segment?: 'farmer_pumps' | 'dealer_wholesale') =>
+    as(who, (c) =>
+      readLeadsAndOrders(
+        c,
+        {
+          entityId: E,
+          period: 'this_month',
+          filters: segment === undefined ? {} : { segment },
+        },
+        inMonth(),
+      ),
+    );
+
+  it('are the ones Home counts this month, for whoever Home answers', async () => {
+    for (const role of ['executive', 'general_manager', 'accounts'] as const) {
+      const who = data.people[role];
+      const { confirmed, totals } = await read(who);
+      const [home] = (await as(who, (c) => homeSales(c, inMonth()))).filter(
+        (company) => company.entityId === E,
+      );
+      expect(confirmed, role).toEqual({
+        orders: home?.ordersConfirmed,
+        ordersValue: home?.ordersValue,
+      });
+      expect(confirmed?.orders, role).toBeGreaterThan(0);
+      // They are another count than the orders of the leads of these days.
+      expect(confirmed?.orders, role).not.toBe(totals.orders);
+    }
+  });
+
+  it('are those of the business line on the page', async () => {
+    const who = data.people.executive;
+    const lines = (await as(who, (c) => homeSalesBySegment(c, inMonth()))).find(
+      (company) => company.entityId === E,
+    );
+    for (const segment of ['farmer_pumps', 'dealer_wholesale'] as const) {
+      const line = lines?.segments.find((l) => l.segment === segment);
+      expect((await read(who, segment)).confirmed, segment).toEqual({
+        orders: line?.orders ?? 0,
+        ordersValue: line?.ordersValue ?? '0.00',
+      });
+    }
+  });
+
+  it('are not told to a team lead, whom Home shows no such count', async () => {
+    const who = data.people.sales_team_lead;
+    await expect(as(who, (c) => homeSales(c, inMonth()))).rejects.toMatchObject(forbidden);
+    const page = await read(who);
+    expect(page.confirmed).toBeNull();
+    expect(page.totals.leads).toBe(3);
+  });
+});
+
+describe('a page opened as the day ends (review F10)', () => {
+  it('means the days it was opened on in each of its reads, though midnight has passed', async () => {
+    const who = data.people.executive;
+    const after = new Date(monthsAfter(1, 1).getTime() - 12 * 3_600_000 + 1_000);
+    const input = { entityId: E, period: 'this_month', filters: {} } as const;
+    const days = { from: data.from, to: data.to };
+    expect(await as(who, (c) => readLeadsAndOrders(c, input, after))).not.toMatchObject(days);
+    const opened = { ...input, today: data.to };
+    expect(await as(who, (c) => readLeadsAndOrders(c, opened, after))).toMatchObject(days);
+    expect(
+      await as(who, (c) => readReportPage(c, { report: 'fulfilment', ...opened }, after)),
+    ).toMatchObject(days);
+    expect(
+      (await as(who, (c) => readJobCostsAgainstBudget(c, opened, after))).answer,
+    ).toMatchObject(days);
+    const before = await as(who, (c) => readLeadsAndOrdersBefore(c, opened, after));
+    expect(before.from).toBe(monthsAfter(-1, 1).toISOString().slice(0, 10));
+    expect(
+      await as(who, (c) => readReportBefore(c, { report: 'fulfilment', ...opened }, after)),
+    ).toMatchObject({ from: before.from, to: before.to });
+  });
+});
+
 describe('days for each project step (point 6)', () => {
   const cycle = (kind?: ProjectCycleKind) =>
     as(data.people.project_manager, (c) =>
@@ -424,6 +504,82 @@ describe('days for each project step (point 6)', () => {
     }
     const farmer = await cycle('farmer_pumps');
     expect(farmer.rows.find((r) => r.key === 'handover')?.waitingNow).toBeGreaterThanOrEqual(2);
+  });
+
+  it('lists every step somebody waits at, whichever days are chosen (review F4)', async () => {
+    const who = data.people.project_manager;
+    // A project of the month before, whose own checklist has a step no project of the month has.
+    const id = newId();
+    const by = data.people.executive.id;
+    const account = data.leads[4]?.accountId ?? '';
+    const started = monthsAfter(-1, 10).toISOString();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`
+          insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                                scheme, flow, state, created_at, created_by, updated_by)
+          values (${id}, ${E}, ${`RPT/${newId()}`}, ${data.fy}, ${newId()}, ${account},
+                  'farmer_pumps', 'none', 'standard', 'active', ${started}, ${by}, ${by})`;
+        for (const [i, key] of ['site_survey', 'pole_delivery', 'installation'].entries()) {
+          await tx`
+            insert into project_milestones (id, entity_id, project_id, position, key, title, state,
+                                            done_at, done_by)
+            values (${newId()}, ${E}, ${id}, ${i + 1}, ${key},
+                    ${key === 'pole_delivery' ? 'Pole delivery' : null}, ${i === 0 ? 'done' : 'open'},
+                    ${i === 0 ? started : null}, ${i === 0 ? by : null})`;
+        }
+      }),
+    );
+    try {
+      const month = await cycle('farmer_pumps');
+      // It stands where its own checklist has it, with nothing timed; the steps timed are as before.
+      expect(month.rows.map((r) => [r.position, r.key, r.medianDays])).toEqual([
+        [1, 'site_survey', 1.5],
+        [2, 'pole_delivery', null],
+        [3, 'load_sanction', 2],
+        [4, 'installation', 5],
+        [5, 'handover', null],
+      ]);
+      expect(month.projects).toBe(2);
+      expect(month.rows[1]).toEqual({
+        key: 'pole_delivery',
+        title: 'Pole delivery',
+        position: 2,
+        done: 0,
+        skipped: 0,
+        open: 0,
+        medianDays: null,
+        p90Days: null,
+        waitingNow: 1,
+      });
+      // Days in which nothing started show the same steps waited at, and the same numbers.
+      const [year, start] = [Number(data.from.slice(0, 4)), data.from.slice(4)];
+      for (const kind of ['farmer_pumps', undefined] as const) {
+        const read = (from: string, to: string) =>
+          as(who, (c) => readProjectCycle(c, { entityId: E, from, to, kind }));
+        const nothing = await read(
+          `${String(year - 1)}${start}`,
+          `${String(year - 1)}${start.slice(0, 4)}09`,
+        );
+        const waited = (report: typeof nothing) =>
+          report.rows.filter((r) => r.waitingNow > 0).map((r) => [r.key, r.waitingNow]);
+        expect(nothing.projects).toBe(0);
+        expect(new Map(waited(nothing) as [string, number][])).toEqual(
+          new Map(waited(await read(data.from, data.to)) as [string, number][]),
+        );
+        expect(nothing.rows.every((r) => r.waitingNow > 0 && r.medianDays === null)).toBe(true);
+        expect(nothing.rows.map((r) => r.key)).toContain('pole_delivery');
+      }
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from project_milestones where project_id = ${id}`;
+          await tx`delete from projects where id = ${id}`;
+        }),
+      );
+    }
   });
 });
 
