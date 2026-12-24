@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each person's grants put in front of them, on every staff page (the lead confirms it) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted by seat 3 (lane 540), Opus 5.6 at high, 23-12-2026; built to the early check, then the frame (lane 692), by seat 18, Opus 5.6 at high, 23-12-2026 |
-| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, and seat 11's 14 findings mended (lane 798), 24-12-2026; part two is not begun |
-| Next step | seat 12's findings (lane 809), then the prep lane makes the pictures of the whole app |
+| State | the frame (part one, points 1 to 9) built by seat 18, reviewed by seats 11 and 12, and both reviews' findings mended (lanes 798 and 809), 24-12-2026; part two is not begun |
+| Next step | the lead's look at the fixes, then the prep lane makes the pictures of the whole app |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the frame every staff page stands in: the short menu, the bars, the person's menu, the page's header and the way into the settings. Read first: the page of the visual build (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md`), [the design system](../../08-design-system.md) §5, §6 and §11 as vs-kit leaves them, the audit's [shell](../../14-reviews/2026-12-ux-audit/shell.md), and the drawing: `app.js`, `kit.css`, `pages/settings.js`, `pages/setup.js` (`SETS`, `shell`, `set-all`) and the "Company and person" part of `pages/system.js` (`git show origin/docs/design-proposal:docs/13-client-packs/design-proposal/<file>`), with the report of the lane `system`. Blueprint §11.1 and §11.4 stand.
@@ -527,7 +527,7 @@ The 14 findings of seat 11's review are mended. The code is in `f903797ea` and `
 **Checks,** on `2ccb412fd`: typecheck of `web`, the whole lint, `format:check`, copy-lint and the document links clean; unit tests `web` 2,659 passed and 1 skipped, `tokens` 214 passed; the build, and 138 pages within limits, none raised (`/design` 231.9 kB of 243); `web`'s `tests/notifications.test.ts` 18 passed on the used database.
 - **Journeys,** the three projects side by side: `shell`, `leave-guard`, `design`, `screen-pop`, `help`, `notifications`, `admin`, `profile` and `project-handover`: 313 passed, 30 skipped, 3 failed.
 - Two of the three are `project-handover.spec.ts:57`, which completes the seed's project once: it had passed in an earlier run on this database, in both projects. "lists the contracts due" uses up its row the same way, so I left it out of this run.
-- The third is `shell.spec.ts:888` on the phone: the store manager's switch changed under it. It passed three times alone. I take the cause to be the other projects, which sign in as the same person at the same time; I did not prove it. CI runs one project at a time.
+- The third is `shell.spec.ts:888` on the phone: the store manager's switch changed under it. It passed three times alone. Lane 809 found the cause and mended it.
 
 **Not run:** the rest of the security suite and the other journeys. The pictures are the prep's, with one new one, `design-form`.
 
@@ -536,6 +536,42 @@ The 14 findings of seat 11's review are mended. The code is in `f903797ea` and `
 - `/settings` in `js-budget.json` needs the owner's `checks-ok`.
 - `main` after `809114a64` is left to the prep.
 - The Help panel still fetches `nav.ts` when it is opened. No finding asks for it, and I left it.
+
+### 24-12-2026, seat 18, lane 809: second fixes (cloud worktree)
+M1 to M4 and L1 to L9 of seat 12's review are mended. The code is in `32872b0ca`, `5e9c4fa72`, `d927f53de`, `da0a4eb8e` and `5f40a1639`. No other seat's commit came after `370720265`, which `8a034c0b2` took in. The journeys were written first and run against the build of lane 798, where each failed, unless the row says otherwise.
+
+| | What changed | Its test |
+|---|---|---|
+| M1 | `phone-menu.tsx`: the sheet starts at its first link, Home | the menu opened by Enter on a phone. Before: Home had no focus |
+| M2 | `globals.css`: in a device's own contrast theme only the marked line keeps a border, in `Highlight`: the menu, the phone's bar, the tabs and the settings' list | reads which lines have a border one can see. Before: every line of the menu and of the bar |
+| M3 | The list stands beside a setting from 1536 px (a new step, `2xl`, in the tokens); below that the header leads back | hidden at 1280 and 1535, there at 1536. Before: there at 1280. `leave-guard` now sets 1536 px on a wide screen, so that it still leaves by that list |
+| M4 | `page.tsx`: below 480 px of height the buttons stand in the page, and so do a form's header and count | 320 × 256 and 740 × 400: the bar moves with the page. Before: fixed |
+| L1 | Done by 798, `f903797ea`, for the ground. The list of the settings lies on `--surface-2`, so that pair is tested too; dark with stronger contrast missed it, and its line is now `#88878B` for `#818185` | `contrast.test.ts`: the new pair failed in dark at high contrast |
+| L2 | `deferred-menus.tsx`: the theme is forgotten once the sign-out has answered | a step in `profile.spec.ts`. It failed with the old order put back into the built page |
+| L3 | `open-help.ts`, `help-button.tsx`: help opened from the phone's menu gives the focus back to Menu | in M1's journey, after the point where the old build stopped, so not seen to fail by itself |
+| L4 | Done by 798, `f903797ea` (finding 3) | the journey of unsaved changes |
+| L5 | `app-shell.tsx`, `menu-triggers.tsx`: the key, the arrow and the words of the search box go where there is no room | text at twice its size. Before: the key showed at 1280 px, and at 400 px the arrow stood 14 px past its button |
+| L6 | The logo's ring stands inside | `-2px` asked of the logo and of the menu's Home. Before: `2px` |
+| L7 | `page-actions.test.ts` reads `components/` too; the review's ten screens are listed, and the list only gets shorter | with an empty list it named those ten |
+| L8 | `errors.document_request_no_template` says Message templates; three sentences that named Integration health, and 12 links in the help and the role guides, name what the menu names. Pages' titles are untouched | `help/ways.test.ts`, new: 12 links and one sentence failed |
+| L9 | The person's button is marked on My work, the profile and the notification settings; the Agent Inbox and Talk to Shakti on their own pages | a journey for the Inbox, the profile and the notification settings, and one for My work as a Store Manager. Before: no mark on the Inbox, where the journey stopped. Talk to Shakti's mark has no journey |
+
+**Found on the way**
+- **A focus ring could not be drawn inside its part anywhere.** The rule for the ring in `globals.css` stood outside the layers, so it beat every `-outline-offset-2`: the menu's lines, the phone's bar and the kit's tabs had asked for it in vain. The offset is in the base layer now, and those rings stand inside.
+- **`shell.spec.ts:888`, the journey that failed once in lane 798:** two journeys of the phone used the same Store Manager, one of them turning the switch the other reads. They can run at the same time in CI too. The one that only reads is a tele-caller now. The cause is by reading; it has passed in each run since.
+
+**Checks,** on `5f40a1639`, for both lanes
+- The whole typecheck, the whole lint, `format:check`, copy-lint and the document links are clean. Every workspace's unit tests pass (`web` 2,661 and 1 skipped, `tokens` 218, `ui` 216, `domain` 4,302, `db` 240).
+- The build, and 138 pages within limits, none raised.
+- `shell`, `leave-guard` and `design` in the three projects: 238 passed, 27 skipped, none failed.
+- On `da0a4eb8e`, before the last colour and a test's own line: the same three with `profile`, `screen-pop` and `help`: 279 passed, 31 skipped.
+- On `5e9c4fa72`: `roles`, `settings-safety`, `pipelines`, `admin`, `notifications`, `purchase-orders` and `procurement` with `leave-guard`, light and dark: 158 passed, 3 skipped.
+- `web`'s `tests/notifications.test.ts`: 18 passed. The database had been used by the journeys before.
+- **By eye:** Leads at 320 × 256, 740 × 400, 320 and 400 px, and at 1280 and 400 with double text; the form in a low window; Companies at 1536 px and the assistants at 1440; the marks; the rings; the contrast theme.
+
+**Not run:** the rest of the security suite (no command, policy or migration changed), the journeys not named above, and no journey on a fresh database after the first. The pictures are the prep's: the outlines, the rings, the marks and the width of the settings change many.
+
+**Left alone,** as the lead ruled: M5, M6, M7, M8, L10 and L11. L12 is each area's. The open points of lane 798 stand.
 
 ## Review
 
