@@ -62,5 +62,23 @@ At the 50th / 95th percentile: Account 360 at 70.2 / 124.7 ms (team lead), 52.1 
 
 One company's page reads 52 customers off `accounts_name_id_idx` in name order: 1.8 ms planning and 7.2 ms execution. A page of four companies holds up to nine of the reader pool's ten connections at once: four for its own list, four for the inbox count in the page's frame when its 10-second cache is empty, and one for the notice count. Each running instance of the web app has a pool of its own, so many such people at once ask the hosted pooler for about twice what a General Manager's pages do; its size is set with that when the deployment is set up, and if it is tight one statement can count the inbox of all the companies in turn.
 
+## The page by view
+The customer's page read a view at a time, its history filtered, and one pair that may be one (`docs/runs/phase7/vs-customers.md`, R11 to R13), on 24-12-2026 with the rows and the machine of [lists.md](lists.md#the-leads-and-customers-lists-by-view). The history is that of a customer with 2,003 rows. Middle and longest of 20 runs, ms.
+
+| Read | Executive, 4 companies | General Manager, 1 company | Team lead, 1 company | Team lead, 2 companies | Tele-caller |
+|---|---|---|---|---|---|
+| Header (`loadCustomerHeader`) | 21 / 25 | 20 / 22 | 20 / 22 | 20 / 21 | 19 / 21 |
+| Open now (`loadCustomerOpen`) | 54 / 60 | 57 / 63 | 54 / 63 | 54 / 64 | 55 / 67 |
+| Quotes and orders (`loadCustomerSales`) | 13 / 15 | 14 / 16 | 12 / 15 | 13 / 18 | 14 / 15 |
+| People and places (`loadCustomerPeople`) | 56 / 63 | 59 / 65 | 59 / 63 | 55 / 64 | 56 / 61 |
+| History, the newest 25 | 5 / 8 | 6 / 11 | 5 / 7 | 6 / 9 | 5 / 6 |
+| History, notes only | 5 / 9 | 5 / 7 | 5 / 7 | 7 / 13 | 4 / 6 |
+| History, words that are found | 7 / 8 | 5 / 6 | 5 / 6 | 7 / 8 | 5 / 5 |
+| History, words that no row has (every row read) | 12 / 14 | 11 / 11 | 13 / 14 | 13 / 17 | 11 / 12 |
+| One pair with its place and the next (`loadDuplicatePair`) | 103 / 112 | 73 / 77 | 61 / 80 | 87 / 106 | not theirs |
+
+- A kind and typed words filter the customer's own rows on `activities_account_created_idx` (`activities_opportunity_created_idx` for one lead), so they never search the table.
+- A pair's place reads every open pair the reader sees, 2,533 for the Executive; 60 ms of its time is the policy of the pairs, which asks for both sides of each.
+
 ## Still to measure
 The customers list and its search are measured again by the lead engineer on a quiet machine at integration, on the hosted stack, and on the client's imported customers.
