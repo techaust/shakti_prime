@@ -5,7 +5,7 @@
 | Branch | `feat/vs-returns` on GitHub, from `main` after `feat/vs-stock` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high |
+| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high |
 | State | built to its end on 24-12-2026: the reads, two command changes, one policy, the screens and the journeys |
 | Next step | a review by another seat, then the pictures in the Linux image |
 
@@ -273,5 +273,59 @@ On 969169e51, each through the lock. After it came one sentence of the form (03c
 ### 24-12-2026, the lead's answers
 
 The reads with no screen go: nothing is kept for later. The helpers are shared from one place. The days without a vendor's answer are asked of the owner; until then no claim is marked by days. The review follows.
+
+### 24-12-2026, seat 10 (lane 886), in the cloud: the reads with no screen are gone
+
+**For the reviewer:** the five reads are gone from **`d5d6446da`** on, in one commit. After it come only two comments on indexes and this entry. Nothing a screen shows changed. No migration, and no sentence a person reads.
+
+#### What went, and what took its place
+| Gone | What reads it now |
+|---|---|
+| `listReturns` | `listReturnWork`; the counts are in `readReturnTabs` |
+| `listSurplus` | `listLeftovers` |
+| `findDeliveredDispatch` | `listReturnSources`, whose search takes a delivery's number |
+| `listWarrantyClaims` | `listClaimWork`; the counts are in `readClaimTabs` |
+| `listClaimSerials` | `listCustomerProducts` |
+
+With them went their contracts, their exports, the helpers only they used and their entries in the two lists of every read (`reader-parity`, `phase3-isolation`), where the new reads already stood.
+
+**What stayed, and why:** `listSurplusSuggestions`, which the dispatch, its picking and the order page read; `getWarrantyClaim` and `readReturnSheet`, the two pages' own reads; `claimInState()`, by which the Inventory home counts its two claim figures.
+
+**One copy of the helpers:** `narrowedRead()` in `actions/support.ts` narrows a request to the company its input names, and `return-work.ts` and vs-stock's `stock-work.ts` both use it. In `stock-work.ts` only the import and its own copy changed.
+
+#### Where each assertion moved
+| It guarded | It was in | It is now asked of |
+|---|---|---|
+| A new return is in the list, and not among those of the other kind | `commands/returns` | `listReturnWork`; its quantity and lines also of `readReturnSheet` |
+| Leftovers of an item, with their source and bin | `commands/returns` | `listLeftovers` |
+| A delivery is found by its number | `commands/returns` | `listReturnSources` |
+| Open returns: oldest first, each once, by kind, with their count | `dispatch-return-lists` | `listReturnWork`, `readReturnTabs` (up to 100, as the tab shows) |
+| Ended returns: newest first, the oldest still reached | `dispatch-return-lists` | `listReturnWork`, by the time they ended |
+| Another company is refused | `dispatch-return-lists`, `warranty` | `listReturnWork`, `getWarrantyClaim`; `listClaimWork` had its own in `claim-work` |
+| No price in what a dispatcher reads | `orders-without-prices` | `listReturnWork` |
+| Two rows made within one millisecond are both reached | `phase3-cursors`, `warranty` | `listReturnWork`, `listLeftovers`, `listClaimWork`, all in `phase3-cursors` |
+| The new list holds what the old one held | `return-work`, `claim-work` | the table itself, read beside the policies |
+| A count stays blind on leftovers | `leftovers-blind` | `listLeftovers`, `listSurplusSuggestions`, which stood there already |
+| A figure of the Inventory home equals its list | `inventory-home` | `listClaimWork`, in the tab `?state=` opens |
+| A claim's row: customer, products, vendor, and no cost, for an Executive too | `warranty` | `getWarrantyClaim`; the list's own is in `claim-work`, for every role |
+| Claims in order, and the count by state | `warranty` | `claim-work` had both, for `listClaimWork` and `readClaimTabs` |
+| Roles that read no stock are refused a claim | `warranty` | `getWarrantyClaim`; the list's own is in `claim-work` |
+| A delivered product names its open claim | `warranty` | `listCustomerProducts` |
+
+**One thing no read does any more:** a list of a company's claims in every state at once. No screen asked for it.
+
+#### Two indexes no read needs now
+- `warranty_claims_entity_created_idx` was made for the claims of every state, and `stock_returns_entity_created_idx` for the returns by time. Neither is in any plan of the early check's figures, and no other read asks for that order. I dropped neither: the lead decides.
+- `surplus_pool_hub_item_idx`, `surplus_pool_entity_state_idx`, `stock_returns_entity_kind_state_idx` and `warranty_claims_list_idx` are each in the plan of a read that stays.
+- No statement of a read that stays was changed, so no plan was made again. The two scripts of plans (`returns-explain`, `warranty-explain`) ask the new reads; I did not run them.
+
+#### Documents
+[phase3](../../03-roadmap-appendix/phase3.md) and [stock](../../04-architecture-appendix/stock.md) name the removed reads no more, and the two rows of figures of `listSurplus` are out. Run files of earlier slices, and the entries above, keep the names: they say what was so then.
+
+#### Checks
+They are running; the figures follow.
+
+#### Seen, not touched
+- `listDispatches` (vs-stock's area) and its web action have no page that calls them. The Inventory home's test still counts by it.
 
 ## Review
