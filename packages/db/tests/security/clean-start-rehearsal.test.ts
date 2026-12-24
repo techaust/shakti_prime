@@ -1,11 +1,15 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, type TestContext } from 'vitest';
 import { APP_SCHEMAS } from '../../src/app-schemas';
+import { makeRoom } from '../../src/clean-start/back';
 import { locksNeeded } from '../../src/clean-start/database';
+import { lookAhead } from '../../src/clean-start/look';
 import { cleanStart } from '../../src/clean-start/run';
+import { PRE_LAUNCH_MARK } from '../../src/database-marks';
 import { LOGIN_ROLES } from '../../src/login-roles';
 import { closeDb, entityMatrixFixture } from '../../src/testing/index';
 import {
@@ -137,6 +141,35 @@ const start = async (on: AppDatabase) => {
   return run;
 };
 
+/**
+ * A copy made by PostgreSQL's own `pg_dump`, as the backup makes it, and the tools that read it. A
+ * computer without the PostgreSQL 17 tools proves nothing here, and the test says so instead.
+ */
+function realCopy(full: AppDatabase, run: Rehearsal, context: TestContext) {
+  const folder = process.env.PG_TOOLS ?? '';
+  const program = (name: string) => (folder === '' ? name : join(folder, name));
+  const dump = spawnSync(
+    program('pg_dump'),
+    [
+      `--dbname=${full.url}`,
+      '--format=custom',
+      '--compress=9',
+      ...APP_SCHEMAS.map((schema) => `--schema=${schema}`),
+    ],
+    { maxBuffer: 1 << 28, env: { ...process.env, TZ: 'UTC0' } },
+  );
+  if (dump.status !== 0) {
+    console.warn('NOT PROVED HERE: a real copy needs PostgreSQL 17’s pg_dump and pg_restore.');
+    context.skip('NOT PROVED HERE: name the folder of the PostgreSQL 17 tools in PG_TOOLS.');
+  }
+  const { line, file } = run.standIns.keep(dump.stdout);
+  return {
+    tools: rehearsalTools({ ...run.spec, copyLine: line, pgTools: folder }),
+    copy: file,
+    program,
+  };
+}
+
 describe('the rehearsal', () => {
   it('leaves, line by line, what a first day makes: structure, rights, rules, functions, jobs and rows', async () => {
     const full = await database();
@@ -195,29 +228,68 @@ describe('the rehearsal', () => {
     const full = await database();
     await fill(full);
     const run = await start(full);
-    const tools = process.env.PG_TOOLS ?? '';
-    const program = (name: string) => (tools === '' ? name : join(tools, name));
-    const copy = spawnSync(
-      program('pg_dump'),
-      [
-        `--dbname=${full.url}`,
-        '--format=custom',
-        '--compress=9',
-        ...APP_SCHEMAS.map((schema) => `--schema=${schema}`),
-      ],
-      { maxBuffer: 256 * 1024 * 1024, env: { ...process.env, TZ: 'UTC0' } },
-    );
-    if (copy.status !== 0) {
-      console.warn('NOT PROVED HERE: a real copy needs PostgreSQL 17’s pg_dump and pg_restore.');
-      context.skip(
-        `NOT PROVED HERE: PostgreSQL 17's pg_dump is not on this computer (${String(copy.error ?? copy.stderr).slice(0, 120)}). Name its folder in PG_TOOLS.`,
-      );
-    }
-    const line = run.standIns.keep(copy.stdout);
-    const real = rehearsalTools({ ...run.spec, copyLine: line, pgTools: tools });
-    await cleanStart(real);
+    const { tools } = realCopy(full, run, context);
+    await cleanStart(tools);
     expect(differences(firstDay, await lines(full))).toEqual(SAME);
   }, 180_000);
+
+  it('can be undone: the runbook’s way back, line by line, brings back every row to the microsecond', async (context) => {
+    const full = await database();
+    await fill(full);
+    const run = await start(full);
+    const { tools, copy, program } = realCopy(full, run, context);
+    const was = await databaseSnapshot(full.sql, APP_SCHEMAS, 'exact');
+    await cleanStart(tools);
+
+    // 1. Room is made; the site is still shut and the logins are barred.
+    await makeRoom(tools);
+    // 2. The copy goes in whole or not at all, without the four things every database has already.
+    const listed = spawnSync(program('pg_restore'), ['--list', copy], { maxBuffer: 1 << 28 });
+    const list = `${copy}.list`;
+    writeFileSync(
+      list,
+      listed.stdout
+        .toString()
+        .split('\n')
+        .filter((line) => !/ SCHEMA - public | DEFAULT ACL .* supabase_admin$/.test(line))
+        .join('\n'),
+    );
+    const put = spawnSync(
+      program('pg_restore'),
+      [
+        `--dbname=${full.url}`,
+        '--single-transaction',
+        '--no-owner',
+        '--role=postgres',
+        `--use-list=${list}`,
+        copy,
+      ],
+      { maxBuffer: 1 << 28 },
+    );
+    expect({ status: put.status, stderr: put.stderr.toString() }).toEqual({
+      status: 0,
+      stderr: '',
+    });
+    // 3. The runbook's statements: the day of the clean start off, the owner's mark on, the logins in.
+    for (const statement of [
+      'comment on schema public is null',
+      `comment on database ${full.name} is '${PRE_LAUNCH_MARK}'`,
+      ...LOGIN_ROLES.map((role) => `alter role ${role} login`),
+    ]) {
+      await full.sql.unsafe(statement);
+    }
+    const plain = (all: string[]) =>
+      all.map((line) =>
+        // PostgreSQL sets the brackets of `a and b and c` anew when it reads a rule back.
+        line.startsWith('constraint: ')
+          ? line.replace(/[()]/g, '')
+          : line.replace(/^(schema: public .*) \| standard public schema$/, '$1'),
+      );
+    const now = await databaseSnapshot(full.sql, APP_SCHEMAS, 'exact');
+    expect(differences(plain(was), plain(now))).toEqual(SAME);
+    // The clean start could run again on it, as before.
+    expect(await lookAhead(rehearsalTools(run.spec))).toEqual([]);
+  }, 240_000);
 
   it('takes no more locks in its one transaction than it says it needs, and few while it drops', async () => {
     const full = await database();

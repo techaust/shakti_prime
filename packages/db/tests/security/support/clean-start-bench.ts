@@ -218,7 +218,7 @@ export interface StandIns {
   pgTools: string;
   makeCopy(options?: CopyOptions): Promise<{ line: string; file: string }>;
   /** Keeps the bytes of a copy that was just made, and answers the line its build would print. */
-  keep(bytes: Uint8Array): string;
+  keep(bytes: Uint8Array): { line: string; file: string };
   close(): Promise<void>;
 }
 
@@ -331,7 +331,7 @@ esac
     files,
     pgTools,
     makeCopy,
-    keep: (bytes) => keep(bytes, new Date()).line,
+    keep: (bytes) => keep(bytes, new Date()),
     async close() {
       await new Promise((done) => server.close(done));
       rmSync(folder, { recursive: true, force: true });

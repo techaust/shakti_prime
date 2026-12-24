@@ -32,7 +32,9 @@ const PARTS: Record<string, string> = {
     left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
     where a.attnum > 0 and not a.attisdropped`,
   constraint: `select concat_ws(' | ', r.name, c.conname, c.convalidated, pg_get_constraintdef(c.oid)) as line
-    from pg_constraint c join standing r on r.oid = c.conrelid`,
+    from pg_constraint c join standing r on r.oid = c.conrelid
+    -- A foreign key's own part for one partition goes with it, under a name PostgreSQL makes up.
+    where c.conparentid = 0`,
   index: `select concat_ws(' | ', r.name, i.indisvalid, pg_get_indexdef(i.indexrelid)) as line
     from pg_index i join standing r on r.oid = i.indrelid`,
   trigger: `select concat_ws(' | ', r.name, t.tgenabled, pg_get_triggerdef(t.oid)) as line
