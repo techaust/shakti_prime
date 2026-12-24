@@ -90,8 +90,11 @@ test.describe('as a tele-caller', () => {
     await expect(question).toHaveCount(0);
     // R asks about leaving it, as A does about carrying it out.
     await page.keyboard.press('r');
-    await expect(page.getByRole('dialog', { name: 'Do not add?' })).toBeVisible();
+    const leaving = page.getByRole('dialog', { name: 'Do not add?' });
+    await expect(leaving).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(leaving).toHaveCount(0);
+    await expect(item).toBeFocused();
 
     // Carried out: it says when it goes, and Undo brings the suggestion back as it was.
     await page.keyboard.press('a');

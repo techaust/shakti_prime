@@ -162,7 +162,9 @@ export function InboxScreen({
   const [left, setLeft] = useState<readonly string[]>([]);
   const [refusals, setRefusals] = useState<Readonly<Record<string, Refusal>>>({});
   const [problem, setProblem] = useState<(BoxProblem & { itemId: string }) | undefined>();
-  const [asking, setAsking] = useState<{ itemId: string; decision: InboxDecision } | undefined>();
+  const [asking, setAsking] = useState<
+    { itemId: string; decision: InboxDecision; from: HTMLElement } | undefined
+  >();
   const [adding, setAdding] = useState<CallsOfOne | undefined>();
   const more = useQuery<InboxPageDto>();
   const lastPress = useSamePress();
@@ -339,7 +341,7 @@ export function InboxScreen({
         action === 'approve' ? canCarryOut(item) : actYourself(item) === (action === 'dismiss');
       if (!fits) return;
       event.preventDefault();
-      setAsking({ itemId: item.id, decision });
+      setAsking({ itemId: item.id, decision, from: event.target as HTMLElement });
     }
   }
 
@@ -579,6 +581,8 @@ export function InboxScreen({
         <DecisionDialog
           question={questionOf(askedItem, asking.decision)}
           returnFocusTo={() => [
+            // Where the key was pressed: the open item, or a row of the list.
+            asking.from,
             beside.current?.querySelector<HTMLElement>(`[data-beside-row="${askedItem.id}"]`),
           ]}
           onConfirm={() => {
