@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): messages to customers |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the last look at `fix/fu-visit-cancelled`; built by seat 2, Opus 5.6 at high |
-| State | built; not `done`: it needs a fresh database |
-| Next step | a fresh database on 54332, then the two journeys and the full security suite (the commands are in the report) |
+| State | the review's round, being finished by seat 7 on 54331 |
+| Next step | close the gaps of the table "what stood on the branch", then the report `fixes` |
 
 ## Brief
 N1 to N5 stand with their cases in the last section of [fu-visit-cancelled](fu-visit-cancelled.md); each is low by itself, together they are the customers nobody tells.
@@ -146,6 +146,25 @@ Sixty lives of a customer walked through, with a correction of its own numbers: 
 - **L1, L2, L4, L8, L9 and L10** in the same round, each being small. **L3:** yes, a notice when a booking or a move fails after an earlier word to that customer, once. **L5:** the hourly sweep settles what was taken an hour ago with no answer: as not known, the office is asked to call, and nothing is sent again by itself. **L6:** where it is not known which day they read, the message names no day of its own but both. **L7:** the notice says that more than one person was told, and who by role ("the customer and one more person").
 
 Every notice goes once for one visit and one reason, whoever caused it. `report: fu-told-whatsapp fixes`; seat 20 looks at M1 and M2 by its walk.
+
+### 25-12-2026, seat 7: what stood on the branch against the lead's rulings
+The seven wip commits of seat 2 (0bf2ef17d to 90bd19782), read line by line; the 130 cases of `visit-told-again`, `visit-cancelled` and `whatsapp-out-of-use` pass on 54331 as they stood. "Gap" is what I found missing by reading; each gets a test that fails first, and this table is brought up to date by the report.
+
+| Ruling | Stood on the branch | Gap |
+|---|---|---|
+| M1, the four ways | built, each way with a test | A cancellation that was refused or failed **while the other visit stood** asked nobody to call, and counts as told when that visit leaves. A visit that becomes **another customer's** (two joined customers parted) frees the time with no event, so nobody looks. "Done" cannot free a time to come: a visit is done only once it has started |
+| M2 | built, both lines, tested | none |
+| L1 | built for visits' messages, tested, with a race test | other milestones (a quote, an order) are not asked whose chat it is |
+| L2 | built over the customer's projects in the company, tested | none |
+| L3 | built as the notice `visit_time_not_told`, tested | A new day given by phone after that notice is not known later: the visit cancelled names the old day alone, and a move back that fails asks nobody |
+| L4 | built, tested | A move made while WhatsApp has the first booking's message and has not answered goes to whoever wrote last, not to the person that message is for |
+| L5 | built, tested | The finding's second kind stays: a message on a number in use whose WhatsApp id was removed |
+| L6 | built, tested for a message that arrived and one that did not | none |
+| L7 | built in the notice and the alert, tested | the new notice about a time does not say it |
+| L8 | built, tested | none |
+| L9 | the comment is corrected; the notice itself is not tried again | none asked for |
+| L10 | tested | the rule is to be broken once to see it |
+| Every notice once for one visit and one reason, whoever caused it | once for each **person** and act | Two causes that name two different people make two notices; and an act with one visit silent and one called about never asks again for the first |
 
 ## Review
 
