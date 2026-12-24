@@ -378,7 +378,7 @@ export async function listTimeline(ctx: Ctx, rawInput: unknown): Promise<Timelin
       beside: sql<
         string | null
       >`case when ${act.type} in ('lead_created', 'enquiry_repeated', 'person_set')
-        then (select ${beside.body} from ${beside}
+        then (select ${beside.body} from ${act} as "beside"
                where ${beside.opportunityId} = ${act.opportunityId} and ${beside.type} = 'note'
                  and ${beside.createdAt} = ${act.createdAt} and ${isBeside(beside.payloadJson)}
                limit 1) end`,

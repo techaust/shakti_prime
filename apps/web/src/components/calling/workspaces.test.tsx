@@ -400,6 +400,7 @@ describe.each(screens)('$name, a customer of several companies', ({ start }) => 
     pipelineKey: 'farmer_pumps',
     state: 'open',
     customerName: NAMES.a,
+    askedBy: NAMES.a,
     village: 'Bagru',
   });
 

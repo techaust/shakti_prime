@@ -109,7 +109,7 @@ function sources(): Map<string, string> {
 }
 
 /** The table as a member of whatever holds the schema: `schema.opportunities`, `schema['opportunities']`. */
-const BY_NAME = `[\\w.]+(?:\\.opportunities\\b|\\[\\s*['"\`]opportunities['"\`]\\s*\\])`;
+const BY_NAME = `[\\w.]+(?:\\s*\\.\\s*opportunities\\b|\\[\\s*['"\`]opportunities['"\`]\\s*\\])`;
 
 /** What the source does that the list does not say. */
 function sourceProblems(files: ReadonlyMap<string, string>): string[] {

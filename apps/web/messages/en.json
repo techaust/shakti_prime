@@ -2853,7 +2853,7 @@
       "phoneHelper": "Leave it empty if you do not have it.",
       "phoneMissing": "They have no phone number yet. Add it here, so that we can call them.",
       "reason": "How do you know?",
-      "reasonHelper": "For example: she said so on the phone. It is kept in the lead's history.",
+      "reasonHelper": "Say who told you, such as the customer on the phone. It is kept in the lead's history.",
       "submit": "Save",
       "saved": "Saved. {name} asked on this lead.",
       "notSent": "{count, plural, one {A WhatsApp message was on its way to another phone, and we stopped it. Tell {name} yourself.} other {# WhatsApp messages were on their way to another phone, and we stopped them. Tell {name} yourself.}}"

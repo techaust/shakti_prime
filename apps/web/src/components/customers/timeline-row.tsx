@@ -17,7 +17,6 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   const transcript = item.type === 'call_logged' ? transcriptStateOf(item.payload) : undefined;
   const enquiry = item.type === 'lead_created' || item.type === 'enquiry_repeated';
   const { askedByName, asker, nameGiven, reasonGiven } = item.payload;
-  const named = enquiry || item.type === 'person_set';
   const detail =
     item.type === 'note'
       ? item.body
@@ -50,7 +49,10 @@ export function TimelineRow({ item }: { item: ActivityDto }) {
   return (
     <li className="border-border flex min-w-0 flex-col gap-0.5 border-l-2 pl-3">
       <span className="font-medium">
-        {named && typeof askedByName === 'string'
+        {(item.type === 'lead_created' ||
+          item.type === 'enquiry_repeated' ||
+          item.type === 'person_set') &&
+        typeof askedByName === 'string'
           ? t(`timeline.askedBy.${item.type}`, { name: askedByName })
           : t(`timeline.type.${item.type}`)}
       </span>

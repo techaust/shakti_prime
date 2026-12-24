@@ -199,6 +199,7 @@ describe('before a quote is sent on WhatsApp', () => {
     answers.options = options;
     return words(
       <SendDialog
+        key={JSON.stringify(options)}
         quote={{ id: ID, entityId: 1 } as QuoteDto}
         closeLabel="Close"
         onCancel={() => undefined}

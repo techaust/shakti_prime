@@ -532,9 +532,13 @@ describe('a chat on a number the company no longer uses', () => {
     await run(lc, confirmSalesOrder, { entityId: E, orderId: accepted.orderId });
     const readiness = () =>
       asPrincipal(lc, (ctx) => readQuoteWhatsAppReadiness(ctx, { entityId: E, quoteId: next.id }));
-    expect(await readiness()).toEqual({ ready: true, reason: null });
+    expect(await readiness()).toMatchObject({ ready: true, reason: null });
     await onFormerNumber(threadId);
-    expect(await readiness()).toEqual({ ready: false, reason: 'whatsapp_quote_no_chat' });
+    expect(await readiness()).toMatchObject({
+      ready: false,
+      reason: 'whatsapp_quote_no_chat',
+      to: null,
+    });
     const other = await whatsappQuote();
     await onFormerNumber(other.threadId);
     const queue = (input: object) =>

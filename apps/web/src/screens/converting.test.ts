@@ -50,6 +50,7 @@ function lead(over: Partial<ConvertingLeadDto>): ConvertingLeadDto {
     entityId: 1,
     accountId: 'x',
     customerName: 'A',
+    askedBy: 'A',
     village: null,
     segment: 'farmer_pumps',
     pipelineName: 'Farmer Pumps',
