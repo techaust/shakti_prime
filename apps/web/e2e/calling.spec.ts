@@ -314,6 +314,8 @@ test.describe('calling as a Lead Converter', () => {
     await expect(outcome).toBeEnabled();
     await page.keyboard.press('3');
     await saveAnyway(page);
+    // The next lead opens by itself, and folds the list on a phone.
+    await expect(leadHeading(page, second)).toHaveCount(0);
     await openLead(page, third);
     sends.holdOutcomes();
     await sendHeld(page);
