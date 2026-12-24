@@ -99,9 +99,13 @@ export const createKit = defineCommand({
   },
 });
 
+type KitOwn = Pick<KitAsRead, 'sku' | 'name'> & {
+  components: readonly Pick<KitAsRead['components'][number], 'itemId' | 'qty'>[];
+};
+
 /** Whether a kit's own row or lines are not as its form showed them. */
-function ownFactsMoved(seen: KitAsRead, now: KitAsRead): boolean {
-  const own = ({ sku, name, components }: KitAsRead) =>
+function ownFactsMoved(seen: KitOwn, now: KitOwn): boolean {
+  const own = ({ sku, name, components }: KitOwn) =>
     JSON.stringify([
       sku,
       name,

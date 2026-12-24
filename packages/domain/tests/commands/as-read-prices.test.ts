@@ -127,8 +127,12 @@ describe('pricing.list.approve', () => {
     return { notPriced: page.counts?.not_priced ?? -1, setByOthers: page.setByOthers ?? [] };
   };
   const stateOf = async (id: string) =>
-    (await asMigrator((m) => m`select approved_at from price_lists where id = ${id}`))[0]
-      ?.approved_at;
+    (
+      await asMigrator(
+        (m) => m<{ approved_at: Date | null }[]>`
+          select approved_at from price_lists where id = ${id}`,
+      )
+    )[0]?.approved_at;
 
   it('tells of a price another person set since, and passes with what it told', async () => {
     const list = await draft(10);
@@ -214,8 +218,7 @@ describe('pricing.list.approve', () => {
       permissions: reader.permissions.filter((g) => g.key !== 'pricing.read'),
     });
     await toldNothing(press(without));
-    // Whoever reads no order's amounts reads no price sheet either, also with both price rights: they
-    // had no page to be held to, and hear of no price by it.
+    // Whoever reads no order's amounts reads no price sheet either, also with both price rights.
     const store = await createTestPrincipal('inventory_manager');
     const given = await createTestPrincipal('inventory_manager', undefined, {
       permissions: [
@@ -223,8 +226,8 @@ describe('pricing.list.approve', () => {
         ...reader.permissions.filter((g) => /^pricing\.(read|write)$/.test(g.key)),
       ],
     });
-    await press(given);
-    expect(await stateOf(list.id)).not.toBeNull();
+    await toldNothing(press(given));
+    expect(await stateOf(list.id)).toBeNull();
   });
 });
 

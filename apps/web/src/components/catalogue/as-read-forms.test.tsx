@@ -101,8 +101,8 @@ const changedMeanwhile = (now: object, changed: string[]) => {
 };
 const inputs = () => sent.mock.calls.map(([input]) => input as Record<string, unknown>);
 
-const ITEM = {
-  id: 'cable',
+/** The item as its form saves it. */
+const opened = {
   sku: 'C-1',
   name: 'Old cable',
   category: 'cable',
@@ -119,6 +119,10 @@ const ITEM = {
   purchaseUnitFactor: null,
   serialPattern: null,
   isStocked: true,
+};
+const ITEM = {
+  ...opened,
+  id: 'cable',
   curve: [
     { flowLph: '1000.00', headM: '90.00' },
     { flowLph: '6000.00', headM: '45.50' },
@@ -130,12 +134,6 @@ describe('what a colleague changed while a form was open', () => {
   it('an item: is told, taken into what nobody touched, and agreed to by the next press', async () => {
     await mount(<ItemForm base="/price-master" item={ITEM} />);
     await fill('input[name="name"]', 'New cable');
-    const {
-      id: _,
-      curve: __,
-      updatedAt: ___,
-      ...opened
-    } = ITEM as unknown as Record<string, unknown>;
     const now = {
       ...opened,
       name: 'Their cable',
@@ -166,12 +164,6 @@ describe('what a colleague changed while a form was open', () => {
     await mount(<ItemForm base="/price-master" item={ITEM} />);
     await fill('input[name="name"]', 'New cable');
     const one = page();
-    const {
-      id: _,
-      curve: __,
-      updatedAt: ___,
-      ...opened
-    } = ITEM as unknown as Record<string, unknown>;
     changedMeanwhile({ ...opened, hsn: '7413', unit: 'nos' }, ['hsn', 'unit']);
     await press(en.catalogue.itemForm.submit);
     const words = /1 change/;

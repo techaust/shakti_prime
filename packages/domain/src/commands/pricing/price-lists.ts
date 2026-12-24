@@ -20,7 +20,7 @@ import {
   toPriceListDto,
   type PriceListFacts,
 } from '../../queries/pricing/list-state';
-import { mayReadPrices } from '../../queries/pricing/price-readers';
+import { checkPriceReader } from '../../queries/pricing/price-readers';
 import { notPricedOn, pricesSetByOthers } from '../../queries/pricing/price-sheet';
 import { eventEntity } from '../catalogue/shared';
 
@@ -344,15 +344,15 @@ export const approvePriceList = defineCommand({
 
 /**
  * Holds an approval to the draft its page showed. No price of it changes meanwhile: the list is
- * locked, and `pricing.price.set` waits for that lock. Who may not read prices had no such page and
- * is told nothing of it.
+ * locked, and `pricing.price.set` waits for that lock. Who may not read prices had no such page,
+ * and is refused without a word of it.
  */
 async function assertDraftAsRead(
   ctx: CommandContext,
   priceListId: string,
   seen: z.input<typeof DraftAsRead>,
 ): Promise<void> {
-  if (!mayReadPrices(ctx.principal)) return;
+  checkPriceReader(ctx.principal, 'pricing.list.approve');
   const setByOthers = await pricesSetByOthers(ctx, priceListId, ctx.principal.id);
   const [newest] = setByOthers;
   // Whoever set the last price is named only for a price the page did not show.

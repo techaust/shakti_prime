@@ -240,7 +240,7 @@ it('reads out a run of saved prices once', async () => {
 });
 
 it('keeps the counts of the search shown when a price typed under another is answered', async () => {
-  let show: (page: { counts: PriceSheetDto['counts']; asked: { q?: string } }) => void = () => {};
+  let show: (page: { counts: PriceSheetDto['counts']; asked: { q?: string } }) => void = vi.fn();
   function Page() {
     const [page, setPage] = useState<{ counts: PriceSheetDto['counts']; asked: { q?: string } }>({
       counts: { not_priced: 1, changed: 0, all: 1 },

@@ -1,16 +1,10 @@
-import { DomainError, hasGrant, TierListDto, type Principal } from '@shakti/contracts';
+import { DomainError, TierListDto, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
-import { checkPermission, checkPerson, isPerson } from '../../command/run-command';
+import { checkPermission, checkPerson } from '../../command/run-command';
 import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** Whether a caller reads the prices, for a command that tells of them only then. */
-export const mayReadPrices = (principal: Principal): boolean =>
-  isPerson(principal) &&
-  hasGrant(principal.permissions, 'pricing.read', 'entity') &&
-  !readsNoOrderAmounts(principal);
 
 /**
  * Who the reads of Prices and items answer: a person who reads the selling prices and the amounts

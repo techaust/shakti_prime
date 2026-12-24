@@ -28,7 +28,7 @@ const { sent, stands, said, router } = vi.hoisted(() => ({
 }));
 vi.mock('@shakti/ui', async (original) => {
   const ui = await original<typeof Ui>();
-  return { ...ui, toast: { ...ui.toast, success: said } };
+  return { ...ui, toast: Object.assign({}, ui.toast, { success: said }) };
 });
 vi.mock('../../actions/pricing', () => ({ setPrice: sent, readPriceSheet: stands }));
 vi.mock('../../actions/dealer-credit', () => ({ readDealerStanding: stands }));

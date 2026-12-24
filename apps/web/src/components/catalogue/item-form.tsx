@@ -7,14 +7,14 @@ import type {
   ItemUnit,
   SpecField,
 } from '@shakti/contracts';
-import { Button, Field, Input, Select, toast } from '@shakti/ui';
+import { Button, Field, Select, toast } from '@shakti/ui';
 import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { CheckField } from '@shakti/ui/checkbox';
 import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState, type ComponentProps, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { createItem, getItem, updateItem } from '../../actions/catalogue';
 import { specNumber } from '../../screens/catalogue';
 import {
@@ -113,11 +113,10 @@ function useItemFacts(): { [K in keyof ItemAsRead]-?: FactWords<ItemAsRead[K]> }
       label: t('parts.numbers'),
       show: (specs) =>
         Object.entries(specs)
-          .map(([key, value]) =>
-            t('specLine', {
-              name: text.specLabel(key),
-              value: text.specValue(key, typeof value === 'number' ? value : String(value)),
-            }),
+          .flatMap(([key, value]) =>
+            typeof value === 'number' || typeof value === 'string'
+              ? t('specLine', { name: text.specLabel(key), value: text.specValue(key, value) })
+              : [],
           )
           .join('; '),
     },
