@@ -171,7 +171,7 @@ describe('the store', () => {
     expect(shown).toContain('Balaji Traders, Sanganer');
     expect(shown).toContain('SO/7, 6 items');
     expect(shown).toContain('Ready to leave');
-    expect(shown).toContain('E-way bill and 1 more');
+    expect(shown).toContain('Held: E-way bill and 1 more');
     expect(shown).toContain('Sikar hub');
     expect(shown).toContain('/inventory/dispatch?company=1&amp;view=to_do&amp;kind=ready');
   });

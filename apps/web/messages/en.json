@@ -2094,7 +2094,8 @@
       "ready": "Ready to leave",
       "orderItems": "{number}, {count, plural, one {# item} other {# items}}",
       "transfer": "To another store, {count, plural, one {# item} other {# items}}",
-      "holdsMore": "{hold} and {count} more"
+      "holdsMore": "Held: {hold} and {count} more",
+      "held": "Held: {hold}"
     },
     "goodsIn": {
       "title": "Goods coming in",

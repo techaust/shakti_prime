@@ -117,7 +117,7 @@ export async function GoodsOut() {
                 ) : (
                   <StatusBadge tone="danger">
                     {others.length === 0
-                      ? holds(first)
+                      ? t('held', { hold: holds(first) })
                       : t('holdsMore', { hold: holds(first), count: others.length })}
                   </StatusBadge>
                 );
