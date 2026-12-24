@@ -624,6 +624,31 @@ describe('two things at the same moment', () => {
     });
   });
 
+  it('a booking’s message about to be taken waits for its visit being cancelled, and is not', async () => {
+    const c = await customer();
+    const project = await projectOf(c.accountId);
+    const visit = await visitOf(project, 3 * DAY_MS);
+    // Written as the queue writes it: this suite has no template of a booking.
+    const messageId = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind,
+                   template_name, template_params, status, sent_by, created_at)
+          values (${messageId}, ${E}, ${c.threadId}, 'outbound', 'template', ${approved.name},
+                  '["The day"]'::jsonb, 'queued', ${manager.id}, now())`;
+        await tx`insert into whatsapp_milestone_sends (id, entity_id, milestone, subject_kind,
+                   subject_id, occasion, visit_times, thread_id, message_id, outcome, created_by)
+          values (${newId()}, ${E}, 'visit_booked', 'project', ${project.projectId},
+                  ${`${visit.id}@booked#1`}, array[${visit.startsAt}::timestamptz], ${c.threadId},
+                  ${messageId}, 'queued', ${manager.id})`;
+      }),
+    );
+    const met = await meets(await heldCommand(manager, cancelSlot, byHand(visit)), () =>
+      run<{ claimed: boolean }>(workers(), claimWhatsAppMessage, claim(messageId)),
+    );
+    expect(met).toMatchObject({ waited: true, other: { claimed: false } });
+  });
+
   it('a waiting message is not refused once a second cancellation relies on it', async () => {
     const project = await projectOf((await customer()).accountId);
     const first = await visitOf(project, 3 * DAY_MS);

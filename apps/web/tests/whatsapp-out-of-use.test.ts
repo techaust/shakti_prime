@@ -245,6 +245,11 @@ const PATHS: readonly { name: string; queue: (c: ReminderCustomer) => Promise<st
           values (${newId()}, ${E}, ${`oou_stop_${RUN}`}, 'Stopped', 'utility', 'approved',
                   'opt_out_confirmation', ${exec.id}) on conflict do nothing`,
       );
+      // Another suite's template of the purpose stands instead, approved or not.
+      await asMigrator(
+        (m) => m`update whatsapp_templates set status = 'approved'
+                  where entity_id = ${E} and purpose = 'opt_out_confirmation'`,
+      );
       await run(workers(), recordWhatsAppOptOut, {
         entityId: E,
         threadId: c.threadId,
