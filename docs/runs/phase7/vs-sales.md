@@ -328,4 +328,21 @@ All through the lock, on the final code; only this report changed after them.
 
 Read, and very good. **1:** yes: whoever reads an order is told that a payment is awaited, never how much; build it for the Store Manager and the cold caller by the gate's own answer, yes or no, in this area's next lane. **2:** border 33 is on the merge line with migrations 0453 and 0454; the Inventory Manager's views, counts and history are built on `app.order_dispatcher_entities()` once it is on `main`, with no total. **Mark 15** (whoever may make a dealer's order reads the dealer's limit and dues before it is made) is asked of the owner today, with the advice yes; it stays built meanwhile. Every decision the brief did not settle stands. The screens wait for `vs-shell`.
 
+### 24-12-2026, seat 18, lane 856: what the branch held, against the brief
+Read before anything was changed: every commit between the early check and `d7092bf64`. Two seats' work, with no report of its own. Everything below was read in the code; nothing had been run by this lane yet.
+
+| Point | On the branch | Still to do |
+|---|---|---|
+| The lead's answer 1: a payment is awaited, yes or no | done: migration 0456, `readOrderWait()`, the gate for every reader of the order, its tests | moves after `vs-shell`'s migrations |
+| The lead's answer 2: the Inventory Manager's views, counts and history | done: `listOrderViewWithoutPrices()`, `readOrderHistoryWithoutPrices()`, on the dispatcher's definers, with no total | the same |
+| 1 Quotes | the list, five views with counts, search, maker, order, empty and failed | the pages were never run: the pictures beside the drawing, the phone, much and little |
+| 2 Who a quote is for | both groups, the step for each gap | the same |
+| 3 The builder | one form, `components/sales-builder/`; the item search is the kit's; the total from the server; the credit box | a refusal at its own line; the pictures; the weight |
+| 4 A quote | header, band, facts, items, what happened, the four questions | the pictures of its five states |
+| 5 Orders | four views, what each waits for, since when, `?show=held`, without prices | the pictures |
+| 6 An order | header, band, five views, the side, the loan link | a reader with neither payments nor loan has an empty Payments view: to be looked at |
+| 7 Shared parts, help | the lines are one part; `help/quotes.md`, `help/orders.md` | the guides checked once more |
+| Journeys | `quotes`, `orders` and twelve other specs changed, as `wip` commits | **none was run**; the order held, confirmed and each of its views have no picture; the store's view of an order; a list that fails and comes back |
+| The frame | an earlier `vs-shell` (`739783873`) | `bfd94f74e`: `useSayError()` and `useErrorWords()`, the leave guard's new form, the smaller room for scripts |
+
 ## Review
