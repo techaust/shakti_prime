@@ -149,12 +149,7 @@ export default async function WarrantyClaimPage({
           : {})}
       >
         <ClaimPlace label={t('record.waits')}>
-          <ClaimBand
-            claim={claim}
-            customer={customer}
-            rights={rights}
-            now={now}
-          />
+          <ClaimBand claim={claim} customer={customer} rights={rights} now={now} />
         </ClaimPlace>
         <ClaimSteps claim={claim} log={recorded} />
         <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">

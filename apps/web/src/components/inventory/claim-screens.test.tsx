@@ -113,7 +113,11 @@ describe('ClaimWorkList', () => {
   });
 
   it('asks for the vendor’s answer once it is late', async () => {
-    const late = await listed(row({ ...WITH_VENDOR, days: 15, askVendor: true }), NONE, 'with_vendor');
+    const late = await listed(
+      row({ ...WITH_VENDOR, days: 15, askVendor: true }),
+      NONE,
+      'with_vendor',
+    );
     expect(late).toContain('Ask Vikas Electricals for an answer');
     expect(late).toContain('Sent 15 days ago');
     expect(await listed(row(WITH_VENDOR), NONE, 'with_vendor')).not.toContain('Ask Vikas');

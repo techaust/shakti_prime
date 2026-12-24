@@ -72,11 +72,7 @@ export function LeftoverMore({
           onClose={close}
         >
           {({ WriteOffQuestion }) => (
-            <WriteOffQuestion
-              lot={lot}
-              returnFocusTo={() => [button.current]}
-              onClose={close}
-            />
+            <WriteOffQuestion lot={lot} returnFocusTo={() => [button.current]} onClose={close} />
           )}
         </AskedForm>
       ) : null}

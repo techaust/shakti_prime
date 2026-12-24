@@ -1,6 +1,11 @@
 'use client';
 
-import type { ClaimBinsDto, ClaimVendorsDto, CustomerProductsDto, HubNamesDto } from '@shakti/contracts';
+import type {
+  ClaimBinsDto,
+  ClaimVendorsDto,
+  CustomerProductsDto,
+  HubNamesDto,
+} from '@shakti/contracts';
 import { Field, Input, Select } from '@shakti/ui';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';

@@ -146,7 +146,9 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await replace.getByLabel('It leaves bin').selectOption({ label: storageBin });
     await replace.getByLabel('Back with us').check();
     await expect(replace.getByLabel('Quarantine bin')).toHaveValue('');
-    await replace.getByLabel('Quarantine bin').selectOption({ label: WARRANTY_JOURNEY.quarantineBin });
+    await replace
+      .getByLabel('Quarantine bin')
+      .selectOption({ label: WARRANTY_JOURNEY.quarantineBin });
     // Pictured before the replacement's serial number, which names the run.
     await snap(page, 'warranty-replace-dialog', { element: replace });
     await replace.getByLabel('Serial number of the new one').fill(replacementNo);
@@ -212,7 +214,10 @@ test.describe('as the Inventory Manager, warranty claims', () => {
       page.getByText('Journey pump supplier has not answered for 20 days'),
     ).toBeVisible();
     await expectNoAxeViolations(page);
-    const about = await page.getByText(new RegExp(`Claim ${j.lateClaimNo}`)).first().innerText();
+    const about = await page
+      .getByText(new RegExp(`Claim ${j.lateClaimNo}`))
+      .first()
+      .innerText();
     const run = /LATE-([0-9A-Z]+)/.exec(about)?.[1] ?? '';
     expect(run).not.toBe('');
 

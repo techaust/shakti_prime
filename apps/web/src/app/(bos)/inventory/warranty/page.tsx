@@ -67,7 +67,7 @@ export default async function WarrantyPage({
   const [t, tabs, list] = await Promise.all([
     getTranslations('warranty'),
     readClaimTabs(scope),
-    readGrown(steps, (page) => 
+    readGrown(steps, (page) =>
       listClaimWork({ ...scope, ...ask, ...(q === undefined ? {} : { q }), ...page }),
     ),
   ]);

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ClaimBinsDto, CustomerProductDto, CustomerProductsDto } from '@shakti/contracts';
-import { Toaster } from '@shakti/ui';
+import { toast } from '@shakti/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, press, settled, unmount } from '../../testing/mount';
@@ -179,9 +179,7 @@ describe('Start a warranty claim', () => {
     reads.listCustomerProducts.mockResolvedValueOnce(ok(has(20, true)));
     await start();
     expect(page()).toContain('These are the first 20');
-    reads.listCustomerProducts.mockResolvedValueOnce(
-      ok({ ...has(0), products: [product(77)] }),
-    );
+    reads.listCustomerProducts.mockResolvedValueOnce(ok({ ...has(0), products: [product(77)] }));
     await type(field('claim-product-search'), 'PMP-77');
     await rest();
     expect(reads.listCustomerProducts).toHaveBeenLastCalledWith({ accountId: 'a1', q: 'PMP-77' });
@@ -309,18 +307,18 @@ describe('a form that is fetched when it is asked for', () => {
       <AskedForm load={load} coming="Send it" failed="It did not open." onClose={onClose}>
         {(form) => <p>{form}</p>}
       </AskedForm>
-      <Toaster label="Notices" />
     </>
   );
 
   it('keeps the page when it cannot be fetched, says so, and fetches it at the next press', async () => {
     const load = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error('no signal'));
     const onClose = vi.fn();
+    const said = vi.spyOn(toast, 'error');
     await mount(drawn(load, onClose));
     await settled();
     expect(onClose).toHaveBeenCalledOnce();
     expect(page()).toContain('The page');
-    expect(page()).toContain('It did not open.');
+    expect(said).toHaveBeenCalledWith('It did not open.');
     await unmount();
     load.mockResolvedValueOnce('The form');
     await mount(drawn(load, onClose));

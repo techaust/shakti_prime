@@ -334,9 +334,17 @@ describe('inventory.warranty.settle by the product that came', () => {
 });
 
 describe('a product that is no longer ours, or not free', () => {
+  // What goes back to a vendor leaves from a quarantine bin.
+  beforeAll(async () => {
+    await asMigrator(
+      (m) => m`insert into bins (id, warehouse_id, code, kind, created_by)
+        values (${newId()}, ${w.s.hub}, ${`Q-${w.f.tag}`}, 'quarantine', ${exec.id})`,
+    );
+  });
   const notFree = {
     code: 'validation_failed',
-    details: { reason: 'warranty_supplier_serial_not_free' } };
+    details: { reason: 'warranty_supplier_serial_not_free' },
+  };
   const writeOff = (no: string) =>
     run(w.manager, adjustStock, {
       entityId: E,
@@ -451,7 +459,6 @@ describe('a product that is no longer ours, or not free', () => {
           ? writeOff(one.no)
           : run(w.manager, sendReturn, { entityId: E, returnId }),
       ]);
-      if (gone.status === 'rejected') console.log('ZZ', i, ended.status, gone.reason);
       expect(gone).toMatchObject({ status: 'fulfilled' });
       if (returnId !== undefined) expect(ended.status).toBe('rejected');
       if (ended.status === 'rejected') {
