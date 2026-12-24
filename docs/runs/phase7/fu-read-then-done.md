@@ -567,3 +567,11 @@ No build, no browser, no picture looked at, and no real screen reader. Whether t
 
 #### Before the six areas build on it
 H1 first, then M1 and M2, which stand in every screen and every list. M3 and M4 are a few lines. M5 is worth most while the 75 are being written. Each finding was looked at once more at d788f4dfd: the helper, the hook, the notice and the recipe are the same there as at 3d0ad48d4.
+
+### Look at the helper's mends (seat 6, lane 1026)
+
+Judged on 799e91bde. The first of it: H1, M1 and M5; the rest follows.
+
+- **H1, mended but for one way round it (N1).** A fact that is only named keeps the page's value over any number of refusals and other failures. It moves on when the page is read again **under** the open question: *confirmed on the hook*, page `prices: old`, refused, then a `router.refresh()` of anything: `seen.prices` is the new mark, the notice is gone, and the next press approves prices that nobody was shown.
+- **M1, mended.** What the notice says now and what is sent came from one record in every order I tried. One untrue sentence is left (N2).
+- **M5, mended.** Early return, a check only in a command run inside, a check only outside: each `internal`.
