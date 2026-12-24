@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, type InboundCallRecordDto, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -1382,6 +1382,50 @@ describe('a join, an undo or a write that is running at the same time', () => {
       }
     },
   );
+
+  it('a call to the menu while the clean-up holds them waits; it names nobody after it, and taken back, them', async () => {
+    for (const end of ['commit', 'rollback'] as const) {
+      const [kept, joined] = [await customer(), await customer()];
+      await join(kept.account, joined.account);
+      await age(kept.account, joined.account);
+      const undone = new Error('taken back');
+      let call: Promise<InboundCallRecordDto> | undefined;
+      const night = asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`select set_config('app.user_id', ${workers.id}, true),
+                          set_config('app.entity_ids', '{1}', true),
+                          set_config('app.permissions', 'crm.retention.run:entity', true)`;
+          const [row] = await tx<{ result: CleanUp }[]>`
+            select app.anonymise_stale_leads(1::smallint, ${MONTHS}, array[${kept.lead}]::uuid[],
+                                             array[]::uuid[]) as result`;
+          expect(row?.result).toMatchObject({ failed: 0, leads: [{}, {}] });
+          call = run<InboundCallRecordDto>(workers, recordInboundCall, {
+            entityId: 1,
+            series: 'ivr',
+            callSid: `retention${newId().replaceAll('-', '')}`,
+            from: joined.phone,
+          });
+          expect(
+            await Promise.race([
+              call.then(() => 'answered'),
+              new Promise<string>((done) => setTimeout(done, 700, 'waits')),
+            ]),
+          ).toBe('waits');
+          if (end === 'rollback') throw undone;
+        }),
+      );
+      if (end === 'commit') await night;
+      else await expect(night).rejects.toBe(undone);
+      const recorded = await call;
+      expect(recorded?.outcome).toBe('recorded');
+      const [row] = await asMigrator(
+        (m) => m<{ person: string | null }[]>`
+          select (select p.contact_id::text from contact_phones p where p.id = pc.contact_phone_id) as person
+            from provider_calls pc where pc.id = ${recorded?.providerCallId ?? ''}`,
+      );
+      expect(row?.person).toBe(end === 'commit' ? null : joined.person);
+    }
+  });
 
   it('and once they are gone no paper is uploaded or filed for either of them', async () => {
     const [kept, joined] = [await customer(), await customer()];
