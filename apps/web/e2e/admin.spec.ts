@@ -23,6 +23,11 @@ test.describe('as an Executive', () => {
     await showCompany(page, SNAPSHOT_COMPANY.name);
     const grid = dataGrid(page, 'People');
     await expect(grid.getByText('Geeta Kumari')).toBeVisible();
+    // The reader's own row names each of their companies, the ones not viewed now too.
+    const own = grid.getByRole('row').or(grid.getByRole('listitem')).filter({ hasText: '(you)' });
+    await expect(own.first()).toContainText(
+      'Executive, Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub, RCREF',
+    );
     await expectNoAxeViolations(page);
     // snap() leaves the main menu out of every picture (e2e/support/snap.ts).
     await snap(page, 'team-members');
