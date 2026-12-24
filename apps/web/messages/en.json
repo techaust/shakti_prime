@@ -7119,8 +7119,8 @@
     "closingNote": "Won and Lost close a lead and always stay last.",
     "stageNumber": "Name of stage {number}",
     "closingStages": "Closing stages",
-    "needsNone": "Needs nothing to move on.",
-    "needsList": "Needs: {fields}.",
+    "needsNone": "Needs nothing",
+    "needsList": "Needs: {fields}",
     "changeNeeds": "Change",
     "changeNeedsOf": "Change what a lead needs to leave {name}",
     "needsTitle": "What a lead needs to leave {name}",
@@ -7203,7 +7203,10 @@
     "commissionDialogIntro": "A new rule ends the one before it on the day it starts.",
     "saveCommissionRule": "Save rule",
     "wonName": "Name of the stage for won leads",
-    "lostName": "Name of the stage for lost leads"
+    "lostName": "Name of the stage for lost leads",
+    "needsShort": "Needs",
+    "nextShort": "Next",
+    "paidAs": "Paid as"
   },
   "sizing": {
     "title": "Sizing",
@@ -9477,7 +9480,8 @@
     "keysOff": "Keys turned off",
     "otherKeys": "Keys without a website",
     "otherKeysIntro": "For a form or an app that names the business line itself in each enquiry. A key for a website is made on that website's own page.",
-    "noOtherKeys": "There are none that are on."
+    "noOtherKeys": "There are none that are on.",
+    "goesToShort": "Leads go to"
   },
   "qualification": {
     "heading": "Lead details",

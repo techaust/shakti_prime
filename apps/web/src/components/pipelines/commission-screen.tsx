@@ -83,7 +83,7 @@ export function CommissionScreen({
                 </span>
               ),
             },
-            { id: 'basis', header: t('ruleBasis'), cell: (r) => basisName(r.basis) },
+            { id: 'basis', header: t('paidAs'), cell: (r) => basisName(r.basis) },
             {
               id: 'amount',
               header: t('ruleAmount'),

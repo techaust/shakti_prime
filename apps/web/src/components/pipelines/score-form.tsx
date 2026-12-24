@@ -124,7 +124,7 @@ export function ScoreForm({
         {form.length === 0 ? (
           <EmptyState title={t('rulesNone')} message={t('rulesEmpty')} action={addButton} />
         ) : (
-          <ol className="border-border flex flex-col border-t">
+          <ol className="flex flex-col">
             {form.map((d, i) => {
               const at = sentRows.indexOf(d.rowId);
               return (

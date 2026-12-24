@@ -6,6 +6,7 @@ import { Section } from '@shakti/ui/section';
 import { useFormatter, useTranslations } from 'next-intl';
 import { stageTone } from '../../screens/lead-board';
 import { listed } from '../../screens/settings-words';
+import { ColumnName } from '../settings-work/column-name';
 
 /** A stage's colour, as its column on the leads board has it. */
 const DOT: Record<ReturnType<typeof stageTone>, string> = {
@@ -57,7 +58,7 @@ export function PipelineView({
           },
           {
             id: 'needs',
-            header: t('needs'),
+            header: <ColumnName short={t('needsShort')}>{t('needs')}</ColumnName>,
             cell: (s) => (
               <span className="text-text-muted">
                 {s.kind !== 'open'

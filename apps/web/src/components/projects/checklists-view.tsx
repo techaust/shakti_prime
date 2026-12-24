@@ -38,7 +38,7 @@ export function ChecklistsOfLine({
                 line: segment,
                 step: s.key,
               })}
-              className="hover:text-accent-text max-md:min-h-control-phone inline-flex items-center font-medium break-words underline-offset-4 hover:underline"
+              className="hover:text-accent-text max-md:min-h-control-phone inline-flex max-md:-mt-2.75 max-md:-mb-1.5 items-center font-medium break-words underline-offset-4 hover:underline"
             >
               {stepName(s)}
             </PageLink>

@@ -190,37 +190,34 @@ export function PipelineForm({
             addId={ADD}
             box={(stage, index) => nameBox(stage, t('stageNumber', { number: index + 1 }))}
             fixed={(stage, index) => stageStays(stage, index, leads) !== undefined}
-            under={(stage, index) => {
+            under={(stage) => (
+              <p className="text-text-muted text-body-dense flex flex-wrap items-center gap-x-2">
+                <span className="min-w-0">
+                  {stage.requiredFields.length === 0
+                    ? t('needsNone')
+                    : t('needsList', {
+                        fields: listed(stage.requiredFields.map((f) => fieldName(f))),
+                      })}
+                </span>
+                <button
+                  ref={buttons.ref(stage.rowId)}
+                  type="button"
+                  aria-label={t('changeNeedsOf', { name: stage.name })}
+                  className="text-accent-text max-md:min-h-control-phone rounded-sm font-medium underline-offset-4 hover:underline max-md:min-w-11 max-md:text-left"
+                  onClick={() => {
+                    setNeedsOf(stage);
+                  }}
+                >
+                  {t('changeNeeds')}
+                </button>
+              </p>
+            )}
+            note={(stage, index) => {
               const stays = stageStays(stage, index, leads);
-              return (
-                <div className="text-text-muted text-body-dense flex flex-col gap-0.5 py-1">
-                  <p>
-                    {stage.requiredFields.length === 0
-                      ? t('needsNone')
-                      : t('needsList', {
-                          fields: listed(stage.requiredFields.map((f) => fieldName(f))),
-                        })}{' '}
-                    <button
-                      ref={buttons.ref(stage.rowId)}
-                      type="button"
-                      aria-label={t('changeNeedsOf', { name: stage.name })}
-                      className="text-accent-text rounded-sm font-medium whitespace-nowrap underline-offset-4 hover:underline max-md:px-1 max-md:py-3"
-                      onClick={() => {
-                        setNeedsOf(stage);
-                      }}
-                    >
-                      {t('changeNeeds')}
-                    </button>
-                  </p>
-                  {stays === undefined ? null : (
-                    <p className="text-text-subtle">
-                      {stays.because === 'leads'
-                        ? t('stays.leads', { count: stays.count })
-                        : t(`stays.${stays.because}`)}
-                    </p>
-                  )}
-                </div>
-              );
+              if (stays === undefined) return null;
+              return stays.because === 'leads'
+                ? t('stays.leads', { count: stays.count })
+                : t(`stays.${stays.because}`);
             }}
             onMove={(index, by) => {
               change((f) => ({ ...f, stages: moveItem(f.stages, index, by) }));

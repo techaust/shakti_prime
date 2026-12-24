@@ -90,7 +90,7 @@ test.describe('a pipeline changed by an Executive', () => {
     await needs.getByLabel('PIN code').check();
     await expectNoAxeViolations(page);
     await needs.getByRole('button', { name: 'Use these details' }).click();
-    await expect(row).toContainText('Needs: PIN code.');
+    await expect(row).toContainText('Needs: PIN code');
     const before = await names(page);
     const up = page.getByRole('button', { name: `Move ${stage} up` });
     await up.click();

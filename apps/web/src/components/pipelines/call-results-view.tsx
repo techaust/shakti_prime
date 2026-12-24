@@ -2,6 +2,7 @@ import type { DispositionDto, LeadSourceDto, ScoreRuleDto } from '@shakti/contra
 import { cn } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useFormatter, useTranslations } from 'next-intl';
+import { ColumnName } from '../settings-work/column-name';
 import { useScoreSentence } from './score-sentence';
 
 /** The call results callers get, with the number key that picks each. */
@@ -29,7 +30,7 @@ export function CallResultsTable({ results }: { results: readonly DispositionDto
         },
         {
           id: 'next',
-          header: t('outcomeNext'),
+          header: <ColumnName short={t('nextShort')}>{t('outcomeNext')}</ColumnName>,
           cell: (r) => <span className="text-text-muted">{t(`nextAction.${r.nextAction}`)}</span>,
         },
       ]}

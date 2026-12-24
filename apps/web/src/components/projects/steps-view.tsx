@@ -101,7 +101,7 @@ export function StepsOfLine({
 }
 
 const link =
-  'text-accent-text max-md:min-h-control-phone inline-flex items-center underline-offset-4 hover:underline';
+  'text-accent-text max-md:min-h-control-phone max-md:-my-2.75 inline-flex items-center underline-offset-4 hover:underline';
 
 function StepAsksCell({
   entityId,

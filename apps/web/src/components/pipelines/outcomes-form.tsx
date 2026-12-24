@@ -134,7 +134,7 @@ export function OutcomesForm({
         {form.length === 0 ? (
           <EmptyState title={t('outcomesNone')} message={t('outcomesEmpty')} action={addButton} />
         ) : (
-          <ul aria-label={t('outcomes')} className="border-border flex flex-col border-t">
+          <ul aria-label={t('outcomes')} className="flex flex-col">
             {form.map((d, i) => {
               const problem = problems.get(d.rowId);
               const said =

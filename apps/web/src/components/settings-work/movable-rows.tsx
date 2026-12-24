@@ -24,6 +24,7 @@ export function MovableRows<T extends { rowId: string; name: string }>({
   box,
   beside,
   under,
+  note,
   fixed,
   addId,
   onMove,
@@ -40,7 +41,9 @@ export function MovableRows<T extends { rowId: string; name: string }>({
   beside?: (row: T, index: number) => ReactNode;
   /** What else the row says or holds, on a line of its own. */
   under?: (row: T, index: number) => ReactNode;
-  /** Whether the row cannot be taken out; the page says why in `under`. */
+  /** A sentence about the row, under all of it: why it cannot be taken out. */
+  note?: (row: T, index: number) => ReactNode;
+  /** Whether the row cannot be taken out; the page says why in `note`. */
   fixed?: (row: T, index: number) => boolean;
   /** The button that adds a row, which takes the focus when the last one has gone. */
   addId: string;
@@ -48,7 +51,7 @@ export function MovableRows<T extends { rowId: string; name: string }>({
   onRemove: (index: number) => void;
 }) {
   const t = useTranslations('settingsWork');
-  const [said, setSaid] = useState('');
+  const [told, setTold] = useState('');
   const focusNext = useRef<string | undefined>(undefined);
   // Once the rows stand in their new order: the browser lets the focus go with a row that moved.
   useEffect(() => {
@@ -64,22 +67,23 @@ export function MovableRows<T extends { rowId: string; name: string }>({
     const to = index + by;
     if (to < 0 || to >= rows.length) return;
     focusNext.current = rowPlace(prefix, row.rowId, by === 1 ? 'down' : 'up');
-    setSaid(t('moved', { name: nameOf(row), position: to + 1, count: rows.length }));
+    setTold(t('moved', { name: nameOf(row), position: to + 1, count: rows.length }));
     onMove(index, by);
   }
 
   function remove(row: T, index: number) {
     const next = rows[index + 1] ?? rows[index - 1];
     focusNext.current = next === undefined ? addId : rowPlace(prefix, next.rowId, 'box');
-    setSaid(t('takenOut', { name: nameOf(row) }));
+    setTold(t('takenOut', { name: nameOf(row) }));
     onRemove(index);
   }
 
   return (
     <>
-      <ol aria-label={label} className="border-border flex flex-col border-t">
+      <ol aria-label={label} className="flex flex-col">
         {rows.map((row, index) => {
           const name = nameOf(row);
+          const said = note?.(row, index);
           return (
             <li
               key={row.rowId}
@@ -109,6 +113,11 @@ export function MovableRows<T extends { rowId: string; name: string }>({
                 >
                   {under(row, index)}
                 </div>
+              )}
+              {said === undefined || said === null ? null : (
+                <p className="text-text-subtle text-body-dense col-span-2 col-start-2 row-start-3 min-w-0">
+                  {said}
+                </p>
               )}
               <div
                 role="group"
@@ -163,7 +172,7 @@ export function MovableRows<T extends { rowId: string; name: string }>({
         })}
       </ol>
       <p role="status" className="sr-only">
-        {said}
+        {told}
       </p>
     </>
   );
