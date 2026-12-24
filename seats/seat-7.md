@@ -1,6 +1,6 @@
 seat: 7
 max_agents: 2
-updated: 24-12-2026 12:21 UTC
+updated: 24-12-2026 12:54 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 824
@@ -19,14 +19,6 @@ wait_for: report: vs-settings-systems done
 done_when: review: vs-settings-systems done
 note: Beside the visits, opens when it is reported done. The settings an Executive opens when something does not work: does each page say plainly what is wrong, since when, whom it touches and what to do; a system that is off, slow, half connected; a key turned off; what is written down. No code, no secret, no inner name in any answer the browser gets. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
 
-lane: 932
-role: review
-branch: fix/fu-joined-retention
-run_file: docs/runs/phase7/fu-joined-retention.md
-wait_for: report: fu-joined-retention done
-done_when: review: fu-joined-retention done
-note: Your second review of Projects was exactly what such a review is for. This one opens when it is reported done, by data again: who goes at 24 months and who stays, for two and three joined customers, one of them alive in one company alone; the files, papers, chats, notices, copies; undone joins; a person who writes while the clean-up runs; the same night run twice; an erasure asked for beside it; the audit trail afterwards. Every table that names a customer, asked directly.
-
 lane: 951
 role: review
 branch: feat/vs-assistants
@@ -34,3 +26,11 @@ run_file: docs/runs/phase7/vs-assistants.md
 wait_for: report: vs-assistants done
 done_when: review: vs-assistants done
 note: Opens when the assistants' screens are reported done. As a person who decides forty suggestions in a morning, one whose rights end at their own customers, an Executive, somebody who cannot hear and somebody who cannot see: does anything run before its ten seconds, twice, or after Undo; who sees what in Decided, in a file's text, in an answer of Ask; a customer's and a file's words as text alone; a talk refused by the browser, broken off, without signal. By data and rights first, then screen by screen beside the approved drawing and the 10/10 checklist, with your own scores.
+
+lane: 960
+role: review
+branch: fix/fu-joined-retention
+run_file: docs/runs/phase7/fu-joined-retention.md
+wait_for: report: fu-joined-retention fixes
+done_when: review: fu-joined-retention check
+note: R1 to R6 by the ways you found them, the search of every column again, then what the fixes brought with them. The finest kind of review: it found what nobody had asked.
