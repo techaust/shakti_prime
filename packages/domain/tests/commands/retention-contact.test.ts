@@ -580,11 +580,11 @@ const leadsOf = async (accountIds: string[]): Promise<string[]> =>
   ).map((l) => l.id);
 
 /** Which source of the list the clean-up finds for the customers and leads. */
-async function sourceOf(customers: string[], lead: string): Promise<string | null> {
+async function sourceOf(customers: string[], leads: string[]): Promise<string | null> {
   const [row] = await asMigrator(
     (m) => m<{ source: string | null }[]>`
       select coalesce(app.retention_contact(${customers}::uuid[], '{}', now() - make_interval(months => ${MONTHS})),
-                      app.retention_contact('{}', array[${lead}]::uuid[],
+                      app.retention_contact('{}', ${leads}::uuid[],
                                             now() - make_interval(months => ${MONTHS}))) as source`,
   );
   return row?.source ?? null;
@@ -614,14 +614,14 @@ describe('whatever they did, or somebody of ours about them, counts as contact',
       const leads = await leadsOf(ids);
       const lead = group.at(-1)?.lead ?? '';
       await ageBut(source.table, ...ids);
-      expect(await sourceOf(ids, lead)).toBe(source.table);
+      expect(await sourceOf(ids, leads)).toBe(source.table);
       // The window reads the leads by their own last change, so a new one is not in it at all.
       expect(await windowOf(lead)).toBe(source.table === 'opportunities' ? 'passed by' : 'neither');
       expect(await clean(...leads)).toEqual([]);
       expect((await accounts(...ids)).some((a) => a.anonymised)).toBe(false);
       // It alone kept them: once it is old too, they go.
       await age(...ids);
-      expect(await sourceOf(ids, lead)).toBeNull();
+      expect(await sourceOf(ids, leads)).toBeNull();
       expect(await clean(lead)).toEqual(leads);
       expect((await accounts(...ids)).every((a) => a.anonymised)).toBe(true);
     }
