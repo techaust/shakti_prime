@@ -260,8 +260,8 @@ export function WalkInForm({
         </Field>
         {consent === undefined ? null : (
           <fieldset className="flex flex-col gap-2">
-            <legend className="text-text-muted mb-1 text-sm font-medium">{t('consent')}</legend>
-            <label className="flex items-start gap-2 text-sm">
+            <legend className="text-text-muted mb-1 text-body font-medium">{t('consent')}</legend>
+            <label className="flex items-start gap-2 text-body">
               <input
                 type="checkbox"
                 name="consent"
@@ -271,7 +271,7 @@ export function WalkInForm({
               {consent.text}
             </label>
             {fieldError('consent') === undefined ? null : (
-              <p className="text-danger text-sm">{fieldError('consent')}</p>
+              <p className="text-danger text-body">{fieldError('consent')}</p>
             )}
           </fieldset>
         )}

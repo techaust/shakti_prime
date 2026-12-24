@@ -49,6 +49,11 @@ const EXCEPTIONS: readonly { name: string; value: string; why: string }[] = [
     value: 'max-h-[55dvh]',
     why: "a chat scrolls inside itself, in a part of the screen's own height that leaves room for the reply",
   },
+  {
+    name: 'screens/messaging/whatsapp-thread.tsx',
+    value: 'min-h-[calc(100dvh-var(--spacing-topbar)-var(--spacing-phone-bar)-6rem)]',
+    why: "a short chat fills a phone's screen between its two bars, so the reply stands at the foot",
+  },
 ];
 
 /**
@@ -60,7 +65,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/activity',
   'components/agents',
   'components/ask',
-  'components/calling',
   'components/calls',
   'components/catalogue',
   'components/companies',
@@ -81,7 +85,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/inventory',
   'components/knowledge',
   'components/lead-sources',
-  'components/leads',
   'components/loans',
   'components/notifications',
   'components/orders',
@@ -97,7 +100,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/roles',
   'components/schedule',
   'components/screens',
-  'components/sizing',
   'components/tally',
   'components/targets',
   'components/theme.tsx',
@@ -106,7 +108,6 @@ const TYPE_ROLES_TO_COME: readonly string[] = [
   'components/whatsapp-templates',
   'screens/concierge',
   'screens/copilot',
-  'screens/messaging',
   'screens/scan',
 ];
 

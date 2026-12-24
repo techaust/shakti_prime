@@ -259,7 +259,7 @@ export function SizingPanel({
         <h3 id={`${id}-title`} className="text-h3">
           {t('title')}
         </h3>
-        <p className="text-text-muted text-sm">{t('intro')}</p>
+        <p className="text-text-muted text-body">{t('intro')}</p>
       </header>
       <div role="tablist" aria-label={t('tabsLabel')} className="border-border flex gap-1 border-b">
         {SIZING_KINDS.map((kind, index) => (
@@ -326,7 +326,7 @@ export function SizingPanel({
                 }}
               />
             ) : (
-              <p className="text-text-muted text-sm">{t('readOnly')}</p>
+              <p className="text-text-muted text-body">{t('readOnly')}</p>
             )}
             {latest === null ? (
               <EmptyState message={t('empty')} />

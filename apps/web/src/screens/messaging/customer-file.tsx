@@ -64,7 +64,7 @@ export function CustomerFile({
 
   if (fileState === 'checking' || fileState === 'refused') {
     return (
-      <div className="flex flex-col gap-1 text-sm">
+      <div className="flex flex-col gap-1 text-body">
         <span>{label}</span>
         <p className="text-text-muted">
           {t(fileState === 'checking' ? 'fileChecking' : 'fileRefused')}
@@ -99,7 +99,7 @@ export function CustomerFile({
       },
     };
     return (
-      <div className="flex min-w-0 flex-col gap-1 text-sm">
+      <div className="flex min-w-0 flex-col gap-1 text-body">
         <span>{label}</span>
         {kind === 'video' ? (
           <video {...shared} playsInline className="max-h-96 w-full max-w-md rounded-md" />
@@ -112,7 +112,7 @@ export function CustomerFile({
   }
   const save = problem === 'unplayable';
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-body">
       <div className="flex flex-wrap items-center gap-2">
         <span>{label}</span>
         <Button

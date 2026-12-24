@@ -242,7 +242,7 @@ export function NewLeadForm({
 
         <fieldset className="flex flex-col gap-4">
           <legend className="text-h3 mb-1">{t('site')}</legend>
-          <p className="text-text-muted text-sm">{t('siteHelper')}</p>
+          <p className="text-text-muted text-body">{t('siteHelper')}</p>
           <Field id="lead-village" label={t('village')} error={fieldError('site.village')}>
             <Input name="village" maxLength={120} autoComplete="off" list="lead-village-offices" />
           </Field>

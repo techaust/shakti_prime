@@ -6,8 +6,8 @@
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
 | Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, all Opus 5.6 at high, 23-12-2026 |
-| State | the screens are written with their unit tests, `main` and `feat/vs-shell` are in, and every page is within its JavaScript limit; the pictures and the journeys wait for a fresh database on 54332 (the list under Report, "The screens"); the early check is done; GitHub's CI runs the whole security suite and the journeys on this branch. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | on the fresh database: `e2e:seed`, the pictures beside the drawing, the journeys, `pnpm test:security`, then `report: vs-leads done` |
+| State | the screens are built, each looked at beside its drawing on computer and phone, light and dark, and scored (Report, "The screens"); `main` and `feat/vs-shell` are in. The slice's journeys are mended for the new screens and passed on a database that several runs had used; they wait for one whole run on a fresh one, and `pnpm test:security` for another. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| Next step | on a fresh database: `e2e:seed` once and the slice's journeys in the three projects; on another: `pnpm test:security`; then `report: vs-leads done` |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -256,19 +256,18 @@ Read, and very good: the page of fifty leads weighed for the first time, and und
 
 `origin/main` and `origin/feat/vs-shell` are taken in by merge commits, and the migration stands after `main`'s last.
 
-| Screen or part | Written | Unit tests | Looked at beside the drawing | Journeys |
+| Screen or part | Built and unit tests | Pictures opened beside the drawing | Score | What keeps it from 10 |
 |---|---|---|---|---|
-| A lead's own page | yes | written | to come | to come |
-| Calling, a lead and the team | yes | written | to come | to come |
-| Converting, a lead and the team | yes | written | to come | to come |
-| Messages | yes | written | to come | to come |
-| No signal (Calling, the Co-pilot, Messages) | yes | written | to come | to come |
-| Forms ask before unsaved work is lost (M7) | yes | written | to come | to come |
+| Calling, a lead | yes | much, little, nothing, refused, no signal; computer and phone, light and dark | 9 | the list's head has chips and a labelled search with its helper, where the drawing has one switch and a bare box (the kit has neither); no What to say, since the client gave no script |
+| Calling, the team | yes | the team, a person of it, a phone | 9 | the target's bar is full height in a table row (`LimitBar` has no small form) |
+| Converting, a lead and the team | yes | To do, All, nothing to do, a quote in place, no signal | 9 | at 1280 px This lead stands under the work and not beside it: the list, the menu and two columns do not fit; the kit's stage line draws numbered circles |
+| Messages | yes | three views, a chat, nobody waiting, no signal; a phone's chat alone on the screen | 9 | the list is two fifths of the page and not 300 px, the bubbles have no squared corner, and an information mark stands for the assistant's (all three the kit's); the line under the name gives the number, not the village and the size |
+| A lead's own page | yes | Size, Calls, Messages, a quote, read only; a phone | 9 | More and the main button stand the other way round than drawn (the shell's header); Size keeps the panel as it works now, as the brief says, where the drawing shows the size as bars |
+| No signal (Calling, the Co-pilot, Messages) | yes | each, computer and phone | 9 | a chat that was not read before stays a placeholder until the signal is back |
+| New lead, Walk-in customer (M7, a choice before the page is ready) | yes | computer and phone | 9 | Save pressed before the scripts are there (question 2 below) |
 | The leads list draws its rows once (M5) | not without the kit: `DataGrid` always draws the table and the cards | | | the full page of 50 is weighed by `leads.spec.ts` |
-| Companies named in the lists and on the team | yes | written | to come | to come |
-| A choice made before the page is ready counts (New lead, Walk-in customer) | yes | written | | `lead-forms.spec.ts`, "a slow line": 6 of 6 failed on the build before, as wanted; to be seen passing on this one |
-| Help files, module documents | yes | | | |
-| The line in `js-budget.json` | yes: `/leads/[entityId]/[opportunityId]`, 205 kB (195.6 measured, plus 5 %); it needs the owner's `checks-ok` | | | |
+
+By the ten points of the checklist in [visual-build.md](visual-build.md#the-1010-checklist), 1 to 9 hold for each but for the differences above, with two things still to be seen: Lighthouse, which CI runs, and the whole run of the journeys on a fresh database. The design critique (10) was made by the audit's nine questions, since the session has no such skill.
 
 ### 24-12-2026, the lead: two points of the menu's review are yours
 
