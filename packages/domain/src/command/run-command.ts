@@ -17,7 +17,7 @@ import type { AuditRecord, AuditSink, ClientMeta } from '../audit/sink';
 import type { OutboxRecord, OutboxSink } from '../outbox/sink';
 import type { FieldCipher } from '../privacy/field-cipher';
 import type { AuditChange, CommandContext, NestedRunOptions } from './context';
-import type { AnyCommand, AnyOfRequirement, Command, Requirement } from './define-command';
+import type { AnyOfRequirement, Command, Requirement } from './define-command';
 
 export interface RunOptions {
   /** The open request context from `withRequestContext()`. */
@@ -215,23 +215,6 @@ function guardPermission<I extends z.ZodType, O extends z.ZodType>(
     throw new DomainError('forbidden', `${command.name} is not open for this input`);
   }
   checkRequirement(principal, needed, command.name);
-}
-
-/**
- * Whether someone may run a command at all, without an input: for a permission named by the input,
- * any one it can name.
- */
-export function checkMayRun(
-  principal: Principal,
-  command: Pick<AnyCommand, 'name' | 'permission' | 'minScope'>,
-): void {
-  if (typeof command.permission === 'string') {
-    checkPermission(principal, command.permission, command.minScope ?? 'own');
-    return;
-  }
-  if (!command.permission.keys.some((key) => hasGrant(principal.permissions, key, 'own'))) {
-    throw new DomainError('forbidden', `${principal.roleKey} may not run ${command.name}`);
-  }
 }
 
 /**

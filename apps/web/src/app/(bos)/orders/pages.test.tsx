@@ -278,7 +278,7 @@ describe('the order page', () => {
     const paid = { planned: true, paid: '1000.00', toPay: '5667.68' };
     reads.orderPaid.mockResolvedValue({ ok: true, data: paid });
     const beside = async () =>
-      find(find(await page(), OrderScreen)?.props.aside, OrderAside)?.props;
+      find(find(await page(), OrderScreen)?.props.aside as ReactNode, OrderAside)?.props;
     as([grant('crm.account.read'), grant('crm.lead.read')]);
     expect((await beside())?.paid).toBeUndefined();
     expect(reads.orderPaid).not.toHaveBeenCalled();

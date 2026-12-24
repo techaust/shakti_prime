@@ -1,9 +1,33 @@
-import { PressOutcomeDto, PressOutcomeInput } from '@shakti/contracts';
+import {
+  DomainError,
+  hasGrant,
+  PressOutcomeDto,
+  PressOutcomeInput,
+  type Principal,
+} from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { getCommand } from '../command/registry';
-import { checkMayRun, checkPerson, storedAnswer } from '../command/run-command';
+import type { AnyCommand } from '../command/define-command';
+import { checkPermission, checkPerson, storedAnswer } from '../command/run-command';
 import { findIdempotentCall } from '../idempotency/store';
 import { parseQueryInput } from './parse-input';
+
+/**
+ * Whether someone may run a command at all, without an input: for a permission named by the input,
+ * any one it can name.
+ */
+function checkMayRun(
+  principal: Principal,
+  command: Pick<AnyCommand, 'name' | 'permission' | 'minScope'>,
+): void {
+  if (typeof command.permission === 'string') {
+    checkPermission(principal, command.permission, command.minScope ?? 'own');
+    return;
+  }
+  if (!command.permission.keys.some((key) => hasGrant(principal.permissions, key, 'own'))) {
+    throw new DomainError('forbidden', `${principal.roleKey} may not run ${command.name}`);
+  }
+}
 
 /**
  * What became of a person's own press whose answer never arrived (docs/06-api.md §1): the page asks

@@ -58,7 +58,8 @@ export const databaseIdempotencyStore: IdempotencyStore = {
       .insert(k)
       .values({
         principalId: request.principalId,
-        // Shared, so a repeat still waits on the row and not here.
+        // The lock lets `findIdempotentCall()`, which may only read, tell a running call from none.
+        // It is shared, so a repeat still waits on the row and not here.
         key: sql`(select ${request.key}::text from pg_advisory_xact_lock_shared(${running(request.principalId, request.key)}))`,
         command: request.command,
         inputHash: request.inputHash,
