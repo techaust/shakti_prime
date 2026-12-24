@@ -290,6 +290,10 @@ const PAIRS: Record<string, readonly string[]> = {
   import_jobs_state_check: ImportJobStateSchema.options,
   import_mapping_templates_kind_check: ImportKindSchema.options,
   import_rows_created_type_check: ImportCreatedTypeSchema.options,
+  // Only a ready row is held back while the others go in.
+  import_rows_held_back_check: ['valid'],
+  // Only a row the job's undo went through says its record was kept.
+  import_rows_kept_in_use_check: ['rolled_back'],
   import_rows_state_check: ImportRowStateSchema.options,
   items_unit_check: ItemUnitSchema.options,
   lead_score_rules_factor_check: ScoreFactorSchema.options,
