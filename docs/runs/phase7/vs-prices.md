@@ -452,6 +452,10 @@ The weight is the frame's, from the merge: `main` and the new shell both added t
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the approval of a price list (tried: read at ₹48,000, live at ₹4,800), a dealer's terms, a kit's lines.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 24-12-2026, the lead: the check is accepted; the last mends
+
+13, 14, 16 and 17 now; 15 with the helper of `fix/fu-read-then-done`, which is this seat's own: when it stands, the screens of this area send `seen` for all six rows of its list (the approval, a dealer's terms, a kit's lines, the withdrawal of a list, an item, a pump's curve). 18 stays. `feat/vs-shell` is on `main` since 17:48 and `feat/vs-kit-rows` is reported: take both in, choose what stands where on a phone (its table names the Catalogue: the HSN code is no figure), measure the weights again, and give the list of pictures. Then `report: vs-prices last`; no further look but the lead's.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 870), Opus 5.6 at high, on `03265d7b4`
