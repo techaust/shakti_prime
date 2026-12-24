@@ -624,12 +624,7 @@ describe('the vendor sheet and the comparison', () => {
       const sheet = await asPrincipal(principalFor(role, [1]), (context) =>
         getVendor(context, { vendorId: cheap.id }),
       );
-      expect(Object.keys(sheet).sort()).toEqual([
-        'contacts',
-        'items',
-        'takenOffByUndo',
-        'vendor',
-      ]);
+      expect(Object.keys(sheet).sort()).toEqual(['contacts', 'items', 'takenOffByUndo', 'vendor']);
       expect(JSON.stringify(sheet)).not.toContain('20.0000');
       expect(sheet.items.map((i) => i.itemId)).toEqual([itemB]);
     }
