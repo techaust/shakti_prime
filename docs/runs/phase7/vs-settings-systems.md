@@ -417,3 +417,8 @@ Read so far, still to be tried on the running app:
 2. Updates that wait and are never sent (the sender stopped) leave "Updates between screens" at Working: only held-back updates are asked (`tasksOf()`).
 3. Records a computer set aside (`heldRows`), for which the owner has an alert, are not in the verdict.
 4. A connection whose every message is turned away, or that has no key, reads Quiet and counts as working.
+
+Tried live by 21:15 IST (states made on the test database, signed calls from a made-up office computer); to be ranked in the final review:
+- "Yes. All connections are working." is said while: 40 updates have not been sent for 3 days; every WhatsApp, Facebook and Google message is turned away at its check; Tally is closed at the office (the computer says it cannot reach it) and the Tally page shows the company green, "Up to date"; 12 Tally records are set aside; the office computer is late.
+- "Facebook turned the page key down" is told as "A lead form is not connected yet"; three failures 20 days old are told as "in the last 24 hours"; with 50 newer failures an older unconnected form vanishes and its row says "Working".
+- The office computer's key: in one answer only (the act's own, not stored by the browser), never in a later page, a reload or the log; a replaced or retired key is refused at once on the same server.
