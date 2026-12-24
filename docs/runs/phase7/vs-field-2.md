@@ -5,9 +5,9 @@
 | Branch | `feat/vs-field-2` on GitHub, from `main` once `vs-field` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it sends a person's own check-ins and colleagues' names to the phone |
-| Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check built by seat 13, Opus 5.6 at high, 23-12-2026 |
-| State | early check reported; the full security suite has one failed file, not of this slice (Report) |
-| Next step | the lead reads the early check and gives a lane with `continue` for the screens |
+| Usage | the outline by the lead on the PC and the brief by seat 6, both Opus 5.6 at high, 23-12-2026; taken out of [`vs-field.md`](vs-field.md) by seat 13, Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 13, Opus 5.6 at high, 23-12-2026 |
+| State | built and reported; the full security suite has to run again on the tree with `main` in it (Report) |
+| Next step | the lead gives an empty database for the full suite; then the review |
 
 ## Brief
 Part two of [the field app's screens](vs-field.md), whole as that brief had it: Check in, Claims, the list of what the phone keeps, and Changes to check, with two small server reads. It stands on part one's parts (`apps/field/src/components`). Read what `vs-field.md` names first, its report, and [the borders](visual-borders.md), whose rows `field` hold where this brief says otherwise. No package is installed.
@@ -128,5 +128,100 @@ No migration of Postgres was needed: the policies and `app_reader`'s grants were
 ### 24-12-2026, the lead: two small ones from the check of part one
 
 N1 and N2 of seat 12's check (`origin/feat/vs-field`, its last part) are yours: the camera does not listen to Back while something covers it, and what the office takes away while a question is open. Take `origin/feat/vs-field` in when the lead has put `main` into it.
+
+### Done but for the last full suite, 24-12-2026, seat 13 (lane 787)
+Built by a slice builder on Opus 5.6 at high, in the cloud VM's worktree `vs-field-2` (Postgres 54331; the full suite on 54334). Skill loaded: `vercel-react-native-skills`. Part one's fixes (`origin/feat/vs-field` at `2e9bac3d6`) came in by one merge commit, `5eb32dc7c`, and `main` to pull request 475 by a second one of the same branch (at `f99657b5d`), `6f2efc34b`. Neither had a conflict, and the lockfile did not move.
+
+**The full security suite passed, exit 0, at `32f0d158d`, before `main` came in.** It has to run once more on the merged tree, and 54334 is used: it needs an empty database. The app has not run on a phone or an emulator: the pictures are its own screens drawn in a browser.
+
+**What was built**
+- **Every staff role can sync.** The pull answered 500 to each role that does not read projects. The sites' read now asks `projects.read` first, so such a person gets their own check-ins and claims, and nothing of a job (`packages/domain/src/sync/collections.ts`). No definer, policy or migration changed.
+- **Check in** (`check-in-screen.tsx`). Today's visits, then the office, then other jobs. The shutter checks in, and the photo is kept from that moment: closing the app while the place is looked for loses nothing. Whoever is in sees since when and where; Check out asks, and names the visits left. Today's and yesterday's check-ins stand under it.
+- **Claims** (`expenses-screen.tsx`, `src/capture/claim-list.tsx`, `claim-page.tsx`, `spend-page.tsx`). Several at once, each kept as it is typed, with "To be paid back to you" above. A claim that was turned down shows its reason ([borders](visual-borders.md)). Save for later is gone.
+- **Kept on this phone** (`/kept`, `kept-screen.tsx`), from Today's strip, Settings and To check: each change and photo by its name and job, how far the one being sent is, and Send now.
+- **Changes to check** (`conflicts-screen.tsx`). Each change by what it was, customer and place. For an answer both sides changed, two values with who and when; one button sends the choices.
+- **An alert that opens a job** closes a question, a sheet or a camera on these screens, by part one's parts. The place, job and spend chosen stay.
+- **The lead's two small ones** (`5cf291af0`), each with tests that failed first.
+  - N1: the camera does not listen to Back while the authenticator code page covers it (`src/capture/device.tsx`).
+  - N2: what is open when the office takes a job away does not open again when the job comes back. Every question and sheet closes as its screen stops drawing it, in one place (`src/components/overlay.tsx`); the cameras of the survey, the checklist and the delivery close with their job.
+  - The same on this slice's screens. **Check in had a real fault here:** with the camera open for a job the office then took away, the shutter would have recorded a check-in at the office. The camera closes now, and the place is chosen again. A claim that is gone, or was sent from the website meanwhile, goes back to the list. In Changes to check, an answer sent again and changed again by the office is asked afresh; before, the old choice was still marked.
+
+**Tests.** The field app has 659 (574 at the early check; the tests of part one's fixes are among them). New files: `day-journeys.test.tsx` 4 (in, the app closed, out; two claims at once with the list sending; one answer mine and one theirs, with an alert between; the pages at 1, 1.3 and 2 times the text), `kept-screen.test.tsx` 4, `change-names.test.ts` 2. Grown: `capture-screens.test.tsx` 14 to 23, `conflicts-screen.test.tsx` 1 to 6, `parts.test.tsx` 25 to 27, `camera.test.tsx` by 1, and `job-routes.test.tsx` by 3 places an alert can find the person and 13 of a job taken away and given back. On Postgres, `field-day.test.ts` now asks for a sync as each of 11 staff roles, 23 tests in all. Put back on the early check's `collections.ts`, five of them fail, so they do hold the fix. No test was skipped or removed; the ones of the old Check in, Claims and To check screens were rewritten for the new ones.
+
+**Checks**
+
+| Check | Exit | Result |
+|---|---|---|
+| `pnpm exec turbo run test:security --concurrency=1 --continue` in full on 54334, clean tree at `32f0d158d`, **before the merge of `main`** | 0 | db 3,847 passed; domain 3,081 passed; web 886 passed, 3 skipped |
+| The same on the merged tree | **not run** | it waits for an empty database |
+| `field-day`, `sync`, `field-jobs` and `phase4-sweep` suites on 54331, merged tree | 0 | 60 passed |
+| The field app's whole suite | 0 | 659 passed |
+| `turbo run typecheck --force` (12 tasks); `pnpm format:check`; `pnpm copy-lint` | 0 each | |
+| `pnpm lint`, whole | 0 | |
+| Unit tests: contracts; domain | 0 each | 383; 4,423 |
+| `check-doc-links.py` | 1 | its one finding came with `main`: `fu-label-files.md` names the path `docs/status-23-12` |
+
+All but the first ran on `5cf291af0`, with both merges in it; only this file changed after it.
+
+**Not run:** the app on a phone or an emulator, and with it TalkBack, the real camera and the store's migration on SQLite; `pnpm build` and `js-budget` (of `apps/web` only a test changed); `db:docs` (no migration); web's unit tests in this lane; the web journeys (no web page changed).
+
+**`EXPLAIN (ANALYZE, BUFFERS)`** of the changed read, as the person, on 54331, before the merge of `main`, with 35,005 projects, 175,000 steps, 69,667 assignments and 2,005 sites:
+
+| `customer_sites` as | Membership | A full page | Since an hour ago |
+|---|---|---|---|
+| Field Engineer, 12 projects | 3.3 ms | 2.1 ms | 2.0 ms |
+| Project Manager, 200 projects | 3.6 ms | 3.4 ms | 2.8 ms |
+| HR Admin, who reads no projects: `sync_project_sites` is never executed | 0.20 ms | 0.10 ms | 0.10 ms |
+
+The other reads are in the early check.
+
+**The sheets,** at commit `0eafce329` and out of the tree since. Each was looked at, at 360 and 320 px and at 1, 1.3 and 2 times the text; the last run found no cut or broken word, and nothing to press under 44 px.
+
+- Check in: [beside the drawing](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-01-check-in.png), [dark and higher contrast](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-02-check-in-looks.png), [sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-03-check-in-sizes.png), [sizes with no place found](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-04-check-in-no-place-sizes.png)
+- Checked in: [beside the drawing, and the question](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-05-checked-in.png), [sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-06-checked-in-sizes.png), [the camera, and the question large](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-07-check-out-question-and-camera-sizes.png)
+- Claims: [the list](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-08-claims.png), [its sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-09-claims-sizes.png), [one claim](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-10-one-claim.png), [its sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-11-one-claim-sizes.png)
+- A spend: [beside the drawing](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-12-a-spend.png), [looks and the camera](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-13-a-spend-looks-and-camera.png), [sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-14-a-spend-sizes.png), [its questions on a small phone](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-15-a-spend-questions-small-phone.png)
+- Kept on this phone: [beside the drawing](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-16-kept.png), [looks](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-17-kept-looks.png), [sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-18-kept-sizes.png)
+- Changes to check: [beside the drawing](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-19-changes.png), [looks](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-20-changes-looks.png), [sizes](https://github.com/techaust/shakti_prime/blob/0eafce329b85a71329d7a600909e4db450948865/docs/14-reviews/2026-12-vs-field-2/day-21-changes-sizes.png)
+
+**Scores,** by my own count, for the reviewer to confirm. Points 6 and 7 have none: axe and the page weight are checks of a web page.
+
+| Screen | 1 | 2 | 3 | 4 | 5 | 8 | 9 | 10 | What keeps it from ten |
+|---|---|---|---|---|---|---|---|---|---|
+| Check in | 10 | 9 | 10 | 10 | 10 | 9 | 8 | 9 | with no place found, Find me again is cut by the foot at 360 px; no pump size |
+| Checked in | 10 | 10 | 10 | 10 | 10 | 9 | 8 | 9 | the main button is Check out, not the next site's check-in |
+| The selfie | 9 | 9 | 10 | 10 | 10 | 8 | 8 | 9 | no real camera; no oval for the face; it says "in or out" even when checking in |
+| My claims | 10 | 10 | 10 | 10 | 10 | 9 | 9 | 9 | at twice the text the first claim is under the first screen |
+| One claim | 10 | 10 | 10 | 10 | 10 | 9 | 9 | 9 | at twice the text on a small phone Add a spend is under the fold |
+| A spend | 10 | 9 | 10 | 10 | 10 | 9 | 9 | 8 | a long list of jobs is not folded; the day is typed, with no calendar |
+| Kept on this phone | 10 | 10 | 10 | 10 | 10 | 9 | 8 | 9 | each photo stands in its change and again in its own list, so the page is long |
+| Changes to check | 10 | 10 | 10 | 10 | 10 | 9 | 9 | 9 | with many changes the main button is far from the first choice |
+
+**Where it differs from the drawing, and why**
+- Checked in: Check out is the main button and Check in again the other, as the brief says; the drawing has "Check in at Dudu" as the main one.
+- No pump size (the brief). No "Found just now" line, and no distance beside a past check-in: the pull does not send it.
+- Other jobs are folded under "Show 3 other jobs". The drawing leaves them out.
+- The shutter checks in, with no second look at the selfie. This is the brief's.
+- Money shows its paise. New claim has no plus sign: the app has no such icon.
+- The label is "On this phone only", the brief's words, where the drawing has "Not sent yet".
+- The company is a choice of buttons, not a list that opens, and stays fixed once a receipt is kept under it.
+- No answer is chosen beforehand in Changes to check, and pressing the button with one missing says so. The drawing starts on "yours"; a choice nobody made could then overwrite a colleague's answer.
+- While it sends, the page keeps its title and a band says so. What has gone stays on the list, marked Sent, until the person leaves it.
+- There is no count beside "Spends" (`08-design-system.md`: a section's note is never a count of its own rows).
+
+**Decisions the brief did not settle**
+- A new spend starts with no category chosen, and on office spending until a job is chosen.
+- Sending a claim does not ask first. A claim already sent is not opened from the list.
+- Correct the checklist shows only when the office sent it back; one not yet signed off offers to open it. A step whose checklist is not on the phone has only Take it off the list, as in the sheet.
+- The button "Take my photo and check in" is 26 characters, two over the limit for a button's words. It is the brief's own label, its key is not on `copy-lint`'s list, and on one line it fits at 320 px.
+
+**For the lead**
+1. **The early check's red file is settled.** The coordinator ran the domain suite alone on a fresh database at `cd0c53cdc`, as CI does: `tax.test.ts` passed, 12 of 12. In this lane's full run it passed too.
+2. **A test that fails by chance on any branch.** That same run had 3,080 passed and 1 failed: `packages/domain/tests/commands/dispatch.test.ts:1388` checks that no event matches `/500(\.00)?\b/`, and the random id `01a2a500-ac82-…` matched it. A mend would look for the quoted value, as line 1395 does. I left the file alone.
+3. **A photo that lands while a sync runs.** The engine answers that it is busy, so the change that names the photo waits for the loop's next round, up to 5 minutes. Send now asks once more by itself; without it the wait stays. The loop is not this slice's to change.
+4. `FIELD_MIN_APP_VERSION` rises with the first release, as the early check says.
+5. The words "checks you in or out" of the selfie camera (`checkIn.whoSees`) could be split in two.
+
+**Documents:** `phase4.md` §7.4 and §8.5, `06-api.md` §3.2.
 
 ## Review
