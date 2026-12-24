@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { rejectSuggestion } from '../../actions/agents';
-import { loadConciergeDraft } from '../../actions/concierge';
+import { loadConciergeDraft, recheckConciergeDraft } from '../../actions/concierge';
 import { momentValues } from '../../components/date-time';
 import { PartFailure } from '../../components/calling/signal';
 import { useCommand, useQuery } from '../../components/screens/use-command';
@@ -16,19 +16,21 @@ export type Draft = NonNullable<ConciergeDraftDto['draft']>;
 /**
  * The reply the WhatsApp Concierge drafted to the customer's newest message
  * (docs/03-roadmap-appendix/phase2.md §7.2, A3), for the person whose Agent Inbox holds it; null
- * without one (in Shadow there never is). It is read with the chat, and again each time the chat is
- * (`reads`). Nothing reaches the customer before the person decides, and each decision runs as that
+ * without one (in Shadow there never is). The assistant files it some seconds after the customer
+ * wrote, so it is read with the chat and each time the chat is read again (`reads`), quietly where
+ * nobody asked for that. Nothing reaches the customer before the person decides, and each decision runs as that
  * person through the inbox's own.
  */
 export function useDraft({
   entityId,
   threadId,
-  reads,
+  reads: { count, quiet },
   off,
 }: {
   entityId: number;
   threadId: string;
-  reads: number;
+  /** How often the chat was read, and whether the last time was by itself. */
+  reads: { count: number; quiet: boolean };
   /** The person cannot answer the chat, so no draft is asked for. */
   off: boolean;
 }) {
@@ -37,13 +39,13 @@ export function useDraft({
   const read = useCallback(() => {
     if (off) return;
     load(
-      () => loadConciergeDraft({ entityId, threadId }),
+      () => (quiet ? recheckConciergeDraft : loadConciergeDraft)({ entityId, threadId }),
       (data) => {
         setDraft(data.draft);
       },
     );
-  }, [load, entityId, threadId, off]);
-  useEffect(read, [read, reads]);
+  }, [load, entityId, threadId, off, quiet]);
+  useEffect(read, [read, count]);
   const drop = useCallback(() => {
     setDraft(null);
   }, []);

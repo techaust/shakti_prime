@@ -129,7 +129,11 @@ export const LeadPageDto = z
     /** Where the lead came from, by the source's name; null when nobody recorded it. */
     source: z.string().nullable(),
     /** Who looks after the lead. */
-    owner: z.object({ id: IdSchema, name: z.string().nullable() }).strict().nullable(),
+    /** Who looks after the lead, and whether that is the reader. */
+    owner: z
+      .object({ id: IdSchema, name: z.string().nullable(), isReader: z.boolean() })
+      .strict()
+      .nullable(),
     /** The open stages in order, then Won or Lost once the lead ended there. */
     stages: z.array(LeadStageDto),
     waitsFor: LeadWaitDto.nullable(),

@@ -300,6 +300,8 @@ export function useDialling(
   }, [offered, ok, live, leaving, dial, entityId, opportunityId, customerName]);
 
   return {
+    /** Whether Call is offered has been answered for the lead's company. */
+    known,
     offered,
     turnedOff,
     /** The caller's own phone, which rings first, is on their profile. */

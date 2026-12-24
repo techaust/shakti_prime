@@ -384,6 +384,12 @@ describe('what the page says of a lead', () => {
     });
   });
 
+  it('who looks after it, and whether that is the reader', async () => {
+    const lead = await newLead();
+    expect((await load(owner, lead)).owner).toMatchObject({ id: owner.id, isReader: true });
+    expect((await load(gm, lead)).owner).toMatchObject({ id: owner.id, isReader: false });
+  });
+
   it('the chats of its own company, and the sizes people made', async () => {
     const lead = await newLead();
     await chat(lead, new Date(NOW.getTime() - HOUR));

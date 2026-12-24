@@ -132,7 +132,14 @@ export async function loadLeadPage(
     score: lead.score,
     createdAt: lead.createdAt.toISOString(),
     source: names.source,
-    owner: lead.ownerId === null ? null : { id: lead.ownerId, name: names.owner },
+    owner:
+      lead.ownerId === null
+        ? null
+        : {
+            id: lead.ownerId,
+            name: names.owner,
+            isReader: lead.ownerId === ctx.principal.id,
+          },
     stages: stageLine({ ...lead, state }, stages, history.steps),
     waitsFor: leadWaitsFor(
       {

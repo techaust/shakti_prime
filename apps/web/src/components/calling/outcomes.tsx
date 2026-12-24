@@ -135,6 +135,13 @@ export function Outcomes({
   const t = useTranslations('calling.outcomes');
   useLoadedAhead(OPENS_LATER);
   const suggestedNote = useId();
+  // The button that was pressed goes off with its press, and the keyboard would be left at the
+  // start of the page: it stays with the outcomes.
+  const list = useRef<HTMLUListElement>(null);
+  const waits = call.logging.onItsWay;
+  useEffect(() => {
+    if (waits && list.current?.contains(document.activeElement)) list.current.focus();
+  }, [waits]);
   const { lead, logging } = call;
   if (lead?.canLog !== true) return null;
   const { picked, saving, onItsWay, leaving, failure } = logging;
@@ -161,7 +168,11 @@ export function Outcomes({
         <p className="text-text-muted">{t('none')}</p>
       ) : (
         // Two beside each other, or one where large letters would break a word.
-        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(8.5rem,50%-0.25rem)),1fr))] gap-2 @2xl:grid-cols-4">
+        <ul
+          ref={list}
+          tabIndex={-1}
+          className="grid outline-none grid-cols-[repeat(auto-fit,minmax(min(100%,max(8.5rem,50%-0.25rem)),1fr))] gap-2 @2xl:grid-cols-4"
+        >
           {outcomes.map((outcome) => {
             const suggested = outcome.id === marked;
             return (

@@ -1,6 +1,6 @@
 import type { ThreadViewDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
+import { isAnswered, lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
 
 /** A page of a chat whose messages are named by a number, newest first. */
 const page = (ids: number[], nextCursor: string | null = null, lastInboundAt = 't1') =>
@@ -50,5 +50,29 @@ describe('an open chat read again', () => {
     expect(lastOf(page([5]))).toBe(lastOf(page([5])));
     expect(lastOf(page([6]))).not.toBe(lastOf(page([5])));
     expect(lastOf(page([5], null, 't2'))).not.toBe(lastOf(page([5])));
+  });
+});
+
+describe('whether the customer’s last words are answered', () => {
+  const said = { direction: 'inbound', sentBy: null };
+  const ours = { direction: 'outbound', sentBy: 'a person', isOffer: false, status: 'sent' };
+  const of = (...messages: object[]) => ({ messages }) as unknown as ThreadViewDto;
+
+  it('is so once one of our people wrote after them', () => {
+    expect(isAnswered(of(ours, said))).toBe(true);
+    expect(isAnswered(of(said, ours))).toBe(false);
+    expect(isAnswered(of(said))).toBe(false);
+    expect(isAnswered(of())).toBe(false);
+  });
+
+  it('is not so by an offer sent to many, by the system or by a reply that did not go out', () => {
+    for (const over of [
+      { isOffer: true },
+      { sentBy: null },
+      { status: 'failed' },
+      { status: 'refused' },
+    ]) {
+      expect(isAnswered(of({ ...ours, ...over }, said))).toBe(false);
+    }
   });
 });

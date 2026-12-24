@@ -503,6 +503,24 @@ describe.each(screens)('$name, one lead after another', ({ start, toOutcomes }) 
     expect(heading()).toContain(NAMES.a);
     await sendNow();
     expect(calls('logCall')).toHaveLength(0);
+    // The result given instead was meant: it is of the same call, and is asked nothing.
+    await press('3');
+    expect(asked()).toBeNull();
+    await sendNow();
+    expect(last('logCall').input.opportunityId).toBe(leadId('a'));
+  });
+
+  it('waits with Call until it is known whether the company has a line', async () => {
+    atOnce.delete('dialReadiness');
+    await start();
+    expect(callButton().disabled).toBe(true);
+    await press('d');
+    expect(calls('dialNumber')).toHaveLength(0);
+    await last('dialReadiness').ok(READY);
+    expect(callButton().disabled).toBe(false);
+    await press('d');
+    expect(calls('dialNumber')).toHaveLength(0);
+    expect(calls('dialCall')).toHaveLength(1);
   });
 
   // An outcome belongs to a customer somebody was called about (the review of vs-leads, finding 1).
@@ -1086,6 +1104,19 @@ describe('Converting, a lead on its way', () => {
     expect(calls('loadLeadPage')).toHaveLength(1);
     await arrive('b');
     expect(host.querySelector('nav a[aria-current]')?.textContent).toContain(en.leadPage.tab.size);
+  });
+
+  it('keeps the keyboard with the outcomes once one of their buttons is pressed', async () => {
+    await mount(converting());
+    await press('l');
+    const pressed = button('Not reachable');
+    pressed.focus();
+    await click(pressed);
+    await answer(NOT_CALLED.save);
+    await act(() => new Promise((resolve) => setTimeout(resolve, 60)));
+    expect(button('Not reachable').disabled).toBe(true);
+    const list = button('Not reachable').closest('ul');
+    expect(document.activeElement).toBe(list);
   });
 
   it('keeps the lead open once its call is saved', async () => {
