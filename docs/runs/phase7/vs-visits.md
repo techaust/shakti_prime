@@ -368,6 +368,9 @@ Points 1, 3, 4 and 5 hold on each screen, and so does 7 in page weight; Lighthou
 
 `fix/fu-read-then-done` ("what a person read is what happens") is left to this slice's fix round, on the coordinator's word.
 
+### 24-12-2026, seat 7 (lane 824): dark
+The seven specs in `desktop-dark`, in the Linux image on `9bc9fa4b0` and a new database: **45 passed, 2 skipped**. Every new picture was opened beside its light one and the drawing, whose pictures here are light. The screens are the same part for part, the bands, badges, clash cards and field borders keep their meaning and can be read, axe is clean in the journeys, and nothing had to change. The scores stand as in light, the two at 8 with them. Seen and left, the kit's: a neutral badge (*Training*, *Customer*) hardly stands out from the page in dark; its text can be read. `orchestrator-late-notice` keeps its old picture until vs-shell is taken in, as in light.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
