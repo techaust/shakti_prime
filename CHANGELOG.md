@@ -17,6 +17,29 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#486** (24-12-2026) Two slices, and one test of the masking that no longer fails by chance:
+  - fu-leave-cancel: HR cancels approved leave, all of it or from a day on, after a question that names the days that come back, the visits it touches and the salary sheets already made, and a person takes back leave nobody has decided; the balance, the visit schedule and the salary check follow; whoever books visits is told of approved leave from today on, never of days gone by nor of its kind; a visit saved over leave names the clash and needs a reason. Migrations 0466 to 0469;
+  - fu-team-day: a team's figures count each person's work of the days they were in the team, and the team lead's Home says who joined, left or came back; where nobody has a target the list says why. Migrations 0470 and 0471;
+  - a journey notes every picture that changed and fails at its end, in place of stopping at the first.
+- **#485** (24-12-2026) Three slices, holding #484 and #477:
+  - fu-calls-lists: a vendor or an item a person archived never comes back by a file, two people who add files at the same moment never add somebody twice (the second is asked), and names match across scripts. Migrations 0461 to 0464;
+  - fu-missing-papers: the check of missing papers answers only about a project the asker may read, of the company and the customer named, and what waits to be sent goes out until nothing waits. Migration 0465;
+  - fu-aged-suites: the suites hold on a database that has been used for weeks; the Tally connector's slow cases have a limit of their own on Windows.
+- **#482** (24-12-2026) The merge workflow reads the lockfile (fu-lockfile-judged): a pull request waits for the owner's `checks-ok` when its `pnpm-lock.yaml` brings something other than plain packages of the public registry, or a new package with a program the checks could run by mistake; ordinary updates still merge themselves.
+- **#479** (24-12-2026) Two slices, in place of #473:
+  - vs-field: the field app's sign-in, Today, the job and its work in the approved look, with one thing to do next always in sight; a question, a sheet or a camera writes only to the job it was opened on;
+  - fu-phone-signout: at every sign-out what the phone read from the office leaves it, work not sent stays for its owner for at most 30 days, and the office is told of a sign-out as soon as there is a signal.
+- **#483** (24-12-2026) Three slices:
+  - fu-customers-across: a team lead of two companies sees both teams' work when viewing both, each lead names its company, and a guard names every read that covers several companies;
+  - vs-labels-mail: labels in pure black on white in the approved layout, and eleven emails in one plain form, from "Shakti Prime" or the company that orders. Migration 0459;
+  - fu-stock-lists: goods on the road are "dispatched", a count says which bin a serial number came from, and movements of one moment stand in their order. Migration 0460.
+- **#481** (24-12-2026) Teams can be made and used (fu-teams): Settings › Teams makes, renames and archives a team and puts people in it; a person's leads, customers, open tasks and inbox items come along; a sizing outside its limits always finds a reviewer or says why there is none. Migrations 0455 to 0458.
+- **#480** (24-12-2026) Four slices, holding #476:
+  - fu-error-words: the error sentences are asked for once and kept, so a staff page weighs about half, and a failure is never without its sentence;
+  - vs-public: the landing page, the sign-in pages and the privacy notice in the approved look; a prepared sign-in link can no longer lead to another site;
+  - fu-settings-safety: work not saved is asked about before a link, Back or a reload, by one guard; a list that fails shows nothing of another company; serious settings ask first;
+  - fu-told-before: a drafted WhatsApp reply knows which message it answers and is marked when a later one came; a refusal is never lost; cancelling an order says beforehand what becomes of its project and visits.
+- **#478** (24-12-2026) The secret scan's list holds three fingerprints of a made-up name in a test.
 - **#475** (24-12-2026) Two slices:
   - fu-visits-end: every way a project ends cancels its visits still to come and tells the engineers and crews of the confirmed ones, after a question that says how many and is refused when the number changed; a customer's pick of a time that is gone leaves no promise in the assistant's reply, and a reply that offers times of an ended project cannot be approved. Migration 0452;
   - fu-orders-without-prices: the Inventory Manager opens every order of their companies, dealers' own too, without a price, a total, a payment, a loan's amount or a dealer's credit, and takes it to Send off; the role no longer holds `pricing.read`, while the catalogue opens for `catalogue.write` too; a delivery's total stays for the e-way bill and the challan; the download of orders waiting for stock works past 500. Migrations 0453 and 0454.
