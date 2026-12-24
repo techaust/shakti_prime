@@ -4,7 +4,7 @@ import { FailedState } from '@shakti/ui/failed-state';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
-import type { ErrorKey } from '../../i18n/types';
+import { useErrorWords } from '../../i18n/use-error-words';
 import type { CommandFailure } from './use-command';
 
 /**
@@ -12,7 +12,7 @@ import type { CommandFailure } from './use-command';
  * the page stays, and Try again reads it anew.
  */
 export function ReadFailed({ title, failure }: { title: string; failure: CommandFailure }) {
-  const errors = useTranslations('errors');
+  const words = useErrorWords(failure.sentence === undefined ? failure.error : undefined);
   const app = useTranslations('app');
   const t = useTranslations('common');
   const router = useRouter();
@@ -20,9 +20,7 @@ export function ReadFailed({ title, failure }: { title: string; failure: Command
   return (
     <FailedState
       title={title}
-      detail={errors(
-        errors.has(failure.error as ErrorKey) ? (failure.error as ErrorKey) : 'internal',
-      )}
+      detail={failure.sentence ?? words(failure.error, { reference: failure.reference })}
       {...(failure.reference === undefined
         ? {}
         : { reference: app('reference', { reference: failure.reference }) })}

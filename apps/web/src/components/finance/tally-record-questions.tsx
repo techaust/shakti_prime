@@ -77,9 +77,11 @@ export function UndoMatch({
 }) {
   const common = useTranslations('common');
   const shell = useTranslations('shell');
-  const errors = useTranslations('errors');
   const button = useRef<HTMLButtonElement>(null);
-  const { ask, run, question, refused } = useAsking(unlinkVoucher);
+  const { ask, run, question } = useAsking(unlinkVoucher, {
+    reason: 'concurrent_change',
+    key: 'reconciliation_link_changed',
+  });
   return (
     <>
       <MoreMenu
@@ -90,9 +92,6 @@ export function UndoMatch({
       />
       <Question
         {...question}
-        {...(refused === 'concurrent_change'
-          ? { error: errors('reconciliation_link_changed') }
-          : {})}
         serious
         title={words.title}
         detail={words.detail}

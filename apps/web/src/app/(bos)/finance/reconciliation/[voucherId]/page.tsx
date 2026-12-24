@@ -82,7 +82,7 @@ export default async function FindOrderPage({
         ) : (
           <ReadFailed
             title={t('find.failed')}
-            failure={{ error: record.error, reference: record.reference, attempt: 0 }}
+            failure={firstFailure(record) ?? { error: 'internal', attempt: 0 }}
           />
         )}
       </Page>

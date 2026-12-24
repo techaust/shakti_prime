@@ -25,6 +25,7 @@ import { formatCount, formatRupees } from '../../../../../screens/format';
 import { visibleNav } from '../../../../../screens/menu-access';
 import { messagesHref } from '../../../../../screens/messaging/links';
 import { moneyCompany, recordId } from '../../../../../screens/money-company';
+import { firstFailure } from '../../../../../screens/result';
 import { orderHref } from '../../../../../screens/orders';
 import { paymentsDueHref, paymentsDuePlace } from '../../../../../screens/payments-due';
 
@@ -73,7 +74,7 @@ export default async function CustomerDuesPage({
       <Page title={t('tabTitle')} back={back} width="detail">
         <ReadFailed
           title={t('failed')}
-          failure={{ error: dues.error, reference: dues.reference, attempt: 0 }}
+          failure={firstFailure(dues) ?? { error: 'internal', attempt: 0 }}
         />
       </Page>
     );

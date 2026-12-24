@@ -93,7 +93,7 @@ export function DownloadPayments({
           },
           {
             onFailed: (failure) => {
-              toast.error(failureText(failure) ?? '');
+              toast.error(failureText(failure));
             },
           },
         );

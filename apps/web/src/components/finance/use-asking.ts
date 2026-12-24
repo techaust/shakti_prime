@@ -6,9 +6,10 @@ import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { ActionResult } from '../../actions/result';
+import type { ErrorKey } from '../../i18n/types';
 import { useCommand } from '../screens/use-command';
 import { LIST_PLACE } from './list-place-id';
-import { useFailureText } from './use-failure-text';
+import { useFailureWords } from './use-failure-text';
 
 /**
  * A question of a money screen before its command runs. `question` goes to the kit's `Question`:
@@ -17,13 +18,20 @@ import { useFailureText } from './use-failure-text';
  * again, or `to` opened; a refused one reads it again as the question is put away, since somebody
  * else may have changed the record. With no signal nothing is read, which would lose the page.
  */
-export function useAsking<T, I>(action: (input: I, key?: unknown) => Promise<ActionResult<T>>) {
+export function useAsking<T, I>(
+  action: (input: I, key?: unknown) => Promise<ActionResult<T>>,
+  /** A refusal the question says with a sentence of its own: the reason and that sentence's key. */
+  own?: { reason: string; key: ErrorKey },
+) {
   const common = useTranslations('common');
   const router = useRouter();
-  const failureText = useFailureText();
   const [opening, setOpening] = useState(0);
   const [open, setOpen] = useState(false);
   const { run, pending, failure } = useCommand(action, String(opening));
+  const refusal = useFailureWords(
+    failure,
+    own !== undefined && failure?.error === own.reason ? own.key : failure?.error,
+  );
   const done = useRef(false);
 
   // The act may take away its own button, and the focus with it.
@@ -60,10 +68,8 @@ export function useAsking<T, I>(action: (input: I, key?: unknown) => Promise<Act
         if (!next && failure !== undefined && failure.error !== 'connection_lost') router.refresh();
       },
       pending,
-      error: failureText(failure),
+      error: refusal,
       failed: common('openFailed'),
     },
-    /** The refusal, for a question that words one of its own. */
-    refused: failure?.error,
   };
 }

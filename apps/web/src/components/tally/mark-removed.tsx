@@ -36,7 +36,7 @@ export function MarkRemoved({
   const [counts, setCounts] = useState({ recordsMarked: count, paymentsUndone: 0 });
 
   useEffect(() => {
-    if (recount.failure !== undefined) toast.error(failureText(recount.failure) ?? '');
+    if (recount.failure !== undefined) toast.error(failureText(recount.failure));
   }, [recount.failure, failureText]);
 
   return (

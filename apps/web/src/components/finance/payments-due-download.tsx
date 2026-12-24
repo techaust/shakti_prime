@@ -48,7 +48,7 @@ export function PaymentsDueDownload({ entityId, kind }: { entityId: number; kind
       },
       {
         onFailed: (failure) => {
-          toast.error(failureText(failure) ?? '');
+          toast.error(failureText(failure));
         },
       },
     );
