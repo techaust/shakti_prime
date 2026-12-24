@@ -4,7 +4,6 @@ import type { ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { SentWith } from '@shakti/contracts';
 import type { ActionResult } from '../../actions/result';
-import { signInPath } from '../../session-gate';
 import { lookAgain } from './company-look';
 import { useOpenedFor } from './opened-for';
 import { settle } from './settle';
@@ -44,18 +43,21 @@ export function formKeyFor(
 }
 
 /**
- * Where a failed answer sends the person, if anywhere: an ended sign-in (`unauthorized`) goes to
- * sign-in, which brings them back to this screen afterwards (WEB-7, WEB-V1). Any other failure
- * stays on the screen.
+ * Leaves for sign-in when the answer says the person's sign-in has ended (`signInAfter()`). The way
+ * back is worked out by code fetched at that moment, as every page with a form would carry it; if
+ * it does not come, the person signs in without one.
  */
-export function signInAfter(error: string, pathname: string): string | undefined {
-  return error === 'unauthorized' ? signInPath(pathname, 'session_ended') : undefined;
-}
-
-/** Leaves for sign-in when the answer says the person's sign-in has ended. */
 export function leaveIfSignedOut(error: string): void {
-  const to = signInAfter(error, window.location.pathname);
-  if (to !== undefined) window.location.assign(to);
+  if (error !== 'unauthorized') return;
+  const { pathname } = window.location;
+  void import('./sign-in-after')
+    .then(
+      (m) => m.signInAfter(error, pathname),
+      () => undefined,
+    )
+    .then((to) => {
+      window.location.assign(to ?? '/sign-in?reason=session_ended');
+    });
 }
 
 /**

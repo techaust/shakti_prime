@@ -20,7 +20,7 @@ import { askedConversation, askHref } from '../../screens/ask';
 import { formatDateTime } from '../../screens/format';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
-import { signInAfter } from '../screens/use-command';
+import { signInAfter } from '../screens/sign-in-after';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';

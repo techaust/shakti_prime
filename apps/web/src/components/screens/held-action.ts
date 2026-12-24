@@ -1,6 +1,7 @@
 import type { ActionResult } from '../../actions/result';
 import { settle } from './settle';
-import { signInAfter, type CommandFailure } from './use-command';
+import { signInAfter } from './sign-in-after';
+import type { CommandFailure } from './use-command';
 
 /** How long a press is kept on the page before it is sent. */
 export const HOLD_MS = 10_000;

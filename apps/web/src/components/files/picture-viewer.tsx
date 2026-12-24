@@ -10,7 +10,7 @@ import {
   type ComponentType,
 } from 'react';
 import { openFile } from '../../actions/files';
-import { signInAfter } from '../screens/use-command';
+import { signInAfter } from '../screens/sign-in-after';
 import { createPicture, viewOf, type SignFile, type ViewedFile } from './picture';
 import type { PictureDialog } from './picture-dialog';
 import { PictureFrame, PictureSteps, TOUCH } from './picture-frame';

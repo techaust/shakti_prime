@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formKeyFor, runKeyFor, signInAfter, type FormKey } from './use-command';
+import { signInAfter } from './sign-in-after';
+import { formKeyFor, runKeyFor, type FormKey } from './use-command';
 
 describe('formKeyFor', () => {
   let made = 0;

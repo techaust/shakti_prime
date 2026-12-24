@@ -8,7 +8,8 @@ import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
-import { signInAfter, type CommandFailure } from '../screens/use-command';
+import { signInAfter } from '../screens/sign-in-after';
+import type { CommandFailure } from '../screens/use-command';
 
 /**
  * The text box of `/voice` when a talk cannot be held (docs/03-roadmap-appendix/phase2.md §7.5):
