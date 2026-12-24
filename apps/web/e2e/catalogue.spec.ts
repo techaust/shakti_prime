@@ -120,9 +120,9 @@ test.describe('as an Executive, acting for every company', () => {
         .last()
         .getByRole('button', { name: /^Take back/ })
         .click();
-      const question = page.getByRole('dialog', { name: /^Take back GST/ });
+      const question = page.getByRole('alertdialog', { name: /^Take back GST/ });
       await expect(question).toContainText(left === 1 ? 'goes on' : 'Nothing else applies');
-      await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+      await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
       await question.getByLabel('Why you take it back').fill('Typed for a journey');
       await question.getByRole('button', { name: 'Take it back' }).click();
       await expect(row).toHaveCount(left);
