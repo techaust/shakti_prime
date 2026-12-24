@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B: figures people are measured by ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 12 (lane 738), Opus 5.6 at high, 23-12-2026; the early check built on seat 4 and finished on seat 16, Opus 5.6 at high |
-| State | early check reported on 24-12-2026: points 1 to 3 built and checked, no screen yet |
-| Next step | the lead reads the early check; then a lane with a fresh database builds point 4 |
+| State | done reported on 24-12-2026, points 1 to 4 |
+| Next step | two reviews; then the lead takes the tip of `fix/fu-teams` in and has the Linux image make the baseline `home-team-changed` |
 
 ## Brief
 **The owner, 23-12-2026:** a team's figures and targets count work for the team a person was in on the day they did it, not for the team they are in now. **Needs:** `fix/fu-teams`, which lets an Executive move people between teams.
@@ -335,5 +335,40 @@ Eleven changes, each made alone to a function and then taken back, are each caug
 ### 24-12-2026, the lead's answers to the early check
 
 Approved: the record, its writer and the definers stand; the three decisions too. Go straight on with point 4: the screens, the copy and the help. `fix/fu-teams` now stands on today's `main` with the settings, the public pages and the error sentences (migrations 0455 to 0458): take its tip in, and number after it. A failure's sentence comes from `useSayError()` and `useErrorWords()` now, never from `useTranslations('errors')`.
+
+### 24-12-2026, done, seat 16
+
+Point 4 is built, on `fix/fu-teams` at `5c0bdc0e6` (lane 829, Opus 5.6 at high).
+
+**The merge.** The migrations are now `0459_fu_team_day` and `0460_fu_team_day_rls`, with their SQL unchanged. The branch still held those of `fix/fu-teams` under their old numbers, so the renumbering first moved them as this slice's; they are equal word for word to 0455 to 0458, and were left out of a second run. No later migration redefines a function of 0460. No file of either side was lost: against the tip only this slice's own files differ, and `team-move-explain.ts` and `team-day-explain.ts` both stand.
+
+**Built:**
+- **Home of the Sales Team Lead** (`apps/web/src/components/home/sections.tsx`, `teamStay()` in `apps/web/src/screens/home.ts`): under a name, on the cards and in the table, "Joined on", "Left on", "In the team from … to …" or "Came back on", with the date in India; and under the team's name, once, "Each person's figures here are for the time they were in this team."
+- **Help** (`apps/web/help/targets.md`): the brief's sentence, and one that says a report follows the records you can see now and Home follows the days.
+- **Journeys:** a new one in `targets.spec.ts`, as a team lead of their own (`teamDayLead`, `e2e/setup/team-day.ts`), with the five kinds of person, their calls and the lines. The seed dates every other team since long before, or every page would say that all had joined today.
+- **Documents:** PRD (TEL-06's acceptance), `phase1.md` §9, TESTING §5, the new numbers in DATABASE and the dictionary.
+- **Tests:** 4 for `teamStay()` and 2 for the page, beside the 2 of seat 4.
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| Full security suite on its own fresh database (54340), on `f74252700` | rc=0 at 02:07:18, INTEGRATION PARTIAL: db 3,920 passed in 122 files, domain 3,403 in 206, web 862 passed and 3 skipped in 77; `db:verify` rc=0. After it only empty commits and this report |
+| `pnpm typecheck`; lint of `packages/domain`, `packages/db`, `packages/contracts`, `apps/web/e2e`, `components/home`, `screens` | rc=0 |
+| Unit tests of every package, forced | rc=0: domain 4,426, web 3,044 and 1 skipped, contracts 382, db 240, ui 253, tokens 209, tally-connector 148 and 1 skipped, voice-agent 71, voice 51, copy-lint 20 |
+| `pnpm build`, `js-budget`, `copy-lint`, `format:check`; `db:docs` and `db:generate` with nothing to write | rc=0 |
+| Journeys on the fresh database (54332), desktop light, dark and phone, pictures not compared: `targets`, `teams`, `calling`, `handover`, `help` | 151 passed, 4 skipped by `help.spec.ts` itself. The 151 hold the sign-ins and 3 runs of a throwaway spec that only took a picture |
+| `check-doc-links.py` | rc=1: `docs/runs/phase7/fu-label-files.md` names a branch (status-23-12) that the script takes for a missing file. It came with `fix/fu-teams` |
+
+**Two things the lead must do or know:**
+- **`home-team-changed` has no baseline** in any project, so CI fails until the Linux image makes the three. With this VM's own browser every existing picture of `targets.spec.ts` and `teams.spec.ts` differs; each has the same size as its baseline, and the one looked at (`home-team-lead`, light) differs only in how letters are drawn. No existing baseline is expected to change; the image must confirm it.
+- **`teams.spec.ts` fails on this branch as it stands:** its first sign-in waits for a sentence the public pages replaced. `fix/fu-teams` has corrected it since `5c0bdc0e6`. The journeys above ran with that corrected file, which was not committed here; taking the tip in again brings it.
+
+**Not run:** the comparison of pictures in the Linux image, the other journeys, Lighthouse, gitleaks. The plans at size were not measured again after the merge; the SQL they measured is the same.
+
+**Decisions the brief did not settle:**
+- Somebody who came and left on one day reads "In the team on {date}", since "from" and "to" the same day says it badly.
+- The line reads only the two dates, never `inTeam`: somebody in the team whose role logs no calls is not said to have left.
+- The acceptance sheet of the Sales Team Lead is unchanged: its two steps are still true.
 
 ## Review
