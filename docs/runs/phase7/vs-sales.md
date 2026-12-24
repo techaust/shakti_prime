@@ -494,6 +494,16 @@ Seat 1's review of the screens is being written beside this; its findings come i
 
 ## Review
 
+### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
+
+**Being written; the high findings come first.** Judged: the code of `f677c4779`, the production build, a slow line and lost answers made by hand, two people at once, and what stood on the screen held against the row in the database. Paths are under `apps/web/src/components/`.
+
+#### High
+| # | Where | What goes wrong for whom, and how it was seen | Smallest fix |
+|---|---|---|---|
+| S1 | `sales-builder/sales-builder.tsx` `makeIt()` and `MakeFailed`, `quotes/quote-builder.tsx` `makeQuote()`, `orders/order-builder.tsx` | **"The order was not made" over an order that was made, and the way out makes a second one.** The answer to Make the order is lost. The band says "The order was not made. The answer did not arrive"; `SS/SO/…/0014` over 56,000.00 is stored. The person changes 2 to 3 and presses again: "This form was already sent with different details. Refresh the page and try again." They refresh, the lines are gone and nothing names the first order; they type them anew. Stored: two drafts for one dealer, 56,000.00 and 84,000.00. The same with a quote: two live quotes on one lead. Pressing again without a change is right (one order, and it opens) | After an answer that never came (`answerLost()`), do not say "not made": say that it is not known, and lock the lines until the same press has its answer (Try again replays it and opens the document). If they may be changed, first ask what became of the first press |
+| S2 | `quotes/quote-screen.tsx` (`useState(initial)`, `key={quote.data.id}`), `orders/order-screen.tsx`, `quotes/send-dialog.tsx`, the four questions | **After a lost answer or a refusal the page goes on telling the old state, with its button.** (a) Record as sent, answer lost, dialog closed: "Not sent yet … Send it", stored `sent`. Send once more: "This quote can't do that in its current status. Refresh the page", and still "Not sent yet". (b) Withdraw, lost: the page offers Send for a withdrawn quote. (c) Cancel this order, lost, then Keep the order: "Not confirmed yet, Confirm the order" over a cancelled order. (d) Another person withdraws or replaces the quote, cancels, confirms or releases the order: the press is refused, rightly, and the page behind keeps the old truth, also after a second and a third press. The person tells the customer on the phone something that is no longer so | Whenever a command ends in anything but a yes, read the record again and show it (`router.refresh()` does it only if the state follows: put `state` and `stateChangedAt` in the quote page's `key`, as the order page has it); then say what it is now and who changed it |
+
 ### 24-12-2026, seat 20 (lane 987): the data alone, Opus 5.6 at high
 
 **Verdict: for the data, yes, it may go to the prep, on one condition.** On this branch no role read an order, a quote, a price, a total or a credit figure it should not, and none was refused one it should have. The condition is finding 1: the prep joins the payment gate with `feat/vs-stock`'s. Findings 2 to 4 are on `main` too and do not hold this slice back; finding 2 has no owner yet. (The commit named "review: vs-sales data", 6686d9fbe, was an early state.)
