@@ -419,4 +419,10 @@ assertAsRead(ctx, { seen, now, dto, by: { id, at }, reason? }): Promise<void>
 
 **Not done:** answers 2 to 5. No page but `/design` uses the notice yet, so it is tried with the kit's words and not on a real screen. Skill loaded: `vercel-react-best-practices`.
 
+### 24-12-2026, the lead: the helper is accepted, and what comes next
+
+Exactly the shape it needs: facts through the reader's own DTO, so nobody learns a rate from a refusal. **Decisions:** both helpers stay, `changedMeanwhile()` for lists of named things (`feat/vs-settings-work`), this one for the facts of a record; AGENTS §5 names both, with one sentence for which is when. The three choices left to overrule stand. A clean run of the suites is GitHub's, at the join; the pictures are the lead's.
+
+**The command side of the 75 now,** the high ones first, without the six of the prices: on this branch, in commits by area, each with its two-connection test, and the list in the tests of the screens that do not send it yet. `report: fu-read-then-done commands` when the high ones stand (they merge then), and `done` for the rest. Seat 15 reviews the helper meanwhile.
+
 ## Review
