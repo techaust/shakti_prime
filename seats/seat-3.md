@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 24-12-2026 11:05 UTC
+updated: 24-12-2026 12:09 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 906
@@ -10,14 +10,6 @@ run_file: docs/runs/phase7/fu-phone-empty.md
 wait_for: report: fu-phone-empty done
 done_when: review: fu-phone-empty done
 note: Beside the small ones, opens when it is reported done. As somebody whose phone is lost, one who stole it, an engineer whose phone comes back after a week, an Executive told of it: what the phone still holds and shows at each moment, what the office is told and when, a notice twice or never, a phone of another company.
-
-lane: 911
-role: review
-branch: feat/vs-buying
-run_file: docs/runs/phase7/vs-buying.md
-wait_for: report: vs-buying done
-done_when: review: vs-buying done
-note: After the small ones, opens when Buying is reported done. As an Inventory Manager who orders for four hubs, a Store Manager, Accounts, an Executive: an order sent and changed, received in parts, too much, too little, broken, a vendor's price that changed, a vendor archived; who may see a rate, in every answer, file and letter. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
 
 lane: 926
 role: fix
