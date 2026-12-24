@@ -7,9 +7,10 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { getOrderPayments, issueProforma, planMilestones } from '../../actions/finance';
-import { formatDate, formatDateTime, formatRupees } from '../../screens/format';
+import { formatDateTime, formatRupees } from '../../screens/format';
 import { MILESTONE_STATE_TONE, milestoneOpen, PROFORMA_STATE_TONE } from '../../screens/finance';
 import { useOpenFile } from '../files/use-open-file';
+import { Day } from '../sales-lists/day';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
 import { useCommand, type CommandFailure } from '../screens/use-command';
@@ -287,7 +288,7 @@ function Milestones({
           due: dueText(m, t),
           ...(m.dueOn === null
             ? {}
-            : { dueOn: <time dateTime={m.dueOn}>{formatDate(m.dueOn)}</time> }),
+            : { dueOn: <Day at={m.dueOn} /> }),
         },
         ...(canWaive && milestoneOpen(m.state)
           ? {
