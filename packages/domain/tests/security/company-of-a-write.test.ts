@@ -253,7 +253,6 @@ const RECORDS_BY_COMMAND: [command: RegExp, table: string][] = [
   [/^hr\.leave\./, 'leave_requests'],
   [/^hr\.regularisation\./, 'regularisations'],
   [/^finance\.expense\./, 'expense_claims'],
-  [/^procurement\.quote\./, 'vendor_quotes'],
 ];
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
@@ -275,7 +274,6 @@ beforeAll(async () => {
   });
 });
 afterAll(async () => {
-  await asMigrator((m) => m`delete from outbox_events where id = ${ofCompany1.eventId}`);
   await removeEntityMatrixFixture();
   await closeDb();
 });
@@ -298,6 +296,7 @@ function opened(value: unknown, command: string, field = ''): unknown {
   if (field === 'userId' || field === 'sessionId' || field === 'eventId') return ofCompany1[field];
   if (command === 'field.device.revoke') return ofCompany1.deviceId;
   const table =
+    (command === 'procurement.quote.withdraw' ? 'vendor_quotes' : undefined) ??
     (field === 'id' ? RECORDS_BY_COMMAND.find(([c]) => c.test(command)) : undefined)?.[1] ??
     RECORDS.find(([f]) => f.test(field))?.[1];
   const rows = table === undefined ? [] : fixture.rows[table as keyof typeof fixture.rows];
@@ -320,6 +319,18 @@ function viewing(entityId: number, command: AnyCommand): Principal {
     permissions: [...others, ...keys.map((key) => ({ key, scope: 'all' as const }))],
   });
 }
+
+/**
+ * Refused in the command's own words, which already name the way: "This person also works in a
+ * company you are not viewing. Switch to all companies and try again."
+ */
+const OF_A_PERSON = new Set([
+  'admin.user.suspend',
+  'admin.user.reactivate',
+  'admin.session.revoke',
+  'admin.user.two_factor.reset',
+  'admin.user.lock.clear',
+]);
 
 const answerOf = (error: unknown): string =>
   isDomainError(error)
@@ -375,7 +386,9 @@ describe('a form opened for company 1, sent while company 2 is in view', () => {
         () => 'saved',
         (error: unknown) => answerOf(error),
       );
-    expect(await send()).toBe('forbidden:company_changed');
+    expect(await send()).toBe(
+      OF_A_PERSON.has(name) ? 'conflict:user_roles_outside_scope' : 'forbidden:company_changed',
+    );
     expect(events).toEqual([]);
     expect(await filedAs(requestId)).toEqual([expect.stringMatching(/^(denied|failed)$/)]);
     // The company alone was the reason: with company 1 in view the same form is not refused for it.
