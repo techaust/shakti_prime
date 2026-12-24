@@ -2,21 +2,36 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
-import { useSayError } from '../../i18n/use-error-words';
+import { useErrorWords, useSayError } from '../../i18n/use-error-words';
 import type { CommandFailure } from '../screens/use-command';
 
-/** The sentence of a refused act, with its reference, for a question or a toast; undefined for none. */
-export function useFailureText(): (failure: CommandFailure | undefined) => string | undefined {
-  const sayError = useSayError();
+/** A refusal's sentence with the reference of an unexpected one, for a toast as it lands. */
+export function useFailureText(): (failure: CommandFailure) => string {
+  const say = useSayError();
   const app = useTranslations('app');
   return useCallback(
-    (failure) => {
-      if (failure === undefined) return undefined;
-      const sentence = sayError(failure.error, failure.reference);
-      return failure.reference === undefined
-        ? sentence
-        : `${sentence} ${app('reference', { reference: failure.reference })}`;
+    ({ error, reference }) => {
+      const sentence = say(error, reference);
+      return reference === undefined ? sentence : `${sentence} ${app('reference', { reference })}`;
     },
-    [sayError, app],
+    [say, app],
   );
+}
+
+/**
+ * The same while a question renders: undefined with no refusal, and for the moment its sentence
+ * may still come. `key` says it with another sentence than its own.
+ */
+export function useFailureWords(
+  failure: CommandFailure | undefined,
+  key = failure?.error,
+): string | undefined {
+  const words = useErrorWords(key);
+  const app = useTranslations('app');
+  if (failure === undefined || key === undefined) return undefined;
+  const { reference } = failure;
+  const sentence = words(key, { reference });
+  return sentence === undefined || reference === undefined
+    ? sentence
+    : `${sentence} ${app('reference', { reference })}`;
 }

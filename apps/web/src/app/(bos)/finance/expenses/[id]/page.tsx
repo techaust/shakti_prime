@@ -23,6 +23,7 @@ import {
 } from '../../../../../screens/expense-approval';
 import { formatRupees } from '../../../../../screens/format';
 import { moneyCompany, recordId } from '../../../../../screens/money-company';
+import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,7 +68,7 @@ export default async function ExpenseClaimPage({
       <Page title={t('claim.title')} back={back} width="detail">
         <ReadFailed
           title={t('claim.failed')}
-          failure={{ error: read.error, reference: read.reference, attempt: 0 }}
+          failure={firstFailure(read) ?? { error: 'internal', attempt: 0 }}
         />
       </Page>
     );

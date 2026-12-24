@@ -12,7 +12,7 @@ import type { CommandFailure } from './use-command';
  * the page stays, and Try again reads it anew.
  */
 export function ReadFailed({ title, failure }: { title: string; failure: CommandFailure }) {
-  const words = useErrorWords(failure.error);
+  const words = useErrorWords(failure.sentence === undefined ? failure.error : undefined);
   const app = useTranslations('app');
   const t = useTranslations('common');
   const router = useRouter();
@@ -20,7 +20,7 @@ export function ReadFailed({ title, failure }: { title: string; failure: Command
   return (
     <FailedState
       title={title}
-      detail={words(failure.error, { reference: failure.reference, fact: true })}
+      detail={failure.sentence ?? words(failure.error, { reference: failure.reference })}
       {...(failure.reference === undefined
         ? {}
         : { reference: app('reference', { reference: failure.reference }) })}

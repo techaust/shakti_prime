@@ -8,7 +8,6 @@ import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 import { linkVoucher, unlinkVoucher } from '../../actions/reconciliation';
-import { useSayError } from '../../i18n/use-error-words';
 import { useAsking } from './use-asking';
 
 /** The words of a question, which the page has written out for its record. */
@@ -78,9 +77,11 @@ export function UndoMatch({
 }) {
   const common = useTranslations('common');
   const shell = useTranslations('shell');
-  const sayError = useSayError();
   const button = useRef<HTMLButtonElement>(null);
-  const { ask, run, question, refused } = useAsking(unlinkVoucher);
+  const { ask, run, question } = useAsking(unlinkVoucher, {
+    reason: 'concurrent_change',
+    key: 'reconciliation_link_changed',
+  });
   return (
     <>
       <MoreMenu
@@ -91,9 +92,6 @@ export function UndoMatch({
       />
       <Question
         {...question}
-        {...(refused === 'concurrent_change'
-          ? { error: sayError('reconciliation_link_changed') }
-          : {})}
         serious
         title={words.title}
         detail={words.detail}
