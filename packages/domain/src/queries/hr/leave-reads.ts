@@ -29,8 +29,8 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 /**
  * Leave before it is asked for: the working days it takes and what is then left. It refuses whom,
  * dates and kinds `hr.leave.request` refuses and counts with the same function, so what is shown is
- * what is stored. A span with no working day is answered with 0; that, and leave the person already
- * has on one of the days, the command refuses when it is sent.
+ * what is stored. A span with no working day is answered with 0, and leave the person already has on
+ * one of the days with that leave; both the command refuses when it is sent.
  */
 export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<LeavePreviewDto> {
   const input = parseQueryInput(LeavePreviewInput, rawInput, 'hr.leave.preview');
@@ -49,12 +49,20 @@ export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<Lea
     balance: string;
     waiting: string;
   }[];
+  const [overlaps] = (await ctx.tx.execute(sql`
+    select r.from_date::text as "fromDate", r.to_date::text as "toDate", r.state
+      from leave_requests r
+     where r.employee_id = ${person.id} and r.state in ('requested', 'approved')
+       and r.from_date <= ${input.toDate}::date and r.to_date >= ${input.fromDate}::date
+     order by r.from_date
+     limit 1`)) as unknown as { fromDate: string; toDate: string; state: string }[];
   const balance = Number(held?.balance ?? 0);
   return LeavePreviewDto.parse({
     days,
     balance,
     leftAfter: balance - days,
     waitingDays: Number(held?.waiting ?? 0),
+    overlaps: overlaps ?? null,
   });
 }
 

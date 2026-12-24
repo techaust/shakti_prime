@@ -84,7 +84,7 @@ export default async function AttendanceDecisionPage({
   }
   const row = read.data;
   const [say, asks] = await Promise.all([decisionWords(), acceptWords(row)]);
-  const { what, why } = say(row);
+  const { what, before, why } = say(row);
   const about = { kind: row.kind, id: row.id, employeeName: row.employeeName, day: row.day };
   const came = row.kind === 'check_in' && (row.type === 'office_in' || row.type === 'site_in');
   return (
@@ -99,7 +99,14 @@ export default async function AttendanceDecisionPage({
       <WaitBand
         tone="you"
         title={t(row.kind === 'correction' ? 'waitsDay' : came ? 'waitsIn' : 'waitsOut')}
-        detail={row.kind === 'correction' ? `${what}.` : `${what}. ${why}`}
+        detail={
+          row.kind === 'check_in'
+            ? `${what}. ${why}`
+            : [what, before]
+                .filter((words) => words !== undefined)
+                .map((words) => `${words}.`)
+                .join(' ')
+        }
       />
       {row.kind === 'check_in' ? (
         <CheckIn row={row} came={came} />

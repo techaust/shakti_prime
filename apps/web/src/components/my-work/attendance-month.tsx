@@ -1,6 +1,6 @@
 'use client';
 
-import type { AttendanceDayDto, DaysOffDto, MyAttendanceMonthDto } from '@shakti/contracts';
+import type { AttendanceDayDto, MyAttendanceMonthDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { AttendanceIcon } from '@shakti/ui/icons';
@@ -14,6 +14,7 @@ import {
   DAY_STATUS_TONE,
   hoursAndMinutes,
   istTime,
+  standsAs,
 } from '../../screens/attendance';
 import { dayWithName, monthName } from '../../screens/calendar-days';
 import { dayToLookAt } from '../../screens/my-work';
@@ -23,23 +24,20 @@ import { CorrectDay } from './correct-day';
 /**
  * A person's month (docs/runs/phase7/vs-people.md point 13): the calendar with a word on the days
  * that have something to say, the times of the day chosen, and the days to look at. How a day
- * counts comes from the server; a day to come says only whether it is one off.
+ * counts comes from the server; a day to come says only whether it is one off, leave included.
  */
 export function AttendanceMonth({
   screen,
-  daysOff,
   months,
 }: {
   screen: MyAttendanceMonthDto & { employeeId: string };
-  /** The month's days that are no working day, for the days still to come. */
-  daysOff: DaysOffDto['days'];
   /** The address of each month there is a way to, by month. */
   months: Readonly<Record<string, Route>>;
 }) {
   const t = useTranslations('myWork.attendance');
-  const { month, days, totals, workingDays, today, employeeId } = screen;
+  const { month, days, totals, workingDays, leaveDays, today, employeeId } = screen;
   const [chosen, setChosen] = useState(days.some((d) => d.date === today) ? today : undefined);
-  const markOf = useDayMark(today, daysOff);
+  const markOf = useDayMark();
   const name = monthName(month);
   const offered = Object.keys(months).sort();
   const day = days.find((d) => d.date === chosen);
@@ -60,12 +58,12 @@ export function AttendanceMonth({
             href={months}
           />
           <p className="text-text-muted">
-            {totals === null || workingDays === null || workingDays === 0
+            {totals === null || leaveDays === null || workingDays === null || workingDays === 0
               ? t('summaryNone')
               : t('summary', {
                   days: totals.daysPresent,
                   count: workingDays,
-                  onLeave: totals.onLeave,
+                  onLeave: leaveDays,
                   absent: totals.absent,
                 })}
           </p>
@@ -144,8 +142,8 @@ function DayTimes({
               id: 'counts',
               label: t('day.counts'),
               value: (
-                <StatusBadge tone={DAY_STATUS_TONE[day.status]}>
-                  {t(`status.${day.status}`)}
+                <StatusBadge tone={DAY_STATUS_TONE[standsAs(day)]}>
+                  {t(`status.${standsAs(day)}`)}
                 </StatusBadge>
               ),
             },
@@ -199,12 +197,8 @@ function DayTimes({
 }
 
 /** What the calendar says of a day: its colour, its words and what a screen reader hears. */
-function useDayMark(
-  today: string,
-  daysOff: DaysOffDto['days'],
-): (day: AttendanceDayDto) => CalendarMark {
+function useDayMark(): (day: AttendanceDayDto) => CalendarMark {
   const t = useTranslations('myWork.attendance');
-  const off = new Map(daysOff.map((d) => [d.date, d.kind]));
   return (day) => {
     const came = istTime(day.firstInAt);
     const time = came === '' ? [] : [came];
@@ -215,8 +209,9 @@ function useDayMark(
         ...(day.lastOutAt === null ? [] : [t('spoken.out', { time: istTime(day.lastOutAt) })]),
         ...(day.waitingRegularisationId === null ? [] : [t('spoken.waits')]),
       ].join(', ');
-    const spoken = say(t(`status.${day.status}`));
-    switch (day.status) {
+    const stands = standsAs(day);
+    const spoken = say(t(`status.${stands}`));
+    switch (stands) {
       case 'late':
         return { tone: 'warning', lines: [t('words.late'), ...time], spoken };
       case 'half_day':
@@ -233,12 +228,8 @@ function useDayMark(
         return { tone: 'off', lines: [t('words.dayOff'), ...time], spoken };
       case 'present':
         return { tone: 'plain', lines: time, spoken };
-      case 'not_due': {
-        const kind = day.date > today ? off.get(day.date) : undefined;
-        if (kind === undefined) return { tone: 'none', lines: time, spoken };
-        const words = t(kind === 'holiday' ? 'words.holiday' : 'words.dayOff');
-        return { tone: 'off', lines: [words], spoken: words };
-      }
+      case 'not_due':
+        return { tone: 'none', lines: time, spoken };
     }
   };
 }

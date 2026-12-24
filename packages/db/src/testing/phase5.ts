@@ -1936,18 +1936,22 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack count days
       decidedAt decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName
-      leaveTypes leftAfter name names note othersAway own requests state toDate toDecide
+      leaveTypes leftAfter name names note otherWaitingDays othersAway own requests state toDate toDecide
       withdrawReason withdrawnAt`),
   },
   LeaveDecisionDto: {
     slice: 'HR1',
     fields: words(`approvedToDate balance canApprove canCancel canDecide canTakeBack count days
       decidedAt decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName
-      leftAfter mine names note othersAway state toDate withdrawReason withdrawnAt`),
+      leftAfter mine names note otherWaitingDays othersAway state toDate withdrawReason
+      withdrawnAt`),
   },
   // My work and people: leave before it is asked for, who is away, and the staff.
   DaysOffDto: { slice: 'HR1', fields: words('date days kind') },
-  LeavePreviewDto: { slice: 'HR1', fields: words('balance days leftAfter waitingDays') },
+  LeavePreviewDto: {
+    slice: 'HR1',
+    fields: words('balance days fromDate leftAfter overlaps state toDate waitingDays'),
+  },
   LeaveAwayDto: {
     slice: 'HR1',
     fields: words('date days employeeId fromDate name people peopleCount toDate wholeCompany'),
@@ -1960,7 +1964,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   PersonFiguresDto: {
     slice: 'HR1',
     fields: words(`absent attendance confirmed daysPresent earned halfDays holidays incentives late
-      missing month onLeave present released totals waiting waitingReview weeklyOff withdrawn`),
+      leaveDays missing month onLeave present released totals waiting waitingReview weeklyOff
+      withdrawn workingDays`),
     restricted: { pay: { keys: ['incentives'] } },
   },
   LeaveWithdrawalDto: {
@@ -1981,9 +1986,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name') },
   MyAttendanceMonthDto: {
     slice: 'HR2',
-    fields: words(`absent atSite checkIns date days daysPresent distanceM employeeId entityId
-      firstInAt halfDays holidays id lastOutAt late marks minutesWorked month needsReview
-      occurredAt onLeave placeName present records review status today totals type
+    fields: words(`absent atSite checkIns date dayOff days daysPresent distanceM employeeId entityId
+      firstInAt halfDays holidays id lastOutAt late leaveDays marks minutesWorked month needsReview
+      occurredAt onLeave placeName presence present records review status today totals type
       waitingRegularisationId waitingReview weeklyOff withinGeofence workingDays`),
   },
   TeamAttendanceDayDto: {
@@ -2004,13 +2009,15 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   // My work and people: the one queue to decide, one of it, and a company's day in numbers.
   AttendanceToDecidePageDto: {
     slice: 'HR2',
-    fields: words(`atSite cause checkInAt checkIns checkOutAt corrections counts day distanceM
+    fields:
+      words(`accepted atSite cause checkInAt checkIns checkOutAt corrections counts day distanceM
       employeeId employeeName id kind nextCursor occurredAt placeName reason requestedAt rows
       type`),
   },
   AttendanceDecisionDto: {
     slice: 'HR2',
-    fields: words(`accuracyM after allowedM atSite before cause checkInAt checkOutAt day distanceM
+    fields:
+      words(`accepted accuracyM after allowedM atSite before cause checkInAt checkOutAt day distanceM
       employeeId employeeName firstInAt id kind lastOutAt marks minutesWorked occurredAt placeName
       reason requestedAt selfieFileId status type`),
   },

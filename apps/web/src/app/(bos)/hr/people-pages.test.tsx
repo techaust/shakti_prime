@@ -120,6 +120,7 @@ const CORRECTION: Extract<AttendanceToDecideDto, { kind: 'correction' }> = {
   checkOutAt: '2026-12-18T13:10:00.000Z',
   reason: 'My phone was off when I left.',
   requestedAt: '2026-12-19T05:00:00.000Z',
+  accepted: null,
 };
 const queueOf = (...rows: AttendanceToDecideDto[]) =>
   ok({
@@ -153,6 +154,18 @@ describe('Attendance', () => {
     expect(queue).toContain(`href="/hr/attendance/team/check-in/${CHECK_IN.id}"`);
     expect(queue).toContain(`href="/hr/attendance/team/correction/${CORRECTION.id}"`);
     expect(queue).toContain('of Vikram Yadav');
+    expect(queue).not.toContain('accepted before');
+  });
+
+  it('says of a second correction which accepted time goes and which stays', async () => {
+    const accepted = {
+      checkInAt: '2026-12-18T04:00:00.000Z',
+      checkOutAt: '2026-12-18T12:00:00.000Z',
+    };
+    actions.attendance.listAttendanceToDecide.mockReturnValue(queueOf({ ...CORRECTION, accepted }));
+    expect(await page()).toContain(
+      'In place of 17:30, accepted before. 09:30, accepted before, stays.',
+    );
   });
 
   it('says that nothing waits, and what a list says that did not load', async () => {
@@ -178,7 +191,16 @@ describe('Attendance', () => {
       ok({
         date: '2026-12-22',
         people: 3,
-        byPresence: { in: 1, late: 1, waiting: 0, away: 0, day_off: 0, not_in: 1 },
+        byPresence: {
+          in: 1,
+          late: 1,
+          waiting: 0,
+          away: 0,
+          day_off: 0,
+          later: 0,
+          no_shift: 0,
+          not_in: 1,
+        },
       }),
     );
     actions.attendance.readTeamAttendanceDay.mockReturnValue(
@@ -200,6 +222,43 @@ describe('Attendance', () => {
     expect(day).toContain('1 person did not check in.');
     expect(day).toContain('No check-in');
     expect(day).not.toContain('No check-in yet');
+  });
+
+  it('puts the red mark today only on somebody who should be here', async () => {
+    const row = (name: string, presence: string) => ({
+      employeeId: newId(),
+      name,
+      isSelf: false,
+      presence,
+      firstInAt: null,
+      lastOutAt: null,
+      placeName: null,
+      atSite: false,
+    });
+    const counts = { in: 0, late: 0, waiting: 0, away: 1, day_off: 1, later: 1, no_shift: 1 };
+    actions.attendance.readAttendanceDayCounts.mockReturnValue(
+      ok({ date: '2026-12-23', people: 5, byPresence: { ...counts, not_in: 1 } }),
+    );
+    actions.attendance.readTeamAttendanceDay.mockReturnValue(
+      ok({
+        rows: [
+          row('A', 'away'),
+          row('B', 'day_off'),
+          row('C', 'later'),
+          row('D', 'no_shift'),
+          row('E', 'not_in'),
+        ],
+        nextCursor: null,
+      }),
+    );
+    const day = await page({ view: 'day' });
+    expect(day).toContain('1 person has not checked in yet.');
+    expect(day).toContain('1 is on leave.');
+    expect(day).toContain('1 has the day off.');
+    expect(day).toContain('1 starts later.');
+    expect(day).toContain('1 has no shift yet.');
+    expect(day.match(/danger/g)?.length).toBe(day.match(/No check-in yet/g)?.length);
+    expect(day.match(/Not yet/g)?.length).toBe(1);
   });
 
   it('shows a month, and says so with nobody in it', async () => {
@@ -315,6 +374,7 @@ const WAITS: LeaveToDecideDto = {
   canCancel: false,
   balance: 4,
   leftAfter: 2,
+  otherWaitingDays: 0,
   othersAway: { count: 0, names: [] },
   canApprove: true,
 };
@@ -336,8 +396,27 @@ describe('Leave to decide', () => {
     expect(page).toContain('2 of 4');
     expect(page).toContain('Neha Saini and 1 more');
     expect(page).toContain('1 day more than left');
+    expect(page).not.toContain('still wait');
     expect(page).toContain('Approve the leave of Vikram Yadav');
     expect(page).toContain(`href="/hr/leave/${WAITS.id}"`);
+  });
+
+  it('says that more people are away than the strip can name', async () => {
+    const people = [1, 2].map((n) => ({
+      employeeId: newId(),
+      name: `Person ${String(n)}`,
+      fromDate: '2026-12-24',
+      toDate: '2026-12-24',
+    }));
+    const away = (peopleCount: number) => {
+      actions.hr.readLeaveAway.mockReturnValue(
+        ok({ wholeCompany: true, days: [], peopleCount, people }),
+      );
+      return queue(WAITS);
+    };
+    expect(await away(2)).not.toContain('more');
+    expect(await away(3)).toContain('1 more person is away.');
+    expect(await away(60)).toContain('58 more people are away.');
   });
 
   it('gives no Approve to whoever asked for the person', async () => {
@@ -405,6 +484,25 @@ describe('one person’s leave', () => {
     expect(page).toContain('My sister’s wedding.');
     expect(page).toContain('Approve 2 days');
     expect(page).toContain('Turn down');
+    expect(page).not.toContain('still wait');
+  });
+
+  it('says what else the person asked for that waits, there and on the list', async () => {
+    expect(await one({ otherWaitingDays: 3 })).toContain(
+      '3 other days they asked for still wait for an answer.',
+    );
+    actions.hr.getLeaveScreen.mockReturnValue(
+      ok<LeaveScreenDto>({
+        own: [],
+        leaveTypes: [],
+        balances: [],
+        requests: [],
+        toDecide: [{ ...WAITS, otherWaitingDays: 1 }],
+      }),
+    );
+    expect(await pageMarkup(await LeaveQueuePage(asked()))).toContain(
+      '1 other day they asked for still waits for an answer.',
+    );
   });
 
   it('decides nothing on the reader’s own leave, nor on leave they asked for', async () => {

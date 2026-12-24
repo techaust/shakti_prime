@@ -105,6 +105,8 @@ const employeeId = newId();
 const day = (date: string, change: Partial<AttendanceDayDto> = {}): AttendanceDayDto => ({
   date,
   status: 'present',
+  dayOff: null,
+  presence: 'in',
   marks: [],
   firstInAt: `${date}T03:54:00.000Z`,
   lastOutAt: `${date}T13:00:00.000Z`,
@@ -113,7 +115,12 @@ const day = (date: string, change: Partial<AttendanceDayDto> = {}): AttendanceDa
   waitingRegularisationId: null,
   ...change,
 });
-const nothingIn = { firstInAt: null, lastOutAt: null, minutesWorked: null };
+const nothingIn = {
+  presence: 'not_in' as const,
+  firstInAt: null,
+  lastOutAt: null,
+  minutesWorked: null,
+};
 const month = (change: Partial<MyAttendanceMonthDto> = {}): MyAttendanceMonthDto => ({
   month: '2026-12',
   records: [{ employeeId, entityId: 1 }],
@@ -127,7 +134,7 @@ const month = (change: Partial<MyAttendanceMonthDto> = {}): MyAttendanceMonthDto
       lastOutAt: null,
       minutesWorked: null,
     }),
-    day('2026-12-20', { status: 'weekly_off', ...nothingIn }),
+    day('2026-12-20', { status: 'weekly_off', dayOff: 'weekly_off', ...nothingIn }),
     day('2026-12-23', {
       lastOutAt: null,
       minutesWorked: null,
@@ -145,7 +152,9 @@ const month = (change: Partial<MyAttendanceMonthDto> = {}): MyAttendanceMonthDto
         },
       ],
     }),
-    day('2026-12-25', { status: 'not_due', ...nothingIn }),
+    day('2026-12-25', { status: 'not_due', dayOff: 'holiday', ...nothingIn }),
+    day('2026-12-28', { status: 'not_due', dayOff: 'on_leave', ...nothingIn }),
+    day('2026-12-29', { status: 'not_due', ...nothingIn }),
   ],
   totals: {
     daysPresent: 17,
@@ -153,12 +162,14 @@ const month = (change: Partial<MyAttendanceMonthDto> = {}): MyAttendanceMonthDto
     late: 1,
     halfDays: 1,
     absent: 1,
-    onLeave: 1,
+    // One of them a Sunday inside the leave, which is no working day.
+    onLeave: 2,
     holidays: 0,
     weeklyOff: 3,
     waitingReview: 0,
   },
   workingDays: 19,
+  leaveDays: 1,
   today: '2026-12-23',
   ...change,
 });
@@ -168,6 +179,7 @@ const nobody = month({
   days: [],
   totals: null,
   workingDays: null,
+  leaveDays: null,
 });
 
 const request = (change: Partial<LeaveRequestRowDto> = {}): LeaveRequestRowDto => ({
@@ -256,7 +268,7 @@ beforeEach(() => {
   actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month()));
   actions.attendance.listRegularisations.mockReturnValue(ok({ rows: [], nextCursor: null }));
   actions.hr.getLeaveScreen.mockReturnValue(ok(leaveScreen()));
-  actions.hr.readDaysOff.mockReturnValue(ok({ days: [{ date: '2026-12-25', kind: 'holiday' }] }));
+  actions.hr.readDaysOff.mockReturnValue(ok({ days: [] }));
   actions.expenses.getMyExpenses.mockReturnValue(ok(expenses()));
   actions.incentives.readOwnIncentiveLines.mockReturnValue(ok({ any: false }));
 });
@@ -290,8 +302,88 @@ describe('My work, Overview', () => {
     expect(page).toContain('The fuel bill could not be read. ₹640.00.');
     expect(page).toContain(`/my-work/claims/${draft.id}`);
     expect(page).toContain('17 of 19 days');
+    // On leave as the leave page counts it, without the Sunday inside.
+    expect(page).toContain('On leave</dt><dd');
+    expect(page).not.toContain('2 days');
     expect(page).toContain('4 days');
     expect(page).toContain('₹2,150.00');
+  });
+
+  it('says leave, a holiday and a day off on the day itself, never that nobody checked in', async () => {
+    const today = async (change: Partial<AttendanceDayDto>) => {
+      const days = [day('2026-12-23', { status: 'not_due', ...nothingIn, ...change })];
+      actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ days })));
+      return overview();
+    };
+    const cases = [
+      [{ presence: 'away', dayOff: 'on_leave' }, 'You are on leave today.'],
+      [{ presence: 'day_off', dayOff: 'holiday' }, 'Today is a holiday.'],
+      [{ presence: 'day_off', dayOff: 'weekly_off' }, 'Today is your day off.'],
+      [{ presence: 'later' }, 'Your shift starts later today.'],
+    ] as const;
+    for (const [change, said] of cases) {
+      const page = await today(change);
+      expect(page).toContain(`Wednesday 23-12-2026. ${said}`);
+      expect(page).not.toContain('You have not checked in yet');
+    }
+    expect(await today({})).toContain('Wednesday 23-12-2026. You have not checked in yet.');
+  });
+
+  it('puts the newest day with nothing recorded there, and counts the others', async () => {
+    const absent = (date: string) => day(date, { status: 'absent', ...nothingIn });
+    const read = (...dates: string[]) => {
+      actions.attendance.readMyAttendanceMonth.mockReturnValue(
+        ok(month({ days: dates.map(absent) })),
+      );
+      return overview();
+    };
+    const one = await read('2026-12-17');
+    expect(one).toContain('Thursday 17-12-2026 counts as absent');
+    expect(one).toContain('There is no check-in and no leave.');
+    expect(one).toContain('Correct the day, Thursday 17-12-2026');
+    expect(one).not.toContain('like this');
+    const three = await read('2026-12-15', '2026-12-16', '2026-12-17');
+    expect(three).toContain('Thursday 17-12-2026 counts as absent');
+    expect(three).not.toContain('Wednesday 16-12-2026 counts as absent');
+    expect(three).toContain('href="/my-work/attendance">2 other days</a> are like this.');
+  });
+
+  it('reads every company whose staff list has the person, each by its name', async () => {
+    const other = newId();
+    as(OWN, [1, 3]);
+    const records = [
+      { employeeId, entityId: 1 },
+      { employeeId: other, entityId: 3 },
+    ];
+    actions.attendance.readMyAttendanceMonth.mockImplementation((input: { employeeId?: string }) =>
+      ok(
+        input.employeeId === other
+          ? month({
+              records,
+              employeeId: other,
+              days: [
+                day('2026-12-10', { status: 'absent', ...nothingIn }),
+                day('2026-12-21', { marks: ['no_check_out'], lastOutAt: null }),
+                day('2026-12-23', { status: 'not_due', ...nothingIn }),
+              ],
+              workingDays: 21,
+            })
+          : month({ records }),
+      ),
+    );
+    const page = await overview();
+    expect(page).toContain(
+      'Wednesday 23-12-2026. Shakti Supreme: You came in at 09:24, at Sikar Road office. ' +
+        'Agro Solar Hub: You have not checked in yet.',
+    );
+    expect(page).toContain('December so far, Shakti Supreme');
+    expect(page).toContain('December so far, Agro Solar Hub');
+    expect(page).toContain('17 of 19 days');
+    expect(page).toContain('17 of 21 days');
+    expect(page).toContain('Monday 21-12-2026 has no check-out');
+    expect(page).toContain('Agro Solar Hub: Say when you left, so that the day counts right.');
+    expect(page).toContain('Shakti Supreme: There is no check-in and no leave.');
+    expect(page).toContain('href="/my-work/attendance?company=3">One other day</a> is like this.');
   });
 
   it('says plainly that nothing waits, and offers leave and a claim', async () => {
@@ -360,20 +452,25 @@ describe('My work, Attendance', () => {
     expect(page).toContain('17 of 19 working days present, 1 on leave, 1 absent.');
     expect(page).toContain('Friday 18-12-2026, no check-out');
     expect(page).toContain('Thursday 17-12-2026, absent');
-    // A day to come is only a day off or none.
+    // A day to come says what is known of it: a day off, or leave already approved.
     expect(page).toContain('>Friday 25-12-2026, Holiday<');
-    expect(actions.hr.readDaysOff).toHaveBeenCalledWith({
-      employeeId,
-      fromDate: '2026-12-23',
-      toDate: '2026-12-31',
-    });
+    expect(page).toContain('>Monday 28-12-2026, On leave<');
+    expect(page).toContain('>Tuesday 29-12-2026, Nothing to count yet<');
+  });
+
+  it('says of today that it is leave or a day off, with nothing to correct', async () => {
+    const days = [day('2026-12-23', { status: 'not_due', dayOff: 'on_leave', ...nothingIn })];
+    actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ days })));
+    const page = await attendance();
+    expect(page).toContain('>Wednesday 23-12-2026, On leave<');
+    expect(page).not.toContain('Nothing to count yet');
+    expect(page).not.toContain('Correct the day');
   });
 
   it('opens on a month of the last twelve, and on this one for any other', async () => {
     actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ month: '2026-11' })));
     await attendance({ month: '2026-11' });
     expect(actions.attendance.readMyAttendanceMonth).toHaveBeenLastCalledWith({ month: '2026-11' });
-    expect(actions.hr.readDaysOff).not.toHaveBeenCalled();
     await attendance({ month: '2019-01' });
     expect(actions.attendance.readMyAttendanceMonth).toHaveBeenLastCalledWith({ month: '2026-12' });
   });
@@ -386,7 +483,35 @@ describe('My work, Attendance', () => {
       { employeeId: other, entityId: 3 },
     ];
     actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(month({ records })));
-    expect(await attendance({ company: '3' })).toContain('Agro Solar Hub');
+    const correction = {
+      id: newId(),
+      onDate: '2026-12-10',
+      checkInAt: '2026-12-10T04:00:00.000Z',
+      checkOutAt: null,
+      reason: 'Phone was at home',
+      state: 'approved',
+      decisionNote: null,
+      askedByMe: true,
+    };
+    actions.attendance.listRegularisations.mockReturnValue(
+      ok({ rows: [correction], nextCursor: null }),
+    );
+    // The corrections are of the company shown, and say which that is.
+    expect(await attendance()).toContain('Your corrections, Shakti Supreme');
+    expect(actions.attendance.listRegularisations).toHaveBeenLastCalledWith({
+      view: 'mine',
+      entityId: 1,
+      cursor: null,
+    });
+    actions.attendance.readMyAttendanceMonth.mockImplementation((input: { employeeId?: string }) =>
+      ok(month({ records, employeeId: input.employeeId ?? employeeId })),
+    );
+    expect(await attendance({ company: '3' })).toContain('Your corrections, Agro Solar Hub');
+    expect(actions.attendance.listRegularisations).toHaveBeenLastCalledWith({
+      view: 'mine',
+      entityId: 3,
+      cursor: null,
+    });
     expect(actions.attendance.readMyAttendanceMonth).toHaveBeenLastCalledWith({
       month: '2026-12',
       employeeId: other,
@@ -652,6 +777,11 @@ describe('My work, Incentives', () => {
     expect(page).toContain('November 2026');
     expect(page).toContain('₹1,744.00');
     expect(page).toContain('872');
+    // Released is not paid yet: it says where the money goes, and HR's word on the month apart.
+    expect(page).toContain('Released');
+    expect(page).toContain('It is paid with your salary.');
+    expect(page).toContain('HR has confirmed the month');
+    expect(page).not.toContain('Paid out');
     // The step back goes over October, which was never closed.
     expect(page).toContain('href="/my-work/incentives?month=2026-09"');
     expect(page).not.toContain('Taken back');

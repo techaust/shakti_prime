@@ -54,6 +54,8 @@ export async function AwayStrip({
     read.data.people,
     waiting.filter((r) => r.entityId === entityId),
   );
+  // The read names so many people at most and counts them all; the ones it names are all shown.
+  const more = read.data.peopleCount - new Set(read.data.people.map((p) => p.employeeId)).size;
   return (
     <Section title={title} note={t('span', { from: formatDate(first), to: formatDate(last) })}>
       {people.length === 0 ? (
@@ -119,6 +121,7 @@ export async function AwayStrip({
           </p>
         </div>
       )}
+      {more > 0 ? <p>{t('more', { count: more })}</p> : null}
       {read.data.wholeCompany ? null : <p className="text-text-muted">{t('ofYours')}</p>}
     </Section>
   );
