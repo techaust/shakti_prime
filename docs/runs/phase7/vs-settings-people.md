@@ -380,7 +380,70 @@ The slot's database, 54331, was fresh at the start of the lane. The journeys ran
 
 ### 24-12-2026, seat 20 (lane 910), Opus 5.6 at high
 
-_The review is running. Confirmed so far, in the browser and on Postgres:_
-- Medium: a rule whose stop is already set for a later month offers *Stop*, promises "The stop set for February 2027 will then not happen", and is always refused with "There is no rule to stop". `main` offers no *Stop* there.
-- Medium: *Save and add another* in another year than the list's neither marks the day saved nor warns of it, so the next holiday typed on that day renames the first in silence.
-- Medium: *Use again*, and *Take out of use* on a slow line, write the row as it was read and put back what somebody has just changed.
+**Verdict: yes, it may go to the prep.** Nothing High was found. Findings 1 to 3 are Medium, new in this slice and each a small change in one file; I would mend them before the baselines are made, because 2 changes the holiday form's picture and 1 loses somebody's work without a word.
+
+**How it was checked:** the diff from `6ea3324ff`, read whole; the built app on 3031 as HR Admin, Executive, an Executive of one company and the roles without the rights; Postgres 54331 through the product's own commands and reads, two people at once; 1280, 400 and 320 px, light and dark, each picture looked at; axe on every page, form and question; keyboard; no signal, a lost answer, a slow answer, a failed read (by taking the read right off one table at a time, put back).
+
+#### Part 1, findings
+| # | Severity | Where | What goes wrong, for whom | How confirmed | Smallest fix | Whose |
+|---|---|---|---|---|---|---|
+| 1 | Medium | `apps/web/src/components/hr/setting-use.tsx:77` and `:97` | *Use again* writes the whole row as the list last read it, with no new read; *Take out of use* asks for a new read but can be confirmed before it arrives. HR A sets a shift's end to 16:22, HR B presses *Use again* on an older list: the end goes back to the old hour, both see "is in use again", and every past day of its people is counted by the old hours. The same for a kind of leave (paid or unpaid) and an office (its place) | Run twice in two browsers: 16:22 lost by *Use again*, 16:11 lost by *Take out of use* on a slow line | Read the row again before *Use again* writes; keep the question's button waiting until the re-read has come (if it fails, say so) | This slice's. A *form* saved over another's change does the same on `main` (follow-up 9) |
+| 2 | Medium | `apps/web/src/components/hr/holiday-form.tsx:266-278`, `holidays-screen.tsx:152-154` | *Save and add another* for a day in another year than the list's: the day saved is not marked and "This day is already …" does not come. HR entering next year's list saves 14-01-2027 "Makar Sankranti", then types 14-01-2027 "Lohri": the first is renamed in silence and one holiday is gone. Entering next year in December is this form's main use | Run | Add each saved holiday to `others` for its year too | This slice's form. That the command renames without a word is `main`'s |
+| 3 | Medium | `apps/web/src/components/hr/incentive-rules-screen.tsx:261` | A rule whose stop is set for a later month offers *Stop*. The question promises "The stop set for February 2027 will then not happen", and Publish of the stop is always refused: "There is no rule to stop for this role and measure. Refresh the page to see the rules." HR cannot bring a stop forward and is told something untrue | Run, in the browser and by the command (`incentive_rule_missing`) | Do not offer *Stop* when the newest version is a stop still to come (as `main`), or let `hr.incentive.rule.archive` take it, in a slice of its own | This slice's |
+| 4 | Low | `setting-use.tsx:77`, `:54` | Two of this file's rules can be broken with every unit test passing: *Use again* sending `archived: true`, and no re-read when a question opens. The first is held by the journeys only, the second by nothing | Broken on purpose, 71 of 71 passed | One component test each, with finding 1 | This slice's |
+| 5 | Low | `apps/web/src/components/hr/shift-form.tsx:114-119` | Changing the lunch break alone says "Their past days are counted by the new hours and days off too". Lunch is kept for the record and changes no day. The brief's point 8 names lunch, so the brief is wrong too | Read (`attendance-day.ts`) | Take `lunch` out of `daysCountAnew` | This slice's |
+| 6 | Low | `shift-form`, `leave-type-form`, `holiday-form` opened by `?change=<id>` | With one company chosen, a shared row's address opens its form, filled, and only *Save* refuses. The list hides the button, so it takes a kept address or a company switched in another tab | Run | Treat a row that may not be changed like an id that is not in the list | This slice's |
+| 7 | Low | `apps/web/src/components/screens/use-leave-guard.tsx:43` with these forms | A form opened with no signal, changed and then cancelled does nothing: *Cancel*, the way back and Back are dead, with no word, until the signal returns. The forms open offline because their code is fetched early; the question's is not | Run | Fetch `leave-question` where the forms are fetched early | The guard is `main`'s; these pages make it reachable |
+| 8 | Low | `holidays-screen`, `month-calendar` | At twice the text on a 400 px phone the holiday list runs 77 px and the form 52 px past the side: the date does not wrap and the month's buttons stand outside the box. The other eight views hold | Run, seen | Let the weekday and the date break at that size; `min-w-0` on the month's row | The list this slice's, the calendar vs-people's |
+| 9 | Low | forms of a shift, a kind of leave, an office; publishing a rule | Two people at once: the last whole row wins, and a form saved after the row was taken out of use puts it back in use; two rules published for one role and month are versions 3 and 4, both told "published"; two holidays on one day, the last name stays | Run on Postgres | A follow-up for the commands (`expectedUpdatedAt`), not this slice | `main` |
+| 10 | Low | `apps/web/messages/en.json:624` and `incentive_rule_missing` | "A leave type with this name already exists" on the page now called Kinds of leave; "role and measure" and "Refresh the page" on the rules' page, where the word is "what is counted" | Seen | Two sentences | This slice's words, `main`'s keys |
+| 11 | Low | `incentive-rule-form` | 80.123 is answered "Give a percentage from 0 to 1000", and 1.234 "Give an amount in rupees": both are that already. Two decimals are the reason and are not said | Run | Name the two decimals | This slice's |
+| 12 | Low | `holiday-form.tsx:77-80` | "This day is already …" looks only in the calendar's shown year: it goes away when the month is stepped into another year, and never comes for a date typed outside last year to next. 01-01-1990 and 31-12-2030 are saved without a word | Run, read | Look in the year of the date | This slice's |
+| 13 | Low | `setting-parts.tsx` (`close`) | After a form is left, the browser's history holds the list twice, so one Back does nothing; and leaving by the way back link puts the focus on the page's body, where *Cancel* gives it to the row | Run | `history.back()` when the form was opened from the list; the same focus for both ways | This slice's |
+| 14 | Low | `incentive-rule-words.tsx`, `rule-effects.ts` | The words before *Publish* are worked out as the page opens. Published by another meanwhile, "It is the first rule for this role" is untrue | Read | Read the rules again after a refusal or on publishing; at least with finding 9 | This slice's |
+
+For vs-shell, not this slice: "Clear them" beside a single year. The calendar's arrow keys stop at the edge of the month and *Home*, *End*, *Page Up* and *Page Down* do nothing (vs-people's; Tab to the month's buttons works).
+
+#### The brief's points
+| Point | Met | Evidence |
+|---|---|---|
+| 1 Tabs and companies | Yes | Tabs by keyboard; `?company=` outside the request and of one that does not exist not found; one company, no tabs |
+| 2 One header, one button, More | Yes, but finding 1 | Every action by keyboard, focus back on the row's button after Esc |
+| 3 The calendar | Yes | vs-people's own, no second one |
+| 4 Shared rows | Yes; finding 6 by address | No button with one company chosen, and the line why; the command refuses (`config_group_scope`) |
+| 5 "For" always chosen | Yes | Nothing sent, the focus on the field, all three forms |
+| 6 Every state | Yes | A failed first read on all six with *Try again*, which works; a failed refresh keeps the list; empty, none in use, slow |
+| 7 The count | Yes | Active people of the request, by company, as the table's owner counts; "Could not be counted" when the read fails, and the question then names no number |
+| 8 A shift's past days | Yes; finding 5 | Attendance is worked out with the shift the person has now; a salary sheet's lines are stored |
+| 9 Kinds of leave | Yes | Paid is read by each new sheet for leave already taken; no code gives or carries days |
+| 10 Next holiday first | Yes | The year in the address, `?year=abc` is this year |
+| 11 Adding a holiday | Yes, but findings 2 and 12 | 29-02-2027, 31-04-2027 and a date typed year first refused at the field |
+| 12 Offices | Yes | Swapped, one number, three numbers, a link, degrees with minutes, 0,0, London, brackets, spaces, 10 to 5,000 metres |
+| 13 The rule as a sentence | Yes | Below |
+| 14 A page for a new rule | Yes; findings 11 and 14 | Twelve levels, two at one share refused, out of order put in order, a double press publishes once |
+| 15 Stopping | Not where a stop is coming (finding 3) | Role, what is counted, month and the rule still to come named, and right for each month chosen |
+| 16 Help and words | Yes, but findings 5 and 10 | The five files held against what the pages do; "A person is paid once they reach a level" is not exact at exactly the first level when each level pays for its own part (₹0.00), which I would leave |
+
+**The review checklist:** nothing lost: yes (the five old pages at `6ea3324ff` beside the new, field by field: every field, check, refusal and action has a place; the two coordinates are no longer a column and are read in the form and by the map link). Access: yes (every role against the four commands, publish, stop, the count and the list: only HR Admin and Executive; agents and workers refused as not people; GM, Accounts, tele-caller and team lead get the not-found page on all six, `/new` and `?add=1` too). The count and the engine's version: yes. No client's figure: yes. The map link: two numbers, a new tab, no referrer; not opened. Double press, lost answer: one row each, and a second press after a lost answer adds none. 320 px: no sideways scroll, targets 44 px. Weight: five limits fall, one line is new, so the pull request needs the owner's `checks-ok`, as the report says.
+
+**The sentence against the engine** (`slabAmount()`, target 10, by hand and by the function): one level for everything, 80 % at ₹500 and 100 % at ₹750: 7 pays 0, 8 pays 4,000, 10 pays 7,500; each level for its part: 8 pays 0, 9 pays 500, 12 pays 2,500; from 0 %: 5 pays 50, 15 pays 200; no target, target 0 and nothing counted pay 0. The sentences say the same.
+
+**`countShiftPeople` and the list of reads:** the builder was right to change the list and not the read. `hr.employee.write` is one grant over all of a person's chosen companies, the policy on `employees` has no team branch for it, and the count of two companies is the sum of each; a person of one company gets only its own.
+
+**Rules broken on purpose, each put back:** newest by month, not by version (4 failed); people who left counted (7 failed); a failed count said as nobody (1); shared rows with buttons, three pages (1 each); swapped numbers put right without asking (2); a company outside the request answered with the first (1); *Stop* on a stopped rule (2). Two went unnoticed: finding 4.
+
+**The two merges:** `en.json` of `6ea3324ff` equals the plain three-way result but for one mail both sides changed, where vs-shell's stands; no other key lost. 0461 to 0463 are in order in the journal, and `app.privacy_export_records()`, the one older function they redefine that changed lately, holds 0451's text with leave's fields added.
+
+#### Scores, beside the builder's
+| Page | Builder | Mine | What keeps it from 10 |
+|---|---|---|---|
+| Shifts | 9 | 8.5 | *Use again* loses a change (1); lunch and late minutes make each row three lines at 1280 |
+| Kinds of leave | 9 | 8.5 | The same (1); the old word in one refusal |
+| Holidays | 8.5 | 8 | A year entered in one go can lose a day (2); twice the text on a phone; "Clear them" |
+| Offices | 9 | 8.5 | The same (1); the numbers come from another app. The box itself is the best part of the slice |
+| Incentive rules | 9 | 8 | A *Stop* that cannot work (3); a long page with many roles |
+| New rule | 9 | 9 | Two decimals unsaid (11) |
+
+With 1 to 3 mended I would give 9, 9, 8.5, 9 and 9. Beside the drawing the pages keep its frame, one main action and its words; where they differ (a new shift "counts from today") the page is right and the drawing is not.
+
+**Not checked:** Lighthouse and the Linux baselines (the prep's); a real screen reader (names, roles and the spoken labels were read, not heard); Safari and a real phone; the whole suites (the builder's run stands); the EXPLAIN of the count (read, not run); Project Manager, Store Manager and Field Engineer in the browser (refused by the commands and the reads).
