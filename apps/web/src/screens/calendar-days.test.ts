@@ -3,6 +3,7 @@ import {
   daysLater,
   dayWithName,
   lastDayOf,
+  mondayOf,
   monthName,
   monthsLater,
   WEEKDAYS,
@@ -23,6 +24,7 @@ describe('the days of a calendar', () => {
     expect(monthsLater('2026-11', 3)).toBe('2027-02');
     expect(monthsLater('2026-01', -1)).toBe('2025-12');
     expect(lastDayOf('2027-02')).toBe('2027-02-28');
+    expect(['2026-12-28', '2027-01-03'].map(mondayOf)).toEqual(['2026-12-28', '2026-12-28']);
   });
 
   it.each([
