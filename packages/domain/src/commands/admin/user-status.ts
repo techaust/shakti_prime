@@ -1,8 +1,15 @@
-import { DomainError, ReactivateUserInput, SuspendUserInput, UserDto } from '@shakti/contracts';
+import {
+  DomainError,
+  ReactivateUserInput,
+  SuspendUserInput,
+  UserDto,
+  type UserStatus,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { istCalendarDate } from '../../numbering/financial-year';
 import { loadUserDto } from '../../queries/admin/user-dto';
 import {
   assertAnExecutiveRemains,
@@ -22,49 +29,66 @@ async function targetStatus(ctx: CommandContext, userId: string): Promise<string
     throw new DomainError('not_found', 'user is not visible', { reason: 'user_missing' });
   }
   await assertUserInScope(ctx, userId);
-  if (user.status === 'offboarded') {
-    throw new DomainError('conflict', 'an offboarded user cannot change status', {
-      reason: 'user_offboarded',
-    });
-  }
   return user.status;
 }
 
+/** Whether a sign-in is closed: suspended, or closed because the person left (`offboarded`). */
+const isClosed = (status: string) => status === 'suspended' || status === 'offboarded';
+
+/** The person's last day when no company has them on its staff list any more, else null. */
+async function leftOn(ctx: CommandContext, userId: string): Promise<string | null> {
+  const [row] = (await ctx.tx.execute(
+    sql`select app.person_left_on(${userId}::uuid, ${istCalendarDate(ctx.now)}::date)::text as left_on`,
+  )) as unknown as { left_on: string | null }[];
+  return row?.left_on ?? null;
+}
+
 /**
- * `admin.user.suspend`: sign-in stops and every session is revoked. Reversible. Suspending a user
- * who is already suspended answers their current record, so a repeated click is harmless.
+ * `admin.user.suspend`: sign-in stops and every session is revoked. Reversible. The status says
+ * why: `offboarded` (Left) for a person whom no company has on its staff list any more, their last
+ * day reached, and `suspended` for anybody else. Suspending a user whose sign-in is closed already
+ * answers their current record, so a repeated click is harmless. A person's own act: the platform
+ * closes only the sign-in of somebody who left (`hr.sign_in.close_left`).
  */
 export const suspendUser = defineCommand({
   name: 'admin.user.suspend',
   permission: 'admin.users.write',
   minScope: 'all',
+  peopleOnly: true,
   input: SuspendUserInput,
   output: UserDto,
-  auditFields: ['status', 'revokedSessions'],
+  auditFields: ['status', 'revokedSessions', 'left'],
   async handler(ctx, input) {
     if (input.userId === ctx.principal.id) {
       throw new DomainError('validation_failed', 'a user cannot suspend themselves', {
         reason: 'self_suspend',
       });
     }
-    const executivesBefore = await lockExecutiveChanges(ctx);
+    const reachBefore = await lockExecutiveChanges(ctx);
     const status = await targetStatus(ctx, input.userId);
-    if (status === 'suspended') {
+    if (isClosed(status)) {
       ctx.audit({ aggregateType: 'user', aggregateId: input.userId, entityId: null });
       return loadUserDto(ctx.tx, input.userId);
     }
+    const lastDay = await leftOn(ctx, input.userId);
+    const closed: UserStatus = lastDay === null ? 'suspended' : 'offboarded';
     await ctx.tx
       .update(schema.users)
-      .set({ status: 'suspended', updatedBy: ctx.principal.id })
+      .set({ status: closed, updatedBy: ctx.principal.id })
       .where(eq(schema.users.id, input.userId));
-    await assertAnExecutiveRemains(ctx, executivesBefore);
+    await assertAnExecutiveRemains(ctx, reachBefore);
     const revoked = await revokeUserSessions(ctx, input.userId, 'suspended');
     ctx.audit({
       aggregateType: 'user',
       aggregateId: input.userId,
       entityId: null,
       before: { status },
-      after: { status: 'suspended', revokedSessions: revoked.length },
+      after: {
+        status: closed,
+        revokedSessions: revoked.length,
+        // Every company reads this row, so the last day stays on HR's own (`hr.employee.deactivate`).
+        ...(lastDay === null ? {} : { left: true }),
+      },
     });
     const dto = await loadUserDto(ctx.tx, input.userId);
     for (const r of dto.entityRoles) {
@@ -80,29 +104,69 @@ export const suspendUser = defineCommand({
   },
 });
 
-/** `admin.user.reactivate`: a suspended user may sign in again. Anyone else is answered as is. */
+/**
+ * Takes a person who comes back out of a team archived while they were gone, which somebody who
+ * left does not hold back (`app.teams_people()`): they come back in no team, as they are shown.
+ */
+async function leaveArchivedTeams(ctx: CommandContext, userId: string): Promise<number> {
+  const uer = schema.userEntityRoles;
+  const t = schema.teams;
+  const rows = await ctx.tx
+    .update(uer)
+    .set({ teamId: null, updatedBy: ctx.principal.id })
+    .where(
+      and(
+        eq(uer.userId, userId),
+        inArray(uer.teamId, ctx.tx.select({ id: t.id }).from(t).where(isNotNull(t.archivedAt))),
+      ),
+    )
+    .returning({ id: uer.id });
+  return rows.length;
+}
+
+/**
+ * `admin.user.reactivate`: opens a closed sign-in, and gives back what it was: active for a person
+ * who has set a password, invited for one who never did, who then uses their invitation or is sent
+ * a fresh one (`admin.user.invite`). Read from the password itself (`app.user_has_password()`), so
+ * an invitation used while the sign-in was closed counts. Whatever is still signed in ends first: a
+ * sign-in under way while the sign-in was being closed may have left a session behind. Anyone whose sign-in is open is answered
+ * as is. A person still marked as left is among what waits for the Executives again.
+ */
 export const reactivateUser = defineCommand({
   name: 'admin.user.reactivate',
   permission: 'admin.users.write',
   minScope: 'all',
+  peopleOnly: true,
   input: ReactivateUserInput,
   output: UserDto,
-  auditFields: ['status'],
+  auditFields: ['status', 'leftTeams', 'revokedSessions'],
   async handler(ctx, input) {
-    if ((await targetStatus(ctx, input.userId)) !== 'suspended') {
+    await lockExecutiveChanges(ctx);
+    const before = await targetStatus(ctx, input.userId);
+    if (!isClosed(before)) {
       ctx.audit({ aggregateType: 'user', aggregateId: input.userId, entityId: null });
       return loadUserDto(ctx.tx, input.userId);
     }
+    const [password] = (await ctx.tx.execute(
+      sql`select app.user_has_password(${input.userId}::uuid) as set`,
+    )) as unknown as { set: boolean }[];
+    const opened: UserStatus = password?.set === true ? 'active' : 'invited';
+    const leftTeams = await leaveArchivedTeams(ctx, input.userId);
+    const revoked = await revokeUserSessions(ctx, input.userId, 'suspended');
     await ctx.tx
       .update(schema.users)
-      .set({ status: 'active', updatedBy: ctx.principal.id })
+      .set({ status: opened, updatedBy: ctx.principal.id })
       .where(eq(schema.users.id, input.userId));
     ctx.audit({
       aggregateType: 'user',
       aggregateId: input.userId,
       entityId: null,
-      before: { status: 'suspended' },
-      after: { status: 'active' },
+      before: { status: before },
+      after: {
+        status: opened,
+        ...(leftTeams === 0 ? {} : { leftTeams }),
+        ...(revoked.length === 0 ? {} : { revokedSessions: revoked.length }),
+      },
     });
     const dto = await loadUserDto(ctx.tx, input.userId);
     for (const r of dto.entityRoles) {

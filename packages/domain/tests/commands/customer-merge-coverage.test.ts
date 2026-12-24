@@ -116,6 +116,7 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'inbox_items.subject_id': moves('work routed to a colleague about the customer'),
   'incentive_accruals.released_on_event': null,
   'ingest_sources.external_id': null,
+  'items.archived_by_import': null,
   'job_cost_entries.ref_id': null,
   'mobile_devices.device_id': null,
   'mobile_devices.refresh_family_id': null,
@@ -123,10 +124,6 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'outbox_events.aggregate_id': stays('an event already sent'),
   'payment_reminders.message_id': null,
   'playbook_directives.conflicts_with': null,
-  // An item names a record, or a customer by its name. A join changes neither's id, and the erasure
-  // reads again what each is and asks about what is new: a choice about a record that is no longer
-  // on the asker's customers does nothing (shared-erasure.test.ts, "a join while a request is open").
-  'privacy_request_items.record_id': stays('the record or customer a choice was made about'),
   'privacy_requests.export_requested_file_id': null,
   'proforma_lines.composite_rule_id': null,
   'proforma_lines.item_id': null,
@@ -143,6 +140,7 @@ const KEYLESS_IDS: Record<string, Decision | null> = {
   'surplus_pool.source_id': null,
   'tally_snapshots.parts_of': null,
   'targets.subject_id': null,
+  'vendors.archived_by_import': null,
   'visit_offers.batch_id': null,
   'voice_commands.group_id': null,
   'voice_commands.result_id': null,

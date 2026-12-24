@@ -20,6 +20,7 @@ import {
   QUOTE_EXPIRY_NOTICE_MS,
   type NoticeSettingRow,
 } from '../../notifications/push-plan';
+import { closedSignInsSince, leftSignInsTurn } from '../../hr/leaving';
 import { withinCallingHours } from '../../telecom/dial-policy';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -443,6 +444,25 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
           dedupeKey: `visit_cancelled:${input.slotId}`,
         }));
     }
+    case 'projects.visit.cancel_not_told': {
+      // The customer of a cancelled visit was not told on WhatsApp: whoever cancelled it calls
+      // them, or the project's people when the platform did or that person may get no notice, and
+      // nobody when the customer was erased (`app.notice_visit_cancel_people()`); once for the
+      // visits of one act, whichever worker says so.
+      const people = (await ctx.tx.execute(
+        sql`select user_id
+              from app.notice_visit_cancel_people(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                                  ${input.cancelledBy}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'visit_cancel_not_told',
+        subjectType: 'project',
+        subjectId: input.projectId,
+        payload: {},
+        dedupeKey: `visit_cancel_not_told:${input.slotId}`,
+      }));
+    }
     case 'projects.qc.rejected': {
       // F5: the person who submitted the turned-down check, while on its project; once a check.
       const rows = (await ctx.tx.execute(
@@ -474,6 +494,9 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `material_dispatched:${input.dispatchId}`,
       }));
     }
+    case 'hr.employee.left':
+      // A last day still to come tells nobody yet: the scan does on the day.
+      return leftSignInDrafts(ctx, input.entityId, input.employeeId);
     case 'agents.autonomy.demoted': {
       // AU1: an action type went back to asking for approval: every Executive of the company,
       // once a demotion.
@@ -506,6 +529,59 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
     }
   }
 }
+
+/**
+ * The notices of the people who left the company and can still sign in, for each Executive there
+ * not told yet (`app.notice_left_sign_ins()`): of one staff record, everybody at once, or of all
+ * of them, at most a scan's batch.
+ */
+async function leftSignInDrafts(
+  ctx: CommandContext,
+  entityId: number,
+  employeeId: string | null,
+): Promise<NoticeDraft[]> {
+  const turn = leftSignInsTurn(ctx.now);
+  const rows = (await ctx.tx.execute(
+    sql`select recipient_id, employee_id, person_id, dedupe_key
+          from app.notice_left_sign_ins(${entityId}::smallint, ${turn.day}::date,
+                                        ${turn.markedBefore}::timestamptz, ${employeeId}::uuid,
+                                        ${employeeId === null ? NOTICE_SCAN_LIMIT : null}::integer)`,
+  )) as unknown as LeftPersonRow[];
+  return rows.map(leftPersonDraft('left_can_sign_in'));
+}
+
+/**
+ * The notices of the people whose sign-in the platform closed in the night, for the Executives and
+ * HR of the company not told yet (`app.notice_closed_sign_ins()`).
+ */
+async function closedSignInDrafts(ctx: CommandContext, entityId: number): Promise<NoticeDraft[]> {
+  const rows = (await ctx.tx.execute(
+    sql`select recipient_id, employee_id, person_id, dedupe_key
+          from app.notice_closed_sign_ins(${entityId}::smallint,
+                                          ${closedSignInsSince(ctx.now)}::timestamptz,
+                                          ${NOTICE_SCAN_LIMIT})`,
+  )) as unknown as LeftPersonRow[];
+  return rows.map(leftPersonDraft('left_sign_in_closed'));
+}
+
+interface LeftPersonRow {
+  recipient_id: string;
+  employee_id: string;
+  person_id: string;
+  dedupe_key: string;
+}
+
+/** The staff record is what the notice is about; the person beside it, whom it may no longer name. */
+const leftPersonDraft =
+  (type: 'left_can_sign_in' | 'left_sign_in_closed') =>
+  (r: LeftPersonRow): NoticeDraft => ({
+    userId: r.recipient_id,
+    type,
+    subjectType: 'employee',
+    subjectId: r.employee_id,
+    payload: { personId: r.person_id },
+    dedupeKey: r.dedupe_key,
+  });
 
 /** F5: a visit's people now, with its project, state and start (`app.notice_visit_people()`). */
 async function visitPeople(
@@ -551,7 +627,8 @@ async function quoteLead(
  * `notifications.event.notify`: the notices one event stands for (`crm.opportunity.assigned`,
  * `crm.duplicate.found`, `crm.enquiry.routed`, `sales.order.credit_held`, `sales.quote.accepted`,
  * `calls.missed.recorded`, `crm.loan.rejected`, a quote marked sent on WhatsApp that did not go, an Accept pressed
- * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled` and HP1's `help.feedback.submitted`), each for the person who acts on it in the event's company and
+ * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled`, HP1's `help.feedback.submitted` and
+ * `hr.employee.left`), each for the person who acts on it in the event's company and
  * once per person however often the event is delivered.
  */
 export const notifyEvent = defineCommand({
@@ -702,7 +779,9 @@ async function pendingPushes(
  * that lapse within a day (for their lead's owner), and new leads past the first-contact limit and
  * never called (for the company's General Managers, once per lead), and, in calling hours, WhatsApp
  * chats handed to people whose customer has waited `WORKSHOP_DEFAULTS.whatsapp.replyWaitMinutes`
- * for a reply (for the person who looks after the customer, once per customer message). Each find comes with the
+ * for a reply (for the person who looks after the customer, once per customer message), and the
+ * people whose last day has come and who can still sign in (for the company's Executives, once a
+ * last day), and those whose sign-in the platform closed in the night (for its Executives and HR; between 09:00 and 21:00 in India, so nobody is told at midnight). Each find comes with the
  * reason it is told for, and nothing already told for that reason comes back, so a repeated scan
  * writes nothing twice (and the pushes a cut-off run left pending come back in `resend`); `more` asks for another batch when a kind filled its batch.
  */
@@ -737,6 +816,8 @@ export const scanNotices = defineCommand({
           sql`select * from app.notice_whatsapp_waiting(${entity}::smallint, ${waitedBefore}::timestamptz, ${NOTICE_SCAN_LIMIT})`,
         )) as unknown as WaitingRow[])
       : [];
+    const left = withinCallingHours(ctx.now) ? await leftSignInDrafts(ctx, entity, null) : [];
+    const closed = withinCallingHours(ctx.now) ? await closedSignInDrafts(ctx, entity) : [];
     const drafts: NoticeDraft[] = [
       ...calls.map((r) => ({
         userId: r.user_id,
@@ -773,10 +854,14 @@ export const scanNotices = defineCommand({
         },
         dedupeKey: r.dedupe_key,
       })),
+      ...left,
+      ...closed,
     ];
     const notices = await writeNotices(ctx, entity, drafts);
     const resend = await pendingPushes(ctx, entity, new Set(notices.map((n) => n.id)));
-    const more = [calls, quotes, late, waiting].some((rows) => rows.length === NOTICE_SCAN_LIMIT);
+    const more = [calls, quotes, late, waiting, left, closed].some(
+      (rows) => rows.length === NOTICE_SCAN_LIMIT,
+    );
     return { entityId: entity, notices, resend, more };
   },
 });

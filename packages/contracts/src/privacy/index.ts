@@ -292,15 +292,6 @@ export const PRIVACY_KEPT_RECORDS = [
   'incentives',
   // The customer the person leaves to its other people, with its sites, leads, papers and notes.
   'shared_customer',
-  // fu-erase-own: what may be another person's of a shared customer, kept by whoever handled the
-  // request (`PRIVACY_ITEM_KINDS`), told by kind.
-  'leads',
-  'notes',
-  'tasks',
-  'uploads',
-  'chats',
-  'calls',
-  'enquiry_notes',
 ] as const;
 export const PrivacyKeptRecordSchema = z.enum(PRIVACY_KEPT_RECORDS);
 export type PrivacyKeptRecord = z.infer<typeof PrivacyKeptRecordSchema>;
@@ -322,8 +313,6 @@ export const PRIVACY_KEPT_REASONS = [
   'handover_proof',
   // A customer that has other people is theirs too, so it stays when one of them is erased.
   'other_people',
-  // Nothing shows whose it is, and the person handling the request chose to keep it.
-  'may_be_others',
 ] as const;
 export const PrivacyKeptReasonSchema = z.enum(PRIVACY_KEPT_REASONS);
 export type PrivacyKeptReason = z.infer<typeof PrivacyKeptReasonSchema>;
@@ -359,40 +348,10 @@ export const ErasePrivacyRequestInput = z
   .strict();
 export type ErasePrivacyRequestInput = z.input<typeof ErasePrivacyRequestInput>;
 
-/**
- * What an order under way still stands on, of what an erasure asked for: the customer's name and
- * GSTIN, the site, the printed and signed quote, and the customer's papers. No day is recorded an
- * order will close by, so the request names the order: when it is cancelled they are erased, and
- * once it is dispatched, invoiced or paid the tax records keep them.
- */
-export const PRIVACY_WAITING_RECORDS = [
-  'customer',
-  'sites',
-  'quotes',
-  'documents',
-] as const satisfies readonly PrivacyKeptRecord[];
-export const PrivacyWaitingRecordSchema = z.enum(PRIVACY_WAITING_RECORDS);
-export type PrivacyWaitingRecord = z.infer<typeof PrivacyWaitingRecordSchema>;
-
-/**
- * What an erasure did: the rows erased by kind, what was kept with why, and what waits for an
- * order under way to close, by the order. While anything waits the request stays in hand.
- */
+/** What an erasure did: the rows erased by kind, and what was kept with why. */
 export const PrivacyErasureSchema = z
   .object({
     erased: z.partialRecord(PrivacyErasedRecordSchema, Count),
-    waiting: z
-      .array(
-        z
-          .object({
-            record: PrivacyWaitingRecordSchema,
-            count: Count,
-            orderId: IdSchema,
-            orderNo: z.string(),
-          })
-          .strict(),
-      )
-      .default([]),
     kept: z.array(
       z
         .object({ record: PrivacyKeptRecordSchema, count: Count, reason: PrivacyKeptReasonSchema })
@@ -506,10 +465,6 @@ export const PrivacyRequestDto = PrivacyRequestRowDto.extend({
   erasure: PrivacyErasureSchema.nullable(),
   /** An erasure case still to run, for whoever may run it; null otherwise. */
   joinedCustomers: PrivacyJoinedCustomersSchema.nullable(),
-  /** Such a case about a lead whose customer has several people: it must name the person instead. */
-  leadOfSeveral: z.boolean(),
-  /** Of the orders the erasure waits for, those the viewer may open in the case's company. */
-  waitingOrders: z.array(IdSchema),
 }).strict();
 export type PrivacyRequestDto = z.infer<typeof PrivacyRequestDto>;
 

@@ -92,7 +92,7 @@ interface MonthPersonRow {
 }
 
 interface AttendanceRow {
-  kind: 'check_in' | 'regularisation' | 'waiting' | 'leave';
+  kind: 'check_in' | 'regularisation' | 'waiting' | 'leave' | 'away';
   id: string;
   employee_id: string;
   at: string | null;
@@ -156,6 +156,7 @@ export async function salarySheetMonth(
   const checkIns = new Map<string, DayCheckIn[]>();
   const regularisations = new Map<string, DayRegularisation[]>();
   const paidLeave = new Map<string, Map<string, boolean>>();
+  const awayDays = new Map<string, Set<string>>();
   let waitingRegularisations = 0;
   for (const f of facts) {
     if (f.kind === 'check_in' && f.at !== null) {
@@ -183,6 +184,10 @@ export async function salarySheetMonth(
       regularisations.set(key, list);
     } else if (f.kind === 'waiting') {
       waitingRegularisations += 1;
+    } else if (f.kind === 'away' && f.from_date !== null && f.to_date !== null) {
+      const days = awayDays.get(f.employee_id) ?? new Set<string>();
+      for (const d of datesBetween(f.from_date, f.to_date)) days.add(d);
+      awayDays.set(f.employee_id, days);
     } else if (f.kind === 'leave' && f.from_date !== null && f.to_date !== null) {
       const days = paidLeave.get(f.employee_id) ?? new Map<string, boolean>();
       // A day two approved requests cover is paid when either of them is of a paid type.
@@ -221,6 +226,7 @@ export async function salarySheetMonth(
     const shift = p.shift_id === null ? null : (shifts.get(p.shift_id) ?? null);
     const own = checkIns.get(p.id) ?? [];
     const leave = paidLeave.get(p.id) ?? new Map<string, boolean>();
+    const away = awayDays.get(p.id) ?? new Set<string>();
     const figures = p.employed
       ? salarySheetDayFigures({
           dates,
@@ -230,6 +236,7 @@ export async function salarySheetMonth(
               shift,
               joinedOn: p.joined_on,
               leftOn: p.left_on,
+              away: away.has(date),
               holiday: holidays.has(date),
               onLeave: leave.has(date),
               checkIns: own,
@@ -241,6 +248,7 @@ export async function salarySheetMonth(
           holidays,
           joinedOn: p.joined_on,
           leftOn: p.left_on,
+          away,
           paidLeave: leave,
         })
       : NOT_EMPLOYED_FIGURES;

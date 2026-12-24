@@ -1,16 +1,19 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestVoicePrincipal,
   principalFor,
   sweepPrincipals,
   testTag,
   withoutContext,
+  testPhone,
+  whatsappChannel,
 } from '../../src/testing/index';
 
 // G4's Phase 4 alerts (docs/runs/phase4/g4-phase4-exit.md point 3): `app.field_alert_counts()` is
@@ -20,6 +23,11 @@ import {
 
 afterAll(async () => {
   await closeDb();
+});
+
+// Companies 1 and 3 are archived here (rolled back), which the last Executive's only one may not be.
+beforeAll(async () => {
+  await createTestExecutive([2]);
 });
 
 async function failure(promise: Promise<unknown>): Promise<string> {
@@ -115,6 +123,10 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
     const revoked = newId();
     const holding = newId();
     const idle = newId();
+    const channels = new Map<number, string>();
+    for (const entity of [1, 2, 3, 4]) {
+      channels.set(entity, (await whatsappChannel(entity)).channelId);
+    }
     const read = await asMigrator(async (m) => {
       try {
         await m.begin(async (tx) => {
@@ -242,7 +254,7 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
             const contact = newId();
             await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
                                                    opted_out_at, created_by)
-                     values (${newId()}, ${entity}, ${newId()}, ${number}, ${account},
+                     values (${newId()}, ${entity}, ${channels.get(entity) ?? ''}, ${number}, ${account},
                              ${options.optedOut === true ? new Date(Date.now() - 5 * 86_400_000) : null},
                              ${person})`;
             await tx`insert into account_contacts (account_id, contact_id, role, created_by)
@@ -411,7 +423,14 @@ describe('app.field_alert_counts() (G4 alerts)', () => {
   });
 });
 
-type SetAside = 'archived' | 'unmapped' | 'switched off' | 'no chat' | 'opted out' | 'no consent';
+type SetAside =
+  | 'archived'
+  | 'unmapped'
+  | 'switched off'
+  | 'no chat'
+  | 'on a number out of use'
+  | 'opted out'
+  | 'no consent';
 
 /**
  * One visit of company 3 the day after a run an hour ago, beside a reachable customer's visit
@@ -420,6 +439,7 @@ type SetAside = 'archived' | 'unmapped' | 'switched off' | 'no chat' | 'opted ou
  */
 async function visitsCounted(reason: SetAside | null): Promise<number> {
   const person = newId();
+  const { channelId } = await whatsappChannel(3);
   return asMigrator(async (m) => {
     try {
       await m.begin(async (tx) => {
@@ -439,14 +459,23 @@ async function visitsCounted(reason: SetAside | null): Promise<number> {
         if (reason === 'archived') {
           await tx`update entities set archived_at = now() - interval '1 day' where id = 3`;
         }
-        const visit = async (options: { chat: boolean; optedOut: boolean; consent: boolean }) => {
+        const former = newId();
+        await tx`insert into entity_channels (id, entity_id, channel, number_e164, provider_ref,
+                                              is_active, created_by)
+                 values (${former}, 3, 'whatsapp', ${`+91${testPhone()}`}, ${`former${testTag(12)}`},
+                         false, ${person})`;
+        const visit = async (options: {
+          chat: string | null;
+          optedOut: boolean;
+          consent: boolean;
+        }) => {
           const account = newId();
           const contact = newId();
           const number = `91${String(9_000_000_000 + Math.floor(Math.random() * 999_999_999))}`;
-          if (options.chat) {
+          if (options.chat !== null) {
             await tx`insert into whatsapp_threads (id, entity_id, channel_id, wa_id, account_id,
                                                    opted_out_at, created_by)
-                     values (${newId()}, 3, ${newId()}, ${number}, ${account},
+                     values (${newId()}, 3, ${options.chat}, ${number}, ${account},
                              ${options.optedOut ? new Date(Date.now() - 5 * 86_400_000) : null},
                              ${person})`;
           }
@@ -473,9 +502,10 @@ async function visitsCounted(reason: SetAside | null): Promise<number> {
                            ${new Date(times.run.getTime() - 86_400_000)}, ${person}, ${person},
                            ${new Date(times.run.getTime() - 600_000)})`;
         };
-        await visit({ chat: true, optedOut: false, consent: true });
+        await visit({ chat: channelId, optedOut: false, consent: true });
         await visit({
-          chat: reason !== 'no chat',
+          chat:
+            reason === 'no chat' ? null : reason === 'on a number out of use' ? former : channelId,
           optedOut: reason === 'opted out',
           consent: reason !== 'no consent',
         });
@@ -502,6 +532,7 @@ describe("app.field_alert_counts()'s reminders: what the run sends nothing for i
     ['unmapped', 0],
     ['switched off', 0],
     ['no chat', 1],
+    ['on a number out of use', 1],
     ['opted out', 1],
     ['no consent', 1],
   ] as const)('sets aside a visit where the company or customer is %s', async (reason, counted) => {

@@ -174,7 +174,6 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   set_own_theme: { rule: 'own', reason: "A person's own display setting." },
   voice_session_open: { rule: 'own', reason: 'A voice session of the caller, in its companies.' },
   // Customers.
-  erase_privacy_left: { rule: 'customer', reason: ERASED },
   erase_privacy_subject: { rule: 'customer', reason: ERASED },
   merge_customers: { rule: 'customer', reason: CUSTOMER },
   record_routed_consent: { rule: 'customer', reason: CUSTOMER },
@@ -182,6 +181,11 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // Suppliers.
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },
   // Jobs and connectors.
+  close_left_sign_ins: {
+    rule: 'platform',
+    reason:
+      'One sign-in serves every company, so it is closed only for a person no company has on its staff list any more, and never an Executive’s.',
+  },
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },
@@ -247,10 +251,18 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
     writes: ['expense_lines'],
     reason: 'The receipts of the claim just turned down are let go: its own lines, in its company.',
   },
+  lead_takes_its_work: {
+    writes: ['inbox_items', 'tasks'],
+    reason: "The open work about the lead that changed team, in the lead's own company.",
+  },
   job_budget_on_confirm: { writes: ['job_budgets'], reason: "The budget of the order's own job." },
   job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_warranty: { writes: ['job_cost_entries'], reason: JOB_COST },
+  record_team_change: {
+    writes: ['team_membership_changes'],
+    reason: "The team of the role just saved or taken away, in the role's own company.",
+  },
   subsidy_gates_history: {
     writes: ['subsidy_gate_events'],
     reason: 'The history of the gate just moved, under its company.',

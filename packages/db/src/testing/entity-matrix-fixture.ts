@@ -12,6 +12,7 @@ import { PIPELINE_SEED, stageId } from '../../seeds/pipelines';
 import { tierId } from '../../seeds/price-tiers';
 import { roleId } from '../../seeds/roles';
 import { asMigrator, type ENTITY_TABLES } from './index';
+import { clearTeamChanges } from './team-history';
 
 /** Prefix for fixture ids; four hex characters follow. */
 export const ENTITY_MATRIX_FIXTURE_PREFIX = '01990000-0000-7000-8000-0000000b';
@@ -97,6 +98,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // VC1 Voice Command mode
   voice_commands: 'x.id::text',
   targets: 'x.id::text',
+  team_membership_changes: 'x.id::text',
   pipelines: 'x.id::text',
   pipeline_stages: 'x.id::text',
   price_lists: 'x.id::text',
@@ -232,7 +234,6 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   privacy_requests: 'x.id::text',
   privacy_incidents: 'x.id::text',
   privacy_contacts: 'x.entity_id::text',
-  privacy_request_items: 'x.id::text',
   // J4 PM Surya Ghar and subsidy gates.
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
@@ -406,7 +407,6 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // HP1: feedback is never removed by app_user; the fixture removes its own rows as owner.
       await tx`delete from help_feedback where id::text like ${like}`;
       // DP1: a request names a lead of the company; the grievance contact is the company's own.
-      await tx`delete from privacy_request_items where id::text like ${like}`;
       await tx`delete from privacy_requests where id::text like ${like}`;
       await tx`delete from privacy_incidents where id::text like ${like}`;
       await tx`delete from privacy_contacts where email like 'matrix-grievance-%@shakti.test'`;
@@ -587,6 +587,7 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from agent_runs where id::text like ${like}`;
       await tx`alter table agent_actions enable trigger agent_actions_append_only`;
       await tx`alter table agent_runs enable trigger agent_runs_append_only`;
+      await clearTeamChanges(tx, tx`user_id::text like ${like} or team_id::text like ${like}`);
       await tx`delete from users where id::text like ${like}`;
       await tx`delete from import_rows where job_id::text like ${like}`;
       await tx`delete from import_jobs where id::text like ${like}`;
@@ -772,6 +773,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     voice_sessions: [],
     voice_commands: [],
     targets: [],
+    team_membership_changes: [],
     pipelines: [{ key: groupPipeline, entities: null }],
     pipeline_stages: [{ key: groupStage, entities: null }],
     price_lists: [{ key: groupPriceList, entities: null }],
@@ -905,7 +907,6 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     privacy_requests: [],
     privacy_incidents: [],
     privacy_contacts: [],
-    privacy_request_items: [],
     // J4 PM Surya Ghar and subsidy gates.
     subsidy_applications: [],
     subsidy_gates: [],
@@ -1048,6 +1049,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const task = per(e, 0x13);
         const tag = per(e, 0x14);
         const otherRole = per(e, 0x12);
+        const [ownerStay, otherStay] = [per(e, 0xfe), per(e, 0xff)];
         const outcome = per(e, 0x19);
         const scoreRule = per(e, 0x1a);
         const agentConfig = per(e, 0x1c);
@@ -1183,7 +1185,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const leadRow = newId();
         const only = [e];
 
-        await tx`insert into teams (id, entity_id, name) values (${team}, ${e}, ${`matrix team ${e}`})`;
+        await tx`insert into teams (id, entity_id, name) values (${team}, ${e}, ${`matrix team ${e} ${team}`})`;
         await tx`insert into contacts (id, name, created_by) values (${contact}, ${`matrix contact ${e}`}, ${ownerId})`;
         await tx`insert into contact_phones (id, contact_id, e164, created_by)
           values (${phone}, ${contact}, ${`+9197000${(10000 + e).toString()}`}, ${ownerId})`;
@@ -1610,6 +1612,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id, created_by) values
           (${ownerRole}, ${ownerId}, ${e}, ${MATRIX_ROLE}, ${team}, ${ownerId}),
           (${otherRole}, ${otherUserId}, ${e}, ${MATRIX_ROLE}, ${team}, ${ownerId})`;
+        // Their teams since long ago, so the trigger finds nothing to add as this commits.
+        await tx`insert into team_membership_changes (id, entity_id, user_id, team_id, from_at) values
+          (${ownerStay}, ${e}, ${ownerId}, ${team}, '2020-01-01'),
+          (${otherStay}, ${e}, ${otherUserId}, ${team}, '2020-01-01')`;
 
         rows.entities.push({ key: e.toString(), entities: only });
         rows.teams.push({ key: team, entities: only });
@@ -1758,6 +1764,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         rows.user_entity_roles.push(
           { key: ownerRole, entities: only, ownedByActor: true },
           { key: otherRole, entities: only },
+        );
+        rows.team_membership_changes.push(
+          { key: ownerStay, entities: only },
+          { key: otherStay, entities: only },
         );
       }
 
@@ -1944,10 +1954,10 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${holidayE}, ${e}, '2098-08-15', 'matrix holiday', ${ownerId})`;
         await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
           values (${typeE}, ${e}, 'matrix leave', 6, true, false, ${ownerId})`;
-        await tx`insert into employees (id, entity_id, user_id, name, manager_id, shift_id, joined_on, created_by) values
-          (${own}, ${e}, ${ownerId}, 'matrix own employee', null, ${shiftE}, '2090-01-01', ${ownerId}),
-          (${managed}, ${e}, ${otherUserId}, 'matrix managed employee', ${own}, ${groupShift}, '2090-01-01', ${ownerId}),
-          (${unmanaged}, ${e}, null, 'matrix unmanaged employee', null, null, '2090-01-01', ${ownerId})`;
+        await tx`insert into employees (id, entity_id, user_id, name, manager_id, shift_id, joined_on, away_days, created_by) values
+          (${own}, ${e}, ${ownerId}, 'matrix own employee', null, ${shiftE}, '2090-01-01', '{}', ${ownerId}),
+          (${managed}, ${e}, ${otherUserId}, 'matrix managed employee', ${own}, ${groupShift}, '2090-01-01', '{}', ${ownerId}),
+          (${unmanaged}, ${e}, null, 'matrix unmanaged employee', null, null, '2090-01-01', '{[2091-02-01,2091-02-10)}', ${ownerId})`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date, days, state, requested_by, decided_by, decided_at) values
           (${ownAsk}, ${e}, ${own}, ${typeE}, '2098-02-02', '2098-02-02', 1, 'requested', ${ownerId}, null, null),
           (${managedAsk}, ${e}, ${managed}, ${groupLeaveType}, '2098-02-02', '2098-02-02', 1, 'approved', ${otherUserId}, ${ownerId}, now()),
@@ -2095,11 +2105,6 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${e}, 'matrix grievance officer', ${`matrix-grievance-${e.toString()}@shakti.test`},
                   '+919700000000', ${ownerId})
           on conflict (entity_id) do nothing`;
-        // fu-erase-own: a choice made on a request, as the erasure's definer writes it.
-        const privacyItem = per(e, 0xe2);
-        await tx`insert into privacy_request_items (id, entity_id, request_id, kind, record_id, choice, created_by)
-          values (${privacyItem}, ${e}, ${privacyRequest}, 'lead', ${per(e, 0x08)}, 'keep', ${ownerId})`;
-        rows.privacy_request_items.push({ key: privacyItem, entities: [e] });
         rows.privacy_requests.push({ key: privacyRequest, entities: [e] });
         rows.privacy_incidents.push({ key: privacyIncident, entities: [e] });
         rows.privacy_contacts.push({ key: String(e), entities: [e] });

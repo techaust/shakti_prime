@@ -92,7 +92,8 @@ export const BinLabelDto = z
 export type BinLabelDto = z.infer<typeof BinLabelDto>;
 
 /**
- * What a package's label prints: the hub it leaves from, its dispatch's challan, its place among
+ * What a package's label prints: the hub it leaves from (its code stands beside a name too long for
+ * the label's one line), its dispatch's challan, its place among
  * the packages, and who and where it goes to: the customer and their site, or the receiving hub
  * and its address. A package the customer collects at the hub names no place.
  */
@@ -100,6 +101,7 @@ export const PackageLabelDto = z
   .object({
     id: IdSchema,
     hubName: z.string(),
+    hubCode: z.string(),
     challanNo: z.string(),
     packageNo: z.number().int().min(1),
     packageCount: z.number().int().min(1),

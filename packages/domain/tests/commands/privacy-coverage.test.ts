@@ -28,7 +28,6 @@ import { runCommand } from '../../src/command/run-command';
 import { mergeCustomers } from '../../src/commands/crm/merges';
 import { privacyExportRecords, recordPrivacyExport } from '../../src/commands/privacy/export';
 import {
-  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -36,8 +35,6 @@ import {
 } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { PRIVACY_EXPORT_COLUMNS } from '../../src/privacy/export';
-import { listPrivacyItems } from '../../src/queries/privacy/items';
-import { onePerson } from './erasure-support';
 
 afterAll(closeDb);
 
@@ -426,6 +423,15 @@ describe('the copy of someone on the staff', () => {
     expect(unlisted(copy)).toEqual([]);
     const text = JSON.stringify(copy);
     expect(text).not.toContain(fx.controlEmployee.marker);
+    // Their leave says it was cancelled, when and why, and the last day it was approved to.
+    expect(copy.leave).toEqual([
+      expect.objectContaining({
+        state: 'cancelled',
+        approvedToDate: '2098-02-03',
+        cancelledAt: expect.any(String) as string,
+        cancelReason: 'privacy leave cancelled',
+      }),
+    ]);
     expect(text).not.toContain('privacy reviewer note');
     expect(copy.incentives).toHaveLength(1);
     expect(text).not.toMatch(/selfie|receipt|policy_limit|"rate"/i);
@@ -623,20 +629,6 @@ describe('one person of a customer with others', () => {
     );
     const before = await snapshot(tables);
     const requestId = await inHand('erasure', { kind: 'contact', id: shared.customer.contactId });
-    // What nothing shows to be either's is asked about, and kept here (fu-erase-own).
-    const { items } = await asPrincipal(exec, (ctx) =>
-      listPrivacyItems(ctx, { entityId: 1, requestId }),
-    );
-    expect(items.length).toBeGreaterThan(0);
-    for (const item of items) {
-      await run(exec, choosePrivacyItem, {
-        entityId: 1,
-        requestId,
-        kind: item.kind,
-        recordId: item.recordId,
-        choice: 'keep',
-      });
-    }
     await run(exec, erasePrivacyRequest, { entityId: 1, requestId, confirm: true });
     expect(await snapshot(tables)).toEqual(before);
   });
@@ -735,8 +727,6 @@ describe('a customer two others were joined into, one through the other', () => 
     const two = await seedCustomerPair();
     const join = (kept: string, merged: string) =>
       run(exec, mergeCustomers, { entityId: 1, keptAccountId: kept, mergedAccountId: merged });
-    // One person, typed in three times.
-    await onePerson(two.kept.contactId, one.kept.contactId, one.merged.contactId);
     // The first into the second, then the second into the customer who asks.
     await join(one.kept.accountId, one.merged.accountId);
     await join(two.kept.accountId, one.kept.accountId);

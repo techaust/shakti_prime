@@ -7,10 +7,14 @@ import {
   NoticePayloadSchema,
   type NoticeCountDto,
   type NoticePageDto,
+  type PermissionKey,
+  type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
+import { readAcrossCompanies, readsTeamsApart, type CompanyRead } from '../across-companies';
+import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
@@ -38,6 +42,10 @@ interface NoticeRow extends Record<string, unknown> {
   company_name: string | null;
   project_no: string | null;
   alert_open: boolean | null;
+  person_id: string | null;
+  person_name: string | null;
+  person_left_on: string | null;
+  person_can_sign_in: boolean | null;
 }
 
 /**
@@ -72,7 +80,9 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
                and pr.entity_id = p.entity_id) as project_no,
            (select sa.dismissed_at is null from project_sla_alerts sa
              where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
-               and sa.entity_id = p.entity_id) as alert_open
+               and sa.entity_id = p.entity_id) as alert_open,
+           who.user_id as person_id, who.name as person_name, who.left_on as person_left_on,
+           who.can_sign_in as person_can_sign_in
       from (select n.* from notifications n
              where n.user_id = ${ctx.principal.id}::uuid
                and n.entity_id = any(${`{${ctx.entityIds.join(',')}}`}::int[])
@@ -88,6 +98,13 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
+      -- A person who left: by a definer, since the staff record may be of a company outside the
+      -- request, and HR reads no sign-in (users_read).
+      left join lateral (
+        select n.user_id, n.name, n.left_on::text as left_on, n.can_sign_in
+          from app.notice_person(p.subject_id, (p.payload_json ->> 'personId')::uuid) n
+         where p.subject_type = 'employee'
+      ) who on true
      order by p.created_at desc, p.id desc`;
 }
 
@@ -102,6 +119,78 @@ const toIso = (v: Date | string): string => (v instanceof Date ? v : new Date(v)
  */
 export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePageDto> {
   const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
+  return noticePage(input, [await readNotices(ctx, input)]);
+}
+
+/**
+ * The notices of a whole request: the notices are the person's own, but a teammate's customer,
+ * quote or order is read with their team, so a team reader's are read company by company
+ * (`readAcrossCompanies()`) and name what each company would show them. A notice of one company may
+ * be about a customer of the reader's own in another, whom only the whole request names.
+ */
+export async function listNoticesAcross(
+  principal: Principal,
+  read: CompanyRead,
+  rawInput: unknown,
+): Promise<NoticePageDto> {
+  const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
+  const page = noticePage(
+    input,
+    await readAcrossCompanies(principal, NAMES_READ, undefined, read, (ctx) =>
+      readNotices(ctx, input),
+    ),
+  );
+  const unnamed = page.items.flatMap((n) =>
+    n.customerName === null && n.accountId !== null ? [n.accountId] : [],
+  );
+  if (unnamed.length === 0 || !readsTeamsApart(principal, NAMES_READ)) return page;
+  const names = await read({}, (ctx) => customerNames(ctx, unnamed));
+  return {
+    ...page,
+    items: page.items.map((n) =>
+      n.customerName === null && n.accountId !== null
+        ? { ...n, customerName: names.get(n.accountId) ?? null }
+        : n,
+    ),
+  };
+}
+
+/** The names of the customers the caller may read, by id. */
+async function customerNames(ctx: Ctx, ids: readonly string[]): Promise<Map<string, string>> {
+  const a = schema.accounts;
+  const rows = await ctx.tx
+    .select({ id: a.id, name: a.name })
+    .from(a)
+    .where(inArray(a.id, [...new Set(ids)]));
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** What the names on a notice are read under. */
+const NAMES_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
+
+const NOTICE_ORDER: MergeOrder = {
+  key: { type: 'timestamptz', nullable: false },
+  direction: 'desc',
+};
+
+type NoticesInput = z.output<typeof ListNoticesInput>;
+
+interface ListedNotices {
+  rows: { place: RowPlace; item: NoticeDto }[];
+  more: boolean;
+}
+
+function noticePage(input: NoticesInput, parts: readonly ListedNotices[]): NoticePageDto {
+  const { rows, more } = mergeParts(NOTICE_ORDER, parts, input.limit);
+  const last = rows.at(-1)?.place;
+  return {
+    items: rows.map((r) => r.item),
+    nextCursor: more && last !== undefined ? encodeCursor({ t: last.value, id: last.id }) : null,
+  };
+}
+
+/** One request context's page of the caller's notices after the cursor, in order. */
+async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices> {
   const after = input.cursor === undefined ? undefined : decodeCursor(NoticeCursor, input.cursor);
   if (after !== undefined && !PG_TIME.test(after.t)) {
     throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
@@ -110,7 +199,6 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
     noticeListSql(ctx, input.limit + 1, after),
   )) as unknown as NoticeRow[];
   const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
   // Whoever sends an order without reading it in full is still told which one it is.
   const orders = await orderNamesForDispatcher(
     ctx,
@@ -119,9 +207,9 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
       .map((r) => r.subject_id),
   );
   return {
-    items: page.map((r) => {
+    rows: page.map((r) => {
       const payload = NoticePayloadSchema.catch({}).parse(r.payload_json);
-      return NoticeDto.parse({
+      const item = NoticeDto.parse({
         id: r.id,
         entityId: r.entity_id,
         type: r.type,
@@ -143,14 +231,21 @@ export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePa
         projectId: payload.projectId ?? null,
         projectNo: r.project_no,
         alertOpen: r.alert_open,
+        person:
+          r.person_id === null || r.person_name === null
+            ? null
+            : {
+                userId: r.person_id,
+                name: r.person_name,
+                leftOn: r.person_left_on,
+                canSignIn: r.person_can_sign_in,
+              },
         createdAt: toIso(r.created_at),
         readAt: r.read_at === null ? null : toIso(r.read_at),
       });
+      return { place: { value: r.created_text, id: r.id }, item };
     }),
-    nextCursor:
-      rows.length > input.limit && last !== undefined
-        ? encodeCursor({ t: last.created_text, id: last.id })
-        : null,
+    more: rows.length > input.limit,
   };
 }
 

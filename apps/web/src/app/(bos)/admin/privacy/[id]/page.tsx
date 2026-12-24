@@ -2,7 +2,7 @@ import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { getPrivacyRequest, listPrivacyItems } from '../../../../../actions/privacy';
+import { getPrivacyRequest } from '../../../../../actions/privacy';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
 import { Page } from '../../../../../components/shell/page';
@@ -47,18 +47,11 @@ export default async function PrivacyCasePage({
       </Page>
     );
   }
-  const { data } = request;
-  const canWrite = hasGrant(principal.permissions, 'privacy.write', 'entity');
-  const chooses =
-    canWrite && data.kind === 'erasure' && data.state === 'in_progress' && data.erasedAt === null;
-  const items = chooses ? await listPrivacyItems({ entityId, requestId: id }) : undefined;
   return (
     <PrivacyCaseScreen
-      request={data}
-      // Undefined when they could not be read: the page then says so and erases nothing.
-      items={items === undefined ? [] : items.ok ? items.data.items : undefined}
-      companies={companyNames(access)}
-      canWrite={canWrite}
+      request={request.data}
+      company={companyNames(access)[entityId] ?? ''}
+      canWrite={hasGrant(principal.permissions, 'privacy.write', 'entity')}
     />
   );
 }

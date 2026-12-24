@@ -54,6 +54,7 @@ export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
+export * from './hr/leaving';
 export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -74,6 +75,7 @@ export * from './dto/item';
 export * from './dto/price';
 export * from './dto/catalogue';
 export * from './dto/user';
+export * from './dto/team';
 export * from './dto/role';
 export * from './dto/reads';
 export * from './dto/list-sort';
@@ -121,6 +123,7 @@ export * from './commands/catalogue/items';
 export * from './commands/tax/set-tax';
 export * from './commands/admin/users';
 export * from './commands/admin/roles';
+export * from './commands/admin/teams';
 // F1 field app foundation.
 export * from './commands/admin/feature-flags';
 export * from './commands/field/devices';
@@ -199,8 +202,5 @@ export * from './help';
 export * from './privacy/index';
 // DP1b: the privacy coverage register (docs/runs/phase7/dp1b-privacy-coverage.md).
 export * from './privacy/coverage';
-// Whose a record is on a customer several people share (docs/runs/phase7/fu-erase-own.md).
-export * from './privacy/items';
-export * from './privacy/shared';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

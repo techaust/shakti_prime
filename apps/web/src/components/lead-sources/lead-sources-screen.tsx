@@ -12,14 +12,14 @@ import {
   Field,
   Input,
   Select,
-  Skeleton,
   StatusBadge,
   toast,
   useFocusTargets,
+  type FocusTargets,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useCallback, useEffect, useId, useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import {
   archiveIngestSource,
   createIngestKey,
@@ -28,45 +28,62 @@ import {
 } from '../../actions/lead-sources';
 import { mapIsComplete } from '../../screens/lead-sources';
 import { momentValues } from '../date-time';
+import type { ConfirmCommand as ConfirmCommandType } from '../screens/confirm-dialog';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { ListWait } from '../screens/list-wait';
+import { useCommand } from '../screens/use-command';
+import { useScopedList } from '../screens/use-scoped-list';
 
 /** The source form, fetched when an Executive first opens it rather than with the page. */
 const SourceDialog = dynamic(() => import('./source-dialog').then((m) => m.SourceDialog));
+/** The question before a form is disconnected or a key turned off, fetched when first asked. */
+const ConfirmCommand = dynamic(
+  () => import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
+  { loading: () => null },
+) as typeof ConfirmCommandType;
 
 /**
  * Settings › Lead sources (docs/03-roadmap-appendix/phase2.md §6.2): for one company at a time,
  * the Facebook and Instagram lead forms, Google lead forms and websites connected to it, each with
  * the business line its leads go to, how its questions are matched, its consent question and, for
  * a Facebook form, whether its Page is connected; and the website keys, made (shown once) and
- * turned off here. An Executive's screen (`crm.sources.write`).
+ * turned off here. Disconnecting a form and turning a key off say what stops and ask first. An
+ * Executive's screen (`crm.sources.write`).
  */
-export function LeadSourcesScreen({
-  companies,
-  pipelines,
-}: {
+export function LeadSourcesScreen(props: {
   companies: readonly { id: number; name: string }[];
   pipelines: readonly PipelineDto[];
 }) {
   const t = useTranslations('leadSources');
+  const first = props.companies[0]?.id;
+  if (first === undefined) return <EmptyState message={t('noCompany')} />;
+  return <CompanySources {...props} first={first} />;
+}
+
+function CompanySources({
+  companies,
+  pipelines,
+  first,
+}: {
+  companies: readonly { id: number; name: string }[];
+  pipelines: readonly PipelineDto[];
+  /** The company the screen opens at. */
+  first: number;
+}) {
+  const t = useTranslations('leadSources');
   const pickerId = useId();
-  const [entityId, setEntityId] = useState(companies[0]?.id);
-  const { load, failure } = useQuery<IngestSourcesDto>();
-  const [data, setData] = useState<IngestSourcesDto | undefined>();
+  const list = useScopedList<number, IngestSourcesDto>(first, undefined, (company) =>
+    listIngestSources({ entityId: company }),
+  );
+  const { scope: entityId, data } = list;
   const [editing, setEditing] = useState<IngestSourceDto | 'new' | undefined>();
   const focus = useFocusTargets<string>();
 
-  const reload = useCallback(() => {
-    if (entityId === undefined) return;
-    load(() => listIngestSources({ entityId }), setData);
-  }, [entityId, load]);
+  const reload = () => {
+    list.reload(entityId);
+  };
 
-  useEffect(() => {
-    reload();
-  }, [reload]);
-
-  if (entityId === undefined) return <EmptyState message={t('noCompany')} />;
   const offered = pipelines.filter((p) => p.entityId === null || p.entityId === entityId);
   const pipelineName = (id: string) => pipelines.find((p) => p.id === id)?.name ?? '';
 
@@ -76,9 +93,7 @@ export function LeadSourcesScreen({
         <Select
           value={String(entityId)}
           onChange={(e) => {
-            // The lists of the company chosen replace the last one's once they arrive.
-            setData(undefined);
-            setEntityId(Number(e.currentTarget.value));
+            list.choose(Number(e.currentTarget.value));
           }}
         >
           {companies.map((c) => (
@@ -90,11 +105,13 @@ export function LeadSourcesScreen({
       </Field>
 
       {data === undefined ? (
-        failure === undefined ? (
-          <Skeleton className="h-40 w-full" />
-        ) : (
-          <FailureMessage failure={failure} />
-        )
+        <ListWait
+          failure={list.failure}
+          boxId={pickerId}
+          onRetry={() => {
+            list.choose(entityId);
+          }}
+        />
       ) : (
         <>
           <section aria-labelledby={`${pickerId}-sources`} className="flex flex-col gap-3">
@@ -116,7 +133,7 @@ export function LeadSourcesScreen({
               sources={data.sources}
               pipelineName={pipelineName}
               entityId={entityId}
-              focusRef={focus.ref}
+              focus={focus}
               onEdit={setEditing}
               onArchived={reload}
             />
@@ -154,19 +171,20 @@ function SourceList({
   sources,
   pipelineName,
   entityId,
-  focusRef,
+  focus,
   onEdit,
   onArchived,
 }: {
   sources: readonly IngestSourceDto[];
   pipelineName: (id: string) => string;
   entityId: number;
-  focusRef: (key: string) => (el: HTMLElement | null) => void;
+  focus: FocusTargets<string>;
   onEdit: (source: IngestSourceDto) => void;
   onArchived: () => void;
 }) {
   const t = useTranslations('leadSources');
-  const archive = useCommand(archiveIngestSource);
+  const [asking, setAsking] = useState<IngestSourceDto | undefined>();
+  const gone = useRef<string | undefined>(undefined);
   const live = sources.filter((s) => s.archivedAt === null);
   if (live.length === 0) return <EmptyState message={t('noSources')} />;
   return (
@@ -204,7 +222,7 @@ function SourceList({
                 <Button
                   variant="secondary"
                   size="sm"
-                  ref={focusRef(s.id)}
+                  ref={focus.ref(s.id)}
                   aria-label={t('changeLabel', { name: s.name })}
                   onClick={() => {
                     onEdit(s);
@@ -215,13 +233,10 @@ function SourceList({
                 <Button
                   variant="ghost"
                   size="sm"
-                  pending={archive.pending}
+                  ref={focus.ref(`${s.id}:off`)}
                   aria-label={t('disconnectLabel', { name: s.name })}
                   onClick={() => {
-                    archive.run({ entityId, sourceId: s.id }, () => {
-                      toast.success(t('disconnected', { name: s.name }));
-                      onArchived();
-                    });
+                    setAsking(s);
                   }}
                 >
                   {t('disconnect')}
@@ -231,7 +246,29 @@ function SourceList({
           );
         })}
       </ul>
-      <FailureMessage failure={archive.failure} />
+      {asking === undefined ? null : (
+        <ConfirmCommand
+          title={t('disconnectTitle', { name: asking.name })}
+          body={asking.provider === 'website' ? t('disconnectSiteBody') : t('disconnectBody')}
+          confirm={t('disconnect')}
+          action={archiveIngestSource}
+          input={{ entityId, sourceId: asking.id }}
+          // A form just disconnected is on its way out of the list, and its button with it.
+          returnFocusTo={() => [
+            gone.current === asking.id ? [] : focus.get(`${asking.id}:off`),
+            focus.get('new'),
+          ]}
+          onDone={() => {
+            gone.current = asking.id;
+            setAsking(undefined);
+            toast.success(t('disconnected', { name: asking.name }));
+            onArchived();
+          }}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+        />
+      )}
     </>
   );
 }
@@ -251,7 +288,10 @@ function KeysSection({
   const t = useTranslations('leadSources');
   const id = useId();
   const make = useCommand(createIngestKey, `key:${String(entityId)}`);
-  const revoke = useCommand(revokeIngestKey);
+  const [asking, setAsking] = useState<IngestKeyDto | undefined>();
+  const gone = useRef<string | undefined>(undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const buttons = useFocusTargets<string>();
   const [shown, setShown] = useState<{ label: string; secret: string } | undefined>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -270,7 +310,8 @@ function KeysSection({
 
   return (
     <section aria-labelledby={`${id}-keys`} className="flex flex-col gap-3">
-      <h2 id={`${id}-keys`} className="text-h2">
+      {/* Takes focus once a key is off, when its button has gone. */}
+      <h2 id={`${id}-keys`} ref={heading} tabIndex={-1} className="text-h2">
         {t('keysHeading')}
       </h2>
       <p className="text-text-muted text-sm">{t('keysIntro')}</p>
@@ -357,13 +398,10 @@ function KeysSection({
                 <Button
                   variant="ghost"
                   size="sm"
-                  pending={revoke.pending}
+                  ref={buttons.ref(k.id)}
                   aria-label={t('turnOffLabel', { label: k.label })}
                   onClick={() => {
-                    revoke.run({ entityId, keyId: k.id }, () => {
-                      toast.success(t('keyTurnedOff', { label: k.label }));
-                      onChanged();
-                    });
+                    setAsking(k);
                   }}
                 >
                   {t('turnOff')}
@@ -375,7 +413,28 @@ function KeysSection({
           ))}
         </ul>
       )}
-      <FailureMessage failure={revoke.failure} />
+      {asking === undefined ? null : (
+        <ConfirmCommand
+          title={t('turnOffTitle', { label: asking.label })}
+          body={t('turnOffBody')}
+          confirm={t('turnOff')}
+          action={revokeIngestKey}
+          input={{ entityId, keyId: asking.id }}
+          returnFocusTo={() => [
+            gone.current === asking.id ? [] : buttons.get(asking.id),
+            heading.current,
+          ]}
+          onDone={() => {
+            gone.current = asking.id;
+            setAsking(undefined);
+            toast.success(t('keyTurnedOff', { label: asking.label }));
+            onChanged();
+          }}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+        />
+      )}
     </section>
   );
 }

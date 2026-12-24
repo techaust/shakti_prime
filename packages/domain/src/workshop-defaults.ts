@@ -33,6 +33,12 @@ export interface ScheduleDefaults {
   readonly workingDay: { readonly startMin: number; readonly endMin: number };
 }
 
+/**
+ * What becomes of the sign-in of a person HR marked as left: the Executives are told, and close it
+ * themselves (`tell`), or the platform closes it the night after the last day (`close`).
+ */
+export type SignInAfterLeaving = 'tell' | 'close';
+
 export interface WorkshopDefaults {
   readonly tax: {
     readonly placeOfSupplyOrder: readonly SupplySource[];
@@ -93,6 +99,8 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
+    /** What becomes of the sign-in of a person who left. */
+    readonly signInAfterLeaving: SignInAfterLeaving;
     // HR2 attendance review
     /**
      * What a working day with a check-in and no check-out counts as until a regularisation gives
@@ -353,6 +361,11 @@ export interface WorkshopDefaults {
     readonly incidentBoardHours: number;
     /** Hours after an incident was found by which the people affected are to be told. */
     readonly incidentPeopleHours: number;
+    /**
+     * The day the public privacy notice is in force since, `YYYY-MM-DD`; null until the client
+     * approves its text (LAW-3), and the notice then shows no date.
+     */
+    readonly noticeInForceOn: string | null;
   };
 }
 
@@ -571,6 +584,9 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
+    // The Executives are told, until the owner answers whether it closes by itself
+    // (docs/runs/phase7/fu-person-leaves.md, point 1).
+    signInAfterLeaving: 'tell',
     // HR2 attendance review
     missingCheckOut: 'half_day',
     leaveTypes: [],
@@ -1011,5 +1027,6 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     exportExpiryDays: 7,
     incidentBoardHours: 72,
     incidentPeopleHours: 72,
+    noticeInForceOn: null,
   },
 };

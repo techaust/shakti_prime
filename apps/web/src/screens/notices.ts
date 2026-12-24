@@ -3,12 +3,12 @@
 // types only from the contracts.
 import type { NoticeType } from '@shakti/contracts';
 import type { Route } from 'next';
-import { helpScreenHref } from '../help/registry';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { personHref } from './user-roles';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {
@@ -20,8 +20,10 @@ export interface NoticeLinkFacts {
   subjectId: string;
   /** AG2: the project of a late step's notice. */
   projectId?: string | null;
-  /** HP1: the screen feedback is about, when the reader may read the feedback. */
-  feedback?: { screen: string } | null;
+  /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
+  feedback?: { href: Route } | null;
+  /** The person whose sign-in it is about, when the reader may read them. */
+  person?: { userId: string } | null;
 }
 
 /**
@@ -30,7 +32,7 @@ export interface NoticeLinkFacts {
  * WhatsApp after it lapsed (where its order is, or the re-quote), or sent on WhatsApp but not
  * delivered (where its PDF is), their Agent Inbox for an enquiry passed to them
  * (where its interest and note are, and Done), the order for one held for credit (where the
- * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it) and the project of a visit, a turned-down quality check or dispatched material (F5), the chat for a WhatsApp customer waiting for a reply, and the customer's
+ * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it) and the project of a visit, a turned-down quality check or dispatched material (F5), or of a cancelled visit whose customer is to be called, the chat for a WhatsApp customer waiting for a reply, and the customer's
  * Account 360, in the notice's
  * company, for a lead given to them, a possible duplicate or a late first call.
  */
@@ -59,6 +61,7 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'visit_cancelled':
     case 'qc_rejected':
     case 'material_dispatched':
+    case 'visit_cancel_not_told':
       return projectHref(notice.entityId, notice.subjectId);
     // AG2: the project whose step is late, and the project an agent acted on.
     case 'agent_acted':
@@ -84,9 +87,13 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return messagesHref(notice.entityId, notice.subjectId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
-      return notice.feedback?.screen === undefined
-        ? '/home'
-        : helpScreenHref(notice.feedback.screen);
+      return notice.feedback?.href ?? '/home';
+    // The person on Team members, where their sign-in is closed.
+    case 'left_can_sign_in':
+      return notice.person == null ? '/admin/users' : personHref(notice.person.userId);
+    // The staff record, where whoever keeps the staff list puts the person back.
+    case 'left_sign_in_closed':
+      return `/hr/people/${notice.subjectId}` as Route;
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

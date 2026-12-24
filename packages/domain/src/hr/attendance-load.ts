@@ -113,6 +113,34 @@ export interface AttendanceRegularisation extends DayRegularisation {
   onDate: string;
 }
 
+/**
+ * The days within the span between leaving and being taken back on the staff list, as
+ * `<employee>/<day>` (app.attendance_away_days(), for the people the caller's grant covers).
+ */
+export async function awayDays(
+  tx: RequestTx,
+  ids: readonly string[],
+  fromDate: string,
+  toDate: string,
+): Promise<Set<string>> {
+  const away = new Set<string>();
+  for (let i = 0; i < ids.length; i += LEAVE_DAYS_BLOCK) {
+    const block = ids.slice(i, i + LEAVE_DAYS_BLOCK);
+    const rows = (await tx.execute(sql`
+      select employee_id, from_date::text as from_date, to_date::text as to_date
+        from app.attendance_away_days(string_to_array(${block.join(',')}, ',')::uuid[],
+                                      ${fromDate}::date, ${toDate}::date)`)) as unknown as {
+      employee_id: string;
+      from_date: string;
+      to_date: string;
+    }[];
+    for (const r of rows) {
+      for (const d of datesBetween(r.from_date, r.to_date)) away.add(`${r.employee_id}/${d}`);
+    }
+  }
+  return away;
+}
+
 export interface AttendanceSpan {
   /** Each person's days, first to last, classified. */
   days: Map<string, AttendanceDay[]>;
@@ -252,6 +280,7 @@ export async function loadAttendanceDays(
     }
   }
 
+  const away = await awayDays(tx, ids, fromDate, toDate);
   const holidaysOf = new Map<number, Set<string>>();
   for (const entityId of new Set(people.map((p) => p.entityId))) {
     holidaysOf.set(entityId, await holidaysBetween(tx, entityId, fromDate, toDate));
@@ -270,6 +299,7 @@ export async function loadAttendanceDays(
           shift,
           joinedOn: p.joinedOn,
           leftOn: p.leftOn,
+          away: away.has(`${p.id}/${date}`),
           holiday: holidays.has(date),
           onLeave: leaveDays.has(`${p.id}/${date}`),
           checkIns: own,

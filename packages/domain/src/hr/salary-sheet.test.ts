@@ -58,6 +58,7 @@ function month(opts: {
   shift: AttendanceShift | null;
   joinedOn?: string;
   leftOn?: string | null;
+  away?: string[];
   holidays?: string[];
   leave?: Record<string, boolean>;
   checkIns?: DayCheckIn[];
@@ -66,12 +67,14 @@ function month(opts: {
   const leave = new Map(Object.entries(opts.leave ?? {}));
   const joinedOn = opts.joinedOn ?? '2026-01-01';
   const leftOn = opts.leftOn ?? null;
+  const away = new Set(opts.away ?? []);
   const days = DATES.map((date) =>
     classifyAttendanceDay({
       date,
       shift: opts.shift,
       joinedOn,
       leftOn,
+      away: away.has(date),
       holiday: holidays.has(date),
       onLeave: leave.has(date),
       checkIns: opts.checkIns ?? [],
@@ -88,6 +91,7 @@ function month(opts: {
       holidays,
       joinedOn,
       leftOn,
+      away,
       paidLeave: leave,
     }),
   };
@@ -118,22 +122,38 @@ describe('shiftLengthMinutes', () => {
 });
 
 describe('scheduledWorkingDays', () => {
+  const NONE = new Set<string>();
+
   it('counts the days that are neither a weekly day off nor a holiday', () => {
     // 30 days, 5 Sundays, one holiday on a Wednesday.
     expect(
-      scheduledWorkingDays(DATES, DAY_SHIFT, new Set(['2026-11-11']), '2026-01-01', null),
+      scheduledWorkingDays(DATES, DAY_SHIFT, new Set(['2026-11-11']), '2026-01-01', null, NONE),
     ).toBe(24);
   });
 
   it('counts only the days within employment, for a person who joined mid-month', () => {
     // Monday 16th to Monday 30th: 15 days, Sundays 22 and 29 off.
-    expect(scheduledWorkingDays(DATES, DAY_SHIFT, new Set(), '2026-11-16', null)).toBe(13);
+    expect(scheduledWorkingDays(DATES, DAY_SHIFT, new Set(), '2026-11-16', null, NONE)).toBe(13);
     // Sunday 1st to Tuesday 10th: 10 days, Sundays 1 and 8 off.
-    expect(scheduledWorkingDays(DATES, DAY_SHIFT, new Set(), '2025-01-01', '2026-11-10')).toBe(8);
+    expect(
+      scheduledWorkingDays(DATES, DAY_SHIFT, new Set(), '2025-01-01', '2026-11-10', NONE),
+    ).toBe(8);
+  });
+
+  it('leaves out the days between leaving and being taken back, which are not absent either', () => {
+    // Left on Friday the 6th, back on Monday the 16th: 7 of the 25 working days fall between.
+    const away = DATES.filter((d) => d > '2026-11-06' && d < '2026-11-16');
+    expect(scheduledWorkingDays(DATES, DAY_SHIFT, NONE, '2026-01-01', null, new Set(away))).toBe(
+      18,
+    );
+    const { figures } = month({ shift: DAY_SHIFT, away });
+    expect(figures).toMatchObject({ scheduledDays: 18, absentDays: 18, weeklyOffDays: 3 });
   });
 
   it('has no weekly day off for a person with no shift', () => {
-    expect(scheduledWorkingDays(DATES, null, new Set(['2026-11-11']), '2026-01-01', null)).toBe(29);
+    expect(
+      scheduledWorkingDays(DATES, null, new Set(['2026-11-11']), '2026-01-01', null, NONE),
+    ).toBe(29);
   });
 });
 

@@ -54,6 +54,22 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         subjectId: subject,
       }),
     ).toBe(`/orders/2/${subject}`);
+    // A person who left and can still sign in, on Team members, or the list to who may not read them.
+    const left = {
+      type: 'left_can_sign_in' as const,
+      entityId: 2,
+      accountId: null,
+      quoteId: null,
+      subjectId: subject,
+    };
+    expect(noticeHref({ ...left, person: { userId: account } })).toBe(
+      `/admin/users?person=${account}`,
+    );
+    expect(noticeHref({ ...left, person: null })).toBe('/admin/users');
+    // One whose sign-in was closed in the night: the staff record, where they are put back.
+    expect(noticeHref({ ...left, type: 'left_sign_in_closed', person: null })).toBe(
+      `/hr/people/${subject}`,
+    );
     // J1: a project kept for its cancelled order opens the project.
     expect(
       noticeHref({

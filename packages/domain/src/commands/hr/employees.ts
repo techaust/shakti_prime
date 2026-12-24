@@ -4,13 +4,17 @@ import {
   DomainError,
   EmployeeDto,
   newId,
+  ReinstateEmployeeDto,
+  ReinstateEmployeeInput,
   UpdateEmployeeInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { type EmployeeRow, toEmployeeDto } from '../../hr/rows';
+import { istCalendarDate } from '../../numbering/financial-year';
+import { addDays } from '../../projects/schedule';
 
 /**
  * The employee directory (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01): HR (and the
@@ -199,7 +203,12 @@ export const createEmployee = defineCommand({
   },
 });
 
-/** `hr.employee.update`: every field HR keeps, of a person still on the staff. */
+/**
+ * `hr.employee.update`: every field HR keeps, of a person still on the staff. A sign-in linked,
+ * corrected or taken away moves the person's approved leave on the visit schedule
+ * (`hr.employee.sign_in_changed`). The record keeps a sign-in taken off it and the day: whoever
+ * leaves within 30 days of it is told of as if it were still linked.
+ */
 export const updateEmployee = defineCommand({
   name: 'hr.employee.update',
   permission: 'hr.employee.write',
@@ -240,10 +249,17 @@ export const updateEmployee = defineCommand({
       await lockManagerChain(ctx, before.entityId);
       await checkManager(ctx, input.managerId, before.entityId, before.id);
     }
+    const e = schema.employees;
     const [row] = await ctx.tx
-      .update(schema.employees)
+      .update(e)
       .set({
         userId: input.userId,
+        ...(input.userId === before.userId
+          ? {}
+          : {
+              unlinkedUserIds: sql`array_remove(array_append(array_remove(${e.unlinkedUserIds}, ${before.userId}::uuid), ${before.userId}::uuid), ${input.userId}::uuid)`,
+              ...(before.userId === null ? {} : { unlinkedOn: istCalendarDate(ctx.now) }),
+            }),
         name: input.name,
         phone: input.phone,
         managerId: input.managerId,
@@ -252,7 +268,7 @@ export const updateEmployee = defineCommand({
         joinedOn: input.joinedOn,
         updatedBy: ctx.principal.id,
       })
-      .where(eq(schema.employees.id, before.id))
+      .where(eq(e.id, before.id))
       .returning();
     if (!row) throw new DomainError('internal', 'employee update returned no row');
     ctx.audit({
@@ -262,11 +278,24 @@ export const updateEmployee = defineCommand({
       before: audited(before),
       after: audited(row),
     });
+    if (row.userId !== before.userId) {
+      ctx.emit({
+        type: 'hr.employee.sign_in_changed',
+        entityId: row.entityId,
+        aggregateType: 'employee',
+        aggregateId: row.id,
+        payload: { employeeId: row.id },
+      });
+    }
     return toEmployeeDto(row);
   },
 });
 
-/** `hr.employee.deactivate`: the person left on a day; their record and leave history stay. */
+/**
+ * `hr.employee.deactivate`: the person left on a day; their record and leave history stay. Their
+ * sign-in stays open, which HR does not close: `hr.employee.left` has the Executives of the company
+ * told once the last day has come, while the person can still sign in.
+ */
 export const deactivateEmployee = defineCommand({
   name: 'hr.employee.deactivate',
   permission: 'hr.employee.write',
@@ -287,10 +316,26 @@ export const deactivateEmployee = defineCommand({
         reason: 'employee_left_before_joining',
       });
     }
+    const e = schema.employees;
+    const [away] = await ctx.tx
+      .select({ on: sql<boolean>`${e.awayDays} @> ${input.leftOn}::date` })
+      .from(e)
+      .where(eq(e.id, before.id));
+    if (away?.on === true) {
+      throw new DomainError('validation_failed', 'the person was not on the staff that day', {
+        reason: 'employee_left_while_away',
+      });
+    }
     const [row] = await ctx.tx
-      .update(schema.employees)
-      .set({ active: false, leftOn: input.leftOn, updatedBy: ctx.principal.id })
-      .where(eq(schema.employees.id, before.id))
+      .update(e)
+      .set({
+        active: false,
+        leftOn: input.leftOn,
+        // Days away after this last day are days after they left, like any other.
+        awayDays: sql`${e.awayDays} * datemultirange(daterange(null, ${input.leftOn}::date, '[]'))`,
+        updatedBy: ctx.principal.id,
+      })
+      .where(eq(e.id, before.id))
       .returning();
     if (!row) throw new DomainError('internal', 'employee update returned no row');
     ctx.audit({
@@ -300,6 +345,107 @@ export const deactivateEmployee = defineCommand({
       before: audited(before),
       after: audited(row),
     });
+    ctx.emit({
+      type: 'hr.employee.left',
+      entityId: row.entityId,
+      aggregateType: 'employee',
+      aggregateId: row.id,
+      payload: { employeeId: row.id },
+    });
     return toEmployeeDto(row);
   },
 });
+
+/**
+ * `hr.employee.reinstate`: a person marked as left by mistake, or who comes back, on the staff list
+ * again from a day on, on the record they had. The days between stay days they were not on the
+ * staff, in attendance and on the salary sheet, and nothing of them changes: not their leave, nor
+ * their balance or incentives. Approved leave after the last day that was cancelled is named and
+ * stays cancelled. The sign-in stays as it is, closed or open: only an Executive opens one, and the
+ * answer says whether the person has to ask. Nobody takes themselves back, or whoever left with
+ * HR's rights could put away what the Executives are told of them. The night's closing of sign-ins
+ * holds the same record, so whichever comes second finds what the first did.
+ */
+export const reinstateEmployee = defineCommand({
+  name: 'hr.employee.reinstate',
+  permission: 'hr.employee.write',
+  minScope: 'all',
+  peopleOnly: true,
+  input: ReinstateEmployeeInput,
+  output: ReinstateEmployeeDto,
+  auditFields: [...EMPLOYEE_AUDIT_FIELDS, 'backOn', 'reason'],
+  async handler(ctx, input) {
+    const before = await lockEmployee(ctx, input.id);
+    if (before.leftOn === null) {
+      throw new DomainError('conflict', `employee ${input.id} is on the staff list`, {
+        reason: 'employee_on_staff',
+      });
+    }
+    if (before.userId === ctx.principal.id) {
+      throw new DomainError('forbidden', 'nobody takes themselves back on the staff list', {
+        reason: 'employee_own_reinstate',
+      });
+    }
+    const dayAfterLast = addDays(before.leftOn, 1);
+    if (input.backOn < dayAfterLast) {
+      throw new DomainError('validation_failed', 'back on or before the last day', {
+        reason: 'employee_back_before_left',
+      });
+    }
+    if (input.backOn > dayAfterLast && input.backOn > istCalendarDate(ctx.now)) {
+      throw new DomainError('validation_failed', 'the first day back is still to come', {
+        reason: 'employee_back_ahead',
+      });
+    }
+    const e = schema.employees;
+    const [row] = await ctx.tx
+      .update(e)
+      .set({
+        active: true,
+        leftOn: null,
+        awayDays: sql`${e.awayDays} + datemultirange(daterange(${dayAfterLast}::date, ${input.backOn}::date))`,
+        updatedBy: ctx.principal.id,
+      })
+      .where(eq(e.id, before.id))
+      .returning();
+    if (!row) throw new DomainError('internal', 'employee update returned no row');
+    ctx.audit({
+      aggregateType: 'employee',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: audited(before),
+      after: { ...audited(row), backOn: input.backOn, reason: input.reason },
+    });
+    return {
+      employee: toEmployeeDto(row),
+      canSignIn: row.userId === null ? null : await canSignIn(ctx, row.id),
+      leaveStillCancelled: await leaveCancelledAfter(ctx, row.id, before.leftOn),
+    };
+  },
+});
+
+async function canSignIn(ctx: CommandContext, employeeId: string): Promise<boolean> {
+  const [row] = (await ctx.tx.execute(
+    sql`select can_sign_in as yes from app.employee_sign_in(${employeeId}::uuid)`,
+  )) as unknown as { yes: boolean }[];
+  return row?.yes === true;
+}
+
+/** The days of approved leave after a last day that HR cancelled, the earliest first. */
+async function leaveCancelledAfter(ctx: CommandContext, employeeId: string, lastDay: string) {
+  const r = schema.leaveRequests;
+  const t = schema.leaveTypes;
+  const from = sql<string>`greatest(case when ${r.state} = 'cancelled' then ${r.fromDate} else ${r.toDate} + 1 end, ${lastDay}::date + 1)`;
+  return ctx.tx
+    .select({
+      leaveTypeName: t.name,
+      fromDate: sql<string>`${from}::text`,
+      toDate: sql<string>`${r.approvedToDate}::text`,
+    })
+    .from(r)
+    .innerJoin(t, eq(t.id, r.leaveTypeId))
+    .where(
+      and(eq(r.employeeId, employeeId), isNotNull(r.withdrawnAt), gt(r.approvedToDate, lastDay)),
+    )
+    .orderBy(asc(r.fromDate), asc(r.id));
+}

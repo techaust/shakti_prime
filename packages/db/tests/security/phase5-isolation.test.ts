@@ -1002,6 +1002,8 @@ function recordFor(fn: string, param: string): string | null {
     p_exclude: null,
     p_after: null,
     p_after_id: null,
+    // Named by the staff record instead.
+    p_person: null,
   };
   return param in byName ? (byName[param] ?? null) : newId();
 }
@@ -1023,6 +1025,10 @@ const RECORD_LISTS: Record<string, () => string[]> = {
  */
 const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> = {
   'app.attach_proforma_pdf(smallint,uuid,uuid)': { p_file: () => uuid(matrixId(1, 0xa4)) },
+  'app.attendance_away_days(uuid[],date,date)': {
+    p_from: () => sql`'2091-02-01'::date`,
+    p_to: () => sql`'2091-02-28'::date`,
+  },
   'app.attendance_leave_days(uuid[],date,date)': {
     p_from: () => sql`'2098-02-01'::date`,
     p_to: () => sql`'2098-02-28'::date`,
@@ -1033,6 +1039,12 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
   'app.cancel_order_finance(uuid)': { p_order: () => uuid(SWEEP_RECORDS.cancelledOrder) },
   'app.drop_attendance_selfie(smallint,uuid,timestamp with time zone)': {
     p_file: () => uuid(matrixId(1, 0xc0)),
+  },
+  // A visit on the day of the fixture's approved leave.
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    p_people: () => sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+    p_from: () => sql`'2098-02-02T04:00:00Z'::timestamptz`,
+    p_to: () => sql`'2098-02-02T06:00:00Z'::timestamptz`,
   },
   'app.expense_claim_cost_entries(uuid)': { p_claim: () => uuid(SWEEP_RECORDS.approvedClaim) },
   'app.expense_reimburse_month(smallint,date)': {
@@ -1327,6 +1339,8 @@ const isPastGuard = (fn: string, outcome: SweepOutcome): boolean =>
  * definer's control is answered a row or writes one; the control's case holds the list to that.
  */
 const NO_ANSWER: Readonly<Record<string, string>> = {
+  'app.leave_sole_approver(uuid)':
+    'answers false while anybody else in the company may approve, as the fixture’s people may; its yes is proved in packages/domain (leave-withdrawal.test.ts)',
   'app.tally_require_admin()':
     'returns void: the check the connector’s and releases’ definers make before their own work',
   'app.tally_require_connector(smallint,text)':

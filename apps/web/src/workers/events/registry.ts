@@ -13,8 +13,9 @@ import { indexJobOf } from '../knowledge/job';
 import { discardVaultMasker, maskingConfigured, vaultMasker } from '../ocr/vault-masker';
 import { handleHandoverEvent } from '../handover/handover-event';
 import { handleProjectDraft } from '../projects/draft-event';
-import { handleLeaveApproved } from '../projects/leave-approved-event';
+import { handleLeaveEvent } from '../projects/leave-event';
 import { handleOrderCancelled } from '../projects/order-cancelled-event';
+import { handlePersonLeaveChanged } from '../projects/person-leave-event';
 import { handleNoticeEvent } from '../notify/notify-event';
 // G6: the demotion's notice, then its alert.
 import { notifyThenReportDemotion } from '../agent-alerts';
@@ -384,14 +385,27 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
     },
   },
   'projects.cmc.reminder_due': { ordering: 'every', handle: notify },
-  // F5: a confirmed visit cancelled, told to its engineer or crew; a quality check turned down,
-  // told to the person who submitted it.
-  'projects.visit.cancelled': { ordering: 'every', handle: notify },
+  // A confirmed visit cancelled goes to the customer as `visit_cancelled`, once for all the visits
+  // of one act, and whoever cancelled is told when it cannot. F5: the visit's engineer or crew are
+  // told too. Each runs whatever the other answered, as a visit booked does.
+  'projects.visit.cancelled': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      const { handleVisitCancelled } = await import('../messaging/milestones');
+      const message = await Promise.allSettled([handleVisitCancelled(event, ctx)]);
+      await notify(event, ctx);
+      if (message[0].status === 'rejected') throw message[0].reason;
+    },
+  },
+  // F5: a quality check turned down, told to the person who submitted it.
   'projects.qc.rejected': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.
   'crm.loan.rejected': { ordering: 'every', handle: notify },
   // HP1: feedback from the help panel, told to the company's Executives.
   'help.feedback.submitted': { ordering: 'every', handle: notify },
+  // A person marked as left who can still sign in, told to the company's Executives.
+  'hr.employee.left': { ordering: 'every', handle: notify },
+  // An open sign-in taken off a staff record, told to the same people.
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },
   // AG2: the person a late step's alert was raised to, or the General Managers, are told.
@@ -425,12 +439,33 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'finance.order.paid': { ordering: 'every', handle: incentives('paid') },
   'finance.order.unpaid': { ordering: 'every', handle: incentives('unpaid') },
   'sales.commission.accrued': { ordering: 'every', handle: incentives('commission') },
-  // Approved leave becomes the person's time away on the visit schedule, once per leave however
-  // often delivered; a visit already booked on those days shows as a clash and is not moved.
+  // Approved leave is the person's time away on the visit schedule, and leave HR cancels comes off
+  // it: each event makes the schedule equal the leave, however often or in whatever order it is
+  // delivered. A visit already booked on those days shows as a clash and is not moved.
   'hr.leave.approved': {
     ordering: 'every',
     handle: async (event, ctx) => {
-      await handleLeaveApproved(event, ctx);
+      await handleLeaveEvent(event, ctx);
+    },
+  },
+  'hr.leave.changed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handleLeaveEvent(event, ctx);
+    },
+  },
+  // A sign-in linked late, corrected or taken away, and a person who starts or stops going on
+  // visits: all their leave moves, in every company that holds any, as it is read now.
+  'hr.employee.sign_in_changed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handlePersonLeaveChanged('employee', event, ctx);
+    },
+  },
+  'projects.visit_people.changed': {
+    ordering: 'every',
+    handle: async (event, ctx) => {
+      await handlePersonLeaveChanged('person', event, ctx);
     },
   },
 };

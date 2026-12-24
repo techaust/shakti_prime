@@ -34,6 +34,7 @@ import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { listInbox } from '../../src/queries/agents/inbox';
 import { listNotices } from '../../src/queries/notifications/notices';
+import { farMoments } from '../fixtures/free-period';
 
 // AU1 (docs/03-roadmap-appendix/phase6.md §5, docs/runs/phase6/au1-autonomy.md): the promotion
 // report, the Executive's sign-off, Automatic execution as the agent, and demotion by the nightly
@@ -49,11 +50,11 @@ const TASK = 'crm.task.create';
 const DAY = 86_400_000;
 const reason = (r: string) => ({ details: { reason: r } });
 
-/** A moment of this run's own, far in the future, so no earlier run's records fall in its windows. */
-function ownMoment(): Date {
-  const days = 50 * 365 + Math.floor(Math.random() * 10_000) * 200;
-  return new Date(Date.now() + days * DAY);
-}
+/**
+ * A moment of this case's own, far in the future, so neither an earlier run's records nor another
+ * case's fall in its windows (`farMoments()`).
+ */
+let ownMoment: () => Date;
 
 function run(
   principal: Principal,
@@ -82,6 +83,7 @@ let executive: Principal;
 let executiveOfOne: Principal;
 
 beforeAll(async () => {
+  ownMoment = await farMoments(ENTITY);
   teamId = await createTestTeam(ENTITY, 'autonomy team');
   const user = await createTestUser([{ entityId: ENTITY, roleKey: 'tele_caller_cc', teamId }]);
   caller = await createTestPrincipal('tele_caller_cc', [ENTITY], { id: user.id, teamId });

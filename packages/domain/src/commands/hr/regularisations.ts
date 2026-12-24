@@ -17,6 +17,7 @@ import { attendanceDayWindow } from '../../hr/attendance-day';
 import {
   attendancePerson,
   attendanceShifts,
+  awayDays,
   loadAttendanceDays,
   type AttendancePerson,
 } from '../../hr/attendance-load';
@@ -108,7 +109,12 @@ async function assertCorrectable(
   if (input.onDate > istCalendarDate(ctx.now)) {
     refuse('validation_failed', 'a day to come is not corrected', 'regularisation_future_day');
   }
-  if (input.onDate < person.joinedOn || (person.leftOn !== null && input.onDate > person.leftOn)) {
+  const away = await awayDays(ctx.tx, [person.id], input.onDate, input.onDate);
+  if (
+    input.onDate < person.joinedOn ||
+    (person.leftOn !== null && input.onDate > person.leftOn) ||
+    away.size > 0
+  ) {
     refuse(
       'validation_failed',
       'the day is outside the person’s days on the staff',

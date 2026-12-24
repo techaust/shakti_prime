@@ -148,6 +148,15 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // The team lead of the journeys' company whose team people joined and left this month
+  // (TEAM_DAY_JOURNEY, targets.spec.ts).
+  {
+    key: 'teamDayLead',
+    name: 'Sunita Rathore',
+    roleKey: 'sales_team_lead',
+    entityIds: [2],
+    twoFactor: false,
+  },
 ] as const;
 export type SignedInRole = (typeof SIGNED_IN_ROLES)[number]['key'];
 
@@ -344,6 +353,26 @@ export const SNAPSHOT_TEAM = {
   name: 'Snapshot calling team',
   dailyCallTarget: 25,
   callsToday: 2,
+} as const;
+
+/**
+ * The team of `teamDayLead` in the journeys' company, written by the seed (`e2e/setup/team-day.ts`):
+ * one caller there all along, and one each who joined, left, came and went, and came back in the
+ * first minutes of this month. Each made one call in every place they were, so all have one call in
+ * the team but who came back, with two.
+ */
+export const TEAM_DAY_JOURNEY = {
+  entityId: 2,
+  team: 'Journey changing team',
+  otherTeam: 'Journey other team',
+  customer: { name: 'Journey changing team customer', phoneEnding: '40771' },
+  people: {
+    here: 'Anita Joshi',
+    joined: 'Bharat Soni',
+    left: 'Chetan Gurjar',
+    passing: 'Divya Meena',
+    back: 'Esha Vyas',
+  },
 } as const;
 
 /** The leads the seed keeps in the snapshot company, all the snapshot caller's. */
@@ -1260,9 +1289,8 @@ export const SCHEDULE_JOURNEY = {
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
  * logs, a second whose records the Executive erases, and a third the Executive erases with the
- * customer merged into it, both made again once a run has erased them; so are one of two people of
- * a customer, with two notes nothing shows to be hers, and one with an order under way;
- * a case of company 1 the General Manager reads, and one of a person on a shared customer to erase. RCREF's grievance officer is the one below, set by
+ * customer merged into it, both made again once a run has erased them;
+ * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
  * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
@@ -1276,10 +1304,6 @@ export const PRIVACY_JOURNEY = {
     email: 'grievance@rcref.example',
     phone: '+919876543210',
   },
-  /** On a customer with another person, with a case to erase in hand that no journey finishes. */
-  readFarm: 'Journey read-only farm',
-  readPerson: 'Journey read-only person',
-  readNote: 'Journey note about the well behind the house',
   noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
   projects: {
     'desktop-light': { tag: 'DL' },
@@ -1288,7 +1312,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The people of one project's privacy journey. */
+/** The three people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1298,19 +1322,8 @@ export function privacyJourneyOf(project: ProjectName) {
     erasePerson: `Journey erase person ${tag}`,
     joinedFarm: `Journey joined farm ${tag}`,
     joinedPerson: `Journey joined person ${tag}`,
-    // fu-erase-own: one of two people of a customer, whose records nothing shows to be hers.
-    sharedFarm: `Journey shared farm ${tag}`,
-    sharedPerson: `Journey asking person ${tag}`,
-    sharedOther: `Journey staying person ${tag}`,
-    // One with an order under way, which her erasure waits for.
-    orderFarm: `Journey order farm ${tag}`,
-    orderPerson: `Journey order person ${tag}`,
   };
 }
-
-/** The notes of the customer two people share; the second names the one who asks. */
-export const privacySharedNotes = (person: string) =>
-  ['Journey note about the gate on the left', `Journey note: ${person} will call back`] as const;
 
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
@@ -1394,8 +1407,8 @@ export const DISCOM_PACK_JOURNEY = {
  * writes on WhatsApp and agreed to messages there, with a project waiting for a visit, which the
  * Project Manager books from the slot finder's free times, and a second project with a visit the
  * WhatsApp assistant proposed from the time the customer picked, waiting on the board for a
- * person; and the company's `visit_booked` template, approved and mapped. Every name and number
- * here is a test value for these journeys alone.
+ * person; and the company's `visit_booked` and `visit_cancelled` templates, approved and mapped.
+ * Every name and number here is a test value for these journeys alone.
  */
 export const VISIT_JOURNEY = {
   entityId: 1,
@@ -1422,6 +1435,7 @@ export const VISIT_JOURNEY = {
   },
   village: 'Journey visit village',
   template: { name: 'e2e_visit_booked', label: 'Site visit booked (journeys)' },
+  cancelTemplate: { name: 'e2e_visit_cancelled', label: 'Site visit cancelled (journeys)' },
 } as const;
 
 /** What the seed made for the visit journeys: each project's chat. */
@@ -1746,8 +1760,10 @@ export const HANDOVER_JOURNEY = {
 /**
  * Visits to a PM Surya Ghar project (project-visits.spec.ts, setup/project-visits.ts): per project,
  * in company 1, a PM Surya Ghar project at its survey with no visit (it waits in the queue), and a
- * crew of one person of its own, so a visit booked for this minute clashes with nobody else's.
- * Every name here is a test value for these journeys alone.
+ * crew of one person of its own, so a visit booked for this minute clashes with nobody else's; and
+ * a standard project of the same customer, who has no WhatsApp chat, with the crew's visit to it
+ * confirmed for 10:00 to 11:00 IST on a day of its own. Every name here is a test value for these
+ * journeys alone.
  */
 export const PROJECT_VISIT_JOURNEY = {
   entityId: 1,
@@ -1774,6 +1790,20 @@ export const PROJECT_VISIT_JOURNEY = {
   },
   /** The day of the visit booked while the question to cancel is open. */
   againDay: { 'desktop-light': '11-08-2098', 'desktop-dark': '12-08-2098', phone: '13-08-2098' },
+  /** The project whose confirmed visit is cancelled on the board, its customer not told. */
+  noChat: {
+    projectNo: {
+      'desktop-light': 'JRN/PRJ/2098-99/0231',
+      'desktop-dark': 'JRN/PRJ/2098-99/0232',
+      phone: 'JRN/PRJ/2098-99/0233',
+    },
+    projectIds: {
+      'desktop-light': '01990000-0000-7000-8000-0000e2a20110',
+      'desktop-dark': '01990000-0000-7000-8000-0000e2a20111',
+      phone: '01990000-0000-7000-8000-0000e2a20112',
+    },
+    day: { 'desktop-light': '2098-08-21', 'desktop-dark': '2098-08-22', phone: '2098-08-23' },
+  },
   customer: 'Journey rooftop visit customer',
   village: 'Journey rooftop visit village',
 } as const;

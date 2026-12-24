@@ -313,6 +313,7 @@ export function spikePackageLabels(count: number): PackageLabelPrint[] {
     kind: 'package',
     qrPayload: `SP1:P:${fixtureId(2000 + i + 1)}`,
     hubName: 'Jaipur godown',
+    hubCode: 'JPR',
     challanNo: 'ASH/DC/2026-27/000127',
     packageNo: i + 1,
     packageCount: count,
@@ -354,6 +355,7 @@ export function longestLabels(widest: boolean): {
     package: spikePackageLabels(1).map((label) => ({
       ...label,
       hubName,
+      hubCode: code(20, 'JPR-02-'),
       toName: words(120),
       // A site with no village: its address, tehsil, district and PIN code.
       place: `${words(300)}, ${words(120)}, ${words(120)} 302013`,

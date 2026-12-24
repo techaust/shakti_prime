@@ -28,7 +28,7 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
   'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
-  'tally.connector.retire_key': { connectorId: newId() },
+  'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
   'tally.release.publish': {
@@ -156,6 +156,9 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     userId: newId(),
     entityRoles: [{ entityId: 1, roleKey: 'tele_caller_cc' }],
   },
+  'admin.team.create': { entityId: 1, name: 'Refused team' },
+  'admin.team.rename': { teamId: newId(), name: 'Refused team' },
+  'admin.team.archive': { teamId: newId() },
   'admin.user.suspend': { userId: newId() },
   'admin.user.two_factor.reset': { userId: newId() },
   'crm.commission_rule.set': {
@@ -183,6 +186,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
   'crm.stage.update': { stageId: newId(), name: 'Refused stage' },
   'catalogue.item.archive': { itemId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'catalogue.item.create': {
     sku: 'REFUSED-1',
     name: 'Refused item',
@@ -392,13 +396,6 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
   'privacy.request.export': { entityId: 1, requestId: newId() },
   'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
-  'privacy.request.item.choose': {
-    entityId: 1,
-    requestId: newId(),
-    kind: 'note',
-    recordId: newId(),
-    choice: 'keep',
-  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -515,6 +512,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'admin.team.archive': RESTRICTED_INPUTS['admin.team.archive'],
+  'admin.team.create': RESTRICTED_INPUTS['admin.team.create'],
+  'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
+  'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
+  'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
+  'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
+  'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  // SECURITY §2: with the other three changes of a person's sign-in.
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -702,6 +708,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.duplicate.dismiss': { entityId: 1, candidateId: newId() },
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
+  'catalogue.item.restore': { itemId: newId() },
   'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
   'crm.sizing.record': {
     entityId: 1,
@@ -822,6 +829,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   'documents.requirement.set': {
     entityId: 1,
+    mode: 'change',
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
@@ -879,6 +887,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     joinedOn: '2030-01-01',
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.reinstate': { id: newId(), backOn: '2026-01-01', reason: 'Marked by mistake' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
@@ -905,6 +914,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'hr.leave.approve': { id: newId() },
   'hr.leave.reject': { id: newId() },
   'hr.leave.cancel': { id: newId() },
+  'hr.leave.withdraw': {
+    id: newId(),
+    lastDayKept: null,
+    seenToDate: '2031-03-03',
+    reason: 'Plans changed',
+  },
   'hr.leave.adjust': {
     employeeId: newId(),
     leaveTypeId: newId(),
@@ -1119,7 +1134,6 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.refuse',
       'privacy.request.export',
       'privacy.request.erase',
-      'privacy.request.item.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',
@@ -1381,10 +1395,14 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   },
   // Approved leave written on the visit schedule, the platform's alone.
   'projects.unavailability.record_leave': { entityId: 1, leaveRequestId: newId() },
+  'projects.unavailability.record_person_leave': { entityId: 1, employeeId: newId() },
+  'projects.unavailability.settle_leave': { entityId: 1 },
   // J9: the visit reminders the day before, the platform's alone.
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.
   'agents.autonomy.demote_check': { entityId: 1 },
+  // The sign-ins of people who left, the platform's alone.
+  'hr.sign_in.close_left': { entityId: 1 },
   // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
   'hr.incentive.close': { entityId: 1, month: '2026-01' },
   'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },

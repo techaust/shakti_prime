@@ -5,6 +5,7 @@ import {
   asMigrator,
   asOutboxPublisher,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -131,9 +132,19 @@ const {
   setUserRoles,
   suspendUser,
 } = await import('../src/actions/admin');
+const {
+  archiveTeam,
+  countOpenLeads,
+  createTeam,
+  listTeamOptions,
+  listTeamPeople,
+  loadTeams,
+  renameTeam,
+} = await import('../src/actions/teams');
 const { setCompositeRule, setTaxRate } = await import('../src/actions/tax');
 const { saveTheme } = await import('../src/actions/profile');
 const { defaultAuthDeps } = await import('../src/auth/deps');
+const { auditChanges } = await import('../src/screens/audit');
 const { screenAccess, screenTitle } = await import('../src/screens/access');
 const { navRequires } = await import('../src/nav');
 
@@ -195,7 +206,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('drop the cached principal of a user whose roles change', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     ok(
       await setUserRoles({
@@ -347,7 +358,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('reset a lost authenticator app, drop the cached principal and tell the user once', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
       name: 'Meena',
@@ -365,7 +376,7 @@ describe('server actions (AUDIT M41)', () => {
       const [mail] = send.mock.calls[0] ?? [];
       expect(mail?.to).toBe(target.email);
       expect(mail?.subject).toBe('Your Shakti Prime authenticator app was reset');
-      expect(mail?.text).toMatch(/^Hello Meena,/);
+      expect(mail?.text).toContain('\n\nMeena, your authenticator app was reset\n\n');
 
       // Nothing left to reset: the answer is the same and no second email goes out.
       ok(await resetTwoFactor({ userId: target.id }));
@@ -376,7 +387,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('keep a reset when the notice email fails', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
     });
@@ -396,7 +407,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('tell the user once when two resets race, and once for a form sent twice', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const enrolled = async () => {
       const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
         twoFactorEnabled: true,
@@ -968,9 +979,11 @@ describe('command and query actions answer a result, never a thrown error (revie
   });
 
   it('suspend and reactivate a person, and lift a sign-in lock', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     request.principal = exec;
-    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
+      password: true,
+    });
     const suspended = ok(await suspendUser({ userId: target.id }, crypto.randomUUID()));
     expect(suspended.status).toBe('suspended');
     const back = ok(await reactivateUser({ userId: target.id }, crypto.randomUUID()));
@@ -1028,12 +1041,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     try {
       const invited = ok(await inviteUser(invite, crypto.randomUUID()));
       expect(invited).toMatchObject({ email, status: 'invited' });
-      // The mail says who invited the person and for which company, and only theirs.
+      // The mail says who invited the person, for which company and as what, and only theirs.
       const mail = send.mock.calls[0]?.[0];
       expect(mail?.to).toBe(email);
       expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
       expect(mail?.text).toContain(
-        `the daily work of ${company?.brand_name ?? ''}. Open this link`,
+        `the daily work of ${company?.brand_name ?? ''}.\n\nYour role is Accounts.\n\nChoose your password:\n`,
       );
     } finally {
       send.mockRestore();
@@ -1043,6 +1056,61 @@ describe('command and query actions answer a result, never a thrown error (revie
       ok: false,
       error: 'invite_email_taken',
     });
+  });
+
+  it('make, rename and archive a team, and say how many people keep one from its archive', async () => {
+    const wanted = { entityId: 1, name: `Team ${testTag(8)}` };
+    request.principal = await createTestPrincipal('general_manager', [1]);
+    const refused = { ok: false, error: 'forbidden' };
+    await expect(createTeam(wanted, crypto.randomUUID())).resolves.toEqual(refused);
+    await expect(loadTeams()).resolves.toEqual(refused);
+    await expect(listTeamOptions()).resolves.toEqual(refused);
+    await expect(listTeamPeople({ teamId: newId() })).resolves.toEqual(refused);
+    await expect(countOpenLeads({ userId: newId() })).resolves.toEqual(refused);
+
+    request.principal = await createTestExecutive();
+    const team = ok(await createTeam(wanted, crypto.randomUUID()));
+    await expect(
+      createTeam({ ...wanted, name: wanted.name.toUpperCase() }, crypto.randomUUID()),
+    ).resolves.toEqual({ ok: false, error: 'team_name_taken' });
+    const renamed = ok(
+      await renameTeam({ teamId: team.id, name: `${wanted.name} new` }, crypto.randomUUID()),
+    );
+    expect(renamed.name).toBe(`${wanted.name} new`);
+
+    const member = await createTestUser([
+      { entityId: 1, roleKey: 'tele_caller_cc', teamId: team.id },
+    ]);
+    expect(ok(await loadTeams()).teams.find((t) => t.id === team.id)).toMatchObject({ people: 1 });
+    expect(ok(await listTeamOptions()).teams.map((t) => t.id)).toContain(team.id);
+    const inIt = ok(await listTeamPeople({ teamId: team.id }));
+    expect(inIt.people.map((p) => p.userId)).toEqual([member.id]);
+    expect(inIt.leadsLeft).toEqual([]);
+    expect(ok(await countOpenLeads({ userId: member.id }))).toEqual([]);
+    await expect(archiveTeam({ teamId: team.id }, crypto.randomUUID())).resolves.toEqual({
+      ok: false,
+      error: 'team_has_people',
+      count: 1,
+    });
+
+    const roles = [{ entityId: 1, roleKey: 'tele_caller_cc', teamId: null }];
+    ok(await setUserRoles({ userId: member.id, entityRoles: roles }, crypto.randomUUID()));
+    // The Activity log says, from the command's own row, which team they left.
+    const [row] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where command = 'admin.user.role.set' and aggregate_id = ${member.id}`,
+    );
+    expect(
+      auditChanges(row?.before, row?.after, 'user').find((c) => c.field === 'entityRoles'),
+    ).toMatchObject({
+      before: {
+        roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: `${wanted.name} new` }],
+      },
+      after: { roles: [{ entityId: 1, roleKey: 'tele_caller_cc', team: null }] },
+    });
+    const archived = ok(await archiveTeam({ teamId: team.id }, crypto.randomUUID()));
+    expect(archived.archivedAt).not.toBeNull();
   });
 
   it('read companies and refuse a company change to someone without the permission', async () => {

@@ -117,6 +117,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     calls: { i: true, u: false },
     // A target is append-only: setting it again is a new row.
     targets: { i: true, u: false },
+    // Written by the trigger on the roles alone, never changed (team-membership.test.ts).
+    team_membership_changes: { i: false, u: false },
     // A candidate changes only its state and who decided it; a merge is written only by its
     // definers (DATABASE §4.1).
     duplicate_candidates: { i: true, u: false },
@@ -233,8 +235,6 @@ describe('app_user role (docs/05-database.md §3)', () => {
     privacy_requests: { i: true, u: false },
     privacy_incidents: { i: true, u: false },
     privacy_contacts: { i: true, u: false },
-    // fu-erase-own: written only by the erasure's definers (privacy-items.test.ts).
-    privacy_request_items: { i: false, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -678,6 +678,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.alert_counts()',
       // HR2: the approved leave days, a person's or the lists' people's facts, whether a team reader
       // manages a person (the check-ins', requests' and reviews' policies) and the team roster.
+      'app.attendance_away_days(uuid[],date,date)',
       'app.attendance_leave_days(uuid[],date,date)',
       'app.attendance_manages(uuid)',
       'app.attendance_people(uuid[])',
@@ -723,6 +724,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
       'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
+      // Whether a person on the staff list can still sign in, for HR's question (point 1).
+      'app.employee_sign_in(uuid)',
       'app.entity_bank_envelope(smallint)',
       // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
       'app.erased_file_entities()',
@@ -769,11 +772,21 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Q1: what a sheet of QR labels prints, read by the render worker.
       'app.labels_for_print(text,uuid[])',
       'app.lead_search_ids(text,boolean,text,integer)',
+      // HR1: whether an Executive who typed a request for leave is the only one who may approve it.
+      // Whether the leave HR is about to cancel stands on the visit schedule, and which companies
+      // hold a person's leave, the worker's only.
+      'app.leave_on_schedule(uuid)',
+      'app.leave_sole_approver(uuid)',
+      // The leave a company's schedulers list as time away, from today on.
+      'app.leave_under_way(smallint)',
+      // Who left and can still sign in, for whoever manages people.
+      'app.left_sign_ins(date,timestamp with time zone)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
       // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
       // delivered still with the customer), the order page's Cancel order.
+      'app.notice_person(uuid,uuid)',
       'app.order_dispatch_active(uuid)',
       // FN1: whether a reader reads an order's money (the proforma and milestone policies), and the
       // dispatch's payment gate.
@@ -798,18 +811,15 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
+      'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
-      // What an erasure asks about, by kind, id, company and day.
-      'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
-      // Yes or no: whether an erasure about a lead must name the person instead.
-      'app.privacy_lead_has_several(smallint,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
@@ -854,6 +864,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.schedule_site_points(uuid[])',
       // Integration Health and the hourly check read each scheduled job's last run (audit 2026-10).
       'app.scheduled_jobs()',
+      // Why nobody reviewed a sizing outside its limits, for the lead's readers.
+      'app.sizing_review_gap(uuid)',
       // The retention job's dry run counts a company's stale leads on the reader pool, as the
       // worker (lead-anonymise.test.ts); the anonymisation itself is app_user's alone.
       'app.stale_leads(smallint,integer,timestamp with time zone,uuid,integer)',
@@ -886,16 +898,22 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // TC4: the latest connector release, which the release and heartbeat routes read as a query.
       'app.tally_release_latest()',
       'app.tally_vouchers_known(smallint,text,text[])',
-      // The targets' progress: a caller's own figures, a team lead's team's (0125).
+      // The targets' progress: a person's own figures, or the company's to its managers.
       'app.target_actuals(smallint,timestamp with time zone,timestamp with time zone,uuid[])',
       // Whether a person is in a team now and may be set a target (the targets' policies, 0125).
       'app.target_caller_in_team(uuid,smallint,uuid)',
       'app.target_caller_ok(uuid,smallint,uuid)',
+      // A team's figures: the work done while a person was in it (team-membership.test.ts).
+      'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
       'app.user_is_active(uuid)',
       // Whether every company of a person is being viewed, for Team members (ADR 0016).
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
+      'app.visit_cancel_check(smallint,uuid,uuid)',
+      // What the customer was told of cancelled visits, read before the visit worker writes to them.
+      'app.visit_messages_told(smallint,uuid,uuid[])',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
       // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).

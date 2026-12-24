@@ -8,7 +8,6 @@ import {
   ListPrivacyIncidentsInput,
   ListPrivacyRequestsInput,
   PrivacyContactDto,
-  PrivacyErasureSchema,
   PrivacyIncidentDto,
   PrivacyIncidentPageDto,
   PrivacyRequestDto,
@@ -48,9 +47,7 @@ const ROW_SELECT = sql`
   case r.subject_kind
     when 'lead' then (select a.name from opportunities o join accounts a on a.id = o.account_id
                        where o.id = r.opportunity_id)
-    -- An erasure takes the person off a customer others stay on, and nobody then sees their empty row.
-    when 'contact' then coalesce((select c.name from contacts c where c.id = r.contact_id),
-                                 case when r.erased_at is not null then '' end)
+    when 'contact' then (select c.name from contacts c where c.id = r.contact_id)
     else (select e.name from employees e where e.id = r.employee_id)
   end as "subjectName",
   case r.subject_kind
@@ -145,18 +142,6 @@ export async function listPrivacyRequests(
   });
 }
 
-/** Whether an erasure about this lead must name the person: its customer has several people. */
-export async function leadHasSeveralPeople(
-  tx: Ctx['tx'],
-  entityId: number,
-  leadId: string,
-): Promise<boolean> {
-  const rows = (await tx.execute(
-    sql`select app.privacy_lead_has_several(${entityId}::smallint, ${leadId}::uuid) as several`,
-  )) as unknown as { several: boolean }[];
-  return rows[0]?.several === true;
-}
-
 interface RequestRecord extends RowRecord {
   details: string;
   stateChangedAt: string | Date;
@@ -211,20 +196,6 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
         select app.privacy_erasure_joined(${input.entityId}::smallint, ${input.requestId}::uuid)
           as "joinedCustomers"`)) as unknown as { joinedCustomers: unknown }[])
     : [];
-  const leadOfSeveral =
-    erasable &&
-    r.subjectKind === 'lead' &&
-    (await leadHasSeveralPeople(ctx.tx, input.entityId, r.subjectId));
-  const waiting = PrivacyErasureSchema.nullable().parse(r.erasureJson)?.waiting ?? [];
-  const waitingOrders =
-    waiting.length === 0
-      ? []
-      : ((await ctx.tx.execute(sql`
-          select so.id from sales_orders so
-           where so.entity_id = ${input.entityId}
-             and so.id = any (${sql.param(waiting.map((w) => w.orderId))}::uuid[])`)) as unknown as {
-          id: string;
-        }[]);
   return PrivacyRequestDto.parse({
     ...row(r),
     details: r.details,
@@ -247,8 +218,6 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     erasedAt: iso(r.erasedAt),
     erasure: r.erasureJson ?? null,
     joinedCustomers: joined?.joinedCustomers ?? null,
-    leadOfSeveral,
-    waitingOrders: waitingOrders.map((o) => o.id),
   });
 }
 

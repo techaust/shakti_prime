@@ -19,6 +19,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     commands: [
       'catalogue.item.archive',
       'catalogue.item.create',
+      'catalogue.item.restore',
       'catalogue.item.update',
       'catalogue.kit.archive',
       'catalogue.kit.create',
@@ -63,6 +64,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     rule: 'group_or_company',
     reason: "The row names its company, or none for the group's own.",
     commands: [
+      'admin.team.archive',
+      'admin.team.create',
+      'admin.team.rename',
       'agents.config.set',
       'agents.killswitch.set',
       'agents.promotion.signoff',
@@ -212,6 +216,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'crm.lead.ingest',
       'crm.phone.dnd_record',
       'files.file.reject',
+      'hr.sign_in.close_left',
       'imports.file.record_deleted',
       'imports.job.mask_identity',
       'imports.job.purge',

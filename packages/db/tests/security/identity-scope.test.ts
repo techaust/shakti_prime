@@ -5,8 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadUserGrants } from '../../src/auth/user-grants';
 import { requireEnv } from '../../src/env';
 import {
+  ALL_ENTITY_IDS,
   asMigrator,
   asPrincipal,
+  clearTeamChanges,
   AUTH_TABLES,
   closeDb,
   createTestUser,
@@ -261,38 +263,27 @@ describe('the application role and the identity tables', () => {
       });
     const executives = (principal: Principal) =>
       asPrincipal(principal, async ({ tx }) => {
-        const rows = (await tx.execute(
-          sql`select app.active_executive_count() as n`,
-        )) as unknown as { n: number }[];
+        const rows = (await tx.execute(sql`select app.executive_reach() as n`)) as unknown as {
+          n: number;
+        }[];
         return rows[0]?.n;
       });
     expect(await outside(principalFor('executive', [1]))).toEqual([2]);
     expect(await outside(principalFor('executive', [3]))).toEqual([1, 2]);
     expect(await outside(principalFor('executive'))).toEqual([]);
-    // An active Executive of company 1 only; one acting for company 3 still counts them, and the
-    // expected total is read past the policies, since the suites add Executives as they run.
-    await createTestUser([{ entityId: 1, roleKey: 'executive' }]);
-    const [truth] = await asMigrator(
-      (m) => m<{ n: number }[]>`select count(distinct u.id)::int as n
-         from users u
-         join user_entity_roles uer on uer.user_id = u.id
-         join roles r on r.id = uer.role_id
-        where u.status = 'active' and r.key = 'executive'`,
-    );
-    expect(truth?.n).toBeGreaterThan(0);
-    expect(await executives(principalFor('executive', [3]))).toBe(truth?.n);
+    // An active Executive of every company: one acting for company 3 still counts them whole.
+    await createTestUser(ALL_ENTITY_IDS.map((entityId) => ({ entityId, roleKey: 'executive' })));
+    expect(await executives(principalFor('executive', [3]))).toBe(ALL_ENTITY_IDS.length);
     for (const role of ['general_manager', 'accounts', 'agent:chief'] as const) {
       await expect(outside(principalFor(role, [1]))).rejects.toSatisfy(notAdmin);
       await expect(executives(principalFor(role, [1]))).rejects.toSatisfy(notAdmin);
     }
-    await expect(withoutContext(sql`select app.active_executive_count()`)).rejects.toSatisfy(
-      notAdmin,
-    );
+    await expect(withoutContext(sql`select app.executive_reach()`)).rejects.toSatisfy(notAdmin);
     const [priv] = await withoutContext<{ reporter: boolean; pub: boolean }>(sql`
       select has_function_privilege('readonly_reporter', 'app.user_roles_outside_request(uuid)', 'execute')
-          or has_function_privilege('readonly_reporter', 'app.active_executive_count()', 'execute') as reporter,
+          or has_function_privilege('readonly_reporter', 'app.executive_reach()', 'execute') as reporter,
              has_function_privilege('public', 'app.user_roles_outside_request(uuid)', 'execute')
-          or has_function_privilege('public', 'app.active_executive_count()', 'execute') as pub
+          or has_function_privilege('public', 'app.executive_reach()', 'execute') as pub
     `);
     expect(priv).toEqual({ reporter: false, pub: false });
   });
@@ -398,6 +389,7 @@ describe('the application role and the identity tables', () => {
     expect(new Set(rows.map((r) => r.entity_id))).toEqual(new Set([1]));
     await asMigrator(async (m) => {
       await m`delete from user_entity_roles where entity_id = ${archived}`;
+      await m.begin((tx) => clearTeamChanges(tx, tx`entity_id = ${archived}`));
       await m`delete from entities where id = ${archived}`;
     });
   });

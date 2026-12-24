@@ -4,6 +4,7 @@ import {
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
   type RoleKey,
+  newId,
 } from '@shakti/contracts';
 import { getTableName, is, sql, type SQL } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
@@ -38,6 +39,7 @@ import {
   asPrincipalOn,
   callDefiner,
   closeDb,
+  createTestUser,
   definerShapes,
   definersNaming,
   didNothing,
@@ -59,7 +61,6 @@ import {
   type SweepPrincipal,
   type SweepRecords,
   type SweepTable,
-  INDIA_TODAY,
 } from '../../src/testing/index';
 
 // G4's isolation sweep over Phase 4's tables, views and definers under row security (SECURITY §11
@@ -240,6 +241,13 @@ let ids: {
 beforeAll(async () => {
   fx = await entityMatrixFixture();
   await addSweepRecords();
+  // Somebody who left company 1 and can still sign in: whom `app.close_left_sign_ins()` is for.
+  const gone = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+  await asMigrator(
+    (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, active, left_on,
+                                    created_by)
+             values (${newId()}, 1, ${gone.id}, 'Gone', '2020-04-01', false, '2020-04-30', ${gone.id})`,
+  );
   const per = (offset: number) =>
     `${fx.ownerId.slice(0, -4)}${((1 << 8) | offset).toString(16).padStart(4, '0')}`;
   const projectA = per(0x90);
@@ -556,13 +564,19 @@ const CLOSED: Readonly<Record<string, string>> = {
     'J10: a gate’s records, for the pack’s printer and its preview, which check their callers',
   'app.erase_privacy_people(smallint,uuid,uuid,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
-  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[])':
+  'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.goes_on_visits(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.handover_certificate_file(uuid,text)':
     'J11: a certificate’s file, for the kit’s printer and its gaps, which check their callers',
   'app.job_costs_backfill(uuid[])': 'FN6: run once, by its migration',
   'app.may_open_project_papers(uuid)':
     'J10, J11: the check itself, which the preview and the gaps ask of their caller',
+  'app.on_visit_board(uuid)':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
+  'app.sync_leave_unavailability(smallint,uuid[])':
+    'HR1: a part of the definers of a leave’s time away, which check their caller',
 };
 
 const DEFINERS: Readonly<Record<string, DefinerRule>> = {
@@ -677,8 +691,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   },
   'app.documents_missing(smallint,uuid,uuid,text,text)': {
     of: 'J3',
-    engineers:
-      'a project’s step is asked with projects.read, whichever project: the papers it lacks, by key',
     args: () => ({
       1: uuid(SWEEP_RECORDS.account),
       2: uuid(SWEEP_RECORDS.project),
@@ -691,13 +703,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: {
       by: 'system:workers',
       refused: { code: '23514', message: /a request takes the list as its one value/ },
-    },
-  },
-  'app.erase_privacy_left(smallint,uuid)': {
-    of: 'DP1, what an erasure left waiting for an order',
-    control: {
-      by: 'owner:executive',
-      refused: { code: 'P0002', message: /privacy request .* not found/ },
     },
   },
   'app.erase_privacy_subject(smallint,uuid)': {
@@ -726,9 +731,14 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.expense_reimburse_month(smallint,date)': {
     of: 'FN5',
     control: { by: 'owner:accounts' },
-    args: () => ({
-      1: sql`(date_trunc('month', ${INDIA_TODAY}) - interval '1 day')::date`,
-    }),
+    // The approved claim is of 1989, so this month's run would pay it; a journey may have made
+    // last month's.
+    args: () => ({ 1: sql`'1990-01-31'::date` }),
+  },
+  'app.close_left_sign_ins(smallint,integer,boolean)': {
+    of: 'the closing of the sign-ins of people who left, their phones included',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: sql`1`, 2: sql`true` }),
   },
   'app.field_alert_counts(timestamp with time zone,integer)': {
     of: 'G4, the jobs check',
@@ -766,8 +776,6 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.import_vendors_undo(smallint,uuid,uuid[])': {
     of: 'U1; it asks whether a project cost line names a vendor, and answers two counts',
     people: true,
-    voice:
-      'it asks for the two grants alone, as docs/05-database.md §4.1 gives it; no voice route undoes an import',
     control: { by: 'owner:executive' },
     args: () => ({
       1: uuid(SWEEP_RECORDS.vendorsImport),
@@ -830,6 +838,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     of: 'F5, the notify worker',
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.rejectedCheck) }),
+  },
+  'app.notice_visit_cancel_people(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled, the notify worker',
+    control: { by: 'system:workers' },
+    args: () => ({ 1: uuid(SWEEP_RECORDS.unvisitedProject), 2: sql`null::uuid` }),
   },
   'app.notice_sla_people(smallint,uuid)': {
     of: 'AG2, the notify worker',
@@ -1005,6 +1018,36 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.retiredFile)}]` }),
   },
+  'app.record_person_leave_unavailability(smallint,uuid,uuid)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+    // The staff record or the person, exactly one of the two.
+    args: () => ({ 1: uuid(PHASE5_RECORDS.managedEmployee), 2: sql`null::uuid` }),
+  },
+  'app.settle_leave_unavailability(smallint)': {
+    of: "J5, HR1's approved leave",
+    control: { by: 'system:workers' },
+  },
+  'app.leave_meeting_visit(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    of: "J5, HR1's approved leave",
+    // A visit on the fixture's day of approved leave.
+    args: () => ({
+      1: sql`array[${uuid(PHASE5_RECORDS.otherUser)}]`,
+      2: sql`'2098-02-02T04:00:00Z'::timestamptz`,
+      3: sql`'2098-02-02T06:00:00Z'::timestamptz`,
+    }),
+  },
+  'app.leave_under_way(smallint)': { of: "J5, HR1's approved leave" },
+  'app.person_leave_companies(uuid)': {
+    of: "J5, HR1's approved leave",
+    group: 'company ids alone: a visit of one company moves the person’s leave in each',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(PHASE5_RECORDS.otherUser) }),
+  },
+  'app.visit_only_people(smallint,uuid[])': {
+    of: "J5, HR1's approved leave",
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
+  },
   'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)': {
     of: 'J5',
     args: () => ({
@@ -1028,6 +1071,19 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'owner:executive' },
     // The fixture's own merge of company 1.
     args: () => ({ 0: uuid(matrixId(1, 0x25)) }),
+  },
+  'app.visit_cancel_check(smallint,uuid,uuid)': {
+    of: 'fu-visit-cancelled',
+    people: true,
+    control: { by: 'owner:project_manager' },
+  },
+  'app.visit_messages_told(smallint,uuid,uuid[])': {
+    of: 'fu-visit-cancelled, the visit worker',
+    control: { by: 'system:workers' },
+    args: () => ({
+      1: uuid(SWEEP_RECORDS.project),
+      2: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
+    }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
@@ -1113,8 +1169,13 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 0: uuid(SWEEP_RECORDS.video) }),
   },
-  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text)':
+  'app.whatsapp_queue_milestone(smallint,text,text,uuid,uuid,jsonb,uuid,uuid,timestamp with time zone,text,timestamp with time zone[])':
     { of: 'S3, J9, J11', control: { by: 'system:workers' } },
+  'app.whatsapp_send_extras(uuid)': {
+    of: 'S3, and the visit a message is about (fu-visit-cancelled)',
+    control: { by: 'system:workers' },
+    args: () => ({ 0: uuid(SWEEP_RECORDS.outboundMessage) }),
+  },
 };
 
 /** The arguments a definer is called with: company 1's records of one of its projects. */

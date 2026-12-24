@@ -18,7 +18,7 @@ function record(
   kind: PrivacyRequestKind = 'grievance',
   facts: Partial<PrivacyRequestRecord> = {},
 ): PrivacyRequestRecord {
-  return { state, kind, exportRecorded: false, erased: false, waiting: false, ...facts };
+  return { state, kind, exportRecorded: false, erased: false, ...facts };
 }
 
 function fire(
@@ -80,19 +80,6 @@ describe('privacy request machine', () => {
       'privacy_erasure_missing',
     );
     expect(fire({ ...erasure, erased: true }, 'answer', executive, { answer: 'Done.' })).toBe(
-      'answered',
-    );
-  });
-
-  it('keeps an erasure in hand while something of it waits for an order', () => {
-    const waits = record('in_progress', 'erasure', { erased: true, waiting: true });
-    expect(reasonOf(() => fire(waits, 'answer', executive, { answer: 'Done.' }))).toBe(
-      'privacy_erasure_waiting',
-    );
-    expect(reasonOf(() => fire(waits, 'refuse', executive, { reason: 'Not ours.' }))).toBe(
-      'privacy_erasure_waiting',
-    );
-    expect(fire({ ...waits, waiting: false }, 'answer', executive, { answer: 'Done.' })).toBe(
       'answered',
     );
   });

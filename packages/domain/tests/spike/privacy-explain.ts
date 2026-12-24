@@ -5,22 +5,18 @@
 // written as the table owner, set-based, kept between runs; then prints
 // `EXPLAIN (ANALYZE, BUFFERS)` of every statement the register (open and all, a first page and a
 // later one), a case's page, the person finder (by name and by a phone's last digits) and the
-// incidents list run, under the policies as the General Manager of company 4, and what an erasure
-// asks about on a busy customer two people share (fu-erase-own) as the Executive. Local database only
+// incidents list run, under the policies as the General Manager of company 4. Local database only
 // (prepareDatabase refuses any other host). Not part of CI; it lives under tests/ for the helpers.
-import { newId, type Principal } from '@shakti/contracts';
+import type { Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
-  PIPELINE_SEED,
   prepareDatabase,
-  stageId,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import { listPrivacyItems } from '../../src/queries/privacy/items';
 import {
   findPrivacySubjects,
   getPrivacyRequest,
@@ -109,51 +105,6 @@ async function seed(createdBy: string): Promise<void> {
   });
 }
 
-/**
- * A customer of company 4 two people share, with 100 leads, 500 notes and 200 tasks nothing shows
- * whose they are, beside three notes on each of the 5,000 made-up customers; and the erasure
- * request in hand of one of the two.
- */
-async function seedShared(createdBy: string): Promise<string> {
-  const requestId = newId();
-  await asMigrator(async (m) => {
-    await m.begin(async (tx) => {
-      const [account, asker, other] = [newId(), newId(), newId()];
-      await tx`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
-        select app.uuid_v7(), ${ENTITY}, a.id, 'note', ${createdBy}, ${PREFIX} || 'note'
-          from accounts a cross join generate_series(1, 3)
-         where a.name like ${`${PREFIX}farm %`}
-           and not exists (select 1 from activities x where x.account_id = a.id)`;
-      await tx`insert into accounts (id, type, name, created_by)
-        values (${account}, 'farm', ${`${PREFIX}shared`}, ${createdBy})`;
-      await tx`insert into account_entities (id, account_id, entity_id, created_by)
-        values (app.uuid_v7(), ${account}, ${ENTITY}, ${createdBy})`;
-      await tx`insert into contacts (id, name, created_by)
-        values (${asker}, ${`${PREFIX}asker`}, ${createdBy}), (${other}, ${`${PREFIX}other`}, ${createdBy})`;
-      await tx`insert into account_contacts (account_id, contact_id, role, created_by, created_at)
-        values (${account}, ${asker}, 'owner', ${createdBy}, now() - interval '2 days'),
-               (${account}, ${other}, 'family', ${createdBy}, now() - interval '1 day')`;
-      await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by)
-        select app.uuid_v7(), ${ENTITY}, ${account}, ${PIPELINE_SEED[0]?.id ?? ''}, ${stageId(1, 1)}, ${createdBy}
-          from generate_series(1, 100)`;
-      await tx`insert into activities (id, entity_id, account_id, type, actor_principal_id, body)
-        select app.uuid_v7(), ${ENTITY}, ${account}, 'note', ${createdBy}, ${PREFIX} || 'note ' || g
-          from generate_series(1, 500) g`;
-      await tx`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, kind, title, due_at, created_by)
-        select app.uuid_v7(), ${ENTITY}, o.id, ${account}, ${createdBy}, 'follow_up', ${PREFIX} || 'task', now(), ${createdBy}
-          from opportunities o cross join generate_series(1, 2) where o.account_id = ${account}`;
-      await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
-                 received_on, due_on, state, handled_by, created_by)
-        values (${requestId}, ${ENTITY}, 'erasure', 'contact', ${asker}, ${`${PREFIX}asked`}, '2026-01-01',
-                '2026-01-31', 'in_progress', ${createdBy}, ${createdBy})`;
-    });
-    await m`analyze activities`;
-    await m`analyze opportunities`;
-    await m`analyze tasks`;
-  });
-  return requestId;
-}
-
 async function main(): Promise<void> {
   await prepareDatabase();
   const exec = await createTestPrincipal('executive');
@@ -200,11 +151,6 @@ async function main(): Promise<void> {
   await explained('incidents, second page', manager, (ctx) =>
     listPrivacyIncidents(ctx, { entityId: ENTITY, limit: 50, cursor: incidents.nextCursor ?? '' }),
   );
-  const requestId = await seedShared(exec.id);
-  const asked = await explained('what an erasure asks about', exec, (ctx) =>
-    listPrivacyItems(ctx, { entityId: ENTITY, requestId }),
-  );
-  process.stdout.write(`\n${String(asked.items.length)} records asked about\n`);
   await closeDb();
 }
 

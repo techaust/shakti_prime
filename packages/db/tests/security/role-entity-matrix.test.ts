@@ -482,8 +482,6 @@ const RULES: Record<MatrixTable, TableRule> = {
   privacy_requests: { read: grant('privacy.read', 'entity'), leak: otherCompany },
   privacy_incidents: { read: grant('privacy.read', 'entity'), leak: otherCompany },
   privacy_contacts: { read: grant('privacy.read', 'entity'), leak: otherCompany },
-  // fu-erase-own: what an erasure request asked about, read with the request.
-  privacy_request_items: { read: grant('privacy.read', 'entity'), leak: otherCompany },
   // J4: a PM Surya Ghar project's application, gates and their history with the project; the
   // matrix acts as the project's owner, so `own` reads them.
   subsidy_applications: { read: grant('projects.read', 'own'), leak: otherCompany },
@@ -656,6 +654,8 @@ const RULES: Record<MatrixTable, TableRule> = {
     readRow: (row) => (row.othersOwn === true ? grant('sales.targets.write', 'team') : CONTEXT),
     leak: otherCompany,
   },
+  // Who was in which team: whoever changes the teams, and no team lead.
+  team_membership_changes: { read: grant('admin.users.write', 'all'), leak: otherCompany },
   // A person's own caller profile, whatever their role; another person's to a manager of the
   // company, or to a team lead of their team (the fixture's other person is in the owner's team).
   caller_profiles: {
