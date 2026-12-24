@@ -479,12 +479,13 @@ describe('who reads the prices', () => {
   });
 
   it('is never the Inventory Manager, whatever the role is granted, nor another role without', async () => {
+    // The seeded role reads no price list; one an Executive customised before may still.
     const stock = await createTestPrincipal('inventory_manager', [E]);
+    expect(stock.permissions.some((p) => p.key === 'pricing.read')).toBe(false);
     const pricing = { key: 'pricing.read', scope: 'entity' } as const;
-    const bare = stock.permissions.filter((p) => p.key !== 'pricing.read');
     for (const who of [
-      { ...stock, permissions: bare },
-      { ...stock, permissions: [...bare, pricing] },
+      stock,
+      { ...stock, permissions: [...stock.permissions, pricing] },
       await createTestPrincipal('field_engineer', [E]),
       await createTestPrincipal('hr_admin', [E]),
       await createTestVoicePrincipal('executive', [E]),
@@ -501,10 +502,7 @@ describe('who reads the prices', () => {
     const stock = await createTestPrincipal('inventory_manager', [E]);
     const granted: Principal = {
       ...stock,
-      permissions: [
-        ...stock.permissions.filter((p) => p.key !== 'pricing.read'),
-        { key: 'pricing.read', scope: 'entity' },
-      ],
+      permissions: [...stock.permissions, { key: 'pricing.read', scope: 'entity' }],
     };
     const agent = principalFor('agent:sizing', [E]);
     const lc = await createTestPrincipal('tele_caller_lc', [E]);
@@ -514,6 +512,8 @@ describe('who reads the prices', () => {
       for (const who of [
         granted,
         agent,
+        // Not the workers either, given every grant of an Executive.
+        { ...principalFor('system:workers', [E]), permissions: exec.permissions },
         await createTestVoicePrincipal('executive', [E]),
         await createTestPrincipal('field_engineer', [E]),
       ]) {
