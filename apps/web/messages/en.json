@@ -9507,29 +9507,15 @@
     }
   },
   "whatsappTemplates": {
-    "title": "WhatsApp templates",
-    "intro": "The WhatsApp templates each company has registered, and which template tells customers each update about their quote, order, delivery, site visit, installation or payment.",
-    "updatesHeading": "Customer updates",
-    "updatesIntro": "Choose the template each update is sent with. An update whose template is not approved yet is held, not sent.",
-    "helper": {
-      "quote_sent": "Sent with the quote document, its Accept button and its Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
-      "order_confirmed": "Sent when the order is confirmed. Its blanks: the order number and the total.",
-      "payment_due": "Sent when a payment falls due, and again 3 and 7 days later while it is unpaid. Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link.",
-      "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
-      "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
-      "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
-      "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
-      "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
-    },
-    "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
+    "title": "Message templates",
+    "intro": "What customers get on WhatsApp by itself, and when.",
+    "noFit": "No template of this company fits this message. Register one that does with Register a template, on the page before this one.",
     "choose": "Choose a template",
-    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save.",
+    "noTemplate": "Choose a template. Nothing was saved, and this message is not sent.",
     "notApprovedOption": "{template} ({status})",
-    "active": "Send this update to customers",
+    "active": "Send this message to customers",
     "save": "Save",
     "saved": "{update} saved.",
-    "notSet": "No template chosen",
-    "offWith": "Switched off ({template})",
     "templatesHeading": "Registered templates",
     "templatesCaption": "WhatsApp templates of {company}",
     "noTemplates": "No WhatsApp templates are registered for this company yet.",
@@ -9542,7 +9528,6 @@
     "sentByPeople": "Sent by people and updates",
     "register": {
       "open": "Register a template",
-      "openLabel": "Register a template for {company}",
       "title": "Register a template",
       "intro": "For {company}. Register the template here first, then send it for review in WhatsApp Manager, so WhatsApp's answer shows on this page. Nothing is sent to WhatsApp from here. Templates are in English.",
       "name": "Name in WhatsApp Manager",
@@ -9578,8 +9563,8 @@
       "removeButton": "Remove",
       "removeButtonLabel": "Remove button {number}",
       "use": "Sent by the system as",
-      "useHelper": "Only for a message the system sends by itself. A company has one template for each.",
-      "useNone": "None: staff or a customer update sends it",
+      "useHelper": "Only for a message the system sends by itself. Staff and customer updates use the rest. A company has one template for each.",
+      "useNone": "Not by the system",
       "save": "Register",
       "saved": "{template} is registered. It can be sent once WhatsApp approves it.",
       "changed": "{template} is changed.",
@@ -9588,7 +9573,57 @@
       "blanksNone": "None",
       "changeBack": "Go back to the form",
       "changeIt": "Change it"
-    }
+    },
+    "messagesCaption": "Messages of {company}",
+    "messageColumns": {
+      "message": "Message",
+      "template": "Template",
+      "state": "State"
+    },
+    "noneChosen": "None chosen",
+    "state": {
+      "on": "Goes out",
+      "off": "Switched off",
+      "none": "No template",
+      "waiting": "Waiting for WhatsApp",
+      "refused": "Refused by WhatsApp",
+      "stopped": "Stopped by WhatsApp"
+    },
+    "band": {
+      "title": "{count, plural, one {# message does not reach customers} other {# messages do not reach customers}}",
+      "detail": "A message with no approved template is held, not sent. One that is switched off is not counted.",
+      "see": "{count, plural, one {See it} other {See them}}"
+    },
+    "tabUrgent": "{count, plural, one {# does not reach customers} other {# do not reach customers}}",
+    "onlyHeld": "Only the messages that do not reach customers are shown.",
+    "showAll": "Show all messages",
+    "noneHeld": "Every message of {company} that is switched on reaches customers.",
+    "when": {
+      "quote_sent": "When a quote is sent.",
+      "order_confirmed": "When the order is confirmed.",
+      "payment_due": "When a payment falls due, and again 3 and 7 days later while it is unpaid.",
+      "dispatched": "Once for each delivery, when it leaves the godown.",
+      "visit_booked": "When a person confirms a site visit, and again if it moves to another time.",
+      "visit_reminder": "The day before a confirmed site visit.",
+      "installed": "Once for each project, when its installation is done.",
+      "handover_kit": "Once for each project, with its handover kit."
+    },
+    "carriesHeading": "What it carries",
+    "carries": {
+      "quote_sent": "The quote document, an Accept button and a Talk to us button. Its blanks: the quote number, the total and the date it is valid until.",
+      "order_confirmed": "Its blanks: the order number and the total.",
+      "payment_due": "Its blanks: the order number, the payment's name, the amount to pay and the date it fell due, then the UPI payment link, sent with its QR code as the picture. A template without the picture leaves out the link.",
+      "dispatched": "Its blanks: the order number and the delivery challan number.",
+      "visit_booked": "Its blanks: who is coming and the date and time.",
+      "visit_reminder": "Its blanks: who is coming and the date and time.",
+      "installed": "Its blanks: the order number and the date of the installation.",
+      "handover_kit": "The handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
+    },
+    "template": "Template",
+    "templateHelper": "Only the templates that fit this message are listed.",
+    "activeDetail": "It goes out while its template is approved by WhatsApp.",
+    "review": "Review by WhatsApp",
+    "since": "Since {date}"
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",

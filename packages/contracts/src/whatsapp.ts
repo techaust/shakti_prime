@@ -471,6 +471,12 @@ export const WhatsAppMilestoneDto = z
   .strict();
 export type WhatsAppMilestoneDto = z.infer<typeof WhatsAppMilestoneDto>;
 
+/** A template as Settings › Message templates lists it, with the day its review last changed. */
+export const RegisteredTemplateDto = WhatsAppTemplateDto.extend({
+  statusAt: z.iso.datetime().nullable(),
+}).strict();
+export type RegisteredTemplateDto = z.infer<typeof RegisteredTemplateDto>;
+
 /** The most templates Settings › WhatsApp templates lists for the companies it shows. */
 export const WHATSAPP_TEMPLATE_LIST_MAX = 500;
 
@@ -480,7 +486,7 @@ export const WHATSAPP_TEMPLATE_LIST_MAX = 500;
  */
 export const WhatsAppTemplateSettingsDto = z
   .object({
-    templates: z.array(WhatsAppTemplateDto).max(WHATSAPP_TEMPLATE_LIST_MAX),
+    templates: z.array(RegisteredTemplateDto).max(WHATSAPP_TEMPLATE_LIST_MAX),
     milestones: z.array(WhatsAppMilestoneDto),
     /** The templates each live milestone may be mapped to (`messaging.milestone.set`'s rule). */
     fits: z.array(z.object({ templateId: IdSchema, milestone: WhatsAppMilestoneSchema }).strict()),

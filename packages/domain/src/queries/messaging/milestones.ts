@@ -174,7 +174,10 @@ export async function listWhatsAppTemplateSettings(
     .from(m)
     .where(inArray(m.entityId, entityIds))
     .orderBy(asc(m.entityId), asc(m.milestone));
-  const dtos = templates.map(toTemplateDto);
+  const dtos = templates.map((row) => ({
+    ...toTemplateDto(row),
+    statusAt: row.statusAt?.toISOString() ?? null,
+  }));
   return WhatsAppTemplateSettingsDto.parse({
     templates: dtos,
     fits: WHATSAPP_LIVE_MILESTONES.flatMap((milestone) =>
