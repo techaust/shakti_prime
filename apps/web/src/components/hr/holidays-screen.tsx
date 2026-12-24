@@ -108,7 +108,11 @@ export function HolidaysScreen({
   const address = useFormAddress(hrefOf(year));
   const mayChange = (h: HolidayDto) => h.entityId !== null || coversGroup;
   // An address kept from before may name a holiday that is not to be changed here: it opens no form.
-  const changed = list.rows.find((h) => idOf(h) === address.changing && mayChange(h));
+  const inList = list.rows.find((h) => idOf(h) === address.changing && mayChange(h));
+  // One another removed while its form is open keeps the form, which says that nothing was saved.
+  const [opened, setOpened] = useState<HolidayDto>();
+  const changed =
+    inList ?? (opened !== undefined && idOf(opened) === address.changing ? opened : undefined);
   const formOpen = address.adding || changed !== undefined;
   const form = useFetchedForm(() => import('./holiday-form').then((m) => m.HolidayForm), formOpen);
   const main = useRef<HTMLButtonElement>(null);
@@ -160,6 +164,10 @@ export function HolidaysScreen({
         back={back}
         onClose={() => {
           address.close();
+        }}
+        onChangedMeanwhile={() => {
+          setOpened(changed);
+          list.reload();
         }}
         onSaved={(saved, another) => {
           toast.success(t('form.saved'));
@@ -331,7 +339,12 @@ export function HolidaysScreen({
           if (asked === undefined) return;
           const beside = besideRow(shown, idOf(asked), idOf);
           remove.run(
-            { entityId: asked.entityId, date: asked.date, name: null },
+            {
+              entityId: asked.entityId,
+              date: asked.date,
+              name: null,
+              expectedUpdatedAt: asked.updatedAt,
+            },
             () => {
               question.done(beside);
               toast.success(t('removed'));

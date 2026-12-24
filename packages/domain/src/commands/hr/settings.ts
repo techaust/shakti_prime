@@ -15,6 +15,7 @@ import {
   daysValue,
   type LeaveTypeRow,
   type ShiftRow,
+  toHolidayDto,
   toLeaveTypeDto,
   toShiftDto,
 } from '../../hr/rows';
@@ -121,7 +122,11 @@ export const setShift = defineCommand({
   },
 });
 
-/** `hr.holiday.set`: names the holiday of a company (or the group) on a day, or takes it off. */
+/**
+ * `hr.holiday.set`: names the holiday of a company (or the group) on a day, or takes it off. Who
+ * saves says what they read there: over another person's change since, or where another set or
+ * removed one, nothing is saved. A day that is off the list already is as whoever removes it wished.
+ */
 export const setHoliday = defineCommand({
   name: 'hr.holiday.set',
   permission: 'hr.employee.write',
@@ -147,10 +152,23 @@ export const setHoliday = defineCommand({
       .for('update');
     const auditedBefore =
       before === undefined ? null : { holidayDate: before.onDate, holidayName: before.name };
+    const none = {
+      id: null,
+      entityId: input.entityId,
+      date: input.date,
+      name: null,
+      updatedAt: null,
+    };
+    // On the locked row, so that two who save at once take turns and the second is told.
+    const assertAsRead = () => {
+      if ((before?.updatedAt.toISOString() ?? null) === input.expectedUpdatedAt) return;
+      throw new DomainError('conflict', 'the holiday of the day changed since it was read', {
+        reason: 'holiday_changed_meanwhile',
+      });
+    };
     if (input.name === null) {
-      if (before === undefined) {
-        return { id: null, entityId: input.entityId, date: input.date, name: null };
-      }
+      if (before === undefined) return none;
+      assertAsRead();
       await ctx.tx.delete(h).where(eq(h.id, before.id));
       ctx.audit({
         aggregateType: 'holiday',
@@ -159,8 +177,9 @@ export const setHoliday = defineCommand({
         before: auditedBefore,
         after: null,
       });
-      return { id: null, entityId: input.entityId, date: input.date, name: null };
+      return none;
     }
+    assertAsRead();
     const [row] =
       before === undefined
         ? await ctx.tx
@@ -186,7 +205,7 @@ export const setHoliday = defineCommand({
       before: auditedBefore,
       after: { holidayDate: row.onDate, holidayName: row.name },
     });
-    return { id: row.id, entityId: row.entityId, date: row.onDate, name: row.name };
+    return toHolidayDto(row);
   },
 });
 

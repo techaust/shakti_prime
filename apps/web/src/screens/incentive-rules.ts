@@ -92,6 +92,12 @@ export function readLevels(levels: readonly TypedLevel[]): {
 export const inOrder = <T extends { fromPct: string }>(slabs: readonly T[]): T[] =>
   [...slabs].sort((a, b) => Number(a.fromPct) - Number(b.fromPct));
 
+/** The least and the most a rule pays for one, over its levels. */
+export function amountsOf(slabs: readonly { perUnit: string }[]): { least: string; most: string } {
+  const amounts = slabs.map((s) => s.perUnit).sort((a, b) => Number(a) - Number(b));
+  return { least: amounts[0] ?? '0', most: amounts.at(-1) ?? '0' };
+}
+
 /** Another version a new one touches: when it begins or began, and whether it stops the rule. */
 export interface TouchedRule {
   month: string;

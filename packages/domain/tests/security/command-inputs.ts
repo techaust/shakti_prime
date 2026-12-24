@@ -890,7 +890,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     graceMinutes: 10,
     weeklyOffDays: [7],
   },
-  'hr.holiday.set': { entityId: 1, date: '2031-01-26', name: 'Republic Day' },
+  'hr.holiday.set': {
+    entityId: 1,
+    date: '2031-01-26',
+    name: 'Republic Day',
+    expectedUpdatedAt: null,
+  },
   'hr.leave_type.set': {
     entityId: 1,
     name: 'Casual',
@@ -1030,6 +1035,13 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     roleKey: 'tele_caller_lc',
     metric: 'orders',
     effectiveFrom: '2099-01',
+    expectedVersion: 1,
+  },
+  'hr.incentive.rule.resume': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    expectedVersion: 1,
   },
   'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },

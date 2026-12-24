@@ -36,6 +36,7 @@ import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights'
 import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
 import {
   toEmployeeDto,
+  toHolidayDto,
   toLeaveMovementDto,
   toLeaveRequestDto,
   toLeaveTypeDto,
@@ -535,11 +536,6 @@ export async function listHolidays(ctx: QueryContext, rawInput: unknown): Promis
     )
     .orderBy(asc(h.onDate), sql`${h.entityId} nulls first`);
   return HolidayListDto.parse({
-    holidays: rows.map((row) => ({
-      id: row.id,
-      entityId: row.entityId,
-      date: row.onDate,
-      name: row.name,
-    })),
+    holidays: rows.map(toHolidayDto),
   });
 }

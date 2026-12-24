@@ -38,7 +38,11 @@ import {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from '../../src/commands/hr/incentives-moves';
-import { archiveIncentiveRule, publishIncentiveRule } from '../../src/commands/hr/incentives-rules';
+import {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from '../../src/commands/hr/incentives-rules';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import {
   incentiveMonthsDue,
@@ -1480,23 +1484,137 @@ describe('incentive rules', () => {
       expect(await failure(hr, publishIncentiveRule, publish(old, '600.00'))).toEqual(meanwhile);
     }
     expect(await newest(role)).toBe(first.version);
-    // A stop is a version too, and a rule published over it with it read is the next one: so a
-    // stop still to come is taken back.
-    const stop = await executeCommand(hr, { entityIds: [E] }, archiveIncentiveRule, {
+  });
+
+  /** The kW rule of a role with one level from 80 % that pays so much, from a month. */
+  const paying = (roleKey: StaffRoleKey, month: string, perUnit: string, over: number | null) => ({
+    ...input(roleKey, month, over),
+    slabs: [{ fromPct: '80', perUnit }],
+  });
+  const rule = (given: unknown) =>
+    executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, given);
+  const stopFrom = (roleKey: StaffRoleKey, effectiveFrom: string, expectedVersion: number) =>
+    executeCommand(hr, { entityIds: [E] }, archiveIncentiveRule, {
+      entityId: E,
+      roleKey,
+      metric: 'kw',
+      effectiveFrom,
+      expectedVersion,
+    });
+  /** Why one of two at the same moment was refused; undefined for the one that went through. */
+  const told = (command: AnyCommand, given: unknown): Promise<unknown> =>
+    executeCommand(hr, { entityIds: [E] }, command, given).then(
+      () => undefined,
+      (e: unknown) => (e as { details?: { reason?: unknown } }).details?.reason ?? e,
+    );
+  /** What the month's close goes by: the rate of the role's kW rule in a month, null for none. */
+  async function closePays(roleKey: StaffRoleKey, month: string): Promise<string | null> {
+    const [row] = (await asPrincipal(workers(), ({ tx }) =>
+      tx.execute(
+        sql`select app.incentive_close_facts(${E}::smallint, ${`${month}-01`}::date) -> 'rules' as rules`,
+      ),
+    )) as unknown as {
+      rules: { roleKey: string; metric: string; slabs: { perUnit: string }[] }[];
+    }[];
+    const found = row?.rules.find((r) => r.roleKey === roleKey && r.metric === 'kw');
+    return found === undefined ? null : Number(found.slabs[0]?.perUnit).toFixed(2);
+  }
+
+  it('refuses a stop over a rule its page never read (review finding N4)', async () => {
+    const role = 'project_manager';
+    const first = await rule(paying(role, thisMonth(), '300.00', await newest(role)));
+    const second = await rule(paying(role, thisMonth(), '450.00', first.version));
+    const stop = { entityId: E, roleKey: role, metric: 'kw', effectiveFrom: thisMonth() };
+    expect(
+      await failure(hr, archiveIncentiveRule, { ...stop, expectedVersion: first.version }),
+    ).toEqual({ code: 'conflict', reason: 'incentive_rule_changed_meanwhile' });
+    expect(await newest(role)).toBe(second.version);
+    expect(await failure(hr, archiveIncentiveRule, stop)).toMatchObject({
+      code: 'validation_failed',
+    });
+    expect(await stopFrom(role, thisMonth(), second.version)).toMatchObject({ archived: true });
+  });
+
+  it('of two who change one rule in the same moment, one is told in its own words (findings N2 and N4)', async () => {
+    const role = 'general_manager';
+    let read = (await rule(paying(role, '2099-01', '300.00', await newest(role)))).version;
+    const stop = { entityId: E, roleKey: role, metric: 'kw', effectiveFrom: '2099-01' };
+    for (let round = 0; round < 6; round++) {
+      const answers = await Promise.all([
+        told(publishIncentiveRule, paying(role, '2099-01', '400.00', read)),
+        told(archiveIncentiveRule, { ...stop, expectedVersion: read }),
+      ]);
+      const [published, stopped] = answers;
+      // Whoever was first, there is one version more, and the other is told what happened.
+      if (published === undefined) expect(stopped).toBe('incentive_rule_changed_meanwhile');
+      else expect([published, stopped]).toEqual(['incentive_rule_changed_meanwhile', undefined]);
+      expect(await newest(role)).toBe(read + 1);
+      read += 1;
+      if (stopped === undefined)
+        read = (await rule(paying(role, '2099-01', '300.00', read))).version;
+    }
+  });
+
+  it('takes a stop back with the rule that was to come, each in its month (review finding N1)', async () => {
+    const role = 'field_engineer';
+    const months = ['2099-01', '2099-02', '2099-03', '2099-04'];
+    const pays = () => Promise.all(months.map((month) => closePays(role, month)));
+    const resume = (expectedVersion: number) => ({
       entityId: E,
       roleKey: role,
       metric: 'kw',
-      effectiveFrom: '2099-01',
+      expectedVersion,
     });
-    expect(await failure(hr, publishIncentiveRule, publish(first.version, '700.00'))).toEqual(
-      meanwhile,
+    const now = await rule(paying(role, '2098-01', '300.00', await newest(role)));
+    const coming = await rule(paying(role, '2099-03', '450.00', now.version));
+    const before = await pays();
+    expect(before).toEqual(['300.00', '300.00', '450.00', '450.00']);
+
+    // Stopped from before the rule to come: the rule in force goes on, and the other still comes.
+    const early = await stopFrom(role, '2099-02', coming.version);
+    expect(await pays()).toEqual(['300.00', null, null, null]);
+    expect(await failure(hr, resumeIncentiveRule, resume(coming.version))).toEqual({
+      code: 'conflict',
+      reason: 'incentive_rule_changed_meanwhile',
+    });
+    const back = await executeCommand(
+      hr,
+      { entityIds: [E] },
+      resumeIncentiveRule,
+      resume(early.version),
     );
-    const back = await executeCommand(hr, { entityIds: [E] }, publishIncentiveRule, {
-      ...publish(stop.version, '500.00'),
-      effectiveFrom: '2099-01',
+    expect(
+      back.rules.map((r) => [r.version - early.version, r.effectiveFrom, r.slabs[0]?.perUnit]),
+    ).toEqual([
+      [1, '2099-02', '300.00'],
+      [2, '2099-03', '450.00'],
+    ]);
+    expect(back.rules[0]).toMatchObject({ mode: 'stepped', releaseOn: 'order_paid' });
+    expect(await pays()).toEqual(before);
+    // One row of the audit for each version put back.
+    const [audited] = await asMigrator(
+      (m) => m<{ rows: number }[]>`
+        select count(*)::int as rows from audit_logs
+         where aggregate_id = any (${back.rules.map((r) => r.id)}::uuid[])
+           and action = 'hr.incentive.rule.resume'`,
+    );
+    expect(audited?.rows).toBe(2);
+
+    // Stopped from its own month: the rule to come comes, not the one it takes the place of.
+    const late = await stopFrom(role, '2099-03', early.version + 2);
+    expect(await pays()).toEqual(['300.00', '300.00', null, null]);
+    // Two who take it back at once put it back once.
+    const answers = await Promise.all([
+      told(resumeIncentiveRule, resume(late.version)),
+      told(resumeIncentiveRule, resume(late.version)),
+    ]);
+    expect(answers.sort()).toEqual(['incentive_rule_changed_meanwhile', undefined]);
+    expect(await newest(role)).toBe(late.version + 1);
+    expect(await pays()).toEqual(before);
+    // There is no stop left to take back.
+    expect(await failure(hr, resumeIncentiveRule, resume(late.version + 1))).toMatchObject({
+      code: 'conflict',
     });
-    expect(back).toMatchObject({ version: stop.version + 1, archived: false });
-    expect(back).not.toHaveProperty('expectedVersion');
   });
 
   it('HR publishes a version from this month, then archives it', async () => {
@@ -1509,6 +1627,7 @@ describe('incentive rules', () => {
       roleKey: 'store_manager',
       metric: 'kw',
       effectiveFrom: thisMonth(),
+      expectedVersion: published.version,
     });
     expect(archived).toMatchObject({ archived: true, version: published.version + 1, slabs: [] });
     expect(
@@ -1517,6 +1636,7 @@ describe('incentive rules', () => {
         roleKey: 'store_manager',
         metric: 'kw',
         effectiveFrom: thisMonth(),
+        expectedVersion: archived.version,
       }),
     ).toEqual({ code: 'conflict', reason: 'incentive_rule_missing' });
     // The audit row names the role, metric, version and slabs counted, never a rate.
@@ -1562,12 +1682,17 @@ describe('incentive rules', () => {
     expect(
       await failure(principalFor('agent:chief', [E]), publishIncentiveRule, input('accounts')),
     ).toMatchObject({ code: 'forbidden' });
-    const archive = { entityId: E, roleKey: 'accounts', metric: 'kw', effectiveFrom: thisMonth() };
-    expect(await failure(accounts, archiveIncentiveRule, archive)).toMatchObject({
-      code: 'forbidden',
-    });
-    expect(await failure(hrOther, archiveIncentiveRule, archive, [1])).toMatchObject({
-      code: 'forbidden',
-    });
+    const read = { entityId: E, roleKey: 'accounts', metric: 'kw', expectedVersion: 1 };
+    const refused = { code: 'forbidden' };
+    for (const [command, given] of [
+      [archiveIncentiveRule, { ...read, effectiveFrom: thisMonth() }],
+      [resumeIncentiveRule, read],
+    ] as const) {
+      expect(await failure(accounts, command, given)).toMatchObject(refused);
+      expect(await failure(hrOther, command, given, [1])).toMatchObject(refused);
+      expect(await failure(principalFor('agent:chief', [E]), command, given)).toMatchObject(
+        refused,
+      );
+    }
   });
 });

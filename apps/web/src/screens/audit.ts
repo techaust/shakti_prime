@@ -539,6 +539,7 @@ const ACTIONS = {
   // HR3 incentives
   'hr.incentive.rule.publish': 'incentiveRulePublish',
   'hr.incentive.rule.archive': 'incentiveRuleArchive',
+  'hr.incentive.rule.resume': 'incentiveRuleResume',
   'hr.incentive.close': 'incentiveClose',
   'hr.incentive.release': 'incentiveRelease',
   'hr.incentive.withdraw': 'incentiveWithdraw',

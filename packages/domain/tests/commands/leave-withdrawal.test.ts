@@ -421,7 +421,12 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
     expect([whole.days, part.days]).toEqual([3, 6]);
     // A holiday in each, and a shift that is off on Saturday too.
     for (const date of ['2035-05-08', '2035-05-17'])
-      await run(hr, setHoliday, { entityId: E, date, name: `Withdraw holiday ${date} ${TAG}` });
+      await run(hr, setHoliday, {
+        entityId: E,
+        date,
+        name: `Withdraw holiday ${date} ${TAG}`,
+        expectedUpdatedAt: null,
+      });
     const fiveDays = await run<ShiftDto>(hr, setShift, {
       entityId: E,
       name: `Withdraw five days ${TAG}`,

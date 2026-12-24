@@ -147,24 +147,31 @@ export type ShiftDto = z.infer<typeof ShiftDto>;
 
 /**
  * `hr.holiday.set`: the holiday of a company (or of the group) on a day, named; a null name takes
- * the day off the list.
+ * the day off the list. A day has one holiday of a company, so the day is what names it.
  */
 export const SetHolidayInput = z
   .object({
     entityId: EntityIdSchema.nullable(),
     date: CalendarDateSchema,
     name: Name.nullable(),
+    /**
+     * When the day's holiday was last changed, as whoever saves read it, null where they read none:
+     * a save over what someone set, renamed or removed since is refused
+     * (`holiday_changed_meanwhile`).
+     */
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.nullable(),
   })
   .strict();
 export type SetHolidayInput = z.input<typeof SetHolidayInput>;
 
-/** What `hr.holiday.set` left: the holiday, or the day with none (`id` and `name` null). */
+/** What `hr.holiday.set` left: the holiday, or the day with none (its id, name and time null). */
 export const HolidayDto = z
   .object({
     id: IdSchema.nullable(),
     entityId: EntityIdSchema.nullable(),
     date: CalendarDateSchema,
     name: z.string().nullable(),
+    updatedAt: z.iso.datetime().nullable(),
   })
   .strict();
 export type HolidayDto = z.infer<typeof HolidayDto>;

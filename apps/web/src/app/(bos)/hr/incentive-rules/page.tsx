@@ -1,5 +1,5 @@
 import type { IncentiveRuleDto } from '@shakti/contracts';
-import { incentiveMonthAt, incentiveRuleStandings } from '@shakti/domain';
+import { incentiveMonthAt, incentiveRulesToRead } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listIncentiveRules } from '../../../../actions/incentives';
@@ -79,7 +79,7 @@ function rolesOf(
   month: string,
   nameOf: (role: (typeof INCENTIVE_ROLE_KEYS)[number]) => string,
 ): RulesOfRole[] {
-  const standings = incentiveRuleStandings(rules, month);
+  const standings = incentiveRulesToRead(rules, month);
   return INCENTIVE_ROLE_KEYS.flatMap((roleKey) => {
     const measures = TARGET_METRICS.flatMap((metric) =>
       standings.filter((s) => s.roleKey === roleKey && s.metric === metric),

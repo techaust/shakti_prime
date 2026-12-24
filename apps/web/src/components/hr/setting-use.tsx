@@ -7,8 +7,17 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { useErrorWords } from '../../i18n/use-error-words';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { besideRow, useRowQuestion } from './setting-lists';
+
+/**
+ * A change by another is said in a form's words, which send people back to the list. Here the row
+ * is read again by itself, and the same button goes by it.
+ */
+const pressAgain = (failure: CommandFailure | undefined): CommandFailure | undefined =>
+  failure?.error === 'hr_setting_changed_meanwhile'
+    ? { ...failure, error: 'hr_setting_changed_press_again' }
+    : failure;
 
 /**
  * Takes a row of a setting out of use, once asked, or brings it back at once. A setting's command
@@ -55,7 +64,7 @@ export function useChangeOfUse<T extends { name: string }>({
   // The question's button was pressed before its row was read, which `pressed` then has done.
   const [waiting, setWaiting] = useState(false);
   const reading = useRef<{ pressed: ((now: T) => void) | undefined }>(undefined);
-  const failure = command.failure ?? (again.pending ? undefined : again.failure);
+  const failure = pressAgain(command.failure) ?? (again.pending ? undefined : again.failure);
   const words = useErrorWords(failure?.error);
 
   /** Reads the rows again and shows them; `then` has the row as it is now, or none once it is gone. */

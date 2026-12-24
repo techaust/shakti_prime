@@ -1400,7 +1400,11 @@ export {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from './commands/hr/incentives-moves';
-export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from './commands/hr/incentives-rules';
 export { planClose, slabAmount, splitByOrder } from './hr/incentives';
 export {
   incentiveMonthsDue,
@@ -1508,10 +1512,12 @@ export {
 export { countShiftPeople } from './queries/hr/settings';
 export {
   incentiveMonthAt,
+  incentiveRulesToRead,
   incentiveRuleStandings,
   newVersionEffect,
   type NewVersionEffect,
   type RuleStanding,
+  type RuleToRead,
   type RuleVersion,
 } from './hr/incentive-rule-standing';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).

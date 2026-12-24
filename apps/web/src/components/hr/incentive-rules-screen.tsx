@@ -11,10 +11,12 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type ReactNode, type Ref } from 'react';
-import { archiveIncentiveRule, publishIncentiveRule } from '../../actions/incentives';
+import { archiveIncentiveRule, resumeIncentiveRule } from '../../actions/incentives';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { monthName } from '../../screens/calendar-days';
+import { formatRupees } from '../../screens/format';
 import {
+  amountsOf,
   effectFrom,
   newRuleHref,
   rulesHref,
@@ -35,6 +37,8 @@ export interface RuleOfMeasure {
   coming: readonly IncentiveRuleDto[];
   earlier: readonly IncentiveRuleDto[];
   neverBegan: readonly IncentiveRuleDto[];
+  /** The newest version there is, over which a rule is stopped or its stop taken back. */
+  newest: IncentiveRuleDto;
 }
 
 export interface RulesOfRole {
@@ -82,46 +86,52 @@ export function IncentiveRulesScreen({
   const places = useFocusTargets<string>();
   const main = useRef<HTMLAnchorElement>(null);
   const [thisMonth = ''] = months;
-  const [asked, setAsked] = useState<{ role: RulesOfRole; measure: RuleOfMeasure }>();
+  const [askedOf, setAskedOf] = useState<string>();
   const [open, setOpen] = useState(false);
   const [opening, setOpening] = useState(0);
   const [month, setMonth] = useState(thisMonth);
   const stop = useCommand(archiveIncentiveRule, String(opening));
   const words = useErrorWords(stop.failure?.error);
-  const goOn = useCommand(publishIncentiveRule);
+  const goOn = useCommand(resumeIncentiveRule);
 
   const placeOf = (role: RulesOfRole, measure: RuleOfMeasure) =>
     `${role.roleKey} ${measure.metric}`;
+  // The rule the question is of, as the page has it now: another may have changed it since.
+  const [asked] = roles.flatMap((role) =>
+    role.measures
+      .filter((measure) => placeOf(role, measure) === askedOf)
+      .map((measure) => ({ role, measure })),
+  );
   const never =
     asked === undefined
       ? []
       : (effectFrom(effects, asked.role.roleKey, asked.measure.metric, month)?.neverBegin ?? []);
 
-  /** Takes back a stop still to come: the rule it would end is published again from its month. */
-  function doNotStop({ rule, stop: coming }: StopToCome) {
-    if (rule.mode === null || rule.releaseOn === null) return;
+  /** Somebody else may have changed the rules; with no signal the page stays as it is. */
+  function readAgain({ error }: { error: string }) {
+    if (error !== 'connection_lost') router.refresh();
+  }
+
+  /** Takes back a stop still to come, and says what is paid from which month, as it was before. */
+  function doNotStop({ roleKey, metric, version, id }: IncentiveRuleDto) {
     goOn.run(
-      {
-        entityId: company.id,
-        roleKey: rule.roleKey,
-        metric: rule.metric,
-        mode: rule.mode,
-        releaseOn: rule.releaseOn,
-        effectiveFrom: coming.effectiveFrom,
-        slabs: rule.slabs,
-        expectedVersion: coming.version,
-      },
-      () => {
-        toast.success(t('goesOn'));
+      { entityId: company.id, roleKey, metric, expectedVersion: version },
+      ({ rules }) => {
+        const paid = rules.map((rule) => {
+          const month = monthName(rule.effectiveFrom);
+          if (rule.archived) return t('backNothing', { month });
+          const { least, most } = amountsOf(rule.slabs);
+          return t(least === most ? 'backPays' : 'backPaysUpTo', {
+            month,
+            amount: formatRupees(least),
+            most: formatRupees(most),
+            one: t(`one.${metric}`),
+          });
+        });
+        toast.success([t('stopTakenBack'), ...paid].join(' '));
         router.refresh();
       },
-      {
-        subject: coming.id,
-        // Somebody else may have changed the rules; with no signal the page stays as it is.
-        onFailed: ({ error }) => {
-          if (error !== 'connection_lost') router.refresh();
-        },
-      },
+      { subject: id, onFailed: readAgain },
     );
   }
 
@@ -176,7 +186,7 @@ export function IncentiveRulesScreen({
                       changeHref={(rule) => newRuleHref(company.id, rule.id)}
                       moreRef={places.ref(placeOf(role, measure))}
                       onStop={() => {
-                        setAsked({ role, measure });
+                        setAskedOf(placeOf(role, measure));
                         // A rule that has not begun can stop in the month it would have, or before.
                         setMonth(thisMonth);
                         setOpening((n) => n + 1);
@@ -193,13 +203,7 @@ export function IncentiveRulesScreen({
       )}
       <Question
         open={open && asked !== undefined}
-        onOpenChange={(next) => {
-          setOpen(next);
-          // Somebody else may have changed the rule; with no signal the page stays as it is.
-          if (!next && stop.failure !== undefined && stop.failure.error !== 'connection_lost') {
-            router.refresh();
-          }
-        }}
+        onOpenChange={setOpen}
         title={
           asked === undefined
             ? ''
@@ -253,12 +257,14 @@ export function IncentiveRulesScreen({
               roleKey: asked.role.roleKey,
               metric: asked.measure.metric,
               effectiveFrom: month,
+              expectedVersion: asked.measure.newest.version,
             },
             () => {
               setOpen(false);
               toast.success(t('stopDone'));
               router.refresh();
             },
+            { onFailed: readAgain },
           );
         }}
         returnFocusTo={() =>
@@ -270,27 +276,6 @@ export function IncentiveRulesScreen({
       />
     </Page>
   );
-}
-
-/** A stop still to come, and the rule that pays until its month. */
-interface StopToCome {
-  rule: IncentiveRuleDto;
-  stop: IncentiveRuleDto;
-}
-
-/**
- * The stop still to come of a measure whose newest version is one: the command stops no rule twice.
- * There is nothing to take back where the rule is stopped before that month already.
- */
-function stopToComeOf({
-  inForce,
-  coming,
-}: RuleOfMeasure): StopToCome | 'nothing to take back' | undefined {
-  // The versions in the order they take effect, which is the order they were published in too.
-  const stop = coming.at(-1);
-  if (stop?.archived !== true) return undefined;
-  const rule = coming.at(-2) ?? inForce;
-  return rule === null || rule.archived ? 'nothing to take back' : { rule, stop };
 }
 
 /** One measure of a role, its rule in force first. */
@@ -307,29 +292,27 @@ function MeasureRules({
   changeHref: (rule: IncentiveRuleDto) => ReturnType<typeof newRuleHref>;
   moreRef: Ref<HTMLButtonElement>;
   onStop: () => void;
-  onDoNotStop: (coming: StopToCome) => void;
+  onDoNotStop: (stop: IncentiveRuleDto) => void;
 }) {
   const t = useTranslations('incentives.rules');
   const metrics = useTranslations('incentives.metric');
   const common = useTranslations('common');
-  const { inForce, coming, earlier, neverBegan } = measure;
+  const { inForce, coming, earlier, neverBegan, newest } = measure;
   const paying = [inForce, ...coming].find((rule) => rule !== null && !rule.archived);
-  const stopToCome = stopToComeOf(measure);
   // A rule stops once: with its stop still to come, More takes that back in the place of Stop.
-  const items: MoreItem[] =
-    stopToCome === undefined
-      ? [{ id: 'stop', label: t('stop'), onSelect: onStop }]
-      : stopToCome === 'nothing to take back'
-        ? []
-        : [
-            {
-              id: 'doNotStop',
-              label: t('doNotStop'),
-              onSelect: () => {
-                onDoNotStop(stopToCome);
-              },
+  const items: MoreItem[] = !newest.archived
+    ? [{ id: 'stop', label: t('stop'), onSelect: onStop }]
+    : coming.some(({ id }) => id === newest.id)
+      ? [
+          {
+            id: 'doNotStop',
+            label: t('doNotStop'),
+            onSelect: () => {
+              onDoNotStop(newest);
             },
-          ];
+          },
+        ]
+      : [];
   const name = t('rowName', { metric: metrics(measure.metric), role: role.name });
   const before = [
     ...earlier.map((rule) => ({ rule, began: true })),
@@ -341,16 +324,22 @@ function MeasureRules({
         <h3 className="text-body min-w-0 flex-1 basis-40 font-semibold">
           {metrics(measure.metric)}
         </h3>
-        {paying === undefined || paying === null ? null : (
-          <span className="inline-flex items-center gap-2">
-            <Button asChild variant="secondary">
-              <Link
-                href={changeHref(paying)}
-                aria-label={t('changeLabel', { metric: metrics(measure.metric), role: role.name })}
-              >
-                {t('change')}
-              </Link>
-            </Button>
+        {items.length === 0 ? null : (
+          // At twice the text on a small phone the two stand under each other.
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {paying === undefined || paying === null ? null : (
+              <Button asChild variant="secondary">
+                <Link
+                  href={changeHref(paying)}
+                  aria-label={t('changeLabel', {
+                    metric: metrics(measure.metric),
+                    role: role.name,
+                  })}
+                >
+                  {t('change')}
+                </Link>
+              </Button>
+            )}
             <MoreMenu
               buttonRef={moreRef}
               label={common('rowActions', { name })}

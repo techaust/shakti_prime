@@ -93,7 +93,12 @@ const setShiftOf = (employeeId: string, shiftId: string | null) =>
   asMigrator((m) => m`update employees set shift_id = ${shiftId} where id = ${employeeId}`);
 
 const holiday = (date: string) =>
-  run(hr, setHoliday, { entityId: E, date, name: `Leave days holiday ${date} ${TAG}` });
+  run(hr, setHoliday, {
+    entityId: E,
+    date,
+    name: `Leave days holiday ${date} ${TAG}`,
+    expectedUpdatedAt: null,
+  });
 
 async function approved(employeeId: string, fromDate: string, toDate: string) {
   const { id } = await run<LeaveRequestDto>(hr, requestLeave, {

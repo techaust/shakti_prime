@@ -1,11 +1,13 @@
 import type { HolidayDto, IncentiveRuleDto, ShiftDto } from '@shakti/contracts';
 import type * as Kit from '@shakti/ui';
+import { toast } from '@shakti/ui';
 import { isValidElement, type ReactElement, type ReactNode, type RefObject } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { mountHook } from '../screens/mount-hook';
 import { unsavedParts } from '../screens/unsaved';
 import { HolidayForm } from './holiday-form';
+import { HolidaysScreen } from './holidays-screen';
 import { IncentiveRuleForm } from './incentive-rule-form';
 import { IncentiveRulesScreen, type RuleOfMeasure } from './incentive-rules-screen';
 import { useBackToPlace, useFormAddress } from './setting-lists';
@@ -22,6 +24,7 @@ const actions = vi.hoisted(() => ({
   listHolidays: vi.fn(),
   publish: vi.fn(),
   archive: vi.fn(),
+  resume: vi.fn(),
 }));
 vi.mock('../../actions/hr', () => ({
   countShiftPeople: vi.fn(),
@@ -33,6 +36,7 @@ vi.mock('../../actions/attendance', () => ({}));
 vi.mock('../../actions/incentives', () => ({
   archiveIncentiveRule: actions.archive,
   publishIncentiveRule: actions.publish,
+  resumeIncentiveRule: actions.resume,
 }));
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }));
 const address = vi.hoisted(() => ({ search: '' }));
@@ -115,7 +119,7 @@ describe('Take out of use and Use again (findings 1 and 4)', () => {
     rows: ShiftDto[],
     readRows: () => Promise<ActionResult<readonly ShiftDto[]>>,
   ) {
-    const action = vi.fn((input: unknown) =>
+    const action = vi.fn((input: unknown): Promise<ActionResult<ShiftDto>> =>
       Promise.resolve(ok({ ...shift(), ...(input as Partial<ShiftDto>) })),
     );
     const shown = { rows: rows as readonly ShiftDto[] };
@@ -240,6 +244,33 @@ describe('Take out of use and Use again (findings 1 and 4)', () => {
     });
     expect(action.mock.calls.map(([input]) => input)).toMatchObject([
       { archived: true, endTime: '16:11' },
+    ]);
+    await mounted.leave();
+  });
+
+  it('over another’s change says so in words for this button, and the next press goes by it (N5)', async () => {
+    const now = shift({ endTime: '16:22', updatedAt: '2026-06-01T05:00:00.000Z' });
+    const reads = [[shift()], [now]];
+    const { action, mounted } = await page([shift()], () =>
+      Promise.resolve(ok(reads.shift() ?? [])),
+    );
+    action.mockResolvedValueOnce({ ok: false, error: 'hr_setting_changed_meanwhile' });
+    await mounted.act(() => {
+      mounted.current().choose('a');
+    });
+    const confirm = () =>
+      mounted.act(() => {
+        press(mounted.current().question, 'onConfirm');
+      });
+    await confirm();
+    expect(mounted.current().question).toMatchObject({
+      open: true,
+      error: 'hr_setting_changed_press_again',
+    });
+    await confirm();
+    expect(action.mock.calls.map(([input]) => input)).toMatchObject([
+      { endTime: '17:00' },
+      { endTime: '16:22', archived: true, expectedUpdatedAt: now.updatedAt },
     ]);
     await mounted.leave();
   });
@@ -412,6 +443,7 @@ describe('a year’s holidays entered one after the other (findings 2 and 12)', 
     entityId: 1,
     date,
     name,
+    updatedAt: '2026-06-01T04:00:00.000Z',
   });
   const given = (holidays: HolidayDto[]) => ({
     holiday: undefined,
@@ -421,8 +453,16 @@ describe('a year’s holidays entered one after the other (findings 2 and 12)', 
     companies: [{ id: 1, name: 'One' }],
     back: { href: '/hr/holidays' as const, label: 'Holidays' },
     onClose: vi.fn(),
+    onChangedMeanwhile: vi.fn(),
     onSaved: vi.fn(),
   });
+  const save = (tree: ReactNode) => {
+    press(
+      part(tree, (props) => 'onSubmit' in props),
+      'onSubmit',
+    );
+  };
+  const sent = () => actions.setHoliday.mock.calls.map(([input]) => input as unknown);
   const date = (tree: ReactNode, day: string) => {
     press(
       part(tree, (props) => 'onValueChange' in props),
@@ -494,6 +534,122 @@ describe('a year’s holidays entered one after the other (findings 2 and 12)', 
     await page.leave();
   });
 
+  it('reads a day again once another has set it, and the next save goes by that one (N4)', async () => {
+    const theirs = holiday('2026-12-25', 'Theirs');
+    actions.setHoliday.mockResolvedValue({ ok: false, error: 'holiday_changed_meanwhile' });
+    actions.listHolidays.mockResolvedValue(ok({ holidays: [theirs] }));
+    const page = await open();
+    await page.act(() => {
+      date(page.current(), '2026-12-25');
+    });
+    await page.act(() => {
+      name(page.current(), 'Mine');
+    });
+    expect(notices(page.current())).toEqual([]);
+    await page.act(() => {
+      save(page.current());
+    });
+    expect(actions.listHolidays).toHaveBeenCalledWith({ year: 2026 });
+    expect(notices(page.current())).toEqual([expect.stringContaining('Theirs')]);
+    await page.act(() => {
+      save(page.current());
+    });
+    expect(sent()).toEqual([
+      { entityId: 1, date: '2026-12-25', name: 'Mine', expectedUpdatedAt: null },
+      { entityId: 1, date: '2026-12-25', name: 'Mine', expectedUpdatedAt: theirs.updatedAt },
+    ]);
+    await page.leave();
+  });
+
+  it('a rename says when its holiday was read, and sends people back to the list (N4)', async () => {
+    actions.setHoliday.mockResolvedValue({ ok: false, error: 'holiday_changed_meanwhile' });
+    const old = holiday('2026-12-25', 'Old name');
+    const props = { ...given([old]), holiday: old };
+    const page = await mountHook(HolidayForm, props);
+    Object.assign(document, { getElementById: () => null });
+    await page.act(() => {
+      name(page.current(), 'My name');
+    });
+    await page.act(() => {
+      save(page.current());
+    });
+    expect(props.onChangedMeanwhile).toHaveBeenCalledTimes(1);
+    expect(part(page.current(), (p) => 'onSubmit' in p).failure).toMatchObject({
+      error: 'hr_setting_changed_meanwhile',
+    });
+    await page.render({ ...props, holiday: { ...old, updatedAt: '2026-06-02T04:00:00.000Z' } });
+    await page.act(() => {
+      save(page.current());
+    });
+    expect(sent()).toMatchObject([
+      { expectedUpdatedAt: old.updatedAt },
+      { expectedUpdatedAt: old.updatedAt },
+    ]);
+    await page.leave();
+  });
+
+  /** The page of the holidays, on no holiday saved in another year. */
+  const list = (only: HolidayDto) =>
+    mountHook(
+      (props: Parameters<typeof HolidaysScreen>[0]) => {
+        Object.assign(window.location, { hash: '' });
+        return HolidaysScreen(props);
+      },
+      {
+        initial: { holidays: [only] },
+        year: 2026,
+        now: '2026-12-24T04:00:00.000Z',
+        companies: [{ id: 1, name: 'One' }],
+        coversGroup: true,
+        canChooseAll: false,
+      },
+    );
+
+  it('a rename stays open, and says so, when another has removed its holiday (N4)', async () => {
+    const old = holiday('2026-12-25', 'Old name');
+    address.search = `change=${encodeURIComponent(old.id ?? '')}`;
+    actions.listHolidays.mockResolvedValue(ok({ holidays: [] }));
+    const page = await list(old);
+    const form = () => part(page.current(), (props) => 'onChangedMeanwhile' in props);
+    await vi.waitFor(() => page.act(form));
+    await page.act(() => {
+      press(form(), 'onChangedMeanwhile');
+    });
+    expect(form()).toMatchObject({ holiday: { name: 'Old name' }, holidays: [] });
+    await page.leave();
+  });
+
+  it('a removal says when the holiday was read (N4)', async () => {
+    const old = holiday('2026-12-25', 'Old name');
+    const theirs = { ...old, name: 'Theirs', updatedAt: '2026-06-02T04:00:00.000Z' };
+    const lists = [[old], [theirs]];
+    actions.listHolidays.mockImplementation(() =>
+      Promise.resolve(ok({ holidays: lists.shift() ?? [] })),
+    );
+    actions.setHoliday.mockResolvedValue({ ok: false, error: 'holiday_changed_meanwhile' });
+    const page = await list(old);
+    const [table] = parts(page.current(), (props) => 'buttons' in props);
+    const buttons = (table?.props.buttons as (h: HolidayDto) => ReactNode)(old);
+    const [remove] = part(buttons, (props) => 'items' in props).items as Props[];
+    await page.act(() => {
+      press(remove ?? {}, 'onSelect');
+    });
+    const question = () => part(page.current(), (props) => 'onConfirm' in props);
+    await page.act(() => {
+      press(question(), 'onConfirm');
+    });
+    expect(question()).toMatchObject({ open: true, error: 'holiday_changed_meanwhile' });
+    expect(question().title).toContain('Theirs');
+    await page.act(() => {
+      press(question(), 'onConfirm');
+    });
+    expect(sent()).toMatchObject([
+      { name: null, expectedUpdatedAt: old.updatedAt },
+      { name: null, expectedUpdatedAt: theirs.updatedAt },
+    ]);
+    await page.leave();
+  });
+
   it('says so when the year of the day typed cannot be read', async () => {
     actions.listHolidays.mockResolvedValue({ ok: false, error: 'validation_failed' });
     const page = await open([holiday('2026-12-25', 'This year')]);
@@ -531,18 +687,35 @@ const stopFrom = (effectiveFrom: string, version = 5) =>
     version,
   });
 
-describe('Stop and Do not stop (finding 3)', () => {
-  /** What More offers for a measure, by drawing its part of the page. */
-  async function more(over: Partial<RuleOfMeasure>) {
-    const measure = { metric: 'orders', inForce: null, coming: [], earlier: [], neverBegan: [] };
-    const page = await mountHook(IncentiveRulesScreen, {
+describe('Stop and Do not stop (findings 3 and N1)', () => {
+  const given = (over: Partial<RuleOfMeasure>) =>
+    ({
       company: { id: 1, name: 'One' },
       companies: [{ id: 1, name: 'One' }],
-      roles: [{ roleKey: 'accounts', name: 'Accounts', measures: [{ ...measure, ...over }] }],
+      roles: [
+        {
+          roleKey: 'accounts',
+          name: 'Accounts',
+          measures: [
+            {
+              metric: 'orders',
+              inForce: null,
+              coming: [],
+              earlier: [],
+              neverBegan: [],
+              newest: rule(),
+              ...over,
+            },
+          ],
+        },
+      ],
       effects: {},
       months: ['2026-06', '2026-07'],
       opensTargets: false,
-    } as Parameters<typeof IncentiveRulesScreen>[0]);
+    }) as Parameters<typeof IncentiveRulesScreen>[0];
+  /** What More offers for a measure, by drawing its part of the page. */
+  async function more(over: Partial<RuleOfMeasure>) {
+    const page = await mountHook(IncentiveRulesScreen, given(over));
     const [drawn] = parts(page.current(), (props) => 'onDoNotStop' in props);
     if (drawn === undefined) throw new Error('there is no measure');
     const row = await mountHook(drawn.type as (props: Props) => ReactNode, drawn.props);
@@ -554,36 +727,77 @@ describe('Stop and Do not stop (finding 3)', () => {
   it('offers Stop for a rule that goes on, and for one that begins after a stop', async () => {
     expect(ids((await more({ inForce: rule() })).items)).toEqual(['stop']);
     const again = rule({ id: 'r3', effectiveFrom: '2026-09', version: 6 });
-    expect(
-      ids((await more({ inForce: rule(), coming: [stopFrom('2026-08'), again] })).items),
-    ).toEqual(['stop']);
+    const { items } = await more({
+      inForce: rule(),
+      coming: [stopFrom('2026-08'), again],
+      newest: again,
+    });
+    expect(ids(items)).toEqual(['stop']);
   });
 
-  it('offers no Stop while one is still to come, and takes that back from its month', async () => {
-    actions.publish.mockResolvedValue(ok(rule({ version: 6 })));
-    const { page, items } = await more({ inForce: rule(), coming: [stopFrom('2027-02')] });
+  it('takes back a stop to come, and says what is paid again, by its amount and month', async () => {
+    const levels = [
+      { fromPct: '80', perUnit: '450.00' },
+      { fromPct: '100', perUnit: '600.00' },
+    ];
+    actions.resume.mockResolvedValue(
+      ok({
+        entityId: 1,
+        rules: [
+          rule({ version: 6, effectiveFrom: '2027-01' }),
+          rule({ version: 7, effectiveFrom: '2027-02', slabs: levels }),
+          stopFrom('2027-04', 8),
+        ],
+      }),
+    );
+    const stop = stopFrom('2027-01');
+    // The one that was to begin in February is not on the page now but among the earlier ones.
+    const { page, items } = await more({ inForce: rule(), coming: [stop], newest: stop });
     expect(ids(items)).toEqual(['doNotStop']);
     await page.act(() => {
       press(items[0] ?? {}, 'onSelect');
     });
-    expect(actions.publish.mock.calls.map(([input]) => input as unknown)).toEqual([
-      {
-        entityId: 1,
-        roleKey: 'accounts',
-        metric: 'orders',
-        mode: 'flat',
-        releaseOn: 'order_paid',
-        effectiveFrom: '2027-02',
-        slabs: [{ fromPct: '80', perUnit: '500.00' }],
-        expectedVersion: 5,
-      },
+    expect(actions.resume.mock.calls.map(([input]) => input as unknown)).toEqual([
+      { entityId: 1, roleKey: 'accounts', metric: 'orders', expectedVersion: 5 },
     ]);
+    const said = vi.mocked(toast.success).mock.calls[0]?.[0];
+    expect(said).toContain('stopTakenBack');
+    expect(said).toContain('backPays {"month":"January 2027","amount":"₹500.00"');
+    expect(said).toContain(
+      'backPaysUpTo {"month":"February 2027","amount":"₹450.00","most":"₹600.00"',
+    );
+    expect(said).toContain('backNothing {"month":"April 2027"}');
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('offers neither where the rule is stopped before that month already', async () => {
-    const twice = [stopFrom('2026-08', 5), stopFrom('2026-10', 7)];
-    expect(ids((await more({ inForce: rule(), coming: twice })).items)).toEqual([]);
+  it('offers it before the rule has begun too, and neither once it is stopped', async () => {
+    const stop = stopFrom('2026-08');
+    expect(ids((await more({ coming: [stop], newest: stop })).items)).toEqual(['doNotStop']);
+    const now = stopFrom('2026-06');
+    expect(ids((await more({ inForce: now, newest: now })).items)).toEqual([]);
+  });
+
+  it('stops the rule the page has read, and reads another’s again before the next press (N4)', async () => {
+    actions.archive.mockResolvedValue({ ok: false, error: 'incentive_rule_changed_meanwhile' });
+    const { page, items } = await more({ inForce: rule() });
+    await page.act(() => {
+      press(items[0] ?? {}, 'onSelect');
+    });
+    const question = () => part(page.current(), (props) => 'onConfirm' in props);
+    const confirm = () =>
+      page.act(() => {
+        press(question(), 'onConfirm');
+      });
+    await confirm();
+    expect(question()).toMatchObject({ open: true, error: 'incentive_rule_changed_meanwhile' });
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    await page.render(given({ inForce: rule(), newest: rule({ id: 'r9', version: 9 }) }));
+    await confirm();
+    expect(actions.archive.mock.calls.map(([input]) => input as unknown)).toMatchObject([
+      { effectiveFrom: '2026-06', expectedVersion: 4 },
+      { effectiveFrom: '2026-06', expectedVersion: 9 },
+    ]);
+    await page.leave();
   });
 });
 

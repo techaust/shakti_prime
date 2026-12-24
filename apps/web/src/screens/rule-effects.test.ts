@@ -28,7 +28,7 @@ const rule = (
 
 const rules = [
   rule('2026-06', 1),
-  rule('2027-03', 2),
+  rule('2027-03', 2, { slabs: [{ fromPct: '80', perUnit: '650.00' }] }),
   rule('2027-05', 3, { archived: true }),
   rule('2026-12', 1, { roleKey: 'store_manager', metric: 'kw' }),
 ];

@@ -12,6 +12,7 @@ const holiday = (date: string, entityId: number | null = null): HolidayDto => {
     entityId,
     date,
     name: `Day ${String(made)}`,
+    updatedAt: '2026-01-01T04:00:00.000Z',
   };
 };
 

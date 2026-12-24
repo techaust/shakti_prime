@@ -304,6 +304,7 @@ describe('the incentive rule in force is the month’s close’s', () => {
                 entityId: C,
                 ...pair,
                 effectiveFrom: month(step.stopFrom),
+                expectedVersion: newest,
               });
         newest = version.version;
         made.push(version);

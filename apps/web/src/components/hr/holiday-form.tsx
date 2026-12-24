@@ -22,13 +22,14 @@ import { companyOf, FormNote, goToProblem, SettingForm, whoAtFirst, WhoFor } fro
  * it is, and is renamed.
  */
 export function HolidayForm({
-  holiday,
+  holiday: given,
   year,
   today,
   holidays,
   companies,
   back,
   onClose,
+  onChangedMeanwhile,
   onSaved,
 }: {
   holiday: HolidayDto | undefined;
@@ -39,13 +40,23 @@ export function HolidayForm({
   companies: readonly CompanyOption[];
   back: { href: Route; label: string };
   onClose: () => void;
+  /** Another changed the holiday since: the list reads it again, for the way back to it. */
+  onChangedMeanwhile: () => void;
   /** `another`: the form stays, for the next one. */
   onSaved: (holiday: HolidayDto, another: boolean) => void;
 }) {
   const t = useTranslations('hr.holidays.form');
   const hr = useTranslations('hr');
+  // The holiday as it was opened, which a rename says it was read as, whatever the list shows since.
+  const [holiday] = useState(given);
   const { run, pending, failure } = useCommand(setHoliday);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['date', 'name']);
+  const { fieldError, formFailure } = useFieldFailure(
+    // A new day is read again here, under the same form; a renamed one is seen on the list.
+    holiday !== undefined && failure?.error === 'holiday_changed_meanwhile'
+      ? { ...failure, error: 'hr_setting_changed_meanwhile' }
+      : failure,
+    ['date', 'name'],
+  );
   const { values, set, startFrom, changes } = useSettingValues<{
     who: string;
     date: string | undefined;
@@ -96,6 +107,8 @@ export function HolidayForm({
         entityId: holiday === undefined ? companyOf(values.who) : holiday.entityId,
         date,
         name: name.trim(),
+        // What stands on the day as this form reads it: nothing, or the holiday it says so of.
+        expectedUpdatedAt: (holiday ?? already)?.updatedAt ?? null,
       },
       (saved) => {
         onSaved(saved, another);
@@ -105,6 +118,13 @@ export function HolidayForm({
         setTried(false);
         setPicks((n) => n + 1);
         setSaves((n) => n + 1);
+      },
+      {
+        onFailed: ({ error }) => {
+          if (error !== 'holiday_changed_meanwhile') return;
+          onChangedMeanwhile();
+          if (holiday === undefined) days.readAgain(yearOf(date));
+        },
       },
     );
   }
@@ -310,13 +330,16 @@ function useMarkedDays(
   };
   const shown = yearOf(month);
   const ofDay = chosen === undefined ? shown : yearOf(chosen);
+  // A year read again, once a save was refused for what another set there.
+  const again = useQuery<HolidayListDto>();
+  const [readAgainYear, setReadAgainYear] = useState<number>();
   const shownFailed = useYearRead(missing(shown), keep);
   const ofDayFailed = useYearRead(ofDay === shown ? undefined : missing(ofDay), keep);
 
   /** The holidays of a day's or a month's year, the saved ones in the place of those they replace. */
   const yearsDays = (y: number) => {
     const mine = saved.filter((h) => yearOf(h.date) === y);
-    const read = y === year ? holidays : (others[y] ?? []);
+    const read = others[y] ?? (y === year ? holidays : []);
     return [
       ...read.filter((h) => !mine.some((m) => m.date === h.date && m.entityId === h.entityId)),
       ...mine,
@@ -334,8 +357,20 @@ function useMarkedDays(
     add: (h: HolidayDto) => {
       setSaved((all) => [...all.filter((s) => s.date !== h.date || s.entityId !== h.entityId), h]);
     },
+    /** The holidays of a year as they are now, in the place of those read and saved before. */
+    readAgain: (y: number) => {
+      setReadAgainYear(y);
+      again.load(
+        () => listHolidays({ year: y }),
+        (answer) => {
+          keep(y, answer.holidays);
+          setSaved((all) => all.filter((h) => yearOf(h.date) !== y));
+        },
+      );
+    },
     /** The year shown could not be read, or that of the day chosen where it is another. */
     failedYear: shownFailed ? shown : undefined,
-    failedYearOfDay: ofDayFailed ? ofDay : undefined,
+    failedYearOfDay:
+      ofDayFailed || (again.failure !== undefined && readAgainYear === ofDay) ? ofDay : undefined,
   };
 }

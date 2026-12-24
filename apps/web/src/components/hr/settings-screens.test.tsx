@@ -34,6 +34,7 @@ vi.mock('../../actions/attendance', () => ({
 vi.mock('../../actions/incentives', () => ({
   archiveIncentiveRule: vi.fn(),
   publishIncentiveRule: vi.fn(),
+  resumeIncentiveRule: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
@@ -223,6 +224,7 @@ const holiday = (date: string, name: string, entityId: number | null = null): Ho
   entityId,
   date,
   name,
+  updatedAt: READ_AT,
 });
 
 const holidays = (list: HolidayDto[], over: Partial<Parameters<typeof HolidaysScreen>[0]> = {}) =>
@@ -349,6 +351,7 @@ const measure = (over: Partial<RuleOfMeasure>): RuleOfMeasure => ({
   coming: [],
   earlier: [],
   neverBegan: [],
+  newest: rule({}),
   ...over,
 });
 
@@ -389,6 +392,7 @@ describe('Incentive rules', () => {
       measure({
         inForce: stop,
         coming: [rule({ id: id(43), effectiveFrom: '2026-08' })],
+        newest: rule({ id: id(43), effectiveFrom: '2026-08' }),
         neverBegan: [rule({ id: id(44), effectiveFrom: '2026-07' })],
       }),
     ]);
@@ -400,9 +404,16 @@ describe('Incentive rules', () => {
   });
 
   it('has nothing to change or stop once a rule is stopped and none comes', () => {
-    const html = rules([measure({ inForce: stop })]);
+    const html = rules([measure({ inForce: stop, newest: stop })]);
     expect(html).not.toContain(named('Change Orders for Accounts'));
     expect(html).not.toContain(named('Actions for Orders for Accounts'));
+  });
+
+  it('takes back a stop to come before the rule has begun, which has nothing to change', () => {
+    const coming = { ...stop, effectiveFrom: '2026-07' };
+    const html = rules([measure({ coming: [coming], newest: coming })]);
+    expect(html).not.toContain(named('Change Orders for Accounts'));
+    expect(html).toContain(named('Actions for Orders for Accounts'));
   });
 
   it('links to the targets only for who may open them', () => {

@@ -13,6 +13,7 @@ import {
 import {
   ALL_ENTITY_IDS,
   asOutboxPublisher,
+  asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
@@ -39,7 +40,7 @@ import {
 } from '../../src/commands/hr/leave';
 import { setHoliday, setLeaveType, setShift } from '../../src/commands/hr/settings';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { asRead } from '../fixtures/as-read';
+import { asRead, holidayReadAt } from '../fixtures/as-read';
 
 // HR1 (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01 and HR-02): the directory, shifts,
 // holidays, leave types and leave. The people, shifts, leave types and requests are this file's
@@ -507,7 +508,12 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
       reason: 'config_company_scope',
     });
     expect(
-      await failure(hrInE, setHoliday, { entityId: OTHER, date: '2031-03-05', name: 'Day' }),
+      await failure(hrInE, setHoliday, {
+        entityId: OTHER,
+        date: '2031-03-05',
+        name: 'Day',
+        expectedUpdatedAt: null,
+      }),
     ).toMatchObject({ code: 'forbidden', reason: 'config_company_scope' });
     expect(
       await failure(hrInE, setLeaveType, {
@@ -524,7 +530,7 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
   });
 
   it('is refused to anyone without hr.employee.write: forbidden', async () => {
-    const holiday = { entityId: E, date: '2031-03-05', name: 'Day' };
+    const holiday = { entityId: E, date: '2031-03-05', name: 'Day', expectedUpdatedAt: null };
     for (const p of [gm, lead, callerA]) {
       expect((await failure(p, setShift, { ...asNew(shift), name: 'x' })).code).toBe('forbidden');
       expect((await failure(p, setHoliday, holiday)).code).toBe('forbidden');
@@ -547,24 +553,108 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
       entityId: E,
       date: '2031-04-14',
       name: 'Holiday one',
+      expectedUpdatedAt: null,
     });
     expect(set).toMatchObject({ entityId: E, date: '2031-04-14', name: 'Holiday one' });
     const renamed = await run<HolidayDto>(hr, setHoliday, {
       entityId: E,
       date: '2031-04-14',
       name: 'Holiday two',
+      expectedUpdatedAt: set.updatedAt,
     });
     expect(renamed).toMatchObject({ id: set.id, name: 'Holiday two' });
     const removed = await run<HolidayDto>(hr, setHoliday, {
       entityId: E,
       date: '2031-04-14',
       name: null,
+      expectedUpdatedAt: renamed.updatedAt,
     });
-    expect(removed).toMatchObject({ id: null, name: null });
-    // Removing a day with no holiday changes nothing.
+    expect(removed).toMatchObject({ id: null, name: null, updatedAt: null });
+    // Removing a day with no holiday changes nothing, whoever took it off.
     await expect(
-      run<HolidayDto>(hr, setHoliday, { entityId: E, date: '2031-04-14', name: null }),
+      run<HolidayDto>(exec, setHoliday, {
+        entityId: E,
+        date: '2031-04-14',
+        name: null,
+        expectedUpdatedAt: renamed.updatedAt,
+      }),
     ).resolves.toMatchObject({ id: null });
+  });
+
+  it('no holiday is lost to one who did not read it (review finding N4)', async () => {
+    const day = { entityId: E, date: '2031-04-15' };
+    const meanwhile = { code: 'conflict', reason: 'holiday_changed_meanwhile' };
+    const nameNow = async () => {
+      const rows = await asMigrator(
+        (m) => m<{ name: string }[]>`
+          select name from holidays where entity_id = ${E} and on_date = ${day.date}`,
+      );
+      return rows.map(({ name }) => name);
+    };
+    const set = await run<HolidayDto>(hr, setHoliday, {
+      ...day,
+      name: 'First name',
+      expectedUpdatedAt: null,
+    });
+    // Another who enters the same day, and read none there, does not rename it.
+    expect(
+      await failure(exec, setHoliday, { ...day, name: 'Second name', expectedUpdatedAt: null }),
+    ).toMatchObject(meanwhile);
+    expect(await nameNow()).toEqual(['First name']);
+    const renamed = await run<HolidayDto>(exec, setHoliday, {
+      ...day,
+      name: 'Second name',
+      expectedUpdatedAt: set.updatedAt,
+    });
+    // Neither an old rename nor an old removal acts on it.
+    for (const name of ['Third name', null]) {
+      expect(
+        await failure(hr, setHoliday, { ...day, name, expectedUpdatedAt: set.updatedAt }),
+      ).toMatchObject(meanwhile);
+    }
+    expect(await nameNow()).toEqual(['Second name']);
+    // Once it is off the list, an old rename does not bring it back.
+    await run(hr, setHoliday, { ...day, name: null, expectedUpdatedAt: renamed.updatedAt });
+    expect(
+      await failure(exec, setHoliday, {
+        ...day,
+        name: 'Third name',
+        expectedUpdatedAt: renamed.updatedAt,
+      }),
+    ).toMatchObject(meanwhile);
+    expect(await nameNow()).toEqual([]);
+    // One that does not say what it read is no save at all.
+    expect(await failure(hr, setHoliday, { ...day, name: 'Fourth name' })).toMatchObject({
+      code: 'validation_failed',
+    });
+  });
+
+  it('of two who name one day in the same moment, one is told, each time (review finding N4)', async () => {
+    const day = { entityId: E, date: '2031-04-16' };
+    let read: string | null = null;
+    for (let round = 0; round < 8; round++) {
+      const names = [`Moment ${String(round)} a`, `Moment ${String(round)} b`] as const;
+      const given = { ...day, expectedUpdatedAt: read };
+      const answers = await Promise.all([
+        failure(hr, setHoliday, { ...given, name: names[0] }),
+        failure(exec, setHoliday, { ...given, name: names[1] }),
+      ]);
+      expect(answers.map(({ reason }) => reason).sort()).toEqual([
+        'holiday_changed_meanwhile',
+        undefined,
+      ]);
+      const winner = answers[0].reason === undefined ? names[0] : names[1];
+      const [row] = await asMigrator(
+        (m) => m<{ name: string; updated_at: Date }[]>`
+          select name, updated_at from holidays where entity_id = ${E} and on_date = ${day.date}`,
+      );
+      expect(row?.name).toBe(winner);
+      // Every other round begins with no holiday there, where nothing is locked yet.
+      const now = row?.updated_at.toISOString() ?? null;
+      if (round % 2 === 1)
+        await run(hr, setHoliday, { ...day, name: null, expectedUpdatedAt: now });
+      read = round % 2 === 1 ? null : now;
+    }
   });
 
   it('HR keeps a leave type and archives it, which takes it off new requests', async () => {
@@ -590,7 +680,13 @@ describe('hr.shift.set, hr.holiday.set and hr.leave_type.set', () => {
 
 describe('leave: a person asks, the manager approves, the balance falls', () => {
   it('counts the working days by the shift and the holidays, and the approval takes them off once', async () => {
-    await run(hr, setHoliday, { entityId: E, date: '2031-03-12', name: 'Test holiday' });
+    await run(hr, setHoliday, {
+      entityId: E,
+      date: '2031-03-12',
+      name: 'Test holiday',
+      // An earlier run's stands where the database is not new.
+      expectedUpdatedAt: await holidayReadAt(E, '2031-03-12'),
+    });
     const grant = await run<LeaveMovementDto>(hr, adjustLeave, {
       employeeId: aEmployee.id,
       leaveTypeId: casual.id,

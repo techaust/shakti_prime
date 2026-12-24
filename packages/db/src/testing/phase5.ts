@@ -1967,7 +1967,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       words(`balanceAfter cancelledFrom cancelledTo daysAbsent daysKept daysReturned leaveToDate
       onSchedule sheetMonths`),
   },
-  // `updatedAt` of a shift, a kind of leave and an office: the settings pages alone read these three
+  // `updatedAt` of a shift, a kind of leave, a holiday and an office: the settings pages alone read these
   // lists, and their forms send it back, so that nobody saves over another's change.
   ShiftListDto: {
     slice: 'HR1',
@@ -1978,7 +1978,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words('archived carriesForward daysPerYear entityId id leaveTypes name paid updatedAt'),
   },
-  HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name') },
+  HolidayListDto: { slice: 'HR1', fields: words('date entityId holidays id name updatedAt') },
   ShiftPeopleDto: { slice: 'HR1', fields: words('people shiftId shifts withoutShift') },
   MyAttendanceMonthDto: {
     slice: 'HR2',

@@ -2,13 +2,16 @@ import {
   ArchiveIncentiveRuleInput,
   DomainError,
   IncentiveRuleDto,
+  IncentiveRulesResumedDto,
   newId,
   PublishIncentiveRuleInput,
+  ResumeIncentiveRuleInput,
 } from '@shakti/contracts';
-import { schema } from '@shakti/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { rulesBeforeStop } from '../../hr/incentive-rule-standing';
+import { readIncentiveRules } from '../../queries/hr/incentives';
 import { requireEntity } from '../crm/opportunity-shared';
 import { monthStart, one } from './incentives-shared';
 
@@ -22,7 +25,8 @@ const RULE_AUDIT_FIELDS = ['bosRole', 'targetMetric', 'version', 'startsOn', 'sl
 
 const RULE_REASONS = {
   incentive_rule_month_past: 'incentive_rule_month_past',
-  incentive_rules_version_unique: 'concurrent_change',
+  // Two at the same moment take the same number: the second is over a version it did not read.
+  incentive_rules_version_unique: 'incentive_rule_changed_meanwhile',
 };
 
 interface Version {
@@ -69,6 +73,16 @@ async function publish(ctx: CommandContext, v: Version): Promise<IncentiveRuleDt
   return { id, version, ...v };
 }
 
+/** Refuses a version published over one its page did not read: `published` is not the next. */
+function assertNext(published: IncentiveRuleDto, expectedVersion: number | null): void {
+  // Versions count up by one, and no two are the same: any other number means one came between.
+  if (published.version !== (expectedVersion ?? 0) + 1) {
+    throw new DomainError('conflict', 'another version was published since the page read them', {
+      reason: 'incentive_rule_changed_meanwhile',
+    });
+  }
+}
+
 /**
  * `hr.incentive.rule.publish`: HR publishes a new version of the company's rule for a staff role
  * and metric, with its slabs, in force from the first day of the month named. Audited with the
@@ -87,19 +101,15 @@ export const publishIncentiveRule = defineCommand({
   constraintReasons: RULE_REASONS,
   async handler(ctx, { expectedVersion, ...input }) {
     const published = await publish(ctx, { ...input, archived: false });
-    // Versions count up by one, and no two are the same: any other number means one came between.
-    if (published.version !== (expectedVersion ?? 0) + 1) {
-      throw new DomainError('conflict', 'another version was published since the form read them', {
-        reason: 'incentive_rule_changed_meanwhile',
-      });
-    }
+    assertNext(published, expectedVersion);
     return published;
   },
 });
 
 /**
  * `hr.incentive.rule.archive`: HR stops a rule from a month on, as a version that pays nothing. A
- * role and metric with no live rule has nothing to archive (`incentive_rule_missing`). People only.
+ * role and metric with no live rule has nothing to archive (`incentive_rule_missing`), and a stop
+ * over a version the page did not read is refused as a rule published over one is. People only.
  */
 export const archiveIncentiveRule = defineCommand({
   name: 'hr.incentive.rule.archive',
@@ -110,32 +120,67 @@ export const archiveIncentiveRule = defineCommand({
   output: IncentiveRuleDto,
   auditFields: RULE_AUDIT_FIELDS,
   constraintReasons: RULE_REASONS,
-  async handler(ctx, input) {
+  async handler(ctx, { expectedVersion, ...input }) {
     requireEntity(ctx, input.entityId);
-    const r = schema.incentiveRules;
-    const [newest] = await ctx.tx
-      .select({ archived: r.archived })
-      .from(r)
-      .where(
-        and(
-          eq(r.entityId, input.entityId),
-          eq(r.roleKey, input.roleKey),
-          eq(r.metric, input.metric),
-        ),
-      )
-      .orderBy(desc(r.version))
-      .limit(1);
+    const [newest] = await readIncentiveRules(ctx.tx, input);
     if (newest === undefined || newest.archived) {
       throw new DomainError('conflict', 'no live rule to archive', {
         reason: 'incentive_rule_missing',
       });
     }
-    return publish(ctx, {
+    const stopped = await publish(ctx, {
       ...input,
       archived: true,
       mode: null,
       releaseOn: null,
       slabs: [],
     });
+    assertNext(stopped, expectedVersion);
+    return stopped;
+  },
+});
+
+/**
+ * `hr.incentive.rule.resume`: HR takes back the stop that is the newest version of a role and
+ * metric. No version is ever changed, so what stood before the stop is published again: the rule
+ * its month went by, from that month, and each that was to begin later, from its own
+ * (`rulesBeforeStop()`), all of them or none. A stop whose month is over stays. People only.
+ */
+export const resumeIncentiveRule = defineCommand({
+  name: 'hr.incentive.rule.resume',
+  permission: 'hr.incentive.manage',
+  minScope: 'all',
+  peopleOnly: true,
+  input: ResumeIncentiveRuleInput,
+  output: IncentiveRulesResumedDto,
+  auditFields: RULE_AUDIT_FIELDS,
+  constraintReasons: RULE_REASONS,
+  async handler(ctx, { expectedVersion, ...input }) {
+    requireEntity(ctx, input.entityId);
+    const versions = await readIncentiveRules(ctx.tx, input);
+    const [stop] = versions;
+    if (stop?.version !== expectedVersion || !stop.archived) {
+      throw new DomainError('conflict', 'the stop is not the newest version', {
+        reason: 'incentive_rule_changed_meanwhile',
+      });
+    }
+    const rules: IncentiveRuleDto[] = [];
+    // One after the other: each takes the next number, and the last to begin the highest.
+    for (const { mode, releaseOn, slabs, effectiveFrom, archived } of rulesBeforeStop(
+      versions,
+      stop,
+    )) {
+      const back = await publish(ctx, {
+        ...input,
+        effectiveFrom,
+        archived,
+        mode,
+        releaseOn,
+        slabs,
+      });
+      assertNext(back, expectedVersion + rules.length);
+      rules.push(back);
+    }
+    return { entityId: input.entityId, rules };
   },
 });

@@ -231,7 +231,8 @@ export function ShiftForm({
         aria-describedby={said('shift-off-1') === undefined ? undefined : 'shift-off-error'}
       >
         <legend className="text-text-muted mb-1.5 font-medium">{t('daysOff')}</legend>
-        <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+        {/* Two beside each other on a phone, and one under the other at twice the text. */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-x-4 sm:grid-cols-4">
           {ISO_WEEKDAYS.map((day) => (
             <CheckField
               key={day}
