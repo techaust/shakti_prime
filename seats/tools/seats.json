@@ -1,291 +1,291 @@
 {
  "1": [
   {
-   "lane": 723,
-   "role": "build",
-   "branch": "fix/fu-erase-own",
-   "run_file": "docs/runs/phase7/fu-erase-own.md",
-   "done_when": "report: fu-erase-own early check",
-   "note": "Tier A, and production waits for it. Start from origin/fix/fu-joined-customers (its preparation runs on seat 7: take it in again when it reports) with main taken in. The early check as the brief has it: the list first, then the definers and commands with their tests, no screen. Migrations after 0450 for now. When you start, push at once, so that the lead sees you are there."
-  }
- ],
- "2": [
-  {
-   "lane": 732,
-   "role": "build",
-   "branch": "feat/vs-projects",
-   "run_file": "docs/runs/phase7/vs-projects.md",
-   "done_when": "report: vs-projects early check",
-   "note": "23:35: your fu-shell-search is in pull request 470: the lead joined it to the line and took GitHub's own run for its journeys, so stop its preparation and push nothing more there. It is fine work. Now the projects area, part 1, the early check only: the reads, commands and their tests that the brief lists, each by role and company with its plan at volume; no screen, those wait for vs-shell. Every mark (lead to confirm) and question is answered by visual-borders.md section 2, the rows projects (on main): it holds where the brief says otherwise. Start from origin/fix/fu-shell-search (main and the line, migrations to 0445) with feat/vs-shared taken in (its fixes run on seat 6: take them in when they report); number after 0445. The first commit moves the area's second part (visits) whole to docs/runs/phase7/vs-visits.md, if the brief still holds it. Push within the first ten minutes and then at least every 20."
-  }
- ],
- "3": [
-  {
-   "lane": 735,
-   "role": "build",
-   "branch": "feat/vs-print",
-   "run_file": "docs/runs/phase7/vs-print.md",
-   "done_when": "report: vs-print done",
-   "note": "00:05: your fu-calling-lead is with the lead, in the joined run with fu-stock-truth: stop its preparation, it is good work. Now the papers: part A alone, points 1 to 10 (part B, labels and emails, is seat 5's on feat/vs-labels-mail; you share only en.json and print.spec.ts). Every mark (lead to confirm) is answered by visual-borders.md section 2, the row print (on main): it holds where the brief says otherwise. Start from origin/fix/fu-stock-truth (main with the search and group-writes, migrations to 0445); number after 0445. Your report 'early check' comes first and you go straight on: the definer's three fields with their tests, the one shared style and the signing block, shown on the quotation and the challan. Then each of the seven papers beside the approved drawing (docs/13-client-packs/design-proposal), printed to PDF in the real renderer, one page and many, longest names, nothing recorded, cancelled: score each on the 10/10 checklist of visual-build.md where it speaks of paper. Point 9 needs the shell's header, so it comes last. The figures on a paper never change by this slice: show old and new totals equal."
-  }
- ],
- "4": [
-  {
-   "lane": 704,
-   "role": "fix",
-   "branch": "fix/fu-teams",
-   "run_file": "docs/runs/phase7/fu-teams.md",
-   "done_when": "report: fu-teams fixes",
-   "note": "22:25: seat 9's review is done on origin/review/fu-teams-2, with the lead's answers at the end of its run file: copy both in and fix them too before your report. Two Tier A reviews. Seat 20's is on origin/review/fu-teams-1: copy its Review section in word for word and fix every finding, 1 first, each with a test seen to fail. The lead's answers: 1, work about a lead goes with the lead: tasks and items on the person's leads move with them whoever holds them, and those the person holds on somebody else's lead stay with that lead's team; an item no team lead can read must not exist after any change, and a test over random changes proves it. 2, both halves. 3, archiving is refused while an open lead is on the team, with the number and what to do (Move all leads). 4 and 5, the sentence says what goes: customers, orders, tasks and chats too. 6, take the shared lock in all three, here. 7, a leader is somebody active; an invited one is marked as invited, and DEPLOY's check says so. 8, peopleOnly in both. 9, stays as it is and the help says so in one sentence; counting by the day's team is a follow-up. Seat 9's review comes on origin/review/fu-teams-2 (commit review: fu-teams done): before your report look for it, copy it in too and fix it the same way. origin/main holds the line now, migrations to 0438; 0439 and 0440 are voice's: take main in and number after 0440. fix/fu-settings-safety's guard goes on your forms once it is on main, not before. Then the whole pnpm test:security on a fresh database (the seat session makes it) and your journeys. Commit the report of your last state first."
-  }
- ],
- "5": [
-  {
-   "lane": 675,
-   "role": "prep",
-   "branch": "feat/vs-kit-more",
-   "run_file": "docs/runs/phase7/vs-kit-more.md",
-   "wait_for": "report: vs-kit-more fixes",
-   "done_when": "report: vs-kit-more prepped",
-   "note": "feat/vs-kit merges before it: take it in, or main once it is there. Take the main of the moment you start, renumber after its last migration, and run every part of integrate.sh. The journeys and pictures: one run a project with --update-snapshots=changed on a fresh database; the second, comparing run is CI's on the pull request, which starts on a database of its own, so do not make it here. Look at every changed picture and name it. If the review's fixes left something open, stop and say so."
-  },
-  {
-   "lane": 700,
-   "role": "build",
+   "lane": 827,
+   "role": "review",
    "branch": "feat/vs-labels-mail",
    "run_file": "docs/runs/phase7/vs-labels-mail.md",
-   "done_when": "report: vs-labels-mail done",
-   "note": "Beside your prep of vs-kit-more, which has the machine first. Points 11 to 14: labels tried at their size, and one plain letter for every email. Everything it needs is on main (take it in first); fu-label-files (seat 17) changes how package label files are kept, not how a label looks: touch no file it owns, and take it in when it reports. The first commit takes points 1 to 10 out of the run file, which are part A's. Each label drawn at 203 dpi, its code read back, nothing outside its edge; each letter in light, in a mail program that shows text only, and with a long name and four companies. The 10/10 checklist of visual-build.md where it speaks of paper and words."
+   "done_when": "review: vs-labels-mail check",
+   "note": "Welcome back: your account had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to rescue/seat-N-<slug> and say so in this lane's first commit; never to the slice's branch. The check of the fixes, short: M1 to M3, L1 and L2 as the lead answered them; each letter once more as somebody who has just locked themselves out; every label read back as a thermal printer prints it; the sender's name with a company's name that tries to add a line; the worker's definer against main's latest text. Verdict: may it merge."
+  }
+ ],
+ "2": [],
+ "3": [
+  {
+   "lane": 828,
+   "role": "review",
+   "branch": "fix/fu-customers-across",
+   "run_file": "docs/runs/phase7/fu-customers-across.md",
+   "done_when": "review: fu-customers-across check",
+   "note": "Welcome back: your account had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to rescue/seat-N-<slug> and say so in this lane's first commit; never to the slice's branch. The check of the fixes of both reviews (seat 2's and seat 8's), short, on the tip, which the lead has joined with the teams: a team lead of two companies, by data: every read made company by company gives what each company alone gives, no more and none twice, and the inbox's list and its count agree; a member's queue only with a company named; a caller, a General Manager and an Executive read exactly what main gives them. Verdict: may it merge."
+  }
+ ],
+ "4": [],
+ "5": [
+  {
+   "lane": 819,
+   "role": "build",
+   "branch": "feat/vs-settings-people",
+   "run_file": "docs/runs/phase7/vs-settings-people.md",
+   "done_when": "report: vs-settings-people early check",
+   "note": "Welcome back: your account had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to a branch of your own, rescue/seat-N-<slug>, and say so in this lane's first commit; never to the slice's branch. The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen, those come after. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/main (#475); number a migration after its last."
   }
  ],
  "6": [
   {
-   "lane": 725,
+   "lane": 799,
    "role": "fix",
-   "branch": "feat/vs-shared",
-   "run_file": "docs/runs/phase7/vs-shared.md",
-   "done_when": "report: vs-shared fixes",
-   "note": "First in line, before vs-leads, which stands on it. Two reviews: seat 16's in the Review section, seat 7's on origin/review/vs-shared-2 (copy it in word for word). Every finding of both, each with its test seen to fail where code changes. The lead's answers. Seat 16's: 1, the pump that was sized must be on sale, priced on a list in use and have a tax rate, else missing with one more reason, pump_unavailable; 2, the same details pressed twice within the hold act once with one key, other details take the place of the first; 4, keep the pointer in paused; 5, the two sentences change places as proposed; 6, openDocument answers contentType here, so a paper is signed once; 7, a test that mounts each hook. Seat 7's: 1, send gets the whole press with its time, and the time is no part of what makes a key; 2, the case as proposed; 3 as proposed; 4 with seat 16's 4; 5, the type says it, and tells later apart from closed if it costs one line; 6 and 7 as proposed."
+   "branch": "fix/fu-calls-lists",
+   "run_file": "docs/runs/phase7/fu-calls-lists.md",
+   "done_when": "report: fu-calls-lists fixes",
+   "note": "Before your build of the error sentences where both need the machine. Seat 8's review stands in the run file: 1 to 7, each with its test seen to fail; 8 is vs-leads'. The lead's answers: 1, what a person archived is never deleted nor brought back by an undo or a file, and the test's vendor has no item. 2, the look for a twin is made again as each batch of rows goes in, under one lock for the company and the kind, so the second of two files sees what the first has added; the rows it holds back are shown as those found at the start are; the lock is held for a batch and not for the whole file, and the reviewer's 25 rounds are the test. 3 and 4, the words say what happens. 5, as proposed: a person's archive of a record taken back takes the undo's mark off, so it stays out. 6, the archived namesake is shown on the row, a warning. 7, the digits of every script are 0 to 9. Then origin/main (#474) is taken in, its migrations to 0451, and origin/fix/fu-orders-without-prices, on its way to main as pull request 475, to 0454: yours follow that. What the seat cannot run in ten minutes the lead runs on GitHub: say so in the report."
   },
   {
-   "lane": 726,
-   "role": "prep",
-   "branch": "feat/vs-shared",
-   "run_file": "docs/runs/phase7/vs-shared.md",
-   "done_when": "report: vs-shared prepped",
-   "note": "main of the moment you start (fu-test-suites is on it, migrations to 0441; this slice has none); integrate.sh in parts, then every journey, one project and part at a time, each on a fresh database, --update-snapshots=changed. No picture may change but by a reason you name. vs-leads takes this branch in when it reports.",
-   "wait_for": "report: vs-shared fixes"
-  },
-  {
-   "lane": 705,
-   "role": "build",
-   "branch": "feat/vs-leads",
-   "run_file": "docs/runs/phase7/vs-leads.md",
-   "done_when": "report: vs-leads early check",
-   "note": "vs-shared is done and very good: thank you. You know its names, so the leads area is yours, part 1 alone; part 2 is feat/vs-customers on another seat later. Every mark (lead to confirm) and the questions at the end are answered by visual-borders.md section 2, rows leads and leads Q1 to Q6 (on main): it holds where the brief says otherwise. The early check only: R1 to R7 with their tests by role and company and their plans at volume, the index's migration, the step quote_ready on vs-shared's rule, leadPageHref() and the two lists of props. No screen: those wait for vs-shell. Start from feat/vs-shared with origin/main (the line to 0438) and origin/fix/fu-voice-fallbacks (0439, 0440; its pull request runs) taken in; number after 0440. The builder's first commit moves part 2 whole to docs/runs/phase7/vs-customers.md, so the lead can give it its branch."
+   "lane": 794,
+   "role": "review",
+   "branch": "fix/fu-lockfile-judged",
+   "run_file": "docs/runs/phase7/fu-lockfile-judged.md",
+   "done_when": "review: fu-lockfile-judged check",
+   "note": "The check of the fixes of both reviews, short: your 1, 2 and 3 again with the real pnpm and both looks, and new ones of the same family (what else in a registry package's entry decides which command runs: its name, bin, os, engines, peers, a hoisted name); an ordinary bump of each form pnpm writes still passes with no label. Verdict: may it go to the owner's label. The owner reads this once.",
+   "wait_for": "report: fu-lockfile-judged fixes"
   }
  ],
  "7": [
   {
-   "lane": 720,
-   "role": "fix",
-   "branch": "fix/fu-orders-without-prices",
-   "run_file": "docs/runs/phase7/fu-orders-without-prices.md",
-   "done_when": "report: fu-orders-without-prices fixes",
-   "note": "23:55: the owner answered: the Inventory Manager loses pricing.read; the lead's words stand at the end of the run file (pull first). The lead's answers to seat 15's review stand at the end of the run file (pull first). Two Tier A reviews: seat 15's in the Review section, seat 6's on origin/review/fu-orders-without-prices-2 (copy it in word for word). Every finding of both, high and medium first, each with its test seen to fail. The lead's answers to seat 6's: 2, the amount in a message sent by itself is not shown in the chat to whoever reads no order's amounts: the bubble says 'an amount' in its place, from the server, for the order's and the quote's message and any other template with a money field, in the chat, its search and every answer; what the customer got does not change. 3, Mark ready shows this role the delivery's total alone, never each line's value; the total and the challan stay, because the e-way bill and the challan need the goods' value by law and this role hands them over (the owner, 23-12-2026: a delivery's value stays). 4, SECURITY says exactly that. 5 as proposed. 6 and 8 here; 7 is a follow-up, named in the report. main holds the queue to voice (0440), fu-test-suites is 0441: take main in and number after 0441.",
-   "wait_for": "review: fu-orders-without-prices done"
+   "lane": 813,
+   "role": "build",
+   "branch": "feat/vs-money",
+   "run_file": "docs/runs/phase7/vs-money.md",
+   "done_when": "report: vs-money done",
+   "note": "Beside the visits' early check. An area's screens: payments due, dealer credit, expense claims, Tally work. Its early check (seat 5) is approved, the lead's answers stand in the run file. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475). Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost (useLeaveGuard). Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
   },
   {
-   "lane": 722,
-   "role": "prep",
-   "branch": "fix/fu-joined-customers",
-   "run_file": "docs/runs/phase7/fu-joined-customers.md",
-   "done_when": "report: fu-joined-customers prepped",
-   "note": "Your check is excellent. The lead's answers stand at the end of the run file: N1 and the first half of N2 first, each with its test, then the prep. The line of the queue is origin/fix/fu-test-suites (pull request 468: main with everything up to voice; migrations to 0441) or main once it holds it; fu-group-writes and fu-shell-search come before you, so number after 0445 for now and take each in when it lands. Compare each function you redefine with the line's latest text, merges and erasure first; fu-test-suites' stricter sweeps meet your definers for the first time. Then the whole integrate.sh and every journey, one project and part at a time, each on a fresh database. The fixes of orders without prices (720) may run beside it when the machine allows."
+   "lane": 824,
+   "role": "build",
+   "branch": "feat/vs-visits",
+   "run_file": "docs/runs/phase7/vs-visits.md",
+   "done_when": "report: vs-visits done",
+   "note": "Continue: the lead's answers stand at the end of the report. Beside vs-money where the machine allows, after it where not. Take in origin/feat/vs-shell and origin/main (#475); feat/vs-projects (seat 15) draws the projects' pages meanwhile: agree with its names, and take its pushes in. The screens: the visit schedule with its board, day and week, on the computer by mouse and by keyboard, on the phone without dragging; a drop asks before it moves; Papers and approvals; one visit; crews and time away. Each as the approved drawing has it, light and dark, with much, little and nothing on it, with no signal. The same rules as lane 813."
   }
  ],
  "8": [
   {
-   "lane": 729,
-   "role": "prep",
-   "branch": "fix/fu-visits-end",
-   "run_file": "docs/runs/phase7/fu-visits-end.md",
-   "done_when": "report: fu-visits-end prepped",
-   "note": "After your prep of fu-stock-truth. main of the moment you start, renumber after its last migration, the two functions it redefines against main's latest text; integrate.sh in parts, then every journey, one project and part at a time, each on a fresh database, --update-snapshots=changed. Open every changed picture.",
-   "wait_for": "report: fu-visits-end fixes"
+   "lane": 789,
+   "role": "build",
+   "branch": "fix/fu-erase-own",
+   "run_file": "docs/runs/phase7/fu-erase-own.md",
+   "done_when": "report: fu-erase-own done",
+   "note": "Moved here on 24-12-2026: the seat that had it has stopped with its whole account. Go on from what is on the branch, read the run file and the last commits first, and keep what is good. The note it had: continue. The lead read your early check: this is the most careful work of the push, and the lead's answers to your five questions stand at the end of the run file. Now the screen of point 4: each record that cannot be told apart, one line, by the rules of who may open what, Erase or Keep, the request not closed before each has an answer; what waits for an order, named; what was kept, by kind, in the answer to the asker; an erasure by lead refused with the sentence that asks for the person. Words for somebody who does this twice a year. Then the journeys. The slices fu-lead-asker and fu-erase-assistants are briefed and stand on you. origin/fix/fu-joined-customers is on the merge line now, with main (#472) and the label files; its migrations are 0450 and 0451: take it in and number after 0451."
+  },
+  {
+   "lane": 802,
+   "role": "build",
+   "branch": "feat/vs-leads",
+   "run_file": "docs/runs/phase7/vs-leads.md",
+   "done_when": "report: vs-leads done",
+   "note": "Beside the erasure, which comes first for the machine. The leads area's screens: its early check (seat 6) is approved, the lead's answers stand in the run file. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main. Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. Leads and its board carry Add lead and Walk-in customer already. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, and with no signal; the sentences for no signal of Calling, the Co-pilot and Messages are yours (seat 8's review of the calls' lists, 8). Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
   }
  ],
  "9": [
   {
-   "lane": 717,
-   "role": "review",
-   "branch": "fix/fu-label-files",
-   "run_file": "docs/runs/phase7/fu-label-files.md",
-   "done_when": "review: fu-label-files done",
-   "note": "By data and in the browser: a printed sheet's file is really gone from the store 30 days after the print, for all three kinds of label, printed again meanwhile, twice at once, by two people, with the store failing half way, the row saying what happened; nothing else in the store is ever deleted by it; a sheet opened from an old link says in a plain sentence that it can be printed again; who may print again; the job's own rights and what it reads; the first run on a store with thousands of old sheets.",
-   "wait_for": "report: fu-label-files done"
+   "lane": 830,
+   "role": "build",
+   "branch": "feat/vs-prices",
+   "run_file": "docs/runs/phase7/vs-prices.md",
+   "done_when": "report: vs-prices done",
+   "note": "Continue: the lead's answers stand at the end of the report. The definer for many dealers first, then the screens. Take in origin/feat/vs-shell, whose fixes are done, and origin/main (#475), and change nothing under components/shell or components of the kit: what is missing you report. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost; a failure's sentence comes from useSayError() and useErrorWords() once #480 is on main. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
   },
   {
-   "lane": 719,
-   "role": "build",
-   "branch": "fix/fu-told-before",
-   "run_file": "docs/runs/phase7/fu-told-before.md",
-   "done_when": "report: fu-told-before done",
-   "note": "continue. The lead read your early check: very good, points 1 and 3 stand. Your question: yes, checkLineRefs() looks for a receipt that is on another live claim first and names the line; the constraint still decides, and nothing of the other claim is told. The red rule: fu-inbox-knowledge's passing over the one file of class kinds stands, since that file names kinds and no look; it comes with its prepped tip, so change nothing. Now the rest: the screens of 1 and 3, then every other point, each sentence true at the moment it is read. main holds the queue to voice (0440), fu-test-suites is next (0441): take main in, and origin/fix/fu-inbox-knowledge again. Where a point waits for fu-visits-end, fu-group-writes or fu-stock-truth, build the others and name it."
+   "lane": 833,
+   "role": "review",
+   "branch": "feat/vs-print",
+   "run_file": "docs/runs/phase7/vs-print.md",
+   "done_when": "review: vs-print done",
+   "note": "Opens when the papers are reported. Every paper a customer, a dealer, a vendor or an office of the electricity company gets, printed on A4 by the built app: beside the approved drawing; with one line and with sixty, with long names, with nothing recorded, cancelled; each figure against the record, the tax split to the rupee; who may print what; nothing on a paper that its reader must not know (a rate, a margin, another customer); in black and white; the codes read back.",
+   "wait_for": "report: vs-print done"
   }
  ],
  "10": [
   {
-   "lane": 731,
-   "role": "fix",
-   "branch": "fix/fu-lockfile-judged",
-   "run_file": "docs/runs/phase7/fu-lockfile-judged.md",
-   "done_when": "report: fu-lockfile-judged fixes",
-   "note": "Two Tier A reviews: seat 14's in the Review section, seat 3's on origin/review/fu-lockfile-judged-2 (copy it in word for word). Every finding of both, each with its look seen to fail; the owner reads and labels this once, so leave nothing for a second round. The lead's answers to seat 3's: 1 and 2 as the review proposes, 2 only so far as an unreadable lockfile that a clean merge of main left byte for byte as main has it keeps the label; 3, a limit of their own in the file, as handover.test.ts does; 4 to 8 as proposed; 9 is a follow-up, unless the look has just read the file and it is one line. CHECKS_PATH, PACKAGE_KEYS and EVAL_PATHS stay main's.  23:20: your prep of fu-group-writes is finished by the lead, who took the pictures from GitHub's own run: stop it, push nothing more on that branch.",
-   "wait_for": "review: fu-lockfile-judged done"
-  },
-  {
-   "lane": 741,
+   "lane": 822,
    "role": "build",
-   "branch": "fix/fu-visit-cancelled",
-   "run_file": "docs/runs/phase7/fu-visit-cancelled.md",
-   "done_when": "report: fu-visit-cancelled early check",
-   "note": "A brief to build from: thank you, build it. The lead's answers stand at the end. Tier B with the care of an A, since it writes to customers. Start from origin/fix/fu-visits-end as it is now (its fixes run on seat 16; take it in again when it reports) with origin/fix/fu-phone-signout, the line (migrations to 0446), taken in; number after 0450 for now. To the early check: the milestone, the event's two fields, the definers, the send worker's refusal, the notice, with their tests by the table of races; no screen. The lockfile guard's fixes (731) come first when seat 14's review is in."
+   "branch": "feat/vs-returns",
+   "run_file": "docs/runs/phase7/vs-returns.md",
+   "done_when": "report: vs-returns early check",
+   "note": "Welcome back: your session had stopped, and your lanes went to other seats, which hold everything you had pushed. If you still have work of them that is not pushed, push it to rescue/seat-10-<slug> and say so in this lane's first commit; never to the slice's branch. Next: returns, leftovers and warranty claims, cut out of the stock area. The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/feat/vs-stock (its early check is approved) and origin/main (#475); number a migration after the last."
   }
  ],
  "11": [
   {
-   "lane": 659,
-   "role": "prep",
-   "branch": "fix/fu-settings-safety",
-   "run_file": "docs/runs/phase7/fu-settings-safety.md",
-   "wait_for": "report: fu-settings-safety fixes",
-   "done_when": "report: fu-settings-safety prepped",
-   "note": "22:35: main holds the whole line now (papers, imports, messaging, leave, money, scope-null, the stock review, voice; migrations to 0440) and the kit: take main in, number after 0440. One guard for the whole app: yours stays. fu-money-confirm's leave-guard.ts and useLeaveGuard are on main: its claim form and any other user go over to yours here, its file goes, its tests stand against yours and none is lost. fu-stock-truth brings a third, still in its prep: whichever is second takes it over, so tell in the report which screens use what. The whole integrate.sh, then every journey, one project and one part at a time, each on a fresh database, with --update-snapshots=changed; the comparing run is CI's. Open every changed picture. Push after each part."
+   "lane": 804,
+   "role": "build",
+   "branch": "feat/vs-sales",
+   "run_file": "docs/runs/phase7/vs-sales.md",
+   "done_when": "report: vs-sales done",
+   "note": "Your guard is on the line with everything before it: excellent work. Next, an area's screens: quotes, orders, dealers and prices. Its early check (seat 9) is approved, the lead's answers stand in the run file; the dealer's credit before an order (mark 15) is asked of the owner and goes last. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475: an order opens without prices for whoever sends the goods; keep that to the letter). Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
+  },
+  {
+   "lane": 805,
+   "role": "build",
+   "branch": "feat/vs-insight",
+   "run_file": "docs/runs/phase7/vs-insight.md",
+   "done_when": "report: vs-insight done",
+   "note": "The second area, beside the first where the machine allows, after it where not: reports and Ask. Its early check (seat 12) is approved, the lead's answers stand in the run file. The same frame, the same rules as lane 804."
   }
  ],
  "12": [
   {
-   "lane": 742,
+   "lane": 810,
    "role": "build",
-   "branch": "feat/vs-insight",
-   "run_file": "docs/runs/phase7/vs-insight.md",
-   "done_when": "report: vs-insight early check",
-   "note": "The seven public pages read very well; the lead looks at them once GitHub has made the pictures, and seat 20 reviews them now. fu-team-day's brief is confirmed. Next, reports and what they tell: part 1 alone, the early check only: the domain and contract half with its tests by role and company and the plans at volume, no screen (those wait for vs-shell). Every mark (lead to confirm) and question is answered by visual-borders.md section 2, the rows insight (on main): it holds where the brief says otherwise. The first commit moves part 2 whole to docs/runs/phase7/vs-assistants.md. Start from origin/fix/fu-phone-signout, which is the line (main, calling, stock, the Inbox, the phone; migrations to 0446); number after 0450. Fixes of the public pages come before it when their review is in."
+   "branch": "fix/fu-two-tabs",
+   "run_file": "docs/runs/phase7/fu-two-tabs.md",
+   "done_when": "report: fu-two-tabs early check",
+   "note": "Both your reviews were first rate, and this comes out of them. The early check: the table of point 1, each write tried on real Postgres, and points 4 and 5 done. Then go straight on as far as it needs nothing of the frame; the lead says when feat/vs-shell may be taken in."
+  },
+  {
+   "lane": 820,
+   "role": "build",
+   "branch": "fix/fu-visit-cancelled",
+   "run_file": "docs/runs/phase7/fu-visit-cancelled.md",
+   "done_when": "report: fu-visit-cancelled done",
+   "note": "Moved here on 24-12-2026: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. The note it had: continue. The lead read your early check: excellent, the table of races above all. Now the screens of point 6: Cancel visit on the schedule, the four questions that end a project, the order's one sentence; the template in WhatsApp templates and in the client's pack; the journeys as a Project Manager and as somebody who only books visits. Take in fix/fu-visits-end when it reports its preparation, and main (pull request 472 is on it: stock, calling, the Inbox, the shared parts; migrations to 0446). main does not hold fu-phone-signout yet: it waits for the owner's label, and a merge of main takes its code out of your branch; that is right, let it go. The lockfile guard's fixes (731) still come first when that review is in."
   }
  ],
  "13": [
   {
-   "lane": 739,
+   "lane": 787,
    "role": "build",
-   "branch": "feat/vs-field",
-   "run_file": "docs/runs/phase7/vs-field.md",
-   "done_when": "report: vs-field early check",
-   "note": "Thank you: fu-phone-signout is on the merge line with your fixes, so its preparation is over; push nothing more there. The field app's new look opens, and you know the app. Part one alone (points 1 to 12); it changes no server code. Every mark (lead to confirm) and question is answered by visual-borders.md section 2, the rows field (on main): it holds where the brief says otherwise. Start from origin/fix/fu-phone-signout, which is the line (main, calling, stock, the Inbox, the phone's sign-out); no migration. The first commit moves part two whole to docs/runs/phase7/vs-field-2.md. To the early check: the parts of point 1, light, dark and higher contrast, the bar at the foot, the way in, and Today, each drawn beside the approved drawing (docs/13-client-packs/design-proposal, its pages of the field app), at 360 px, at twice the text, with no signal; say how you made the pictures and where they are, since the lead looks at them before the rest. No package may be added."
+   "branch": "feat/vs-field-2",
+   "run_file": "docs/runs/phase7/vs-field-2.md",
+   "done_when": "report: vs-field-2 done",
+   "note": "continue, after part one's fixes (769), which come first. The lead read your early check: excellent, and point 2 is a true find. Mend it here: every staff role may check in, so every staff role can sync; the pull asks app.sync_project_sites() only for whoever reads projects, or the definer answers nothing for one who does not, whichever is the smaller and fails closed; a migration is allowed for it (after 0460), and field-day.test.ts signs in as each of the eleven roles and syncs. Points 1, 3 and 4 stand; seat 20 mends the two suites of point 1. Now the screens: Check in, with the selfie kept from the shutter on; Claims, several at once; the list of what the phone keeps; Changes to check with the choice field by field; each beside the approved drawing, sheets as before, and your scores."
+  },
+  {
+   "lane": 814,
+   "role": "build",
+   "branch": "feat/vs-customers",
+   "run_file": "docs/runs/phase7/vs-customers.md",
+   "done_when": "report: vs-customers early check",
+   "note": "Moved here on 24-12-2026: the seat that had it has stopped. After the check of the field app when that is due (770 comes first). Customers, the leads area's second part: the early check only: R8 to R13 with their tests by role and company and their plans at volume, crm.contact.add, and the table of the two lead forms' fields; no screen, those wait for vs-shell. Take in feat/vs-leads (its early check is approved: build on its names) and origin/main (#474: joined customers keep everything; migrations to 0451). fix/fu-customers-across (seat 16) changes the same lists for a team lead of several companies: take it in when it reports, and keep one way. fix/fu-lead-asker, briefed, will give a lead the person who asked: leave its place. Every mark is answered by visual-borders.md section 2, the rows leads and leads Q1 to Q6. Number after 0460."
   }
  ],
  "14": [
   {
-   "lane": 714,
-   "role": "review",
-   "branch": "fix/fu-lockfile-judged",
-   "run_file": "docs/runs/phase7/fu-lockfile-judged.md",
-   "done_when": "review: fu-lockfile-judged done",
-   "note": "Tier A, the first of two; do not read the other's. Try to get past it: a lockfile that makes the real pnpm 12.10.1 fetch or run something else than main's (another registry, a file, a link, an alias, a patched package, a script, an engine), and yet waits for no label; by the look before the merge and by the look after the label; files over 1 MiB, moved, renamed, twice in one document, odd bytes. Your own trials in a network namespace with loopback only, as the builder's. Light on the machine: beside your prep."
+   "lane": 791,
+   "role": "build",
+   "branch": "feat/vs-print",
+   "run_file": "docs/runs/phase7/vs-print.md",
+   "done_when": "report: vs-print done",
+   "note": "Moved here on 24-12-2026: the seat that had it has stopped with its whole account. Go on from what is on the branch, read the run file and the last commits first, and keep what is good. The note it had: 00:05: your fu-calling-lead is with the lead, in the joined run with fu-stock-truth: stop its preparation, it is good work. Now the papers: part A alone, points 1 to 10 (part B, labels and emails, is seat 5's on feat/vs-labels-mail; you share only en.json and print.spec.ts). Every mark (lead to confirm) is answered by visual-borders.md section 2, the row print (on main): it holds where the brief says otherwise. Start from origin/fix/fu-stock-truth (main with the search and group-writes, migrations to 0445); number after 0445. Your report 'early check' comes first and you go straight on: the definer's three fields with their tests, the one shared style and the signing block, shown on the quotation and the challan. Then each of the seven papers beside the approved drawing (docs/13-client-packs/design-proposal), printed to PDF in the real renderer, one page and many, longest names, nothing recorded, cancelled: score each on the 10/10 checklist of visual-build.md where it speaks of paper. Point 9 needs the shell's header, so it comes last. The figures on a paper never change by this slice: show old and new totals equal."
   },
   {
-   "lane": 740,
+   "lane": 801,
    "role": "build",
    "branch": "feat/vs-home",
    "run_file": "docs/runs/phase7/vs-home.md",
-   "done_when": "report: vs-home early check",
-   "note": "Your brief of the retention is outstanding work. Now Home, the first page everyone opens: the early check only, which is reads, counts and indexes with their tests by role and company and their plans at volume. No screen: those wait for vs-shell. Every mark (lead to confirm) and question is answered by visual-borders.md section 2, the rows home (on main): it holds where the brief says otherwise. The part home-work waits for later slices: the first commit moves it whole to docs/runs/phase7/vs-home-work.md if the brief still holds it. Start from origin/fix/fu-phone-signout, which is the line (main, calling, stock, the Inbox, the phone; migrations to 0446); number after 0446. Your review of the lockfile's guard (714) comes first: a fix round waits for it."
+   "done_when": "report: vs-home done",
+   "note": "Home, the first area on the new frame, and the one the owner looks at first. Your reads are approved. Take in origin/feat/vs-shell (its report is in: menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main. Seat 18 mends its reviews' findings meanwhile (the form's header, the filters): take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. Now the screens, each role's Home as the approved drawing has it, on the computer and the phone, light and dark, with much, little and nothing on it, and with a part that does not answer. Every figure opens the list it counts, and the list shows the same number. Then the journeys, the pictures looked at one by one beside the drawing, your scores against the 10/10 checklist with what keeps each from 10. Push every ten minutes."
   }
  ],
  "15": [
   {
-   "lane": 724,
+   "lane": 821,
+   "role": "fix",
+   "branch": "fix/fu-lockfile-judged",
+   "run_file": "docs/runs/phase7/fu-lockfile-judged.md",
+   "done_when": "report: fu-lockfile-judged fixes",
+   "note": "Moved here on 24-12-2026: the seat that had it has stopped. Go on from what is on the branch; read the run file and the last commits first, and keep what is good. The note it had: Two Tier A reviews: seat 14's in the Review section, seat 3's on origin/review/fu-lockfile-judged-2 (copy it in word for word). Every finding of both, each with its look seen to fail; the owner reads and labels this once, so leave nothing for a second round. The lead's answers to seat 3's: 1 and 2 as the review proposes, 2 only so far as an unreadable lockfile that a clean merge of main left byte for byte as main has it keeps the label; 3, a limit of their own in the file, as handover.test.ts does; 4 to 8 as proposed; 9 is a follow-up, unless the look has just read the file and it is one line. CHECKS_PATH, PACKAGE_KEYS and EVAL_PATHS stay main's.  23:20: your prep of fu-group-writes is finished by the lead, who took the pictures from GitHub's own run: stop it, push nothing more on that branch.",
+   "wait_for": "review: fu-lockfile-judged done"
+  },
+  {
+   "lane": 812,
    "role": "build",
-   "branch": "fix/fu-calls-lists",
-   "run_file": "docs/runs/phase7/fu-calls-lists.md",
-   "done_when": "report: fu-calls-lists done",
-   "note": "continue. The lead read your early check: very good. Your three points to confirm: 1 yes; 2 yes; 3 yes, and the job page says it in words. 'Found, not built' 1, the vendor a person archived: build it now, exactly as you laid it out, column and two tests. In the same definer, app.import_vendors_undo(), ask app.request_is_person() too: fu-test-suites' sweep (on main) holds it as a written voice exception, and that exception goes. Then the screens: why the list came back after Add, 'Kept, because it is in use', points 1 and 2 (the call bar and the assistant's keys while a lead is on its way) and 8 to 10, with the journeys. main holds the queue to 0441; fu-group-writes, fu-shell-search and fu-calling-lead come before you: take main in now, and each as it lands. Your review of orders without prices (709) comes first: a fix round waits for it."
+   "branch": "feat/vs-projects",
+   "run_file": "docs/runs/phase7/vs-projects.md",
+   "done_when": "report: vs-projects done",
+   "note": "Excellent work on the stock lists: seat 9 reviews them. Next, an area's screens: projects, their steps, papers and approvals. Its early check (seat 2) is approved, the lead's answers stand in the run file. vs-visits (seat 7) draws the visit schedule. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475). Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. A migration moves after main's last. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost (useLeaveGuard). Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
   }
  ],
  "16": [
   {
-   "lane": 721,
+   "lane": 829,
    "role": "build",
-   "branch": "fix/fu-customers-across",
-   "run_file": "docs/runs/phase7/fu-customers-across.md",
-   "done_when": "report: fu-customers-across done",
-   "note": "continue. The lead read your early check: excellent work, and every choice stands: merge_ask_manager's sentence, companyRead(), the guard's list with its reasons, the inbox count's cache as it is, and the three dispatch reads left and named. Now the screens: row j, mergeByManager on the duplicate cards (no Merge, the sentence in its place), and whatever else the brief leaves to them; then the journeys as a team lead of two companies, computer and phone. main holds the queue to voice (0440), fu-test-suites is next (0441), fu-shell-search follows: take each in as it lands, your branch adds no migration."
+   "branch": "fix/fu-team-day",
+   "run_file": "docs/runs/phase7/fu-team-day.md",
+   "done_when": "report: fu-team-day done",
+   "note": "First, before the settings: the lead's answers stand at the end of the report."
   },
   {
-   "lane": 728,
-   "role": "fix",
-   "branch": "fix/fu-visits-end",
-   "run_file": "docs/runs/phase7/fu-visits-end.md",
-   "done_when": "report: fu-visits-end fixes",
-   "note": "First in line, before fu-customers-across, and small. Two reviews: seat 8's in the Review section, seat 10's on origin/review/fu-visits-end-2 (copy it in word for word). The lead's answers to seat 10's: 1, a pick of an offer that is no longer open reaches the same rule as one refused by the visit tool: no promise in the reply, the person told as the brief has it. 2, and seat 8's 1, the help as proposed, projects.md too. 3, approving a reply that offers times, or gives thanks for a visit, of a project that has ended is refused with a plain sentence, and the card says why; nothing is sent. 4 and 6, sentences as proposed. 5, the words count visits and say 'the people of those visits who can sign in are told'. 7, such a rejection does not count against the Orchestrator's record, as for a project's end. 8 and seat 8's 4, one sentence in the question before an order is cancelled: its project and visits go too, and the engineers are told. Seat 8's 2 and 3 as proposed. No prompt, agent default or eval set changes. main holds the queue to 0441: take it in and number after 0443."
+   "lane": 826,
+   "role": "build",
+   "branch": "feat/vs-settings-work",
+   "run_file": "docs/runs/phase7/vs-settings-work.md",
+   "done_when": "report: vs-settings-work early check",
+   "note": "The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen, those come after. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/main (#475); number a migration after its last."
   }
  ],
  "17": [
   {
-   "lane": 706,
+   "lane": 806,
    "role": "build",
-   "branch": "feat/vs-money",
-   "run_file": "docs/runs/phase7/vs-money.md",
-   "done_when": "report: vs-money early check",
-   "note": "After fu-label-files' report, or beside it when the machine allows. Part 1 alone; part 2 is feat/vs-people later. Every mark (lead to confirm) is answered by visual-borders.md section 2, the rows money (on main): it holds where the brief says otherwise. The early check only: the reads 1, 2, 4, 6 and 10 with their EXPLAIN figures at volume, then 3, 5, 7, 8 and 9, each with its denied, wrong-company and narrower-scope tests and the reader parity. No screen: those wait for vs-shell. fu-money-confirm and fu-finance-speed are on main; vs-shared is on feat/vs-shared, in review: take it in by a merge commit. Any migration after 0440. The first commit moves part 2 whole to docs/runs/phase7/vs-people.md."
+   "branch": "feat/vs-stock",
+   "run_file": "docs/runs/phase7/vs-stock.md",
+   "done_when": "report: vs-stock done",
+   "note": "Continue: the lead's answers stand at the end of the report. Take in origin/feat/vs-shell (menu, top bar, page header, filter row, the phone's bar; read points 1 to 9 of its report) and origin/main (#475); migrations move after main's last. Seat 18 mends its reviews' findings meanwhile: take its pushes in as they come, and change nothing under components/shell or components of the kit: what is missing you report. Then the screens of stock, dispatch, counts, and hubs, each as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal, and with a code scanned at the phone. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10. vs-buying's early check goes on beside this."
   },
   {
-   "lane": 734,
-   "role": "fix",
-   "branch": "fix/fu-label-files",
-   "run_file": "docs/runs/phase7/fu-label-files.md",
-   "done_when": "report: fu-label-files fixes",
-   "note": "First in line, before vs-money, and small. Two Tier A reviews: seat 9's in the Review section, seat 19's on origin/review/fu-label-files-2 (copy it in word for word). Every finding of both, high and medium first, each with its test seen to fail; a low one that is more than a few lines is reported instead. Where a choice is open take the one that deletes less and says more. The line is origin/fix/fu-shell-search (main with fu-group-writes and the search; migrations to 0445): take it, or main once it holds it, and number after 0445.",
-   "wait_for": "review: fu-label-files done"
+   "lane": 831,
+   "role": "build",
+   "branch": "feat/vs-buying",
+   "run_file": "docs/runs/phase7/vs-buying.md",
+   "done_when": "report: vs-buying done",
+   "note": "Continue: the lead's answers stand at the end of the report. After the stock area's screens where both need the machine. Take in origin/feat/vs-shell, whose fixes are done, and origin/main (#475), and change nothing under components/shell or components of the kit: what is missing you report. Each screen as the approved drawing has it, computer and phone, light and dark, with much, little and nothing on it, with no signal; a form asks before unsaved work is lost; a failure's sentence comes from useSayError() and useErrorWords() once #480 is on main. Then the journeys, the pictures looked at beside the drawing, your scores against the 10/10 checklist with what keeps each from 10."
   }
  ],
  "18": [
   {
-   "lane": 692,
+   "lane": 832,
    "role": "build",
-   "branch": "feat/vs-shell",
-   "run_file": "docs/runs/phase7/vs-shell.md",
-   "done_when": "report: vs-shell done",
-   "note": "continue. The lead read your early check: excellent, and the menu of every role is confirmed as printed. On section 5: 1, yes, the cut-down menu by a context from the layout; 2, each line comes with its slice; 3 and 4, as you have it; 5, Leads' header carries Walk-in in this slice, so that nothing is lost for a day; 6, the page keeps its own title until vs-settings; 7, take fix/fu-settings-safety in when it reports; 9, yes. Section 9 stands whole. Go on to the frame, as visual-build.md and the approved drawing have it, held to the 10/10 checklist: open the drawing beside each state, in light, dark and phone, for a role with areas and a flat one, with long names, no signal and text at twice its size, and say where you differ and why. Before the pictures the seat session makes the database fresh and the whole security suite runs once. The queue is origin/fix/fu-money-confirm now (main, imports, messaging, leave, money; migrations to 0436): take it in with fu-shell-search's own prep when that reports. The pictures of the whole app change with the frame: they are the prep's, one project and one part at a time; here the shell's own journeys and your eyes."
+   "branch": "feat/vs-settings-systems",
+   "run_file": "docs/runs/phase7/vs-settings-systems.md",
+   "done_when": "report: vs-settings-systems early check",
+   "note": "Superb work on the frame, both rounds. The lead joins it with the line and makes the pictures. Next: The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen, those come after. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/main (#475); number a migration after its last."
   }
  ],
  "19": [
   {
-   "lane": 733,
+   "lane": 823,
    "role": "build",
-   "branch": "fix/fu-leave-cancel",
-   "run_file": "docs/runs/phase7/fu-leave-cancel.md",
-   "done_when": "report: fu-leave-cancel done",
-   "note": "continue. The lead read your early check: very good, and honest about its failed runs. All six assumptions stand. 1: an engineer who changes role with a visit still booked keeps the clash until that visit has passed or was given to somebody else: leave stays on the board while the person has a visit there. 2: a crew saved with a new member learns that person's leave by the same event; build it if it is the same worker, else name it. The salary sheet's older case reads every page or finds its person by name: mend it. Now the screens: point 5's button, point 7, what cancelling would do shown before it is done, and Approve not offered to whoever typed the request; then the journeys as HR, the Executive and the person. fix/fu-hr-leave is on main (pull request 466): take main in, or origin/fix/fu-shell-search, which is the line (migrations to 0445), and number after 0445. fu-teams changes set-user-roles.ts too and comes about when you do: whichever is second takes in the other's. Your review of the label files (730) comes first."
+   "branch": "fix/fu-missing-papers",
+   "run_file": "docs/runs/phase7/fu-missing-papers.md",
+   "done_when": "report: fu-missing-papers done",
+   "note": "Continue: the lead's answers stand at the end of the report. After the fixes of labels and emails where both need the machine."
+  },
+  {
+   "lane": 825,
+   "role": "build",
+   "branch": "feat/vs-settings",
+   "run_file": "docs/runs/phase7/vs-settings.md",
+   "done_when": "report: vs-settings early check",
+   "note": "The early check alone: the reads and commands with their tests by role and company and their plans at volume; no screen, those come after. Every mark is answered by visual-borders.md section 2 (on main): it holds where the brief says otherwise. Take in origin/main (#475); number a migration after its last."
   }
  ],
  "20": [
   {
-   "lane": 708,
-   "role": "review",
-   "branch": "feat/vs-public",
-   "run_file": "docs/runs/phase7/vs-public.md",
-   "done_when": "review: vs-public done",
-   "note": "Tier B, and how every person signs in, so with the care of an A. First the security, against main: what a password, a link, a code and the robot check must pass is unchanged by a letter; the same words and the same time whether or not an account exists; the way back after signing in leads nowhere outside; the app's link holds a secret, so it is in no log, address or history; a form sent before the check answers. Then the seven pages beside the approved drawing (docs/13-client-packs/design-proposal, pages/public.js) in light, dark, phone, tablet and computer, by keyboard and a screen reader's tree, with scripts off for the landing page and the notice, at twice the text size, with no signal: score each on the 10/10 checklist of visual-build.md and name every point it loses. The notice's text old and new side by side: no sentence may change its meaning.",
-   "wait_for": "report: vs-public done"
+   "lane": 807,
+   "role": "fix",
+   "branch": "fix/fu-leave-cancel",
+   "run_file": "docs/runs/phase7/fu-leave-cancel.md",
+   "done_when": "report: fu-leave-cancel fixes",
+   "note": "Two reviews: seat 7's seven in the run file, seat 15's ten on origin/review/fu-leave-cancel-2 (take that branch in). All of them, each with a test seen to fail on the old code. The lead's answers. First review: 1, the event is raised whenever a visit comes to stand on a day it did not stand on before, for whoever is on it. 2 (and the second's 2), the days that stay are counted afresh by today's calendar and shift, everything else of the leave goes back; the dialog, the balance, the board, attendance and the sheet say the same number, and the design's point says so. 3, whoever books visits is told leave from today on alone, never leave gone by. 4, judged over every company the person has a role in, as main did. 5, as proposed. 6, the reason is kept out of the audit row, which says that one was given; it stands on the request; the helper says who reads it. 7 (and the second's 4), the person's own list shows until when it was and the reason, and the person gets the notice an approval gives, if approvals give one. Second review: 1, the dialog names the days cancelled, today among them, and says that a day gone by with no check-in becomes Absent, on the salary sheet too; it opens on the days still to come for leave under way. 3, joining a crew while on approved leave names the clash and asks for a reason, as main did, whoever the person is: judged at the save, without waiting for the event. 5 to 10 as proposed. Take in origin/main (#475); migrations after 0454. What cannot be run in ten minutes the lead runs on GitHub: say so. If you need a fresh database and cannot make one, say it once in the report."
   },
   {
-   "lane": 716,
+   "lane": 815,
    "role": "build",
-   "branch": "fix/fu-aged-suites",
-   "run_file": "docs/runs/phase7/fu-aged-suites.md",
-   "done_when": "report: fu-aged-suites done",
-   "note": "What it waited for is there: start from origin/fix/fu-test-suites (pull request 468: main with everything up to voice, and the clean-up you know; migrations to 0441). Points 1 to 10, point 10 too, since fu-projects-truth and fu-hr-leave are on main. Each test shown to pass twice on one database that has run the suites and the journeys' seed before, and to fail when the rule it checks is broken. Your review of the public pages (708) comes first when that report is in."
+   "branch": "feat/vs-people",
+   "run_file": "docs/runs/phase7/vs-people.md",
+   "done_when": "report: vs-people early check",
+   "note": "Moved here on 24-12-2026: the seat that had it has stopped. Labels and emails are with their reviewer: thank you. Next, people and My work, the second part of the money area: the early check only, its reads with their tests by role and company and their plans at volume; no screen, those wait for vs-shell. The brief is docs/runs/phase7/vs-people.md on feat/vs-money: take that branch in (its reads of the money part are done and approved) with origin/main (pull request 472). Every mark is answered by visual-borders.md section 2, the rows money and people (on main): it holds where the brief says otherwise. fix/fu-leave-cancel (seat 19) changes leave: keep its rule of who sees which leave dates, and take it in when it reports. Number a migration after 0451."
   }
  ]
 }
