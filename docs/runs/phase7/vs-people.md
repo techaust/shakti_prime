@@ -568,3 +568,7 @@ Run on this slice's own database, all through the lock: migrations and the journ
 Not run: the security suite, the unit tests, lint, typecheck, the repository's journeys, Linux pictures, Lighthouse, the secret scan. Seat 17's result on `ab13793a8`, not mine: db 3,919 passed; domain 3,655 passed and 1 failed (D); web not yet run. Not opened: a real phone, a screen reader, Home itself.
 
 The database on 54333 holds the made-up people, leave and claims of these trials: journeys and pictures need a fresh one.
+
+### 25-12-2026, the lead: joined with `main` and the corrected Money
+
+This branch stood on Money before its fixes. It now holds `origin/main` with #491 and `feat/vs-money` at its report (826aeb6b5), and the two go to `main` in one pull request after Money's last check. Where both had changed a sentence, Money's newer one stands; the questions of HR and My work go on through Money's hook, whose words their pages now carry. **Nothing more is merged here by the seat;** what is still to come goes on top of this commit.
