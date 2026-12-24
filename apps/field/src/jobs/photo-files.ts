@@ -18,33 +18,48 @@ export interface PhotoFiles {
   drop(uri: string): void;
 }
 
+const photosFolder = () => new Directory(Paths.document, 'photos');
+
 function folder(): Directory {
-  const photos = new Directory(Paths.document, 'photos');
+  const photos = photosFolder();
   if (!photos.exists) photos.create({ intermediates: true, idempotent: true });
   return photos;
 }
 
+/** The files being written now, so that emptying the phone waits for each before it looks. */
+const writing = new Set<Promise<string>>();
+function written(work: Promise<string>): Promise<string> {
+  writing.add(work);
+  const done = () => writing.delete(work);
+  work.then(done, done);
+  return work;
+}
+
+async function copyIn(uri: string, name: string): Promise<string> {
+  const copy = new File(folder(), name);
+  if (copy.exists) copy.delete();
+  const source = new File(uri);
+  await source.copy(copy);
+  // F5: the camera's cache copy is not left behind once the app has its own.
+  try {
+    if (source.uri !== copy.uri && source.exists) source.delete();
+  } catch {
+    // Already emptied by the phone: the app's copy is the one that counts.
+  }
+  return copy.uri;
+}
+
+async function writeIn(bytes: Uint8Array, name: string): Promise<string> {
+  const file = new File(folder(), name);
+  if (file.exists) file.delete();
+  file.create();
+  await file.write(bytes);
+  return file.uri;
+}
+
 export const devicePhotoFiles: PhotoFiles = {
-  async keep(uri, name) {
-    const copy = new File(folder(), name);
-    if (copy.exists) copy.delete();
-    const source = new File(uri);
-    await source.copy(copy);
-    // F5: the camera's cache copy is not left behind once the app has its own.
-    try {
-      if (source.uri !== copy.uri && source.exists) source.delete();
-    } catch {
-      // Already emptied by the phone: the app's copy is the one that counts.
-    }
-    return copy.uri;
-  },
-  async write(bytes, name) {
-    const file = new File(folder(), name);
-    if (file.exists) file.delete();
-    file.create();
-    await file.write(bytes);
-    return file.uri;
-  },
+  keep: (uri, name) => written(copyIn(uri, name)),
+  write: (bytes, name) => written(writeIn(bytes, name)),
   drop(uri) {
     try {
       const file = new File(uri);
@@ -52,5 +67,31 @@ export const devicePhotoFiles: PhotoFiles = {
     } catch {
       // Already gone, or never the app's to delete: the office has the photo either way.
     }
+  },
+};
+
+/** Deletes a file or a folder with all it holds; whether it is gone. */
+function remove(entry: Directory | File): boolean {
+  try {
+    if (entry.exists) entry.delete();
+  } catch {
+    // Looked at below: one the phone already took away is gone too.
+  }
+  return !entry.exists;
+}
+
+/**
+ * Every file the app keeps, whoever's: the photos' folder whole, and whatever is in the app's
+ * cache, where the camera and the picture's reduction leave theirs (`Camera`, `ImageManipulator`)
+ * and the phone's calls may keep an answer. Answers whether nothing is left of it. The cache is
+ * the phone's to write in at any moment, so there only what could not be deleted counts as left.
+ */
+export const phoneFiles = {
+  async empty(): Promise<boolean> {
+    await Promise.allSettled([...writing]);
+    const photos = photosFolder();
+    const cache = new Directory(Paths.cache);
+    const removed = [photos, ...(cache.exists ? cache.list() : [])].map(remove);
+    return removed.every(Boolean) && !photosFolder().exists;
   },
 };

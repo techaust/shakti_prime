@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { createApi } from './api';
+import type { PhoneStores } from './empty-phone';
 import { createSession, type Biometrics, type Session, type SessionState } from './session';
 
 const SessionContext = createContext<Session | undefined>(undefined);
@@ -27,9 +28,22 @@ export const phoneBiometrics: Biometrics = {
   },
 };
 
-/** Holds the app's one session; `session` is for tests, which pass their own. */
-export function SessionProvider({ children, session }: { children: ReactNode; session?: Session }) {
-  const [value] = useState(() => session ?? createSession(createApi()));
+/**
+ * Holds the app's one session, on the phone's own `stores`; `session` is for tests, which pass
+ * their own.
+ */
+export function SessionProvider({
+  children,
+  session,
+  stores,
+}: {
+  children: ReactNode;
+  session?: Session;
+  stores?: PhoneStores;
+}) {
+  const [value] = useState(
+    () => session ?? createSession(createApi(), undefined, stores === undefined ? {} : { stores }),
+  );
   useEffect(() => {
     if (value.getState().status === 'loading') void value.start();
   }, [value]);

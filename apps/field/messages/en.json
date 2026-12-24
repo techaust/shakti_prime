@@ -17,7 +17,9 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "forgot": "Forgot your password?",
-    "forgotHint": "It opens Shakti Prime's website, where you choose a new one."
+    "forgotHint": "It opens Shakti Prime's website, where you choose a new one.",
+    "emptying": "The office signed this phone out and asked Shakti Field to remove everything it keeps here. The app is still removing it.",
+    "emptied": "The office signed this phone out and had Shakti Field remove everything it kept here, work that was not sent yet included."
   },
   "codeAgain": {
     "title": "Type your authenticator code",
@@ -156,7 +158,8 @@
     "offline": "No internet connection. Check your signal and try again.",
     "integration_unavailable": "Signing in isn't working right now. Try again in a few minutes.",
     "validation_failed": "Check the email and password and try again.",
-    "unexpected": "Something went wrong on our side. Try again in a few minutes."
+    "unexpected": "Something went wrong on our side. Try again in a few minutes.",
+    "phone_to_empty": "Shakti Field is still removing what it kept on this phone, as the office asked, so nobody can sign in yet. Try again in a minute. If this message stays, take the app off the phone and install it again."
   },
   "sync": {
     "heading": "Your changes",

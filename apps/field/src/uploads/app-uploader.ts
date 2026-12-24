@@ -33,7 +33,8 @@ export function appUploader(
   return kept.uploader;
 }
 
-/** Forgets the uploader (tests start each case from none). */
+/** Forgets the uploader, for good: the phone is emptied (and tests start each case from none). */
 export function forgetAppUploader(): void {
+  kept?.uploader.retire();
   kept = undefined;
 }

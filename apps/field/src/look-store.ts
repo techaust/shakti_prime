@@ -37,3 +37,9 @@ export function keepLook(look: Look): void {
     // Shown all the same; there is nothing for the person to do about it here.
   }
 }
+
+/** The phone is emptied: the look goes with the rest. Answers whether nothing is left here. */
+export function forgetLook(): boolean {
+  Storage.clearSync();
+  return Storage.getAllKeysSync().length === 0;
+}

@@ -19,6 +19,7 @@ import type { PhotoFiles } from '../jobs/photo-files';
 import { forgetSignerNames, notSigned } from '../jobs/signed';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
+import { StoreEmptiedError, writesUntilEmptied } from './store-emptied';
 import { separateSurveyIds } from './survey-ids';
 import { uuidv7 } from './uuid';
 
@@ -376,7 +377,7 @@ function onlyFields(
   };
 }
 
-/** How often each store was emptied since the app started, so a pull on its way can tell. */
+/** How often the records left each store since the app started, so a pull on its way can tell. */
 const timesEmptied = new WeakMap<Database, number>();
 const emptiedSoFar = (database: Database) => timesEmptied.get(database) ?? 0;
 
@@ -488,14 +489,6 @@ export async function forgetRecords(database: Database, at = Date.now()): Promis
   });
 }
 
-/** The store was emptied while a sync was on its way. */
-class StoreEmptiedError extends Error {
-  constructor() {
-    super('the store was emptied while a sync was on its way');
-    this.name = 'StoreEmptiedError';
-  }
-}
-
 export function createSyncEngine(
   database: Database,
   transport: SyncTransport,
@@ -508,6 +501,7 @@ export function createSyncEngine(
   const { owner } = options;
   // Work kept under nobody's name would be lost, or go under the next person's.
   if (owner === '') throw new Error('the engine needs to know whose work it keeps');
+  const { gone, write } = writesUntilEmptied(database);
   const mine = Q.where('owner', owner);
   const FOR_THE_PERSON = Q.where('status', Q.oneOf(['conflict', 'rejected']));
   let running = false;
@@ -565,7 +559,7 @@ export function createSyncEngine(
 
   /** A pull's write, which goes ahead only when nothing emptied the store since the sync began. */
   const writePulled = (work: () => Promise<void>): Promise<void> =>
-    database.write(async () => {
+    write(async () => {
       if (emptiedSoFar(database) !== emptiedAtStart) throw new StoreEmptiedError();
       await work();
     });
@@ -744,7 +738,7 @@ export function createSyncEngine(
       if (office === spendsOf(first.server, fileIds)) continue;
       if (office === spendsOf(last.input, fileIds)) continue;
       const { input, photos: named, clientTime } = last;
-      await database.write(() =>
+      await write(() =>
         database.batch(
           first.prepareUpdate((r) => {
             r._setRaw('status', 'conflict');
@@ -769,7 +763,7 @@ export function createSyncEngine(
   async function claim(): Promise<void> {
     const current = await database.localStorage.get<string>(OWNER_KEY);
     if (current === owner) return;
-    await database.write(async () => {
+    await write(async () => {
       if (current !== undefined) await emptyRecords(database, now());
       await database.localStorage.set(OWNER_KEY, owner);
     });
@@ -808,7 +802,7 @@ export function createSyncEngine(
   ): Promise<boolean> {
     const byKey = new Map(rows.map((r) => [r.idempotencyKey, r]));
     let retryLater = false;
-    await database.write(async () => {
+    await write(async () => {
       const carried = new Map<string, Model[]>();
       for (const row of rows) carried.set(row.id, await keptUntilSent(row));
       const operations: Model[] = [];
@@ -889,7 +883,7 @@ export function createSyncEngine(
 
   /** F4: a command whose photo the phone no longer has waits for the person on To check. */
   async function photoMissing(row: OutboxModel): Promise<void> {
-    await database.write(() =>
+    await write(() =>
       row.update((r) => {
         r._setRaw('status', 'rejected');
         r._setRaw('reason', PHOTO_MISSING);
@@ -918,7 +912,11 @@ export function createSyncEngine(
    */
   async function push(tried: Set<string>): Promise<{ sent: number; later: boolean } | SyncOutcome> {
     await holdCrossedClaims();
-    await separateSurveyIds(database, owner, { recordId: () => uuidv7(now()), key: randomUUID });
+    await separateSurveyIds(database, owner, {
+      recordId: () => uuidv7(now()),
+      key: randomUUID,
+      write,
+    });
     let sent = 0;
     for (let round = 0; round < 1_000; round += 1) {
       const held = await heldRecords();
@@ -997,6 +995,10 @@ export function createSyncEngine(
     /** Whose work the store holds (`EngineOptions.owner`). */
     owner,
     now,
+    /** Whether the phone was emptied since (`store-emptied.ts`): nothing is kept here any more. */
+    gone,
+    /** A write of the person's own work beside a command; refused once the phone was emptied. */
+    write,
     officeTime,
     getStatus: (): SyncStatus => status,
     subscribe(listener: () => void): () => void {
@@ -1032,7 +1034,7 @@ export function createSyncEngine(
                 await Promise.all(edited.map(async (f) => [f, await changedAt(f)] as const)),
               ),
             };
-      await database.write(async () => {
+      await write(async () => {
         const seq = ((await database.localStorage.get<number>(SEQ_KEY)) ?? 0) + 1;
         await database.localStorage.set(SEQ_KEY, seq);
         await outbox.create((row) => {
@@ -1064,13 +1066,19 @@ export function createSyncEngine(
      */
     async addPhoto(photo: NewPhoto): Promise<string> {
       if (options.blocked?.() === true) throw new AppUpdateRequiredError();
+      /** The phone was emptied while the photo was taken or kept: its file goes too. */
+      const dropped = (file: string) => {
+        options.files?.drop(file);
+        return new StoreEmptiedError();
+      };
+      if (gone()) throw dropped(photo.uri);
       const id = uuidv7(now());
       // F3: copied out of the camera's cache, which the phone may empty, until the office has it.
       const uri =
         options.files === undefined || photo.kept === true
           ? photo.uri
           : await options.files.keep(photo.uri, `${id}-${photo.name}`);
-      await database.write(async () => {
+      const kept = write(async () => {
         await photoTable.create((row) => {
           row._raw.id = id;
           row._setRaw('owner', owner);
@@ -1093,6 +1101,9 @@ export function createSyncEngine(
           }
         });
       });
+      await kept.catch((error: unknown) => {
+        throw gone() ? dropped(uri) : error;
+      });
       options.onPhotoKept?.(id);
       return id;
     },
@@ -1107,7 +1118,7 @@ export function createSyncEngine(
     ): Promise<void> {
       const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
       if (photo?.lastReason !== AWAITING_PLACE || photo.uploadFileId !== null) return;
-      await database.write(() =>
+      await write(() =>
         photo.update((row) => {
           if (place.lat !== undefined) row._setRaw('lat', place.lat);
           if (place.lng !== undefined) row._setRaw('lng', place.lng);
@@ -1126,7 +1137,7 @@ export function createSyncEngine(
     async removePhoto(photoId: string): Promise<void> {
       const [photo] = await photoTable.query(Q.where('id', photoId)).fetch();
       if (photo === undefined) return;
-      await database.write(() =>
+      await write(() =>
         photo.update((row) => {
           row._setRaw('last_reason', PHOTO_MISSING);
         }),
@@ -1156,7 +1167,7 @@ export function createSyncEngine(
       try {
         await claim();
         emptiedAtStart = emptiedSoFar(database);
-        await settleDrafts({ database, owner, now });
+        await settleDrafts({ database, owner, now, gone });
         await dropOldDrafts({ database, now, files: options.files, signedIn: owner });
         const pulled = await pull();
         if ('kind' in pulled) {
@@ -1188,7 +1199,7 @@ export function createSyncEngine(
           if (!(await photosLanded(tried))) break;
         }
         await writePulled(() => database.localStorage.set(LAST_SYNC_KEY, now()));
-        await sweepDrafts({ database, owner, now });
+        await sweepDrafts({ database, owner, now, gone });
         running = false;
         await refreshStatus({ offline: false });
         return {
@@ -1198,7 +1209,8 @@ export function createSyncEngine(
           toCheck: status.toCheck,
         };
       } catch (error) {
-        // Signed out while the office's answer was on its way: there is nobody to keep it for.
+        // Signed out, or the phone emptied, while the office's answer was on its way: there is
+        // nobody to keep it for.
         if (error instanceof StoreEmptiedError) return { kind: 'refused', reason: 'sign_in_gone' };
         throw error;
       } finally {
@@ -1229,7 +1241,7 @@ export function createSyncEngine(
       const fields = merges ? chosenFields(row, choice) : [];
       const again = merges ? onlyFields(input, fields, clientTime) : input;
       const own = await keptUntilSent(row);
-      await database.write(async () => {
+      await write(async () => {
         if (choice === 'theirs' || row.status === 'rejected' || (merges && fields.length === 0)) {
           await database.batch(
             row.prepareDestroyPermanently(),
@@ -1258,7 +1270,7 @@ export function createSyncEngine(
      */
     async takeBack(recordId: string): Promise<void> {
       const rows = await outbox.query(mine, Q.where('record_id', recordId)).fetch();
-      await database.write(() => database.batch(...rows.map((r) => r.prepareDestroyPermanently())));
+      await write(() => database.batch(...rows.map((r) => r.prepareDestroyPermanently())));
       await refreshStatus();
     },
 

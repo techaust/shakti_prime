@@ -5,6 +5,7 @@ import {
   FileCompleteResponse,
   FilePresignResponse,
   MeResponse,
+  MobileCheckResponse,
   MobilePushTokenResponse,
   MobileRevokeResponse,
   MobileTokenResponse,
@@ -140,6 +141,30 @@ export function createApi(fetchImpl: typeof fetch = (...args) => fetch(...args))
         '/auth/mobile/revoke',
         { method: 'POST', body: { refreshToken, deviceId, appVersion: appVersion() } },
         MobileRevokeResponse,
+        fetchImpl,
+      ),
+    /**
+     * Asks whether the office has ended the sign-in this token belongs to, and whether the phone is
+     * to empty itself; nothing changes by asking. `emptied` says that it has, with what had not
+     * reached the office and went with it.
+     */
+    check: (
+      refreshToken: string,
+      deviceId: string,
+      emptied?: { changes: number; photos: number },
+    ) =>
+      call(
+        '/auth/mobile/check',
+        {
+          method: 'POST',
+          body: {
+            refreshToken,
+            deviceId,
+            appVersion: appVersion(),
+            ...(emptied === undefined ? {} : { emptied }),
+          },
+        },
+        MobileCheckResponse,
         fetchImpl,
       ),
     me: (accessToken: string) => call('/me', { method: 'GET', accessToken }, MeResponse, fetchImpl),

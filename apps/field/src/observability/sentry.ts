@@ -58,3 +58,8 @@ export function startSentry(settings: SentrySettings = buildSettings()): boolean
   });
   return true;
 }
+
+/** A phone the office ordered emptied still held something after a try: a fixed sentence alone. */
+export function reportNotEmptied(): void {
+  Sentry.captureMessage('The phone could not remove everything the office asked it to remove');
+}

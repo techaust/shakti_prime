@@ -43,6 +43,7 @@ export function fakeApi(overrides: Partial<Record<keyof Api, jest.Mock>> = {}) {
     revoke: jest.fn(() =>
       ok({ revoked: true as const, deviceId: '6f1c2a4e-8b3d-4c5a-9e7f-0a1b2c3d4e5f' }),
     ),
+    check: jest.fn(() => ok({ ended: false, empty: false })),
     me: jest.fn(() => ok(me())),
     ...overrides,
   };

@@ -3,6 +3,7 @@ import type { Position, TakenPhoto } from '../capture/capture';
 import type { SyncEngine } from '../sync/engine';
 import type { PhotoPurpose } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
+import { StoreEmptiedError } from '../sync/store-emptied';
 import type { PhotoFiles } from './photo-files';
 import { encodeGreyPng, rasterize, type Stroke } from './png';
 import { noteSigned } from './signed';
@@ -282,6 +283,7 @@ export async function recordSignature(
     SIGNATURE_SIZE.height,
     rasterize(args.strokes, SIGNATURE_SIZE, args.pad),
   );
+  if (engine.gone()) throw new StoreEmptiedError();
   const uri = await files.write(png, `signature-${args.signatureId}.png`);
   const digest = await Crypto.digest(Crypto.CryptoDigestAlgorithm.SHA256, png);
   const local = await keepFieldPhoto(engine, {
@@ -305,7 +307,7 @@ export async function recordSignature(
     },
     photos: [local],
   });
-  await engine.database.write(async () => {
+  await engine.write(async () => {
     await engine.database.get(SYNC_TABLES.signatures).create((row) => {
       row._setRaw('owner', engine.owner);
       row._setRaw('project_id', args.projectId);

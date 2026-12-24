@@ -9,7 +9,16 @@ import type { MessageKey, MessageValues } from '../i18n';
 import { errorKey } from '../i18n';
 import type { LoopOutcome } from '../sync/loop';
 import type { Api, ApiResult } from './api';
-import { tokenStore, type KeptMinimum, type OwedSignOut, type StoredPerson } from './token-store';
+import type { PhoneStores } from './empty-phone';
+import {
+  tokenStore,
+  type Emptying,
+  type EndedSignIn,
+  type KeptMinimum,
+  type OwedSignOut,
+  type StoredPerson,
+  type TokenStore,
+} from './token-store';
 
 /**
  * Where the app stands with the person (docs/03-roadmap-appendix/phase4.md §6.4): signed out, locked
@@ -63,6 +72,9 @@ export const OWED_SIGN_OUT_WAIT_MS = 10 * 1000;
  */
 const ENDED_AT_OFFICE = new Set(['refresh_expired', 'refresh_reused', 'device_revoked']);
 
+/** The office's answer to a sign-in on a phone it has ordered emptied: that comes first. */
+const PHONE_TO_EMPTY = 'phone_to_empty';
+
 /** Reasons that end the phone's sign-in: the person signs in again with their password. */
 const SIGNED_OUT = new Set([
   'refresh_expired',
@@ -115,12 +127,17 @@ export type SignInOutcome = { ok: true } | ({ ok: false; needsCode: boolean } & 
 /** The code given again: accepted, or why not, in the sign-in screen's words. */
 export type CodeOutcome = { ok: true } | ({ ok: false } & RefusalWords);
 
+/** Nobody signs in on a phone the office ordered emptied until nothing is left on it. */
+const NOT_EMPTY_YET: SignInOutcome = {
+  ok: false,
+  needsCode: false,
+  error: 'errors.phone_to_empty',
+};
+
 export interface Biometrics {
   available(): Promise<boolean>;
   confirm(prompt: string): Promise<boolean>;
 }
-
-type Store = typeof tokenStore;
 
 /** An access token, with the time on this phone's clock it stops being used. */
 interface Access {
@@ -145,9 +162,28 @@ export interface SessionOptions {
   phone?: () => PhoneDetails;
   /** Waits that many milliseconds. */
   pause?: (ms: number) => Promise<void>;
+  /**
+   * What the phone keeps outside the secure store, for the day the office orders it emptied. With
+   * none given it never says that it is empty.
+   */
+  stores?: PhoneStores;
 }
 
-export function createSession(api: Api, store: Store = tokenStore, options: SessionOptions = {}) {
+/** A call the office did not take, as the loop reads it. */
+const notTaken = ({ reason, retryAfterMs }: Refusal): LoopOutcome =>
+  reason === 'offline'
+    ? { kind: 'offline' }
+    : { kind: 'refused', reason, ...(retryAfterMs === undefined ? {} : { retryAfterMs }) };
+
+/** The most the office takes of a count. */
+const MOST_COUNTED = 1_000_000;
+
+export function createSession(
+  api: Api,
+  store: TokenStore = tokenStore,
+  options: SessionOptions = {},
+) {
+  const { stores } = options;
   const now = options.now ?? (() => Date.now());
   const phone = options.phone ?? phoneDetails;
   const pause =
@@ -172,8 +208,19 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
   let signingOut: Promise<void> = Promise.resolve();
   /** The person's name and id on their way into the store; a sign-out empties it after them. */
   let keepingPerson: Promise<unknown> = Promise.resolve();
-  /** An owed sign-out the phone's store refused to keep, for as long as the app is open. */
-  let unwritten: OwedSignOut | undefined;
+  /** An ended sign-in the phone's store refused to keep, for as long as the app is open. */
+  let unwritten: EndedSignIn | undefined;
+  /** The ended sign-in on its way into the store; the next sign-in takes it out after that. */
+  let keepingEnded: Promise<unknown> = Promise.resolve();
+  /** The question to the office, and the word that the phone is empty, each one at a time. */
+  let asking: Promise<LoopOutcome> | undefined;
+  let telling: Promise<LoopOutcome> | undefined;
+  /** The phone emptying itself; one at a time, however many heard the order. */
+  let emptying: Promise<boolean> | undefined;
+  /** What the phone is to empty itself from, while that is not done: what the store may refuse. */
+  let unfinished: Emptying | undefined;
+  /** Counts the times the phone was emptied, so a late answer is known for the phone as it was. */
+  let timesEmptied = 0;
   /** Counts the phone's sign-ins and sign-outs, so a late answer is known for an earlier one's. */
   let signIn = 0;
   /** Counts the times the app closed (locked or signed out), so a late answer never opens it. */
@@ -209,52 +256,67 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     notice?: MessageKey,
     office: 'owed' | 'knows' = 'owed',
   ): Promise<void> {
+    // The phone is emptying itself, which signs it out as well.
+    if (emptying !== undefined) {
+      await emptying;
+      return;
+    }
     access = undefined;
     signIn += 1;
     closed += 1;
     leaving = true;
-    const emptying = (async () => {
+    const clearing = (async () => {
       try {
-        if (office === 'owed') await oweSignOut();
+        await keepEndOfSignIn(office === 'knows');
         await keepingPerson.catch(() => undefined);
         await store.clear();
       } finally {
         leaving = false;
       }
     })();
-    signingOut = emptying.catch(() => undefined);
-    await emptying;
+    signingOut = clearing.catch(() => undefined);
+    await clearing;
     setState(notice === undefined ? { status: 'signedOut' } : { status: 'signedOut', notice });
   }
 
   /**
-   * Writes down that the office is owed a sign-out, with the token the phone holds. A phone that
-   * cannot write it (it is full) signs out all the same, and tells the office while the app is open.
+   * Writes down that the sign-in ended, with the token the phone holds, and whether the office
+   * `told` it so or is still to hear. A phone that cannot write it (it is full) signs out all the
+   * same, and tells the office while the app is open.
    */
-  async function oweSignOut(): Promise<void> {
+  async function keepEndOfSignIn(told: boolean): Promise<void> {
     const refreshToken = await store.refreshToken();
     if (refreshToken === null) return;
-    await keepOwed({ refreshToken, until: (await store.refreshTokenEnds()) ?? endOf(now()) });
+    const until = (await store.refreshTokenEnds()) ?? endOf(now());
+    await keepEnded({ refreshToken, until, told });
   }
 
-  async function keepOwed(owed: OwedSignOut): Promise<void> {
+  async function keepEnded(ended: EndedSignIn): Promise<void> {
     unwritten = undefined;
+    const keeping = store.saveEndedSignIn(ended);
+    keepingEnded = keeping.catch(() => undefined);
     try {
-      await store.saveOwedSignOut(owed);
+      await keeping;
     } catch {
-      unwritten = owed;
+      unwritten = ended;
     }
   }
 
+  /** The sign-in that ended here last, or null once someone has signed in. */
+  const endedSignIn = async (): Promise<EndedSignIn | null> =>
+    (await store.endedSignIn()) ?? unwritten ?? null;
+
   /** The sign-out the office is owed, or null. */
-  const owedSignOut = async (): Promise<OwedSignOut | null> =>
-    (await store.owedSignOut()) ?? unwritten ?? null;
+  const owedSignOut = async (): Promise<OwedSignOut | null> => {
+    const ended = await endedSignIn();
+    return ended === null || ended.told ? null : ended;
+  };
 
   /**
    * Keeps the refresh token of a pair that `from` was exchanged for, asked at `askedAt` under the
    * sign-in `at`; false when that sign-in ended meanwhile. The office then holds the new token as
-   * the phone's own, so once the sign-out has written down what it owes, the new one takes the old
-   * one's place there, and none is left behind.
+   * the phone's own, so once the sign-out has written down the token that ended, the new one takes
+   * its place there, and none is left behind.
    */
   async function keepRefreshToken(
     from: string,
@@ -270,38 +332,37 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       if ((await store.refreshToken()) === pair.refreshToken) await store.forgetRefreshToken();
     }
     await signingOut;
-    if ((await owedSignOut())?.refreshToken === from) {
-      await keepOwed({ refreshToken: pair.refreshToken, until });
+    const now = signIn;
+    const ended = await endedSignIn();
+    // Unless someone signed in as it was read: their sign-in is not the one that ended.
+    if (signIn === now && ended?.refreshToken === from) {
+      await keepEnded({ ...ended, refreshToken: pair.refreshToken, until });
     }
     return false;
   }
 
   /**
-   * Tells the office of a sign-out it has not heard of, until it answers, and then forgets the
-   * token. One that has ended by the phone's clock, which can be wrong or put right by years, is
-   * sent too, and forgotten whatever the office says of it. The office ends only the sign-in whose
-   * token this is, so one that arrives late, after someone else signed in on the phone, changes
-   * nothing.
+   * Tells the office of a sign-out it has not heard of, until it answers. One whose token has ended
+   * by the phone's clock, which can be wrong or put right by years, is sent too, and counts as told
+   * whatever the office says of it. The office ends only the sign-in whose token this is, so one
+   * that arrives late, after someone else signed in on the phone, changes nothing. The token stays,
+   * for `checkWithOffice()`, until someone signs in.
    */
   async function tellOffice(): Promise<LoopOutcome> {
     for (;;) {
       const owed = await owedSignOut();
       if (owed === null) return { kind: 'done' };
       const answer = await api.revoke(owed.refreshToken, await store.deviceId());
+      const at = signIn;
       // A refresh answered meanwhile put a newer token here: that one is sent as well.
       const held = await owedSignOut();
       if (held?.refreshToken !== owed.refreshToken) continue;
       if (!answer.ok && answer.reason === 'offline') return { kind: 'offline' };
       if (!answer.ok && !ENDED_AT_OFFICE.has(answer.reason) && now() < owed.until) {
-        const { reason, retryAfterMs } = answer;
-        return {
-          kind: 'refused',
-          reason,
-          ...(retryAfterMs === undefined ? {} : { retryAfterMs }),
-        };
+        return notTaken(answer);
       }
-      unwritten = undefined;
-      await store.forgetOwedSignOut();
+      // Someone signed in as it was read: it is forgotten already.
+      if (signIn === at) await keepEnded({ ...held, told: true });
       return { kind: 'done' };
     }
   }
@@ -311,6 +372,142 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       sendingSignOut = undefined;
     });
     return sendingSignOut;
+  }
+
+  /**
+   * The phone empties itself, by the office's order (`empty-phone.ts`), and goes on from where an
+   * earlier try or a closed app left off. Answers whether everything was found empty. Until then
+   * nothing opens and nobody signs in; nothing under way writes anything any more.
+   */
+  function emptyHere(from: Pick<Emptying, 'refreshToken' | 'deviceId'> | Emptying) {
+    emptying ??= emptyNow(from).finally(() => {
+      emptying = undefined;
+    });
+    return emptying;
+  }
+
+  async function emptyNow(
+    from: Pick<Emptying, 'refreshToken' | 'deviceId'> | Emptying,
+  ): Promise<boolean> {
+    leaving = true;
+    try {
+      const begun = 'empty' in from ? from : { ...from, ...(await unsentHere()), empty: false };
+      // From here nothing opens, and what was under way ends: its answers are for nobody.
+      unfinished = begun;
+      access = undefined;
+      unwritten = undefined;
+      signIn += 1;
+      closed += 1;
+      const writtenDown = await store.beginEmptying(begun).then(
+        () => true,
+        () => false,
+      );
+      await signingOut;
+      leaving = true;
+      setState({ status: 'signedOut', notice: 'signIn.emptying' });
+      const emptied = (await stores?.empty()) === true;
+      // A full phone has room again now; it is not left without what the app would go on from.
+      if (!writtenDown) await store.beginEmptying(begun);
+      if (!(await store.empty()) || !emptied) {
+        stores?.report();
+        return false;
+      }
+      await store.emptied(begun);
+      unfinished = undefined;
+      timesEmptied += 1;
+      leaving = false;
+      setState({ status: 'signedOut', notice: 'signIn.emptied' });
+      return true;
+    } catch {
+      stores?.report();
+      return false;
+    }
+  }
+
+  /** The phone emptying itself, or that has and the office is still to hear; null on any other. */
+  const begunEmptying = async (): Promise<Emptying | null> =>
+    unfinished ?? (await store.emptying());
+
+  /** Finishes an emptying that was begun; false while the phone is not empty yet. */
+  async function emptyFirst(): Promise<boolean> {
+    if (emptying !== undefined) return emptying;
+    const begun = await begunEmptying();
+    return begun?.empty !== false || emptyHere(begun);
+  }
+
+  /** A sign-in the office refused, in the sign-in screen's words, or the update gate. */
+  async function signInRefused(answer: Refusal): Promise<SignInOutcome> {
+    if (answer.reason === 'app_update_required') {
+      await gate();
+      return { ok: true };
+    }
+    return {
+      ok: false,
+      ...refusalWords(answer),
+      needsCode: answer.reason === 'totp_required' || answer.reason === 'totp_invalid',
+    };
+  }
+
+  /** What had not reached the office; a store that cannot be read does not keep the phone full. */
+  async function unsentHere(): Promise<{ changes: number; photos: number }> {
+    const { changes, photos } = (await stores?.unsent().catch(() => undefined)) ?? {
+      changes: 0,
+      photos: 0,
+    };
+    return { changes: Math.min(changes, MOST_COUNTED), photos: Math.min(photos, MOST_COUNTED) };
+  }
+
+  /** Says to the office that the phone is empty, until it answers; then there is nothing left. */
+  function tellEmptied(): Promise<LoopOutcome> {
+    telling ??= (async (): Promise<LoopOutcome> => {
+      const begun = await store.emptying();
+      if (begun?.empty !== true || begun.refreshToken === null) return { kind: 'done' };
+      const { refreshToken, deviceId, changes, photos } = begun;
+      const answer = await api.check(refreshToken, deviceId, { changes, photos });
+      if (!answer.ok) return notTaken(answer);
+      // Unless it was ordered emptied again meanwhile, under another sign-in.
+      if ((await store.emptying())?.empty === true) await store.forgetEmptying();
+      return { kind: 'done' };
+    })().finally(() => {
+      telling = undefined;
+    });
+    return telling;
+  }
+
+  /**
+   * Asks the office about this phone while nobody has it open: whether its sign-in has ended there,
+   * and whether it is to empty itself. Each is acted on at once. A phone that never held a sign-in,
+   * or nobody has signed in on since it was emptied, has nothing to ask with.
+   */
+  async function ask(): Promise<LoopOutcome> {
+    const begun = await begunEmptying();
+    if (begun?.empty === false && !(await emptyHere(begun))) return { kind: 'offline' };
+    const told = await tellEmptied();
+    if (told.kind !== 'done') return told;
+    const at = signIn;
+    const before = timesEmptied;
+    const held = await store.refreshToken();
+    const refreshToken = held ?? (await endedSignIn())?.refreshToken;
+    if (refreshToken === undefined) return { kind: 'done' };
+    const deviceId = await store.deviceId();
+    const answer = await api.check(refreshToken, deviceId);
+    if (!answer.ok) return notTaken(answer);
+    // Emptied meanwhile: the answer was for the installation as it was.
+    if (timesEmptied !== before) return { kind: 'done' };
+    if (answer.data.empty) {
+      return (await emptyHere({ refreshToken, deviceId })) ? tellEmptied() : { kind: 'offline' };
+    }
+    if (answer.data.ended && held !== null && signIn === at) {
+      await signOutHere('errors.device_revoked', 'knows');
+    }
+    return { kind: 'done' };
+  }
+
+  function checkWithOffice(): Promise<LoopOutcome> {
+    asking ??= ask().finally(() => {
+      asking = undefined;
+    });
+    return asking;
   }
 
   /**
@@ -547,12 +744,19 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
     },
 
     async start(): Promise<void> {
+      // Before anything else: a phone emptying itself never opens, and asks for no PIN.
+      // `checkWithOffice()` goes on with it while the sign-in screen shows.
+      if ((await store.emptying())?.empty === false) {
+        leaving = true;
+        setState({ status: 'signedOut', notice: 'signIn.emptying' });
+        return;
+      }
       const token = await store.refreshToken();
-      // A sign-in forgets the sign-out before it, so one still owed beside a token means the app
-      // was closed while it signed out. It goes on from there, with the token the phone holds: a
-      // refresh answered as it signed out may have replaced the one written down.
-      const closedHalfway = token !== null && (await store.owedSignOut()) !== null;
-      if (closedHalfway) await oweSignOut();
+      // A sign-in forgets the one that ended before it, so one still kept beside a token means the
+      // app was closed while it signed out. It goes on from there, with the token the phone holds:
+      // a refresh answered as it signed out may have replaced the one written down.
+      const closedHalfway = token !== null && (await store.endedSignIn()) !== null;
+      if (closedHalfway) await keepEndOfSignIn(false);
       if (closedHalfway || token === null) {
         // An app closed as it signed out can have left the PIN or the person's name behind.
         await store.clear();
@@ -562,49 +766,60 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
       setState({ status: 'locked', hasPin: await store.hasPin() });
     },
 
+    /**
+     * Signs the person in. A phone that is to empty itself does that first, whether it knows or
+     * hears it as the answer, and sends the sign-in once more as a new installation.
+     */
     async signIn(email: string, password: string, totpCode?: string): Promise<SignInOutcome> {
-      const deviceId = await store.deviceId();
-      // The sign-out before this sign-in goes first, unless the office is slow to answer it.
-      if ((await owedSignOut()) !== null) {
-        await Promise.race([
-          sendOwedSignOut().catch(() => undefined),
-          pause(OWED_SIGN_OUT_WAIT_MS),
-        ]);
-      }
-      const askedAt = now();
-      const answer = await api.signIn({
-        email,
-        password,
-        ...(totpCode === undefined || totpCode === '' ? {} : { totpCode }),
-        device: {
-          deviceId,
-          platform: 'android',
-          ...phone(),
-          appVersion: appVersion(),
-        },
-      });
-      if (!answer.ok) {
-        if (answer.reason === 'app_update_required') {
-          await gate();
-          return { ok: true };
+      for (let again = false; ; again = true) {
+        if (!(await emptyFirst())) return NOT_EMPTY_YET;
+        const before = timesEmptied;
+        const deviceId = await store.deviceId();
+        // What the office is still to hear of the phone goes first, unless it is slow to answer.
+        if ((await owedSignOut()) !== null || (await store.emptying()) !== null) {
+          await Promise.race([
+            Promise.allSettled([sendOwedSignOut(), tellEmptied()]),
+            pause(OWED_SIGN_OUT_WAIT_MS),
+          ]);
         }
-        return {
-          ok: false,
-          ...refusalWords(answer),
-          needsCode: answer.reason === 'totp_required' || answer.reason === 'totp_invalid',
-        };
+        const askedAt = now();
+        const answer = await api.signIn({
+          email,
+          password,
+          ...(totpCode === undefined || totpCode === '' ? {} : { totpCode }),
+          device: {
+            deviceId,
+            platform: 'android',
+            ...phone(),
+            appVersion: appVersion(),
+          },
+        });
+        // The order was heard as the sign-in was on its way.
+        await emptying;
+        if (!answer.ok && answer.reason === PHONE_TO_EMPTY && timesEmptied === before) {
+          const refreshToken = (await endedSignIn())?.refreshToken ?? null;
+          await emptyHere({ refreshToken, deviceId });
+        }
+        const phoneIsNew = timesEmptied !== before || unfinished !== undefined;
+        if (phoneIsNew && !again) continue;
+        if (!answer.ok || phoneIsNew) {
+          return answer.ok ? NOT_EMPTY_YET : signInRefused(answer);
+        }
+        const at = (signIn += 1);
+        // The office ended the sign-in before this one as it took this one.
+        await keepingEnded;
+        unwritten = undefined;
+        await store.forgetEndedSignIn();
+        await store.clear();
+        // Whose work it is comes first: no phone is signed in without knowing.
+        await store.saveUserId(answer.data.userId);
+        await store.saveRefreshToken(answer.data.refreshToken, endOf(askedAt));
+        // Ordered emptied as it was being kept: the sign-in screen stays.
+        if (signIn !== at) return NOT_EMPTY_YET;
+        keepAccess(answer.data, askedAt);
+        setState({ status: 'locked', hasPin: false });
+        return { ok: true };
       }
-      signIn += 1;
-      // The office ended the sign-in before this one as it took this one.
-      unwritten = undefined;
-      await store.forgetOwedSignOut();
-      await store.clear();
-      // Whose work it is comes first: no phone is signed in without knowing.
-      await store.saveUserId(answer.data.userId);
-      await store.saveRefreshToken(answer.data.refreshToken, endOf(askedAt));
-      keepAccess(answer.data, askedAt);
-      setState({ status: 'locked', hasPin: false });
-      return { ok: true };
     },
 
     /**
@@ -655,12 +870,15 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
     /** The PIN typed; answers the tries left after a wrong one, or none when it opened. */
     async unlockWithPin(pin: string): Promise<{ triesLeft: number } | undefined> {
+      const at = closed;
       if (await store.pinMatches(pin)) {
         await store.savePinTries(0);
         await opened();
         return undefined;
       }
       const tries = (await store.pinTries()) + 1;
+      // Signed out or emptied as it was read: there is no PIN any more to be wrong.
+      if (closed !== at) return undefined;
       if (tries >= PIN_TRIES) {
         await signOutHere('unlock.tooManyTries');
         return { triesLeft: 0 };
@@ -687,6 +905,12 @@ export function createSession(api: Api, store: Store = tokenStore, options: Sess
 
     /** Sends the office a sign-out it has not heard of; `done` when it is owed none. */
     sendOwedSignOut,
+
+    /**
+     * Asks the office whether this phone's sign-in has ended and whether it is to empty itself,
+     * and does so; the sign-in, unlock and update screens ask again and again (`signed-out-work.ts`).
+     */
+    checkWithOffice,
 
     /** The access token for a call: the one in memory while it has time left, else a new one. */
     accessToken: async (): Promise<string | undefined> => {

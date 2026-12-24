@@ -28,7 +28,12 @@ const NOT_ON_PHONE = '';
 export async function separateSurveyIds(
   database: Database,
   owner: string,
-  make: { recordId: () => string; key: () => string },
+  make: {
+    recordId: () => string;
+    key: () => string;
+    /** The caller's write of the store. */
+    write: (work: () => Promise<void>) => Promise<void>;
+  },
 ): Promise<void> {
   const rows = await database
     .get<OutboxModel>(SYNC_TABLES.outbox)
@@ -71,7 +76,7 @@ export async function separateSurveyIds(
     changes.push({ row, from, to });
   }
   if (changes.length === 0) return;
-  await database.write(() =>
+  await make.write(() =>
     database.batch(
       ...changes.map(({ row, from, to }) =>
         row.prepareUpdate((r) => {

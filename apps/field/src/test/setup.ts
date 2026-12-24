@@ -68,17 +68,49 @@ jest.mock('expo-crypto', () => {
 // F3: the app's documents folder, which the screens' default photo keeper loads; the tests hand
 // the engine and the signature screen a stand-in, so these are never called. F5: a file's size,
 // SHA-256 and binary upload task, from `__files` (a test puts a file there by its address) and
-// `__uploads` (each upload's address and options; a test sets `__upload.answer` or `.fail`).
+// `__uploads` (each upload's address and options; a test sets `__upload.answer` or `.fail`). A
+// folder is there while a file is in it; `__stuck` holds the addresses the phone will not delete.
 jest.mock('expo-file-system', () => {
   const files = new Map<string, { size: number; sha256: string }>();
   const uploads: { url: string; options: Record<string, unknown> }[] = [];
   const upload: { answer: number; fail: boolean } = { answer: 200, fail: false };
+  const stuck = new Set<string>();
+  const addressOf = (parts: unknown[]) =>
+    parts.map((p) => (typeof p === 'string' ? p : String((p as { uri?: string }).uri))).join('/');
+  const remove = (uri: string) => {
+    if (stuck.has(uri)) throw new Error('failed to delete');
+    files.delete(uri);
+  };
+  class Directory {
+    uri: string;
+    constructor(...parts: unknown[]) {
+      this.uri = addressOf(parts);
+    }
+    get inside() {
+      return [...files.keys()].filter((uri) => uri.startsWith(`${this.uri}/`));
+    }
+    get exists() {
+      return this.inside.length > 0;
+    }
+    create() {
+      // There once a file is written in it.
+    }
+    list(): (Directory | File)[] {
+      const names = this.inside.map((uri) => uri.slice(this.uri.length + 1).split('/'));
+      const folders = new Set(names.filter((n) => n.length > 1).map(([first]) => first));
+      return [
+        ...[...folders].map((name) => new Directory(this.uri, name)),
+        ...names.filter((n) => n.length === 1).map(([name]) => new File(this.uri, name)),
+      ];
+    }
+    delete() {
+      this.inside.forEach(remove);
+    }
+  }
   class File {
     uri: string;
     constructor(...parts: unknown[]) {
-      this.uri = parts
-        .map((p) => (typeof p === 'string' ? p : String((p as { uri?: string }).uri)))
-        .join('/');
+      this.uri = addressOf(parts);
     }
     get exists() {
       return files.has(this.uri);
@@ -90,7 +122,14 @@ jest.mock('expo-file-system', () => {
       return Promise.resolve(files.get(this.uri)?.sha256 ?? '');
     }
     delete() {
-      files.delete(this.uri);
+      remove(this.uri);
+    }
+    create() {
+      files.set(this.uri, { size: 0, sha256: '' });
+    }
+    write(bytes: Uint8Array) {
+      files.set(this.uri, { size: bytes.length, sha256: '' });
+      return Promise.resolve();
     }
     copy(to: { uri: string }) {
       const from = files.get(this.uri);
@@ -112,16 +151,13 @@ jest.mock('expo-file-system', () => {
   }
   return {
     Paths: { document: 'file:///documents', cache: 'file:///cache' },
-    Directory: jest.fn(() => ({
-      exists: true,
-      create: jest.fn(),
-      uri: 'file:///documents/photos',
-    })),
+    Directory,
     File,
     UploadType: { BINARY_CONTENT: 0, MULTIPART: 1 },
     __files: files,
     __uploads: uploads,
     __upload: upload,
+    __stuck: stuck,
   };
 });
 
@@ -261,6 +297,11 @@ jest.mock('expo-sqlite/kv-store', () => {
       setItemSync: jest.fn((key: string, value: string) => {
         values.set(key, value);
       }),
+      clearSync: jest.fn(() => {
+        values.clear();
+        return true;
+      }),
+      getAllKeysSync: jest.fn(() => [...values.keys()]),
     },
     __values: values,
   };

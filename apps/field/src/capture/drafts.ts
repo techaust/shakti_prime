@@ -5,6 +5,7 @@ import type { SyncEngine } from '../sync/engine';
 import type { OutboxModel } from '../sync/models';
 import { LAST_SYNC_KEY, OWNER_KEY, SYNC_TABLES } from '../sync/schema';
 import { carriedOver, leftUnsaved } from './draft-kinds';
+import { writesUntilEmptied } from '../sync/store-emptied';
 import { draftsKey, dropLeftDrafts, idsIn, idsInWork, noteDraftsOf } from './draft-people';
 
 /**
@@ -99,6 +100,7 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
   let unkept = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let leaving: { remove: () => void } | undefined;
+  const store = writesUntilEmptied(database);
 
   const tell = () => {
     listed = undefined;
@@ -129,8 +131,10 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
       while (changed && !forgotten) {
         changed = false;
         // Listed first: no draft is on the phone of a person nobody would look for.
-        if (!noted) await database.write(() => noteDraftsOf(database, owner, now()));
+        if (!noted) await store.write(() => noteDraftsOf(database, owner, now()));
         noted = true;
+        // The phone was emptied meanwhile (`forgetAllDrafts`): nothing is kept of anyone.
+        if (forgotten) break;
         await database.localStorage.set(draftsKey(owner), Object.fromEntries(drafts));
       }
       setUnkept(false);
@@ -234,9 +238,15 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
 /** By store and person: a lock makes a new engine over the same store, and finds the same drafts. */
 const open = new WeakMap<Database, Map<string, Drafts>>();
 
-type Store = Pick<SyncEngine, 'database' | 'owner' | 'now'>;
+type Store = Pick<SyncEngine, 'database' | 'owner' | 'now'> & Partial<Pick<SyncEngine, 'gone'>>;
 
-function draftsOf({ database, owner, now }: Store): Drafts {
+function draftsOf({ database, owner, now, gone }: Store): Drafts {
+  // Work that ends after the phone was emptied finds nothing, and leaves nothing.
+  if (gone?.() === true) {
+    const none = openDrafts(database, owner, now);
+    none.forget();
+    return none;
+  }
   const people = open.get(database) ?? new Map<string, Drafts>();
   open.set(database, people);
   const drafts = people.get(owner) ?? openDrafts(database, owner, now);
@@ -256,6 +266,11 @@ export function dropOldDrafts(left: Parameters<typeof dropLeftDrafts>[0]): Promi
   return dropLeftDrafts(left, (owner) => {
     forgetInMemory(left.database, owner);
   });
+}
+
+/** The phone is emptied: nobody's drafts stay in memory, and no write of one is still to come. */
+export function forgetAllDrafts(database: Database): void {
+  for (const owner of [...(open.get(database)?.keys() ?? [])]) forgetInMemory(database, owner);
 }
 
 /** Every photo and signature named by a command not sent yet or a draft, those in memory too. */

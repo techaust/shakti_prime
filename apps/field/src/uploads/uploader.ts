@@ -5,6 +5,7 @@ import type { PhotoFiles } from '../jobs/photo-files';
 import type { PhotoTransport, PhotoUpload } from '../sync/engine';
 import type { PhotoModel, PhotoPurpose } from '../sync/models';
 import { AWAITING_PLACE, PLACE_WAIT_MS, SYNC_TABLES } from '../sync/schema';
+import { writesUntilEmptied } from '../sync/store-emptied';
 
 /*
  * F5 background uploads (docs/03-roadmap-appendix/phase4.md §9.2, docs/runs/phase4/
@@ -125,7 +126,8 @@ export function createUploader(
   let running: Promise<UploadRun> | undefined;
   /** Set for good when another person's uploader takes this one's place. */
   let retired = false;
-  const halted = () => retired || options.blocked?.() === true;
+  const store = writesUntilEmptied(database);
+  const halted = () => retired || store.gone() || options.blocked?.() === true;
   let status: UploadStatus = { waiting: 0, oldestTakenAt: null, sending: null, landed: new Set() };
   const listeners = new Set<() => void>();
 
@@ -140,7 +142,7 @@ export function createUploader(
   }
 
   const keep = (photo: PhotoModel, raw: Record<string, string | number | boolean | null>) =>
-    database.write(() =>
+    store.write(() =>
       photo.update((p) => {
         for (const [name, value] of Object.entries(raw)) p._setRaw(name, value);
       }),

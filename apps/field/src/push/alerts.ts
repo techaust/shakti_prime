@@ -1,5 +1,4 @@
 import * as Notifications from 'expo-notifications';
-import * as SecureStore from 'expo-secure-store';
 import { Linking } from 'react-native';
 import type { ApiResult } from '../auth/api';
 import { tokenStore } from '../auth/token-store';
@@ -38,12 +37,6 @@ export interface AlertsDeps {
   /** `POST /auth/mobile/push-token` with the bearer, or why the phone has none. */
   sendToken(pushToken: string | null): Promise<ApiResult<{ registered: boolean }>>;
 }
-
-/** The permission was asked once already (Android asks no more than twice in any case). */
-const ASKED_KEY = 'shakti.alerts_asked';
-const OPTIONS: SecureStore.SecureStoreOptions = {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-};
 
 /**
  * Sets the channel and how an alert shows while the app is open (a banner too). Safe to call more
@@ -154,9 +147,9 @@ export async function startAlerts(
   try {
     await setUpAlertChannel();
     let permission = await Notifications.getPermissionsAsync();
-    const asked = (await SecureStore.getItemAsync(ASKED_KEY, OPTIONS)) !== null;
+    const asked = await tokenStore.alertsAsked();
     if (!permission.granted && permission.canAskAgain && (!asked || options.ask === true)) {
-      await SecureStore.setItemAsync(ASKED_KEY, '1', OPTIONS);
+      await tokenStore.saveAlertsAsked();
       permission = await Notifications.requestPermissionsAsync();
     }
     if (!permission.granted) {

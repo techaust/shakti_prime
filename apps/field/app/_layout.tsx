@@ -6,7 +6,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { createApi } from '../src/auth/api';
 import { endsSession, type SessionState } from '../src/auth/session';
 import { SessionProvider, useSession, useSessionState } from '../src/auth/session-context';
-import { useSignedOutWork } from '../src/auth/signed-out-work';
+import { phoneStores } from '../src/auth/empty-phone';
+import { useOfficeCheck, useSignedOutWork } from '../src/auth/signed-out-work';
 import { CoveredContext } from '../src/components/overlay';
 import { t, type MessageKey } from '../src/i18n';
 import { CodeAgainScreen } from '../src/screens/code-again-screen';
@@ -14,9 +15,9 @@ import { SignInScreen } from '../src/screens/sign-in-screen';
 import { UnlockScreen } from '../src/screens/unlock-screen';
 import { UpdateScreen } from '../src/screens/update-screen';
 import { startSentry } from '../src/observability/sentry';
-import { devicePhotoFiles } from '../src/jobs/photo-files';
+import { devicePhotoFiles, phoneFiles } from '../src/jobs/photo-files';
 import { createSyncEngine } from '../src/sync/engine';
-import { phoneDatabase } from '../src/sync/native-database';
+import { phoneDatabase, phoneStoreInside } from '../src/sync/native-database';
 import { sessionPhotoTransport, sessionTransport, SyncProvider } from '../src/sync/sync-context';
 import { listenForAlertTaps } from '../src/push/alert-taps';
 import { AlertsProvider, sessionAlertsDeps } from '../src/push/alerts-context';
@@ -27,6 +28,13 @@ import { BarProvider, BarSlot, FieldTabBar } from '../src/navigation/tab-bar';
 import { ThemeRoot, useColors } from '../src/theme';
 
 startSentry();
+
+/** What the phone removes when the office orders it emptied. */
+const stores = phoneStores({
+  database: phoneDatabase,
+  inside: phoneStoreInside,
+  files: phoneFiles,
+});
 
 /**
  * The app's frame: the theme, the session and the gate. Until the person is signed in, has opened
@@ -39,7 +47,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeRoot>
-        <SessionProvider>
+        <SessionProvider stores={stores}>
           <Gate />
         </SessionProvider>
       </ThemeRoot>
@@ -59,10 +67,9 @@ function Gate() {
     case 'signedOut':
       return <SignedOut notice={state.notice} />;
     case 'locked':
-      return <UnlockScreen key={String(state.hasPin)} hasPin={state.hasPin} />;
+      return <Locked key={String(state.hasPin)} hasPin={state.hasPin} />;
     case 'updateRequired':
-      // F5: with what is kept on the phone, sent after the update.
-      return <UpdateScreen minimum={state.minimum} database={phoneDatabase()} />;
+      return <UpdateFirst minimum={state.minimum} />;
     case 'ready':
     case 'codeDue':
       return <OpenApp state={state} />;
@@ -78,6 +85,18 @@ function Opening() {
 function SignedOut({ notice }: { notice: MessageKey | undefined }) {
   useSignedOutWork(phoneDatabase(), devicePhotoFiles);
   return <SignInScreen notice={notice} />;
+}
+
+/** The unlock screen, where a phone the office signed out hears of it with no PIN typed. */
+function Locked({ hasPin }: { hasPin: boolean }) {
+  useOfficeCheck();
+  return <UnlockScreen hasPin={hasPin} />;
+}
+
+/** The update screen, which hears of it too; F5: with what is kept, sent after the update. */
+function UpdateFirst({ minimum }: { minimum: string | undefined }) {
+  useOfficeCheck();
+  return <UpdateScreen minimum={minimum} database={phoneDatabase()} />;
 }
 
 /**
