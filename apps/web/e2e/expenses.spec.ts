@@ -4,6 +4,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
