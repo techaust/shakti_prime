@@ -380,4 +380,7 @@ The slot's database, 54331, was fresh at the start of the lane. The journeys ran
 
 ### 24-12-2026, seat 20 (lane 910), Opus 5.6 at high
 
-_The review is running: the code of the slice, its base and the five old pages are read; the database is migrated and seeded, the build runs._
+_The review is running. Confirmed so far, in the browser and on Postgres:_
+- Medium: a rule whose stop is already set for a later month offers *Stop*, promises "The stop set for February 2027 will then not happen", and is always refused with "There is no rule to stop". `main` offers no *Stop* there.
+- Medium: *Save and add another* in another year than the list's neither marks the day saved nor warns of it, so the next holiday typed on that day renames the first in silence.
+- Medium: *Use again*, and *Take out of use* on a slow line, write the row as it was read and put back what somebody has just changed.
