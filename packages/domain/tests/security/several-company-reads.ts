@@ -254,15 +254,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
         'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
-        'HolidaysPage requestCoversAllCompanies',
-      ],
+      'apps/web/src/app/(bos)/hr/holidays/page.tsx': ['HolidaysPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/hr/leave-types/page.tsx': [
         'LeaveTypesPage requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/hr/shifts/page.tsx': [
-        'ShiftsPage requestCoversAllCompanies',
-      ],
+      'apps/web/src/app/(bos)/hr/shifts/page.tsx': ['ShiftsPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/imports/new/page.tsx': [
         'NewImportPage.coversAll requestCoversAllCompanies',
       ],

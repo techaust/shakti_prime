@@ -5,7 +5,7 @@
 | Branch | `feat/vs-settings-people` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as border 2 sets it: one new read inside the companies of the request, no new write. It becomes A if the lead lets the browser give its place (question 2) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) in the cloud, Opus 5.6 at high, 24-12-2026 |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 9 (lane 583) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check by seat 5 (lane 819) and the screens by seat 5 (lane 875), in the cloud, Opus 5.6 at high, 24-12-2026 |
 | State | the five pages and the page of a new rule are built, 24-12-2026; the suites on Postgres wait for a fresh database |
 | Next step | the lead reads the early check; the screens, once `vs-shell`, `vs-money`, `vs-people` and `fu-settings-safety` are on `main` |
 
@@ -346,9 +346,15 @@ Points 1 to 7 of the checklist pass, but for Lighthouse, which CI runs; 8 waits 
 | `js-budget` | every page within its limit |
 | `pnpm format:check` | clean |
 | `test:security`, db | 121 files, 3,919 passed |
-| `test:security`, domain and web | running, no failure so far in domain at 09:28 UTC |
+| `test:security`, domain | 220 files: 3,651 passed and **1 failed, this slice's own**, in `several-company-reads.test.ts`; mended in the list alone (below) |
+| `test:security`, web | running |
+| ESLint, no warning allowed, on every folder touched | clean |
+| `pnpm copy-lint` | 1 issue, vs-people's `recordPlace.title.checkIn` (below) |
+| Links of the documents | 1 broken, `main`'s own, in `fu-label-files.md` |
 
-The slot's database, 54331, was fresh at the start of the lane. The journeys ran on it before any suite, but not on a clean one: it held rows of earlier runs of the same journeys and, between runs, my rows for the pictures, which were taken out before each run. The suites run on a fresh one.
+The slot's database, 54331, was fresh at the start of the lane. The journeys ran on it before any suite, but not on a clean one: it held rows of earlier runs of the same journeys and, between runs, my rows for the pictures, which were taken out before each run. For the suites the seat made 54331 fresh (after 08:58 UTC; it held no table when they began at 08:59): db, domain and web ran on it once, one after the other, each to its end, with no journey, seed or picture before or between.
+
+**The one failure of the suites.** `several-company-reads.test.ts` holds the list of reads that may cover several companies, and this branch had changed four of them. The new `countShiftPeople` is right as written, so the list was changed and not the read: it asks for `hr.employee.write`, which exists only over whole companies and is one grant for all of a person's companies, `employees_read` looks at no team for it, and `hr-settings.test.ts` proves that the count of two companies is the sum of the count of each. It stands under a reason of its own. The other three are the same question as before (`requestCoversAllCompanies`), on Shifts, Kinds of leave and Holidays, found under another name because the page now asks it beside its other reads. No product code changed after the suites, so the domain suite was not run again whole.
 
 **For other seats**
 - **vs-shell:** the catalogue fault above. "Clear them" (`shell.filters.clear` in `components/shell/list-filters.tsx`) reads wrong where a page has one filter. The one word *Leave types* in `shell.spec.ts` is changed to *Kinds of leave* here.
@@ -366,6 +372,7 @@ The slot's database, 54331, was fresh at the start of the lane. The journeys ran
 - Seven new button keys are added to `copy-lint.config.json`, as `CLAUDE.md` asks.
 
 **Unfinished or uncertain**
-- The whole suites on Postgres wait for a fresh database; a run started on the journeys' database was stopped and counts for nothing. The new test in `hr-settings.test.ts` has not run yet either.
+- An earlier run of the suites, begun on the journeys' database, was stopped and counts for nothing.
+- Three tests of `main` can fail by chance, because they look for digits that a random id may hold: `margins.test.ts:355`, `documents.test.ts:143` and `handover-cmc.test.ts:698`. None did in this run, and none is changed here.
 
 ## Review
