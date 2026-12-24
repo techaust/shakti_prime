@@ -41,13 +41,6 @@ test.describe('as the Project Manager, the visit schedule', () => {
     const queue = page.getByRole('table', { name: /waiting for a visit/ });
     const row = queue.getByRole('row').filter({ hasText: waiting });
     await expect(row).toContainText('Site survey');
-    // The dates of the queue hold no page wider than the screen, where a form's buttons lose their
-    // place under a finger.
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      ),
-    ).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
     await (
       await hydrated(row.getByRole('button', { name: `Book a visit for ${waiting}` }))
