@@ -98,7 +98,6 @@ describe('the returns and claims screens’ reads as actions', () => {
       'listReturnSources',
       'listCustomerProducts',
       'findClaimCustomers',
-      'readClaimVendors',
     ]);
   });
 

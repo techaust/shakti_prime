@@ -226,11 +226,8 @@ describe('a person of two roles, over all their companies', () => {
     expect(all.two).toEqual(await answers(CHANGES, TWO));
 
     expect(refused(all.one)).toEqual([]);
-    // A Store Manager works a dispatch's leftovers, and none of the rest.
-    expect(Object.keys(CHANGES).filter((name) => !refused(all.two).includes(name))).toEqual([
-      'reuseSurplus',
-      'unholdSurplus',
-    ]);
+    // The stores of the second are read there, and nothing of them is changed.
+    expect(refused(all.two)).toEqual(Object.keys(CHANGES));
   });
 
   it('reads in each what they read with it chosen', async () => {
