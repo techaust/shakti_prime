@@ -33,8 +33,10 @@ vi.mock('./return-tasks', () => ({
   ),
 }));
 vi.mock('./leftover-more', () => ({
-  LeftoverMore: ({ canWriteOff }: { canWriteOff: boolean }) => (
-    <button data-writes-off={String(canWriteOff)}>More</button>
+  LeftoverMore: ({ canWriteOff, source }: { canWriteOff: boolean; source?: string }) => (
+    <button data-writes-off={String(canWriteOff)} data-source={source}>
+      More
+    </button>
   ),
 }));
 
@@ -316,6 +318,6 @@ describe('LeftoverList', () => {
     expect(await leftovers(row, true)).toContain('/orders/1/o1');
     const text = await leftovers(row, true, false);
     expect(text).toContain('Order SO/12');
-    expect(text).not.toContain('href="/orders/');
+    expect(text).not.toContain('/orders/');
   });
 });

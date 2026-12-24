@@ -227,11 +227,11 @@ describe('a claim’s page', () => {
       supplierRmaRef: 'VE-118',
       vendorWait: { days: 14, ask: false },
     });
-    expect(await band(sent, ALL)).toContain('Sent: 18-02-2030. Their number: VE-118.');
+    expect(await band(sent, ALL)).toMatch(/Sent: 18-02-2030, \d\d:\d\d\. Their number: VE-118\./);
     expect(await band(sent, ALL)).toContain('has not answered yet');
     const late = { ...sent, vendorWait: { days: 15, ask: true } };
     expect(await band(late, ALL)).toContain('has not answered for 15 days');
-    expect(await band(late, ALL)).toContain('Sent: 18-02-2030.');
+    expect(await band(late, ALL)).toContain('Sent: 18-02-2030');
     expect(html(await ClaimBadge({ claim: late }))).toContain('Ask Vikas Electricals');
     // The step stands with its day too when the log could not be read.
     expect(html(await ClaimSteps({ claim: sent, log: undefined }))).toContain('18-02-2030');

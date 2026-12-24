@@ -83,7 +83,7 @@ const products = (who: Principal, input: Record<string, unknown>, now?: Date) =>
   asPrincipal(who, (ctx) => listCustomerProducts(ctx, input, now));
 const log = (who: Principal, claimId: string, entityId = ONE) =>
   asPrincipal(who, (ctx) => readClaimLog(ctx, { entityId, claimId }));
-const noOf = (n: number, e = ONE) => `CW-${worldOf(e).f.tag}-${String(n)}`;
+const noOf = (n: number, e = ONE) => `CW-${worldOf(e).f.tag}-${String(n).padStart(2, '0')}`;
 
 const step = (command: Parameters<typeof run>[1], e: number, claimId: string, part = {}) =>
   run<WarrantyClaimChangedDto>(worldOf(e).manager, command, { entityId: e, claimId, ...part });

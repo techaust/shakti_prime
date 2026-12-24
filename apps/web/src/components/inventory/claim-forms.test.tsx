@@ -35,7 +35,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 const words = en.warranty;
-const FAILED = { ok: false, error: 'internal' };
+const FAILED = { ok: false, error: 'internal', reference: 'R-1' };
 const ok = <T,>(data: T) => ({ ok: true, data });
 const page = () => document.body.textContent;
 
@@ -58,17 +58,17 @@ const has = (count: number, more = false): CustomerProductsDto => ({
 });
 
 /** Types into a field as a person does: React hears of the value through its own setter. */
-const type = (element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, text: string) =>
+const type = (element: HTMLInputElement, text: string) =>
   acted(() => {
     const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value');
     set?.set?.call(element, text);
     element.dispatchEvent(new Event('input', { bubbles: true }));
     element.dispatchEvent(new Event('change', { bubbles: true }));
   });
-const field = <E extends HTMLElement>(id: string): E => {
+const field = (id: string): HTMLInputElement => {
   const found = document.getElementById(id);
   if (found === null) throw new Error(`no field ${id}`);
-  return found as E;
+  return found as HTMLInputElement;
 };
 const radio = (words: string): HTMLInputElement => {
   const found = [...document.querySelectorAll<HTMLInputElement>('input[type="radio"]')].find(
@@ -83,6 +83,24 @@ const rest = async () => {
   await new Promise((resolve) => setTimeout(resolve, 350));
   await settled();
 };
+
+// jsdom has neither; the boxes and the notices ask for them.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe = vi.fn();
+    unobserve = vi.fn();
+    disconnect = vi.fn();
+  },
+);
+window.matchMedia = (media) =>
+  ({
+    matches: false,
+    media,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }) as unknown as MediaQueryList;
+Element.prototype.scrollIntoView = () => undefined;
 
 beforeEach(() => {
   reads.readCompanyHubs.mockResolvedValue(
@@ -122,7 +140,7 @@ describe('Start a warranty claim', () => {
       }),
     );
     await mount(<NewClaimForm companies={{ 1: 'First' }} back={{ href: '/x', label: 'Back' }} />);
-    await type(field<HTMLInputElement>('claim-customer'), 'Hari');
+    await type(field('claim-customer'), 'Hari');
     await rest();
     const found = document.querySelector<HTMLElement>('[role="option"]');
     if (found === null) throw new Error('no customer was found');
@@ -148,11 +166,12 @@ describe('Start a warranty claim', () => {
     await settled();
     expect(page()).not.toContain(en.errors.internal);
     await click(radio('PMP-1'));
-    await type(field<HTMLTextAreaElement>('claim-new-fault'), 'It does not start.');
+    await type(field('claim-new-fault'), 'It does not start.');
     writes.raiseWarrantyClaim.mockResolvedValue(FAILED);
     await click(button(words.begin.submit));
     expect(writes.raiseWarrantyClaim).toHaveBeenCalledWith(
       expect.objectContaining({ entityId: 1, serialId: 's1' }),
+      expect.any(String),
     );
   });
 
@@ -163,13 +182,13 @@ describe('Start a warranty claim', () => {
     reads.listCustomerProducts.mockResolvedValueOnce(
       ok({ ...has(0), products: [product(77)] }),
     );
-    await type(field<HTMLInputElement>('claim-product-search'), 'PMP-77');
+    await type(field('claim-product-search'), 'PMP-77');
     await rest();
     expect(reads.listCustomerProducts).toHaveBeenLastCalledWith({ accountId: 'a1', q: 'PMP-77' });
     await click(radio('PMP-77'));
 
     reads.listCustomerProducts.mockResolvedValueOnce(ok(has(0)));
-    await type(field<HTMLInputElement>('claim-product-search'), 'nothing like it');
+    await type(field('claim-product-search'), 'nothing like it');
     await rest();
     expect(radio('PMP-77').checked).toBe(true);
     expect(page()).toContain(words.products.noneFound);
@@ -216,29 +235,30 @@ describe('the forms of a claim', () => {
   it('chooses no hub and no bin for the person, and sends the ones they chose', async () => {
     await mount(<ReplaceDialog {...ask()} />);
     await settled();
-    expect(field<HTMLSelectElement>('claim-from-bin-hub').value).toBe('');
+    expect(field('claim-from-bin-hub').value).toBe('');
     expect(page()).not.toContain('On the road');
-    await type(field<HTMLInputElement>('claim-new-serial'), 'PMP-9');
+    await type(field('claim-new-serial'), 'PMP-9');
     await click(radio(words.ask.faultyBack));
     await click(button(words.ask.replaceSubmit));
     expect(writes.replaceWarranty).not.toHaveBeenCalled();
     expect(page()).toContain(words.ask.hubMissing);
 
-    await type(field<HTMLSelectElement>('claim-from-bin-hub'), 'h2');
+    await type(field('claim-from-bin-hub'), 'h2');
     await settled();
-    expect(field<HTMLSelectElement>('claim-from-bin').value).toBe('');
+    expect(field('claim-from-bin').value).toBe('');
     // The faulty one is offered the same hub, and its bin is still to say.
-    expect(field<HTMLSelectElement>('claim-faulty-bin-hub').value).toBe('h2');
-    expect(field<HTMLSelectElement>('claim-faulty-bin').value).toBe('');
+    expect(field('claim-faulty-bin-hub').value).toBe('h2');
+    expect(field('claim-faulty-bin').value).toBe('');
     await click(button(words.ask.replaceSubmit));
     expect(writes.replaceWarranty).not.toHaveBeenCalled();
 
-    await type(field<HTMLSelectElement>('claim-from-bin'), 'h2-s');
-    await type(field<HTMLSelectElement>('claim-faulty-bin'), 'h2-q');
+    await type(field('claim-from-bin'), 'h2-s');
+    await type(field('claim-faulty-bin'), 'h2-q');
     writes.replaceWarranty.mockResolvedValue(FAILED);
     await click(button(words.ask.replaceSubmit));
     expect(writes.replaceWarranty).toHaveBeenCalledWith(
       expect.objectContaining({ fromBinId: 'h2-s', faultyBinId: 'h2-q' }),
+      expect.any(String),
     );
   });
 
@@ -253,7 +273,7 @@ describe('the forms of a claim', () => {
     await settled();
     expect(field('claim-vendor').textContent).toContain('Vikas');
 
-    await type(field<HTMLSelectElement>('claim-send-bin-hub'), 'h1');
+    await type(field('claim-send-bin-hub'), 'h1');
     await settled();
     expect(document.getElementById('claim-send-bin')).toBeNull();
     await click(button(en.common.tryAgain));
@@ -267,7 +287,7 @@ describe('the vendor’s answer', () => {
   it('says beside the number why the product that came ends no claim, and goes there', async () => {
     await mount(<AnswerDialog {...ask({ state: 'rma_raised', vendor: 'Vikas' })} />);
     await click(radio(words.ask.newOne));
-    const came = field<HTMLInputElement>('claim-came-serial');
+    const came = field('claim-came-serial');
     await type(came, 'PMP-9');
     writes.settleWarrantyClaim.mockResolvedValue({
       ok: false,

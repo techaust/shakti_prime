@@ -2,7 +2,7 @@
 
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { FailureWords } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 
 /**
@@ -28,13 +28,13 @@ export function ChoicesState({
   if (data !== undefined) return null;
   return (
     <div className="flex flex-col items-start gap-2">
-      <div aria-live="polite">
-        {failure === undefined || pending ? (
-          <p className="text-text-muted">{waiting}</p>
-        ) : (
-          <FailureWords failure={failure} />
-        )}
-      </div>
+      {failure === undefined || pending ? (
+        <p role="status" className="text-text-muted">
+          {waiting}
+        </p>
+      ) : (
+        <FailureMessage failure={failure} />
+      )}
       {missing === undefined ? null : (
         <p role="alert" className="text-danger">
           {missing}
