@@ -1,6 +1,6 @@
 seat: 6
 max_agents: 2
-updated: 24-12-2026 01:01 UTC
+updated: 24-12-2026 01:34 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 799
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-lockfile-judged.md
 wait_for: report: fu-lockfile-judged fixes
 done_when: review: fu-lockfile-judged check
 note: The check of the fixes of both reviews, short: your 1, 2 and 3 again with the real pnpm and both looks, and new ones of the same family (what else in a registry package's entry decides which command runs: its name, bin, os, engines, peers, a hoisted name); an ordinary bump of each form pnpm writes still passes with no label. Verdict: may it go to the owner's label. The owner reads this once.
+
+lane: 839
+role: review
+branch: fix/fu-leave-cancel
+run_file: docs/runs/phase7/fu-leave-cancel.md
+wait_for: none
+done_when: review: fu-leave-cancel check
+note: After the guard on package updates. The check of the fixes of both reviews, by data: the days that stay after a changed shift or holiday are the same number in the dialog, the balance, the board, attendance and the salary sheet; whoever books visits reads leave from today on and nothing before, by no way; HR's reason is read by the person and HR alone, not in the audit trail nor in an event; a visit moved ahead for the same person names the leave; the person is told. Verdict: may it merge.
