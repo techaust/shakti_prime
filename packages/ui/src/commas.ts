@@ -19,6 +19,8 @@ export function withoutCommas(text: string): string | undefined {
 export function commaProblem(text: string): { withPoint?: string } | undefined {
   const plain = text.replaceAll(/[\s₹]/g, '');
   if (!/^-?[\d.,]*\d[\d.,]*$/.test(plain) || withoutCommas(plain) !== undefined) return undefined;
-  const one = /^(-?\d*),(\d{1,2})$/.exec(plain) ?? /^(-?0),(\d+)$/.exec(plain);
-  return one === null ? {} : { withPoint: `${one[1] || '0'}.${one[2] ?? ''}` };
+  const one = /^(-?)(\d*),(\d{1,2})$/.exec(plain) ?? /^(-?)(0),(\d+)$/.exec(plain);
+  if (one === null) return {};
+  const [, sign = '', whole = '', rest = ''] = one;
+  return { withPoint: `${sign}${whole === '' ? '0' : whole}.${rest}` };
 }
