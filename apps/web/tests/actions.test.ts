@@ -376,7 +376,7 @@ describe('server actions (AUDIT M41)', () => {
       const [mail] = send.mock.calls[0] ?? [];
       expect(mail?.to).toBe(target.email);
       expect(mail?.subject).toBe('Your Shakti Prime authenticator app was reset');
-      expect(mail?.text).toMatch(/^Hello Meena,/);
+      expect(mail?.text).toContain('\n\nMeena, your authenticator app was reset\n\n');
 
       // Nothing left to reset: the answer is the same and no second email goes out.
       ok(await resetTwoFactor({ userId: target.id }));
@@ -918,18 +918,25 @@ describe('command and query actions answer a result, never a thrown error (revie
     expect(await ids()).toEqual([]);
   });
 
-  it('search the palette for a stock reader: serials and orders, no customers, quotes or people of that name', async () => {
+  it('search the palette for a stock reader: serials, customers and orders of their company, no quotes or people of that name', async () => {
     // H4: `searchReach()` opens the palette's search to every holder of `inventory.stock.read` for
     // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
-    // `crm.account.read`, orders by number, the rows `/orders` already shows; quotes and team
-    // members stay behind their own grants.
+    // `crm.account.read`, every customer of the company and orders by number, the rows `/customers`
+    // and `/orders` already show; quotes and team members stay behind their own grants.
     const tag = `IHPAL${testTag(12)}`.toUpperCase();
     const im = await createTestPrincipal('inventory_manager', [1]);
+    const person = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
+      name: `Person ${tag}`,
+    });
     expect(hasGrant(im.permissions, 'crm.lead.read', 'own')).toBe(false);
     expect(hasGrant(im.permissions, 'crm.account.read', 'own')).toBe(true);
     expect(hasGrant(im.permissions, 'admin.users.write', 'all')).toBe(false);
-    const [item, serial] = [newId(), newId()];
+    const [item, serial, customer] = [newId(), newId(), newId()];
     await asMigrator(async (m) => {
+      await m`insert into accounts (id, type, name, created_by)
+              values (${customer}, 'farm', ${`Customer ${tag}`}, ${im.id})`;
+      await m`insert into account_entities (id, account_id, entity_id, created_by)
+              values (${newId()}, ${customer}, 1, ${im.id})`;
       await m`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, is_active)
               values (${item}, ${tag}, ${`Palette pump ${tag}`}, 'pump', '8413', 'nos', true, false)`;
       await m`insert into serials (id, entity_id, item_id, serial_no, state, created_by)
@@ -937,18 +944,34 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
     try {
       request.principal = im;
-      const found = ok(await searchPalette({ q: tag.slice(-6) })).found;
-      expect(found.serials.map((s) => s.id)).toEqual([serial]);
-      expect(found.customers).toEqual([]);
-      expect(found.quotes).toEqual([]);
-      expect(found.orders).toEqual([]);
-      expect(found.people).toEqual([]);
+      const found = async () => {
+        const f = ok(await searchPalette({ q: tag })).found;
+        return {
+          serials: f.serials.map((x) => x.id),
+          customers: f.customers.map((x) => x.id),
+          quotes: f.quotes.length,
+          orders: f.orders.length,
+          people: f.people.map((x) => x.id),
+        };
+      };
+      const none = { serials: [], customers: [], quotes: 0, orders: 0, people: [] };
+      expect(await found()).toEqual({ ...none, serials: [serial], customers: [customer] });
+      // Nobody in another company finds them, nor does whoever reads neither customers nor stock.
+      request.principal = await createTestPrincipal('inventory_manager', [2]);
+      expect(await found()).toEqual(none);
+      request.principal = await createTestPrincipal('hr_admin', [1]);
+      expect(await found()).toEqual(none);
+      // The person of that name is there to be found, by whoever keeps the team members.
+      request.principal = await createTestPrincipal('executive', [1]);
+      expect((await found()).people).toEqual([person.id]);
     } finally {
       await asMigrator((m) =>
         m.begin(async (tx) => {
           await tx`set local session_replication_role = replica`;
           await tx`delete from serials where id = ${serial}`;
           await tx`delete from items where id = ${item}`;
+          await tx`delete from account_entities where account_id = ${customer}`;
+          await tx`delete from accounts where id = ${customer}`;
         }),
       );
     }
@@ -1039,12 +1062,12 @@ describe('command and query actions answer a result, never a thrown error (revie
     try {
       const invited = ok(await inviteUser(invite, crypto.randomUUID()));
       expect(invited).toMatchObject({ email, status: 'invited' });
-      // The mail says who invited the person and for which company, and only theirs.
+      // The mail says who invited the person, for which company and as what, and only theirs.
       const mail = send.mock.calls[0]?.[0];
       expect(mail?.to).toBe(email);
       expect(mail?.subject).toBe(`${inviter?.name ?? ''} invited you to Shakti Prime`);
       expect(mail?.text).toContain(
-        `the daily work of ${company?.brand_name ?? ''}. Open this link`,
+        `the daily work of ${company?.brand_name ?? ''}.\n\nYour role is Accounts.\n\nChoose your password:\n`,
       );
     } finally {
       send.mockRestore();

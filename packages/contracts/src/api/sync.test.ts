@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newId } from '../ids';
 import { API_FIXTURES, IDS } from './fixtures';
 import { SyncPullQuery, SyncPullResponse, SyncPushRequest, SyncPushResponse } from './sync';
+import { SYNC_RECORD_SCHEMAS } from './sync-records';
 
 const push = API_FIXTURES['sync.push'].request as { commands: Record<string, unknown>[] };
 
@@ -20,6 +21,31 @@ describe('sync pull', () => {
   it('sends a removal without a record', () => {
     const response = SyncPullResponse.parse(API_FIXTURES['sync.pull'].response);
     expect(response.changes.find((c) => c.op === 'delete')).not.toHaveProperty('record');
+  });
+});
+
+describe('a check-in in the pull', () => {
+  const record = {
+    entityId: 2,
+    type: 'office_in',
+    occurredAt: '2026-11-28T04:30:00Z',
+    attendanceSiteId: null,
+    projectId: null,
+    siteId: null,
+  };
+
+  it('is when, in or out, and where, and takes no photo, coordinates or distance', () => {
+    expect(SYNC_RECORD_SCHEMAS.attendance_events.safeParse(record).success).toBe(true);
+    for (const extra of [
+      { selfieFileId: IDS.commandA },
+      { lat: 26.45, lng: 74.63 },
+      { distanceM: 431 },
+      { needsReview: true },
+    ]) {
+      expect(SYNC_RECORD_SCHEMAS.attendance_events.safeParse({ ...record, ...extra }).success).toBe(
+        false,
+      );
+    }
   });
 });
 

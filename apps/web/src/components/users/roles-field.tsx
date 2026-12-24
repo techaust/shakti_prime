@@ -39,8 +39,11 @@ export function RolesField({
   teamOptions: TeamOptionsDto;
   /** The roles the person has now; none for an invitation. */
   current?: readonly EntityRoleDto[];
-  /** The person's open leads by company; undefined while they are being counted. */
-  openLeads?: readonly OpenLeadsDto[] | undefined;
+  /**
+   * The person's open leads by company; undefined while they are being counted, null for whoever
+   * does not see every lead.
+   */
+  openLeads?: readonly OpenLeadsDto[] | null | undefined;
   /** Opens Move all leads for one company, before the access there is taken away. */
   onMoveLeads?: (entityId: number) => void;
   choices: RoleChoices;
@@ -90,7 +93,13 @@ export function RolesField({
             </Field>
             {choice.roleKey !== '' ? null : (
               <LeadsStaying
-                count={openLeads?.find((x) => x.entityId === c.id)?.openLeads ?? 0}
+                count={
+                  // Not known to whoever does not see every lead: they are told so where the person
+                  // works now, and nothing where they never did.
+                  openLeads === null && current.some((r) => r.entityId === c.id)
+                    ? null
+                    : (openLeads?.find((x) => x.entityId === c.id)?.openLeads ?? 0)
+                }
                 onMove={
                   onMoveLeads === undefined
                     ? undefined
@@ -115,12 +124,16 @@ export function RolesField({
                         c.id,
                         current,
                         teamOptions,
-                        openLeads === undefined
-                          ? undefined
-                          : (openLeads.find((x) => x.entityId === c.id)?.openLeads ?? 0),
+                        openLeads
+                          ? (openLeads.find((x) => x.entityId === c.id)?.openLeads ?? 0)
+                          : undefined,
                       )}
                       noTeams={teams.length === 0}
                     />
+                    {/* Somebody who had left the company may still own leads there. */}
+                    {openLeads === null && !current.some((r) => r.entityId === c.id)
+                      ? ` ${t('note.leadsNotSeen')}`
+                      : null}
                   </span>
                 }
               >
@@ -146,13 +159,16 @@ export function RolesField({
   );
 }
 
-/** Under No access: the open leads the person has there stay with them, and the way to move them. */
+/**
+ * Under No access: the open leads the person has there stay with them, and the way to move them; or
+ * that nobody can say, when the count is not known.
+ */
 function LeadsStaying({
   count,
   company,
   onMove,
 }: {
-  count: number;
+  count: number | null;
   company: string;
   onMove: (() => void) | undefined;
 }) {
@@ -160,7 +176,9 @@ function LeadsStaying({
   return (
     // Read out when it comes: the choice above it brings it.
     <div aria-live="polite" className="contents">
-      {count === 0 ? null : (
+      {count === 0 ? null : count === null ? (
+        <p className="text-text-muted">{t('leavesLeadsNotSeen')}</p>
+      ) : (
         <div className="flex flex-col items-start gap-2">
           <p className="text-warning">{t('leavesLeads', { count })}</p>
           {onMove === undefined ? null : (

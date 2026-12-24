@@ -23,6 +23,7 @@ describe('the sync collections registry', () => {
     expect(at('reference')).toBe(0);
     expect(at('projects')).toBeLessThan(at('project_milestones'));
     expect(at('projects')).toBeLessThan(at('customer_sites'));
+    expect(at('attendance_sites')).toBeLessThan(at('attendance_events'));
   });
 
   it('lets a phone push only commands of the registry, each listed once, with a rule to follow', () => {

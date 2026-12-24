@@ -29,6 +29,8 @@ const NAMES_A_FIELD = [
   "packages/domain/src/commands/admin/invite-user.ts: field: 'email'",
   // A company's GSTIN that another company of the group has.
   "packages/domain/src/commands/org/update-entity.ts: field: 'gstin'",
+  // A claim's line of a day still to come.
+  'packages/domain/src/commands/finance/expenses.ts: field: `lines.${String(position)}.spentOn`',
   // A claim's line whose project the person does not read.
   'packages/domain/src/commands/finance/expenses.ts: field: `lines.${String(position)}.projectId`',
 ];

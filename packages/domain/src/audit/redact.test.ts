@@ -356,4 +356,12 @@ describe('withoutPersonalDetails', () => {
     expect(withoutPersonalDetails(null)).toBeNull();
     expect(withoutPersonalDetails({ name: null })).toEqual({ name: null });
   });
+
+  it('keeps nothing of what the page showed', () => {
+    const seen = { notes: 'Call Ramesh ******5670, plot 4 Chomu', lines: [{ unitRate: '88' }] };
+    expect(withoutPersonalDetails({ orderId: 'o', note: 'By road', seen })).toEqual({
+      orderId: 'o',
+      note: 'removed',
+    });
+  });
 });

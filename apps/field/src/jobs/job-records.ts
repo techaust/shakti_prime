@@ -10,11 +10,17 @@ import type {
   SyncSurveyPhotoRecord,
   SyncSurveyRecord,
 } from '@shakti/contracts';
-import { useEffect, useState } from 'react';
+import { use, useEffect, useState } from 'react';
+import { dayKey } from '../dates';
+import { ShownContext } from '../navigation/shown';
 import type { SyncEngine } from '../sync/engine';
 import type { SignatureModel } from '../sync/models';
 import { SYNC_TABLES } from '../sync/schema';
 import { useSyncStatus } from '../sync/sync-context';
+import { readSigned } from './signed';
+
+// The two as the screens not rebuilt yet write a day and an hour.
+export { dayKey as istDay, hourOf as istTime } from '../dates';
 
 /**
  * F3: the person's jobs as the job screens show them (docs/03-roadmap-appendix/phase4.md §8.4):
@@ -46,9 +52,21 @@ export interface JobRecords {
   surveys: WithId<SyncSurveyRecord>[];
   surveyPhotos: WithId<SyncSurveyPhotoRecord>[];
   material: WithId<SyncMaterialIssueRecord>[];
-  /** The customers' signatures taken on this phone by the person; F5: with their photo's id. */
-  signatures: { projectId: string; signerName: string; recordedAt: string; photoId: string }[];
+  /**
+   * The customers' signatures taken on this phone: the person's own still on it, F5: with their
+   * photo's id, and those the office has (`signed.ts`).
+   */
+  signatures: {
+    projectId: string;
+    signerName: string | undefined;
+    recordedAt: string;
+    photoId: string;
+    /** On its way to the office, held for the person in To check, or at the office. */
+    state: 'waiting' | 'toCheck' | 'sent';
+  }[];
   waiting: Waiting[];
+  /** The names of the person's companies, by number. */
+  companies: Readonly<Record<number, string>>;
 }
 
 export const NO_RECORDS: JobRecords = {
@@ -64,21 +82,27 @@ export const NO_RECORDS: JobRecords = {
   material: [],
   signatures: [],
   waiting: [],
+  companies: {},
 };
 
 /** The records as they are now; `useJobRecords` keeps a screen's up to date. */
-export async function readJobRecords(engine: SyncEngine, owner?: string): Promise<JobRecords> {
+export async function readJobRecords(engine: SyncEngine): Promise<JobRecords> {
   const db = engine.database;
   const rows = async <T>(table: string): Promise<WithId<T>[]> =>
     (await db.get(table).query().fetch()).map((r) => ({
       ...(JSON.parse(String(r._getRaw('record'))) as T),
       id: r.id,
     }));
-  const signatures = await db
-    .get<SignatureModel>(SYNC_TABLES.signatures)
-    .query(...(owner === undefined ? [] : [Q.where('owner', owner)]))
-    .fetch();
-  const waiting = await engine.waitingCommands();
+  const companies = await db.get(SYNC_TABLES.reference).query(Q.where('kind', 'company')).fetch();
+  const signatures = await db.get<SignatureModel>(SYNC_TABLES.signatures).query().fetch();
+  const waiting = await engine.unseenCommands();
+  const held = new Set(
+    (await engine.toCheck())
+      .filter((c) => c.name === 'projects.handover.sign')
+      .flatMap((c) => c.photos),
+  );
+  const onPhone = new Set(signatures.map((s) => s.photoId));
+  const signed = Object.entries(await readSigned(db));
   return {
     read: true,
     projects: await rows<SyncProjectRecord>(SYNC_TABLES.projects),
@@ -90,48 +114,61 @@ export async function readJobRecords(engine: SyncEngine, owner?: string): Promis
     surveys: await rows<SyncSurveyRecord>(SYNC_TABLES.surveys),
     surveyPhotos: await rows<SyncSurveyPhotoRecord>(SYNC_TABLES.surveyPhotos),
     material: await rows<SyncMaterialIssueRecord>(SYNC_TABLES.materialIssues),
-    signatures: signatures
-      .map((s) => ({
-        projectId: s.projectId,
-        signerName: s.signerName,
-        recordedAt: s.recordedAt,
-        photoId: s.photoId,
-      }))
-      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
+    signatures: [
+      ...signatures
+        .filter((s) => s.owner === engine.owner)
+        .map(({ projectId, signerName, recordedAt, photoId }) => ({
+          projectId,
+          signerName,
+          recordedAt,
+          photoId,
+          state: held.has(photoId) ? ('toCheck' as const) : ('waiting' as const),
+        })),
+      // Its row left the phone as the office took it.
+      ...signed
+        .filter(([, { photoId }]) => !onPhone.has(photoId))
+        .map(([projectId, { signerName, recordedAt, photoId }]) => ({
+          projectId,
+          signerName,
+          recordedAt,
+          photoId,
+          state: 'sent' as const,
+        })),
+    ].sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
     waiting: waiting.map((w) => ({
       recordId: w.recordId,
       name: w.name,
       input: w.input,
       photos: w.photos,
     })),
+    companies: Object.fromEntries(
+      companies.map((r) => {
+        const company = JSON.parse(String(r._getRaw('record'))) as {
+          entityId: number;
+          brandName: string;
+        };
+        return [company.entityId, company.brandName];
+      }),
+    ),
   };
 }
 
-/** The records, read on the screen's first show and again after each sync or local change. */
-export function useJobRecords(engine: SyncEngine, owner?: string, version = 0): JobRecords {
+/** The records, read each time the screen shows and again after each sync or local change. */
+export function useJobRecords(engine: SyncEngine, version = 0): JobRecords {
   const status = useSyncStatus(engine);
+  // Read again as the screen comes back: another one may have changed what the phone holds.
+  const shown = use(ShownContext);
   const [records, setRecords] = useState<JobRecords>(NO_RECORDS);
   useEffect(() => {
     let live = true;
-    void readJobRecords(engine, owner).then((read) => {
+    void readJobRecords(engine).then((read) => {
       if (live) setRecords(read);
     });
     return () => {
       live = false;
     };
-  }, [engine, owner, status.lastSyncedAt, status.waiting, status.toCheck, version]);
+  }, [engine, status.lastSyncedAt, status.waiting, status.toCheck, version, shown]);
   return records;
-}
-
-/** A day in India, `YYYY-MM-DD`, of an instant. */
-export function istDay(at: Date | string): string {
-  const date = typeof at === 'string' ? new Date(at) : at;
-  return new Date(date.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
-}
-
-/** A time of day in India, `HH:MM`. */
-export function istTime(at: string): string {
-  return new Date(Date.parse(at) + 5.5 * 60 * 60 * 1000).toISOString().slice(11, 16);
 }
 
 /** Commands of a name waiting for a record, or for a project. */
@@ -145,9 +182,9 @@ export function waitingFor(
 
 /** Today's visits in time order (the person's own), each marked done when it is, or waits so. */
 export function todaysVisits(records: JobRecords, now: Date) {
-  const today = istDay(now);
+  const today = dayKey(now);
   return records.slots
-    .filter((s) => istDay(s.startsAt) === today)
+    .filter((s) => dayKey(s.startsAt) === today)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .map((slot) => ({
       slot,
@@ -168,6 +205,10 @@ export interface LocalSurvey {
   state: 'open' | 'submitted';
   /** The person submitted it and the office has not answered yet. */
   submitWaiting: boolean;
+  /** When the office had it submitted, or null. */
+  submittedAt: string | null;
+  /** When the newest answer that is saved was given, or null with none. */
+  savedAt: string | null;
   photos: {
     /** The record id of the survey photo. */
     id: string;
@@ -218,12 +259,18 @@ export function localSurvey(records: JobRecords, projectId: string): LocalSurvey
       photoId: w.photos[0] ?? null,
     }));
   const firstSave = saves[0];
+  const times = [
+    ...Object.values(server?.answeredAt ?? {}),
+    ...saves.flatMap((s) => Object.values((s.input.editedAt ?? {}) as Record<string, string>)),
+  ].sort();
   return {
     id: server?.id ?? (firstSave === undefined ? null : String(firstSave.input.surveyId)),
     kind,
     answers,
     state: server?.state ?? 'open',
     submitWaiting,
+    submittedAt: server?.submittedAt ?? null,
+    savedAt: times.at(-1) ?? null,
     photos: [...fromOffice, ...added.filter((a) => !fromOffice.some((o) => o.id === a.id))],
   };
 }

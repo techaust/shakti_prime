@@ -12,6 +12,7 @@ Each month's days, leave, time beyond the shift, incentives and reimbursed claim
 
 ## Good to know
 
+- Leave cancelled after the sheet was made shows when you check the month, if it changed the figures. Make the next version to carry it.
 - A sheet is never changed once made. The CA reads what changed on each later version.
 - Someone paid an incentive in the month who is not on the staff list stops the sheet. Add them under [Staff](/hr/people) first.
 - A check-in still waiting for review shows as not yet decided.

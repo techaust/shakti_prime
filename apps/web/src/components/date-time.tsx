@@ -29,6 +29,6 @@ export function momentValues(value: Date | string): {
   const date = typeof value === 'string' ? new Date(value) : value;
   return {
     when: formatDateTime(date),
-    time: (chunks) => <time dateTime={date.toISOString()}>{chunks}</time>,
+    time: () => <DateTime value={date} />,
   };
 }
