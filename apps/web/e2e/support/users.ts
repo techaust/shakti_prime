@@ -1824,6 +1824,7 @@ export const HOME_JOURNEY = {
   entityId: 4,
   company: 'RCREF',
   team: 'Home journey team',
+  quietTeam: 'Home journey quiet team',
   people: {
     lead: 'Vijay Tanwar',
     caller: 'Meera Sharma',

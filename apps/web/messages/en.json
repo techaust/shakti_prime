@@ -1613,8 +1613,7 @@
         "left": "Left",
         "to_leave": "To leave",
         "new_leads": "New leads",
-        "late": "Late",
-        "none": "No name"
+        "late": "Late"
       },
       "tone": {
         "done": "Done",
@@ -1653,11 +1652,9 @@
       "allSteps": "All {count} in Converting"
     },
     "quiet": {
-      "title": "Nobody waits for you right now",
       "plain": "Nothing waits for you right now.",
       "callback": "Your next callback is with {who}, {when}.",
       "visit": "The next visit today is at {time}.",
-      "dispatch": "{count, plural, one {# dispatch is ready to leave.} other {# dispatches are ready to leave.}}",
       "seeQuotes": "{count, plural, one {See the # quote with no answer} other {See the # quotes with no answer}}",
       "reports": "Open reports",
       "nothing": "New leads and callbacks show here as they come in.",
@@ -1789,17 +1786,17 @@
           "details": "The first was packed {when}."
         },
         "purchase_orders_to_approve": {
-          "one": "Purchase order {number} needs approval",
+          "one": "A purchase order to {who} needs approval",
           "many": "{count, plural, one {# purchase order needs approval} other {# purchase orders need approval}}",
-          "detail": "From {who}, drafted {when}.",
+          "detail": "Purchase order {number}, drafted {when}.",
           "details": "The oldest was drafted {when}.",
-          "amount": "From {who}, {amount}, drafted {when}.",
+          "amount": "Purchase order {number} for {amount}, drafted {when}.",
           "cannot": "An Executive or the Inventory Manager approves."
         },
         "purchase_orders_late": {
-          "one": "Purchase order {number} is late",
+          "one": "Goods from {who} are late",
           "many": "{count, plural, one {# purchase order is late} other {# purchase orders are late}}",
-          "detail": "From {who}.",
+          "detail": "Purchase order {number}, late since {time}.",
           "details": "The oldest has been late since {time}."
         },
         "price_lists_unpriced": {
@@ -1963,7 +1960,6 @@
       "rest": "Everything else on this page is up to date.",
       "again": "Try again",
       "names": {
-        "title": "the title",
         "day": "your day",
         "waiting": "what waits for you",
         "suggestions": "the assistants’ suggestions",

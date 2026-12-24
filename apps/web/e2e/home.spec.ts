@@ -181,7 +181,7 @@ test.describe('a sales team lead', () => {
     // The period is a choice of the table; the figures and the target follow it.
     await hydrated(page.getByRole('radio', { name: 'This month' }));
     await page
-      .getByRole('radiogroup', { name: 'Period' })
+      .getByRole('group', { name: 'Period' })
       .getByText('This month', { exact: true })
       .click();
     await expect(page).toHaveURL(/period=month/);
@@ -205,7 +205,7 @@ test.describe('a General Manager', () => {
     await openHome(page);
     await expect(title(page, 'Today')).toBeVisible();
     const past = page.getByRole('region', { name: 'Past its limit' });
-    await expect(past.getByText(/^Purchase order .* is late$/)).toBeVisible();
+    await expect(past.getByText('Goods from Marudhar Cables are late')).toBeVisible();
     await expect(past.getByText(/^\d+ projects are late$/)).toBeVisible();
     // The page's one main button is the first line's.
     await expect(past.getByRole('link').first()).toBeVisible();
@@ -282,8 +282,9 @@ test.describe('an Executive', () => {
     await money.getByRole('link', { name: 'See who owes' }).click();
     await expect(title(page, '3 customers are past due')).toBeVisible();
     await expect(records(page)).toHaveCount(3);
-    await expect(records(page).first()).toContainText('Jain Agencies, Kotputli');
-    await expect(records(page).first()).toContainText('71 days late');
+    // The one who has owed longest comes first, with how long and how much.
+    await expect(records(page).first()).toContainText('Jain Agencies is past due');
+    await expect(records(page).first()).toContainText('71 days late · ₹60,000 is past its date.');
   });
 });
 

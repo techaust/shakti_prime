@@ -97,15 +97,21 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
       await clear(tx);
       const by = p.executive;
 
-      const [found] = await tx<{ id: string }[]>`
-        select id from teams where entity_id = ${E} and name = ${HOME_JOURNEY.team}`;
-      const team = found?.id ?? next();
-      if (found === undefined) {
-        await tx`insert into teams (id, entity_id, name) values (${team}, ${E}, ${HOME_JOURNEY.team})`;
-      }
+      const teamOf = async (name: string, people: string[]): Promise<string> => {
+        const [found] = await tx<{ id: string }[]>`
+          select id from teams where entity_id = ${E} and name = ${name}`;
+        const made = found?.id ?? next();
+        if (found === undefined) {
+          await tx`insert into teams (id, entity_id, name) values (${made}, ${E}, ${name})`;
+        }
+        await tx`update user_entity_roles set team_id = ${made}
+                  where entity_id = ${E} and user_id = any(${people}::uuid[])`;
+        return made;
+      };
       const members = [p.caller, p.converter, p.lead, p.second, p.third];
-      await tx`update user_entity_roles set team_id = ${team}
-                where entity_id = ${E} and user_id = any(${members}::uuid[])`;
+      const team = await teamOf(HOME_JOURNEY.team, members);
+      // The converter for whom little waits is in a team that has set them no target.
+      const quietTeam = await teamOf(HOME_JOURNEY.quietTeam, [p.quiet]);
       await tx`update users set status = 'active' where id = any(${members}::uuid[])`;
 
       const [stages, outcomes, warehouses, items] = await Promise.all([
@@ -173,10 +179,11 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
         person: string,
         due: number,
         done = false,
+        its: string | null = team,
       ) => {
         await tx`insert into tasks (id, entity_id, opportunity_id, account_id, assignee_id, team_id, kind,
                                     due_at, state, done_at, created_by)
-          values (${next()}, ${E}, ${lead}, ${who.account}, ${person}, ${team}, 'callback', ${t(due)},
+          values (${next()}, ${E}, ${lead}, ${who.account}, ${person}, ${its}, 'callback', ${t(due)},
                   ${done ? 'done' : 'open'}, ${done ? t(due + 10 * MINUTE) : null}, ${by})`;
       };
       const chat = async (lead: string, who: Customer, since: Date | 'infinity') => {
@@ -466,16 +473,16 @@ export async function ensureHomeJourney(p: HomePeople, now = new Date()): Promis
 
       // The converter for whom little waits: one callback this afternoon, one made, one quote unanswered.
       const bhanwar = await customer('Bhanwar Singh', 'Phulera');
-      const quiet = await lead(bhanwar, p.quiet, -9 * DAY, { team: null, calledAt: -8 * DAY });
-      await callback(quiet, bhanwar, p.quiet, -50 * MINUTE, true);
-      await callback(quiet, bhanwar, p.quiet, 4.5 * HOUR);
+      const quiet = await lead(bhanwar, p.quiet, -9 * DAY, { team: quietTeam, calledAt: -8 * DAY });
+      await callback(quiet, bhanwar, p.quiet, -50 * MINUTE, true, quietTeam);
+      await callback(quiet, bhanwar, p.quiet, 4.5 * HOUR, false, quietTeam);
       await quote(quiet, bhanwar, 154_000, 6 * DAY, -2 * DAY);
 
       // The caller one part of whose Home cannot be read: a chat with a time no clock knows, which
       // only their own list of chats holds.
       const failing = await customer('Pema Ram', 'Bagru');
       const failings = await lead(failing, p.failing, -6 * DAY, { team: null, calledAt: -5 * DAY });
-      await callback(failings, failing, p.failing, 3 * HOUR);
+      await callback(failings, failing, p.failing, 3 * HOUR, false, null);
       await chat(failings, failing, 'infinity');
     }),
   );
