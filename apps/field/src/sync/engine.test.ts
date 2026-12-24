@@ -45,11 +45,11 @@ function job(office: FakeOffice, steps = 3): Job {
   return { projectId, siteId, steps: stepIds };
 }
 
-function phone(office: FakeOffice, by = PERSON, owner?: string): SyncEngine {
+function phone(office: FakeOffice, by = PERSON, owner = by): SyncEngine {
   n += 1;
   return createSyncEngine(memoryDatabase(`phone-${String(n)}`), office.transport(by), {
     now: office.now,
-    ...(owner === undefined ? {} : { owner }),
+    owner,
   });
 }
 
@@ -81,6 +81,10 @@ const editSite = (engine: SyncEngine, j: Job, fields: Record<string, unknown>) =
     },
     edited: Object.keys(fields),
   });
+
+it('keeps no work for nobody: an engine that is not told whose it is does not start', () => {
+  expect(() => phone(fakeOffice(), PERSON, '')).toThrow('whose work');
+});
 
 describe('pulling the working set', () => {
   it('keeps every record the office sends, page by page, each checked against its contract', async () => {
@@ -175,6 +179,7 @@ describe('pulling the working set', () => {
     const j = job(office);
     // The phone's clock runs three days ahead of the office's.
     const engine = createSyncEngine(memoryDatabase(`ahead-${String(n)}`), office.transport(), {
+      owner: PERSON,
       now: () => office.now() + 3 * DAY,
     });
     await engine.syncOnce();
@@ -221,7 +226,7 @@ describe('pushing the outbox', () => {
           return transport.push(key, commands);
         },
       },
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     expect(await watched.syncOnce()).toEqual({ kind: 'offline' });
     expect(await watched.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
@@ -299,22 +304,26 @@ describe('pushing the outbox', () => {
     ]);
 
     const office2 = fakeOffice();
-    const busy = createSyncEngine(memoryDatabase(`busy-${String(n)}`), {
-      pull: (since, limit) => office2.transport().pull(since, limit),
-      push: (_key, commands) =>
-        Promise.resolve({
-          ok: true,
-          data: {
-            results: commands.map((c) => ({
-              idempotencyKey: c.idempotencyKey,
-              id: c.id,
-              status: 'rejected' as const,
-              error: { code: 'conflict' as const, reason: 'concurrent_change' },
-            })),
-            serverTime: '2026-11-28T06:00:00.000Z',
-          },
-        }),
-    });
+    const busy = createSyncEngine(
+      memoryDatabase(`busy-${String(n)}`),
+      {
+        pull: (since, limit) => office2.transport().pull(since, limit),
+        push: (_key, commands) =>
+          Promise.resolve({
+            ok: true,
+            data: {
+              results: commands.map((c) => ({
+                idempotencyKey: c.idempotencyKey,
+                id: c.id,
+                status: 'rejected' as const,
+                error: { code: 'conflict' as const, reason: 'concurrent_change' },
+              })),
+              serverTime: '2026-11-28T06:00:00.000Z',
+            },
+          }),
+      },
+      { owner: PERSON },
+    );
     await busy.enqueue({
       recordId: officeId(),
       collection: 'project_milestones',
@@ -420,7 +429,7 @@ describe('pushing the outbox', () => {
           return { ok: true, data: { ...answer.data, results } };
         },
       },
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     expect(await watched.syncOnce()).toMatchObject({ kind: 'done' });
     // One batch only: nothing made after the refused command went in a later batch.
@@ -464,6 +473,110 @@ describe('pushing the outbox', () => {
   });
 });
 
+describe('the choice for each answer', () => {
+  const NORTH = '01a21d7b-ba63-77bb-afdc-c19e89ace56b';
+
+  /** North changed the village and the district after this phone did, which changed the PIN too. */
+  async function siteToCheck() {
+    const office = fakeOffice();
+    const j = job(office);
+    const mine = phone(office);
+    const north = phone(office, NORTH);
+    await mine.syncOnce();
+    await north.syncOnce();
+    office.setOnline(false);
+    await editSite(mine, j, { pin: '305802', village: 'Silora', district: 'Tonk' });
+    office.advance(60 * 60 * 1000);
+    await editSite(north, j, { village: 'Rupangarh', district: 'Nagaur' });
+    office.setOnline(true);
+    await north.syncOnce();
+    await mine.syncOnce();
+    const [row] = await mine.toCheck();
+    expect(row?.kept).toEqual(['district', 'village']);
+    office.advance(60 * 1000);
+    const site = () => office.records.get(j.siteId)?.record;
+    const waiting = async () => (await mine.waitingCommands()).map((c) => c.input);
+    return { office, j, mine, north, id: row?.id ?? '', site, waiting };
+  }
+
+  it('sends only the answer chosen, dated now, and leaves the office its others', async () => {
+    const { office, j, mine, id, site, waiting } = await siteToCheck();
+    await mine.resolve(id, { mine: ['village'] });
+    expect(await waiting()).toEqual([
+      {
+        entityId: ENTITY,
+        accountId: expect.any(String),
+        siteId: j.siteId,
+        type: 'borewell',
+        village: 'Silora',
+        editedAt: { village: new Date(office.now()).toISOString() },
+      },
+    ]);
+    await mine.syncOnce();
+    expect(site()).toMatchObject({ pin: '305802', village: 'Silora', district: 'Nagaur' });
+    expect(mine.getStatus()).toMatchObject({ waiting: 0, toCheck: 0 });
+  });
+
+  it('writes over no change the office made since to an answer that had gone in', async () => {
+    const { office, j, mine, north, id, site } = await siteToCheck();
+    await north.syncOnce();
+    await editSite(north, j, { pin: '305801' });
+    await north.syncOnce();
+    office.advance(60 * 1000);
+    await mine.resolve(id, 'mine');
+    await mine.syncOnce();
+    expect(site()).toMatchObject({ pin: '305801', village: 'Silora', district: 'Tonk' });
+  });
+
+  it('keeps the office’s when no answer is chosen, or one that was never in question', async () => {
+    for (const chosen of [[], ['pin']]) {
+      const { mine, id, site, waiting } = await siteToCheck();
+      await mine.resolve(id, { mine: chosen });
+      expect(await waiting()).toEqual([]);
+      expect(await mine.toCheck()).toEqual([]);
+      expect(site()).toMatchObject({ pin: '305802', village: 'Rupangarh', district: 'Nagaur' });
+    }
+  });
+
+  it('chooses among a survey’s answers', async () => {
+    const office = fakeOffice();
+    const j = job(office);
+    const mine = phone(office);
+    const north = phone(office, NORTH);
+    const surveyId = officeId();
+    const save = (engine: SyncEngine, answers: Record<string, unknown>) =>
+      engine.enqueue({
+        recordId: surveyId,
+        collection: 'surveys',
+        name: 'projects.survey.save',
+        input: { entityId: ENTITY, projectId: j.projectId, surveyId, answers },
+        edited: Object.keys(answers),
+      });
+    await save(mine, { drawdownM: 6, staticLevelM: 40, remarks: 'Gate' });
+    office.advance(60 * 60 * 1000);
+    await save(north, { drawdownM: 7, staticLevelM: 41 });
+    await north.syncOnce();
+    await mine.syncOnce();
+    const [row] = await mine.toCheck();
+    expect(row?.kept).toEqual(['drawdownM', 'staticLevelM']);
+    // Who changed each is in the office's record.
+    expect(row?.server).toMatchObject({
+      answeredBy: { drawdownM: 'Sunita Devi', staticLevelM: 'Sunita Devi', remarks: 'Kishan Lal' },
+    });
+    office.advance(60 * 1000);
+    await mine.resolve(row?.id ?? '', { mine: ['staticLevelM'] });
+    const [again] = await mine.waitingCommands();
+    expect(again?.input).toMatchObject({ surveyId, projectId: j.projectId });
+    expect(again?.input.answers).toEqual({ staticLevelM: 40 });
+    await mine.syncOnce();
+    expect(office.records.get(surveyId)?.record.answers).toEqual({
+      drawdownM: 7,
+      staticLevelM: 40,
+      remarks: 'Gate',
+    });
+  });
+});
+
 describe('the update gate and the uploader (F5)', () => {
   it('keeps no new work while the gate is on, and tells the uploader when a photo is kept', async () => {
     const office = fakeOffice();
@@ -471,6 +584,7 @@ describe('the update gate and the uploader (F5)', () => {
     const kept: string[] = [];
     n += 1;
     const engine = createSyncEngine(memoryDatabase(`phone-${String(n)}`), office.transport(), {
+      owner: PERSON,
       now: office.now,
       blocked: () => gated,
       onPhotoKept: (id) => kept.push(id),

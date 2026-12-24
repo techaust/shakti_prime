@@ -16,6 +16,7 @@ import { isPerson } from '../../command/run-command';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { parseLabelPayload } from '../../labels/payload';
+import { readsNoOrderAmounts } from '../../privacy/order-amounts';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
 // G3: the list's cursor keeps the time to the microsecond (g3-phase3-exit point 7).
@@ -59,15 +60,19 @@ interface RowFacts {
   deliveredAt: Date | string | null;
 }
 
-interface OrderFacts {
-  dispatch_id: string;
-  so_no: string;
-  customer_name: string;
+/** Where an order goes, as `app.dispatch_order_facts()` and `app.orders_without_prices()` name it. */
+export interface SiteFacts {
   address: string | null;
   village: string | null;
   tehsil: string | null;
   district: string | null;
   pin: string | null;
+}
+
+interface OrderFacts extends SiteFacts {
+  dispatch_id: string;
+  so_no: string;
+  customer_name: string;
 }
 
 /** The columns every dispatch read selects, over `d` (dispatches). */
@@ -105,10 +110,21 @@ function readsDispatches(ctx: Ctx): boolean {
   );
 }
 
-function place(f: OrderFacts | undefined): string | null {
+/** The site's village and district, for a row. */
+function place(f: SiteFacts | undefined): string | null {
   if (f === undefined) return null;
   const parts = [f.village, f.district].filter((p): p is string => p !== null && p !== '');
   return parts.length === 0 ? null : parts.join(', ');
+}
+
+/** The site's address, a line each, for a sheet. */
+export function addressLinesOf(f: SiteFacts | undefined): string[] {
+  if (f === undefined) return [];
+  return [
+    f.address,
+    [f.village, f.tehsil].filter(Boolean).join(', '),
+    [f.district, f.pin].filter(Boolean).join(' '),
+  ].filter((line): line is string => line !== null && line !== '');
 }
 
 function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
@@ -258,13 +274,15 @@ interface SheetExtra {
   arrivalPhotoFileId: string | null;
   challanId: string | null;
   challanPdfFileId: string | null;
+  challanCancelledPdfFileId: string | null;
 }
 
 /**
  * `inventory.dispatch.read`: one dispatch's sheet: its lines with what was picked and their serials,
  * its packages, challan and e-way bills, the vehicle and the arrival. A delivery's line values and
- * consignment value are the order's prices with GST; a transfer's consignment value is a cost and
- * comes only to a holder of `finance.cost.read`, its lines never with a value.
+ * consignment value are the order's prices with GST, the line values only for whoever reads an
+ * order's amounts; a transfer's consignment value is a cost and comes only to a holder of
+ * `finance.cost.read`, its lines never with a value.
  */
 export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<DispatchSheetDto> {
   const input = parseQueryInput(ReadDispatchInput, rawInput, 'inventory.dispatch.read');
@@ -277,7 +295,8 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
            coalesce(d.consignment_value, dc.consignment_value)::text as "consignmentValue",
            app.dispatch_needs_eway(d.id) as "needsEwayBill",
            d.cancel_reason as "cancelReason", d.arrival_photo_file_id as "arrivalPhotoFileId",
-           c.id as "challanId", c.pdf_file_id as "challanPdfFileId"
+           c.id as "challanId", c.pdf_file_id as "challanPdfFileId",
+           c.cancelled_pdf_file_id as "challanCancelledPdfFileId"
       from dispatches d ${ROW_JOINS}
       left join dispatch_costs dc on dc.dispatch_id = d.id
      where d.id = ${input.dispatchId} and d.entity_id = ${input.entityId}`)) as unknown as (RowFacts &
@@ -325,19 +344,13 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
   const showsValue =
     !transfer || hasGrant(ctx.principal.permissions, 'finance.cost.read', 'entity');
   const value = showsValue ? row.consignmentValue : null;
+  const noAmounts = readsNoOrderAmounts(ctx.principal);
   return DispatchSheetDto.parse({
     ...base,
     vehicleNo: row.vehicleNo,
     driverName: row.driverName,
     driverPhone: row.driverPhone,
-    addressLines:
-      facts === undefined
-        ? []
-        : [
-            facts.address,
-            [facts.village, facts.tehsil].filter(Boolean).join(', '),
-            [facts.district, facts.pin].filter(Boolean).join(' '),
-          ].filter((line): line is string => line !== null && line !== ''),
+    addressLines: addressLinesOf(facts),
     consignmentValue: value,
     needsEwayBill: row.needsEwayBill,
     cancelReason: row.cancelReason,
@@ -345,8 +358,13 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
     challan:
       row.challanId === null || row.challanNo === null
         ? null
-        : { id: row.challanId, challanNo: row.challanNo, pdfFileId: row.challanPdfFileId },
-    lines: lines.map((l) => ({ ...l, value: transfer ? null : l.value })),
+        : {
+            id: row.challanId,
+            challanNo: row.challanNo,
+            pdfFileId: row.challanPdfFileId,
+            cancelledPdfFileId: row.challanCancelledPdfFileId,
+          },
+    lines: lines.map((l) => ({ ...l, value: transfer || noAmounts ? null : l.value })),
     packages,
     ewayBills: bills.map((b) => ({
       ...b,

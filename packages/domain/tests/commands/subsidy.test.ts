@@ -106,6 +106,11 @@ async function removeRows(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+      // leave the company, and are never removed themselves: the audit trail names them.
+      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
+                 (select id from users where name in ('subsidy field_engineer',
+                   'subsidy visit engineer'))`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
@@ -911,7 +916,18 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
     });
     return principalFor('field_engineer', [E], { id: user.id });
   };
+  /**
+   * The project's rows of the queue, which shows a company's 100 longest unchanged: the project's
+   * stage changed long ago first, so that it comes before every project other suites left waiting.
+   */
   const waiting = async (projectId: string) => {
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update subsidy_applications set state_changed_at = '2000-01-01'
+                  where project_id = ${projectId}`;
+      }),
+    );
     const queue = await asPrincipal(manager, (context) => scheduleQueue(context, { entityId: E }));
     return queue.items.filter((i) => i.projectId === projectId);
   };
@@ -1162,11 +1178,11 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
       await stageAt(projectId, stage);
       expect({ stage, books: (await page()).next?.subsidyStage }).toEqual({ stage, books });
     }
-    // The cancelled project takes no new visit, and still names the two left on the schedule.
+    // The cancelled project takes no new visit, and its end cancelled the two on the schedule.
     await run(manager, cancelSubsidy, { entityId: E, projectId, reason: 'subsidy suite' });
     const ended = await page();
     expect(ended.next).toBeNull();
-    expect(ended.open.map((v) => v.id)).toEqual([booked.id, second.id]);
+    expect(ended.open).toEqual([]);
   });
 
   it('is refused to an engineer and for a request of another company, whose queue never shows it', async () => {

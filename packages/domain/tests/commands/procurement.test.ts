@@ -10,6 +10,7 @@ import {
   principalFor,
   testGstin,
   testTag,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
@@ -129,8 +130,14 @@ describe('findVendorsNamed', () => {
       expect(found.vendors).toHaveLength(2);
       expect(found.vendors).toEqual(
         expect.arrayContaining([
-          { id: registered.id, name, gstin: ids.gstin, city: 'Sikar' },
-          { id: plain.id, name: `${name.toUpperCase()}.`, gstin: null, city: null },
+          { id: registered.id, name, gstin: ids.gstin, city: 'Sikar', archived: false },
+          {
+            id: plain.id,
+            name: `${name.toUpperCase()}.`,
+            gstin: null,
+            city: null,
+            archived: false,
+          },
         ]),
       );
     }
@@ -403,7 +410,7 @@ describe('procurement.quote.record / withdraw', () => {
       ),
     );
     expect(out).toMatchObject({ rate: '1234.5678', moq: '500.000', status: 'live', entityId: 1 });
-    const trail = JSON.stringify([recorded.records, emitted.records]);
+    const trail = withoutIds([recorded.records, emitted.records]);
     expect(trail).not.toContain('1234');
     expect(recorded.records).toEqual([
       expect.objectContaining({
@@ -448,7 +455,7 @@ describe('procurement.quote.record / withdraw', () => {
          where request_id in (${requestId}, ${failedId}) order by outcome`,
     );
     expect(rows.map((r) => r.outcome)).toEqual(['denied', 'failed']);
-    expect(JSON.stringify(rows)).not.toContain('9876');
+    expect(withoutIds(rows)).not.toContain('9876');
   });
 
   it('records a group quote acting for every company', async () => {
@@ -618,7 +625,7 @@ describe('the vendor sheet and the comparison', () => {
       const sheet = await asPrincipal(principalFor(role, [1]), (context) =>
         getVendor(context, { vendorId: cheap.id }),
       );
-      expect(Object.keys(sheet).sort()).toEqual(['contacts', 'items', 'vendor']);
+      expect(Object.keys(sheet).sort()).toEqual(['contacts', 'items', 'takenOffByUndo', 'vendor']);
       expect(JSON.stringify(sheet)).not.toContain('20.0000');
       expect(sheet.items.map((i) => i.itemId)).toEqual([itemB]);
     }

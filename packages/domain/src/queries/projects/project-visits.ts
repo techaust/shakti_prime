@@ -5,11 +5,14 @@ import {
   ProjectVisitsInput,
   SUBSIDY_VISIT_STAGES,
   SubsidyVisitStageSchema,
+  VisitCancelCheckDto,
+  VisitCancelCheckInput,
   VisitContactDto,
+  VisitsToComeDto,
   type ProjectVisitDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { subsidyVisitOpen } from '../../commands/projects/schedule-shared';
 import { callOptOut } from '../calls/consent';
@@ -131,6 +134,82 @@ export async function projectVisits(
     passed: undone.filter(ended),
     lastDone: visits.find((v) => v.state === 'done') ?? null,
   });
+}
+
+/** The visits still to come of one project, counted (`schedule_slots_project_idx`). */
+export function visitsToComeQuery(
+  ctx: Pick<RequestContext, 'tx'>,
+  entityId: number,
+  projectId: string,
+) {
+  const p = schema.projects;
+  const s = schema.scheduleSlots;
+  return ctx.tx
+    .select({
+      toCome: sql<number>`count(${s.id})::int`,
+      told: sql<number>`(count(${s.id}) filter (where ${s.state} = 'confirmed'))::int`,
+    })
+    .from(p)
+    .leftJoin(
+      s,
+      and(
+        eq(s.projectId, p.id),
+        eq(s.entityId, p.entityId),
+        inArray(s.state, ['proposed', 'confirmed']),
+        gt(s.startsAt, sql`now()`),
+      ),
+    )
+    .where(and(eq(p.id, projectId), eq(p.entityId, entityId)))
+    .groupBy(p.id);
+}
+
+/**
+ * How many visits still to come the end of the project would cancel now, and how many of them are
+ * confirmed, whose engineers or crews are told: what the question before it says, read when it opens
+ * (docs/03-roadmap-appendix/phase4.md §7.2). It counts what `app.cancel_visits_of_ended_project()`
+ * cancels, so it is for a person who reads every visit of the company.
+ */
+export async function visitsToCome(
+  ctx: VisitReadContext,
+  rawInput: unknown,
+): Promise<VisitsToComeDto> {
+  const input = parseQueryInput(ProjectVisitsInput, rawInput, 'projects.visits.to_come');
+  checkPermission(ctx.principal, 'projects.read', 'entity');
+  requireCompany(ctx, input.entityId);
+  const [row] = await visitsToComeQuery(ctx, input.entityId, input.projectId);
+  if (!row) {
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  return VisitsToComeDto.parse(row);
+}
+
+/**
+ * Whether the customer would be told on WhatsApp of a visit of the project cancelled now, or of its
+ * confirmed visits still to come when the project ends (no visit named): what the
+ * question before a cancel says, by the queue's own rules (`app.visit_cancel_check()`). For a person
+ * who books the company's visits or runs its projects, never an agent; it names no customer and no
+ * number, so it asks for neither right. A project of another company is not found.
+ */
+export async function visitCancelCheck(
+  ctx: VisitReadContext,
+  rawInput: unknown,
+): Promise<VisitCancelCheckDto> {
+  const input = parseQueryInput(VisitCancelCheckInput, rawInput, 'projects.visits.cancel_check');
+  if (isAgent(ctx.principal)) {
+    throw new DomainError('forbidden', 'a visit is cancelled by people, not agents');
+  }
+  if (!hasGrant(ctx.principal.permissions, 'projects.schedule.write', 'entity')) {
+    checkPermission(ctx.principal, 'projects.write', 'entity');
+  }
+  requireCompany(ctx, input.entityId);
+  const [row] = (await ctx.tx.execute(
+    sql`select app.visit_cancel_check(${input.entityId}::smallint, ${input.projectId}::uuid,
+                                      ${input.slotId}::uuid) as answer`,
+  )) as unknown as { answer: string | null }[];
+  if (row?.answer == null) {
+    throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
+  }
+  return VisitCancelCheckDto.parse(row);
 }
 
 /**

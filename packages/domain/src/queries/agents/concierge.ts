@@ -26,6 +26,7 @@ import {
   replyLaterals,
   spendPerLead,
 } from './shadow-pack';
+import { repliesOfEndedVisits } from './visit-replies';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -64,6 +65,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
   const [row] = await ctx.tx
     .select({
       itemId: i.id,
+      actionId: a.id,
       body: sql<string>`${a.inputJson} ->> 'body'`,
       createdAt: a.createdAt,
       autonomy: a.autonomy,
@@ -87,6 +89,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
     )
     .orderBy(desc(a.createdAt), desc(a.id))
     .limit(1);
+  const visitEnded = await repliesOfEndedVisits(ctx.tx, row === undefined ? [] : [row.actionId]);
   return ConciergeDraftDto.parse({
     draft:
       row === undefined
@@ -97,6 +100,7 @@ export async function loadConciergeDraft(ctx: Ctx, rawInput: unknown): Promise<C
             createdAt: row.createdAt.toISOString(),
             // A suggestion is only dismissed (agents.inbox.dismiss), never sent from the chat.
             decidable: row.autonomy !== 'suggest',
+            visitEnded: visitEnded.has(row.actionId),
           },
   });
 }

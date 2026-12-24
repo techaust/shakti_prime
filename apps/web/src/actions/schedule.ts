@@ -7,6 +7,7 @@ import {
   DoneSlotInput,
   MoveSlotInput,
   ProjectVisitsInput,
+  VisitCancelCheckInput,
   ProposeSlotInput,
   RecordUnavailabilityInput,
   RemoveUnavailabilityInput,
@@ -24,8 +25,10 @@ import {
   type SlotSuggestionsDto,
   type UnavailabilityDto,
   type UnavailabilityListDto,
+  type VisitCancelCheckDto,
   type VisitCheckDto,
   type VisitContactDto,
+  type VisitsToComeDto,
 } from '@shakti/contracts';
 import {
   cancelSlot as cancelSlotCommand,
@@ -46,7 +49,9 @@ import {
   scheduleBoard as scheduleBoardQuery,
   scheduleQueue as scheduleQueueQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
+  visitCancelCheck as visitCancelCheckQuery,
   visitContact as visitContactQuery,
+  visitsToCome as visitsToComeQuery,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -115,6 +120,38 @@ export async function projectVisits(rawInput: unknown): Promise<ActionResult<Pro
       { entityIds: [input.entityId], requestId },
       (context) => projectVisitsQuery(context, input),
       { name: 'projectVisits' },
+    );
+  });
+}
+
+/** What ending the project now would cancel and tell of, for the question before it. */
+export async function visitsToCome(rawInput: unknown): Promise<ActionResult<VisitsToComeDto>> {
+  return toResult('visitsToCome', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitsToComeQuery(context, input),
+      { name: 'visitsToCome' },
+    );
+  });
+}
+
+/** Whether the customer would be told of a visit cancelled now, for the question before a cancel. */
+export async function visitCancelCheck(
+  rawInput: unknown,
+): Promise<ActionResult<VisitCancelCheckDto>> {
+  return toResult('visitCancelCheck', async () => {
+    const principal = await signedIn();
+    const input = parseInput(VisitCancelCheckInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitCancelCheckQuery(context, input),
+      { name: 'visitCancelCheck' },
     );
   });
 }

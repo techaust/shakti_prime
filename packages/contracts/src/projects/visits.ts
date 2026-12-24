@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { WhatsAppMilestoneOutcomeSchema } from '../whatsapp';
 import { ProposeSlotInput } from './schedule';
 
 /**
@@ -72,18 +73,22 @@ export const ProposeVisitInput = z
 export type ProposeVisitInput = z.input<typeof ProposeVisitInput>;
 
 /**
- * `projects.visit.bind`: the Concierge's run binds the offer it made to the reply that carries its
- * times (the reply's agent action), once the run recorded that reply; a time is picked only once
- * that very reply was sent to the customer.
+ * `projects.visit.bind`: the Concierge's run binds what its tool made to the reply that speaks of
+ * it (the reply's agent action), once the run recorded that reply: the offer (`batchId`) to the
+ * reply that carries its times, a time of it being picked only once that very reply was sent to the
+ * customer; or the visit picked (`slotId`) to the reply that gives thanks for it. Neither reply is
+ * sent once the project has ended.
  */
-export const BindVisitOfferInput = z
-  .object({ entityId: EntityIdSchema, threadId: IdSchema, batchId: IdSchema, actionId: IdSchema })
-  .strict();
+const VisitReplyRef = { entityId: EntityIdSchema, threadId: IdSchema, actionId: IdSchema };
+export const BindVisitOfferInput = z.union([
+  z.object({ ...VisitReplyRef, batchId: IdSchema }).strict(),
+  z.object({ ...VisitReplyRef, slotId: IdSchema }).strict(),
+]);
 export type BindVisitOfferInput = z.input<typeof BindVisitOfferInput>;
 
-/** How many times of the offer were bound (none when already bound). */
+/** How many times of the offer were bound, or the one picked (none when already bound). */
 export const VisitOfferBoundDto = z
-  .object({ batchId: IdSchema, actionId: IdSchema, bound: z.number().int().min(0) })
+  .object({ actionId: IdSchema, bound: z.number().int().min(0) })
   .strict();
 export type VisitOfferBoundDto = z.infer<typeof VisitOfferBoundDto>;
 
@@ -156,3 +161,47 @@ export type ThreadVisitOfferDto = z.infer<typeof ThreadVisitOfferDto>;
 /** The chat's newest offers, newest first, each with its times by place (at most three offers). */
 export const ThreadVisitOffersDto = z.object({ offers: z.array(ThreadVisitOfferDto) }).strict();
 export type ThreadVisitOffersDto = z.infer<typeof ThreadVisitOffersDto>;
+
+/**
+ * What `projects.visit.cancelled` carries: who cancelled the confirmed visit (null for the
+ * platform, whose project ended with its order) and, on the last event of the act, every confirmed
+ * visit it cancelled, by start, so the customer is told once of them all. The other events of the
+ * act have none. The start is the visit's own; the time the customer was told can be another one,
+ * so whether it has come is the visit worker's to say.
+ */
+export const VisitCancelledPayload = z
+  .object({
+    projectId: IdSchema,
+    cancelledBy: IdSchema.nullable(),
+    visits: z.array(z.object({ slotId: IdSchema, startsAt: z.iso.datetime() }).strict()),
+  })
+  .strict();
+export type VisitCancelledPayload = z.infer<typeof VisitCancelledPayload>;
+
+/** The project whose confirmed visit is about to be cancelled, or all of them with its end. */
+export const VisitCancelCheckInput = z
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    slotId: IdSchema.nullable().default(null),
+  })
+  .strict();
+export type VisitCancelCheckInput = z.input<typeof VisitCancelCheckInput>;
+
+/**
+ * Whether the customer would be told on WhatsApp of a project's confirmed visit cancelled now, as
+ * the queue would answer (`app.visit_cancel_check()`): `queued`, or why not, and nothing else of
+ * them. What the question before a cancel says. `not_due`: the time they were told has passed.
+ */
+export const VisitCancelAnswerSchema = WhatsAppMilestoneOutcomeSchema.extract([
+  'queued',
+  'not_due',
+  'not_mapped',
+  'held',
+  'no_chat',
+  'opted_out',
+  'no_consent',
+]);
+export type VisitCancelAnswer = z.infer<typeof VisitCancelAnswerSchema>;
+export const VisitCancelCheckDto = z.object({ answer: VisitCancelAnswerSchema }).strict();
+export type VisitCancelCheckDto = z.infer<typeof VisitCancelCheckDto>;

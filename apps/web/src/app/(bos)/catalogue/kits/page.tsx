@@ -1,18 +1,23 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
 import { listKits, readCatalogueWrite } from '../../../../actions/catalogue';
 import { CatalogueTabs } from '../../../../components/catalogue/catalogue-tabs';
 import { KitsScreen } from '../../../../components/catalogue/kits-screen';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
-import { navRequires } from '../../../../nav';
+import { navAnyOf, navRequires } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('catalogue'), (await getTranslations('catalogue'))('title'));
+  return screenTitle(
+    navRequires('catalogue'),
+    (await getTranslations('catalogue'))('title'),
+    navAnyOf('catalogue'),
+  );
 }
 
 /**
@@ -20,7 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * as one line. Opened like the items page; changes need `catalogue.write`.
  */
 export default async function CatalogueKitsPage() {
-  await screenAccess(navRequires('catalogue'));
+  const { can } = await screenAccess(navRequires('catalogue'));
+  if (!navAnyOf('catalogue').some((g) => can(g.key, g.scope))) notFound();
   const t = await getTranslations('catalogue');
 
   const first = await listKits({ limit: 50 });

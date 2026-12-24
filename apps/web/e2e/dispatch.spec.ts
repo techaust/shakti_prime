@@ -9,6 +9,7 @@ import {
   test,
 } from './support/fixtures';
 import { solidPng } from './support/png';
+import { pdfPages } from './support/quote-pdf';
 import { DISPATCH_IDS, DISPATCH_JOURNEY } from './support/users';
 
 // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1). The
@@ -53,6 +54,27 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
   await dialog.getByRole('button', { name: 'Mark ready' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Ready to leave', { exact: true }).first()).toBeVisible();
+}
+
+/** The labels' PDF, fetched from the signed address the new tab is sent to; answers its store key. */
+async function openedSheet(page: Page, open: () => Promise<void>): Promise<string> {
+  const signed = page
+    .context()
+    .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+  const opened = page.waitForEvent('popup');
+  await open();
+  const tab = await opened;
+  const address = (await signed).url();
+  const pdf = await page.request.get(address);
+  expect(pdf.status()).toBe(200);
+  expect((await pdf.body()).subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  await tab.close();
+  // A local address carries what it allows, the file's key among it, before its signature.
+  const token = new URL(address).pathname.split('/').at(-1) ?? '';
+  const grant = JSON.parse(Buffer.from(token.split('.')[0] ?? '', 'base64url').toString()) as {
+    key: string;
+  };
+  return grant.key;
 }
 
 async function sendOff(page: Page): Promise<void> {
@@ -124,7 +146,9 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await expect(labels.getByText('The label is ready to print.')).toBeVisible({
         timeout: 45_000,
       });
-      await expect(labels.getByRole('button', { name: 'Open the labels' })).toBeVisible();
+      const firstLabels = await openedSheet(page, () =>
+        labels.getByRole('button', { name: 'Open the labels' }).click(),
+      );
       await labels.getByRole('button', { name: 'Close' }).first().click();
       await expect(labels).toBeHidden();
       await expect(label).toBeFocused();
@@ -133,7 +157,20 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await again.getByRole('button', { name: 'Print the label' }).click();
       await expect(again.getByText('Say why in 3 to 300 characters.')).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
-      await again.getByRole('button', { name: 'Not now' }).click();
+      // Asked for again they are a new file, so the page needs nothing of the first, whose file is
+      // deleted 30 days after it was printed.
+      await again.getByLabel('Why it needs a new label').fill('The first label was lost');
+      await again.getByRole('button', { name: 'Print the label' }).click();
+      await expect(again.getByText('The label is ready to print.')).toBeVisible({
+        timeout: 45_000,
+      });
+      const newLabels = await openedSheet(page, () =>
+        again.getByRole('button', { name: 'Open the labels' }).click(),
+      );
+      expect(firstLabels).toMatch(/^1\/package_label_sheet\//);
+      expect(newLabels).toMatch(/^1\/package_label_sheet\//);
+      expect(newLabels).not.toBe(firstLabels);
+      await again.getByRole('button', { name: 'Close' }).first().click();
       await expect(again).toBeHidden();
 
       // Above the threshold: the sheet names the e-way bill and who records it, not Send off.
@@ -228,6 +265,49 @@ test.describe('a dispatch above the e-way bill threshold', () => {
   });
 });
 
+/**
+ * Cancels the dispatch on the screen after its challan was printed: the sheet then opens the challan
+ * marked cancelled, and says that an earlier one was printed.
+ */
+async function cancelAndOpenChallan(page: Page): Promise<void> {
+  const open = page.getByRole('button', { name: 'Open challan' });
+  // No queue on this machine: the worker prints in the app itself, a moment after the answer.
+  await expect(async () => {
+    await page.reload();
+    await expect(open).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 45_000 });
+  await expect(page.getByText(/also printed before the dispatch was cancelled/)).toHaveCount(0);
+  await (await hydrated(page.getByRole('button', { name: 'Cancel dispatch' }))).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Why').fill('The customer asked for another day');
+  await dialog.getByRole('button', { name: 'Cancel dispatch' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible();
+  await expect(async () => {
+    await page.reload();
+    await expect(open).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 45_000 });
+  await expect(
+    page.getByText(
+      'This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.',
+    ),
+  ).toBeVisible();
+  await expectNoAxeViolations(page);
+  // The new tab is sent to the file's signed address; the address itself is fetched here.
+  const signed = page
+    .context()
+    .waitForEvent('request', (r) => r.url().includes('/api/v1/files/local/'));
+  const opened = page.waitForEvent('popup');
+  await (await hydrated(open)).click();
+  const tab = await opened;
+  const pdf = await page.request.get((await signed).url());
+  expect(pdf.status()).toBe(200);
+  const text = (await pdfPages(await pdf.body())).map((p) => p.text).join(' ');
+  expect(text).toMatch(/Cancelled on \d{2}-\d{2}-\d{4}/);
+  expect(text).not.toContain('The customer asked for another day');
+  await tab.close();
+}
+
 test.describe('a split order across two godowns', () => {
   test.use(signedInAs('inventoryManager'));
 
@@ -239,6 +319,14 @@ test.describe('a split order across two godowns', () => {
       const row = tab.getByRole('listitem').filter({ hasText: `${hub}:` });
       await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
       await pickAndReady(page, null);
+      if (index === 0) {
+        // The first is cancelled once its challan is printed; its stock stays held for the order,
+        // which takes a new dispatch from the same godown.
+        await cancelAndOpenChallan(page);
+        await page.goto(order);
+        await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
+        await pickAndReady(page, null);
+      }
       // Below the threshold: it leaves with no e-way bill.
       await sendOff(page);
       await recordArrival(page);

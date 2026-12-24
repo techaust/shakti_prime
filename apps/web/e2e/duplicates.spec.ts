@@ -81,6 +81,13 @@ test.describe('duplicates as a sales team lead', () => {
     ).toHaveCount(2);
     // What moves is counted before anyone confirms: the other customer's one lead.
     await expect(dialog.getByText('History entries')).toBeVisible();
+    // It names what else moves, and says whose numbers these are.
+    await expect(
+      dialog.getByText(/leads, orders, payments, projects, documents and products move to it/),
+    ).toBeVisible();
+    await expect(
+      dialog.getByText("These numbers count what you can see. Anything you can't see moves too."),
+    ).toBeVisible();
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Merge customers' }).click();
     await expect(page.getByText('Customers merged.')).toBeVisible();

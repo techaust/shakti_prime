@@ -24,6 +24,7 @@ const actions = vi.hoisted(() => ({
   dismissSuggestion: vi.fn(),
   editSuggestion: vi.fn(),
   listInbox: vi.fn(),
+  recheckAnsweredMessages: vi.fn(() => Promise.resolve({ ok: true, data: [] })),
   rejectSuggestion: vi.fn(),
 }));
 vi.mock('../../actions/agents', () => actions);
@@ -46,6 +47,7 @@ function task(n: number, customer: string, over: Partial<InboxItemDto> = {}): In
     accountId: id(n + 60),
     assigneeId: null,
     refusalReason: null,
+    visitEnded: false,
     project: null,
     answers: null,
     summary: [],
@@ -202,7 +204,12 @@ describe('the question a key asks', () => {
       task(n, 'Asha', {
         agent: 'agent:concierge',
         actionType: 'messaging.reply.send',
-        answers: { body: asked, sentAt: '2026-11-30T05:00:00.000Z' },
+        answers: {
+          threadId: id(90),
+          body: asked,
+          sentAt: '2026-11-30T05:00:00.000Z',
+          wroteAgainAt: null,
+        },
         fields: [{ name: 'body', kind: 'text', value: body, maxLength: 600 }],
       });
     await mount(

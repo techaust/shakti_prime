@@ -16,7 +16,7 @@ import {
   executeQuery,
   getFile,
   recheckFiles as recheckFilesCommand,
-  getStoredFile,
+  getStoredFileAcross,
   listCompanyFiles as listCompanyFilesQuery,
 } from '@shakti/domain';
 import { countRequest } from '../auth/request-cap';
@@ -24,7 +24,7 @@ import { defaultAuthDeps } from '../auth/deps';
 import { FILE_ROUTE_CAP } from '../files/routes';
 import { completeUploadFor, presignUpload, signUpload } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, companyRead, parseInput, requestMeta, signedIn } from './support';
 
 /*
  * Uploads from the screens (docs/04-architecture.md §9): thin wrappers over the same flow as
@@ -114,9 +114,17 @@ export async function openFile(
     // Only a literal true downloads; anything else a caller sends opens the file as before.
     const download = rawDownload === true;
     const { requestId } = await requestMeta();
-    const file = await executeQuery(principal, { requestId }, (ctx) => getStoredFile(ctx, fileId), {
-      name: 'openFile',
-    });
+    const file = await getStoredFileAcross(
+      principal,
+      companyRead(principal, requestId, 'openFile'),
+      fileId,
+    );
+    // Its days are over (`files.package_label.expire`): the person is told so, and what to do.
+    if (file?.purpose === 'package_label_sheet' && file.deletedAt !== null) {
+      throw new DomainError('not_found', 'package labels deleted after their days', {
+        reason: 'package_labels_deleted',
+      });
+    }
     // A customer document opens only through its document (`documents.document.view`), so the opening of
     // an identity or bank paper is audited (J3, DATABASE §4.3); a customer's voice note plays only
     // through its message (`messaging.voice_note.play`), which audits each listen; and a vault file

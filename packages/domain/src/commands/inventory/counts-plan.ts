@@ -101,6 +101,17 @@ export function serialLineRefusal(
   return held ?? 'stock_count_serial_elsewhere';
 }
 
+/**
+ * The bin a serial found leaves as its line posts, or null: the ledger has it in stock in another
+ * bin than the one it was counted in. A serial written off before the count leaves none. The plan
+ * posts by it and the review names it, so the review says what the post does.
+ */
+export function foundFromBin(line: Parameters<typeof serialLineRefusal>[0]): string | null {
+  if (line.serialId === null || (varianceMilli(line) ?? 0) <= 0) return null;
+  if (line.serialState !== 'in_stock' || serialLineRefusal(line) !== null) return null;
+  return line.serialBinId === line.binId ? null : line.serialBinId;
+}
+
 function refused(reason: StockCountPostRefusal, serialNo: string | null): DomainError {
   return new DomainError('conflict', `a serial line cannot post: ${reason}`, {
     reason,
@@ -166,21 +177,22 @@ export function planCountMoves(
     // Refused in the first pass: what is left here is in stock or written off.
     const state = line.serialState === 'in_stock' ? 'in_stock' : 'scrapped';
     if (state === 'in_stock' && line.serialBinId === line.binId) continue;
-    if (state === 'in_stock' && line.serialBinId !== null && !leaving.has(line.serialId)) {
+    const from = foundFromBin(line);
+    if (from !== null && !leaving.has(line.serialId)) {
       leaving.add(line.serialId);
       outs.push({
         line: {
           ...base,
           itemId: line.itemId,
           serialId: line.serialId,
-          fromBinId: line.serialBinId,
+          fromBinId: from,
           qty: '1',
           note,
         },
         serial: {
           event: 'scrap',
-          record: { state, binId: line.serialBinId },
-          fromBinId: line.serialBinId,
+          record: { state, binId: from },
+          fromBinId: from,
         },
         serialNo: line.serialNo,
       });

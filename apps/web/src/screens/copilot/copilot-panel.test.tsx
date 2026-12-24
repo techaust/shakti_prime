@@ -34,6 +34,7 @@ function suggestion(n: number, autonomy: InboxItemDto['autonomy']): InboxItemDto
     accountId: null,
     assigneeId: null,
     refusalReason: null,
+    visitEnded: false,
     project: null,
     summary: [],
     fields: [],

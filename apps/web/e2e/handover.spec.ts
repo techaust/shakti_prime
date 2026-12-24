@@ -79,6 +79,10 @@ test.describe('a lead a tele-caller qualifies', () => {
     const customerUrl = page.url();
 
     await qualify(page, name);
+    // The handover writes its notice's event while the outbox pass that ran it is under way. A
+    // hosted site's minute schedule sends it; here the next save by anyone does, so this journey
+    // makes one of its own rather than wait for another journey's.
+    await addLead(page, 'Sohan Lal Gurjar');
 
     // The converter's bell counts the lead, and the notice opens the customer, who is now hers.
     const context = await browser.newContext({ storageState: storageStatePath('converter') });
@@ -187,6 +191,8 @@ test.describe('a leaving caller', () => {
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Move leads' }).click();
     await expect(page.getByText(`2 leads moved from ${leaver}.`)).toBeVisible({ timeout: 30_000 });
+    // The notice lies over the menu of a row low on the page, so it goes first.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 
     // Nothing is left with them: a second run finds no lead to move.
     await page.getByRole('button', { name: `Actions for ${leaver}` }).click();
@@ -213,7 +219,9 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Move leads' }).click();
     await expect(
-      page.getByText(`2 leads moved from ${leaver}. Leads outside your team stay with ${leaver}.`),
+      page.getByText(
+        `2 leads moved from ${leaver}. Leads you cannot see may still be with ${leaver}.`,
+      ),
     ).toBeVisible({ timeout: 30_000 });
 
     // Nothing of the team is left with them: a second run finds no lead to move.
@@ -221,6 +229,8 @@ test.describe('a leaving caller of the team lead’s own team', () => {
     const again = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await again.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await again.getByRole('button', { name: 'Move leads' }).click();
-    await expect(page.getByText(`${leaver} had no leads to move.`).first()).toBeVisible();
+    await expect(
+      page.getByText(`You can see no leads to move from ${leaver}.`).first(),
+    ).toBeVisible();
   });
 });

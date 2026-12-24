@@ -274,9 +274,22 @@ export const EwayWatchDto = z
   .strict();
 export type EwayWatchDto = z.infer<typeof EwayWatchDto>;
 
-/** The render worker attaches a delivery challan's PDF to its challan. */
+/**
+ * A delivery challan is printed as the goods went out (1) and, when its dispatch is cancelled after
+ * that, once more marked cancelled (2). Both files are kept (docs/03-roadmap-appendix/phase3.md §8.1).
+ */
+export type ChallanPdfVersion = 1 | 2;
+export const CHALLAN_PDF_AS_READY: ChallanPdfVersion = 1;
+export const CHALLAN_PDF_CANCELLED: ChallanPdfVersion = 2;
+
+/** The render worker attaches a delivery challan's PDF to its challan, as the version it printed. */
 export const AttachChallanPdfInput = z
-  .object({ entityId: EntityIdSchema, challanId: IdSchema, fileId: IdSchema })
+  .object({
+    entityId: EntityIdSchema,
+    challanId: IdSchema,
+    fileId: IdSchema,
+    version: z.union([z.literal(CHALLAN_PDF_AS_READY), z.literal(CHALLAN_PDF_CANCELLED)]),
+  })
   .strict();
 export type AttachChallanPdfInput = z.input<typeof AttachChallanPdfInput>;
 
@@ -332,6 +345,8 @@ export const ChallanForPrintSchema = z
     dispatchNo: z.number().int(),
     kind: DispatchKindSchema,
     state: DispatchStateSchema,
+    /** When its dispatch was cancelled; null while it stands. */
+    cancelledAt: z.string().nullable(),
     vehicleNo: z.string().nullable(),
     driverName: z.string().nullable(),
     consignmentValue: z.string().nullable(),
@@ -469,7 +484,10 @@ export const DispatchLineDto = z
     kitName: z.string().nullable(),
     qty: StockQtySchema,
     qtyPicked: StockQtySchema,
-    /** The line's value with GST, for a delivery from `ready` on; never a transfer's. */
+    /**
+     * The line's value with GST, for a delivery from `ready` on, to whoever reads an order's
+     * amounts; never a transfer's.
+     */
     value: z.string().nullable(),
     serials: z.array(z.string()),
   })
@@ -501,7 +519,14 @@ export const DispatchSheetDto = DispatchRowDto.extend({
   cancelReason: z.string().nullable(),
   arrivalPhotoFileId: IdSchema.nullable(),
   challan: z
-    .object({ id: IdSchema, challanNo: z.string(), pdfFileId: IdSchema.nullable() })
+    .object({
+      id: IdSchema,
+      challanNo: z.string(),
+      /** As it was printed when the dispatch was ready. */
+      pdfFileId: IdSchema.nullable(),
+      /** The one marked cancelled, printed once the dispatch was cancelled. */
+      cancelledPdfFileId: IdSchema.nullable(),
+    })
     .strict()
     .nullable(),
   lines: z.array(DispatchLineDto),

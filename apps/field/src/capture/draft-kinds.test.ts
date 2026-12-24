@@ -1,5 +1,5 @@
 import { NO_CLAIM, type ClaimWork, type DraftLine } from './capture';
-import { leftUnsaved, type WaitingCommand } from './draft-kinds';
+import { carriedOver, leftUnsaved, type WaitingCommand } from './draft-kinds';
 
 // A draft an earlier run of the app left beside the command that holds it (the app was closed
 // between the two): what the command holds is not unsaved, and what it does not hold stays.
@@ -79,7 +79,7 @@ describe('what is left of a draft beside the waiting commands', () => {
     const line: DraftLine = {
       id: 'l-1',
       category: 'fuel',
-      spentOn: '2026-11-27',
+      spentOn: '27-11-2026',
       amount: '640.5',
       description: ' Diesel ',
       receiptFileId: null,
@@ -87,7 +87,7 @@ describe('what is left of a draft beside the waiting commands', () => {
     };
     const claim = { id: 'c-1', entityId: 2, known: false, lines: [line] };
     const work: ClaimWork = { claim, saved: { ...claim, lines: [] }, localPhotos: [] };
-    const kept = { ...line, amount: '640.50', description: 'Diesel' };
+    const kept = { ...line, spentOn: '2026-11-27', amount: '640.50', description: 'Diesel' };
     const create = { name: 'finance.expense.claim.create', input: { id: 'c-1', lines: [kept] } };
     const submit = { name: 'finance.expense.claim.submit', input: { id: 'c-1' } };
     const of = (value: ClaimWork, waiting: WaitingCommand[]) =>
@@ -103,5 +103,27 @@ describe('what is left of a draft beside the waiting commands', () => {
     });
     expect(of(work, [{ ...submit, input: { id: 'c-2' } }])).toBe(work);
     expect(of(NO_CLAIM, [create])).toBe(NO_CLAIM);
+  });
+
+  it('drops a check-in whose command waits, and of no other', () => {
+    const draft = { id: 'in-1', type: 'office_in', entityId: 2, at: 'then', photoId: 'p-1' };
+    const sent = [{ name: 'hr.attendance.check_in', input: { id: 'in-1' } }];
+    expect(left('check-in:in-1', draft, sent)).toBeUndefined();
+    expect(left('check-in:in-2', { ...draft, id: 'in-2' }, sent)).toMatchObject({ id: 'in-2' });
+  });
+
+  it('carries the one claim an earlier version kept over to its own id', () => {
+    const claim = { id: 'c-1', entityId: 2, known: false, lines: [] };
+    const one = { kind: 'claim', projectId: null, value: { ...NO_CLAIM, claim } };
+    expect(carriedOver(one)).toEqual({ ...one, kind: 'claim:c-1' });
+    expect(carriedOver({ ...one, value: NO_CLAIM })).toBeUndefined();
+    const own = { ...one, kind: 'claim:c-2' };
+    expect(carriedOver(own)).toBe(own);
+    // Its days were kept as the office writes them; the form shows them as the person does.
+    const line = { id: 'l-1', category: 'fuel', spentOn: '2026-11-27', amount: '640' };
+    const work = { claim: { ...claim, lines: [line] }, saved: null, localPhotos: [] };
+    expect(carriedOver({ ...one, value: work })?.value).toMatchObject({
+      claim: { lines: [{ spentOn: '27-11-2026', amount: '640' }] },
+    });
   });
 });

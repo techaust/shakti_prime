@@ -28,7 +28,8 @@ import {
 } from '../../actions/projects';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import { useVisitsToCome, VisitsToComeLine } from './visits-to-come';
 
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 
@@ -136,15 +137,25 @@ export function ProjectActions({ project }: { project: ProjectFacts }) {
         </Button>
       ) : null}
       <FailureMessage failure={resume.failure} />
-      {asking === 'hold' || asking === 'cancel' ? (
-        <ReasonDialog
-          kind={asking}
+      {asking === 'hold' ? (
+        <HoldDialog
           project={project}
           onClose={() => {
             setAsking(undefined);
           }}
           onDone={() => {
-            done(asking === 'hold' ? t('actions.held') : t('actions.cancelled'));
+            done(t('actions.held'));
+          }}
+        />
+      ) : null}
+      {asking === 'cancel' ? (
+        <CancelDialog
+          project={project}
+          onClose={() => {
+            setAsking(undefined);
+          }}
+          onDone={() => {
+            done(t('actions.cancelled'));
           }}
         />
       ) : null}
@@ -174,47 +185,100 @@ export function ProjectActions({ project }: { project: ProjectFacts }) {
   );
 }
 
-function ReasonDialog({
-  kind,
-  project,
-  onClose,
-  onDone,
-}: {
-  kind: 'hold' | 'cancel';
+interface DialogProps {
   project: ProjectFacts;
   onClose: () => void;
   onDone: () => void;
+}
+
+function HoldDialog({ project, onClose, onDone }: DialogProps) {
+  const t = useTranslations('projects.dialogs');
+  const { run, pending, failure } = useCommand(holdProject);
+  return (
+    <ReasonDialog
+      title={t('holdTitle', { projectNo: project.projectNo })}
+      intro={t('holdIntro')}
+      submitLabel={t('holdSubmit')}
+      pending={pending}
+      failure={failure}
+      onClose={onClose}
+      onReason={(reason) => {
+        run({ entityId: project.entityId, projectId: project.id, reason }, onDone);
+      }}
+    />
+  );
+}
+
+function CancelDialog({ project, onClose, onDone }: DialogProps) {
+  const t = useTranslations('projects.dialogs');
+  const { run, pending, failure } = useCommand(cancelProject);
+  const ref = { entityId: project.entityId, projectId: project.id };
+  const visits = useVisitsToCome(ref, failure);
+  return (
+    <ReasonDialog
+      title={t('cancelTitle', { projectNo: project.projectNo })}
+      intro={t('cancelIntro')}
+      submitLabel={t('cancelSubmit')}
+      pending={pending}
+      waiting={visits.reading}
+      failure={failure}
+      onClose={onClose}
+      onReason={(reason) => {
+        run({ ...ref, reason, seenVisits: visits.seen }, onDone);
+      }}
+    >
+      <VisitsToComeLine visits={visits} project={ref} />
+    </ReasonDialog>
+  );
+}
+
+/** A question whose answer needs a reason. */
+function ReasonDialog({
+  title,
+  intro,
+  submitLabel,
+  pending,
+  waiting = false,
+  failure,
+  onClose,
+  onReason,
+  children,
+}: {
+  title: string;
+  intro: string;
+  submitLabel: string;
+  pending: boolean;
+  /** What the question says is still being read, so it is not answered yet. */
+  waiting?: boolean;
+  failure: CommandFailure | undefined;
+  onClose: () => void;
+  onReason: (reason: string) => void;
+  children?: ReactNode;
 }) {
   const t = useTranslations('projects.dialogs');
-  const { run, pending, failure } = useCommand(kind === 'hold' ? holdProject : cancelProject);
   const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
   const [missing, setMissing] = useState(false);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || waiting) return;
     const reason = formText(new FormData(e.currentTarget), 'reason');
     if (reason === '') {
       setMissing(true);
       return;
     }
     setMissing(false);
-    run({ entityId: project.entityId, projectId: project.id, reason }, onDone);
+    onReason(reason);
   }
 
   return (
     <Frame onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <DialogHeader>
-          <DialogTitle>
-            {kind === 'hold'
-              ? t('holdTitle', { projectNo: project.projectNo })
-              : t('cancelTitle', { projectNo: project.projectNo })}
-          </DialogTitle>
-          <DialogDescription>
-            {kind === 'hold' ? t('holdIntro') : t('cancelIntro')}
-          </DialogDescription>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{intro}</DialogDescription>
         </DialogHeader>
+        {children}
         <Field
           id="project-reason"
           label={t('reason')}
@@ -235,8 +299,8 @@ function ReasonDialog({
           <Button variant="secondary" onClick={onClose}>
             {t('keep')}
           </Button>
-          <Button type="submit" pending={pending}>
-            {kind === 'hold' ? t('holdSubmit') : t('cancelSubmit')}
+          <Button type="submit" pending={pending || waiting}>
+            {submitLabel}
           </Button>
         </DialogFooter>
       </form>
@@ -244,24 +308,19 @@ function ReasonDialog({
   );
 }
 
-function CompleteDialog({
-  project,
-  onClose,
-  onDone,
-}: {
-  project: ProjectFacts;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+function CompleteDialog({ project, onClose, onDone }: DialogProps) {
   const t = useTranslations('projects.dialogs');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(completeProject);
+  const ref = { entityId: project.entityId, projectId: project.id };
+  const visits = useVisitsToCome(ref, failure);
   return (
     <Frame onClose={onClose}>
       <DialogHeader>
         <DialogTitle>{t('completeTitle', { projectNo: project.projectNo })}</DialogTitle>
         <DialogDescription>{t('completeIntro')}</DialogDescription>
       </DialogHeader>
+      <VisitsToComeLine visits={visits} project={ref} />
       <PaperGaps
         paper={{ paper: 'handover_kit', entityId: project.entityId, projectId: project.id }}
       />
@@ -271,9 +330,9 @@ function CompleteDialog({
           {common('cancel')}
         </Button>
         <Button
-          pending={pending}
+          pending={pending || visits.reading}
           onClick={() => {
-            run({ entityId: project.entityId, projectId: project.id }, onDone);
+            run({ ...ref, seenVisits: visits.seen }, onDone);
           }}
         >
           {t('completeSubmit')}
@@ -283,15 +342,7 @@ function CompleteDialog({
   );
 }
 
-function AssignDialog({
-  project,
-  onClose,
-  onDone,
-}: {
-  project: ProjectFacts;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+function AssignDialog({ project, onClose, onDone }: DialogProps) {
   const t = useTranslations('projects.dialogs');
   const common = useTranslations('common');
   const people = useQuery<ProjectPeopleDto>();

@@ -5,23 +5,32 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  signedOut,
+  snap,
   test,
 } from './support/fixtures';
-import { PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY } from './support/users';
+import { signInThroughScreens } from './support/sign-in';
+import { standInForTurnstile } from './support/turnstile';
+import { emailFor, PROJECT_VISIT_JOURNEY, SCHEDULE_JOURNEY } from './support/users';
 
 // A project's visits (docs/03-roadmap-appendix/phase4.md §7.2, PRD PRJ-04). A PM Surya Ghar project
 // has stages in place of steps: the seed gives each journey project one at its survey with no
 // visit, and a crew of its own (`e2e/setup/project-visits.ts`). The Project Manager takes its visit
 // from the queue to done, then books a second one from the project's page, where a stage already
-// visited can still be booked. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
-// which no journey changes, shows what a project's page and a visit's details say. No name or
+// visited can still be booked, and cancels it: its question names the visits it cancels, the board
+// shows them no more and the crew is told. The scheduling journeys' booked project (`e2e/setup/schedule.ts`),
+// which no journey changes, shows what a project's page and a visit's details say. The customer has no
+// WhatsApp chat, so both questions that cancel their visits say to call them: the project's end, and,
+// for the General Manager, Cancel visit on the board, who then gets the notice to call. No name or
 // number here is client data.
 
 const MINUTE_MS = 60_000;
+const NO_CHAT =
+  'The customer is not told: they have no WhatsApp chat with this company. Please call them.';
 
-/** The day and time in India now, as the visit form takes them. */
-function indiaNow(): { iso: string; day: string; time: string } {
-  const at = new Date(Date.now() + 330 * MINUTE_MS).toISOString();
+/** The day and time in India now, or so many days from now, as the visit form takes them. */
+function indiaNow(days = 0): { iso: string; day: string; time: string } {
+  const at = new Date(Date.now() + (330 + days * 1440) * MINUTE_MS).toISOString();
   const iso = at.slice(0, 10);
   return { iso, day: iso.split('-').reverse().join('-'), time: at.slice(11, 16) };
 }
@@ -39,11 +48,31 @@ function schedule(company: number, day: string, tab: 'board' | 'queue'): string 
   return `/projects/schedule?company=${String(company)}&tab=${tab}&day=${day}&range=day&view=crew`;
 }
 
+/** Books a visit of the project from its page, which opens the form with the project chosen. */
+async function bookFromPage(
+  page: Page,
+  projectNo: string,
+  who: string,
+  day: string,
+  time: string,
+): Promise<void> {
+  await page.getByRole('link', { name: `Book a visit for ${projectNo}` }).click();
+  const form = page.getByRole('dialog', { name: 'Book a visit' });
+  await expect(form.getByText(`${projectNo} · Survey`)).toBeVisible();
+  await expect(form.getByLabel('Engineer or crew')).toHaveValue('');
+  await form.getByLabel('Engineer or crew').selectOption({ label: who });
+  await form.getByLabel('Day').fill(day);
+  await form.getByLabel('Starts at').fill(time);
+  await form.getByRole('button', { name: 'Book visit' }).click();
+  await expect(page.getByText('Visit booked.')).toBeVisible();
+}
+
 test.describe('as the Project Manager', () => {
   test.use(signedInAs('projectManager'));
 
-  test('takes a PM Surya Ghar project’s visit from the queue to done, then books another from its page', async ({
+  test('takes a PM Surya Ghar project’s visit from the queue to done, then books another from its page, and cancels it', async ({
     page,
+    browser,
   }) => {
     test.setTimeout(120_000);
     const project = projectName();
@@ -108,33 +137,79 @@ test.describe('as the Project Manager', () => {
     await expect(
       page.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
     ).toContainText(`with ${crew}.`);
-    await page.getByRole('link', { name: `Book a visit for ${projectNo}` }).click();
-    await expect(form.getByText(`${projectNo} · Survey`)).toBeVisible();
-    await expect(form.getByLabel('Engineer or crew')).toHaveValue('');
-    const again = PROJECT_VISIT_JOURNEY.againDay[project];
-    await form.getByLabel('Engineer or crew').selectOption({ label: crew });
-    await form.getByLabel('Day').fill(again);
-    await form.getByLabel('Starts at').fill('11:00');
-    await form.getByRole('button', { name: 'Book visit' }).click();
-    await expect(page.getByText('Visit booked.')).toBeVisible();
+    // Tomorrow, with the same crew.
+    const tomorrow = indiaNow(1);
+    await bookFromPage(page, projectNo, crew, tomorrow.day, '20:00');
+    await page.goto(schedule(company, tomorrow.iso, 'board'));
+    const booked = page
+      .getByRole('region', { name: 'Visit board' })
+      .or(page.getByRole('list', { name: 'Visit board' }))
+      // By its time: the visit recorded above, booked for this minute, may run past midnight.
+      .getByRole('button', { name: new RegExp(`20:00 to \\d\\d:\\d\\d ${projectNo} `) });
+    await expect(booked).toHaveCount(1);
 
-    // The project is cancelled; its page still names the visit left on the schedule.
+    // The project is cancelled. Its question names the visit still to come and who is told.
     await page.goto(`${projectPage}?tab=subsidy`);
     await (await hydrated(page.getByRole('button', { name: 'Cancel project' }))).click();
     const cancel = page.getByRole('dialog', { name: `Cancel ${projectNo}` });
-    await cancel.getByLabel('Reason').fill('The customer moved away');
-    await cancel.getByRole('button', { name: 'Cancel project' }).click();
-    await expect(page.getByText('Project cancelled.')).toBeVisible();
     await expect(
-      page.getByText(
-        'This project has ended, but its visits stay until they are cancelled on the visit schedule.',
+      cancel.getByText(
+        'The one visit still to come is cancelled. It is confirmed, and the people of that visit who can sign in are told.',
       ),
     ).toBeVisible();
+
+    await expect(cancel.getByText(NO_CHAT)).toBeVisible();
+
+    // One more is booked meanwhile, so the answer is refused and the question says what is so.
+    const other = await page.context().newPage();
+    await other.goto(projectPage);
+    const again = PROJECT_VISIT_JOURNEY.againDay[project];
+    await bookFromPage(other, projectNo, crew, again, '11:00');
+    await other.close();
+    await cancel.getByLabel('Reason').fill('The customer moved away');
+    await cancel.getByRole('button', { name: 'Cancel project' }).click();
     await expect(
-      page.getByText(`Survey: a visit is booked for ${again}, 11:00 to 12:00, with ${crew}.`),
+      cancel.getByText('The visits of this project changed while the question was open'),
     ).toBeVisible();
+    await expect(
+      cancel.getByText(
+        'The 2 visits still to come are cancelled. All are confirmed, and the people of those visits who can sign in are told.',
+      ),
+    ).toBeVisible();
+    await expect(cancel.getByLabel('Reason')).toHaveValue('The customer moved away');
+    await expect(cancel.getByText(NO_CHAT)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'project-cancel-visits-dialog', { element: cancel, screenHeight: 1400 });
+    await cancel.getByRole('button', { name: 'Cancel project' }).click();
+    await expect(page.getByText('Project cancelled.')).toBeVisible();
+
+    // Nothing is left on its page, nor on the board of the day.
+    await expect(page.getByText('a visit is booked for')).toHaveCount(0);
+    await expect(page.getByText('This project has ended')).toHaveCount(0);
     await expect(page.getByRole('link', { name: `Book a visit for ${projectNo}` })).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await page.goto(schedule(company, tomorrow.iso, 'board'));
+    await expect(page.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
+    await expect(booked).toHaveCount(0);
+
+    // The crew's member is told, once for each of the two visits.
+    const signedOutBrowser = await browser.newContext(signedOut);
+    if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(signedOutBrowser);
+    const told = await signedOutBrowser.newPage();
+    await signInThroughScreens(told, emailFor(PROJECT_VISIT_JOURNEY.crewLeads[project]));
+    const centre = told.getByRole('dialog', { name: 'Notifications' });
+    const notices = centre.locator(
+      `a[href="/projects/${String(company)}/${PROJECT_VISIT_JOURNEY.projectIds[project]}"]`,
+      { hasText: 'A visit of yours was cancelled' },
+    );
+    await expect(async () => {
+      await told.reload();
+      await (
+        await hydrated(told.getByRole('button', { name: /^Notifications, / }))
+      ).click({ timeout: 2_000 });
+      await expect(notices).toHaveCount(2, { timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
+    await signedOutBrowser.close();
   });
 
   test('a project’s page says which visit is booked, and Book a visit opens with the project chosen', async ({
@@ -182,6 +257,56 @@ test.describe('as the Project Manager', () => {
     await expect(details.getByText('No number saved')).toBeVisible();
     await expectNoAxeViolations(page);
     await details.getByRole('link', { name: projectNo }).click();
+    await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+  });
+});
+
+test.describe('as the General Manager', () => {
+  test.use(signedInAs('gm'));
+
+  test('cancels a booked visit whose customer cannot be told, and gets the notice to call them', async ({
+    page,
+  }) => {
+    const project = projectName();
+    const { entityId, noChat, crews } = PROJECT_VISIT_JOURNEY;
+    const projectNo = noChat.projectNo[project];
+    await page.goto(schedule(entityId, noChat.day[project], 'board'));
+    const booked = page
+      .getByRole('region', { name: 'Visit board' })
+      .or(page.getByRole('list', { name: 'Visit board' }))
+      .getByRole('button', { name: new RegExp(`${projectNo} .*Booked`) });
+    await (await hydrated(booked)).click();
+    const details = page.getByRole('dialog', { name: new RegExp(`^${projectNo}`) });
+    await expect(details).toContainText(crews[project]);
+    // Nothing is said before the question is asked, nor once it is taken back.
+    await expect(details.getByText(NO_CHAT)).toHaveCount(0);
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(details.getByText(NO_CHAT)).toBeVisible();
+    await details.getByRole('button', { name: 'Back' }).click();
+    await expect(details.getByText(NO_CHAT)).toHaveCount(0);
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(details.getByText(NO_CHAT)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'visit-cancel-customer-not-told', { element: details, screenHeight: 1400 });
+    await details.getByLabel('Why is the visit cancelled').fill('The crew is on another site');
+    await details.getByRole('button', { name: 'Cancel visit' }).click();
+    await expect(page.getByText('Visit cancelled.')).toBeVisible();
+    await expect(booked).toHaveCount(0);
+
+    // Whoever cancelled is told to call, once, and the notice leads to the project.
+    const notice = page
+      .getByRole('dialog', { name: 'Notifications' })
+      .locator(`a[href="/projects/${String(entityId)}/${noChat.projectIds[project]}"]`, {
+        hasText: 'Call a customer about a cancelled visit',
+      });
+    await expect(async () => {
+      await page.reload();
+      await (
+        await hydrated(page.getByRole('button', { name: /^Notifications, / }))
+      ).click({ timeout: 2_000 });
+      await expect(notice).toHaveCount(1, { timeout: 2_000 });
+    }).toPass({ timeout: 45_000 });
+    await notice.click();
     await expect(page.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
   });
 });

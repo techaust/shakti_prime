@@ -4,6 +4,7 @@ import {
   GetPrivacyContactInput,
   GetPrivacyIncidentInput,
   GetPrivacyRequestInput,
+  hasGrant,
   ListPrivacyIncidentsInput,
   ListPrivacyRequestsInput,
   PrivacyContactDto,
@@ -184,6 +185,17 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
     });
   }
   const requestedAt = iso(r.exportRequestedAt);
+  // What the question before an erasure says of the customers joined into the person's.
+  const erasable =
+    r.kind === 'erasure' &&
+    r.state === 'in_progress' &&
+    r.erasedAt === null &&
+    hasGrant(ctx.principal.permissions, 'privacy.write', 'entity');
+  const [joined] = erasable
+    ? ((await ctx.tx.execute(sql`
+        select app.privacy_erasure_joined(${input.entityId}::smallint, ${input.requestId}::uuid)
+          as "joinedCustomers"`)) as unknown as { joinedCustomers: unknown }[])
+    : [];
   return PrivacyRequestDto.parse({
     ...row(r),
     details: r.details,
@@ -205,6 +217,7 @@ export async function getPrivacyRequest(ctx: Ctx, rawInput: unknown): Promise<Pr
           },
     erasedAt: iso(r.erasedAt),
     erasure: r.erasureJson ?? null,
+    joinedCustomers: joined?.joinedCustomers ?? null,
   });
 }
 
