@@ -16,7 +16,7 @@ The General Manager runs one company: its leads and teams, first calls running l
 | 8 | Add the rows and wait until the import is finished. | The import shows the customers added, and the section "What happened to each row". | ☐ Pass ☐ Fail |
 | 9 | In "What happened to each row", compare **Rows in the file** with the rows in your file, then choose **Download as CSV**. | The two counts are equal, the lines below add up to it, and the downloaded file shows the same lines. | ☐ Pass ☐ Fail |
 | 10 | Open **Lead converters** and set one person's presence to away. | The person no longer receives new qualified leads until set present again. | ☐ Pass ☐ Fail |
-| 11 | Open **Targets** and set a daily call target for a team. | The target is listed among the targets in force. | ☐ Pass ☐ Fail |
+| 11 | Open **Targets**, choose **Each day**, type a target for calls beside a team, and press **Save 1 change**. | The box keeps the target, and it stands first under Changed lately. | ☐ Pass ☐ Fail |
 
 **Tested by** (role and company): ______  **Date:** ______  **Steps passed:** ___ of 11
 
