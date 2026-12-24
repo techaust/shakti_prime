@@ -261,7 +261,9 @@ export function EarlierFigures({
             {
               id: 'entered',
               header: t('one.entered'),
-              cell: ({ entry }) => formatDate(entry.enteredAt),
+              cell: ({ entry }) => (
+                <time dateTime={entry.enteredAt}>{formatDate(entry.enteredAt)}</time>
+              ),
             },
             { id: 'by', header: t('one.by'), cell: ({ entry }) => entry.enteredByName ?? '' },
           ]}

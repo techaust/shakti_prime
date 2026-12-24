@@ -6662,7 +6662,7 @@
     },
     "archiveItem": {
       "title": "Stop selling {name}?",
-      "intro": "The item leaves the catalogue and can no longer be priced, put in a kit or quoted. Quotes already made keep it.",
+      "intro": "The item can no longer be priced, put in a kit or quoted. Quotes already made keep it.",
       "submit": "Stop selling",
       "done": "{name} is no longer sold.",
       "keep": "Keep selling it"
