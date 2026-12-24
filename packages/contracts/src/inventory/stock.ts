@@ -127,6 +127,9 @@ export const STOCK_ADJUSTMENTS = ['gain', 'loss', 'damage'] as const;
 export const StockAdjustmentSchema = z.enum(STOCK_ADJUSTMENTS);
 export type StockAdjustment = z.infer<typeof StockAdjustmentSchema>;
 
+/** A quantity as the ledger keeps it: up to nine digits and three decimals, never negative. */
+export const StockQtySchema = z.string().regex(/^\d{1,9}\.\d{3}$/);
+
 /** What an adjustment's form showed: how much of the item the bin held. */
 export const BinStockAsRead = z.object({ onHand: StockQtySchema });
 export type BinStockAsRead = z.infer<typeof BinStockAsRead>;
@@ -194,9 +197,6 @@ export type ListHubsInput = z.input<typeof ListHubsInput>;
 /** What a stock command answers: the movements it posted, in order, never a cost. */
 export const StockMovedDto = z.object({ movementIds: z.array(IdSchema).min(1) }).strict();
 export type StockMovedDto = z.infer<typeof StockMovedDto>;
-
-/** A quantity as the ledger keeps it: up to nine digits and three decimals, never negative. */
-export const StockQtySchema = z.string().regex(/^\d{1,9}\.\d{3}$/);
 
 export const StockBalanceRowDto = z
   .object({

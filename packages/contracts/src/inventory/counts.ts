@@ -132,6 +132,9 @@ export type SubmitStockCountInput = z.input<typeof SubmitStockCountInput>;
 
 const CountNote = z.string().trim().min(3).max(300);
 
+/** A quantity that may be below zero: a variance, or what moved during the count. */
+export const SignedStockQtySchema = z.string().regex(/^-?\d{1,9}\.\d{3}$/);
+
 /**
  * What the review showed whoever posts a count: the lines that change stock, in its order, each with
  * what was counted and by how much stock changes.
@@ -268,9 +271,6 @@ export const StockCountSheetDto = z
   })
   .strict();
 export type StockCountSheetDto = z.infer<typeof StockCountSheetDto>;
-
-/** A quantity that may be below zero: a variance, or what moved during the count. */
-export const SignedStockQtySchema = z.string().regex(/^-?\d{1,9}\.\d{3}$/);
 
 /**
  * Where the records had a serial that was found somewhere else: the bin its find takes it out of,
