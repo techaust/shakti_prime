@@ -172,6 +172,8 @@ describe('the one reply box', () => {
     expect(box().value).toContain('word word');
     await send();
     expect(sent.own).toHaveBeenCalledOnce();
+    // The draft that is gone is not set aside again, which would be refused each time.
+    expect(sent.reject).toHaveBeenCalledOnce();
   });
 
   it('leaves spaces a person typed as they are when a draft comes', async () => {
