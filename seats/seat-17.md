@@ -1,6 +1,6 @@
 seat: 17
 max_agents: 2
-updated: 24-12-2026 14:43 UTC
+updated: 24-12-2026 14:44 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 923
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-person-leaves.md
 wait_for: report: fu-person-leaves done
 done_when: review: fu-person-leaves check
 note: Opens when it is reported done. DR1 to DR16 by the ways you found them, the way back, the night at close with Executives among those who left; then the screens as HR, an Executive of one company and of all, and the person who left, on a computer and a phone. A review that will have saved the group a bad morning.
+
+lane: 973
+role: fix
+branch: feat/vs-buying
+run_file: docs/runs/phase7/vs-buying.md
+wait_for: none
+done_when: report: vs-buying fixes
+note: Your own area, with two reviews in hand and the lead's rulings at the end of the reports. S1 and D1 first.
