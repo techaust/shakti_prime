@@ -593,3 +593,20 @@ Light's database was seeded twice, since its first try was cut off while it seed
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
 ## Review
+
+### Review, seat 10 (24-12-2026)
+**Not finished: the screens are being looked at now, so the ranks, the scores and the lists of what was checked are still to come.** What stands so far, from the real commands, reads, event workers and messaging worker on this slot's own database (WhatsApp stood in for), with invented people:
+
+**Ran, and one truth.** After each step the board, the visit's page, the engineer's phone and the customer's last message agreed for: a clash, a visit moved twice, given to another engineer, cancelled with the customer told and not told, two people moving the same visit and one cancelling while the other moves it (on two connections, both orders), a visit over midnight and one at 00:00. A message that waited while its visit was moved was refused at sending, and the cancellation named the time the customer was last told.
+
+**Ran, and at fault** (ranks to follow):
+- **A crew whose member has left the company can be neither changed nor archived.** The form sends the person who left, who has no box to untick, and the command answers `crew_person_outside` (`apps/web/src/components/schedule/crew-form.tsx`, both `submit()` and `ArchiveCrew`). The screen before this slice sent them too.
+- **A reason typed for one clash covers a double booking made meanwhile by somebody else.** Shown a 15-minute gap on the road, the first person's save went through over a second person's new visit at the same hour, and the customer is told (`visit-form.tsx` `save()`; `overrideFor()` in `schedule-shared.ts` compares time away alone).
+- **Two people booking the same waiting step at once make two visits,** and the customer gets two messages, with two engineers and two hours.
+- **A suspended engineer is still offered and booked:** the customer is told that they come, and nobody gets a notice (`engineersQuery()` in `schedule-board.ts`).
+- **A customer who cannot be told of a booking or a move raises no notice to call them,** as a cancellation does.
+- **The engineer a visit is taken from is not told;** it only goes from their phone.
+- **Somebody who joins a crew with a visit already booked** gets the visit on the phone without its project, and no notice (the command is older than this slice).
+- **An archived crew's booked visit cannot be moved** (`crew_missing`), though the question says its visits stay as they are.
+- **Free times are offered on a public holiday and on a Sunday,** and a booking on a holiday is saved without a word.
+
