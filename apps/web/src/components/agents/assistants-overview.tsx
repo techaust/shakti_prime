@@ -142,7 +142,9 @@ export async function AssistantsOverview({
                 >
                   {name(a.agent)}
                 </Link>
-                <span className="text-text-muted block">{t(`work.${agentNameKey(a.agent)}`)}</span>
+                <span className="text-text-muted block font-normal">
+                  {t(`work.${agentNameKey(a.agent)}`)}
+                </span>
               </>
             ),
           },

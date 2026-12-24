@@ -130,8 +130,10 @@
 }
 
 /* The box, a heading and its sorting of a `DataGrid`'s table, for the same reason. */
+/* `relative`: words for a screen reader alone, placed absolutely in a cell, slide with the table and
+   do not widen the page. */
 @utility datagrid-box {
-  @apply border-border bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2;
+  @apply border-border relative bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2;
 }
 @utility datagrid-head {
   @apply bg-surface-2 text-text-muted border-border text-caption sticky top-0 z-10 h-9 border-b px-3 font-medium whitespace-nowrap;

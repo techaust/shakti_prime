@@ -73,7 +73,7 @@ function EachAgain({
     return refused ?? { ok: true, data: null };
   });
   return (
-    <span className="flex flex-col items-end gap-1">
+    <span className="flex flex-col items-end gap-1 max-md:items-stretch">
       <Button
         variant={first ? 'primary' : 'secondary'}
         aria-label={label}
