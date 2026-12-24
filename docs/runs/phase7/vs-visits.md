@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026 |
-| State | the screens and the journeys are written; the suites and the journeys wait for a fresh database |
+| State | the screens and the journeys are written and every branch the lane names is taken in; the suites and the journeys wait for a fresh database |
 | Next step | the full security suite on an empty database, then the journeys and pictures on another, then the report |
 
 ## Brief
@@ -214,5 +214,42 @@ Approved: the reads and the board's arithmetic stand. 1: good catch, theirs is w
 ### 24-12-2026, the lead: one from `fix/fu-visit-cancelled`
 
 The right to schedule visits opens a menu entry whose page refuses somebody who does not read projects for the company: `listProjectPeople()` answers whoever schedules too, with names and nothing else of a person. Mend it here, with its test by role.
+
+### 24-12-2026, seat 7 (lane 824): the screens, so far
+In work. The full security suite, the journeys and the pictures have **not** run since the last merges; what is said here of them is said where it ran.
+
+#### What was taken in, each by its own merge commit
+| Branch | At | Its migrations here |
+|---|---|---|
+| `main` | `c02a70fa5` (#475) | |
+| `feat/vs-shell` | `db8f2abb4` | 0455 to 0460 |
+| `feat/vs-projects` | `063bc9a19` | 0461, 0462 |
+| `fix/fu-leave-cancel` | `26733203f` (its last fixes, reported) | 0463 to 0465, 0468 |
+| `fix/fu-visit-cancelled` | `e2fbd6788` (its first report) | 0466, 0467 |
+
+`main` has moved on since (#479, #483), and `fix/fu-visit-cancelled` is being mended on another seat: neither is in. Compared: no function, check or policy is redefined on two sides; 0468 redefines `app.schedule_busy()`, `app.leave_meeting_visit()` and the policy `unavailability_read` after 0465, their latest text here.
+
+#### The lead's points
+- **A Field Engineer's queue** offers what the project's page offers, by name, for one of their own projects and not for a colleague's (`approvals-queue.test.ts`).
+- **The people whoever books visits may send:** `listProjectPeople()` answers a holder of `projects.schedule.write` for the company too: names, and which of them are Field Engineers, since the form offers those; every other role stays unsaid (`roleKey` null). An agent, the platform and another company are refused. Whoever books visits without reading projects is answered an empty list by the finder of the booking, not an error. Test by every seeded role on both pools in `projects.test.ts`, new, not run yet.
+
+#### Two faults of the screens found by the first run of the journeys, mended
+1. In the engineers' view a crew's visit was shown nowhere when no member of the crew is a Field Engineer. Those members now have a row of their own while they have a visit.
+2. The booking's search used the board's order, so an exact name could be missing among the eight shown. It has a read of its own (`projects.schedule.find`), best match first.
+
+#### What the merges changed in the screens
+- **A save that finds leave the check did not name** says who is on leave, in the question, the form and the crew's form, and sends which time away was shown (`seenAway`); a reason typed for another clash carries nothing over leave nobody was told of. `clash-at-save.test.tsx`.
+- **Cancel the visit** says whether its customer is told, for a confirmed visit still to come alone; so do the questions that end a project.
+- **Time away** names the leave under way to whoever reads that leave, as it did before `app.leave_under_way()`.
+
+#### Files of others changed, with why
+- `components/projects/step-act.tsx` (vs-projects): the sentence on the customer moved here from the dialogs that slice deleted. **Seat 15 should know.**
+- `components/projects/customer-told.tsx` and its test (fu-visit-cancelled): a `span` for a `p`, since it stands inside a question's detail; the test drives the new questions.
+- `screens/visit-links.ts` (vs-projects) holds the schedule's addresses.
+- `packages/db/tests/security/phase4-sweep.test.ts`, `apps/web/tests/settings-page.test.ts`: their controls after the merges.
+
+#### Seen and left
+- vs-projects offers a Field Engineer the button to file a sensitive paper, which the command refuses (`waiting.ts`, `project-facts.ts`).
+- [phase4](../../03-roadmap-appendix/phase4.md) §7.1's outline still says "the project page's Subsidy tab".
 
 ## Review
