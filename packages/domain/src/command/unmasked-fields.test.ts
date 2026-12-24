@@ -260,9 +260,14 @@ const MACHINE_WORDS = [
 /** Codes a person or the code names things by (a step, a template, a bucket): no digest is one. */
 const CODES = ['first_call', 'first-call'];
 
-/** The words of a field's name that say it holds one, however the rest of the name goes. */
-const MACHINE_NAMES =
-  /(?:version|fingerprint|digest|checksum|hash|etag|signature|sha\d*|md5|mark)s?(?:hex)?$/i;
+/** The words of a field's name that say it holds one (`expectedVersion`, `wordingSha256`). */
+const MACHINE_NAME = /^(?:version|fingerprint|digest|checksum|hash|etag|signature|sha\d*|md5|mark)s?$/;
+const namesMachineWord = (field: string) =>
+  field
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[ _]/)
+    .some((word) => MACHINE_NAME.test(word));
 
 /**
  * Fields a name or a schema makes look like one, and why each is safe masked. A new line here is a
@@ -317,7 +322,7 @@ const holds = (field: z.ZodType, value: string) => field.safeParse(value).succes
 function takesMachineWord({ path, schema: field }: { path: string; schema: z.ZodType }): boolean {
   if (!MACHINE_WORDS.some((word) => holds(field, word))) return false;
   return (
-    MACHINE_NAMES.test(path.split('.').at(-1) ?? '') ||
+    namesMachineWord(path.split('.').at(-1) ?? '') ||
     ![FREE_TEXT, ...CODES].some((text) => holds(field, text))
   );
 }
