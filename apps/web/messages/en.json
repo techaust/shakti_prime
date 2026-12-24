@@ -2784,6 +2784,7 @@
       "first": "First price",
       "box": "New price of {name}",
       "saving": "Saving",
+      "checking": "Checking",
       "saved": "Saved",
       "savedRun": "{count, plural, one {# price saved} other {# prices saved}}",
       "wrong": "Enter the price in rupees, such as 24750 or 24750.50.",
@@ -2791,6 +2792,7 @@
       "tryAgain": "Try again",
       "tryAgainFor": "Try the price of {name} again",
       "lost": "The price of {name} was not saved. {why}",
+      "unsure": "It is not known whether the price of {name} was saved. Open the price list and look.",
       "how": "Type a price and press Enter: it is saved, and the next box is ready. Escape puts back what was there.",
       "empty": {
         "not_priced": "Every item and kit has a price on this list.",
@@ -2805,9 +2807,19 @@
         "title": "This list is in use, so its prices are not typed down here",
         "detail": "New quotes would use a slip at once. Open the item and use Set a price."
       },
+      "approvedBy": "Approved by {name} on {date}.",
       "later": {
         "title": "This list is approved and starts on {from}",
         "detail": "To change a price on it, open the item and use Set a price."
+      },
+      "closed": {
+        "approvedBy": "{name} approved this list on {time}",
+        "approved": "This list was approved on {time}",
+        "withdrawn": "This list was withdrawn while you typed",
+        "detail": "It is no longer a draft, so prices are no longer typed on it. To change a price, open the item and use Set a price.",
+        "withdrawnDetail": "It never prices a quote, so prices are no longer typed on it. Start a new price list.",
+        "notSaved": "{count, plural, one {This price was not saved:} other {These prices were not saved:}}",
+        "notSavedLine": "{name}, {typed}"
       },
       "passed": {
         "title": "This draft can no longer be approved",

@@ -21,34 +21,49 @@ interface Named {
 
 /**
  * Approves the draft, once the person has read when it starts and how many items and kits it leaves
- * without a price, which the button says again. A price typed and not saved is mended first.
+ * without a price, which the button says again. A price typed and not saved is mended first,
+ * and one being saved is waited for.
  */
 export function ApproveList({ priceListId, listName, from }: Named & { from: string }) {
   const t = useTranslations('priceMaster.sheet');
   const sayError = useSayError();
   const shell = useTranslations('shell');
   const router = useRouter();
-  const { unsaved } = useTyped();
+  const { allSaved, closed } = useTyped();
   const { run, pending, failure } = useCommand(approvePriceList, priceListId);
   const refusal = useRefusal(failure);
   const [missing, setMissing] = useState<number | undefined>();
   const [counting, setCounting] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
-  // What the list leaves out is counted as the question is asked: over the whole list, whatever
-  // the page shows of it.
+  // What is on its way is waited for. What the list leaves out is counted as the question is asked:
+  // over the whole list, whatever the page shows of it, and a price may be typed meanwhile.
   async function ask() {
-    if (unsaved.length > 0) {
-      toast.error(t('unsavedFirst'));
-      return;
-    }
     setCounting(true);
-    const answer = await settle(() => readPriceSheet({ priceListId, limit: 1 }));
+    const answer = (await allSaved())
+      ? await settle(() => readPriceSheet({ priceListId, limit: 1 }))
+      : undefined;
+    const ready = await allSaved();
     setCounting(false);
-    if (answer.ok) setMissing(answer.data.counts?.not_priced ?? 0);
+    if (answer === undefined || !ready) toast.error(t('unsavedFirst'));
+    else if (answer.ok) setMissing(answer.data.counts?.not_priced ?? 0);
     else toast.error(sayError(answer.error, answer.reference));
   }
 
+  async function approve() {
+    if (!(await allSaved())) {
+      setMissing(undefined);
+      toast.error(t('unsavedFirst'));
+      return;
+    }
+    run({ priceListId }, () => {
+      setMissing(undefined);
+      toast.success(t('approveQuestion.done', { list: listName }));
+      router.refresh();
+    });
+  }
+
+  if (closed !== undefined) return null;
   return (
     <>
       <Button ref={button} pending={counting} onClick={() => void ask()}>
@@ -78,13 +93,7 @@ export function ApproveList({ priceListId, listName, from }: Named & { from: str
         error={refusal}
         failed={shell('moreFailed')}
         returnFocusTo={() => [button.current, document.getElementById('main-content')]}
-        onConfirm={() => {
-          run({ priceListId }, () => {
-            setMissing(undefined);
-            toast.success(t('approveQuestion.done', { list: listName }));
-            router.refresh();
-          });
-        }}
+        onConfirm={() => void approve()}
       />
     </>
   );

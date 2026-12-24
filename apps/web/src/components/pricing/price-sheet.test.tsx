@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { PriceSheetDto, PriceSheetRowDto } from '@shakti/contracts';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
 import {
@@ -13,20 +13,27 @@ import {
   settled,
   unmount,
 } from '../../testing/mount';
-import { PriceSheet, SheetTabs, TypedPricesHolder } from './price-sheet';
+import { PriceSheet, SheetNotice, SheetTabs, TypedPricesHolder } from './price-sheet';
+import { ApproveList } from './sheet-actions';
 
 // The prices of a draft typed down in a page of their own (jsdom), with the server's answers given
 // by hand: what a person sees and sends when one is refused, lost or slow.
 
-const { actions } = vi.hoisted(() => ({
-  actions: {} as Record<'setPrice' | 'readPriceSheet', (...sent: unknown[]) => Promise<unknown>>,
+const { actions, router } = vi.hoisted(() => ({
+  actions: {} as Record<
+    'setPrice' | 'readPriceSheet' | 'approvePriceList',
+    (...sent: unknown[]) => Promise<unknown>
+  >,
+  router: { push: vi.fn(), refresh: vi.fn() },
 }));
 vi.mock('../../actions/pricing', () => ({
   setPrice: (...sent: unknown[]) => actions.setPrice(...sent),
   readPriceSheet: (...sent: unknown[]) => actions.readPriceSheet(...sent),
+  approvePriceList: (...sent: unknown[]) => actions.approvePriceList(...sent),
+  archivePriceList: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => '/price-master/lists/a',
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -47,7 +54,16 @@ const rows = [row(1, null), row(2, '200.00'), row(3, null)] as const;
 const sheet = (
   items: readonly PriceSheetRowDto[],
   counts = { not_priced: 2, changed: 1, all: 3 },
-) => ({ items: [...items], nextCursor: null, counts }) as unknown as PriceSheetDto;
+  list: object = { state: 'draft', effectiveFrom: '2027-01-01', approvedAt: null },
+  approvedByName: string | null = null,
+) =>
+  ({
+    items: [...items],
+    nextCursor: null,
+    counts,
+    list,
+    approvedByName,
+  }) as unknown as PriceSheetDto;
 
 let save: ReturnType<typeof heldAction<ActionResult<unknown>>>;
 let read: ReturnType<typeof heldAction<ActionResult<unknown>>>;
@@ -57,6 +73,7 @@ beforeEach(async () => {
   read = heldAction<ActionResult<unknown>>();
   actions.setPrice = save.action;
   actions.readPriceSheet = read.action;
+  router.refresh.mockClear();
   // jsdom lays nothing out: a box counts as in sight when it is in the table.
   Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
     configurable: true,
@@ -67,6 +84,8 @@ beforeEach(async () => {
   await mount(
     <TypedPricesHolder priceListId={LIST} counts={sheet(rows).counts} asked={{}}>
       <SheetTabs priceListId={LIST} open="not_priced" params={{}} />
+      <ApproveList priceListId={LIST} listName="Retail" from="01-01-2027" />
+      <SheetNotice>{null}</SheetNotice>
       <PriceSheet
         first={sheet(rows)}
         input={{ priceListId: LIST, view: 'not_priced' }}
@@ -106,7 +125,7 @@ it('saves a price on Enter, goes to the box under it, and shows the server’s c
   await press('Enter');
   expect(document.activeElement).toBe(box(2));
   expect(save.action).toHaveBeenCalledExactlyOnceWith(
-    { priceListId: LIST, itemId: rows[0].id, price: '1250.00' },
+    { priceListId: LIST, itemId: rows[0].id, price: '1250.00', draftOnly: true },
     expect.any(String),
   );
   await save.answer(0, saved('1250.00'));
@@ -181,6 +200,9 @@ it('tries a lost price again with the same key, so that it is saved once', async
   await type(1, '10');
   await press('Enter');
   await settled();
+  // Nothing is said before the row has been read: it holds no price yet.
+  expect(rowOf(1)).toContain(words.saving);
+  await read.answer(0, { ok: true, data: sheet([rows[0]]) });
   expect(rowOf(1)).toContain(en.errors.internal);
   const firstKey = vi.mocked(actions.setPrice).mock.calls[0]?.[1];
   expect(firstKey).toEqual(expect.any(String));
@@ -195,6 +217,7 @@ it('keeps what was typed over a price while that one was being saved', async () 
   await press('Enter');
   await type(1, '12');
   await save.answer(0, saved('10.00'));
+  await read.answer(0, { ok: true, data: sheet([{ ...rows[0], price: '10.00' }]) });
   expect(box(1).value).toBe('12');
   await press('Enter');
   expect(save.action.mock.calls[1]?.[0]).toMatchObject({ price: '12.00' });
@@ -212,4 +235,199 @@ it('reads out a run of saved prices once', async () => {
   await vi.waitFor(() => {
     expect(said()).toContain('2 prices saved');
   }, 3000);
+});
+
+/**
+ * A server that keeps what it is sent, by its key as the real one does, and may lose the way: the
+ * price is stored and its answer never comes, or nothing comes at all.
+ */
+describe('against what the database holds', () => {
+  let stored: Record<string, string | null>;
+  let list: { state: string; effectiveFrom: string; approvedAt: string | null };
+  let answered: Map<string, string>;
+  let loses: 'nothing' | 'the answer' | 'the way';
+  let readsLost: boolean;
+
+  beforeEach(() => {
+    stored = Object.fromEntries(rows.map((r) => [r.id, r.price]));
+    list = { state: 'draft', effectiveFrom: '2027-01-01', approvedAt: null };
+    answered = new Map();
+    loses = 'nothing';
+    readsLost = false;
+    actions.setPrice = vi.fn((input: unknown, key: unknown) => {
+      const { itemId, price, draftOnly } = input as Record<string, string>;
+      if (loses === 'the way') return Promise.reject(new TypeError('no signal'));
+      if (!answered.has(String(key))) {
+        if (list.state !== 'draft' && draftOnly) {
+          return Promise.resolve({ ok: false, error: 'price_list_not_draft' });
+        }
+        stored[itemId ?? ''] = price ?? null;
+        answered.set(String(key), price ?? '');
+      }
+      return loses === 'the answer'
+        ? Promise.reject(new TypeError('no signal'))
+        : Promise.resolve(saved(answered.get(String(key)) ?? ''));
+    });
+    actions.readPriceSheet = vi.fn((input: unknown) => {
+      if (readsLost) return Promise.reject(new TypeError('no signal'));
+      const { rowId } = input as { rowId?: string };
+      const items = rows
+        .filter((r) => rowId === undefined || r.id === rowId)
+        .map((r) => ({ ...r, price: stored[r.id] ?? null }));
+      const data = sheet(items, undefined, list, list.approvedAt === null ? null : 'Asha Rao');
+      return Promise.resolve({ ok: true, data });
+    });
+  });
+
+  async function enter(n: number, value: string) {
+    await type(n, value);
+    await press('Enter');
+    await settled();
+  }
+  const inDatabase = (n: 1 | 2 | 3) => stored[rows[n - 1]?.id ?? ''];
+  const failed = (n: number) => box(n).getAttribute('aria-invalid') === 'true';
+  const asksBeforeLeaving = () => {
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    return leaving.defaultPrevented;
+  };
+
+  it('says Saved after a lost answer once it has seen the price there', async () => {
+    loses = 'the answer';
+    await enter(2, '777');
+    expect(inDatabase(2)).toBe('777.00');
+    expect(rowOf(2)).toContain(words.saved);
+    expect(failed(2)).toBe(false);
+  });
+
+  it('sends the old price typed back over one whose answer was lost', async () => {
+    loses = 'the answer';
+    readsLost = true;
+    await enter(2, '777');
+    expect([inDatabase(2), failed(2), asksBeforeLeaving()]).toEqual(['777.00', true, true]);
+    loses = 'nothing';
+    readsLost = false;
+    await enter(2, '200');
+    expect(inDatabase(2)).toBe('200.00');
+    expect([box(2).value, failed(2)]).toEqual(['200', false]);
+  });
+
+  it('puts back on Escape what the database holds, and nothing while it cannot be asked', async () => {
+    loses = 'the answer';
+    readsLost = true;
+    await enter(2, '888');
+    await acted(() => {
+      box(2).focus();
+    });
+    await press('Escape');
+    await settled();
+    expect([box(2).value, failed(2), asksBeforeLeaving()]).toEqual(['888', true, true]);
+    readsLost = false;
+    await press('Escape');
+    await settled();
+    expect(inDatabase(2)).toBe('888.00');
+    expect([box(2).value, failed(2), asksBeforeLeaving()]).toEqual(['888', false, false]);
+  });
+
+  it('never says Saved over another price: 901 lost, 902, then 901 again', async () => {
+    loses = 'the answer';
+    readsLost = true;
+    await enter(1, '901');
+    loses = 'nothing';
+    readsLost = false;
+    await enter(1, '902');
+    expect(inDatabase(1)).toBe('902.00');
+    await enter(1, '901');
+    expect(rowOf(1)).toContain(words.saved);
+    expect(inDatabase(1)).toBe('901.00');
+    expect(box(1).value).toBe('901');
+  });
+
+  it('says a price is not saved where another stands when a lost one is tried again', async () => {
+    loses = 'the answer';
+    readsLost = true;
+    await enter(1, '901');
+    // Somebody else sets the price meanwhile.
+    stored[rows[0].id] = '950.00';
+    loses = 'nothing';
+    readsLost = false;
+    await click(button(words.tryAgain, table()));
+    await settled();
+    expect(rowOf(1)).not.toContain(words.saved);
+    expect(failed(1)).toBe(true);
+    await click(button(words.tryAgain, table()));
+    await settled();
+    expect(rowOf(1)).toContain(words.saved);
+    expect(inDatabase(1)).toBe('901.00');
+  });
+
+  it('asks before leaving while a price is being saved, and after it failed', async () => {
+    actions.setPrice = save.action;
+    await enter(1, '10');
+    expect(rowOf(1)).toContain(words.saving);
+    expect(asksBeforeLeaving()).toBe(true);
+    await save.answer(0, { ok: false, error: 'price_item_missing' });
+    expect(failed(1)).toBe(true);
+    expect(asksBeforeLeaving()).toBe(true);
+    await acted(() => {
+      box(1).focus();
+    });
+    await press('Escape');
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  it('sends a price typed over one being saved after it, never beside it', async () => {
+    actions.setPrice = save.action;
+    await enter(1, '10');
+    await enter(1, '12');
+    expect(save.action).toHaveBeenCalledOnce();
+    await save.answer(0, saved('10.00'));
+    await settled();
+    expect(save.action.mock.calls[1]?.[0]).toMatchObject({ price: '12.00' });
+  });
+
+  it('stops the typing once the list is approved, says by whom and what was not saved', async () => {
+    await enter(1, '10');
+    list = { state: 'live', effectiveFrom: '2026-12-24', approvedAt: '2026-12-24T05:30:00Z' };
+    await enter(3, '5');
+    expect(inDatabase(3)).toBeNull();
+    expect(document.querySelectorAll('[data-price-box]')).toHaveLength(0);
+    const page = document.body.textContent;
+    expect(page).toContain('Asha Rao approved this list');
+    expect(page).toContain('Pump 3');
+    expect(router.refresh).toHaveBeenCalled();
+    expect(asksBeforeLeaving()).toBe(false);
+  });
+
+  describe('Approve', () => {
+    const question = () => document.querySelector('[role="alertdialog"]');
+    const approve = () => click(button(words.approve));
+
+    it('refuses while a price is not saved', async () => {
+      await enter(1, 'forty');
+      await approve();
+      await settled();
+      expect(question()).toBeNull();
+    });
+
+    it('waits for a price being saved, and refuses when that fails', async () => {
+      actions.setPrice = save.action;
+      await enter(1, '10');
+      await approve();
+      await settled();
+      expect(question()).toBeNull();
+      await save.answer(0, { ok: false, error: 'price_item_missing' });
+      await settled();
+      expect(question()).toBeNull();
+    });
+
+    it('asks once what was being saved is saved', async () => {
+      actions.setPrice = save.action;
+      await enter(1, '10');
+      await approve();
+      await save.answer(0, saved('10.00'));
+      await settled();
+      expect(question()).not.toBeNull();
+    });
+  });
 });

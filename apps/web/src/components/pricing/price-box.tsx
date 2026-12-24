@@ -43,14 +43,14 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
       if (!toNextBox(event.currentTarget)) void prices.save(row);
     } else if (event.key === 'Escape' && box !== undefined) {
       event.preventDefault();
-      prices.putBack(row.id);
+      void prices.putBack(row.id);
     }
   }
 
   return (
     <div className="flex flex-col gap-1 md:items-end">
-      <div className="flex items-center gap-2 md:flex-row-reverse">
-        <span className="relative">
+      <div className="flex flex-col gap-1 md:flex-row-reverse md:items-center md:gap-2">
+        <span className="relative w-36">
           <span aria-hidden className="text-text-muted absolute inset-y-0 left-3 flex items-center">
             {'₹'}
           </span>
@@ -76,15 +76,19 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
             }}
           />
         </span>
-        {/* Read out once for a run of boxes, by the list; here it is for the eye. */}
-        <span aria-hidden className="text-body-dense w-20 whitespace-nowrap md:text-right">
+        {/* Read out once for a run of boxes, by the list; here it is for the eye. On a phone it has
+            its own line under the box, kept free so that nothing moves as it comes and goes. */}
+        <span
+          aria-hidden
+          className="text-body-dense min-h-5 whitespace-nowrap md:min-h-0 md:w-20 md:text-right"
+        >
           {box?.state === 'saved' ? (
             <span className="text-success inline-flex items-center gap-1">
               <DoneIcon className="size-4" />
               {t('saved')}
             </span>
-          ) : box?.state === 'saving' ? (
-            <span className="text-text-muted">{t('saving')}</span>
+          ) : box?.state === 'saving' || box?.state === 'checking' ? (
+            <span className="text-text-muted">{t(box.state)}</span>
           ) : null}
         </span>
       </div>

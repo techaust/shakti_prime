@@ -9,6 +9,7 @@ import { NewListButton } from '../../../../../components/pricing/new-list';
 import {
   PriceSheet,
   SheetGap,
+  SheetNotice,
   SheetTabs,
   TypedPricesHolder,
 } from '../../../../../components/pricing/price-sheet';
@@ -89,7 +90,7 @@ export default async function PriceListPage({
       </Page>
     );
   }
-  const { list, todayList, startPassed, counts } = sheet.data;
+  const { list, todayList, startPassed, counts, approvedByName } = sheet.data;
   const listName = listNameOf(t, list, screen.companies);
   const changes = mayChangeList(list, screen);
   const draft = list.state === 'draft';
@@ -138,15 +139,27 @@ export default async function PriceListPage({
             }
           />
         ) : null}
-        {changes && !draft ? (
-          <NoticeBand
-            tone="plain"
-            title={
-              list.state === 'live' ? t('sheet.inUse.title') : t('sheet.later.title', { from })
-            }
-            detail={t(list.state === 'live' ? 'sheet.inUse.detail' : 'sheet.later.detail')}
-          />
-        ) : null}
+        <SheetNotice>
+          {changes && !draft ? (
+            <NoticeBand
+              tone="plain"
+              title={
+                list.state === 'live' ? t('sheet.inUse.title') : t('sheet.later.title', { from })
+              }
+              detail={[
+                t(list.state === 'live' ? 'sheet.inUse.detail' : 'sheet.later.detail'),
+                ...(approvedByName === null || list.approvedAt === null
+                  ? []
+                  : [
+                      t('sheet.approvedBy', {
+                        name: approvedByName,
+                        date: formatDate(list.approvedAt),
+                      }),
+                    ]),
+              ].join(' ')}
+            />
+          ) : null}
+        </SheetNotice>
         {screen.setsPrices && list.open && !changes && canChooseAllCompanies(screen) ? (
           <NoticeBand tone="plain" title={t('groupListNote')} />
         ) : null}
@@ -168,8 +181,9 @@ export default async function PriceListPage({
         />
         {typing ? <p className="text-text-muted">{t('sheet.how')}</p> : null}
         <PriceSheet
-          // Another view or search is another list; what is typed and not saved stays with it.
-          key={JSON.stringify(input)}
+          // Another view or search is another list; what is typed and not saved stays with it. So is
+          // a draft that is one no longer, whose prices are read afresh.
+          key={JSON.stringify({ ...input, typing })}
           first={sheet.data}
           input={input}
           typing={typing}
