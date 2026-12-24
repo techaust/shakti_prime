@@ -333,6 +333,21 @@ From your check of `fix/fu-calls-lists` (it goes to the merge now), both older t
 
 Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and the microphone** are a find for the whole house: Talk to Shakti could hear nobody. Mended on `fix/fu-camera-microphone` (`camera=(self), microphone=(self)`, held against the code by a test), and it merges with the next pull request. The read of the imports in two is confirmed. **The draft's form on its limit:** the shell gives back 1.4 to 2.2 kB a page once `feat/vs-shell` is on `main`; measure then. The menu says *Buying*: help and permissions say it too.
 
+### 24-12-2026, the lead: the fix round begins, with both reviews
+
+3,888 calls and no rate where it may not be. Seat 4 still writes its last lines; what it adds joins this round. **All of S1 to S8 and D1 to D9 are mended,** in this order:
+
+1. **S1 and the known double count of a delivery:** receiving says what somebody else has received since the page was opened, by line, by whom and when, and asks before the same goods are counted twice. By `seen`, with the helper of `fix/fu-read-then-done` when it is there; until then the page reads the order again and never counts what is not expected.
+2. **D1:** the rate a person typed is the rate that is saved. "Take the vendor's quote" is a choice of its own, and carries the quote it was read from.
+3. **S2:** the band names who receives, by role; no button is promised to somebody without it. No right moves.
+4. **S3:** a draft for an archived vendor says so, on its page and in the approval's question, and is not approved until the vendor is back or another is chosen; the command refuses too.
+5. **S5:** one address for all open orders of a vendor. **S4, S6, S7** as the reviewer says; the button's wrapping comes with `feat/vs-kit-rows`, on `main` within hours.
+6. **S8:** by the shared part of `fix/fu-early-press`; if it is not there in time, say so.
+7. **D2** at the tabs and the list alike. **D3** (`app.goods_receipt_unpost()`): only movements of the same receipt's goods count as moved on; its own migration, with the sums of seat 15 as the test. **D4 and D5:** an undo never takes what a colleague wrote since: the person stays, the vendor is archived and named as kept. **D6 to D8** and the tests of the seven faults nothing caught, as seat 15 says.
+8. A draft's form is measured on `main`, which gives back the room.
+
+Take `main` in first: the menu, the camera, the visits. Then `report: vs-buying fixes` with your scores and the list of pictures; each reviewer looks again at their own.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
