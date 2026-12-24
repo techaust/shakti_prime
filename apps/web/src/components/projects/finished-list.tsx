@@ -1,7 +1,7 @@
 'use client';
 
 import type { FinishedProjectDto, FinishedProjectsInput } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
+import { CardList, StatusBadge } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import { loadFinishedProjects } from '../../actions/project-board';
@@ -9,7 +9,6 @@ import { PROJECT_ORDER_CANCELLED_REASON } from '../../screens/contract-values';
 import { formatDate } from '../../screens/format';
 import { PROJECT_STATE_TONE, projectHref } from '../../screens/projects';
 import { LoadMore } from './load-more';
-import { PhoneRow, PhoneRows } from './phone-rows';
 import { ProjectName } from './project-name';
 import { useMoreRows } from './use-more-rows';
 
@@ -88,13 +87,28 @@ export function FinishedList({
           rowKey={(row) => row.id}
         />
       </div>
-      <PhoneRows label={t('list.caption.finished')}>
-        {list.rows.map((row) => (
-          <PhoneRow key={row.id} name={named(row)} side={ended(row)}>
-            {result(row)}
-          </PhoneRow>
-        ))}
-      </PhoneRows>
+      <CardList
+        label={t('list.caption.finished')}
+        items={list.rows.map((row) => ({
+          key: row.id,
+          title: named(row),
+          fields: [
+            {
+              id: 'result',
+              label: t('list.columns.result'),
+              labelHidden: true,
+              value: result(row),
+            },
+            {
+              id: 'ended',
+              label: t('list.columns.ended'),
+              labelHidden: true,
+              place: 'end',
+              value: ended(row),
+            },
+          ],
+        }))}
+      />
       <LoadMore list={list} />
     </div>
   );

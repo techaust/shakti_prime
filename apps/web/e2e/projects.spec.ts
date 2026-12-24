@@ -347,11 +347,14 @@ test.describe('as the Project Manager, the views of the list', () => {
   test('comes back to the view a project was opened from', async ({ page }) => {
     const projectNo = SUBSIDY_JOURNEY.projectNo[projectName()];
     await page.goto(`/projects?view=going&q=${encodeURIComponent(projectNo)}`);
-    const row = rowOf(dataGrid(page, 'Projects going on'), projectNo);
-    await row
+    const name = rowOf(dataGrid(page, 'Projects going on'), projectNo)
       .getByRole('link', { name: new RegExp(`^${SUBSIDY_JOURNEY.customer}`) })
-      .first()
-      .click();
+      .first();
+    // On a phone the name is the way to the project, so it is as high as a finger needs.
+    if ((page.viewportSize()?.width ?? 0) < 768) {
+      expect((await (await hydrated(name)).boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    await name.click();
     await onProject(page, SUBSIDY_JOURNEY.customer, projectNo);
     await page.getByRole('main').getByRole('link', { name: 'Projects', exact: true }).click();
     await expect(views(page).getByRole('link', { name: /^Going on/ })).toHaveAttribute(

@@ -3,7 +3,16 @@ import type { BoardSlotDto, VisitCancelAnswer, VisitsToComeDto } from '@shakti/c
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
-import { acted, button, click, heldAction, mount, press as pressKey, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  button,
+  click,
+  heldAction,
+  mount,
+  press as pressKey,
+  settled,
+  unmount,
+} from '../../testing/mount';
 import { SlotDialog } from '../schedule/slot-dialog';
 import { ProjectMore } from './project-more';
 
