@@ -123,13 +123,18 @@ export function ScheduleScreen({
   const move = useCommand(moveSlot);
 
   const names = useMemo(
-    () => new Map([...people.all, ...(board?.people ?? [])].map((p) => [p.id, p.name])),
-    [people.all, board?.people],
+    () =>
+      new Map(
+        [...people.all, ...(board?.people ?? []), ...(board?.rows ?? []), ...crews].map((p) => [
+          p.id,
+          p.name,
+        ]),
+      ),
+    [people.all, board?.people, board?.rows, crews],
   );
   const nameOf = (id: string) => names.get(id) ?? t('someone');
-  const crewNames = new Map(crews.map((c) => [c.id, c.name]));
   const assigneeName = (s: { engineerId: string | null; crewId: string | null }) =>
-    s.engineerId !== null ? nameOf(s.engineerId) : (crewNames.get(s.crewId ?? '') ?? t('someone'));
+    nameOf(s.engineerId ?? s.crewId ?? '');
   const assignees = { engineers: people.engineers, crews };
 
   /** Closes the visit form; one a project's page opened also leaves the address, so it stays closed. */

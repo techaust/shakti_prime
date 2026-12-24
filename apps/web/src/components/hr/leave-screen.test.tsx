@@ -107,7 +107,9 @@ describe('your own leave', () => {
       withdrawReason: 'Back at work',
       approvedToDate: '2026-12-09',
     });
-    expect(html).toContain('Ended early, it was to 09-12-2026. Back at work');
+    expect(html).toContain(
+      'Ended early, it was to <span class="whitespace-nowrap">09-12-2026</span>. Back at work',
+    );
     expect(html).toContain('>Note<');
     expect(html).not.toContain('Note from the approver');
   });
