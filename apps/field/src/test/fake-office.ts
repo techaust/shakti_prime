@@ -324,7 +324,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   }
 
   /**
-   * Why a site check-in is not taken: the job is not the person's, or its site is left out. Their
+   * Why a site check-in is not taken: the job is not the person's, or has another site. Their
    * check-out of a job they are in at is taken whatever became of it.
    */
   function notAtJob(
@@ -332,22 +332,19 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
   ): ((base: { idempotencyKey: string; id: string }) => SyncCommandResult) | undefined {
     const { projectId } = input;
     if (typeof projectId !== 'string') return undefined;
-    const site = input.siteId ?? null;
     const job = records.get(projectId)?.record;
-    if (job?.siteId === site) return undefined;
+    const known = (site: unknown) => input.siteId === undefined || input.siteId === site;
+    if (job !== undefined && known(job.siteId)) return undefined;
     const out = input.type === 'site_out';
     const last = [...checkIns.values()].filter((c) => c.projectId === projectId).at(-1);
-    if (out && last?.type === 'site_in' && (last.siteId ?? null) === site) return undefined;
-    const leftOut = job !== undefined && site === null;
+    if (out && last?.type === 'site_in' && known(last.siteId)) return undefined;
     return (base) => ({
       ...base,
       status: 'rejected',
-      error: leftOut
-        ? { code: 'validation_failed', reason: 'attendance_site_left_out' }
-        : {
-            code: 'not_found',
-            reason: out ? 'attendance_not_checked_in' : 'attendance_visit_missing',
-          },
+      error: {
+        code: 'not_found',
+        reason: out ? 'attendance_not_checked_in' : 'attendance_visit_missing',
+      },
     });
   }
 

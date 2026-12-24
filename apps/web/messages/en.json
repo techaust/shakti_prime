@@ -826,7 +826,6 @@
     "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
     "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
     "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
-    "attendance_site_left_out": "This job has a site now, so check in there. Refresh the page to see it, then check in again.",
     "attendance_not_checked_in": "You are not checked in at this job, or you have already checked out of it, so this check-out was not recorded.",
     "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",

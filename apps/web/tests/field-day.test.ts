@@ -603,19 +603,38 @@ describe('what the phone truly says', () => {
       expect(Date.now() - Date.parse(String(record?.occurredAt))).toBeLessThan(10 * MINUTE);
     });
 
-    it('is refused in words of its own off the job, or with the job’s site left out', async () => {
+    it('is kept with the site the office entered before it arrived, for review, and nothing is lost', async () => {
+      const engineer = await person('field_engineer', 'Day Engineer');
+      const job = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
+      await siteLeft(job);
+      await engineer.phone.pull();
+      const visit = { projectId: job.id };
+      const came = await atJob(engineer.phone, 'site_in', visit, 3);
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update projects set site_id = ${job.siteId} where id = ${job.id}`;
+        }),
+      );
+      expect(await push(engineer.phone, { loseAnswerOf: [1] })).toEqual(['replayed']);
+      // The phone, which has heard of no site, leaves the job it is off by now.
+      await fx.unassign(job, engineer.id);
+      const left = await atJob(engineer.phone, 'site_out', visit, 1);
+      expect(await push(engineer.phone)).toEqual(['applied']);
+      expect(await checkInsAt(job)).toEqual([
+        { id: came, type: 'site_in', site: job.siteId, metres: null, review: true },
+        { id: left, type: 'site_out', site: job.siteId, metres: null, review: true },
+      ]);
+    });
+
+    it('is refused in words of its own off the job', async () => {
       const engineer = await person('field_engineer', 'Day Engineer');
       const colleague = await person('field_engineer', 'Day Colleague');
       const bare = await fx.job({ assignees: [colleague.id], steps: ['survey'] });
       await siteLeft(bare);
-      const known = await fx.job({ assignees: [engineer.id], steps: ['survey'] });
       await atJob(engineer.phone, 'site_in', { projectId: bare.id }, 1);
-      await atJob(engineer.phone, 'site_in', { projectId: known.id }, 1);
-      expect(await push(engineer.phone)).toEqual([
-        'attendance_visit_missing',
-        'attendance_site_left_out',
-      ]);
-      expect([...(await checkInsAt(bare)), ...(await checkInsAt(known))]).toEqual([]);
+      expect(await push(engineer.phone)).toEqual(['attendance_visit_missing']);
+      expect(await checkInsAt(bare)).toEqual([]);
     });
   });
 

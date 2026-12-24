@@ -25,8 +25,8 @@ export const CheckInRequest = z
     /** An `attendance_selfie` file already completed through `/files/:id/complete`. */
     selfieFileId: IdSchema,
     /**
-     * A site check-in: its project, and the customer site of the visit. Left out only where the
-     * project's site is not entered yet, which the server looks up for itself.
+     * A site check-in: its project, and the customer site of the visit, left out where the phone
+     * knows of none. The server looks up for itself whether the project has one by now.
      */
     siteId: IdSchema.optional(),
     projectId: IdSchema.optional(),

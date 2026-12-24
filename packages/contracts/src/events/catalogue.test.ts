@@ -118,7 +118,7 @@ describe('the event catalogue', () => {
         'projects.project.drafted',
         'projects.project.milestone_completed',
         'projects.project.order_cancelled',
-        // A check-in at a project with no site, told to whoever may correct it.
+        // A check-in at a project with no site, told to whoever runs it.
         'projects.project.site_missing',
         // AG2: a late step's alert, told to the owner or the General Managers.
         'projects.sla.alerted',

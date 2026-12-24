@@ -624,7 +624,6 @@ describe('a check-in', () => {
         expect(await outbox()).toHaveLength(2);
       });
       expect(at.office.checkIns.size).toBe(0);
-      at.office.put('projects', at.projectId, { ...projectRecord(at.siteId), siteId: null });
       at.office.setOnline(true);
       await waitFor(async () => {
         await at.phone.wake();
@@ -635,34 +634,6 @@ describe('a check-in', () => {
         expect(sent).toMatchObject({ type, projectId: at.projectId, geo: HERE });
         expect(sent).not.toHaveProperty('siteId');
       }
-    },
-    TEST_MS,
-  );
-
-  it(
-    'of a job that has a site by the time it is sent is refused in words, and nothing is lost',
-    async () => {
-      const at = await opened();
-      at.office.put('projects', at.projectId, { ...projectRecord(at.siteId), siteId: null });
-      await at.phone.wake();
-      await tab('checkIn');
-      await pick(/Bhanwar Lal/);
-      at.office.setOnline(false);
-      await press(t('checkIn.takePhoto'));
-      await press('shutter');
-      await waitFor(async () => {
-        expect(await outbox()).toHaveLength(1);
-      });
-      at.office.put('projects', at.projectId, projectRecord(at.siteId));
-      at.office.setOnline(true);
-      await at.phone.wake();
-      await waitFor(() => {
-        expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
-      });
-      await tab('conflicts');
-      expect(await screen.findByText(t('conflicts.refused.attendance_site_left_out'))).toBeTruthy();
-      expect(at.office.checkIns.size).toBe(0);
-      expect(await outbox()).toHaveLength(1);
     },
     TEST_MS,
   );

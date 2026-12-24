@@ -217,7 +217,6 @@
       "qc_no_checklist": "This step no longer has a checklist.",
       "slot_not_started": "This visit has not started yet, so it cannot be marked done.",
       "own_employee_missing": "You are not on this company's staff list yet, so this was not recorded. Ask HR to add you.",
-      "attendance_site_left_out": "The office has a site for this job now, so the check-in was not recorded. Go to Check in, choose the job again and check in there.",
       "attendance_not_checked_in": "The office does not have you checked in at this job, or you had already checked out of it, so this check-out was not recorded.",
       "attendance_visit_missing": "This site was not one of your visits, so the check-in was not recorded. Ask your manager to add you to the job.",
       "attendance_selfie_missing": "Your photo for this check-in could not be used, so it was not recorded. Take the photo again and check in.",

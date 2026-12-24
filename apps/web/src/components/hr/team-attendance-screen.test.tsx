@@ -65,8 +65,8 @@ const review = (check: CheckInToReviewDto) =>
 describe('a check-in at a job, waiting for review', () => {
   it('says that no place is set for the job, and no distance and nothing of being away', () => {
     const html = review(row({ noJobSite: true }));
-    // On the day and in the review.
-    expect(html.split('No place is set for this job').length - 1).toBeGreaterThanOrEqual(2);
+    // On the day and in the review, each drawn as a table and as a phone's list.
+    expect(html.split('No place is set for this job').length - 1).toBe(4);
     expect(html).toContain('A site visit');
     expect(html).not.toContain('Away from the office');
     // The accuracy of where the phone was is said; nothing else is in metres.

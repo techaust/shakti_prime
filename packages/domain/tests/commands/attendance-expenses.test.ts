@@ -866,7 +866,7 @@ describe('a check-in at a job whose site is not entered', () => {
     expect(copy?.within).toEqual([null, false]);
   });
 
-  it('is told once a project to whoever may correct it, also when two arrive at once', async () => {
+  it('is told once a project to whoever runs it, also when two arrive at once', async () => {
     const manager = await person('project_manager', 'f4 manager');
     const { project } = await noSite();
     await projectNow(project, { ownerId: manager.id });

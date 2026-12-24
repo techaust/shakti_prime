@@ -47,7 +47,6 @@ describe('the conflict reasons', () => {
         ['rejected', 'forbidden'],
         ['rejected', 'own_employee_missing'],
         ['rejected', 'attendance_visit_missing'],
-        ['rejected', 'attendance_site_left_out'],
         ['rejected', 'attendance_not_checked_in'],
         ['rejected', 'attendance_selfie_missing'],
         ['rejected', 'expense_receipt_missing'],
@@ -92,7 +91,6 @@ describe('the conflict reasons', () => {
   it('has a sentence of its own for each refusal of a check-in and of a changed claim', () => {
     for (const [name, reason] of [
       ['hr.attendance.check_in', 'attendance_visit_missing'],
-      ['hr.attendance.check_in', 'attendance_site_left_out'],
       ['hr.attendance.check_in', 'attendance_not_checked_in'],
       ['hr.attendance.check_in', 'attendance_selfie_missing'],
       ['finance.expense.claim.create', 'expense_claim_lines_differ'],

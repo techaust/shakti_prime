@@ -603,7 +603,7 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       projectId: IdSchema,
     })
     .strict(),
-  // A check-in at a project with no site: whoever may correct the project is told, once a project.
+  // A check-in at a project with no site: whoever runs the project is told, once a project.
   z
     .object({
       event: z.literal('projects.project.site_missing'),
