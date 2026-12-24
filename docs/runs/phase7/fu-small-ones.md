@@ -41,4 +41,8 @@ Each stands in a review and is too small for a slice of its own. A point that tu
 
 9. **`apps/tally-connector/test/service.test.ts`,** "keeps the version swapped in once the BOS answers it within the trial's time", ran out of its 5 seconds on GitHub's Windows machine (#485) and then could not remove its folder, which was still in use. The cases that start a service get a limit of their own (30 s), and the folder is removed with a few tries, as Windows lets go of a file late. Look through the file for others of the kind.
 
+### 24-12-2026, the lead: point 9, wider
+
+The next run on Windows ran out of 5 seconds in two other cases (`service.test.ts`, "many waits leave one listener…"; `snapshot-parts.test.ts`, "applies a part whose answer was lost once…"). So every test file of the connector that starts a service, a timer or a server sets its own limit (`vi.setConfig({ testTimeout: 30_000 })` at its head, as other files do); the config file is a checks file and stays.
+
 ## Review
