@@ -129,4 +129,13 @@ All are for people: an agent and a voice session are refused. S12 and S15 stand 
 
 **For the owner:** the brief's question stands, after how many days without an answer from a vendor a claim needs a person; and point 1, how a claim ends when the vendor sends a new product.
 
+### 24-12-2026, the lead's answers to the early check
+
+Approved: the reads stand, and all four of your points are true.
+1. **A new product in place of the failed one ends the claim.** *Settle* takes either the vendor's credit note or the product that came: its serial number, received from that vendor by a goods receipt after the claim was sent and not the answer to another claim. It is recorded as `supplier_serial_id`, append-only like the rest, and the claim stands under *Finished* with what came. Nothing is posted to stock by it, since the receipt did that. Tier A by it: tests by role, company, another vendor's product, one already used, twice at once.
+2. **One command starts a claim on a chosen product and judges its warranty,** in one transaction, by the rule `identify_serial` has. What a person may still start without a product stays as it is.
+3. For the company, as you have it.
+4. **The policy keeps the count blind:** `surplus_pool` and the two older reads hide a leftovers bin from whoever counts it, as `stock_balances` does. Tests as its own.
+Then the screens. `feat/vs-stock` goes on beside you: agree with its parts, and take `feat/vs-shell` through it.
+
 ## Review
