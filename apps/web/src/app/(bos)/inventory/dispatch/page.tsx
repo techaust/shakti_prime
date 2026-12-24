@@ -6,7 +6,7 @@ import { OrdersIcon } from '@shakti/ui/icons';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   findDispatches,
   listDispatchWork,
@@ -27,6 +27,7 @@ import {
   deliveredFrom,
   dispatchAsk,
   DISPATCH_TABS,
+  formerSection,
   type DeliveredSince,
   type DispatchTab,
 } from '../../../../screens/dispatch';
@@ -74,11 +75,16 @@ export default async function DispatchesPage({
   const entityId = asked ?? (ids.length === 1 ? ids[0] : undefined);
   const scope = entityId === undefined ? {} : { entityId };
 
+  // The filters read the address, so an address of before becomes today's first.
+  const former = formerSection(query.view);
+  if (former !== undefined) {
+    redirect(withQuery(PATH, { company: one(query.company), q: one(query.q), ...former }) as Route);
+  }
   const { view, kind } = dispatchAsk(query.view, query.kind);
   const q = one(query.q)?.slice(0, 80);
   const hub = one(query.hub);
   const hubId = hub !== undefined && UUID.test(hub) ? hub : undefined;
-  const chosen = query.view === 'delivered_today' ? 'today' : one(query.since);
+  const chosen = one(query.since);
   const since = view === 'delivered' && isSince(chosen) ? chosen : undefined;
   const steps = stepsParam(query.show);
   const now = new Date();

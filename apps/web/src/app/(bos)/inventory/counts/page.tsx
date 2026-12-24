@@ -4,7 +4,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import {
   listCountWork,
   listHubNames,
@@ -57,6 +57,12 @@ export default async function StockCountsPage({
   const several = principal.entityIds.length > 1;
   const scope = asked === undefined ? {} : { entityId: asked };
   const { view, state } = countsAsk(query.view, query.state);
+  // A state named alone opens its tab; the filter then keeps to that tab.
+  if (state !== undefined && query.view !== view) {
+    redirect(
+      withQuery(PATH, { company: asked === undefined ? undefined : String(asked), view, state }) as Route,
+    );
+  }
   const steps = stepsParam(query.show);
 
   const rightsIn = (entityId: number): CountRights => {
@@ -88,7 +94,7 @@ export default async function StockCountsPage({
   const differences = await readCountDifferencesOf(reviews.map((row) => row.id));
   const kept = {
     company: asked === undefined ? undefined : String(asked),
-    view: view === 'open' ? undefined : view,
+    view,
     state,
   };
   const counts = tabs.ok ? tabs.data : { open: null, finished: null };
@@ -133,7 +139,7 @@ export default async function StockCountsPage({
                   href={
                     withQuery(PATH, {
                       company: kept.company,
-                      view: tab === 'open' ? undefined : tab,
+                      view: tab,
                     }) as Route
                   }
                 >

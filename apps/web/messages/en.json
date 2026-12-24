@@ -10240,7 +10240,7 @@
       "questionFailed": "The question did not open. Try again."
     },
     "valuation": {
-      "title": "Value of the stock",
+      "title": "Stock valuation",
       "intro": "What one company's stock is worth at the close of a date, per hub and category, from the cost of each movement.",
       "filters": "Choose the company and date",
       "company": "Company",
@@ -10254,7 +10254,7 @@
         "category": "Category",
         "qty": "Quantity",
         "avgCost": "Average cost",
-        "value": "Value at cost"
+        "value": "Value"
       },
       "dateFuture": "A date after today shows today's stock.",
       "download": "Download file",
@@ -15385,7 +15385,7 @@
     "views": "Home views",
     "ownView": "Overview",
     "inventoryView": "Inventory",
-    "nothing": "Nothing under"
+    "nothing": "None right now:"
   },
   "inventoryReports": {
     "title": "Stock reports",
