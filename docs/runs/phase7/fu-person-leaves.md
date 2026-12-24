@@ -72,7 +72,7 @@ The commands, the notice, the count of Executives and the reads, with their test
 **Questions for the lead**
 1. *Several companies.* The closing leaves whoever holds a role in a company whose staff list does not say they left. The team is shared, so most people have one staff record and several roles, and few would be closed by themselves. Is leaving the only staff list they were on enough? Until answered they stay open and the Executives are told.
 2. At `close`, a person an Executive lets back in while the staff list still says they left is closed again the next night. No command takes a person back on the staff list. Is one wanted?
-3. A company taken back into use that no active Executive holds: nobody can give a role in it from the screens, as with a company just added; `invite-executive --force` is the way. No command archives a company or takes one back.
+3. *A company in use that no active Executive holds* (taken back from the archive after its last one went): nobody can give a role in it from the screens, since a request covers only the companies of the person who makes it. Until answered the way out is `invite-executive --force`, run by the developer with the owner's database login. It makes a new person, with an address not used yet, Executive of the four seeded companies; it cannot add the company to somebody who is there. Is that enough? To offer it on a screen costs a migration with a definer that gives the Executive role in a company only where no active Executive holds it, a people-only command with its audit row and tests, a read that says which companies have nobody, and a line with a question on Team members or Companies. It would let an Executive reach a company they were never given, which is the owner's to allow. No command archives a company or takes one back either, so today only a direct database write leads here.
 
 **What the screens need**
 - HR's question: `readEmployeeSignIn()`, and who closes it.
@@ -80,5 +80,35 @@ The commands, the notice, the count of Executives and the reads, with their test
 - Team members offers *Reactivate* on Left (`userActions()` hides it), and *Send the invitation again* after a person goes back to Invited.
 - The notice's line with the name, the day and whether it is still open (`NoticeDto.left`); its link leads to the person on Team members.
 - The page of point 5 and its read.
+
+**Entries added to the inventory lists, and why each is true**
+- `shared-writes` (database), `close_left_sign_ins`, *platform*: it writes `users`, `sessions` and `mobile_devices`, which serve every company, and is asked for one. True because it closes only where every live company of the person has their ended staff record; tested with one that has them, one that says nothing and one whose last day is still to come.
+- `shared-write-commands`, `hr.sign_in.close_left`, *platform*, and the service commands' list, for `system:workers` alone: no role of a person or an agent holds `hr.signins.close`, which the database refuses to give them.
+- `grants`, `app_reader` may call `employee_can_sign_in` and `left_sign_ins`: both only read, and are read on that pool.
+- `right-deciders`, `user_has_password` refuses a stranger: a person of no company is every company's to change, and the probe asks for one.
+- The Phase 4 sweep, `close_left_sign_ins` for `system:workers`, with somebody who left added to the sweep's records; the Phase 5 inventory, `employee_can_sign_in` for `hr.employee.write` and the event `hr.employee.left`.
+- `several-company-reads`, `companyStanding` in the new worker, *system*: whether a company is in use, as the incentive close asks.
+- People-only inputs, *Suspend* and *Reactivate*: they are people only now, so no agent, worker or voice session may run them.
+- `field-alert-counts` makes an Executive of company 2 first: it archives companies 1 and 3 in a transaction it rolls back, which the new guard refuses for the last Executive's only one.
+
+**The archive's guard, one rule broken at a time:** without the lock 2 tests fail, never refusing 1, refusing where there was nobody 4, counting archived companies 4.
+
+**Checks**
+
+| Check | Commit | Result |
+|---|---|---|
+| Security suite, db, whole, on the new empty database | `1dbc25d75` | 123 files, 3,978 passed |
+| Security suite, domain, whole, straight after it | `1dbc25d75` | 3,661 passed, 2 failed: the clean-up of this slice's own new test, which left out the record of who was in which team. Put right in `e1517b0f9`, that test file alone |
+| Security suite, web, whole, straight after it | `1dbc25d75` | 79 files, 912 passed, 3 skipped |
+| Security suite, domain, whole, a second time on the same database | `e1517b0f9` | 3,660 passed, the two above among them; 3 failed, below |
+| `pnpm typecheck`, `pnpm format:check` | `e1517b0f9` | pass |
+| `pnpm lint`, whole; `pnpm copy-lint`; `pnpm build`; `js-budget` | `d9aad12ac` | pass; the two test files changed since were linted alone |
+| `pnpm test` | `d9aad12ac` | pass: contracts 382, db 250, domain 4,458, web 3,363 and 1 skipped, ui 253, tokens 209, connector 151 and 1 skipped, voice 51, voice agent 72, copy-lint 20 |
+| `db:docs`, `machines:docs` | `d9aad12ac` | up to date |
+| `check-doc-links.py` | this commit | one bad link, in `fu-label-files.md`, which `main` has too |
+
+*The three failures of the second run* (`leave-withdrawal`, `inbox-rights`, `team-lead-across`) passed in the first with the same product code. Each compares a list that is cut off with one that is not, and the rows of two runs passed the cut: 160 open inbox items in company 1 against a page and a count of 100, and 218 Field Engineers in company 3 against a board of 200 people. No single domain run is therefore wholly green: every test passed in one of the two.
+
+**What no journey has proved.** No screen is built and no journey was run. Unproved in a browser: HR's question, the list on Home and Team members, the notice's line and where it leads, the changed sentences of *Reactivate* and of a person who has left, *Reactivate* on Left, and the way back through *Send the invitation again*, which is proved through the commands and the real sign-in only. The nightly closing has run only in tests, since the setting is `tell`; the notice's push was not sent to a real phone.
 
 ## Review
