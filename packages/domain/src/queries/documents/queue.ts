@@ -1,149 +1,24 @@
 import {
-  DOCUMENT_QUEUE_PAGE,
   DOCUMENT_STEP_KEYS,
-  DocumentQueueItemDto,
   DocumentRequirementKeySchema,
   DomainError,
-  hasGrant,
   ProjectDocumentAsksDto,
   type DocumentFlow,
-  type DocumentQueueDto,
-  type ListDocumentQueueInput,
   type ProjectDocumentAsksInput,
-  type WaitingDocumentCountsDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { toDocumentRequestDto } from '../../commands/documents/request';
-import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 
 /*
- * J7 Documents waiting for a person and a project's asks (docs/03-roadmap-appendix/phase4.md §7.5
+ * J7 A document waiting for a person and a project's asks (docs/03-roadmap-appendix/phase4.md §7.5
  * points 1 and 5), read under row security: a document taken in and an ask are read with their
  * project (`projects.read` per scope); the masked copy of an identity paper opens only with
  * `documents.sensitive.read`.
  */
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal'>;
-
-/** The cursor of a queue item: when it came in, to the microsecond, and its id. */
-const cursorOf = (at: string, id: string): string => `${at}|${id}`;
-
-function parseCursor(cursor: string | null | undefined): { at: SQL; id: string } | undefined {
-  if (cursor === null || cursor === undefined) return undefined;
-  const [rawAt, rawId] = cursor.split('|');
-  const at = CursorTimeSchema.safeParse(rawAt);
-  const id = z.uuid().safeParse(rawId);
-  if (!at.success || !id.success) {
-    throw new DomainError('validation_failed', 'not a queue cursor');
-  }
-  return { at: cursorTime(at.data), id: id.data };
-}
-
-/**
- * Documents a customer sent on WhatsApp that wait for a person in one company, oldest first (the
- * index `document_intakes_waiting_idx`), with their project's number and customer as the caller
- * reads them, what the ask named, the model's suggestion and why each waits.
- */
-export function documentQueueQuery(ctx: Pick<RequestContext, 'tx'>, input: ListDocumentQueueInput) {
-  const i = schema.documentIntakes;
-  const r = schema.documentRequests;
-  const p = schema.projects;
-  const a = schema.accounts;
-  const after = parseCursor(input.after);
-  return ctx.tx
-    .select({
-      id: i.id,
-      entityId: i.entityId,
-      projectId: i.projectId,
-      projectNo: p.projectNo,
-      customerName: a.name,
-      stepKey: r.stepKey,
-      requirementKeys: r.requirementKeys,
-      suggestedKind: i.suggestedKind,
-      confidence: i.confidence,
-      reviewReason: i.reviewReason,
-      senderIsCustomer: i.senderIsCustomer,
-      sensitive: i.sensitive,
-      createdAt: i.createdAt,
-      createdKey: microsecondText(i.createdAt),
-    })
-    .from(i)
-    .innerJoin(r, and(eq(r.id, i.requestId), eq(r.entityId, i.entityId)))
-    .leftJoin(p, and(eq(p.id, i.projectId), eq(p.entityId, i.entityId)))
-    .leftJoin(a, eq(a.id, i.accountId))
-    .where(
-      and(
-        eq(i.entityId, input.entityId),
-        eq(i.state, 'masked'),
-        isNotNull(i.classifiedAt),
-        after === undefined
-          ? undefined
-          : or(gt(i.createdAt, after.at), and(eq(i.createdAt, after.at), gt(i.id, after.id))),
-      ),
-    )
-    .orderBy(asc(i.createdAt), asc(i.id))
-    .limit(DOCUMENT_QUEUE_PAGE + 1);
-}
-
-export async function listDocumentQueue(
-  ctx: Ctx,
-  input: ListDocumentQueueInput,
-): Promise<DocumentQueueDto> {
-  const rows = await documentQueueQuery(ctx, input);
-  const sensitiveRead = hasGrant(ctx.principal.permissions, 'documents.sensitive.read', 'entity');
-  const page = rows.slice(0, DOCUMENT_QUEUE_PAGE);
-  const last = page.at(-1);
-  return {
-    items: page.map((row) =>
-      DocumentQueueItemDto.parse({
-        intakeId: row.id,
-        entityId: row.entityId,
-        projectId: row.projectId,
-        projectNo: row.projectNo,
-        customerName: row.customerName,
-        stepKey: row.stepKey,
-        requirementKeys: row.requirementKeys,
-        suggestedKind: row.suggestedKind,
-        confidence: row.confidence === null ? null : Number(row.confidence),
-        reviewReason: row.reviewReason,
-        senderIsCustomer: row.senderIsCustomer,
-        sensitive: row.sensitive,
-        canOpen: !row.sensitive || sensitiveRead,
-        receivedAt: row.createdAt.toISOString(),
-      }),
-    ),
-    next: rows.length > DOCUMENT_QUEUE_PAGE && last ? cursorOf(last.createdKey, last.id) : null,
-    canFileSensitive: sensitiveRead,
-  };
-}
-
-/**
- * How many documents wait for a person in each company of the request, as the caller reads them, so
- * the queue of one company names the others (`document_intakes_waiting_idx`).
- */
-export function waitingDocumentCountsQuery(ctx: Pick<RequestContext, 'tx' | 'entityIds'>) {
-  const i = schema.documentIntakes;
-  return ctx.tx
-    .select({ entityId: i.entityId, waiting: sql<number>`count(*)::int` })
-    .from(i)
-    .where(
-      and(
-        inArray(i.entityId, [...ctx.entityIds]),
-        eq(i.state, 'masked'),
-        isNotNull(i.classifiedAt),
-      ),
-    )
-    .groupBy(i.entityId)
-    .orderBy(asc(i.entityId));
-}
-
-export async function waitingDocumentCounts(
-  ctx: Pick<RequestContext, 'tx' | 'entityIds'>,
-): Promise<WaitingDocumentCountsDto> {
-  return waitingDocumentCountsQuery(ctx);
-}
 
 /** A document waiting for a person, as the caller reads it, with what its filing is checked on. */
 export interface WaitingIntake {

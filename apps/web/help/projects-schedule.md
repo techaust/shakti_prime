@@ -1,17 +1,20 @@
 # Visit schedule
 
-Book, move and confirm engineers' visits to project sites, and see who is away.
+The visits to project sites by day and by week, who is away, and the crews.
 
 ## What you can do
 
-- Propose a visit for a project's step, with a crew or an engineer and a time. A PM Surya Ghar project is visited for its survey, installation, quality check and net meter.
-- Open Book a visit from a project's page: the form opens for that project's current step, even when it was visited before.
-- Confirm, move or cancel a visit, and record it done.
-- Open a visit to see its project and its customer, with the phone number when you may read it.
-- Set up crews, and record time away.
+- See the day by the hour, or the week by person. On a phone the visits stand in a list.
+- Press **Book** beside a project that waits for a visit, or drag it to an hour of the day. Choose one of the free times, or another time.
+- **Book the visit** tells the customer and whoever goes. **Only keep the time** tells nobody, and the visit is confirmed later on its page.
+- Open a visit to confirm it, move it, record it as done or cancel it. It also shows the customer, with a call and directions.
+- Drag a visit to another hour, day or engineer. You are asked before it moves. **Move the visit** on its page does the same without dragging.
+- Record training or other time away, and set up crews.
 
 ## Good to know
 
-- A clash with another visit or time away is shown before you save. Approved leave of someone new to visits is named when you save, and you give a reason to go on.
+- A clash with another visit, time away or the road is named before you save, and asks for a reason. Approved leave of someone new to visits is named only when you save. On the visit's page you may be offered the first time that is free.
+- The road between two sites is counted when free times are offered.
 - Approved leave shows as time away by itself, so there is no need to record it. It shows from today on, and goes when HR cancels the leave. A visit you moved for that leave stays where you put it.
-- The travel time between sites is counted when visits are suggested.
+- The customer is not told when a visit is cancelled, so call them.
+- A PM Surya Ghar project is visited for its survey, installation, quality check and net meter.

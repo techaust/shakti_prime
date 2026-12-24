@@ -181,6 +181,27 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 
 The time grows with the projects going on, about 0.05 ms each for the whole read: by estimate 200 ms is passed at some 3,000 to 4,000 of them in the companies chosen. The search of ⌘K takes what it took before the village was added to it: 13 to 25 ms for an Executive's projects in the run of `records-explain.ts` after the change.
 
+### Papers and approvals, and the visit schedule
+Measured on 23-12-2026 on the same VM with `packages/domain/tests/spike/approvals-explain.ts`, which adds to those projects some 1,800 asks that went out, 120 crews on 40 visits each and 1,400 lines of time away; the third run, on `app_user` and `app_reader` alike within 5 ms unless said.
+
+| Read | Execution, ms | Whole read, ms |
+|---|---|---|
+| The queue, for you to do, an Executive over four companies | 41 | 46 |
+| The queue, waiting for others, the same | 49 | |
+| The queue, a Project Manager of two companies | 26 and 28 | 32 |
+| The queue, a Project Manager of one company | 15 and 21 | |
+| The queue, a Field Engineer's own | 4 and 6 | 17 |
+| The queue found by a village; checks alone (four companies) | 20; 14 | |
+| A paper beside its form, with the one after it | 2 | 5 |
+| Visits waiting, crews and time away of each company, four and two companies | 31 and 18 | 32 for four |
+| Waiting for a visit, one company, the first 100 | 21 | 24 to 28 |
+| One visit of a crew that clashes, with the time it could move to | 0.2 for the visit | 16 to 30 |
+| The free times for a visit being moved, seven days | | 27 |
+| The crews with their next visits | 1.2 | 7 |
+| Time away | | 4 |
+
+No read goes through a whole table but the 1,506 people whose names a page of the queue shows (0.1 ms). The checks to sign off have no index by company yet: with 8,672 checks the queue of checks alone takes 14 ms.
+
 ## Not covered
 - The hosted stack: the round trip from Amplify's compute in Mumbai to Supabase Mumbai, the connection pooler and a cold start.
 - Concurrent callers: every read ran alone, one after another, on one connection.

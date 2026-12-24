@@ -27,6 +27,7 @@ import { recordIsHere } from '../../src/queries/shell/record-place';
 const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = {
   agentRun: ['agent_runs'],
   checkIn: ['attendance_events'],
+  crew: ['crews'],
   customer: ['account_entities', 'account_id'],
   dayCorrection: ['regularisations'],
   dispatch: ['dispatches'],
@@ -37,6 +38,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   lead: ['opportunities'],
   leaveRequest: ['leave_requests'],
   order: ['sales_orders'],
+  paper: ['document_intakes'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
   project: ['projects'],
@@ -47,6 +49,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   stockReturn: ['stock_returns'],
   tallyCheck: ['tally_snapshots'],
   tallyRecord: ['tally_vouchers', 'id', 'received_at'],
+  visit: ['schedule_slots'],
   warrantyClaim: ['warranty_claims'],
 };
 

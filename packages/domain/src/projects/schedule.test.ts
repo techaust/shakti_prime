@@ -4,6 +4,7 @@ import {
   addDays,
   distanceKm,
   findScheduleConflicts,
+  firstFreeTime,
   istDay,
   istMidnight,
   suggestSlots,
@@ -323,6 +324,63 @@ describe('suggestSlots', () => {
 // function: a visit clashes with every overlapping visit and time away of the same person, and with
 // each visit just before or after it (none of the person's other visits ends, or starts, in the gap
 // between them) when that gap is shorter than the trip and the buffer. Seeded, so a failure repeats.
+describe('firstFreeTime', () => {
+  const DAY = '2026-12-01';
+  const PROJECT = { point: HERE, durationMin: 60 };
+  const first = (
+    people: string[],
+    visits: VisitFact[],
+    away: AwayFact[] = [],
+    options: Parameters<typeof firstFreeTime>[4] = {},
+    days = 7,
+  ) => firstFreeTime(PROJECT, { firstDay: DAY, days }, people, { visits, away }, options);
+
+  it('is the first time that day, not the one with the shortest trip', () => {
+    const later = visit(`${DAY}T14:00`, `${DAY}T15:00`);
+    expect(
+      suggestSlots(PROJECT, { firstDay: DAY, days: 1 }, [ENG], { visits: [later], away: [] })[0],
+    ).toMatchObject({ startsAt: at(`${DAY}T15:15`) });
+    expect(first([ENG], [later])).toEqual({
+      startsAt: at(`${DAY}T09:30`),
+      endsAt: at(`${DAY}T10:30`),
+      travelMin: null,
+    });
+  });
+
+  it('is the next day when that day has no room, and undefined when no day has', () => {
+    const allDay = away(`${DAY}T00:00`, '2026-12-02T00:00');
+    expect(first([ENG], [], [allDay])?.startsAt).toEqual(at('2026-12-02T09:30'));
+    expect(first([ENG], [], [away(`${DAY}T00:00`, '2026-12-08T00:00')])).toBeUndefined();
+    expect(first([], [])).toBeUndefined();
+  });
+
+  it('is a time when everybody of a crew is free, each with the trip from their own visit', () => {
+    // One leaves a site close by at 11:00, the other one 32 minutes away at 10:45: 11:32 with the
+    // buffer, though the later visit alone would open the gap at 11:15.
+    const near = visit(`${DAY}T09:00`, `${DAY}T11:00`, { people: [ENG] });
+    const far = visit(`${DAY}T09:00`, `${DAY}T10:45`, { people: [OTHER], point: THERE });
+    expect(first([ENG, OTHER], [near, far])).toEqual({
+      startsAt: at(`${DAY}T11:32`),
+      endsAt: at(`${DAY}T12:32`),
+      travelMin: 32,
+    });
+    expect(first([OTHER, ENG], [far, near])?.startsAt).toEqual(at(`${DAY}T11:32`));
+    // Time away of one of them holds the crew.
+    const gone = away(`${DAY}T11:00`, `${DAY}T16:00`, OTHER);
+    expect(first([ENG, OTHER], [near, far], [gone])?.startsAt).toEqual(at(`${DAY}T16:00`));
+  });
+
+  it('is never before now, and leaves out what is another person’s', () => {
+    const now = at(`${DAY}T17:15`);
+    expect(first([ENG], [], [], { notBefore: now })?.startsAt).toEqual(at('2026-12-02T09:30'));
+    expect(first([ENG], [], [], { notBefore: at(`${DAY}T16:45`) })?.startsAt).toEqual(
+      at(`${DAY}T16:45`),
+    );
+    const theirs = visit(`${DAY}T09:00`, `${DAY}T18:00`, { people: [OTHER] });
+    expect(first([ENG], [theirs])?.startsAt).toEqual(at(`${DAY}T09:30`));
+  });
+});
+
 describe('generated schedules against a pairwise oracle', () => {
   function random(seed: number): () => number {
     let a = seed >>> 0;

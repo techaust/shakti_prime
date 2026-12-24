@@ -321,13 +321,16 @@ export async function sitePoints(
   return points;
 }
 
+/** Time away the schedule holds, with the company it was recorded in. */
+export type ScheduledAway = AwayFact & { id: string; entityId: number };
+
 /** The people's visits not cancelled and their time away (`app.schedule_busy()`), in every company. */
 export async function busyFacts(
   tx: RequestTx,
   people: readonly string[],
   from: Date,
   to: Date,
-): Promise<{ visits: VisitFact[]; away: (AwayFact & { entityId: number })[] }> {
+): Promise<{ visits: VisitFact[]; away: ScheduledAway[] }> {
   if (people.length === 0) return { visits: [], away: [] };
   const rows = (await tx.execute(
     sql`select person_id::text as person_id, kind, item_id::text as item_id, entity_id, starts_at, ends_at,
@@ -346,7 +349,7 @@ export async function busyFacts(
     away_kind: 'leave' | 'training' | 'other' | null;
   }[];
   const visits = new Map<string, VisitFact & { personIds: string[] }>();
-  const away: (AwayFact & { entityId: number })[] = [];
+  const away: ScheduledAway[] = [];
   for (const r of rows) {
     const startsAt = new Date(r.starts_at);
     const endsAt = new Date(r.ends_at);

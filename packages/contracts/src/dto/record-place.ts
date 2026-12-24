@@ -5,6 +5,7 @@ import { IdSchema } from '../ids';
 export const RECORD_KINDS = [
   'agentRun',
   'checkIn',
+  'crew',
   'customer',
   'dayCorrection',
   'dispatch',
@@ -15,6 +16,7 @@ export const RECORD_KINDS = [
   'lead',
   'leaveRequest',
   'order',
+  'paper',
   'privacyCase',
   'privacyIncident',
   'project',
@@ -25,6 +27,7 @@ export const RECORD_KINDS = [
   'stockReturn',
   'tallyCheck',
   'tallyRecord',
+  'visit',
   'warrantyClaim',
 ] as const;
 export type RecordKind = (typeof RECORD_KINDS)[number];

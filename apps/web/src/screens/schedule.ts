@@ -4,40 +4,121 @@
 
 import type {
   BoardSlotDto,
-  ScheduleConflictDto,
+  ProjectState,
   ScheduleSlotState,
   ScheduleView,
-  SubsidyVisitStage,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
+import type { Route } from 'next';
 import { IST_OFFSET_MS, istDay } from './ist';
-import { istTime } from './visit-links';
+import {
+  addressOf,
+  istTime,
+  visitHref,
+  type ScheduleAddress,
+  type ScheduleWho,
+  type VisitPlace,
+} from './visit-links';
 
-export { bookVisitHref, istTime, scheduleHref, visitDayHref, type BoardState } from './visit-links';
+export {
+  bookVisitHref,
+  istTime,
+  scheduleHref,
+  visitDayHref,
+  visitHref,
+  type ScheduleAddress,
+  type ScheduleWho,
+  type VisitPlace,
+} from './visit-links';
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The board's first and last hour columns in the day view, IST (the working day with an hour each side). */
-export const DAY_VIEW_HOURS = { first: 8, last: 19 } as const;
-
 /** How each state of a visit reads as a badge. */
 export const SLOT_STATE_TONE: Record<ScheduleSlotState, StatusTone> = {
   proposed: 'warning',
-  confirmed: 'accent',
-  done: 'success',
+  confirmed: 'info',
+  done: 'neutral',
   cancelled: 'neutral',
 };
 
-/** The board's tabs, in order: the key that names each in `schedule.tabs`. */
-export const SCHEDULE_TABS = ['board', 'queue', 'away', 'crews'] as const;
+/** The views of the schedule, in order: the key that names each in `schedule.tabs`. */
+export const SCHEDULE_TABS = ['day', 'week', 'away', 'crews'] as const;
 export type ScheduleTab = (typeof SCHEDULE_TABS)[number];
 
-export function scheduleTab(value: string | undefined): ScheduleTab {
-  return (SCHEDULE_TABS as readonly string[]).includes(value ?? '')
-    ? (value as ScheduleTab)
-    : SCHEDULE_TABS[0];
+type Query = Readonly<Record<string, string | string[] | undefined>>;
+
+const text = (value: string | string[] | undefined): string | undefined =>
+  typeof value === 'string' && value !== '' ? value : undefined;
+
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+const ID = new RegExp(`^${UUID}$`, 'i');
+
+/** Whether a value has the form of a record's id. */
+export const isId = (value: string | undefined): value is string =>
+  value !== undefined && ID.test(value);
+
+function whoShown(query: Query): ScheduleWho | undefined {
+  const who = text(query.who);
+  if (who === 'crews' || text(query.view) === 'crew') return 'crews';
+  return who?.startsWith('e:') === true && isId(who.slice(2)) ? `e:${who.slice(2)}` : undefined;
+}
+
+/**
+ * What an address asks the schedule for; a value it does not know asks for nothing. The addresses
+ * the page had before still open the right thing: `tab=board` with its `range` and `view`, and a
+ * company and a day alone.
+ */
+export function scheduleAddress(query: Query, today: string): Omit<ScheduleAddress, 'entityId'> {
+  const day = text(query.day);
+  const asked = text(query.tab);
+  const tab =
+    asked === 'board'
+      ? text(query.range) === 'day'
+        ? 'day'
+        : 'week'
+      : (SCHEDULE_TABS.find((one) => one === asked) ?? 'day');
+  return {
+    tab,
+    day: isDay(day) ? day : today,
+    who: whoShown(query),
+    map: text(query.map) === '1',
+  };
+}
+
+const PLACE_WHO = new RegExp(`^[ec]:${UUID}$`, 'i');
+
+/** The place in an address, when it names a whole one. */
+export function placeOf(query: Query): VisitPlace | undefined {
+  const [who, at] = [text(query.who), text(query.at)];
+  if (who === undefined || !PLACE_WHO.test(who)) return undefined;
+  if (at === undefined || !isDay(at.slice(0, 10))) return undefined;
+  return /^T([01]\d|2[0-3]):[0-5]\d$/.test(at.slice(10)) ? { who, at } : undefined;
+}
+
+/** A move on the board as a place an address carries. */
+export function placeOfMove(
+  move: Pick<SlotMove, 'engineerId' | 'crewId' | 'startsAt'>,
+): VisitPlace {
+  return {
+    who: whoOf(move.engineerId, move.crewId),
+    at: `${istDay(new Date(move.startsAt))}T${istTime(move.startsAt)}`,
+  };
+}
+
+/** The form that moves a visit, at the place it was dropped on or offered. */
+export function moveVisitHref(entityId: number, slotId: string, place?: VisitPlace): Route {
+  return addressOf(`${visitHref(entityId, slotId)}/move`, { who: place?.who, at: place?.at });
+}
+
+export function recordAwayHref(entityId: number): Route {
+  return addressOf('/projects/schedule/away/new', { company: String(entityId) });
+}
+
+/** A crew's form; a new one's when none is named. */
+export function crewHref(entityId: number, crewId?: string): Route {
+  return addressOf(`/projects/schedule/crews/${crewId ?? 'new'}`, { company: String(entityId) });
 }
 
 /** Whether a value is a real calendar day `YYYY-MM-DD`. */
@@ -47,20 +128,16 @@ export function isDay(value: string | undefined): value is string {
   return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === value;
 }
 
-const DAY_IN_WORDS = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'long',
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
 
-/** A day in words with its date, "Monday, 2 June 2098", put together here so every browser reads alike. */
-export function dayInWords(day: string): string {
-  const parts = DAY_IN_WORDS.formatToParts(new Date(`${day}T00:00:00Z`));
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? '';
-  return `${part('weekday')}, ${part('day')} ${part('month')} ${part('year')}`;
+/** "Wednesday", the day of the week of a calendar day. */
+export function weekdayOf(day: string): string {
+  return WEEKDAY.format(new Date(`${day}T00:00:00Z`));
+}
+
+/** "23-12", a day of the week shown. */
+export function dayOfMonth(day: string): string {
+  return `${day.slice(8, 10)}-${day.slice(5, 7)}`;
 }
 
 /** The day `count` days after `day`. */
@@ -94,34 +171,6 @@ export function lastMinuteAway(endsAt: string): string {
   return istTime(endsAt) === '00:00' ? new Date(Date.parse(endsAt) - 60_000).toISOString() : endsAt;
 }
 
-/** The hour in IST an instant falls in. */
-export function istHour(at: Date | string): number {
-  return new Date(new Date(at).getTime() + IST_OFFSET_MS).getUTCHours();
-}
-
-/** The board's columns: its days for a week, its hours for a day. */
-export function boardColumns(day: string, range: 'day' | 'week'): string[] {
-  if (range === 'week') return boardDays(day, 'week');
-  return Array.from(
-    { length: DAY_VIEW_HOURS.last - DAY_VIEW_HOURS.first + 1 },
-    (_, i) => `${day}T${pad(DAY_VIEW_HOURS.first + i)}`,
-  );
-}
-
-/**
- * The column a visit sits in: its start's day in the week view, its start's hour in the day view
- * (before the first hour in the first, after the last in the last). A visit that started the day
- * before sits in the day view's first column.
- */
-export function slotColumn(startsAt: string, day: string, range: 'day' | 'week'): string {
-  if (range === 'week') return istDay(new Date(startsAt));
-  if (istDay(new Date(startsAt)) < day) return `${day}T${pad(DAY_VIEW_HOURS.first)}`;
-  const hour = Math.min(Math.max(istHour(startsAt), DAY_VIEW_HOURS.first), DAY_VIEW_HOURS.last);
-  return `${day}T${pad(hour)}`;
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
 /**
  * How a visit belongs to a row of the board: `own` in its engineer's row or its crew's row, where
  * it is dragged; `member` in the row of an engineer who is in its crew (the engineer view), shown
@@ -148,29 +197,149 @@ export interface SlotMove {
   endsAt: string;
 }
 
-/**
- * Where dropping a visit on a cell takes it: the cell's engineer or crew, and in the week view
- * the cell's day at the same time of day, in the day view the cell's hour at the same minute;
- * the visit keeps its length.
- */
-export function moveToCell(
+/** What a scheduler may still do with a visit; the commands decide again on every press. */
+export function visitActs(
+  visit: Pick<BoardSlotDto, 'state' | 'startsAt'>,
+  projectState: ProjectState,
+  now: Date,
+): { confirm: boolean; move: boolean; done: boolean; cancel: boolean } {
+  const open = visit.state === 'proposed' || visit.state === 'confirmed';
+  const started = Date.parse(visit.startsAt) <= now.getTime();
+  const active = projectState === 'active';
+  return {
+    confirm: visit.state === 'proposed' && !started && active,
+    move: open && active,
+    done: visit.state === 'confirmed' && started,
+    cancel: open,
+  };
+}
+
+/** Where a visit dropped on a day of the week goes: that day at the same time, with its length kept. */
+export function moveToDay(
   slot: Pick<BoardSlotDto, 'startsAt' | 'endsAt'>,
   row: { id: string; kind: ScheduleView },
-  column: string,
-  range: 'day' | 'week',
+  day: string,
 ): SlotMove {
-  const length = Date.parse(slot.endsAt) - Date.parse(slot.startsAt);
-  const time = istTime(slot.startsAt);
-  const start =
-    range === 'week'
-      ? istInstant(column, time)
-      : istInstant(column.slice(0, 10), `${column.slice(11, 13)}:${time.slice(3, 5)}`);
+  const start = istInstant(day, istTime(slot.startsAt)).getTime();
   return {
     engineerId: row.kind === 'engineer' ? row.id : null,
     crewId: row.kind === 'crew' ? row.id : null,
-    startsAt: start.toISOString(),
-    endsAt: new Date(start.getTime() + length).toISOString(),
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(start + Date.parse(slot.endsAt) - Date.parse(slot.startsAt)).toISOString(),
   };
+}
+
+/*
+ * The day drawn by the hour (docs/runs/phase7/vs-visits.md, points 4 to 7): a column per engineer or
+ * crew, minutes downward. A moment is said here in minutes from midnight in India of the day shown.
+ */
+
+const DAY_MIN = 1440;
+/** The steps a visit is dragged in, in minutes. */
+export const DROP_STEP_MIN = 15;
+/** The hours a day always shows, `last` the hour it ends at. */
+export const DAY_SHOWN = { first: 8, last: 18 } as const;
+
+type Times = Pick<BoardSlotDto, 'startsAt' | 'endsAt'>;
+
+/** The part of a time that lies in the day, in minutes from its midnight; undefined when none does. */
+export function minutesInDay(time: Times, day: string): { from: number; to: number } | undefined {
+  const midnight = istInstant(day, '00:00').getTime();
+  const minute = (at: string) =>
+    Math.min(Math.max((Date.parse(at) - midnight) / MINUTE_MS, 0), DAY_MIN);
+  const [from, to] = [minute(time.startsAt), minute(time.endsAt)];
+  return to > from ? { from, to } : undefined;
+}
+
+/** The whole hours a day shows: `DAY_SHOWN`, wider when a visit lies outside it. */
+export function hoursShown(visits: readonly Times[], day: string): { first: number; last: number } {
+  let { first, last }: { first: number; last: number } = DAY_SHOWN;
+  for (const visit of visits) {
+    const at = minutesInDay(visit, day);
+    if (at === undefined) continue;
+    first = Math.min(first, Math.floor(at.from / 60));
+    last = Math.max(last, Math.ceil(at.to / 60));
+  }
+  return { first, last };
+}
+
+/** A visit in a column of the day: where it stands, and beside how many others. */
+export interface PlacedVisit<T> {
+  visit: T;
+  /** `member` is a crew's visit in the column of one of its people, where it is not moved. */
+  how: 'own' | 'member';
+  from: number;
+  to: number;
+  /** Which of the `lanes` side by side, from 0. */
+  lane: number;
+  lanes: number;
+}
+
+/**
+ * The visits of one column of the day, in order. Visits at the same time stand side by side: those
+ * that run into one another share the width, each in the first lane that is free. One that ends when
+ * the next starts takes the whole width.
+ */
+export function dayColumn<T extends Times & Pick<BoardSlotDto, 'id' | 'engineerId' | 'crewId'>>(
+  visits: readonly T[],
+  row: { id: string; kind: ScheduleView },
+  day: string,
+  crewMembers: ReadonlyMap<string, readonly string[]> = new Map(),
+): PlacedVisit<T>[] {
+  const placed: PlacedVisit<T>[] = [];
+  for (const visit of visits) {
+    const how = slotInRow(visit, row, crewMembers);
+    const at = minutesInDay(visit, day);
+    if (how !== undefined && at !== undefined)
+      placed.push({ visit, how, ...at, lane: 0, lanes: 1 });
+  }
+  placed.sort((a, b) => a.from - b.from || b.to - a.to || (a.visit.id < b.visit.id ? -1 : 1));
+  let together: PlacedVisit<T>[] = [];
+  /** When each lane of the visits together is free again. */
+  let free: number[] = [];
+  const close = () => {
+    for (const one of together) one.lanes = free.length;
+    together = [];
+    free = [];
+  };
+  for (const one of placed) {
+    if (free.every((until) => until <= one.from)) close();
+    const open = free.findIndex((until) => until <= one.from);
+    one.lane = open === -1 ? free.length : open;
+    free[one.lane] = one.to;
+    together.push(one);
+  }
+  close();
+  return placed;
+}
+
+/**
+ * Where a visit dropped in a column of the day goes: its top edge at `minute`, taken to the nearest
+ * quarter of an hour of that day, with its length kept.
+ */
+export function moveToMinute(
+  slot: Times,
+  row: { id: string; kind: ScheduleView },
+  day: string,
+  minute: number,
+): SlotMove {
+  const quarter = Math.round(minute / DROP_STEP_MIN) * DROP_STEP_MIN;
+  const start =
+    istInstant(day, '00:00').getTime() +
+    Math.min(Math.max(quarter, 0), DAY_MIN - DROP_STEP_MIN) * MINUTE_MS;
+  return {
+    engineerId: row.kind === 'engineer' ? row.id : null,
+    crewId: row.kind === 'crew' ? row.id : null,
+    startsAt: new Date(start).toISOString(),
+    endsAt: new Date(start + Date.parse(slot.endsAt) - Date.parse(slot.startsAt)).toISOString(),
+  };
+}
+
+/** The days the week shows: Monday to Saturday, and Sunday only when it holds a visit. */
+export function weekDaysShown(day: string, visits: readonly Times[]): string[] {
+  return boardDays(day, 'week').filter(
+    (one, i) => i < 6 || visits.some((v) => minutesInDay(v, one) !== undefined),
+  );
 }
 
 /** Whether a move changes nothing: the board then saves nothing. */
@@ -193,12 +362,6 @@ export function lengthMinutes(startsAt: string, endsAt: string): number {
 
 /** The visit lengths the forms offer, in minutes. */
 export const VISIT_LENGTHS = [30, 60, 90, 120, 180, 240, 360, 480] as const;
-
-/** A day's name in the board's header, `Mon 2 Dec`, read in IST from the day itself. */
-export function dayLabel(day: string): { weekday: number; date: number; month: number } {
-  const at = new Date(`${day}T00:00:00Z`);
-  return { weekday: at.getUTCDay(), date: at.getUTCDate(), month: at.getUTCMonth() };
-}
 
 /** The map's points of a day: the visits that start that day and whose site has coordinates. */
 export function dayPoints(slots: readonly BoardSlotDto[], day: string): BoardSlotDto[] {
@@ -239,24 +402,9 @@ export function whoOf(engineerId: string | null, crewId: string | null): string 
   return engineerId !== null ? `e:${engineerId}` : crewId !== null ? `c:${crewId}` : '';
 }
 
-/**
- * Where the visit form starts: an empty plan for a new visit, else the visit's own place, or the
- * place a drop asked for, with the clashes that drop's check named (a dropped clash is never lost
- * on its way to the form).
- */
-export function startVisitPlan(
-  at:
-    | { engineerId: string | null; crewId: string | null; startsAt: string; endsAt: string }
-    | undefined,
-  today: string,
-): VisitPlan {
-  if (at === undefined) return { who: '', day: today, start: '09:30', length: 60 };
-  return {
-    who: whoOf(at.engineerId, at.crewId),
-    day: istDay(new Date(at.startsAt)),
-    start: istTime(at.startsAt),
-    length: lengthMinutes(at.startsAt, at.endsAt),
-  };
+/** The plan a place gives a form: who, the day and the start, for as long as the visit takes. */
+export function planAt({ who, at }: VisitPlace, length = 60): VisitPlan {
+  return { who, day: at.slice(0, 10), start: at.slice(11), length };
 }
 
 /** What a filled plan asks of the commands: who, and the start and end as instants. */
@@ -279,90 +427,8 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
 }
 
 /**
- * The form's next step on submit: check the plan's clashes first; with clashes named, save only
- * with a reason (ask for one when it is empty); with none, save.
- */
-export function visitStep(
-  clashes: readonly unknown[] | undefined,
-  reason: string,
-  refused = false,
-): 'check' | 'askReason' | 'saveWithReason' {
-  if (!refused && (clashes === undefined || clashes.length === 0)) return 'check';
-  return reason === '' ? 'askReason' : 'saveWithReason';
-}
-
-/**
- * A drop's place, already checked: the conflicts the check found, or that the save refused it for
- * one the check does not name (`clashAtSave()`).
- */
-export type DroppedAt = SlotMove & { conflicts: ScheduleConflictDto[]; refused?: true };
-
-/** What the visit form books: a step or subsidy stage of a project (a new visit), or a visit to move. */
-export type VisitTarget =
-  | {
-      mode: 'propose';
-      entityId: number;
-      projectId: string;
-      milestoneId: string | null;
-      subsidyStage: SubsidyVisitStage | null;
-      /** The project and step, as the dialog's title names them. */
-      label: string;
-    }
-  | {
-      mode: 'move';
-      entityId: number;
-      slot: {
-        id: string;
-        projectId: string;
-        engineerId: string | null;
-        crewId: string | null;
-        startsAt: string;
-        endsAt: string;
-      };
-      label: string;
-      dropped?: DroppedAt;
-    };
-
-/** The form's first plan for a target: empty for a new visit, the drop's place or the visit's own. */
-export function targetPlan(target: VisitTarget, today: string): VisitPlan {
-  return startVisitPlan(
-    target.mode === 'propose' ? undefined : (target.dropped ?? target.slot),
-    today,
-  );
-}
-
-/** The clashes the form opens with: a drop's, already named; none for anything else. */
-export function targetClashes(target: VisitTarget): ScheduleConflictDto[] | undefined {
-  return target.mode === 'move' ? target.dropped?.conflicts : undefined;
-}
-
-/**
  * Whether a save was refused for a clash the check before it did not name: the save alone reads
  * approved leave the schedule does not hold yet, so nobody looks a person's leave up day by day.
  */
 export const clashAtSave = (failure: { error: string } | undefined): boolean =>
   failure?.error === 'schedule_conflict';
-
-/** The check of a plan: the visit being moved by its id, a new one with none. */
-export function checkInputOf(target: VisitTarget, visit: SlotMove) {
-  return {
-    entityId: target.entityId,
-    slotId: target.mode === 'move' ? target.slot.id : null,
-    projectId: target.mode === 'move' ? target.slot.projectId : target.projectId,
-    ...visit,
-  };
-}
-
-/** The command's input for a plan: a proposal for the step, or a move of the visit. */
-export function saveInputOf(target: VisitTarget, visit: SlotMove, overrideReason: string | null) {
-  return target.mode === 'propose'
-    ? {
-        entityId: target.entityId,
-        projectId: target.projectId,
-        milestoneId: target.milestoneId,
-        subsidyStage: target.subsidyStage,
-        ...visit,
-        overrideReason,
-      }
-    : { entityId: target.entityId, slotId: target.slot.id, ...visit, overrideReason };
-}

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { ProjectStateSchema } from './enums';
 import { SubsidyVisitStageSchema } from './subsidy';
 
 /**
@@ -406,8 +407,10 @@ export const ScheduleBoardDto = z
 export type ScheduleBoardDto = z.infer<typeof ScheduleBoardDto>;
 
 /**
- * The steps waiting for a visit: each project in progress whose current step has none, and each
- * PM Surya Ghar project at a stage with work at the site that has none.
+ * The steps waiting for a visit, by the one rule of what a project waits for
+ * (`packages/domain/src/projects/waiting.ts`): each project in progress whose current step, other
+ * than the dispatch, has no visit, and each PM Surya Ghar project at a stage with work at the site
+ * that has none. A time that was kept, never confirmed and has gone by is no visit.
  */
 export const ScheduleQueueInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScheduleQueueInput = z.input<typeof ScheduleQueueInput>;
@@ -425,10 +428,14 @@ export const QueueItemDto = z
     customerName: z.string().nullable(),
     village: z.string().nullable(),
     /**
-     * When the project last changed, or a PM Surya Ghar project reached its stage: the queue's
-     * order, longest waiting first.
+     * Since when the step has been the project's current one, or the project has stood at its stage:
+     * the queue's order, longest waiting first.
      */
     waitingSince: z.iso.datetime(),
+    /** Calendar days in India since then. */
+    daysWaited: z.number().int().min(0),
+    /** Past the days a step may stay current; never said of a subsidy stage, which has no limit. */
+    late: z.boolean(),
   })
   .strict();
 export type QueueItemDto = z.infer<typeof QueueItemDto>;
@@ -436,14 +443,65 @@ export type QueueItemDto = z.infer<typeof QueueItemDto>;
 export const ScheduleQueueDto = z.object({ items: z.array(QueueItemDto) }).strict();
 export type ScheduleQueueDto = z.infer<typeof ScheduleQueueDto>;
 
+/** Whom a visit is for: a project going on, looked for by its customer, village or number. */
+export const FindVisitProjectsInput = z
+  .object({ entityId: EntityIdSchema, q: z.string().trim().min(2).max(100) })
+  .strict();
+export type FindVisitProjectsInput = z.input<typeof FindVisitProjectsInput>;
+
+export const VisitProjectsDto = z
+  .object({
+    /** The best match first, as the search over all records has it. */
+    projects: z.array(
+      z
+        .object({
+          id: IdSchema,
+          projectNo: z.string(),
+          customerName: z.string().nullable(),
+          village: z.string().nullable(),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type VisitProjectsDto = z.infer<typeof VisitProjectsDto>;
+
 /** A company's crews still on the board, and its people's time away from now on. */
 export const ScheduleCompanyInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ScheduleCompanyInput = z.input<typeof ScheduleCompanyInput>;
 
-export const CrewsDto = z.object({ crews: z.array(CrewDto) }).strict();
+/** A crew of the list, with its next visit kept or confirmed. */
+export const CrewListItemDto = CrewDto.extend({
+  nextVisit: z
+    .object({
+      id: IdSchema,
+      startsAt: z.iso.datetime(),
+      endsAt: z.iso.datetime(),
+      state: z.enum(['proposed', 'confirmed']),
+      projectNo: z.string(),
+      customerName: z.string().nullable(),
+      village: z.string().nullable(),
+    })
+    .strict()
+    .nullable(),
+}).strict();
+export type CrewListItemDto = z.infer<typeof CrewListItemDto>;
+
+export const CrewsDto = z.object({ crews: z.array(CrewListItemDto) }).strict();
 export type CrewsDto = z.infer<typeof CrewsDto>;
 
-export const UnavailabilityListDto = z.object({ items: z.array(UnavailabilityDto) }).strict();
+/**
+ * A line of Time away. `leaveRequestId` is the approved leave it came from, for whoever may read that
+ * leave; `approvedLeave` says that it came from one, and so that nobody removes it here.
+ */
+export const UnavailabilityListItemDto = UnavailabilityDto.extend({
+  leaveRequestId: IdSchema.nullable(),
+}).strict();
+export type UnavailabilityListItemDto = z.infer<typeof UnavailabilityListItemDto>;
+
+export const UnavailabilityListDto = z
+  .object({ items: z.array(UnavailabilityListItemDto) })
+  .strict();
 export type UnavailabilityListDto = z.infer<typeof UnavailabilityListDto>;
 
 /**
@@ -482,6 +540,8 @@ export const SuggestSlotsInput = z
       .int()
       .min(15)
       .max(SCHEDULE_SLOT_MAX_HOURS * 60),
+    /** The visit being moved, whose own time then counts as free; null for a new one. */
+    slotId: IdSchema.nullable().default(null),
   })
   .strict();
 export type SuggestSlotsInput = z.input<typeof SuggestSlotsInput>;
@@ -501,6 +561,92 @@ export const SlotSuggestionsDto = z
   })
   .strict();
 export type SlotSuggestionsDto = z.infer<typeof SlotSuggestionsDto>;
+
+/**
+ * How much waits in each company of the request, for the row that picks one and the tabs' counts:
+ * the steps waiting for a visit, the times away not over yet, and the crews on the board.
+ */
+export const ScheduleCountsDto = z
+  .object({
+    companies: z.array(
+      z
+        .object({
+          entityId: EntityIdSchema,
+          waiting: z.number().int().min(0),
+          away: z.number().int().min(0),
+          crews: z.number().int().min(0),
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type ScheduleCountsDto = z.infer<typeof ScheduleCountsDto>;
+
+/** One visit, for its own page. */
+export const ScheduleVisitInput = z.object({ entityId: EntityIdSchema, slotId: IdSchema }).strict();
+export type ScheduleVisitInput = z.input<typeof ScheduleVisitInput>;
+
+/** How far ahead a clashing visit is offered another time: that day, then the days after it. */
+export const VISIT_MOVE_DAYS = 7;
+
+/**
+ * One visit with its project and its people's day around it. A visit of a company outside the
+ * request holds its people at that hour and says no more: every name of it is null.
+ */
+export const ScheduleVisitDto = z
+  .object({
+    visit: BoardSlotDto,
+    /** The engineer's or the crew's name. */
+    who: z.string(),
+    /** The people it holds: the engineer, or the crew's members. */
+    people: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
+    projectState: ProjectStateSchema,
+    /** Its time has gone by and nobody recorded it as done. */
+    passed: z.boolean(),
+    confirmedAt: z.iso.datetime().nullable(),
+    doneAt: z.iso.datetime().nullable(),
+    doneNote: z.string().nullable(),
+    cancelReason: z.string().nullable(),
+    /** The same people's other visits on the same day in India, in order. */
+    day: z.array(
+      z
+        .object({
+          startsAt: z.iso.datetime(),
+          endsAt: z.iso.datetime(),
+          personIds: z.array(IdSchema),
+          visit: z
+            .object({
+              id: IdSchema,
+              projectId: IdSchema,
+              projectNo: z.string(),
+              stepKey: z.string(),
+              stepTitle: z.string().nullable(),
+              customerName: z.string().nullable(),
+              village: z.string().nullable(),
+              state: ScheduleSlotStateSchema,
+            })
+            .strict()
+            .nullable(),
+        })
+        .strict(),
+    ),
+    away: z.array(BoardAwayDto),
+    /**
+     * For a clash: the first time that day at which everybody on the visit is free for as long as it
+     * takes, else the first of the days after it (`VISIT_MOVE_DAYS`). Null when there is none, and
+     * for a visit that does not clash or can no longer be moved.
+     */
+    moveTo: z
+      .object({
+        startsAt: z.iso.datetime(),
+        endsAt: z.iso.datetime(),
+        travelMin: z.number().int().min(0).nullable(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type ScheduleVisitDto = z.infer<typeof ScheduleVisitDto>;
 
 /**
  * A project's visits, for its page: what Book a visit is for next, and the visits not cancelled.

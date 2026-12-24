@@ -30,6 +30,24 @@ export const RECORD_PAGES: readonly RecordPage[] = [
   { path: '/orders/:company', kind: 'order', screen: 'orders', list: { screen: 'orders' } },
   { path: '/quotes/:company', kind: 'quote', screen: 'quotes', list: { screen: 'quotes' } },
   { path: '/projects/:company', kind: 'project', screen: 'projects', list: { screen: 'projects' } },
+  {
+    path: '/projects/schedule/:company',
+    kind: 'visit',
+    screen: 'projects-schedule',
+    list: { screen: 'projects-schedule' },
+  },
+  {
+    path: '/projects/schedule/crews',
+    kind: 'crew',
+    screen: 'projects-schedule',
+    list: { screen: 'projects-schedule' },
+  },
+  {
+    path: '/projects/approvals/:company',
+    kind: 'paper',
+    screen: 'projects-approvals',
+    list: { screen: 'projects-approvals' },
+  },
   { path: '/customers', kind: 'customer', screen: 'customers', list: { screen: 'customers' } },
   {
     path: '/procurement/orders',
@@ -209,7 +227,7 @@ export function opensRecord(grants: readonly PermissionGrant[], asked: AskedReco
 /** The record's own address in its company, for the way back to it. */
 export function recordAddress(pathname: string, search: string, entityId: number): string {
   // An address that carries its company as a number needs no other.
-  if (/^\/[a-z]+\/\d{1,5}\//.test(pathname))
+  if (/^\/[a-z/]+\/\d{1,5}\//.test(pathname))
     return search === '' ? pathname : `${pathname}?${search}`;
   const query = new URLSearchParams(search);
   query.set('company', String(entityId));

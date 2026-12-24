@@ -103,6 +103,7 @@ describe('recordAddress', () => {
   it('names the company of the record, once', () => {
     expect(recordAddress(`/orders/2/${ID}`, '', 2)).toBe(`/orders/2/${ID}`);
     expect(recordAddress(`/orders/2/${ID}`, 'tab=stock', 2)).toBe(`/orders/2/${ID}?tab=stock`);
+    expect(recordAddress(`/projects/schedule/2/${ID}`, '', 2)).toBe(`/projects/schedule/2/${ID}`);
     expect(recordAddress(`/inventory/serials/${ID}`, 'company=1', 3)).toBe(
       `/inventory/serials/${ID}?company=3`,
     );

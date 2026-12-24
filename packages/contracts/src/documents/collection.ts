@@ -244,53 +244,6 @@ export const DocumentSettingsDto = z
   .strict();
 export type DocumentSettingsDto = z.infer<typeof DocumentSettingsDto>;
 
-/** At most this many documents waiting for a person on one page of the queue. */
-export const DOCUMENT_QUEUE_PAGE = 50;
-
-/** Documents waiting for a person, oldest first; `after` is the last item's cursor. */
-export const ListDocumentQueueInput = z
-  .object({ entityId: EntityIdSchema, after: z.string().max(80).nullable().optional() })
-  .strict();
-export type ListDocumentQueueInput = z.infer<typeof ListDocumentQueueInput>;
-
-/** One document waiting for a person, as the queue shows it. Strict. */
-export const DocumentQueueItemDto = z
-  .object({
-    intakeId: IdSchema,
-    entityId: EntityIdSchema,
-    projectId: IdSchema,
-    projectNo: z.string().nullable(),
-    customerName: z.string().nullable(),
-    stepKey: z.string(),
-    requirementKeys: z.array(DocumentRequirementKeySchema),
-    suggestedKind: DocumentKindSchema.nullable(),
-    confidence: z.number().min(0).max(1).nullable(),
-    reviewReason: DocumentReviewReasonSchema,
-    senderIsCustomer: z.boolean(),
-    sensitive: z.boolean(),
-    /** The caller may open the masked copy: not an identity paper, or one they may see. */
-    canOpen: z.boolean(),
-    receivedAt: z.iso.datetime({ offset: true }),
-  })
-  .strict();
-export type DocumentQueueItemDto = z.infer<typeof DocumentQueueItemDto>;
-
-export const DocumentQueueDto = z
-  .object({
-    items: z.array(DocumentQueueItemDto),
-    next: z.string().nullable(),
-    /** Holds `documents.sensitive.read`: may open, file and reject identity and bank papers. */
-    canFileSensitive: z.boolean(),
-  })
-  .strict();
-export type DocumentQueueDto = z.infer<typeof DocumentQueueDto>;
-
-/** How many documents wait for a person in each company of the request that has any. Strict. */
-export const WaitingDocumentCountsDto = z.array(
-  z.object({ entityId: EntityIdSchema, waiting: z.number().int().min(1) }).strict(),
-);
-export type WaitingDocumentCountsDto = z.infer<typeof WaitingDocumentCountsDto>;
-
 /**
  * What opening a waiting document needs: its masked copy, which the screen signs an address for.
  * Opening an identity or bank paper is audited (`documents.intake.view`), as J3's is.

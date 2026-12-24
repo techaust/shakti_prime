@@ -1,0 +1,184 @@
+import type { ScheduleVisitDto } from '@shakti/contracts';
+import { Button } from '@shakti/ui';
+import { Facts } from '@shakti/ui/facts';
+import { NoticeBand } from '@shakti/ui/notice-band';
+import { Section } from '@shakti/ui/section';
+import { WaitBand } from '@shakti/ui/wait-band';
+import { useTranslations } from 'next-intl';
+import Link from 'next/link';
+import type { ComponentProps } from 'react';
+import { formatDate } from '../../screens/format';
+import { istDay } from '../../screens/ist';
+import { projectHref } from '../../screens/projects';
+import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
+import { useConflictWords, type Names } from './use-conflict-words';
+import { useVisitStepName } from './use-visit-step-name';
+import { ConfirmVisit, MoveTo, type ActedVisit } from './visit-acts';
+
+/** "Survey, PRJ/0241, Shakti Supreme": the line under a visit's name. */
+export function VisitAbout({
+  visit,
+  company,
+}: {
+  visit: ScheduleVisitDto['visit'];
+  /** Its company, where the reader has several chosen. */
+  company: string | undefined;
+}) {
+  const t = useTranslations('schedule.visit');
+  const work = useVisitStepName()(visit);
+  const { projectNo } = visit;
+  return company === undefined
+    ? t('about', { work, projectNo })
+    : t('aboutCompany', { work, projectNo, company });
+}
+
+/** "Kamla Devi, Sikar: Survey", and where the visit stands now when it is moved. */
+export function StepWords({
+  step,
+  name,
+  now,
+}: {
+  step: Pick<ScheduleVisitDto['visit'], 'stepKey' | 'stepTitle' | 'subsidyStage'>;
+  name: string;
+  now?: { day: string; from: string; to: string; who: string };
+}) {
+  const t = useTranslations('schedule.form');
+  const work = useVisitStepName()(step);
+  return now === undefined ? t('about', { name, work }) : t('aboutNow', { name, work, ...now });
+}
+
+const namesOf = (people: ScheduleVisitDto['people']): Names =>
+  Object.fromEntries(people.map((person) => [person.id, person.name]));
+
+/** The clashes of a visit in one text. */
+function useClashText(read: ScheduleVisitDto): string {
+  return read.visit.conflicts.map(useConflictWords(namesOf(read.people))).join(' ');
+}
+
+/** Confirm, with the clashes as they stand when there are any. */
+export function ConfirmButton({
+  read,
+  clashing,
+  ...props
+}: { read: ScheduleVisitDto; clashing: boolean } & Omit<
+  ComponentProps<typeof ConfirmVisit>,
+  'clashes'
+>) {
+  const words = useClashText(read);
+  return <ConfirmVisit {...props} clashes={clashing ? words : undefined} />;
+}
+
+/** What the visit needs of the person who books, or how it ended. One band, the most pressing. */
+export function VisitBand({
+  read,
+  acted,
+  clashing,
+}: {
+  read: ScheduleVisitDto;
+  acted: ActedVisit;
+  /** It clashes and can still be moved. */
+  clashing: boolean;
+}) {
+  const t = useTranslations('schedule.visit.band');
+  const clashes = useClashText(read);
+  const { visit, projectState, passed, moveTo } = read;
+  if (visit.state === 'cancelled') {
+    return <NoticeBand tone="plain" title={t('cancelled')} detail={read.cancelReason} />;
+  }
+  if (visit.state === 'done') {
+    return <NoticeBand tone="done" title={t('done')} detail={read.doneNote} />;
+  }
+  if (projectState !== 'active') {
+    return (
+      <NoticeBand
+        tone="plain"
+        title={t(projectState === 'on_hold' ? 'heldTitle' : 'endedTitle')}
+        detail={t(projectState === 'on_hold' ? 'held' : 'ended')}
+      />
+    );
+  }
+  if (clashing) {
+    return (
+      <WaitBand
+        tone="others"
+        title={t('clash')}
+        detail={visit.state === 'proposed' ? `${clashes} ${t('clashKept')}` : clashes}
+        action={
+          moveTo === null ? (
+            <Button asChild>
+              <Link href={moveVisitHref(acted.entityId, visit.id)}>{t('anotherTime')}</Link>
+            </Button>
+          ) : (
+            <MoveTo {...acted} to={{ startsAt: moveTo.startsAt, endsAt: moveTo.endsAt }} />
+          )
+        }
+      />
+    );
+  }
+  if (visit.state === 'proposed') {
+    return (
+      <WaitBand
+        tone="others"
+        title={t(passed ? 'keptPassed' : 'kept')}
+        detail={t(passed ? 'keptPassedDetail' : 'keptDetail')}
+      />
+    );
+  }
+  return passed ? <WaitBand tone="others" title={t('passed')} detail={t('passedDetail')} /> : null;
+}
+
+/** The visit in facts, with the way to its project. */
+export function VisitFacts({ read, entityId }: { read: ScheduleVisitDto; entityId: number }) {
+  const t = useTranslations('schedule.visit');
+  const { visit, who, people } = read;
+  const work = useVisitStepName()(visit);
+  const crew =
+    visit.crewId === null
+      ? who
+      : t('crewOf', { crew: who, people: people.map((person) => person.name).join(', ') });
+  const day = istDay(new Date(visit.startsAt));
+  const items = [
+    {
+      id: 'when',
+      label: t('when'),
+      numeric: true,
+      value: t('whenValue', {
+        weekday: weekdayOf(day),
+        day: formatDate(day),
+        from: istTime(visit.startsAt),
+        to: istTime(visit.endsAt),
+      }),
+    },
+    { id: 'who', label: t('who'), value: crew },
+    { id: 'work', label: t('work'), value: work },
+    ...(visit.travelMin === null
+      ? []
+      : [
+          {
+            id: 'travel',
+            label: t('travel'),
+            value: t('travelValue', { minutes: visit.travelMin }),
+          },
+        ]),
+    ...(visit.byAssistant || visit.byOrchestrator
+      ? [
+          {
+            id: 'by',
+            label: t('bookedBy'),
+            value: t(visit.byAssistant ? 'byAssistant' : 'byOrchestrator'),
+          },
+        ]
+      : []),
+    ...(visit.overrideReason === null
+      ? []
+      : [{ id: 'reason', label: t('overReason'), value: visit.overrideReason }]),
+  ];
+  return (
+    <Section
+      title={t('facts')}
+      link={<Link href={projectHref(entityId, visit.projectId)}>{t('openProject')}</Link>}
+    >
+      <Facts items={items} />
+    </Section>
+  );
+}

@@ -472,12 +472,7 @@ export {
   rejectDocumentIntake,
   viewDocumentIntake,
 } from './commands/documents/queue';
-export {
-  listDocumentQueue,
-  readDocumentSettings,
-  readProjectDocumentAsks,
-  waitingDocumentCounts,
-} from './queries/documents/queue';
+export { readDocumentSettings, readProjectDocumentAsks } from './queries/documents/queue';
 export { decideFiling } from './documents/filing-decision';
 export { takeInWhatsAppDocument, type TakeInDeps } from './documents/take-in';
 // J2 customer loans.
@@ -1626,6 +1621,7 @@ export {
 } from './queries/projects/project-board';
 export { readProjectPapers } from './queries/projects/project-papers';
 export { listProjectStaff } from './queries/projects/project-staff';
+export { readApprovalsQueue, readPaperToCheck } from './queries/projects/approvals-queue';
 // J6 QC checklists, inspections and cost lines (docs/03-roadmap-appendix/phase4.md §7.3).
 export { publishChecklist } from './commands/projects/qc-checklist';
 export { rejectQc, signoffQc, submitQc } from './commands/projects/qc-inspections';
@@ -1693,6 +1689,7 @@ export {
 } from './commands/projects/leave-unavailability';
 export {
   findScheduleConflicts,
+  firstFreeTime,
   suggestSlots,
   travelMinutes,
   type SlotSuggestion,
@@ -1705,8 +1702,12 @@ export {
   listCrews,
   listUnavailability,
   scheduleBoard,
+  scheduleCounts,
   scheduleQueue,
   scheduleQueueQuery,
+  findVisitProjects,
+  visitProjectsQuery,
+  scheduleVisit,
   suggestScheduleSlots,
 } from './queries/projects/schedule-board';
 export {
@@ -1792,7 +1793,7 @@ export {
   resubmitSubsidyGate,
   submitSubsidyGate,
 } from './commands/projects/subsidy-gates';
-export { getSubsidyFlow, listSubsidyQueue, readSubsidyFlow } from './queries/projects/subsidy';
+export { getSubsidyFlow, readSubsidyFlow } from './queries/projects/subsidy';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export { exportReport } from './commands/reports/export-report';
 export {

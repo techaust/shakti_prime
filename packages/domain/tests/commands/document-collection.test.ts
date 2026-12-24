@@ -48,11 +48,8 @@ import { fakeModelTransport, fakeReply, ModelCallError } from '../../src/ai/tran
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
-import {
-  listDocumentQueue,
-  readProjectDocumentAsks,
-  waitingDocumentCounts,
-} from '../../src/queries/documents/queue';
+import { readProjectDocumentAsks } from '../../src/queries/documents/queue';
+import { readApprovalsQueue, readPaperToCheck } from '../../src/queries/projects/approvals-queue';
 
 const E = 3;
 const OTHER = 4;
@@ -843,23 +840,35 @@ describe('documents waiting for a person', () => {
     return { customer, intakeId };
   }
 
+  /** The papers to check of the company, as Papers and approvals lists them. */
+  const papers = (who: Principal, input: { entityId?: number; cursor?: string } = {}) =>
+    asPrincipal(who, (ctx) =>
+      readApprovalsQueue(ctx, { side: 'todo', group: 'paper', entityId: E, ...input }),
+    );
+
   it('are listed oldest first for whoever writes their project, with why each waits', async () => {
     const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
-    const queue = await asPrincipal(manager, (ctx) => listDocumentQueue(ctx, { entityId: E }));
-    expect(queue.items.find((i) => i.intakeId === intakeId)).toMatchObject({
+    const queue = await papers(manager);
+    expect(queue.rows.find((row) => row.id === intakeId)).toMatchObject({
+      kind: 'paper_to_check',
+      action: 'file_papers',
       projectId: customer.projectId,
-      stepKey: 'survey',
-      requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
       suggestedKind: 'site_photo',
-      confidence: 0.4,
       reviewReason: 'low_confidence',
-      canOpen: true,
     });
-    const times = queue.items.map((i) => i.receivedAt);
+    const times = queue.rows.map((row) => row.since);
     expect([...times].sort()).toEqual(times);
+    expect(
+      await asPrincipal(manager, (ctx) => readPaperToCheck(ctx, { entityId: E, intakeId })),
+    ).toMatchObject({
+      stepKey: 'survey',
+      askedFor: ['electricity_bill', 'identity_proof', 'site_photos'],
+      confidence: 0.4,
+      mayFile: true,
+    });
     // An engineer on none of the projects sees none of them.
-    const theirs = await asPrincipal(engineer, (ctx) => listDocumentQueue(ctx, { entityId: E }));
-    expect(theirs.items.find((i) => i.intakeId === intakeId)).toBeUndefined();
+    const theirs = await papers(engineer);
+    expect(theirs.rows.find((row) => row.id === intakeId)).toBeUndefined();
     // The project's tab counts it and shows the step's ask.
     const asks = await asPrincipal(manager, (ctx) =>
       readProjectDocumentAsks(ctx, { entityId: E, projectId: customer.projectId }),
@@ -906,14 +915,12 @@ describe('documents waiting for a person', () => {
     );
     try {
       const seen: string[] = [];
-      let after: string | null = null;
+      let cursor: string | undefined;
       for (let page = 0; page < 4; page++) {
-        const queue = await asPrincipal(manager, (ctx) =>
-          listDocumentQueue(ctx, { entityId: E, after }),
-        );
-        seen.push(...queue.items.map((i) => i.intakeId).filter((id) => made.includes(id)));
-        after = queue.next;
-        if (after === null || seen.length >= made.length) break;
+        const queue = await papers(manager, cursor === undefined ? {} : { cursor });
+        seen.push(...queue.rows.map((row) => row.id).filter((id) => made.includes(id)));
+        cursor = queue.nextCursor ?? undefined;
+        if (cursor === undefined || seen.length >= made.length) break;
       }
       expect(new Set(seen).size).toBe(seen.length);
       expect(seen).toHaveLength(made.length);
@@ -983,17 +990,16 @@ describe('documents waiting for a person', () => {
 
   it('are counted for each company of the request, as the caller reads them', async () => {
     await waiting(null);
-    const counts = (who: Principal, entityIds = who.entityIds) =>
-      asPrincipal({ ...who, entityIds }, (ctx) => waitingDocumentCounts(ctx));
-    const [mine] = await counts(manager);
-    expect(mine).toMatchObject({ entityId: E });
+    const counts = async (who: Principal, entityId: number, entityIds = who.entityIds) =>
+      (await papers({ ...who, entityIds }, { entityId })).counts.todo;
+    const mine = await counts(manager, E);
+    expect(mine).toBeGreaterThan(0);
+    expect(await counts(executive, E)).toBe(mine);
     // No other company's papers, for a person of company 3 or a request of another company.
-    expect((await counts(manager)).map((c) => c.entityId)).toEqual([E]);
-    const all = await counts(executive);
-    expect(all.find((c) => c.entityId === E)).toEqual(mine);
-    expect((await counts(executive, [OTHER])).map((c) => c.entityId)).not.toContain(E);
+    await expect(counts(manager, OTHER)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(counts(executive, E, [OTHER])).rejects.toMatchObject({ code: 'forbidden' });
     // An engineer on none of the projects counts none of their papers.
-    expect(await counts(engineer)).toEqual([]);
+    expect(await counts(engineer, E)).toBe(0);
   });
 
   it('file a stranger’s file only by a person', async () => {

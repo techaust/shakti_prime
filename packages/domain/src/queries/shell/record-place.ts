@@ -18,6 +18,7 @@ interface Place {
 const PLACES: Readonly<Record<RecordKind, Place>> = {
   agentRun: placeOf(schema.agentRuns),
   checkIn: placeOf(schema.attendanceEvents),
+  crew: placeOf(schema.crews),
   // A customer may deal with several companies (ADR 0008). One archived, such as one merged into
   // another, has no page in any of them.
   customer: {
@@ -37,6 +38,7 @@ const PLACES: Readonly<Record<RecordKind, Place>> = {
   lead: { ...placeOf(schema.opportunities), shown: isNull(schema.opportunities.archivedAt) },
   leaveRequest: placeOf(schema.leaveRequests),
   order: placeOf(schema.salesOrders),
+  paper: placeOf(schema.documentIntakes),
   privacyCase: placeOf(schema.privacyRequests),
   privacyIncident: placeOf(schema.privacyIncidents),
   project: placeOf(schema.projects),
@@ -47,6 +49,7 @@ const PLACES: Readonly<Record<RecordKind, Place>> = {
   stockReturn: placeOf(schema.stockReturns),
   tallyCheck: placeOf(schema.tallySnapshots),
   tallyRecord: placeOf(schema.tallyVouchers),
+  visit: placeOf(schema.scheduleSlots),
   warrantyClaim: placeOf(schema.warrantyClaims),
 };
 

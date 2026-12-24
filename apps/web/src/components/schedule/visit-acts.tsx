@@ -1,0 +1,203 @@
+'use client';
+
+import type { BoardSlotDto, ScheduleSlotDto } from '@shakti/contracts';
+import type { ButtonProps } from '@shakti/ui';
+import { CloseIcon, DateIcon } from '@shakti/ui/icons';
+import type { MoreItem } from '@shakti/ui/more-menu';
+import { useTranslations } from 'next-intl';
+import { useRef, useState } from 'react';
+import { cancelSlot, confirmSlot, doneSlot, moveSlot } from '../../actions/schedule';
+import { formatDate } from '../../screens/format';
+import { istDay } from '../../screens/ist';
+import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
+import { ActButton, ActQuestion } from '../projects/act-question';
+import { PageMore } from '../shell/page-more';
+import { useClashAtSave } from './use-clash-at-save';
+import { useVisitName } from './use-visit-words';
+
+/** The longest note a finished visit keeps, and the longest reason (`DoneSlotInput`, `CancelSlotInput`). */
+const NOTE_MAX = 500;
+const REASON_MAX = 300;
+
+/** A visit with what its questions name. */
+export interface ActedVisit {
+  entityId: number;
+  visit: Pick<
+    BoardSlotDto,
+    'id' | 'state' | 'customerName' | 'village' | 'startsAt' | 'endsAt' | 'engineerId' | 'crewId'
+  >;
+  /** The engineer or the crew. */
+  who: string;
+}
+
+type Look = Pick<ButtonProps, 'size' | 'variant'>;
+
+/** Confirm a time that is kept: the customer and whoever goes are then told. */
+export function ConfirmVisit({
+  entityId,
+  visit,
+  who,
+  clashes,
+  ...look
+}: ActedVisit & {
+  /** The clashes as they stand, in words; the reason to go over them is then asked. */
+  clashes: string | undefined;
+} & Look) {
+  const t = useTranslations('schedule.visit');
+  const nameOf = useVisitName();
+  const told = t('confirm.detail', {
+    who,
+    day: formatDate(visit.startsAt),
+    from: istTime(visit.startsAt),
+    to: istTime(visit.endsAt),
+  });
+  const clash = useClashAtSave('schedule.visit.confirm', clashes !== undefined);
+  return (
+    <ActButton<ScheduleSlotDto, Parameters<typeof confirmSlot>[0]>
+      {...look}
+      {...clash.question}
+      action={confirmSlot}
+      input={(reason) => ({
+        entityId,
+        slotId: visit.id,
+        overrideReason: clash.overrideReason(reason),
+      })}
+      title={t('confirm.title', { name: nameOf(visit) })}
+      detail={clashes === undefined ? told : `${t('confirm.clash', { clashes })} ${told}`}
+      confirmLabel={t('confirm.submit')}
+      done={t('confirm.done')}
+    >
+      {t('confirmVisit')}
+    </ActButton>
+  );
+}
+
+/** Record that the visit took place, with a note when there is something to add. */
+export function RecordDone({ entityId, visit, ...look }: Omit<ActedVisit, 'who'> & Look) {
+  const t = useTranslations('schedule.visit');
+  const nameOf = useVisitName();
+  return (
+    <ActButton<ScheduleSlotDto, Parameters<typeof doneSlot>[0]>
+      {...look}
+      action={doneSlot}
+      input={(note) => ({ entityId, slotId: visit.id, note: note === '' ? null : note })}
+      title={t('finish.title', { name: nameOf(visit) })}
+      detail={t('finish.detail')}
+      reason={{
+        label: t('finish.note'),
+        helper: t('finish.noteHelper'),
+        missingText: '',
+        required: false,
+        maxLength: NOTE_MAX,
+      }}
+      confirmLabel={t('finish.submit')}
+      done={t('finish.done')}
+    >
+      {t('recordDone')}
+    </ActButton>
+  );
+}
+
+/** The way out of a clash: the first time everybody on the visit is free. */
+export function MoveTo({
+  entityId,
+  visit,
+  who,
+  to,
+  ...look
+}: ActedVisit & { to: { startsAt: string; endsAt: string } } & Look) {
+  const t = useTranslations('schedule');
+  const nameOf = useVisitName();
+  const [day, time] = [istDay(new Date(to.startsAt)), istTime(to.startsAt)];
+  const sameDay = day === istDay(new Date(visit.startsAt));
+  const clash = useClashAtSave('schedule.form');
+  return (
+    <ActButton<ScheduleSlotDto, Parameters<typeof moveSlot>[0]>
+      {...look}
+      {...clash.question}
+      action={moveSlot}
+      input={(reason) => ({
+        entityId,
+        slotId: visit.id,
+        engineerId: visit.engineerId,
+        crewId: visit.crewId,
+        ...to,
+        overrideReason: clash.overrideReason(reason),
+      })}
+      title={t('drop.title', { weekday: weekdayOf(day), date: formatDate(day), time, who })}
+      detail={t(visit.state === 'confirmed' ? 'drop.booked' : 'drop.kept', {
+        name: nameOf(visit),
+        who,
+      })}
+      confirmLabel={t('drop.submitMove')}
+      done={t('drop.done')}
+    >
+      {sameDay
+        ? t('visit.band.moveTo', { time })
+        : t('visit.band.moveToDay', { day: formatDate(day), time })}
+    </ActButton>
+  );
+}
+
+/** More of a visit: move it, where the header holds no such button, and cancel it. */
+export function VisitMore({
+  entityId,
+  visit,
+  who,
+  move,
+  cancel,
+}: ActedVisit & { move: boolean; cancel: boolean }) {
+  const t = useTranslations('schedule.visit');
+  const nameOf = useVisitName();
+  const place = useRef<HTMLSpanElement>(null);
+  const [asking, setAsking] = useState(false);
+  const name = nameOf(visit);
+  const items: MoreItem[] = [];
+  if (move) {
+    items.push({
+      id: 'move',
+      label: t('moveVisit'),
+      icon: <DateIcon />,
+      href: moveVisitHref(entityId, visit.id),
+    });
+  }
+  if (cancel) {
+    items.push({
+      id: 'cancel',
+      label: t('cancelVisit'),
+      icon: <CloseIcon />,
+      serious: true,
+      onSelect: () => {
+        setAsking(true);
+      },
+    });
+  }
+  if (items.length === 0) return null;
+  return (
+    <span ref={place} className="contents">
+      <PageMore label={t('more', { name })} items={items} />
+      {asking ? (
+        <ActQuestion<ScheduleSlotDto, Parameters<typeof cancelSlot>[0]>
+          open
+          onOpenChange={setAsking}
+          // The menu's item that opened the question has gone by then: back to the menu's button.
+          returnFocusTo={() => [place.current?.querySelector('button')]}
+          action={cancelSlot}
+          input={(reason) => ({ entityId, slotId: visit.id, reason })}
+          title={t('cancel.title', { name })}
+          detail={t(visit.state === 'confirmed' ? 'cancel.booked' : 'cancel.kept', { who })}
+          reason={{
+            label: t('cancel.reason'),
+            helper: t('cancel.reasonHelper'),
+            missingText: t('cancel.reasonMissing'),
+            required: true,
+            maxLength: REASON_MAX,
+          }}
+          serious
+          confirmLabel={t('cancel.submit')}
+          done={t('cancel.done')}
+        />
+      ) : null}
+    </span>
+  );
+}

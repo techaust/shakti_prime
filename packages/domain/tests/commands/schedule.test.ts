@@ -1,6 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
   newId,
+  ROLE_KEYS,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type CrewDto,
   type DraftProjectDto,
@@ -12,15 +13,20 @@ import {
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
+  asPrincipalOn,
   closeDb,
   createTestTeam,
   createTestUser,
+  forbiddenFields,
   inLetters,
+  type MigratorTx,
   PIPELINE_SEED,
   principalFor,
   stageId,
+  SWEEP_POOLS,
   tierId,
 } from '@shakti/db/testing';
+import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -52,13 +58,17 @@ import {
 import { bookVisit } from '../../src/commands/projects/visit-book';
 import { withdrawLeave } from '../../src/commands/hr/leave';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { readProjectBoard, readProjectWait } from '../../src/queries/projects/project-board';
 import { projectVisits, visitContact } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
   listCrews,
   listUnavailability,
   scheduleBoard,
+  scheduleCounts,
   scheduleQueue,
+  findVisitProjects,
+  scheduleVisit,
   suggestScheduleSlots,
 } from '../../src/queries/projects/schedule-board';
 import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
@@ -1052,6 +1062,38 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
     ).toMatchObject({ conflicts: [expect.objectContaining({ kind: 'unavailable' })] });
   });
 
+  it('names the leave to a scheduler who may read it, and to nobody else that it came from one', async () => {
+    const engineer = await person('field_engineer');
+    const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
+    await run(workers(), recordLeaveUnavailability, { entityId: E, leaveRequestId: leave });
+    const answers: Record<string, unknown> = {};
+    for (const role of ['executive', 'general_manager', 'project_manager'] as const) {
+      const user = await createTestUser([{ entityId: E, roleKey: role }], {
+        name: `schedule suite ${role}`,
+      });
+      const who = principalFor(role, [E], { id: user.id });
+      for (const pool of SWEEP_POOLS) {
+        const { line, reads } = await asPrincipalOn(who, pool, async (ctx) => ({
+          line: (await listUnavailability(ctx, { entityId: E })).items.find(
+            (i) => i.personId === engineer.id,
+          ),
+          reads: (await ctx.tx.execute(
+            sql`select id from leave_requests where id = ${leave}::uuid`,
+          )) as unknown as unknown[],
+        }));
+        // The link is there exactly when the leave itself opens for them.
+        expect(line).toMatchObject({
+          approvedLeave: true,
+          leaveRequestId: reads.length === 0 ? null : leave,
+        });
+      }
+      answers[role] = (
+        await asPrincipal(who, (ctx) => listUnavailability(ctx, { entityId: E }))
+      ).items.find((i) => i.personId === engineer.id)?.leaveRequestId;
+    }
+    expect(answers).toEqual({ executive: leave, general_manager: leave, project_manager: null });
+  });
+
   it('shows on the board of another company the person works in, by its time alone (SECURITY §3.2)', async () => {
     const engineer = await person('field_engineer', [E, OTHER]);
     const leave = await approvedLeave(engineer, '2097-03-10', '2097-03-11');
@@ -1865,9 +1907,10 @@ describe('the board, the queue and the slot finder', () => {
       leadId: engineer.id,
       memberIds: [engineer.id],
     });
-    expect((await read(manager, (ctx) => listCrews(ctx, { entityId: E }))).crews).toContainEqual(
-      crew,
-    );
+    expect((await read(manager, (ctx) => listCrews(ctx, { entityId: E }))).crews).toContainEqual({
+      ...crew,
+      nextVisit: null,
+    });
     const away = await run<UnavailabilityDto>(manager, recordUnavailability, {
       entityId: E,
       personId: engineer.id,
@@ -1878,7 +1921,502 @@ describe('the board, the queue and the slot finder', () => {
     });
     expect(
       (await read(manager, (ctx) => listUnavailability(ctx, { entityId: E }))).items,
-    ).toContainEqual(away);
+    ).toContainEqual({ ...away, leaveRequestId: null });
+  });
+});
+
+// docs/runs/phase7/vs-visits.md, points 1, 5, 8, 9 and 10.
+describe('one visit, what waits in each company, and the times for a move', () => {
+  const FROM = new Date('2097-03-01T00:00:00Z');
+  const pools = SWEEP_POOLS;
+  type Ctx = RequestContext;
+  const read = <T>(
+    who: Principal,
+    query: (ctx: Ctx) => Promise<T>,
+    pool: (typeof pools)[number] = 'app_user',
+  ) => asPrincipalOn(who, pool, query);
+  const booked = (
+    project: ProjectFacts,
+    who: { engineerId?: string; crewId?: string },
+    from: string,
+    to: string,
+    extra: Record<string, unknown> = {},
+  ) => run<ScheduleSlotDto>(manager, proposeSlot, visit(project, who, from, to, extra));
+  const one = (
+    who: Principal,
+    slotId: string,
+    pool: (typeof pools)[number] = 'app_user',
+    entityId = E,
+    now = FROM,
+  ) => read(who, (ctx) => scheduleVisit(ctx, { entityId, slotId }, now), pool);
+  const crewOf = (name: string, members: Principal[]) =>
+    run<CrewDto>(manager, saveCrew, {
+      entityId: E,
+      name: `schedule suite ${name} ${inLetters(members[0]?.id.slice(-4) ?? '')}`,
+      leadId: members[0]?.id,
+      memberIds: members.map((m) => m.id),
+    });
+  const asRaw = (change: (tx: MigratorTx) => Promise<unknown>) =>
+    asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await change(tx);
+      }),
+    );
+
+  for (const pool of pools) {
+    it(`names the visit, its project, who comes and the day around it (${pool})`, async () => {
+      const engineer = await person('field_engineer');
+      const project = await makeProject();
+      const slot = await booked(project, { engineerId: engineer.id }, '14:00', '15:00');
+      const before = await booked(
+        await makeProject(),
+        { engineerId: engineer.id },
+        '10:00',
+        '11:00',
+      );
+      await booked(await makeProject(), { engineerId: engineer.id }, '10:00', '11:00', {
+        startsAt: at('10:00', '2097-03-11'),
+        endsAt: at('11:00', '2097-03-11'),
+      });
+      const found = await one(manager, slot.id, pool);
+      expect(found).toMatchObject({
+        visit: {
+          id: slot.id,
+          projectId: project.projectId,
+          stepKey: 'survey',
+          customerName: 'schedule suite customer',
+          village: 'schedule suite village',
+          lat: HERE.lat,
+          state: 'proposed',
+          byAssistant: false,
+          byOrchestrator: false,
+          conflicts: [],
+        },
+        who: 'schedule suite field_engineer',
+        people: [{ id: engineer.id, name: 'schedule suite field_engineer' }],
+        projectState: 'active',
+        passed: false,
+        confirmedAt: null,
+        cancelReason: null,
+        away: [],
+        // It clashes with nothing, so it is offered no other time.
+        moveTo: null,
+      });
+      // The other visit of that day, not the one of the next.
+      expect(found.day.map((d) => [d.visit?.id, d.startsAt, d.visit?.stepKey])).toEqual([
+        [before.id, at('10:00'), 'survey'],
+      ]);
+    });
+
+    it(`is refused without the schedule, in another company and for a visit there is not (${pool})`, async () => {
+      const engineer = await person('field_engineer');
+      const slot = await booked(await makeProject(), { engineerId: engineer.id }, '14:00', '15:00');
+      for (const role of ROLE_KEYS) {
+        const may = ['executive', 'general_manager', 'project_manager', 'agent:orchestrator'];
+        const answer = await one(principalFor(role, [E], { id: newId() }), slot.id, pool).then(
+          () => 'read',
+          (e: unknown) => (e as { code?: string }).code,
+        );
+        expect({ role, answer }).toEqual({
+          role,
+          answer: may.includes(role) ? 'read' : 'forbidden',
+        });
+      }
+      // The engineer whose visit it is reads it in the app, never on this page.
+      await expect(one(engineer, slot.id, pool)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(one(otherManager, slot.id, pool)).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(one(otherManager, slot.id, pool, OTHER)).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'slot_missing' },
+      });
+      await expect(one(manager, newId(), pool)).rejects.toMatchObject({ code: 'not_found' });
+      const both = principalFor('project_manager', [E, OTHER], { id: manager.id });
+      expect((await one(both, slot.id, pool)).visit.id).toBe(slot.id);
+      await expect(one(both, slot.id, pool, OTHER)).rejects.toMatchObject({ code: 'not_found' });
+    });
+  }
+
+  it('a clash is offered the first time everybody on it is free, that day or after it', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject(THERE);
+    const other = await booked(
+      await makeProject(HERE),
+      { engineerId: engineer.id },
+      '09:30',
+      '12:00',
+    );
+    const clash = await booked(project, { engineerId: engineer.id }, '11:00', '13:00', {
+      overrideReason: 'schedule suite over a clash',
+    });
+    const found = await one(manager, clash.id);
+    expect(found.visit.conflicts).toEqual([
+      expect.objectContaining({ kind: 'double_booking', slotId: other.id }),
+    ]);
+    // Two hours, 47 minutes after the other visit ends.
+    expect(found.moveTo).toEqual({ startsAt: at('12:47'), endsAt: at('14:47'), travelMin: 32 });
+    // Moved there, it clashes with nothing.
+    await run(manager, moveSlot, {
+      entityId: E,
+      slotId: clash.id,
+      engineerId: engineer.id,
+      startsAt: found.moveTo?.startsAt,
+      endsAt: found.moveTo?.endsAt,
+    });
+    expect((await one(manager, clash.id)).visit.conflicts).toEqual([]);
+
+    // The day is full for somebody of the crew, so the next one is offered.
+    const [lead, mate] = [await person('field_engineer'), await person('field_engineer')];
+    const crew = await crewOf('pair', [lead, mate]);
+    const theirs = await booked(await makeProject(), { crewId: crew.id }, '10:00', '11:00');
+    await run(manager, recordUnavailability, {
+      entityId: E,
+      personId: mate.id,
+      startsAt: at('00:00'),
+      endsAt: at('00:00', '2097-03-11'),
+      kind: 'training',
+      note: 'schedule suite',
+    });
+    const ofCrew = await one(manager, theirs.id);
+    expect(ofCrew).toMatchObject({
+      who: crew.name,
+      away: [{ personId: mate.id, kind: 'training', ownCompany: true }],
+      moveTo: { startsAt: at('09:30', '2097-03-11'), endsAt: at('10:30', '2097-03-11') },
+    });
+    expect(ofCrew.people.map((x) => x.id).sort()).toEqual([lead.id, mate.id].sort());
+  });
+
+  it('a visit gone by, cancelled or of a project on hold is still read, with no time to move to', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await booked(project, { engineerId: engineer.id }, '14:00', '15:00');
+    await booked(await makeProject(), { engineerId: engineer.id }, '14:30', '15:30', {
+      overrideReason: 'schedule suite over a clash',
+    });
+    const after = new Date(at('15:00'));
+    expect(await one(manager, slot.id, 'app_user', E, after)).toMatchObject({
+      passed: true,
+      moveTo: null,
+    });
+    expect((await one(manager, slot.id)).moveTo).not.toBeNull();
+    await run(manager, holdProject, {
+      entityId: E,
+      projectId: project.projectId,
+      reason: 'schedule suite hold',
+    });
+    expect(await one(manager, slot.id)).toMatchObject({ projectState: 'on_hold', moveTo: null });
+    await run(manager, cancelSlot, { entityId: E, slotId: slot.id, reason: 'The road is closed' });
+    expect(await one(manager, slot.id)).toMatchObject({
+      visit: { state: 'cancelled', conflicts: [] },
+      cancelReason: 'The road is closed',
+      passed: false,
+      moveTo: null,
+    });
+  });
+
+  it('another company’s visit holds the engineer’s hours and says no more', async () => {
+    const engineer = await person('field_engineer', [E, OTHER]);
+    const theirs = await makeProject(HERE, OTHER);
+    const away = await run<ScheduleSlotDto>(
+      otherManager,
+      proposeSlot,
+      visit(theirs, { engineerId: engineer.id }, '10:00', '11:00'),
+    );
+    const slot = await booked(await makeProject(), { engineerId: engineer.id }, '14:00', '15:00');
+    const found = await one(manager, slot.id);
+    expect(found.day).toEqual([
+      { startsAt: at('10:00'), endsAt: at('11:00'), personIds: [engineer.id], visit: null },
+    ]);
+    expect(forbiddenFields(found, { texts: [away.id, theirs.projectId] })).toEqual([]);
+    // Whoever chose both companies reads both visits.
+    const both = principalFor('project_manager', [E, OTHER], { id: manager.id });
+    expect((await one(both, slot.id)).day[0]?.visit).toMatchObject({ id: away.id });
+  });
+
+  it('the day of a visit is its day in India, at both ends', async () => {
+    const engineer = await person('field_engineer');
+    // Sunday, 10 March 2097 is the board's day; 23:30 the evening before is another day in India.
+    const late = await booked(await makeProject(), { engineerId: engineer.id }, '23:30', '23:45', {
+      startsAt: at('23:30', '2097-03-09'),
+      endsAt: at('23:45', '2097-03-09'),
+    });
+    const first = await booked(await makeProject(), { engineerId: engineer.id }, '00:15', '01:00');
+    const last = await booked(await makeProject(), { engineerId: engineer.id }, '23:00', '23:59');
+    const day = await one(manager, first.id);
+    expect(day.day.map((d) => d.visit?.id)).toEqual([last.id]);
+    expect((await one(manager, late.id)).day).toEqual([]);
+  });
+
+  /**
+   * A day of this test's own on which the engineer comes from a visit at the same place: the finder
+   * offers ten times over every engineer of the company, those with the shortest trip first.
+   */
+  const early = async (engineer: Principal, day: string) => {
+    await booked(await makeProject(), { engineerId: engineer.id }, '07:00', '08:00', {
+      startsAt: at('07:00', day),
+      endsAt: at('08:00', day),
+    });
+    return day;
+  };
+
+  it('a visit being moved leaves its own time free in the finder', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const day = await early(engineer, '2097-09-17');
+    const slot = await booked(project, { engineerId: engineer.id }, '09:30', '18:00', {
+      startsAt: at('09:30', day),
+      endsAt: at('18:00', day),
+    });
+    const times = async (slotId?: string, projectId = project.projectId) =>
+      (
+        await read(manager, (ctx) =>
+          suggestScheduleSlots(
+            ctx,
+            {
+              entityId: E,
+              projectId,
+              firstDay: day,
+              days: 1,
+              durationMin: 60,
+              ...(slotId === undefined ? {} : { slotId }),
+            },
+            FROM,
+          ),
+        )
+      ).suggestions.filter((s) => s.engineerId === engineer.id);
+    // Its own visit fills the day until the finder knows which one is moved.
+    expect(await times()).toEqual([]);
+    expect((await times(slot.id)).map((s) => s.startsAt)).toEqual([at('09:30', day)]);
+    // Another project's visit, or none, is no visit to move.
+    const other = await makeProject();
+    for (const [slotId, projectId] of [
+      [slot.id, other.projectId],
+      [newId(), project.projectId],
+    ] as const) {
+      await expect(times(slotId, projectId)).rejects.toMatchObject({
+        code: 'not_found',
+        details: { reason: 'slot_missing' },
+      });
+    }
+  });
+
+  it('offers no time at an odd minute of today', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const day = await early(engineer, '2097-09-18');
+    const { suggestions } = await read(manager, (ctx) =>
+      suggestScheduleSlots(
+        ctx,
+        {
+          entityId: E,
+          projectId: project.projectId,
+          firstDay: day,
+          days: 1,
+          durationMin: 60,
+        },
+        new Date(Date.parse(at('10:07', day)) + 32_123),
+      ),
+    );
+    expect(suggestions.find((s) => s.engineerId === engineer.id)?.startsAt).toBe(at('10:15', day));
+  });
+
+  it('a kept time that went by is no visit, a dispatch waits for the goods, and the clock is the step’s', async () => {
+    const engineer = await person('field_engineer');
+    const project = await makeProject();
+    const slot = await booked(project, { engineerId: engineer.id }, '10:00', '11:00');
+    const waits = async () =>
+      (await read(manager, (ctx) => scheduleQueue(ctx, { entityId: E }))).items.find(
+        (i) => i.projectId === project.projectId,
+      );
+    const ruled = async () =>
+      (
+        await read(manager, (ctx) =>
+          readProjectWait(ctx, { entityId: E, projectId: project.projectId }),
+        )
+      )?.waiting;
+    // The papers of the survey come first in the rule, so they are filed.
+    await fileRequiredDocuments(project);
+    expect(await waits()).toBeUndefined();
+    expect((await ruled())?.kind).toBe('visit_to_confirm');
+    await asRaw(
+      (tx) => tx`update schedule_slots set starts_at = now() - interval '3 hours',
+                        ends_at = now() - interval '2 hours' where id = ${slot.id}`,
+    );
+    expect((await ruled())?.kind).toBe('visit_to_book');
+    const queued = await waits();
+    expect(queued).toMatchObject({ milestoneId: project.stepId, stepKey: 'survey' });
+    expect(queued?.waitingSince).toBe((await ruled())?.since);
+    // Confirmed, it counts as made.
+    await asRaw(
+      (tx) => tx`update schedule_slots set state = 'confirmed', confirmed_at = now(),
+                        confirmed_by = ${manager.id} where id = ${slot.id}`,
+    );
+    expect(await waits()).toBeUndefined();
+    // The survey done, the project stands at its dispatch.
+    await asRaw(
+      (tx) => tx`update project_milestones set state = 'done', done_at = now() - interval '1 hour',
+                        done_by = ${manager.id} where id = ${project.stepId}`,
+    );
+    expect((await ruled())?.kind).toBe('goods');
+    expect(await waits()).toBeUndefined();
+    // And after it, the next step waits since the dispatch was done, whatever else changed since.
+    await asRaw(async (tx) => {
+      await tx`update project_milestones set state = 'done', done_at = '2026-12-05T10:00:00Z',
+                 done_by = ${manager.id}
+                where project_id = ${project.projectId} and key in ('survey', 'dispatch')`;
+      await tx`update projects set created_at = '2026-12-01T00:00:00Z',
+                 state_changed_at = '2026-12-01T00:00:00Z', updated_at = now()
+                where id = ${project.projectId}`;
+    });
+    expect(await waits()).toMatchObject({
+      stepKey: 'install',
+      waitingSince: '2026-12-05T10:00:00.000Z',
+    });
+    expect((await ruled())?.since).toBe('2026-12-05T10:00:00.000Z');
+    // Seven days in India are allowed, whatever the hour; the eighth is late.
+    const on = async (now: string) =>
+      (await read(manager, (ctx) => scheduleQueue(ctx, { entityId: E }, new Date(now)))).items.find(
+        (i) => i.projectId === project.projectId,
+      );
+    expect(await on('2026-12-12T23:59:00+05:30')).toMatchObject({ daysWaited: 7, late: false });
+    expect(await on('2026-12-13T00:01:00+05:30')).toMatchObject({ daysWaited: 8, late: true });
+  });
+
+  for (const pool of pools) {
+    it(`every project the rule sends to be booked is in the list, and the counts are the lists' (${pool})`, async () => {
+      await makeProject();
+      await makeProject(HERE, OTHER);
+      const both = principalFor('project_manager', [E, OTHER], { id: manager.id });
+      const { companies } = await read(both, (ctx) => scheduleCounts(ctx), pool);
+      expect(companies.map((c) => c.entityId)).toEqual([OTHER, E]);
+      for (const company of companies) {
+        const { entityId } = company;
+        const queue = (await read(both, (ctx) => scheduleQueue(ctx, { entityId }), pool)).items;
+        const [crews, away] = [
+          (await read(both, (ctx) => listCrews(ctx, { entityId }), pool)).crews,
+          (await read(both, (ctx) => listUnavailability(ctx, { entityId }), pool)).items,
+        ];
+        expect(queue.length).toBeLessThan(100);
+        expect(company).toEqual({
+          entityId,
+          waiting: queue.length,
+          crews: crews.length,
+          away: away.length,
+        });
+        const board = await read(
+          both,
+          (ctx) => readProjectBoard(ctx, { view: 'attention', entityId, limit: 100 }),
+          pool,
+        );
+        const toBook = board.rows.filter((r) => r.waiting.kind === 'visit_to_book');
+        const listed = new Map(queue.map((i) => [i.projectId, i]));
+        for (const row of toBook) {
+          expect({ project: row.projectNo, ...listed.get(row.id) }).toMatchObject({
+            project: row.projectNo,
+            waitingSince: row.waiting.since,
+            daysWaited: row.daysWaited,
+            late: row.late,
+          });
+        }
+      }
+      for (const role of ['field_engineer', 'accounts', 'tele_caller_lc'] as const) {
+        await expect(
+          read(principalFor(role, [E], { id: newId() }), (ctx) => scheduleCounts(ctx), pool),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+      }
+    });
+  }
+
+  it('a crew’s visit stands under whoever is in the crew, an engineer or not', async () => {
+    const lead = await person('accounts');
+    const crew = await crewOf('office', [lead]);
+    const day = '2097-04-02';
+    const slot = await run<ScheduleSlotDto>(manager, proposeSlot, {
+      ...visit(await makeProject(), { crewId: crew.id }, '10:00', '11:00'),
+      startsAt: at('10:00', day),
+      endsAt: at('11:00', day),
+    });
+    const rowsOn = async (firstDay: string) => {
+      const board = await read(manager, (ctx) =>
+        scheduleBoard(ctx, { entityId: E, firstDay, days: 1 }),
+      );
+      return {
+        rows: board.rows.filter((row) => row.id === lead.id).length,
+        members: board.crewMembers.find((one) => one.crewId === crew.id)?.memberIds,
+        visits: board.slots.filter((one) => one.id === slot.id).length,
+      };
+    };
+    expect(await rowsOn(day)).toEqual({ rows: 1, members: [lead.id], visits: 1 });
+    // On a day without a visit the person has no row: only the company's engineers always do.
+    expect(await rowsOn('2097-04-03')).toMatchObject({ rows: 0, visits: 0 });
+  });
+
+  for (const pool of pools) {
+    it(`finds whom a visit is for, the best match first, in one company and going on (${pool})`, async () => {
+      const word = inLetters(newId().slice(-6));
+      const named = async (name: string, waitedSince: string, entityId = E, state = 'active') => {
+        const project = await makeProject(HERE, entityId);
+        await asRaw(async (tx) => {
+          await tx`update accounts set name = ${name}
+                    where id = (select account_id from projects where id = ${project.projectId})`;
+          await tx`update projects set state = ${state},
+                          cancel_reason = ${state === 'cancelled' ? 'schedule suite' : null}, state_changed_at = ${waitedSince},
+                          created_at = ${waitedSince} where id = ${project.projectId}`;
+        });
+        return project.projectId;
+      };
+      // Nine customers with nearly the same name wait longer than the one that is asked for.
+      for (let n = 0; n < 9; n += 1) await named(`Finder ${word} pump customer`, '2026-01-01');
+      const asked = await named(`Finder ${word} roof customer`, '2026-12-01');
+      const q = `Finder ${word} roof customer`;
+      await named(q, '2026-01-01', E, 'cancelled');
+      const theirs = await named(q, '2026-01-01', OTHER);
+      const find = (who: Principal, entityId: number, text = q) =>
+        read(who, (ctx) => findVisitProjects(ctx, { entityId, q: text }), pool);
+      const { projects } = await find(manager, E);
+      expect(projects).toHaveLength(8);
+      expect(projects[0]).toMatchObject({
+        id: asked,
+        customerName: q,
+        village: 'schedule suite village',
+      });
+      expect(projects.slice(1).every((one) => one.customerName !== q)).toBe(true);
+      const both = principalFor('project_manager', [E, OTHER], { id: manager.id });
+      expect((await find(both, OTHER)).projects[0]?.id).toBe(theirs);
+      expect((await find(manager, E, `${word} nobody by that name`)).projects).toEqual([]);
+      await expect(find(otherManager, E)).rejects.toMatchObject({ code: 'forbidden' });
+      for (const role of ['field_engineer', 'accounts', 'tele_caller_lc'] as const) {
+        const who = principalFor(role, [E], { id: newId() });
+        await expect(find(who, E)).rejects.toMatchObject({ code: 'forbidden' });
+      }
+    });
+  }
+
+  it('a crew names its next visit: kept or confirmed, never one done, cancelled or over', async () => {
+    const lead = await person('field_engineer');
+    const crew = await crewOf('next', [lead]);
+    const next = async () =>
+      (await read(manager, (ctx) => listCrews(ctx, { entityId: E }))).crews.find(
+        (c) => c.id === crew.id,
+      )?.nextVisit;
+    expect(await next()).toBeNull();
+    const project = await makeProject();
+    const later = await booked(project, { crewId: crew.id }, '14:00', '15:00');
+    const sooner = await booked(await makeProject(), { crewId: crew.id }, '10:00', '11:00');
+    const over = await booked(await makeProject(), { crewId: crew.id }, '16:00', '17:00');
+    await asRaw(
+      (tx) => tx`update schedule_slots set starts_at = now() - interval '3 hours',
+                        ends_at = now() - interval '2 hours' where id = ${over.id}`,
+    );
+    expect(await next()).toMatchObject({
+      id: sooner.id,
+      startsAt: at('10:00'),
+      state: 'proposed',
+      customerName: 'schedule suite customer',
+      village: 'schedule suite village',
+    });
+    await run(manager, cancelSlot, { entityId: E, slotId: sooner.id, reason: 'schedule suite' });
+    expect(await next()).toMatchObject({ id: later.id });
   });
 });
 

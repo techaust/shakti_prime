@@ -264,6 +264,93 @@ export interface SlotSuggestion {
   travelMin: number | null;
 }
 
+/** A time at which everybody asked about is free, and the longest trip to it among them. */
+export type FreeTime = Omit<SlotSuggestion, 'engineerId'>;
+
+/**
+ * The times at which all of `people` are free for the visit together: for each day of the window,
+ * the earliest start in each gap of the working day at which nobody has a conflict. After a visit, a
+ * gap opens once the buffer and the trip to this site have passed for the person who was there.
+ */
+function freeTimes(
+  project: SlotRequest,
+  window: SlotWindow,
+  people: readonly string[],
+  existing: ScheduleFacts,
+  options: SuggestOptions,
+): FreeTime[] {
+  const rules = options.rules ?? WORKSHOP_DEFAULTS.projects.schedule;
+  const durationMs = project.durationMin * MINUTE_MS;
+  const visits = existing.visits.filter((v) => v.personIds.some((id) => people.includes(id)));
+  const away = existing.away.filter((a) => people.includes(a.personId));
+  const found: FreeTime[] = [];
+  for (let i = 0; i < window.days; i += 1) {
+    const midnight = istMidnight(addDays(window.firstDay, i)).getTime();
+    const dayStart = midnight + rules.workingDay.startMin * MINUTE_MS;
+    const dayEnd = midnight + rules.workingDay.endMin * MINUTE_MS;
+    // The earliest start of each gap: the day's start, the end of each time away, and the end
+    // of each visit (the buffer and the trip are added below).
+    const starts = new Set<number>([dayStart]);
+    for (const b of [...visits, ...away]) {
+      const end = b.endsAt.getTime();
+      if (end > dayStart && end < dayEnd) starts.add(end);
+    }
+    for (const raw of [...starts].sort((a, b) => a - b)) {
+      let start = Math.max(raw, options.notBefore?.getTime() ?? raw);
+      const probe: VisitFact = {
+        id: '',
+        personIds: people,
+        startsAt: new Date(start),
+        endsAt: new Date(start + durationMs),
+        point: project.point,
+      };
+      // Each person's visits before on the same day, if any, set the earliest start and the score:
+      // the longest trip from any of them.
+      let travelMin: number | null = null;
+      for (const personId of people) {
+        const before = visits.filter(
+          (v) =>
+            v.personIds.includes(personId) && !overlaps(v, probe) && v.endsAt.getTime() > midnight,
+        );
+        for (const previous of previousOf(probe, before)) {
+          const trip = travelMinutes(previous.point, project.point, rules);
+          if (trip !== null && (travelMin === null || trip > travelMin)) travelMin = trip;
+          const ready = previous.endsAt.getTime() + (rules.bufferMin + (trip ?? 0)) * MINUTE_MS;
+          start = Math.max(start, ready);
+        }
+      }
+      const slot: VisitFact = {
+        ...probe,
+        startsAt: new Date(start),
+        endsAt: new Date(start + durationMs),
+      };
+      if (start + durationMs > dayEnd) continue;
+      if (findScheduleConflicts(slot, visits, away, rules).length > 0) continue;
+      if (found.some((f) => f.startsAt.getTime() === start)) continue;
+      found.push({ startsAt: slot.startsAt, endsAt: slot.endsAt, travelMin });
+    }
+  }
+  return found;
+}
+
+/**
+ * The first time in the window at which all of `people` are free for a visit together: what a
+ * clashing visit is offered (*Move it to…*). The visit being moved is left out of `existing` by the
+ * caller, so its own time counts as free. Undefined when nobody's days have room.
+ */
+export function firstFreeTime(
+  project: SlotRequest,
+  window: SlotWindow,
+  people: readonly string[],
+  existing: ScheduleFacts,
+  options: SuggestOptions = {},
+): FreeTime | undefined {
+  if (people.length === 0) return undefined;
+  return freeTimes(project, window, [...new Set(people)].sort(), existing, options).sort(
+    (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
+  )[0];
+}
+
 /**
  * Free times for a visit (docs/03-roadmap-appendix/phase4.md §7.2, PRJ-04): for each engineer and
  * each day of the window, the earliest start in each gap of their working day (09:30 to 18:00
@@ -283,56 +370,11 @@ export function suggestSlots(
   existing: ScheduleFacts,
   options: SuggestOptions = {},
 ): SlotSuggestion[] {
-  const rules = options.rules ?? WORKSHOP_DEFAULTS.projects.schedule;
   const limit = options.limit ?? 10;
-  const durationMs = project.durationMin * MINUTE_MS;
   const found: SlotSuggestion[] = [];
   for (const engineerId of [...new Set(engineers)].sort()) {
-    const visits = existing.visits.filter((v) => v.personIds.includes(engineerId));
-    const away = existing.away.filter((a) => a.personId === engineerId);
-    for (let i = 0; i < window.days; i += 1) {
-      const midnight = istMidnight(addDays(window.firstDay, i)).getTime();
-      const dayStart = midnight + rules.workingDay.startMin * MINUTE_MS;
-      const dayEnd = midnight + rules.workingDay.endMin * MINUTE_MS;
-      // The earliest start of each gap: the day's start, the end of each time away, and the end
-      // of each visit (the buffer and the trip are added below).
-      const starts = new Set<number>([dayStart]);
-      for (const b of [...visits, ...away]) {
-        const end = b.endsAt.getTime();
-        if (end > dayStart && end < dayEnd) starts.add(end);
-      }
-      for (const raw of [...starts].sort((a, b) => a - b)) {
-        let start = Math.max(raw, options.notBefore?.getTime() ?? raw);
-        const probe: VisitFact = {
-          id: '',
-          personIds: [engineerId],
-          startsAt: new Date(start),
-          endsAt: new Date(start + durationMs),
-          point: project.point,
-        };
-        // The visits before on the same day, if any, set the earliest start and the score: the
-        // longest trip from any of them when two end together.
-        let travelMin: number | null = null;
-        for (const previous of previousOf(
-          probe,
-          visits.filter((v) => !overlaps(v, probe) && v.endsAt.getTime() > midnight),
-        )) {
-          const trip = travelMinutes(previous.point, project.point, rules);
-          if (trip !== null && (travelMin === null || trip > travelMin)) travelMin = trip;
-          const ready = previous.endsAt.getTime() + (rules.bufferMin + (trip ?? 0)) * MINUTE_MS;
-          start = Math.max(start, ready);
-        }
-        const slot: VisitFact = {
-          ...probe,
-          startsAt: new Date(start),
-          endsAt: new Date(start + durationMs),
-        };
-        if (start + durationMs > dayEnd) continue;
-        if (findScheduleConflicts(slot, visits, away, rules).length > 0) continue;
-        if (found.some((f) => f.engineerId === engineerId && f.startsAt.getTime() === start))
-          continue;
-        found.push({ engineerId, startsAt: slot.startsAt, endsAt: slot.endsAt, travelMin });
-      }
+    for (const free of freeTimes(project, window, [engineerId], existing, options)) {
+      found.push({ engineerId, ...free });
     }
   }
   const score = (s: SlotSuggestion) => s.travelMin ?? Number.POSITIVE_INFINITY;
