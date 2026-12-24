@@ -367,6 +367,8 @@ Right to stop: seat 3 began this slice, so seat 4 reviews it. **The camera and t
 | Security suite on an empty database, whole, at b9361461a | passed, exit 0: db 3,963 tests in 122 files, domain 3,704 in 216, web 928 in 81 (3 skipped) |
 | Build; `js-budget` | passed; a draft's form 188.0 of 188 kB, a new order 187.8 of 188, receiving 205.3 of 206 |
 | Journeys `purchase-orders`, `procurement`, `imports`, light, without pictures | 43 passed, set-up included |
+| The same, dark, on the used database | 41 passed, 2 failed: `procurement.spec.ts:312`, as `gm` and as `storeManager`, looks for one *Solar cable 4 sq mm* on the vendor's page and finds three, two of them orders the light run had left. A fault of the test on a used database, not of the screen |
+| `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm format:check`, `pnpm copy-lint`, whole | each exit 0 |
 
 ### Review 2, data and rights (seat 15, lane 957)
 
