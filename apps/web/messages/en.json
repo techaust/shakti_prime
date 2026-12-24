@@ -15528,6 +15528,10 @@
       "useConfirm": "Use leftover stock",
       "used": "{qty} of leftover {item} taken for this dispatch.",
       "lotQty": "Lot of {qty}",
+      "lotNoNumber": "Write a number above zero, or leave it empty.",
+      "lotOver": "There are only {qty} in this lot.",
+      "lotNone": "Write how much to use of at least one lot.",
+      "serialNone": "Choose at least one.",
       "notOpened": "The question did not open. Check your signal and try again."
     },
     "order": {
