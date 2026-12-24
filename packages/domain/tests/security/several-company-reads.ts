@@ -339,14 +339,18 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
       'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
       'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
-      // `privacy.write` is the Executive's alone, over every company.
-      'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'],
       'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.whatsapp readWhatsAppCounts',
       ],
       'packages/domain/src/ai/ask/tools.ts': ['dealerCredit.run.rows listDealerCredit'],
     },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'Which records an erasure asks about is answered by `app.privacy_erasure_items()`, for a grant over whole companies. Their words are read by their own row rule, so a role given that grant and only a team’s customers would see a teammate’s record named as one they may not open, never left out, and would miss the names of the other people on the customer.',
+    calls: { 'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'] },
   },
   {
     word: 'no team rule',

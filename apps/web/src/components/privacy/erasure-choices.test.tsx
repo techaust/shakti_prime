@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { CaseFacts } from './case-facts';
 import { ErasureSection } from './erasure-section';
 import { ErasureAfter, ErasureBefore } from './erasure-told';
 import { ErasePoints } from './privacy-dialogs';
@@ -18,6 +19,11 @@ const none = vi.hoisted(() => () => Promise.reject(new Error('no action runs in 
 vi.mock('../../actions/privacy', () => ({ choosePrivacyItem: none, erasePrivacyRequest: none }));
 vi.mock('../../actions/dialling', () => ({ playRecording: none }));
 vi.mock('../../actions/documents', () => ({ openDocument: none }));
+// The part of the section that loads beside the page, at once.
+vi.mock('next/dynamic', async () => {
+  const { ErasureChoices } = await import('./erasure-choices');
+  return { default: () => ErasureChoices };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
 /** The page as its words, and the raw markup for what is not a word. */
@@ -227,6 +233,14 @@ describe('what a case tells before an erasure', () => {
     expect(html).toContain('#account-leads"');
   });
 
+  it('names a customer once in its own row, with what more is known of it', () => {
+    const once = section([item({ kind: 'customer', text: 'Rao farm', customer: RAO })]);
+    expect(once.html).toContain('>Rao farm</a>');
+    expect(once.html).not.toContain('>Rao farm</p>');
+    const more = section([item({ kind: 'customer', text: 'Rao farm, 08', customer: RAO })]);
+    expect(more.text).toContain('Rao farm, 08');
+  });
+
   it('says on a record that an open order holds it back', () => {
     const order = { id: ORDER, no: 'SE/12', entityId: 1 };
     expect(section([item({ kind: 'customer', order })]).text).toContain(
@@ -395,5 +409,23 @@ describe('the answer to the person', () => {
     expect(short.length).toBeLessThanOrEqual(260);
     expect(short.split('\n').at(-1)).toBe(en.privacy.answerDraft.more);
     expect(short).toContain('WhatsApp chats');
+  });
+});
+
+describe('the person of a case', () => {
+  const said = (over: Partial<PrivacyRequestDto>) =>
+    drawn(<CaseFacts request={{ ...CASE, ...over }} />).text;
+
+  it('is told from another of the same name by their customer and phone', () => {
+    const text = said({ subjectCustomer: 'Rao farm', subjectPhoneLast4: '0021' });
+    expect(text).toContain('On the customer Rao farm, phone ending 0021');
+    expect(said({ subjectCustomer: null, subjectPhoneLast4: null })).not.toContain(
+      'On the customer',
+    );
+  });
+
+  it('is named as erased, or as not shown, never by an empty name', () => {
+    expect(said({ subject: { ...CASE.subject, name: '' } })).toContain(en.privacy.personErased);
+    expect(said({ subject: { ...CASE.subject, name: null } })).toContain(en.privacy.personHidden);
   });
 });

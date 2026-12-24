@@ -106,7 +106,7 @@ test.describe('as the Executive, privacy cases', () => {
     const erase = page.getByRole('dialog', { name: "Erase this person's records" });
     await expect(erase.getByText("This can't be undone.")).toBeVisible();
     // Which person of that name, what goes, and that the answer's address goes with it.
-    await expect(erase.getByText(`On the customer ${j.eraseFarm}, phone ending`)).toBeVisible();
+    await expect(erase.getByText(`(on the customer ${j.eraseFarm}, phone ending`)).toBeVisible();
     await expect(erase.getByText('These are theirs, so they are erased too:')).toBeVisible();
     await expect(erase.getByText('Write down where to send the answer first.')).toBeVisible();
     await expectNoAxeViolations(page);

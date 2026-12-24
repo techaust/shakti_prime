@@ -45,11 +45,11 @@ function job(office: FakeOffice, steps = 3): Job {
   return { projectId, siteId, steps: stepIds };
 }
 
-function phone(office: FakeOffice, by = PERSON, owner?: string): SyncEngine {
+function phone(office: FakeOffice, by = PERSON, owner = by): SyncEngine {
   n += 1;
   return createSyncEngine(memoryDatabase(`phone-${String(n)}`), office.transport(by), {
     now: office.now,
-    ...(owner === undefined ? {} : { owner }),
+    owner,
   });
 }
 
@@ -81,6 +81,10 @@ const editSite = (engine: SyncEngine, j: Job, fields: Record<string, unknown>) =
     },
     edited: Object.keys(fields),
   });
+
+it('keeps no work for nobody: an engine that is not told whose it is does not start', () => {
+  expect(() => phone(fakeOffice(), PERSON, '')).toThrow('whose work');
+});
 
 describe('pulling the working set', () => {
   it('keeps every record the office sends, page by page, each checked against its contract', async () => {
@@ -175,6 +179,7 @@ describe('pulling the working set', () => {
     const j = job(office);
     // The phone's clock runs three days ahead of the office's.
     const engine = createSyncEngine(memoryDatabase(`ahead-${String(n)}`), office.transport(), {
+      owner: PERSON,
       now: () => office.now() + 3 * DAY,
     });
     await engine.syncOnce();
@@ -221,7 +226,7 @@ describe('pushing the outbox', () => {
           return transport.push(key, commands);
         },
       },
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     expect(await watched.syncOnce()).toEqual({ kind: 'offline' });
     expect(await watched.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
@@ -299,22 +304,26 @@ describe('pushing the outbox', () => {
     ]);
 
     const office2 = fakeOffice();
-    const busy = createSyncEngine(memoryDatabase(`busy-${String(n)}`), {
-      pull: (since, limit) => office2.transport().pull(since, limit),
-      push: (_key, commands) =>
-        Promise.resolve({
-          ok: true,
-          data: {
-            results: commands.map((c) => ({
-              idempotencyKey: c.idempotencyKey,
-              id: c.id,
-              status: 'rejected' as const,
-              error: { code: 'conflict' as const, reason: 'concurrent_change' },
-            })),
-            serverTime: '2026-11-28T06:00:00.000Z',
-          },
-        }),
-    });
+    const busy = createSyncEngine(
+      memoryDatabase(`busy-${String(n)}`),
+      {
+        pull: (since, limit) => office2.transport().pull(since, limit),
+        push: (_key, commands) =>
+          Promise.resolve({
+            ok: true,
+            data: {
+              results: commands.map((c) => ({
+                idempotencyKey: c.idempotencyKey,
+                id: c.id,
+                status: 'rejected' as const,
+                error: { code: 'conflict' as const, reason: 'concurrent_change' },
+              })),
+              serverTime: '2026-11-28T06:00:00.000Z',
+            },
+          }),
+      },
+      { owner: PERSON },
+    );
     await busy.enqueue({
       recordId: officeId(),
       collection: 'project_milestones',
@@ -420,7 +429,7 @@ describe('pushing the outbox', () => {
           return { ok: true, data: { ...answer.data, results } };
         },
       },
-      { now: office.now },
+      { owner: PERSON, now: office.now },
     );
     expect(await watched.syncOnce()).toMatchObject({ kind: 'done' });
     // One batch only: nothing made after the refused command went in a later batch.
@@ -471,6 +480,7 @@ describe('the update gate and the uploader (F5)', () => {
     const kept: string[] = [];
     n += 1;
     const engine = createSyncEngine(memoryDatabase(`phone-${String(n)}`), office.transport(), {
+      owner: PERSON,
       now: office.now,
       blocked: () => gated,
       onPhotoKept: (id) => kept.push(id),

@@ -1347,7 +1347,7 @@ async function trail(account: string, input: Record<string, unknown>): Promise<s
     (m) => m`insert into audit_logs (id, entity_id, actor_principal_id, actor_kind, command,
                                      aggregate_type, aggregate_id, outcome, input_json)
       values (${id}, 1, ${exec.id}, 'user', 'test.trail', 'account', ${account}, 'ok',
-              ${m.json({ accountId: account, ...input } as never)})`,
+              ${m.json({ accountId: account, ...input })})`,
   );
   return id;
 }
