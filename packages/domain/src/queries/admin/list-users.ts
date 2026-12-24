@@ -38,6 +38,7 @@ import {
   toPersonFacts,
   type PersonFacts,
 } from './person-needs';
+import { assertPersonInRequest, personMissing } from './person-in-request';
 import { canChangeAccess, loadUserDto } from './user-dto';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -254,14 +255,13 @@ export async function readUser(
 ): Promise<PersonDto> {
   const { userId } = parseQueryInput(ReadUserInput, rawInput, 'admin.user.read');
   checkPermission(ctx.principal, 'admin.users.write', 'all');
+  await assertPersonInRequest(ctx, userId);
   const [row] = await ctx.tx
     .select(personFactColumns)
     .from(schema.users)
-    .where(and(eq(schema.users.id, userId), peopleFilter(ctx, {})))
+    .where(eq(schema.users.id, userId))
     .limit(1);
-  if (row === undefined) {
-    throw new DomainError('not_found', `user ${userId} is not visible`, { reason: 'user_missing' });
-  }
+  if (row === undefined) throw personMissing(userId);
   const needs = await personNeeds(ctx, [toPersonFacts(row)], now);
   const leads = await openLeadsOf(ctx, [userId]);
   return PersonDto.parse({
@@ -276,6 +276,7 @@ export async function readUser(
  * (`admin.session.revoke`). The token column is never selected; `app_user` has no grant on it.
  * A sign-in ends 12 hours after it began whatever its use (SR1-M1), so its end is the earlier of
  * the idle limit and that; one past it that no request has ended yet reads as ended by it.
+ * Somebody with no role in the request's companies is not found, as on their page (`readUser()`).
  */
 export async function listUserSessions(
   ctx: AdminContext,
@@ -284,6 +285,7 @@ export async function listUserSessions(
 ): Promise<SessionListDto> {
   const input = parseQueryInput(ListSessionsInput, rawInput, 'admin.sessions.list');
   checkPermission(ctx.principal, 'admin.users.write', 'all');
+  await assertPersonInRequest(ctx, input.userId);
   const s = schema.sessions;
   const rows = await ctx.tx
     .select({

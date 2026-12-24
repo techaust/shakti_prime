@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** What a form's boxes hold, by name; boxes of one name, such as ticks, count as one. */
 function valuesOf(form: HTMLFormElement): Record<string, string> {
@@ -23,7 +23,8 @@ export function changedBoxes(
 /**
  * How many boxes of a form differ from when it was drawn, for the count of what is not saved and
  * for the question before it is left. The boxes keep their own values: only `props` goes on the
- * form, and a box put back as it was counts no more.
+ * form, and a box put back as it was counts no more. The count follows the drawing of what was
+ * typed: a date is sent by a hidden box, which holds it only then.
  */
 export function useFormChanges(): {
   changes: number;
@@ -32,12 +33,16 @@ export function useFormChanges(): {
   const form = useRef<HTMLFormElement | null>(null);
   const drawn = useRef<Record<string, string>>({});
   const [changes, setChanges] = useState(0);
+  const [typed, setTyped] = useState(0);
   const ref = useCallback((node: HTMLFormElement | null) => {
     form.current = node;
     if (node !== null) drawn.current = valuesOf(node);
   }, []);
   const onInput = useCallback(() => {
-    if (form.current !== null) setChanges(changedBoxes(drawn.current, valuesOf(form.current)));
+    setTyped((n) => n + 1);
   }, []);
+  useEffect(() => {
+    if (form.current !== null) setChanges(changedBoxes(drawn.current, valuesOf(form.current)));
+  }, [typed]);
   return { changes, props: { ref, onInput } };
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import type { EntityRoleDto, OpenLeadsDto, TeamOptionsDto } from '@shakti/contracts';
-import { Field, Select } from '@shakti/ui';
+import { Button, Field, Select } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import type { RoleNameKey } from '../../i18n/types';
@@ -27,6 +27,7 @@ export function RolesField({
   teamOptions,
   current = [],
   openLeads,
+  onMoveLeads,
   choices,
   onChange,
   error,
@@ -40,6 +41,8 @@ export function RolesField({
   current?: readonly EntityRoleDto[];
   /** The person's open leads by company; undefined while they are being counted. */
   openLeads?: readonly OpenLeadsDto[] | undefined;
+  /** Opens Move all leads for one company, before the access there is taken away. */
+  onMoveLeads?: (entityId: number) => void;
   choices: RoleChoices;
   onChange: (next: RoleChoices) => void;
   error?: ReactNode;
@@ -85,6 +88,19 @@ export function RolesField({
                 ))}
               </Select>
             </Field>
+            {choice.roleKey !== '' ? null : (
+              <LeadsStaying
+                count={openLeads?.find((x) => x.entityId === c.id)?.openLeads ?? 0}
+                onMove={
+                  onMoveLeads === undefined
+                    ? undefined
+                    : () => {
+                        onMoveLeads(c.id);
+                      }
+                }
+                company={c.name}
+              />
+            )}
             {choice.roleKey === '' ? null : (
               <Field
                 id={`${idPrefix}-team-${String(c.id)}`}
@@ -127,6 +143,39 @@ export function RolesField({
         );
       })}
     </fieldset>
+  );
+}
+
+/** Under No access: the open leads the person has there stay with them, and the way to move them. */
+function LeadsStaying({
+  count,
+  company,
+  onMove,
+}: {
+  count: number;
+  company: string;
+  onMove: (() => void) | undefined;
+}) {
+  const t = useTranslations('users.rolesField');
+  return (
+    // Read out when it comes: the choice above it brings it.
+    <div aria-live="polite" className="contents">
+      {count === 0 ? null : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-warning">{t('leavesLeads', { count })}</p>
+          {onMove === undefined ? null : (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={t('moveLeadsAt', { company })}
+              onClick={onMove}
+            >
+              {t('moveLeads')}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

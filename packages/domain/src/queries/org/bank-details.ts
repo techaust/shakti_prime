@@ -50,11 +50,6 @@ export async function openBankDetails(
   return details.data;
 }
 
-/** The last four digits of an account number, as the audit and the screens show it. */
-export function accountEnding(accountNumber: string): string {
-  return `****${accountNumber.slice(-4)}`;
-}
-
 /** Who may read a company's bank account in clear: an Executive, or the render worker. */
 export function mayReadBankDetails(principal: Principal): boolean {
   return (

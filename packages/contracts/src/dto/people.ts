@@ -17,8 +17,9 @@ export type PeopleView = z.infer<typeof PeopleViewSchema>;
  * - `sign_in_refused`: a sign-in to their account was refused by the lock within the last hour,
  *   last at `at`, and they have not signed in or been let in again since. It does not say that
  *   they are locked out now, or everywhere.
- * - `leaves_open_leads`: suspended or gone, and still the owner of this many open leads in the
- *   companies being viewed.
+ * - `leaves_open_leads`: still the owner of this many open leads where they no longer work: in the
+ *   companies being viewed for somebody suspended or gone, and in those of them where somebody
+ *   still at work has no role.
  * - `never_signed_in`: invited at `since`, and has not signed in yet.
  * - `needs_team`: at this company their role wants a team and they have none, for the reason Admin ›
  *   Teams lists them: they see only their own work, or no target can be set for them. Somebody who

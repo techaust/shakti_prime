@@ -1,3 +1,5 @@
+import { gstinCheckCharacter } from '@shakti/contracts';
+
 /**
  * Matching keys for the suites on real Postgres whose shape a test fixes in part: a mobile number
  * with chosen last digits, a GSTIN with its PAN. A customer is matched by phone and a vendor by
@@ -57,8 +59,8 @@ const panCounter = { start: randomBelow(PAN_TAIL), given: 0 };
 
 /**
  * A GSTIN of `state` (a GST state code, two digits) and the PAN it holds, never drawn before in
- * this file and unlike another file's: the shape `GstinSchema` reads (state, PAN, entity number,
- * `Z`, a last character).
+ * this file and unlike another file's: as `EntityGstinSchema` takes it (state, PAN, entity number,
+ * `Z`, its check character).
  */
 export function testGstin(state = '08'): { gstin: string; pan: string } {
   if (!/^\d{2}$/.test(state)) throw new RangeError('a state code is two digits');
@@ -66,5 +68,6 @@ export function testGstin(state = '08'): { gstin: string; pan: string } {
   const index = (panCounter.start + panCounter.given) % PAN_TAIL;
   panCounter.given += 1;
   const pan = `${panLetters}${String(index % 10_000).padStart(4, '0')}${LETTERS.charAt(Math.floor(index / 10_000))}`;
-  return { gstin: `${state}${pan}1Z5`, pan };
+  const first = `${state}${pan}1Z`;
+  return { gstin: `${first}${gstinCheckCharacter(first)}`, pan };
 }

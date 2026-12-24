@@ -1,11 +1,10 @@
 import { DomainError, EntityDto, UpdateEntityInput, type BankDetails } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import type { FieldEnvelope } from '../../privacy/field-cipher';
 import {
-  accountEnding,
   openBankDetails,
   readSealedBankDetails,
   sealBankDetails,
@@ -29,36 +28,69 @@ const EDITABLE = [
 
 type Changed = (typeof EDITABLE)[number] | 'bankDetails';
 
-/**
- * How the audit shows a bank account: the last four digits of its number, never the rest, the
- * bank, the IFSC or the branch; `null` when none is recorded.
- */
-function audited(details: BankDetails | null): string | null {
-  return details === null ? null : accountEnding(details.accountNumber);
+/** The parts of a bank account, as the audit names them. */
+const BANK_PARTS = {
+  bankName: 'bank_name',
+  accountNumber: 'account_number',
+  ifsc: 'ifsc',
+  branch: 'branch',
+} as const satisfies Record<keyof BankDetails, string>;
+
+/** The parts that differ between two accounts; every part where one of them is not known. */
+function changedParts(before: BankDetails | null, after: BankDetails | null): string[] {
+  return (Object.keys(BANK_PARTS) as (keyof BankDetails)[])
+    .filter((part) => before === null || after === null || before[part] !== after[part])
+    .map((part) => BANK_PARTS[part]);
 }
 
 /**
- * The account recorded before this change, for the audit row only. A sealed value that no longer
- * opens (another key, a damaged value) is shown as its four stars, so a broken account can still
- * be replaced.
+ * The account recorded before this change, for the audit row only: whether there was one, and the
+ * account itself to compare with. A sealed value that no longer opens (another key, a damaged
+ * value) counts as wholly changed, so a broken account can still be replaced.
  */
-async function auditedBefore(ctx: CommandContext, entityId: number): Promise<string | null> {
+async function bankBefore(
+  ctx: CommandContext,
+  entityId: number,
+): Promise<{ recorded: boolean; details: BankDetails | null }> {
   const sealed = await readSealedBankDetails(ctx, entityId);
-  if (sealed === null || ctx.fieldCipher === undefined) return sealed === null ? null : '****';
-  try {
-    return audited(await openBankDetails(ctx.fieldCipher, entityId, sealed));
-  } catch {
-    return '****';
+  if (sealed === null || ctx.fieldCipher === undefined) {
+    return { recorded: sealed !== null, details: null };
   }
+  try {
+    return {
+      recorded: true,
+      details: await openBankDetails(ctx.fieldCipher, entityId, sealed),
+    };
+  } catch {
+    return { recorded: true, details: null };
+  }
+}
+
+/**
+ * Refuses a GSTIN another company of the group has, and names that company: each company files
+ * under its own. The request sees the companies it is for, so a definer looks at all of them; two
+ * companies given one at the same moment meet `entities_gstin_unique`.
+ */
+async function assertGstinFree(ctx: CommandContext, entityId: number, gstin: string) {
+  const [holder] = (await ctx.tx.execute(
+    sql`select app.company_with_gstin(${gstin}, ${entityId}::smallint) as name`,
+  )) as unknown as { name: string | null }[];
+  if (holder?.name == null) return;
+  throw new DomainError('conflict', 'another company of the group has this GSTIN', {
+    reason: 'gstin_taken',
+    field: 'gstin',
+    heldBy: holder.name,
+  });
 }
 
 /**
  * `org.entity.update`: an Executive changes the brand name, UPI id, GSTIN, registered address,
  * phone, email, website or bank account of an entity in scope (workshop pack SALE-2, docs/03-roadmap-appendix/phase1.md §6.4). The GSTIN
  * must start with the company's GST state code, checked against the stored value of whichever of
- * the two this call leaves alone. The bank account is sealed by the runtime's field cipher before
- * it is stored (`integration_unavailable` without one) and is audited as the last four digits of
- * its number. RLS hides entities outside the request scope, so the command answers `not_found`
+ * the two this call leaves alone, and must not be another company's. The bank account is sealed by
+ * the runtime's field cipher before it is stored (`integration_unavailable` without one) and is
+ * audited as the parts of it that changed, by name and never by value: a new branch or IFSC under
+ * the same last digits shows too. RLS hides entities outside the request scope, so the command answers `not_found`
  * there rather than confirming the entity exists.
  */
 export const updateEntity = defineCommand({
@@ -67,16 +99,17 @@ export const updateEntity = defineCommand({
   minScope: 'all',
   input: UpdateEntityInput,
   output: EntityDto,
-  auditFields: [...EDITABLE, 'bankAccount'],
+  auditFields: [...EDITABLE, 'bankRecorded', 'bankParts'],
+  constraintReasons: { entities_gstin_unique: 'gstin_taken' },
   unmaskedFields: [
     // A bank account number is a long number by design; it is sealed whole by the field cipher.
     'bankDetails.accountNumber',
     // A UPI id is often a number before the `@`, printed on documents for payment as it is.
     'upiId',
   ],
-  // The account itself never reaches the audit row: only its last four digits.
+  // Nothing of the account reaches the audit row: only that one was given or taken away.
   auditInput: ({ bankDetails, ...rest }) =>
-    bankDetails === undefined ? rest : { ...rest, bankAccount: audited(bankDetails) },
+    bankDetails === undefined ? rest : { ...rest, bankRecorded: bankDetails !== null },
   async handler(ctx, input) {
     const patch: Partial<Pick<typeof schema.entities.$inferInsert, (typeof EDITABLE)[number]>> = {};
     for (const field of EDITABLE) {
@@ -104,9 +137,9 @@ export const updateEntity = defineCommand({
     // reason; it feeds only the audit row, and an Executive's edit of the same company racing this
     // one is rare enough that a before value read a moment early is acceptable. A company outside
     // the request is left to the select below, which answers `not_found`.
-    const bankBefore =
+    const bank =
       bankChanged && ctx.entityIds.includes(input.entityId)
-        ? await auditedBefore(ctx, input.entityId)
+        ? await bankBefore(ctx, input.entityId)
         : undefined;
 
     const e = schema.entities;
@@ -129,6 +162,9 @@ export const updateEntity = defineCommand({
         issues: [{ path: patch.gstin === undefined ? 'stateCode' : 'gstin', message: 'state' }],
       });
     }
+    if (typeof patch.gstin === 'string' && patch.gstin !== before.gstin) {
+      await assertGstinFree(ctx, input.entityId, patch.gstin);
+    }
     const [row] = await ctx.tx
       .update(e)
       .set({
@@ -145,16 +181,20 @@ export const updateEntity = defineCommand({
     }
 
     const plain = EDITABLE.filter((f) => f in patch);
-    const bank = (value: string | null | undefined) =>
-      bankChanged ? { bankAccount: value ?? null } : {};
+    const given = input.bankDetails ?? null;
     ctx.audit({
       aggregateType: 'entity',
       aggregateId: String(row.id),
       entityId: row.id,
-      before: { ...pick(before, plain), ...bank(bankBefore) },
+      before: {
+        ...pick(before, plain),
+        ...(bankChanged ? { bankRecorded: bank?.recorded ?? false } : {}),
+      },
       after: {
         ...pick(row, plain),
-        ...bank(bankChanged ? audited(input.bankDetails ?? null) : null),
+        ...(bankChanged
+          ? { bankRecorded: given !== null, bankParts: changedParts(bank?.details ?? null, given) }
+          : {}),
       },
     });
     ctx.emit({

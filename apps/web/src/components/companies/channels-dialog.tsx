@@ -17,6 +17,7 @@ import {
   type ReturnFocusTo,
 } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
+import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -26,6 +27,7 @@ import { formatPhone } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, type CommandFailure } from '../screens/use-command';
+import { useFailureSentence } from './failure-sentence';
 import { FormDialog } from './form-dialog';
 
 /** The calling channels, whose numbers carry a DLT header and must be of their series. */
@@ -35,7 +37,8 @@ const CALLING: ReadonlySet<EntityChannelKind> = new Set(['call_promo_140', 'call
  * Settings › Companies, a company's numbers (docs/03-roadmap-appendix/phase2.md §5.2): its WhatsApp,
  * 140-series, 160-series, incoming-calls and missed-call numbers, whether each was checked, and
  * plainly when a calling number is not of its series (every call on it is refused). An Executive
- * adds or changes a number, or takes one out of use; the numbers are the client's, entered here.
+ * adds or changes a number, or takes one out of use after a question that says what stops; the
+ * numbers are the client's, entered here.
  */
 export function ChannelsDialog({
   company,
@@ -55,8 +58,9 @@ export function ChannelsDialog({
   const common = useTranslations('common');
   const router = useRouter();
   const [editing, setEditing] = useState<EntityChannelKind | undefined>();
+  const [archiving, setArchiving] = useState<EntityChannelDto | undefined>();
   const buttons = useFocusTargets<EntityChannelKind>();
-  const archive = useCommand(archiveEntityChannel);
+  const archiveButtons = useFocusTargets<EntityChannelKind>();
 
   return (
     <Dialog
@@ -104,15 +108,12 @@ export function ChannelsDialog({
                   <div className="flex flex-wrap gap-2 sm:justify-end">
                     {channel === undefined ? null : (
                       <Button
+                        ref={archiveButtons.ref(kind)}
                         variant="ghost"
                         size="sm"
-                        pending={archive.pending}
                         aria-label={t('archiveLabel', { kind: name })}
                         onClick={() => {
-                          archive.run({ entityId: company.id, channelId: channel.id }, () => {
-                            toast.success(t('archived', { kind: name }));
-                            router.refresh();
-                          });
+                          setArchiving(channel);
                         }}
                       >
                         {t('archive')}
@@ -137,12 +138,29 @@ export function ChannelsDialog({
             })}
           </ul>
         )}
-        <FailureMessage failure={archive.failure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {common('close')}
           </Button>
         </DialogFooter>
+        {archiving === undefined ? null : (
+          <ArchiveQuestion
+            company={company}
+            channel={archiving}
+            // The button goes with the number, so the focus goes on to Add in its place.
+            returnFocusTo={() => [
+              archiveButtons.get(archiving.channel),
+              buttons.get(archiving.channel),
+            ]}
+            onClose={() => {
+              setArchiving(undefined);
+            }}
+            onDone={() => {
+              setArchiving(undefined);
+              router.refresh();
+            }}
+          />
+        )}
         {editing === undefined ? null : (
           <NumberDialog
             company={company}
@@ -160,6 +178,53 @@ export function ChannelsDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The question before a number is taken out of use: what stops at once, and for which company. */
+function ArchiveQuestion({
+  company,
+  channel,
+  returnFocusTo,
+  onClose,
+  onDone,
+}: {
+  company: EntityDto;
+  channel: EntityChannelDto;
+  returnFocusTo: ReturnFocusTo;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const t = useTranslations('companies.channels');
+  const common = useTranslations('common');
+  const { run, pending, failure } = useCommand(archiveEntityChannel);
+  const refusal = useFailureSentence(failure);
+  const kind = t(`kind.${channel.channel}`);
+  return (
+    <Question
+      open
+      onOpenChange={(open) => {
+        if (!open && !pending) onClose();
+      }}
+      title={t('archiveQuestion.title', { kind })}
+      detail={`${t(`archiveQuestion.stops.${channel.channel}`, {
+        company: company.legalName,
+        number: formatPhone(channel.numberE164),
+      })} ${t('archiveQuestion.back')}`}
+      confirmLabel={t('archive')}
+      keepLabel={t('archiveQuestion.keep')}
+      serious
+      pending={pending}
+      error={refusal}
+      onConfirm={() => {
+        run({ entityId: company.id, channelId: channel.id }, () => {
+          toast.success(t('archived', { kind }));
+          onDone();
+        });
+      }}
+      returnFocusTo={returnFocusTo}
+      failed={common('openFailed')}
+    />
   );
 }
 

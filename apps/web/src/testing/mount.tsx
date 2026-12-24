@@ -77,6 +77,34 @@ export async function click(element: HTMLElement): Promise<void> {
   });
 }
 
+/** Types into a box, as a keyboard does: the whole of its new value at once. */
+export async function type(box: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  await acted(() => {
+    box.focus();
+    // React keeps a value of its own on the element, so the browser's setter is the one to use.
+    const kind = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** Chooses an option of a select, as a person does. */
+export async function choose(box: HTMLSelectElement, value: string) {
+  await acted(() => {
+    box.focus();
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(box, value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+/** The control with this id. */
+export function field<T extends HTMLElement = HTMLInputElement>(id: string): T {
+  const found = document.getElementById(id);
+  if (found === null) throw new Error(`no field "${id}"`);
+  return found as T;
+}
+
 /** The button with exactly these words, inside `within` or the whole page. */
 export function button(name: string, within: ParentNode = document): HTMLButtonElement {
   const found = [...within.querySelectorAll('button')].find((b) => b.textContent === name);

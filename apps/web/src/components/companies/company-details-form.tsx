@@ -38,7 +38,13 @@ export function CompanyDetailsForm({
   const router = useRouter();
   const page = `/settings/companies/${String(company.id)}` as const;
   const { run, pending, failure } = useCommand(updateEntity);
-  const { fieldError, formFailure } = useFieldFailure(failure, COMPANY_FIELDS);
+  // The refusal that names the company which has the GSTIN is said with its name.
+  const { fieldError, formFailure } = useFieldFailure(
+    failure?.error === 'gstin_taken' && failure.name !== undefined
+      ? { ...failure, sentence: t('gstinTaken', { name: failure.name }) }
+      : failure,
+    COMPANY_FIELDS,
+  );
   const { changes, props: form } = useFormChanges();
   const guard = useLeaveGuard(changes > 0);
 

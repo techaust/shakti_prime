@@ -45,10 +45,7 @@ export async function personNeeds(
     people.filter(maySignIn).map((p) => p.id),
     now,
   );
-  const leads = await openLeadsOf(
-    ctx,
-    people.filter((p) => !maySignIn(p)).map((p) => p.id),
-  );
+  const leads = await openLeadsLeft(ctx, people);
   const gaps = new Map<string, PersonNeed[]>();
   const alone = await peopleWithoutTeam(
     ctx,
@@ -63,13 +60,45 @@ export async function personNeeds(
       const needs: PersonNeed[] = [];
       const at = refused.get(p.id);
       if (at !== undefined) needs.push({ kind: 'sign_in_refused', at: at.toISOString() });
-      const left = (leads?.get(p.id) ?? []).reduce((total, row) => total + row.leads, 0);
+      const left = leads.get(p.id) ?? 0;
       if (left > 0) needs.push({ kind: 'leaves_open_leads', leads: left });
       if (p.status === 'invited' && p.lastLoginAt === null) {
         needs.push({ kind: 'never_signed_in', since: p.createdAt.toISOString() });
       }
       needs.push(...(gaps.get(p.id) ?? []));
       return needs.length === 0 ? [] : [[p.id, needs] as const];
+    }),
+  );
+}
+
+/**
+ * How many open leads each of these people owns where they do not work: every one of somebody
+ * suspended or gone, and those of somebody still at work in a company where they have no role, whom
+ * nobody would otherwise be told of. Nobody has an entry for a reader without every lead.
+ */
+async function openLeadsLeft(
+  ctx: AdminContext,
+  people: readonly PersonFacts[],
+): Promise<Map<string, number>> {
+  const byOwner = await openLeadsOf(
+    ctx,
+    people.map((p) => p.id),
+  );
+  if (byOwner === null || byOwner.size === 0) return new Map();
+  const uer = schema.userEntityRoles;
+  const held = await ctx.tx
+    .select({ userId: uer.userId, entityId: uer.entityId })
+    .from(uer)
+    .where(
+      and(inArray(uer.userId, [...byOwner.keys()]), inArray(uer.entityId, [...ctx.entityIds])),
+    );
+  const worksAt = new Set(held.map((r) => `${r.userId}:${String(r.entityId)}`));
+  return new Map(
+    people.flatMap((p) => {
+      const left = (byOwner.get(p.id) ?? [])
+        .filter((row) => !maySignIn(p) || !worksAt.has(`${p.id}:${String(row.entityId)}`))
+        .reduce((total, row) => total + row.leads, 0);
+      return left === 0 ? [] : [[p.id, left] as const];
     }),
   );
 }

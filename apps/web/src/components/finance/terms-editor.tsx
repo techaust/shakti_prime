@@ -18,10 +18,12 @@ import {
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_DUE_RULES,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_LOAN_GATES,
   MILESTONE_STEPS_MAX,
 } from '../../screens/contract-values';
 import { percentTotal, stepKeys, twoDecimals } from '../../screens/finance';
+import { useErrorWords } from '../../i18n/use-error-words';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -50,29 +52,68 @@ function rowsOf(steps: readonly MilestoneStep[]): Row[] {
   }));
 }
 
+/** The boxes of a payment that can be wrong, and the sentence each then shows. */
+type Box = 'label' | 'kind' | 'value' | 'days';
+type Problems = ReadonlyMap<string, string>;
+/** The box's own name in the form: its control is `step-<this>`. */
+const at = (id: number, box: Box) => `${String(id)}-${box}`;
+
 /**
- * The payments of a new version of the terms, as `MilestoneStepsSchema` takes them; undefined when
- * a figure is not a number, which the form then names. The keys come from the names.
+ * What is wrong with the payments as they were typed, by box, in the words the server would use
+ * (`MilestoneStepsSchema`): so each wrong box says so itself, whichever of the two finds it.
  */
-function stepsOf(rows: readonly Row[]): MilestoneStep[] | undefined {
-  const keys = stepKeys(rows.map((r) => r.label));
-  const steps: MilestoneStep[] = [];
+export function wrongTerms(rows: readonly Row[]): Problems {
+  const wrong = new Map<string, string>();
   for (const [index, row] of rows.entries()) {
+    const label = row.label.trim().length;
+    if (label < MILESTONE_LABEL_MIN || label > MILESTONE_LABEL_MAX) {
+      wrong.set(at(row.id, 'label'), 'payment_name_invalid');
+    }
+    const figure = Number(twoDecimals(row.value) ?? '0');
+    if (row.kind === 'percent' && (figure <= 0 || figure > 100)) {
+      wrong.set(at(row.id, 'value'), 'payment_share_invalid');
+    }
+    if (row.kind === 'amount' && figure <= 0) {
+      wrong.set(at(row.id, 'value'), 'payment_amount_invalid');
+    }
+    const days = Number(row.dueDays);
+    if (
+      row.dueRule === 'days_after_invoice' &&
+      (row.dueDays.trim() === '' ||
+        !Number.isInteger(days) ||
+        days < 1 ||
+        days > MILESTONE_DUE_DAYS_MAX)
+    ) {
+      wrong.set(at(row.id, 'days'), 'payment_days_invalid');
+    }
+    if (index === rows.length - 1 && row.kind === 'amount') {
+      wrong.set(at(row.id, 'kind'), 'last_payment_not_share');
+    }
+  }
+  // Only once each figure is one: the sum is then what is wrong, and the last share puts it right.
+  const last = rows.findLast((row) => row.kind === 'percent');
+  const total = percentTotal(rows.filter((r) => r.kind === 'percent').map((r) => r.value));
+  if (wrong.size === 0 && last !== undefined && total !== 10000) {
+    wrong.set(at(last.id, 'value'), 'payment_shares_not_whole');
+  }
+  return wrong;
+}
+
+/** The payments of a new version of the terms. The keys come from the names. */
+function stepsOf(rows: readonly Row[]): MilestoneStep[] {
+  const keys = stepKeys(rows.map((r) => r.label));
+  return rows.map((row, index) => {
     const figure = twoDecimals(row.value);
-    if (figure === null) return undefined;
-    const days = row.dueRule === 'days_after_invoice' ? Number(row.dueDays) : null;
-    if (days !== null && !Number.isInteger(days)) return undefined;
-    steps.push({
+    return {
       key: keys[index] ?? `payment_${String(index + 1)}`,
       label: row.label.trim(),
       percent: row.kind === 'percent' ? figure : null,
       amount: row.kind === 'amount' ? figure : null,
       dueRule: row.dueRule,
-      dueDays: days,
+      dueDays: row.dueRule === 'days_after_invoice' ? Number(row.dueDays) : null,
       loanGate: row.loanGate,
-    });
-  }
-  return steps;
+    };
+  });
 }
 
 /** How many boxes differ from the terms the form started from; a payment added or removed is one. */
@@ -115,7 +156,16 @@ export function TermsEditor({
   const changes = changedTerms(before, rows);
   const guard = useLeaveGuard(changes > 0);
   const [nextId, setNextId] = useState(initial.length);
-  const [invalid, setInvalid] = useState(false);
+  const [wrong, setWrong] = useState<Problems>(new Map());
+  const sentence = useErrorWords(wrong.size > 0 ? true : undefined);
+  const [firstWrong] = wrong.keys();
+  const problem = (id: number, box: Box) => {
+    const reason = wrong.get(at(id, box));
+    if (reason === undefined) return undefined;
+    const words = sentence(reason);
+    // The first is read out, and has the focus; the others say so as they are reached.
+    return firstWrong === at(id, box) ? <span role="alert">{words}</span> : words;
+  };
   const publish = useCommand(publishPaymentTerms);
   const total = percentTotal(rows.filter((r) => r.kind === 'percent').map((r) => r.value));
   const totalText = (total / 100).toFixed(2).replace(/\.00$/, '');
@@ -127,13 +177,14 @@ export function TermsEditor({
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (publish.pending) return;
-    const steps = stepsOf(rows);
-    if (steps === undefined || total !== 10000) {
-      setInvalid(true);
+    const found = wrongTerms(rows);
+    setWrong(found);
+    const [first] = found.keys();
+    if (first !== undefined) {
+      document.getElementById(`step-${first}`)?.focus();
       return;
     }
-    setInvalid(false);
-    publish.run({ entityId: company.id, segment, steps }, () => {
+    publish.run({ entityId: company.id, segment, steps: stepsOf(rows) }, () => {
       toast.success(t('terms.published'));
       router.push(page);
     });
@@ -162,7 +213,11 @@ export function TermsEditor({
           {rows.map((row, index) => (
             <li key={row.id} className="border-border flex flex-col gap-3 rounded-lg border p-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <Field id={`step-${String(row.id)}-label`} label={t('terms.label')}>
+                <Field
+                  id={`step-${String(row.id)}-label`}
+                  label={t('terms.label')}
+                  error={problem(row.id, 'label')}
+                >
                   <Input
                     value={row.label}
                     maxLength={MILESTONE_LABEL_MAX}
@@ -172,7 +227,11 @@ export function TermsEditor({
                     }}
                   />
                 </Field>
-                <Field id={`step-${String(row.id)}-kind`} label={t('terms.kind')}>
+                <Field
+                  id={`step-${String(row.id)}-kind`}
+                  label={t('terms.kind')}
+                  error={problem(row.id, 'kind')}
+                >
                   <Select
                     value={row.kind}
                     onChange={(e) => {
@@ -183,7 +242,11 @@ export function TermsEditor({
                     <option value="amount">{t('terms.kindAmount')}</option>
                   </Select>
                 </Field>
-                <Field id={`step-${String(row.id)}-value`} label={t('terms.value')}>
+                <Field
+                  id={`step-${String(row.id)}-value`}
+                  label={t('terms.value')}
+                  error={problem(row.id, 'value')}
+                >
                   <Input
                     value={row.value}
                     inputMode="decimal"
@@ -208,7 +271,11 @@ export function TermsEditor({
                   </Select>
                 </Field>
                 {row.dueRule === 'days_after_invoice' ? (
-                  <Field id={`step-${String(row.id)}-days`} label={t('terms.dueDays')}>
+                  <Field
+                    id={`step-${String(row.id)}-days`}
+                    label={t('terms.dueDays')}
+                    error={problem(row.id, 'days')}
+                  >
                     <Input
                       value={row.dueDays}
                       inputMode="numeric"
@@ -281,12 +348,8 @@ export function TermsEditor({
             ? t('terms.percentTotal', { total: totalText })
             : t('terms.percentTotalWrong', { total: totalText })}
         </p>
-        {invalid ? (
-          <p role="alert" className="text-danger">
-            {t('terms.stepsInvalid')}
-          </p>
-        ) : null}
-        <FailureMessage failure={publish.failure} />
+        {/* The answer to the try before this one goes once the boxes themselves are wrong. */}
+        <FailureMessage failure={wrong.size > 0 ? undefined : publish.failure} />
       </form>
       {guard.question}
     </FormPage>

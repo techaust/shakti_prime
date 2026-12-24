@@ -264,7 +264,7 @@ describe('a field left whole by design (org.entity.update)', () => {
     });
     expect(stored?.upi).toBe(upiId);
     const audit = await auditRows(requestId);
-    expect(audit[0]).toMatchObject({ outcome: 'ok', after: { bankAccount: '****0124' } });
+    expect(audit[0]).toMatchObject({ outcome: 'ok', after: { bankRecorded: true } });
     expect(JSON.stringify(audit)).not.toMatch(HIDDEN);
   });
 });

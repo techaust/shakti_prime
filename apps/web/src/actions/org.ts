@@ -123,7 +123,11 @@ export interface CompanyNumbers {
   clickToDial: boolean;
 }
 
-/** Settings › Companies › Numbers: a company's numbers and its calling switch, for the Executive. */
+/**
+ * Settings › Companies › Numbers: a company's numbers and its calling switch, for the Executive who
+ * may change them (`admin.entities.write`). The numbers in use alone are read by everyone who
+ * calls or writes from them, through reads of their own.
+ */
 export async function loadCompanyNumbers(rawInput: unknown): Promise<ActionResult<CompanyNumbers>> {
   return toResult('loadCompanyNumbers', async () => {
     const principal = await signedIn();
@@ -132,11 +136,14 @@ export async function loadCompanyNumbers(rawInput: unknown): Promise<ActionResul
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
-      async (ctx) => ({
-        inUse: await listEntityChannels(ctx, input),
-        outOfUse: await listOutOfUseEntityChannels(ctx, input),
-        clickToDial: await clickToDialOn(ctx, input.entityId),
-      }),
+      async (ctx) => {
+        checkPermission(principal, 'admin.entities.write', 'all');
+        return {
+          inUse: await listEntityChannels(ctx, input),
+          outOfUse: await listOutOfUseEntityChannels(ctx, input),
+          clickToDial: await clickToDialOn(ctx, input.entityId),
+        };
+      },
       { name: 'loadCompanyNumbers' },
     );
   });

@@ -110,14 +110,14 @@ describe('crm.account.update', () => {
       entityId: 1,
       accountId: k.accountId,
       name: 'Ramesh Agro Farm',
-      gstin: '08abcde1234f1z5',
+      gstin: '08abcde1234f1z0',
       type: 'farm',
     });
     const [account] = await asMigrator(
       (m) => m<{ name: string; gstin: string }[]>`
         select name, gstin from accounts where id = ${k.accountId}`,
     );
-    expect(account).toEqual({ name: 'Ramesh Agro Farm', gstin: '08ABCDE1234F1Z5' });
+    expect(account).toEqual({ name: 'Ramesh Agro Farm', gstin: '08ABCDE1234F1Z0' });
     const row = await lastAudit('crm.account.update', k.accountId);
     expect(row?.before_json).toEqual({ name: 'Edit customer', gstin: null });
     expect(Object.keys(row?.after_json ?? {}).sort()).toEqual(['gstin', 'name']);

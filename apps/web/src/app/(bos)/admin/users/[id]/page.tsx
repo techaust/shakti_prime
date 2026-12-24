@@ -6,6 +6,7 @@ import { listUserSessions, readUser } from '../../../../../actions/admin';
 import { listMobileDevices } from '../../../../../actions/field';
 import type { ActionResult } from '../../../../../actions/result';
 import { listTeamOptions } from '../../../../../actions/teams';
+import { currentSession } from '../../../../../auth/current-principal';
 import { ReadFailed } from '../../../../../components/companies/read-failed';
 import { PersonScreen } from '../../../../../components/users/person-screen';
 import { RolesForm } from '../../../../../components/users/person-forms';
@@ -85,6 +86,7 @@ export default async function PersonPage({
       companies={companies}
       teamOptions={teams.data}
       sessions={part(sessions)}
+      currentSessionId={(await currentSession())?.session.sessionId}
       phones={phones === undefined ? undefined : part(phones)}
       now={new Date().toISOString()}
       canOpenRoles={can('admin.roles.write', 'all')}

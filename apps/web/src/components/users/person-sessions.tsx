@@ -1,7 +1,7 @@
 'use client';
 
 import type { SessionDto, UserDto } from '@shakti/contracts';
-import { Button, toast, useFocusTargets, type ReturnFocusTo } from '@shakti/ui';
+import { Button, StatusBadge, toast, useFocusTargets, type ReturnFocusTo } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Question } from '@shakti/ui/question';
@@ -25,11 +25,14 @@ export function PersonSessions({
   user,
   data,
   failure,
+  currentId,
   now,
 }: {
   user: UserDto;
   data: readonly SessionDto[] | undefined;
   failure: CommandFailure | undefined;
+  /** The sign-in this page is read with: it says so, and the menu's Sign out ends it. */
+  currentId: string | undefined;
   now: string;
 }) {
   const t = useTranslations('users.sessions');
@@ -47,7 +50,10 @@ export function PersonSessions({
     primary: true,
     cell: (s: SessionDto) => (
       <>
-        <span className="font-semibold">{deviceName(s.userAgent)}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold">{deviceName(s.userAgent)}</span>
+          {s.id === currentId ? <StatusBadge tone="info">{t('thisDevice')}</StatusBadge> : null}
+        </span>
         <span className="text-text-muted text-body-dense block font-normal">
           {t.rich('started', momentValues(s.createdAt))}
         </span>
@@ -80,19 +86,20 @@ export function PersonSessions({
             ? {
                 actions: {
                   label: p('columns.action'),
-                  cell: (s: SessionDto) => (
-                    <Button
-                      ref={buttons.ref(s.id)}
-                      variant="secondary"
-                      size="sm"
-                      aria-label={t('signOutLabel', { device: deviceName(s.userAgent) })}
-                      onClick={() => {
-                        setEnding(s);
-                      }}
-                    >
-                      {t('signOut')}
-                    </Button>
-                  ),
+                  cell: (s: SessionDto) =>
+                    s.id === currentId ? null : (
+                      <Button
+                        ref={buttons.ref(s.id)}
+                        variant="secondary"
+                        size="sm"
+                        aria-label={t('signOutLabel', { device: deviceName(s.userAgent) })}
+                        onClick={() => {
+                          setEnding(s);
+                        }}
+                      >
+                        {t('signOut')}
+                      </Button>
+                    ),
                 },
               }
             : {})}

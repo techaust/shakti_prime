@@ -54,7 +54,7 @@ test.describe('a company’s own page, as an Executive', () => {
     await page.getByRole('link', { name: /^Add (it|them)$/ }).click();
     const gstin = await hydrated(page.getByLabel('GSTIN', { exact: true }));
     await expect(gstin).toBeFocused();
-    await gstin.fill('08ABCDE1234F1Z5');
+    await gstin.fill('08ABCDE1234F1Z0');
     await save(page);
     await expect(page.getByRole('heading', { name: 'RCREF', level: 1, exact: true })).toBeVisible();
 

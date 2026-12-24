@@ -113,7 +113,7 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
     ).rejects.toMatchObject({ code: 'integration_unavailable' });
   });
 
-  it('stores the account sealed, audits its last four digits only and logs none of it', async () => {
+  it('stores the account sealed, audits which parts changed and never a figure, and logs none of it (D8)', async () => {
     const lines: string[] = [];
     const logger: Logger = {
       log: (level, event, fields) => {
@@ -146,18 +146,22 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
     const row = await auditRow(requestId);
     expect(row).toMatchObject({
       outcome: 'ok',
-      before: { bankAccount: null },
-      after: { bankAccount: '****4519' },
-      input: { entityId: ENTITY, bankAccount: '****4519' },
+      before: { bankRecorded: false },
+      after: {
+        bankRecorded: true,
+        bankParts: ['bank_name', 'account_number', 'ifsc', 'branch'],
+      },
+      input: { entityId: ENTITY, bankRecorded: true },
     });
     const recorded = JSON.stringify(row);
     for (const clear of Object.values(ACCOUNT)) expect(recorded).not.toContain(clear);
+    expect(recorded).not.toContain(ACCOUNT.accountNumber.slice(-4));
     for (const line of lines) {
       for (const clear of Object.values(ACCOUNT)) expect(line).not.toContain(clear);
     }
     expect(lines.length).toBeGreaterThan(0);
 
-    // A second account replaces the first; the audit shows both endings and nothing more.
+    // A second account replaces the first: the audit names the parts that differ, nothing more.
     const second = { ...ACCOUNT, accountNumber: '50100213877662', ifsc: 'HDFC0001234' };
     const secondId = newId();
     await asPrincipal(executive, (context) =>
@@ -173,14 +177,47 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
       ),
     );
     expect(await auditRow(secondId)).toMatchObject({
-      before: { bankAccount: '****4519' },
-      after: { bankAccount: '****7662' },
+      before: { bankRecorded: true },
+      after: { bankRecorded: true, bankParts: ['account_number', 'ifsc'] },
     });
+
+    // The payment redirected: another branch of the bank, under the same last four digits (D8).
+    const redirected = {
+      ...second,
+      accountNumber: '91100213877662',
+      ifsc: 'HDFC0009999',
+      branch: 'Elsewhere road',
+    };
+    const redirectedId = newId();
+    await asPrincipal(executive, (context) =>
+      runCommand(
+        updateEntity,
+        {
+          context: { ...context, requestId: redirectedId },
+          audit,
+          outbox: emitted,
+          fieldCipher: cipher,
+        },
+        { entityId: ENTITY, bankDetails: redirected },
+      ),
+    );
+    const trail = await auditRow(redirectedId);
+    expect(trail).toMatchObject({
+      after: { bankRecorded: true, bankParts: ['account_number', 'ifsc', 'branch'] },
+    });
+    // No figure and no word of either account: not in the trail, not in the event.
+    const told = JSON.stringify([trail, await auditRow(secondId), emitted.records]);
+    for (const account of [ACCOUNT, second, redirected]) {
+      for (const clear of [...Object.values(account), account.accountNumber.slice(-4)]) {
+        expect(told).not.toContain(clear);
+      }
+    }
     expect(emitted.records).toEqual([
       expect.objectContaining({
         type: 'org.entity.updated',
         payload: { fields: ['bankDetails'], v: 1 },
       }),
+      expect.objectContaining({ payload: { fields: ['bankDetails'], v: 1 } }),
     ]);
 
     // Cleared with null: nothing is printed for payment any more.

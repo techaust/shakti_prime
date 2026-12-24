@@ -305,6 +305,24 @@ describe('suspended or gone, with open leads', () => {
     expect(await needsOf(goneOwner.id)).toEqual([{ kind: 'leaves_open_leads', leads: 1 }]);
   });
 
+  it('names somebody at work whose open leads were left in a company they no longer work in', async () => {
+    const moved = await person('i moved', [1, 2]);
+    await leadOf(moved, 1);
+    await leadOf(moved, 2);
+    await leadOf(moved, 2);
+    expect(await needsOf(moved.id)).toEqual([]);
+    await asMigrator(
+      (m) => m`delete from user_entity_roles where user_id = ${moved.id} and entity_id = 2`,
+    );
+    expect(await needsOf(moved.id)).toEqual([{ kind: 'leaves_open_leads', leads: 2 }]);
+    expect(await names({ view: 'needs_you', q: `${tag} i` })).toEqual(['i moved']);
+    // The leads of the company they still work in are nobody's concern, seen from there alone.
+    expect(await needsOf(moved.id, executive([1]))).toEqual([]);
+    await asMigrator((m) => m`update users set status = 'offboarded' where id = ${moved.id}`);
+    expect(await needsOf(moved.id)).toEqual([{ kind: 'leaves_open_leads', leads: 3 }]);
+    await asMigrator((m) => m`update users set name = 'moved away' where id = ${moved.id}`);
+  });
+
   it('asks nothing for someone suspended or gone who has none', async () => {
     expect(await needsOf(suspended.id)).toEqual([]);
     expect(await needsOf(gone.id)).toEqual([]);

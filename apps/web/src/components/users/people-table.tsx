@@ -206,7 +206,11 @@ function Need({
           <StatusBadge tone={PERSON_STATUS_TONE[person.status]}>
             {t(`status.${person.status}`)}
           </StatusBadge>
-          <span className={DETAIL}>{t('need.leaves_open_leads', { count: need.leads })}</span>
+          <span className={DETAIL}>
+            {t(person.status === 'active' ? 'need.leads_elsewhere' : 'need.leaves_open_leads', {
+              count: need.leads,
+            })}
+          </span>
         </span>
       );
     case 'never_signed_in':

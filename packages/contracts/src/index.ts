@@ -66,6 +66,7 @@ export * from './hr/attendance-review';
 export * from './hr/salary-sheets';
 export * from './numbering/document-no';
 export * from './tax/engine';
+export * from './tax/gstin';
 export * from './dto/entity';
 export * from './dto/lead';
 export * from './dto/board';

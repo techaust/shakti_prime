@@ -1,11 +1,11 @@
 'use client';
 
 import type { OpenLeadsDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { Button, Dialog, DialogContent, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { setUserRoles } from '../../actions/admin';
 import { countOpenLeads } from '../../actions/teams';
 import {
@@ -18,8 +18,18 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
+import { onDemand } from '../companies/on-demand';
+import { useMoveLeadsNotice } from './move-leads';
 import { changedRoles, failedRow, useFreshTeams } from './person-form-parts';
 import { RolesField } from './roles-field';
+
+/** Fetched when it is first opened. */
+const MoveLeadsForm = onDemand(
+  () => import('./user-dialogs').then((m) => m.MoveLeadsForm),
+  (props) => {
+    props.onCancel();
+  },
+);
 
 const FORM = 'roles';
 
@@ -54,9 +64,15 @@ export function RolesForm({
   const guard = useLeaveGuard(changes > 0);
   const { load } = useQuery<OpenLeadsDto[]>();
   const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | undefined>();
-  useEffect(() => {
+  const countAgain = useCallback(() => {
     load(() => countOpenLeads({ userId: user.id }), setOpenLeads);
   }, [load, user.id]);
+  useEffect(countAgain, [countAgain]);
+  const moveNotice = useMoveLeadsNotice();
+  const [movingAt, setMovingAt] = useState<number | undefined>();
+  const movingFrom = companies.find((c) => c.id === movingAt);
+  // The button goes once the leads have moved, so the focus goes on to the company's role.
+  const movedAt = useRef<number | undefined>(undefined);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -95,6 +111,10 @@ export function RolesForm({
           teamOptions={teams}
           current={user.entityRoles}
           openLeads={openLeads}
+          onMoveLeads={(entityId) => {
+            movedAt.current = entityId;
+            setMovingAt(entityId);
+          }}
           choices={choices}
           onChange={setChoices}
           error={needsRole ? invite('needsRole') : fieldError('entityRoles')}
@@ -102,6 +122,34 @@ export function RolesForm({
         />
         <FailureMessage failure={formFailure} />
       </form>
+      <Dialog
+        open={movingFrom !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setMovingAt(undefined);
+        }}
+      >
+        {movingFrom === undefined ? null : (
+          <DialogContent
+            closeLabel={common('close')}
+            returnFocusTo={() => [
+              document.getElementById(`change-role-${String(movedAt.current)}`),
+            ]}
+          >
+            <MoveLeadsForm
+              user={user}
+              offered={[movingFrom]}
+              onCancel={() => {
+                setMovingAt(undefined);
+              }}
+              onDone={(result) => {
+                setMovingAt(undefined);
+                toast.success(moveNotice(result, user.displayName));
+                countAgain();
+              }}
+            />
+          </DialogContent>
+        )}
+      </Dialog>
       {guard.question}
     </FormPage>
   );

@@ -3228,6 +3228,20 @@
       "when": 1798114294278,
       "tag": "0460_vs_settings_tax_periods_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 461,
+      "version": "7",
+      "when": 1798117029072,
+      "tag": "0461_vs_settings_company_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 462,
+      "version": "7",
+      "when": 1798117041354,
+      "tag": "0462_vs_settings_company_rules_rls",
+      "breakpoints": true
     }
   ]
 }

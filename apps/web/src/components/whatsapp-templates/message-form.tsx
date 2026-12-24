@@ -24,7 +24,8 @@ const FORM = 'message';
 
 /**
  * One message a company sends by itself: the template it is sent with, what it carries, and whether
- * customers get it. Save with no template says so on the box, since nothing can be sent without.
+ * customers get it. A message that goes out needs a template, so Save without one says so on the
+ * box; one that is switched off does not.
  */
 export function MessageForm({
   company,
@@ -52,6 +53,7 @@ export function MessageForm({
     templates.some((tpl) => tpl.id === current.template?.id) ? (current.template?.id ?? '') : '',
   );
   const [missing, setMissing] = useState(false);
+  const [active, setActive] = useState(current.isActive);
   const template = templates.find((tpl) => tpl.id === chosen);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -59,7 +61,7 @@ export function MessageForm({
     if (pending) return;
     const data = new FormData(e.currentTarget);
     const templateId = formText(data, 'templateId');
-    if (templateId === '') {
+    if (templateId === '' && active) {
       setMissing(true);
       document.getElementById('message-template')?.focus();
       return;
@@ -68,8 +70,8 @@ export function MessageForm({
       {
         entityId: company.id,
         milestone: message,
-        templateId,
-        isActive: data.get('isActive') === 'on',
+        templateId: templateId === '' ? null : templateId,
+        isActive: active,
       },
       () => {
         toast.success(t('saved', { update: name }));
@@ -102,7 +104,7 @@ export function MessageForm({
           label={t('template')}
           helper={templates.length === 0 ? t('noFit') : t('templateHelper')}
           error={
-            missing && chosen === '' ? (
+            missing && chosen === '' && active ? (
               <span role="alert">{t('noTemplate')}</span>
             ) : (
               failures.fieldError('templateId')
@@ -112,7 +114,7 @@ export function MessageForm({
           <Select
             name="templateId"
             value={chosen}
-            required
+            required={active}
             onChange={(e) => {
               setChosen(e.currentTarget.value);
               setMissing(false);
@@ -154,7 +156,10 @@ export function MessageForm({
           name="isActive"
           label={t('active')}
           detail={t('activeDetail')}
-          defaultChecked={current.isActive}
+          checked={active}
+          onChange={(e) => {
+            setActive(e.currentTarget.checked);
+          }}
         />
         <FailureMessage failure={failures.formFailure} />
       </form>

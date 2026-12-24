@@ -158,6 +158,20 @@ describe('listUserSessions', () => {
     expect(Object.keys(sessions[0] ?? {})).not.toContain('token');
   });
 
+  it('answers for a person of another company as for one who does not exist (D5)', async () => {
+    const from = (entityId: number, userId: string) =>
+      asPrincipal(principalFor('executive', [entityId]), (ctx) =>
+        listUserSessions(ctx, { userId }),
+      );
+    const missing = { code: 'not_found', details: { reason: 'user_missing' } };
+    await expect(from(1, onlyTwo.id)).rejects.toMatchObject(missing);
+    await expect(from(1, newId())).rejects.toMatchObject(missing);
+    expect(await from(2, onlyTwo.id)).toEqual([]);
+    // From either company of somebody who works in two, as their page is.
+    expect(await from(1, inBoth.id)).toHaveLength(3);
+    expect(await from(2, inBoth.id)).toHaveLength(3);
+  });
+
   it('shows a sign-in older than 12 hours as ended by the limit, though it was used lately (SR1-M1)', async () => {
     const sessions = await asPrincipal(principalFor('executive'), (ctx) =>
       listUserSessions(ctx, { userId: inBoth.id }),

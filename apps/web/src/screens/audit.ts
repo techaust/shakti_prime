@@ -941,6 +941,7 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  'bankPart',
   // HR2 attendance review and regularisation
   'regularisationState',
   'checkInReview',
@@ -1041,7 +1042,10 @@ const FIELD_KINDS = [
   ['city', 'text'],
   ['pin', 'text'],
   ['website', 'text'],
+  // Written until the trail named the parts instead: the last four digits of the account.
   ['bankAccount', 'text'],
+  ['bankRecorded', 'yesNo'],
+  ['bankParts', 'bankParts'],
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
@@ -1881,6 +1885,10 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
   if (kind === 'weekdays' && Array.isArray(value)) {
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
+  }
+  if (kind === 'bankParts' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'bankPart', values };
   }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;

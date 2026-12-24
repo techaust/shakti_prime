@@ -4,11 +4,16 @@ import { SegmentSchema } from '../../crm/enums';
 import { IdSchema } from '../../ids';
 import { PercentSchema } from '../../tax/engine';
 
+/** 0 to 100 with two decimals; anything else says so at its box. */
+const Percentage = z
+  .string()
+  .refine((v) => PercentSchema.safeParse(v).success, { error: 'percent_invalid' });
+
 /** A real calendar date, `YYYY-MM-DD`, read in IST like every document date. */
-const EffectiveDate = z.iso.date();
+const EffectiveDate = z.iso.date({ error: 'date_invalid' });
 
 /** The last day a rate applies, itself included. A day must follow it, so the last of all is out. */
-const LastDay = EffectiveDate.refine((v) => v < '9999-12-31', { error: 'a day must follow it' });
+const LastDay = EffectiveDate.refine((v) => v < '9999-12-31', { error: 'date_invalid' });
 
 const endsOnOrAfterStart = (v: { effectiveFrom: string; lastDay?: string | undefined }) =>
   v.lastDay === undefined || v.lastDay >= v.effectiveFrom;
@@ -22,7 +27,7 @@ export const SetTaxRateInput = z
   .object({
     hsn: HsnSchema.optional(),
     itemId: IdSchema.optional(),
-    ratePct: PercentSchema,
+    ratePct: Percentage,
     effectiveFrom: EffectiveDate,
     lastDay: LastDay.optional(),
     /** The notification or circular the rate comes from. */
@@ -34,7 +39,7 @@ export const SetTaxRateInput = z
     path: ['hsn'],
   })
   .refine(endsOnOrAfterStart, {
-    error: 'the last day must not be before the start',
+    error: 'last_day_too_soon',
     path: ['lastDay'],
   });
 export type SetTaxRateInput = z.infer<typeof SetTaxRateInput>;
@@ -46,10 +51,10 @@ export type SetTaxRateInput = z.infer<typeof SetTaxRateInput>;
 export const SetCompositeRuleInput = z
   .object({
     segment: SegmentSchema,
-    goodsSharePct: PercentSchema,
-    servicesSharePct: PercentSchema,
-    goodsRatePct: PercentSchema,
-    servicesRatePct: PercentSchema,
+    goodsSharePct: Percentage,
+    servicesSharePct: Percentage,
+    goodsRatePct: Percentage,
+    servicesRatePct: Percentage,
     effectiveFrom: EffectiveDate,
     lastDay: LastDay.optional(),
   })
@@ -58,16 +63,16 @@ export const SetCompositeRuleInput = z
     (v) =>
       Math.round(Number(v.goodsSharePct) * 100) + Math.round(Number(v.servicesSharePct) * 100) ===
       10_000,
-    { error: 'the goods and services shares add up to 100', path: ['servicesSharePct'] },
+    { error: 'shares_not_whole', path: ['servicesSharePct'] },
   )
   .refine(endsOnOrAfterStart, {
-    error: 'the last day must not be before the start',
+    error: 'last_day_too_soon',
     path: ['lastDay'],
   });
 export type SetCompositeRuleInput = z.infer<typeof SetCompositeRuleInput>;
 
 /** Why somebody took a rate or a split back, kept in the activity log. */
-const TakeBackReason = z.string().trim().min(3).max(300);
+const TakeBackReason = z.string().trim().min(3, { error: 'reason_too_short' }).max(300);
 
 /**
  * `tax.rate.take_back`: a rate that no quote, order or purchase order carries is taken away, and the

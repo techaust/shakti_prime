@@ -65,7 +65,9 @@ export function PersonQuestion({
       detail={
         act === 'reset'
           ? `${t('resetDialog.intro')} ${t('resetDialog.effect')}`
-          : t(`${words}.intro`)
+          : act === 'reactivate' && user.lastLoginAt === null
+            ? t('reactivateDialog.neverSignedIn')
+            : t(`${words}.intro`)
       }
       confirmLabel={t(`${words}.submit`)}
       keepLabel={t(`${words}.keep`)}

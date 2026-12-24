@@ -14,6 +14,8 @@ export interface CommandFailure {
   field?: string | undefined;
   /** How many people, leads or tasks stand in the way, when the refusal counted them. */
   count?: number | undefined;
+  /** Who holds what was asked for, when the refusal named them. */
+  name?: string | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -140,6 +142,7 @@ export function useCommand<T, I = unknown>(
           reference: result.reference,
           field: result.field,
           count: result.count,
+          name: result.name,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });
@@ -178,6 +181,7 @@ export function useQuery<T>(form?: string) {
             reference: result.reference,
             field: result.field,
             count: result.count,
+            name: result.name,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

@@ -4,6 +4,7 @@ import {
   TeamOptionsDto,
   UserPageDto,
   type PersonNeed,
+  type SessionDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -102,7 +103,12 @@ describe('the list of People', () => {
 });
 
 describe('a person’s own page', () => {
-  const page = (person: Partial<PersonDto> = {}, selfId = id(7), canOpenRoles = true) =>
+  const page = (
+    person: Partial<PersonDto> = {},
+    selfId = id(7),
+    canOpenRoles = true,
+    sessions: SessionDto[] = [],
+  ) =>
     render(
       <PersonScreen
         person={PersonDto.parse({ user, needs: [], openLeads: [], ...person })}
@@ -113,7 +119,8 @@ describe('a person’s own page', () => {
           rolesNeedingTeam: [],
           rolesNeedingTarget: ['tele_caller_cc'],
         })}
-        sessions={{ data: [], failure: undefined }}
+        sessions={{ data: sessions, failure: undefined }}
+        currentSessionId={id(50)}
         phones={undefined}
         now="2026-12-24T05:30:00.000Z"
         canOpenRoles={canOpenRoles}
@@ -151,6 +158,53 @@ describe('a person’s own page', () => {
     expect(html).toContain('choose All companies at the top of the screen first');
     // Move all leads follows one company, so it stays.
     expect(html).toContain('More actions for Asha Devi');
+  });
+
+  it('names the companies a leaver’s open leads are in, with how many', () => {
+    const html = page({
+      user: { ...user, status: 'suspended' },
+      needs: [{ kind: 'leaves_open_leads', leads: 37 }],
+      openLeads: [
+        { entityId: 1, leads: 30 },
+        { entityId: 2, leads: 7 },
+      ],
+    });
+    expect(html).toContain(
+      'They are at Shakti Supreme (30) and Shakti Motor Pumps (7). Move them one company at a time.',
+    );
+    // Of somebody still at work, only the leads where they have no role.
+    const [first] = user.entityRoles;
+    const moved = page({
+      user: { ...user, entityRoles: first === undefined ? [] : [first] },
+      needs: [{ kind: 'leaves_open_leads', leads: 7 }],
+      openLeads: [
+        { entityId: 1, leads: 30 },
+        { entityId: 2, leads: 7 },
+      ],
+    });
+    expect(moved).toContain('They are at Shakti Motor Pumps (7).');
+    expect(moved).not.toContain('Shakti Supreme (30)');
+  });
+
+  it('marks the browser the page is read with, and leaves its Sign out to the menu', () => {
+    const session = (n: number): SessionDto => ({
+      id: id(n),
+      userId: user.id,
+      ipAddress: null,
+      userAgent: null,
+      createdAt: '2026-12-24T04:30:00.000Z',
+      lastSeenAt: null,
+      expiresAt: '2026-12-24T12:30:00.000Z',
+      revokedAt: null,
+      revokedReason: null,
+    });
+    const both = page({}, user.id, true, [session(50), session(51)]);
+    // Once in the table and once in the cards of a phone.
+    expect(both.match(/This browser/g)).toHaveLength(2);
+    const alone = page({}, user.id, true, [session(50)]);
+    expect(alone).toContain('This browser');
+    expect(alone).not.toContain('Sign out');
+    expect(page({}, user.id, true, [session(51)])).not.toContain('This browser');
   });
 
   it('offers nobody a change of their own access', () => {

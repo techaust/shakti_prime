@@ -465,7 +465,8 @@ export const WhatsAppMilestoneDto = z
     id: IdSchema,
     entityId: EntityIdSchema,
     milestone: WhatsAppMilestoneSchema,
-    templateId: IdSchema,
+    /** Null only for a milestone that was switched off before it had a template. */
+    templateId: IdSchema.nullable(),
     isActive: z.boolean(),
   })
   .strict();

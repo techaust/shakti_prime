@@ -657,7 +657,6 @@ export type { OutboxHealth } from './queries/platform/outbox-health';
 export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
-  accountEnding,
   bankCipherContext,
   mayReadBankDetails,
   openBankDetails,

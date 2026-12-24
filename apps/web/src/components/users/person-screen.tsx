@@ -63,6 +63,7 @@ export function PersonScreen({
   companies,
   teamOptions,
   sessions,
+  currentSessionId,
   phones,
   now,
   canOpenRoles,
@@ -73,6 +74,8 @@ export function PersonScreen({
   companies: readonly PageCompany[];
   teamOptions: TeamOptionsDto;
   sessions: PartRead<readonly SessionDto[]>;
+  /** The sign-in this page is read with, which only the reader's own page can list. */
+  currentSessionId: string | undefined;
   /** Left out for a reader who may not sign a phone out of the field app. */
   phones: PartRead<readonly MobileDeviceDto[]> | undefined;
   /** When the page was read: a sign-in past its end has ended. */
@@ -114,6 +117,14 @@ export function PersonScreen({
     [...new Set(user.entityRoles.map((r) => r.roleKey))].map((key) => roles(key)),
   );
   const companyName = (id: number) => companies.find((c) => c.id === id)?.name ?? '';
+  // Where the leads of the band are: all of a leaver's, else those where the person has no role.
+  const gone = user.status === 'suspended' || user.status === 'offboarded';
+  const leadsLeft = (person.openLeads ?? []).filter(
+    (row) => gone || !user.entityRoles.some((r) => r.entityId === row.entityId),
+  );
+  const leadsWhere = new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(
+    leadsLeft.map((row) => p('leadsIn', { company: companyName(row.entityId), count: row.leads })),
+  );
 
   const items: MoreItem[] = [
     ...(can.moveLeads
@@ -213,7 +224,9 @@ export function PersonScreen({
           <WaitBand
             tone="you"
             title={p('leadsTitle', { count: left.leads, name })}
-            detail={p('leadsDetail')}
+            detail={p(leadsLeft.length === 1 ? 'leadsDetailOne' : 'leadsDetail', {
+              where: leadsWhere,
+            })}
             action={
               <Button
                 variant="secondary"
@@ -301,7 +314,7 @@ export function PersonScreen({
           />
         </Section>
       </div>
-      <PersonSessions user={user} {...sessions} now={now} />
+      <PersonSessions user={user} {...sessions} currentId={currentSessionId} now={now} />
       {phones === undefined ? null : <PersonPhones user={user} {...phones} />}
 
       {asking === undefined ? null : (
@@ -366,8 +379,10 @@ function RoleThere({
   if (held === undefined) {
     return <span className="text-text-muted font-normal">{p('noAccess')}</span>;
   }
+  // As high as a finger needs on a phone, with its words on the line of the company's name: the
+  // room for the finger lies around them and moves nothing.
   const link =
-    'text-accent-text max-md:min-h-control-phone inline-flex min-h-6 items-center underline-offset-4 hover:underline';
+    'text-accent-text max-md:min-h-control-phone max-md:-my-2.5 inline-flex min-h-6 items-center underline-offset-4 hover:underline';
   const team = teamOptions.teams.find((x) => x.id === held.teamId);
   const need = roleNeed(held.roleKey, teamOptions);
   const role = roles(held.roleKey);
