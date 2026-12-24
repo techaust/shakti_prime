@@ -1669,9 +1669,9 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
      */
     async function underWay(who: Principal, last = 2, onSchedule = true) {
       const [days] = await asMigrator(
-        (
-          m,
-        ) => m<{ first: string; last: string; began: Date; today: Date; over: Date; now: Date }[]>`
+        (m) => m<
+          { first: string; last: string; began: Date; today: Date; over: Date; now: Date }[]
+        >`
           select to_char(d - 3, 'YYYY-MM-DD') as first, to_char(d + ${last}::int, 'YYYY-MM-DD') as last,
                  (d - 3)::timestamp at time zone 'Asia/Kolkata' as began,
                  d::timestamp at time zone 'Asia/Kolkata' as today,
@@ -1683,9 +1683,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       const row = nextId();
       if (onSchedule) {
         await asMigrator(
-          (
-            m,
-          ) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
+          (m) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind,
                    leave_request_id, created_by)
                  values (${row}, ${E}, ${who.id}, ${days.began}, ${days.over}, 'leave', ${leave},
                          ${manager.id})`,
@@ -1791,9 +1789,9 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       await asMigrator(
         (
           m,
-        ) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, created_by)
+        ) => m`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, note, created_by)
                values (${nextId()}, ${E}, ${engineer.id}, ${hours(today, -48)}, ${hours(today, -24)},
-                       'training', ${manager.id})`,
+                       'training', 'schedule suite', ${manager.id})`,
       );
       expect(await busy(engineer, hours(today, -48), hours(today, -24), 'app_user')).toEqual([
         [hours(today, -48), 'training'],

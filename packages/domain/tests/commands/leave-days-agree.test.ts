@@ -109,7 +109,11 @@ async function approved(employeeId: string, fromDate: string, toDate: string) {
 const shown = (id: string, lastDayKept: string | null) =>
   asPrincipal(hr, (ctx) => getLeaveWithdrawal(ctx, { id, lastDayKept }));
 
-const cut = (leave: LeaveRequestDto, lastDayKept: string | null, more = {}) =>
+const cut = (
+  leave: Pick<LeaveRequestDto, 'id' | 'toDate'>,
+  lastDayKept: string | null,
+  more = {},
+) =>
   run<LeaveWithdrawnDto>(hr, withdrawLeave, {
     id: leave.id,
     lastDayKept,

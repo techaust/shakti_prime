@@ -5,6 +5,7 @@ import {
   type ScheduleConflictDto,
   SubsidyVisitStageSchema,
   type SubsidyVisitStage,
+  type UnavailabilityDto,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
@@ -494,6 +495,38 @@ export async function leaveMeeting(
     startsAt: plan.startsAt,
     endsAt: plan.endsAt,
     kind: r.away_kind,
+  }));
+}
+
+/**
+ * The company's approved leave under way since before today, as the list of time away shows it: each
+ * from today on (`app.leave_under_way()`). Its row, which holds the day the leave began, is read by
+ * the person alone.
+ */
+export async function leaveUnderWay(tx: RequestTx, entityId: number): Promise<UnavailabilityDto[]> {
+  const rows = (await tx.execute(
+    sql`select away_id::text as id, person_id::text as person_id, starts_at, ends_at,
+               created_by::text as created_by, created_at
+          from app.leave_under_way(${entityId}::smallint)`,
+  )) as unknown as {
+    id: string;
+    person_id: string;
+    starts_at: Date | string;
+    ends_at: Date | string;
+    created_by: string;
+    created_at: Date | string;
+  }[];
+  return rows.map((r) => ({
+    id: r.id,
+    entityId,
+    personId: r.person_id,
+    startsAt: new Date(r.starts_at).toISOString(),
+    endsAt: new Date(r.ends_at).toISOString(),
+    kind: 'leave',
+    note: null,
+    approvedLeave: true,
+    createdBy: r.created_by,
+    createdAt: new Date(r.created_at).toISOString(),
   }));
 }
 

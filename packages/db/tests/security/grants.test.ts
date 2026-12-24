@@ -772,6 +772,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // hold a person's leave, the worker's only.
       'app.leave_on_schedule(uuid)',
       'app.leave_sole_approver(uuid)',
+      // The leave a company's schedulers list as time away, from today on.
+      'app.leave_under_way(smallint)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
