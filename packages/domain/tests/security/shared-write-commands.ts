@@ -64,6 +64,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
     rule: 'group_or_company',
     reason: "The row names its company, or none for the group's own.",
     commands: [
+      'admin.team.archive',
+      'admin.team.create',
+      'admin.team.rename',
       'agents.config.set',
       'agents.killswitch.set',
       'agents.promotion.signoff',

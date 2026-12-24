@@ -125,6 +125,7 @@ import {
   UnavailabilityKindSchema,
   SupplyKindSchema,
   TaskKindSchema,
+  TaskRoutedReasonSchema,
   TaskStateSchema,
   ThemeSchema,
   ContrastSchema,
@@ -363,6 +364,8 @@ const PAIRS: Record<string, readonly string[]> = {
   // Only a pump sizing names a catalogue pump.
   sizings_item_kind_check: SizingKindSchema.extract(['pump']).options,
   tasks_kind_check: TaskKindSchema.options,
+  // Why a sizing review came to a manager rather than a team lead.
+  tasks_routed_reason_check: TaskRoutedReasonSchema.options,
   targets_scope_check: TargetScopeSchema.options,
   targets_metric_check: TargetMetricSchema.options,
   targets_period_check: TargetPeriodSchema.options,

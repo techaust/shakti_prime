@@ -333,8 +333,10 @@ export const viewDocument = defineCommand({
 
 /**
  * `documents.requirement.set` (an Executive: `documents.write` for every company): adds a
- * requirement to a flow's step in a company, or changes one. A requirement is turned off rather
- * than removed, so the seed never brings back one an Executive took away.
+ * requirement to a flow's step in a company, or changes one, as the caller says. An Add of a
+ * requirement the step already has, turned off or not, is refused and changes nothing. A
+ * requirement is turned off rather than removed, so the seed never brings back one an Executive
+ * took away.
  */
 export const setDocumentRequirement = defineCommand({
   name: 'documents.requirement.set',
@@ -343,7 +345,8 @@ export const setDocumentRequirement = defineCommand({
   peopleOnly: true,
   input: SetDocumentRequirementInput,
   output: DocumentRequirementDto,
-  // Two Executives adding the same requirement at once: the second is told so.
+  // Two Executives adding the same requirement at once: the second is told so, as an Add of one
+  // the step has is.
   constraintReasons: { document_requirements_step_key_unique: 'document_requirement_taken' },
   auditFields: [
     'flow',
@@ -370,6 +373,16 @@ export const setDocumentRequirement = defineCommand({
       )
       .limit(1)
       .for('update');
+    if (input.mode === 'add' && before !== undefined) {
+      throw new DomainError('conflict', 'the step already has this requirement', {
+        reason: 'document_requirement_taken',
+      });
+    }
+    if (input.mode === 'change' && before === undefined) {
+      throw new DomainError('not_found', 'the step has no such requirement', {
+        reason: 'document_requirement_missing',
+      });
+    }
     const settings = {
       mandatory: input.mandatory,
       acceptedKinds: [...input.acceptedKinds],

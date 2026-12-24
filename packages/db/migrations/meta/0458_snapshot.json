@@ -1,6 +1,6 @@
 {
-  "id": "0957a703-4ef4-41a0-af65-d329e4f74c25",
-  "prevId": "8747923d-8753-42b7-981f-a91b3c3af68f",
+  "id": "d4fcb399-f271-4c09-b0a7-1a853d2f7897",
+  "prevId": "293dc549-302d-4dc4-bfa3-becd9084cceb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6086,7 +6086,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(name)",
+            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -7504,7 +7504,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "app.match_key(village)",
+            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
             "type": "stored"
           }
         },
@@ -15747,20 +15747,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "kept_in_use": {
-          "name": "kept_in_use",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "held_back": {
-          "name": "held_back",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15936,14 +15922,6 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
-        },
-        "import_rows_kept_in_use_check": {
-          "name": "import_rows_kept_in_use_check",
-          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
-        },
-        "import_rows_held_back_check": {
-          "name": "import_rows_held_back_check",
-          "value": "not \"import_rows\".\"held_back\" or \"import_rows\".\"state\" = 'valid'"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -18276,12 +18254,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "archived_by_import": {
-          "name": "archived_by_import",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18398,10 +18370,6 @@
       },
       "policies": {},
       "checkConstraints": {
-        "items_archived_by_import_check": {
-          "name": "items_archived_by_import_check",
-          "value": "\"items\".\"archived_by_import\" is null or \"items\".\"archived_at\" is not null"
-        },
         "items_hsn_check": {
           "name": "items_hsn_check",
           "value": "\"items\".\"hsn\" ~ '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'"
@@ -35268,22 +35236,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "serials_vendor_idx": {
-          "name": "serials_vendor_idx",
-          "columns": [
-            {
-              "expression": "vendor_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"serials\".\"vendor_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -42661,6 +42613,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "routed_reason": {
+          "name": "routed_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "due_at": {
           "name": "due_at",
           "type": "timestamp with time zone",
@@ -42927,6 +42885,10 @@
           "name": "tasks_done_at_check",
           "value": "(\"tasks\".\"state\" <> 'done') = (\"tasks\".\"done_at\" is null)"
         },
+        "tasks_routed_reason_check": {
+          "name": "tasks_routed_reason_check",
+          "value": "\"tasks\".\"routed_reason\" in ('no_team_lead')"
+        },
         "tasks_title_length_check": {
           "name": "tasks_title_length_check",
           "value": "char_length(\"tasks\".\"title\") between 1 and 80"
@@ -43145,6 +43107,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "teams_live_name_unique": {
+          "name": "teams_live_name_unique",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(btrim(\"name\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"teams\".\"archived_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -44404,12 +44388,6 @@
           "notNull": true,
           "default": true
         },
-        "archived_by_import": {
-          "name": "archived_by_import",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -44567,10 +44545,6 @@
         "vendors_kind_check": {
           "name": "vendors_kind_check",
           "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
-        },
-        "vendors_archived_by_import_check": {
-          "name": "vendors_archived_by_import_check",
-          "value": "\"vendors\".\"archived_by_import\" is null or not \"vendors\".\"is_active\""
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",
