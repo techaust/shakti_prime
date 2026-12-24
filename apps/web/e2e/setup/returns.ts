@@ -77,15 +77,18 @@ export async function ensureReturnsJourneys(executiveId: string): Promise<void> 
       const panel = id(1);
       const cable = id(2);
       const photo = id(3);
+      const starter = id(7);
       await m.begin(async (tx) => {
         await tx`insert into items (id, sku, name, category, hsn, unit, is_serial_tracked, warranty_months) values
           (${pump}, ${RETURNS_JOURNEY.pump[project].sku}, ${RETURNS_JOURNEY.pump[project].name}, 'pump', '8413', 'nos', true, 24),
           (${panel}, ${RETURNS_JOURNEY.panel[project].sku}, ${RETURNS_JOURNEY.panel[project].name}, 'solar_module', '8541', 'nos', false, null),
-          (${cable}, ${RETURNS_JOURNEY.cable[project].sku}, ${RETURNS_JOURNEY.cable[project].name}, 'cable', '8544', 'nos', false, null)`;
+          (${cable}, ${RETURNS_JOURNEY.cable[project].sku}, ${RETURNS_JOURNEY.cable[project].name}, 'cable', '8544', 'nos', false, null),
+          (${starter}, ${RETURNS_JOURNEY.starter[project].sku}, ${RETURNS_JOURNEY.starter[project].name}, 'starter', '8536', 'nos', true, 24)`;
         await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref) values
           (${id(4)}, ${pump}, 12.00, '2026-04-01', 'journeys'),
           (${id(5)}, ${panel}, 12.00, '2026-04-01', 'journeys'),
-          (${id(6)}, ${cable}, 18.00, '2026-04-01', 'journeys')`;
+          (${id(6)}, ${cable}, 18.00, '2026-04-01', 'journeys'),
+          (${id(8)}, ${starter}, 18.00, '2026-04-01', 'journeys')`;
         await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
                    status, created_by)
           values (${photo}, ${e}, 'arrival_photo', 'journeys', ${`journeys/returns-${project}`},
@@ -153,30 +156,45 @@ export async function ensureReturnsJourneys(executiveId: string): Promise<void> 
           return ids;
         };
 
-        // The first order: two pumps (with the customer, by serial) and three panels, all delivered.
+        // The first order: two pumps and a starter (with the customer, by serial) and three panels,
+        // all delivered.
         const first = id(10);
-        await order(first, RETURNS_JOURNEY.orderNo[project], 'dispatched', '23000.00');
+        await order(first, RETURNS_JOURNEY.orderNo[project], 'dispatched', '25000.00');
         const pumpLine = await line(first, 1, pump, 2, '20000.00');
         const panelLine = await line(first, 2, panel, 3, '3000.00');
+        const starterLine = await line(first, 3, starter, 1, '2000.00');
         const firstDispatch = id(11);
-        const [pumpDl] = await delivered(
+        const [pumpDl, , starterDl] = await delivered(
           firstDispatch,
           RETURNS_JOURNEY.dispatchNo[project],
           first,
           [
             { lineId: pumpLine, itemId: pump, qty: 2, value: '20000.00' },
             { lineId: panelLine, itemId: panel, qty: 3, value: '3000.00' },
+            { lineId: starterLine, itemId: starter, qty: 1, value: '2000.00' },
           ],
         );
-        for (const [i, serialNo] of RETURNS_JOURNEY.serials[project].entries()) {
+        const sold = [
+          ...RETURNS_JOURNEY.serials[project].map((serialNo) => ({
+            serialNo,
+            itemId: pump,
+            dispatchLine: pumpDl ?? '',
+          })),
+          {
+            serialNo: RETURNS_JOURNEY.starterSerial[project],
+            itemId: starter,
+            dispatchLine: starterDl ?? '',
+          },
+        ];
+        for (const [i, { serialNo, itemId, dispatchLine }] of sold.entries()) {
           const serial = id(20 + i);
           await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, site_id,
                      delivered_at, warranty_until, created_by)
-            values (${serial}, ${e}, ${pump}, ${serialNo}, 'with_customer', ${RETURNS_IDS.account},
+            values (${serial}, ${e}, ${itemId}, ${serialNo}, 'with_customer', ${RETURNS_IDS.account},
                     ${RETURNS_IDS.site}, now() - interval '1 day',
                     (now() at time zone 'Asia/Kolkata')::date + 730, ${executiveId})`;
           await tx`insert into dispatch_serials (id, entity_id, dispatch_id, dispatch_line_id, serial_id, created_by)
-            values (${newId()}, ${e}, ${firstDispatch}, ${pumpDl ?? ''}, ${serial}, ${executiveId})`;
+            values (${newId()}, ${e}, ${firstDispatch}, ${dispatchLine}, ${serial}, ${executiveId})`;
         }
 
         // The reuse order: two panels, confirmed, held in the godown's first bin.

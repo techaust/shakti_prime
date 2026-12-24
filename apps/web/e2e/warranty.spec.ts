@@ -19,7 +19,8 @@ import { STOCK_JOURNEY, WARRANTY_JOURNEY, warrantyJourneyOf } from './support/us
 // The Inventory Manager adds the replacement to stock, starts a claim from the list on the product in
 // warranty (the other says that its warranty ended and cannot be chosen), gives the replacement and
 // takes the faulty one into quarantine, sends it to the vendor and records their credit note, never
-// seeing a cost; and turns down a claim started from the customer's page. The General Manager opens
+// seeing a cost; ends a claim the vendor is late with by the new one that came, not by one written
+// off since; and turns down a claim started from the customer's page. The General Manager opens
 // the closed claim and sees no cost; Accounts sees both.
 
 async function openCustomer(page: Page, name: string): Promise<void> {
@@ -130,15 +131,22 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     const claimPage = page.url();
 
     // The replacement from stock; the faulty pump came back with the engineer.
-    await (await hydrated(page.getByRole('button', { name: 'Give a replacement' }))).click();
+    // With no signal the form cannot come: the page stays and says so, and the next press opens it.
+    const give = await hydrated(page.getByRole('button', { name: 'Give a replacement' }));
+    await page.context().setOffline(true);
+    await give.click();
+    await expect(page.getByText('The question did not open.')).toBeVisible();
+    await page.context().setOffline(false);
+    await give.click();
     const replace = page.getByRole('dialog', { name: `Give ${j.farm} a replacement?` });
-    await replace
-      .getByLabel('It leaves bin')
-      .selectOption({ label: `${storageBin}, ${STOCK_JOURNEY.hub.name}` });
+    // Nothing is chosen for the person: the hub first, then one of its bins.
+    await expect(replace.getByLabel('It leaves hub')).toHaveValue('');
+    await replace.getByLabel('It leaves hub').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await expect(replace.getByLabel('It leaves bin')).toHaveValue('');
+    await replace.getByLabel('It leaves bin').selectOption({ label: storageBin });
     await replace.getByLabel('Back with us').check();
-    await replace
-      .getByLabel('Quarantine bin')
-      .selectOption({ label: `${WARRANTY_JOURNEY.quarantineBin}, ${STOCK_JOURNEY.hub.name}` });
+    await expect(replace.getByLabel('Quarantine bin')).toHaveValue('');
+    await replace.getByLabel('Quarantine bin').selectOption({ label: WARRANTY_JOURNEY.quarantineBin });
     // Pictured before the replacement's serial number, which names the run.
     await snap(page, 'warranty-replace-dialog', { element: replace });
     await replace.getByLabel('Serial number of the new one').fill(replacementNo);
@@ -182,6 +190,51 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await expect(place(page)).toBeFocused();
     await expect(page.getByRole('heading', { name: 'What it cost us' })).toHaveCount(0);
     await expect(page.getByText(/₹/)).toHaveCount(0);
+  });
+
+  test('ends a claim the vendor is late with by the new one that came', async ({ page }) => {
+    const j = warrantyJourneyOf(projectName());
+    await page.goto(
+      `/inventory/warranty?company=${String(WARRANTY_JOURNEY.entityId)}&view=with_vendor`,
+    );
+    const search = await hydrated(
+      page.getByRole('searchbox', { name: 'Customer, serial or claim number' }),
+    );
+    await search.fill(j.lateClaimNo);
+    await search.press('Enter');
+    await expect(page).toHaveURL(/[?&]q=/);
+    const late = rowOf(dataGrid(page, 'Claims that wait for a vendor'), j.lateClaimNo);
+    await expect(late.getByText('Ask Journey pump supplier for an answer')).toBeVisible();
+    await expect(late.getByText(/^Sent 20 days ago/)).toBeVisible();
+    await expectNoAxeViolations(page);
+    await late.getByRole('link', { name: j.farm }).click();
+    await expect(
+      page.getByText('Journey pump supplier has not answered for 20 days'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
+    const about = await page.getByText(new RegExp(`Claim ${j.lateClaimNo}`)).first().innerText();
+    const run = /LATE-([0-9A-Z]+)/.exec(about)?.[1] ?? '';
+    expect(run).not.toBe('');
+
+    await (await hydrated(page.getByRole('button', { name: 'Record the answer' }))).click();
+    const settle = page.getByRole('dialog', { name: 'What did Journey pump supplier answer?' });
+    await settle.getByLabel('A new one in its place').check();
+    // One that came but was written off since ends no claim.
+    const came = settle.getByLabel('Serial number of the one that came');
+    await came.fill(`${j.goneSerial}${run}`);
+    await settle.getByRole('button', { name: 'Close the claim' }).click();
+    await expect(settle.getByText("This product isn't free in your stock")).toBeVisible();
+    await expect(came).toBeFocused();
+    await came.fill(`${j.cameSerial}${run}`);
+    await expectNoAxeViolations(page);
+    await settle.getByRole('button', { name: 'Close the claim' }).click();
+    await expect(page.getByText('The claim is settled.')).toBeVisible();
+    await expect(
+      page.getByText(`They sent a new one, serial number ${j.cameSerial}${run}.`),
+    ).toBeVisible();
+    await expect(place(page)).toBeFocused();
+    await expect(page.getByText(/₹/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
   });
 
   test('turns down a claim started from the customer’s page', async ({ page }) => {

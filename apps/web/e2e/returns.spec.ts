@@ -58,6 +58,8 @@ test.describe('returns and leftover stock', () => {
     }) => {
       const project = projectName();
       const pump = RETURNS_JOURNEY.pump[project].name;
+      const starter = RETURNS_JOURNEY.starter[project].name;
+      const starterNo = RETURNS_JOURNEY.starterSerial[project];
       const [kept, broken] = RETURNS_JOURNEY.serials[project];
       const farm = RETURNS_JOURNEY.customer;
       await page.goto(`/inventory/dispatch/${id(11)}`);
@@ -70,7 +72,7 @@ test.describe('returns and leftover stock', () => {
       await record.click();
       await expect(page.getByText('Say what came back: a number, or a tick,')).toBeVisible();
       await expect(page.getByText('Say why, in a few words.')).toBeVisible();
-      for (const serial of [kept, broken]) await page.getByLabel(serial).check();
+      for (const serial of [kept, broken, starterNo]) await page.getByLabel(serial).check();
       await page.getByLabel('Why does it come back?').fill('The customer bought one too many');
       await expectNoAxeViolations(page);
       await snap(page, 'return-form');
@@ -92,6 +94,7 @@ test.describe('returns and leftover stock', () => {
       await dialogDo(page, 'Take it in', 'Take them in');
       const item = page.getByRole('region', { name: pump });
       await expect(item.getByText('Where does it go?')).toBeVisible();
+      await expect(item.getByText('Item 1 of 2')).toBeVisible();
       await expectNoAxeViolations(page);
       await noNotices(page);
       await snap(page, 'return-to-decide', {
@@ -113,13 +116,27 @@ test.describe('returns and leftover stock', () => {
       // The keyboard goes on to what is left.
       await expect(item).toBeFocused();
       await item.getByLabel('Write it off').check();
-      await item.getByRole('button', { name: 'Save and finish' }).click();
+      await item.getByRole('button', { name: 'Save, then the next' }).click();
       await expect(item.getByText('Say why, in a few words.')).toBeVisible();
       await item.getByLabel('Why is it written off?').fill('The casing is cracked');
-      await item.getByRole('button', { name: 'Save and finish' }).click();
-      await expect(page.getByText('Finished', { exact: true })).toBeVisible();
+      // The second item can go first; its button says which one it is.
+      const other = page.getByRole('region', { name: starter });
+      await page.getByRole('button', { name: `Decide this first: ${starter}` }).click();
+      await asked(page).getByRole('button', { name: 'Discard' }).click();
+      await expect(other.getByText('Where does it go?')).toBeVisible();
+      await page.getByRole('button', { name: `Decide this first: ${pump}` }).click();
+      await item.getByLabel('Write it off').check();
+      await item.getByLabel('Why is it written off?').fill('The casing is cracked');
+      await item.getByRole('button', { name: 'Save, then the next' }).click();
+      // The keyboard goes on to the second item.
+      await expect(other).toBeFocused();
       await expect(seen(decided.getByText('1 written off', { exact: true }))).toBeVisible();
+      await other.getByLabel('Write it off').check();
+      await other.getByLabel('Why is it written off?').fill('The board is burnt');
+      await other.getByRole('button', { name: 'Save and finish' }).click();
+      await expect(page.getByText('Finished', { exact: true })).toBeVisible();
       await expect(seen(decided.getByText(broken))).toBeVisible();
+      await expect(seen(decided.getByText(starterNo))).toBeVisible();
       // Nothing is left to do here, so the keyboard is where it was, not at the top.
       await expect(page.getByRole('group', { name: 'What this return waits for' })).toBeFocused();
       await expectNoAxeViolations(page);
@@ -207,7 +224,13 @@ test.describe('returns and leftover stock', () => {
       await expect(page).toHaveURL(/\/inventory\/returns\/[0-9a-f-]+$/);
       supplierReturn = new URL(page.url()).pathname;
       await expect(page.getByText('They leave with the vehicle’s number.')).toBeVisible();
-      await (await hydrated(page.getByRole('button', { name: 'Send it' }))).click();
+      // With no signal the form cannot come: the page stays and says so, and the next press opens it.
+      const send = await hydrated(page.getByRole('button', { name: 'Send it' }));
+      await page.context().setOffline(true);
+      await send.click();
+      await expect(page.getByText('The question did not open.')).toBeVisible();
+      await page.context().setOffline(false);
+      await send.click();
       const dialog = asked(page);
       await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
@@ -299,6 +322,27 @@ test.describe('returns and leftover stock', () => {
           page.getByRole('navigation', { name: /by stage$/ }),
         ],
       });
+      // The search finds a return by its customer and by a serial number, and says when none has it.
+      const search = page.getByRole('searchbox', { name: 'Customer, serial or return number' });
+      const finds = async (words: string, tab: string) => {
+        await page.goto(`/inventory/returns?company=1&view=${tab}`);
+        await (await hydrated(search)).fill(words);
+        await search.press('Enter');
+        await expect(page).toHaveURL(/[?&]q=/);
+      };
+      const [kept] = RETURNS_JOURNEY.serials[projectName()];
+      await finds(kept, 'finished');
+      const finished = dataGrid(page, 'Finished returns');
+      await expect(finished.getByRole('link', { name: RETURNS_JOURNEY.customer })).toHaveCount(1);
+      await finds(RETURNS_JOURNEY.customer.toUpperCase(), 'finished');
+      await expect(
+        finished.getByRole('link', { name: RETURNS_JOURNEY.customer }).first(),
+      ).toBeVisible();
+      await finds('Nobody has this name', 'finished');
+      await expect(page.getByText('Nothing matches what you chose')).toBeVisible();
+      await expectNoAxeViolations(page);
+      await page.getByRole('link', { name: 'Show the whole list' }).click();
+      await expect(finished).toBeVisible();
       expect(supplierReturn).not.toBe('');
       await page.goto(supplierReturn);
       await expect(page.getByText('Sent to the vendor', { exact: true }).first()).toBeVisible();

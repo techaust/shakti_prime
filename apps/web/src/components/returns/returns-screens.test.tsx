@@ -313,9 +313,9 @@ describe('LeftoverList', () => {
     const row = leftover({
       source: { kind: 'order', id: 'o1', no: 'SO/12', customerName: null },
     });
-    expect(await leftovers(row, true)).toContain('/sales/orders/o1');
+    expect(await leftovers(row, true)).toContain('/orders/1/o1');
     const text = await leftovers(row, true, false);
     expect(text).toContain('Order SO/12');
-    expect(text).not.toContain('/sales/orders');
+    expect(text).not.toContain('href="/orders/');
   });
 });

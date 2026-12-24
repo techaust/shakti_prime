@@ -253,6 +253,14 @@ export function warrantyJourneyOf(project: ProjectName) {
     freeSerial: `JWS-${tag}-F-`,
     expiredSerial: `JWS-${tag}-OLD`,
     closedClaimNo: `JRN/WC/${tag}/CLOSED`,
+    /**
+     * The claim that waits for its vendor since long ago: its number starts with this, then the
+     * seed's suffix, which the serial of the one the vendor sent (`cameSerial`) and that of one
+     * written off since (`goneSerial`) end with too.
+     */
+    lateClaimNo: `JRN/WC/${tag}/LATE-`,
+    cameSerial: `JWS-${tag}-NEW-`,
+    goneSerial: `JWS-${tag}-GONE-`,
   };
 }
 
@@ -1559,6 +1567,17 @@ export const RETURNS_JOURNEY = {
     'desktop-light': { sku: 'JRN-RTN-CBL-L', name: 'Journey return cable, light' },
     'desktop-dark': { sku: 'JRN-RTN-CBL-D', name: 'Journey return cable, dark' },
     phone: { sku: 'JRN-RTN-CBL-P', name: 'Journey return cable, phone' },
+  },
+  /** The second item with a serial number of the same delivery, for a return of two items. */
+  starter: {
+    'desktop-light': { sku: 'JRN-RTN-STR-L', name: 'Journey return starter, light' },
+    'desktop-dark': { sku: 'JRN-RTN-STR-D', name: 'Journey return starter, dark' },
+    phone: { sku: 'JRN-RTN-STR-P', name: 'Journey return starter, phone' },
+  },
+  starterSerial: {
+    'desktop-light': 'JRT-0111',
+    'desktop-dark': 'JRT-0211',
+    phone: 'JRT-0311',
   },
   /** The two serials the customer sends back, by project. */
   serials: {
