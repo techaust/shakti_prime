@@ -259,7 +259,8 @@ export function PriceSheet({
       id: 'change',
       header: t('columns.change'),
       phonePlace: typing ? 'end' : 'line',
-      phoneLabel: null,
+      // What a price typed changes says so itself; on a list in use it may be the word None.
+      ...(typing ? { phoneLabel: null } : {}),
       align: 'end',
       numeric: true,
       cell: (row) => <Change row={row} typing={typing} />,

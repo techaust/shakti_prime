@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { listKits } from '../../../../actions/catalogue';
+import { KeptKits } from '../../../../components/catalogue/kept-kits';
 import { KeptListPage } from '../../../../components/catalogue/kept-list-page';
 import { navAnyOf, navRequires } from '../../../../nav';
 import { screenTitle } from '../../../../screens/access';
@@ -21,5 +23,12 @@ export default function CatalogueKitsPage({
 }: {
   searchParams: Promise<AddressParams>;
 }) {
-  return <KeptListPage kind="kits" searchParams={searchParams} />;
+  return (
+    <KeptListPage
+      kind="kits"
+      searchParams={searchParams}
+      read={listKits}
+      list={(first, asked) => <KeptKits first={first} input={asked} />}
+    />
+  );
 }

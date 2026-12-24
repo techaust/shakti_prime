@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { listItems } from '../../../actions/catalogue';
+import { KeptItems } from '../../../components/catalogue/kept-items';
 import { KeptListPage } from '../../../components/catalogue/kept-list-page';
 import { navAnyOf, navRequires } from '../../../nav';
 import { screenAccess, screenTitle } from '../../../screens/access';
@@ -25,5 +27,12 @@ export default async function CataloguePage({
   searchParams: Promise<AddressParams>;
 }) {
   await screenAccess(navRequires('catalogue'));
-  return <KeptListPage kind="items" searchParams={searchParams} />;
+  return (
+    <KeptListPage
+      kind="items"
+      searchParams={searchParams}
+      read={listItems}
+      list={(first, asked) => <KeptItems first={first} input={asked} />}
+    />
+  );
 }

@@ -70,7 +70,9 @@ export async function PriceOnLists({
               <ul className="flex flex-col gap-1.5">
                 {next.map((l) => (
                   <li key={l.id}>
-                    <PriceCell price={l.price} />
+                    <span className="block">
+                      <PriceCell price={l.price} />
+                    </span>
                     <Link
                       href={priceListHref(l.id)}
                       className="text-text-muted hover:text-text text-body-dense max-md:min-h-control-phone block content-center font-normal underline-offset-4 hover:underline"
