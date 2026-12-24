@@ -113,6 +113,8 @@ describe('the months of the stock', () => {
     expect(page).toContain('₹25,500.00');
     expect(page).toContain('less here');
     expect(page).toContain('No reason noted');
+    // The time may go below its date, so it never pushes the table wide.
+    expect(page).toMatch(/Recorded <time dateTime="[^"]+"><span class="whitespace-nowrap">/);
   });
 
   it('names who records it to a person who may not, and nothing when none waits', async () => {
