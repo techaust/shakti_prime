@@ -6,10 +6,11 @@ import {
   projectName,
   signedInAs,
   signedOut,
+  savedMessagesGone,
   snap,
   test,
 } from './support/fixtures';
-import { moreOf, noticeGone, onProject } from './support/projects';
+import { moreOf, onProject } from './support/projects';
 import { scheduleOf, visitAt } from './support/schedule';
 import { signInThroughScreens } from './support/sign-in';
 import { standInForTurnstile } from './support/turnstile';
@@ -165,7 +166,7 @@ test.describe('as the Project Manager', () => {
     await expect(cancel.getByLabel('Why is it cancelled?')).toHaveValue('The customer moved away');
     await expect(cancel.getByText(NO_CHAT)).toBeVisible();
     await expectNoAxeViolations(page);
-    await noticeGone(page);
+    await savedMessagesGone(page);
     await snap(page, 'project-cancel-visits-dialog', { element: cancel, screenHeight: 1400 });
     await cancel.getByRole('button', { name: 'Cancel the project' }).click();
     await expect(page.getByText('Project cancelled.')).toBeVisible();
@@ -252,7 +253,7 @@ test.describe('as the General Manager', () => {
     await ask();
     await expect(cancel.getByText(NO_CHAT)).toBeVisible();
     await expectNoAxeViolations(page);
-    await noticeGone(page);
+    await savedMessagesGone(page);
     await snap(page, 'visit-cancel-customer-not-told', { element: cancel, screenHeight: 1400 });
     await cancel.getByLabel('Why is it cancelled?').fill('The crew is on another site');
     await cancel.getByRole('button', { name: 'Cancel the visit' }).click();

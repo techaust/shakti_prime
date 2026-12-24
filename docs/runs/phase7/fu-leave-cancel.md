@@ -562,6 +562,10 @@ An earlier run of `visits.test.ts` failed, 44 cases with those of its file, beca
 
 **Skills loaded:** none; the brief names none.
 
+### 24-12-2026, the lead: the last check is accepted
+
+N3, N4 and N5 stay as `main` has them, for the reviewer's reasons: they are rules of `main`, not changes of this slice. L1 (one sentence in SECURITY) and points 1 to 6 of *The merge* are the lead's, at the join behind `fix/fu-missing-papers`. L2 goes to `fix/fu-small-ones`.
+
 ## Review
 
 ### First review (seat 7), 23-12-2026, lane 795
@@ -726,3 +730,55 @@ The day begins at 18:30 UTC, to the millisecond (`app.start_of_today()`). A pers
 3. **`fix/fu-erase-own` redefines `app.privacy_export_records()` in its 0456 without this slice's three keys** (`approvedToDate`, `cancelledAt`, `cancelReason`), and git shows no clash. Whichever comes second joins the two.
 4. `feat/vs-people` holds this slice's three migrations byte for byte; `feat/vs-visits` holds the first two as its 0457 and 0458, and not the third. One copy must stay, with `fu_leave_cancel_fixes` after the other two.
 5. Then, on a fresh database: the three security suites, every journey, and the pictures the builder lists.
+
+### Last check (seat 6, lane 890), 24-12-2026
+Checked at `a69b3a415`, on a fresh database and a new production build.
+
+**Verdict: yes, it may merge, once the prep has taken in `main` as below.** N1, N2, N6 and N7 are mended, each seen the way it was found. Nothing critical, high or medium is left. No product code has to change first; the merge needs one line in a test list that git does not point to (prep, 3).
+
+#### The four findings
+| # | Mended | What was seen | Without the fix |
+|---|---|---|---|
+| N1 (a), the leave is named | yes | Browser, computer and phone, as the Project Manager, a person of Accounts on leave that the schedule does not hold. The visit form and the visit's details say "… is away at this time (Leave)." The crew says "… is away when this crew has a visit (Leave)." A drop on the board, on the computer, names it too | `result.test.ts`: 1 test fails |
+| N1 (b), a reason typed for another clash | yes | The same three places, both sizes. With the first clash named and a reason typed, the save is refused, both clashes are listed, a sentence says somebody is also away, and the reason stays in its box. Nothing was saved until the second press. The crew was tried by adding a second person after the reason | `schedule.test.ts`: 3 fail |
+| N2, leave begun before today | yes | The table below | The row, the busy times and the save: 1 test fails for each |
+| N6, the kept answer | yes | After the `hr` journey's cancellations, six kept answers of `hr.leave.withdraw`, none with the reason. No reason in any other kept answer, audit row, event or notice, nor in the server's log. It is the only command that carries it | `leave-days-agree.test.ts`: 1 fails |
+| N7, the three bounds | yes | Each taken out alone and put back | First day in Time away: 1 fails, and 1 for a scheduler's own leave. First day in busy times: 2 fail. Leave that is over, at the save: 1 fails |
+
+#### N2 by data
+An engineer of two companies on leave in both: in company 1 from four days ago to tomorrow, in company 2 from six days ago to three days ahead, with rows holding the true first day, and older leave that is over. A person of Accounts on leave from four days ago, with no row. Every day from 14 days ago to 5 days ahead was asked by itself.
+
+| Read | The Project Manager, company 1, company 2, or both |
+|---|---|
+| The table itself, both pools | no row of any of it |
+| `app.leave_under_way()`, both pools | from today on, for a company of the request; any other company is refused |
+| `app.schedule_busy()`, both pools | nothing before today; from today, beginning today. The other company's leave without its kind |
+| `app.leave_meeting_visit()` | nothing before today; "leave" today and tomorrow. The reading pool may not call it |
+| Time away and the board | from today on; last week's board shows nothing |
+
+- **Everybody else, every role on both pools:** the person reads their own rows with the true first day. HR, the General Manager and the Executive read the leave itself, with its true days. Accounts gets busy times from today on, as before, and no leave. The person's manager was checked by the slice's own test.
+- **The new definer** checks `projects.schedule.write` and the company in its body, has an empty `search_path`, and may be run by the two app pools alone. With no person set it refuses.
+
+#### New, both low, neither stops the merge
+| # | Where | What | Fix |
+|---|---|---|---|
+| L1 | `docs/07-security.md:357` | It says schedulers are told no day of leave gone by. As N3 stays, a Project Manager still reads those days in Team attendance | One sentence in the prep: Team attendance shows them to holders of `hr.attendance.read` |
+| L2 | `visit-form.tsx`, the list "Engineer or crew"; `main`'s | Moving a visit of somebody who is no Field Engineer, the form shows "Choose who goes", though the visit keeps its person and saves | A follow-up: add the visit's own person to the list |
+
+#### N3, N4 and N5
+The fix report says that N3 and N5 stay as `main` has them and that N4 changes nothing here. It does not give the lead's words, so **the lead confirms the three here**. I have no objection for this merge: all three are `main`'s rules.
+
+#### The merge
+1. **`main` is at #483, its last migration `0460_fu_stock_lists`.** This slice's four become 0461 to 0464, in their order, with journal times after 0460's: two of them are earlier now. `0458_fu_leave_cancel_today` stays last, or N2 comes back.
+2. **No function, policy or check is changed by both sides.** `main`'s 0455 to 0460 redefine none of this slice's.
+3. **Git does not show this one:** `main`'s new test `several-company-reads.test.ts` fails on the merged tree until `getLeaveWithdrawal getLeaveWithdrawal` stands in `several-company-reads.ts` for `actions/hr.ts`, beside `getEmployee`. It was run on a merged copy, as were `main`'s lists of shared writes and of named fields, which need nothing.
+4. **Conflicts git shows:** `en.json` (keep both sides; no key is changed by both), `actions/result.ts` and its test and `use-command.ts` (keep `conflicts`, `count` and the named field), `copy-lint.config.json` (one pattern, both sides' keys), the snapshots and journal, and `docs/data`, `events.md` with it: make those again. The numbers in DATABASE follow the migrations.
+5. **`fix/fu-erase-own`, `fix/fu-joined-retention` and `fix/fu-lead-asker`** redefine `app.privacy_export_records()`. Whichever comes second to this slice joins the bodies: none of them has this slice's three keys (`approvedToDate`, `cancelledAt`, `cancelReason`).
+6. **Branches with copies of this slice's migrations:** `feat/vs-people` holds all four; `feat/vs-visits`, `feat/vs-home-work` and `feat/vs-settings-people` hold the first three and lack the last. The copies are the same byte for byte. One set stays.
+7. Then the whole suites on the merged tree, every journey, and the pictures the builder lists.
+
+#### Ran, read, not checked
+- **Ran:** journeys `hr` and `schedule` on the fresh seed, all three projects, pictures not compared: 46 passed, none failed, the phone case that failed here before among them. `schedule.test.ts` 61, `leave-days-agree.test.ts` 13, `leave-withdrawal.test.ts` 37, the two web unit files 10: all passed. The production build. Lint of `phase4-sweep.test.ts`, which the fix report still owed.
+- **Read:** the whole difference since `c7e97555e`, and the documents.
+- **Not checked:** the whole suites, the other journeys, any picture against its baseline, the dark theme by eye, `js-budget`, `EXPLAIN` (the builder's figures stand).
+- Every fault is put back. This slot's database is used up.

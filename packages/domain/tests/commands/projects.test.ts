@@ -78,11 +78,19 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
+/** The list of people a manager may name holds the company's first 300 by name: this comes first. */
+const ENGINEER_NAME = '00 projects field_engineer';
+
 /** Removes this file's projects, checklists of company 2, orders, quotes, leads and customers. */
 async function removeRows(): Promise<void> {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
+      // The scheduling board and the slot finder read a company's first 200 engineers, so this file's
+      // leave the company, and are never removed themselves: the audit trail names them.
+      await tx`delete from user_entity_roles where entity_id = ${E} and user_id in
+                 (select id from users
+                   where name in (${ENGINEER_NAME}, 'projects field_engineer'))`;
       const orders = tx`select id from sales_orders where price_list_id = ${PRICE_LIST}`;
       const projects = tx`select id from projects where sales_order_id in (${orders})`;
       await tx`delete from project_assignments where project_id in (${projects})`;
@@ -112,7 +120,8 @@ beforeAll(async () => {
     role: 'project_manager' | 'field_engineer' | 'executive' | 'general_manager',
     entityId = E,
   ) => {
-    const user = await createTestUser([{ entityId, roleKey: role }], { name: `projects ${role}` });
+    const name = role === 'field_engineer' ? ENGINEER_NAME : `projects ${role}`;
+    const user = await createTestUser([{ entityId, roleKey: role }], { name });
     return principalFor(role, [entityId], { id: user.id });
   };
   manager = await person('project_manager');
@@ -722,15 +731,20 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
   });
 
   it('pages by its cursor without repeating a project', async () => {
-    const seen: string[] = [];
-    let cursor: string | null | undefined;
-    do {
-      const page = await list(manager, { limit: 2, ...(cursor ? { cursor } : {}) });
-      seen.push(...page.items.map((r) => r.id));
-      cursor = page.nextCursor;
-    } while (cursor !== null);
+    // Both read to the end: a database used before holds more than a page of 100.
+    const idsBy = async (limit: number) => {
+      const ids: string[] = [];
+      let cursor: string | null | undefined;
+      do {
+        const page = await list(manager, { limit, ...(cursor ? { cursor } : {}) });
+        ids.push(...page.items.map((r) => r.id));
+        cursor = page.nextCursor;
+      } while (cursor !== null);
+      return ids;
+    };
+    const seen = await idsBy(2);
     expect(new Set(seen).size).toBe(seen.length);
-    expect(seen).toEqual((await list(manager)).items.map((r) => r.id));
+    expect(seen).toEqual(await idsBy(100));
   });
 
   it('an engineer lists and opens only the project they are on, with its customer and village', async () => {

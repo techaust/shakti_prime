@@ -5,11 +5,11 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  savedMessagesGone,
   snap,
   test,
 } from './support/fixtures';
 import { linesOf } from './support/lists';
-import { noticeGone } from './support/projects';
 import { columnOf, dragTo, scheduleOf, visitAt, visitsOf } from './support/schedule';
 import { SCHEDULE_JOURNEY } from './support/users';
 
@@ -104,7 +104,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await expect(page.getByText('This visit clashes with another booking')).toBeVisible();
     await expect(page.getByText('Not confirmed yet', { exact: true })).toBeVisible();
     await expectNoAxeViolations(page);
-    await noticeGone(page);
+    await savedMessagesGone(page);
     await snap(page, 'schedule-visit-clash', { element: page.getByRole('main') });
     await (await hydrated(page.getByRole('button', { name: /^Move it to / }))).click();
     const question = page.getByRole('alertdialog', { name: /^Move to / });
@@ -166,7 +166,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     });
     await expect(drop).toContainText('is booked, so the change is told');
     await expectNoAxeViolations(page);
-    await noticeGone(page);
+    await savedMessagesGone(page);
     await snap(page, 'schedule-drop-asks', { element: drop, screenHeight: 1400 });
     await drop.getByRole('button', { name: 'Go back' }).click();
     await expect(drop).toBeHidden();

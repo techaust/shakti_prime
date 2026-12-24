@@ -40,15 +40,6 @@ describe('action results (review 3)', () => {
     });
   });
 
-  it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
-    const e = new DomainError('conflict', '2 people are still in the team', {
-      reason: 'team_has_people',
-      inTheWay: 2,
-      userId: 'someone',
-    });
-    expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
-  });
-
   it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
     const clash = {
       kind: 'unavailable',
@@ -76,6 +67,15 @@ describe('action results (review 3)', () => {
       error: 'schedule_conflict',
     });
     expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
+  });
+
+  it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
+    const e = new DomainError('conflict', '2 people are still in the team', {
+      reason: 'team_has_people',
+      inTheWay: 2,
+      userId: 'someone',
+    });
+    expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
   });
 
   it('name the first field of an input problem', () => {

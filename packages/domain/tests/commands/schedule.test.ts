@@ -7,6 +7,7 @@ import {
   type DraftProjectDto,
   type Principal,
   type ScheduleSlotDto,
+  type SyncChange,
   type UnavailabilityDto,
 } from '@shakti/contracts';
 import {
@@ -142,6 +143,28 @@ async function removeRows(): Promise<void> {
   );
 }
 
+/** The people this run made. */
+const people: string[] = [];
+
+/**
+ * Takes this file's people out of their companies, never the people themselves, whom the audit
+ * trail names: the board and the slot finder read the first 200 engineers of a company, so those a
+ * run left would crowd the next run's out. At the end the run's own, by id; in the set-up those a
+ * stopped run left, whom their name and a role in company 2 alone tell from the people of the
+ * security suite of the same name (`packages/db/tests/security/schedule.test.ts`), all of whom
+ * hold a role in company 1.
+ */
+async function removeRoles(): Promise<void> {
+  await asMigrator(
+    (m) => m`delete from user_entity_roles where user_id = any(${people})
+               or user_id in (select u.id from users u
+                               where u.name in ('schedule suite project_manager',
+                                                'schedule suite field_engineer')
+                                 and not exists (select 1 from user_entity_roles o
+                                                  where o.user_id = u.id and o.entity_id <> ${E}))`,
+  );
+}
+
 async function person(
   role: 'project_manager' | 'field_engineer' | 'accounts',
   entities: number[] = [E],
@@ -150,11 +173,13 @@ async function person(
     entities.map((entityId) => ({ entityId, roleKey: role })),
     { name: `schedule suite ${role}` },
   );
+  people.push(user.id);
   return principalFor(role, [entities[0] ?? E], { id: user.id });
 }
 
 beforeAll(async () => {
   await removeRows();
+  await removeRoles();
   for (const e of [E, OTHER]) teams.set(e, await createTestTeam(e, 'schedule suite team'));
   manager = await person('project_manager');
   otherManager = await person('project_manager', [OTHER]);
@@ -170,6 +195,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await removeRows();
+  await removeRoles();
   await closeDb();
 });
 
@@ -2155,6 +2181,13 @@ describe('the board, the queue and the slot finder', () => {
   it('lists a project in progress whose current step waits for a visit, until one is proposed', async () => {
     const engineer = await person('field_engineer');
     const project = await makeProject();
+    // The queue lists the 100 longest unchanged, so the project comes first whatever others wait.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update projects set updated_at = '2000-01-01' where id = ${project.projectId}`;
+      }),
+    );
     const queued = async () =>
       (await read(manager, (ctx) => scheduleQueue(ctx, { entityId: E }))).items.filter(
         (i) => i.projectId === project.projectId,
@@ -3157,8 +3190,21 @@ describe('a visit on the engineer’s phone', () => {
       }),
     );
     const cursorKey = new Uint8Array(32);
-    const pull = (since?: string) =>
-      asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since }));
+    // A whole round: the visits come after the company's reference data, every item in use, which on
+    // a database used before fills more than one page.
+    const pull = async (since?: string): Promise<SyncPullOutcome> => {
+      const page = (cursor?: string) =>
+        asPrincipal(engineer, syncPull({ limit: 1000, cursorKey, since: cursor }));
+      let pulled = await page(since);
+      const changes: SyncChange[] = [];
+      while (pulled.kind === 'changes') {
+        changes.push(...pulled.response.changes);
+        if (!pulled.response.hasMore)
+          return { ...pulled, response: { ...pulled.response, changes } };
+        pulled = await page(pulled.response.nextCursor);
+      }
+      return pulled;
+    };
     const visitsIn = (pulled: SyncPullOutcome) => {
       if (pulled.kind !== 'changes') return pulled.kind;
       return pulled.response.changes

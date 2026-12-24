@@ -510,7 +510,7 @@ const targetsTool: AskTool = {
           period: t.period,
           from: t.startsOn,
           to: t.endsOn,
-          callers: t.leaderboard.length,
+          callers: t.leaderboard.filter((r) => r.inTeam).length,
           metrics: t.team.map(progress),
         })),
       },

@@ -8,9 +8,9 @@ import { reportUnexpected } from '../log';
  * Next.js masks an error thrown from a server action in production, so an action never throws to
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one,
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), the clashes a visit or a crew was refused for, as the save found them, and,
- * for an unexpected failure, the reference the person reads to support
- * (docs/08-design-system.md §11).
+ * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
+ * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
+ * found them.
  */
 export type ActionResult<T> =
   | { ok: true; data: T }

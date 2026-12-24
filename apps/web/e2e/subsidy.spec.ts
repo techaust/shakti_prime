@@ -5,11 +5,12 @@ import {
   hydrated,
   projectName,
   signedInAs,
+  savedMessagesGone,
   snap,
   test,
 } from './support/fixtures';
 import { linesOf, WAITING } from './support/lists';
-import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
+import { moreOf, onProject, projectHref, tabsOf } from './support/projects';
 import { SUBSIDY_JOURNEY } from './support/users';
 
 // A PM Surya Ghar project's approval, from the papers sent to the answer recorded
@@ -211,7 +212,7 @@ test.describe('as the General Manager again, the approval', () => {
     await expect(load).toBeFocused();
     await expectNoAxeViolations(page);
     await load.fill(LOAD);
-    await noticeGone(page);
+    await savedMessagesGone(page);
     await snap(page, 'project-answer', { mask: [page.getByLabel('Approved on')] });
 
     // Leaving with something typed asks first.

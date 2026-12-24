@@ -152,6 +152,21 @@ export function VendorSheet({
                 <StatusBadge tone="neutral">{p('status.archived')}</StatusBadge> {t('archivedNote')}
               </p>
             )}
+            {powers.canWrite && sheet.takenOffByUndo ? (
+              <div className="flex flex-col items-start gap-2">
+                <p>{t('undoneNote')}</p>
+                <Button
+                  ref={archiveButton}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setDialog('archive');
+                  }}
+                >
+                  {p('keepArchived.submit')}
+                </Button>
+              </div>
+            ) : null}
             {canWrite ? (
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -441,6 +456,7 @@ export function VendorSheet({
             {dialog === 'archive' ? (
               <ArchiveVendorDialog
                 vendor={sheet.vendor}
+                undone={sheet.takenOffByUndo}
                 returnFocusTo={() => [archiveButton.current]}
                 onClose={closeDialog}
                 onDone={() => {
@@ -521,16 +537,19 @@ function ItemRow({
 
 function ArchiveVendorDialog({
   vendor,
+  undone,
   returnFocusTo,
   onClose,
   onDone,
 }: {
   vendor: VendorDto;
+  /** Archived by an import's undo already: the person keeps it so. */
+  undone: boolean;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onDone: () => void;
 }) {
-  const t = useTranslations('procurement.archiveVendor');
+  const t = useTranslations(undone ? 'procurement.keepArchived' : 'procurement.archiveVendor');
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(archiveVendor);
   return (

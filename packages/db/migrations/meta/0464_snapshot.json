@@ -1,6 +1,6 @@
 {
-  "id": "7caa077e-6442-41a2-9be7-21af79a3f8be",
-  "prevId": "3a74ba63-b67a-4172-a873-25d7f8603cd1",
+  "id": "bc24c819-74e3-460b-b15c-eeefc30668e3",
+  "prevId": "550905a5-a2cc-443d-aa64-868894303d7d",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -6086,7 +6086,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "regexp_replace(lower(name), '[^a-z0-9]+', '', 'g')",
+            "as": "app.match_key(name)",
             "type": "stored"
           }
         },
@@ -7504,7 +7504,7 @@
           "primaryKey": false,
           "notNull": false,
           "generated": {
-            "as": "regexp_replace(lower(village), '[^a-z0-9]+', '', 'g')",
+            "as": "app.match_key(village)",
             "type": "stored"
           }
         },
@@ -15747,6 +15747,20 @@
           "primaryKey": false,
           "notNull": false
         },
+        "kept_in_use": {
+          "name": "kept_in_use",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "held_back": {
+          "name": "held_back",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -15922,6 +15936,14 @@
         "import_rows_row_no_check": {
           "name": "import_rows_row_no_check",
           "value": "\"import_rows\".\"row_no\" >= 1"
+        },
+        "import_rows_kept_in_use_check": {
+          "name": "import_rows_kept_in_use_check",
+          "value": "not \"import_rows\".\"kept_in_use\" or (\"import_rows\".\"state\" = 'rolled_back' and \"import_rows\".\"created_id\" is not null)"
+        },
+        "import_rows_held_back_check": {
+          "name": "import_rows_held_back_check",
+          "value": "not \"import_rows\".\"held_back\" or \"import_rows\".\"state\" = 'valid'"
         },
         "import_rows_created_check": {
           "name": "import_rows_created_check",
@@ -18254,6 +18276,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "archived_by_import": {
+          "name": "archived_by_import",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -18370,6 +18398,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "items_archived_by_import_check": {
+          "name": "items_archived_by_import_check",
+          "value": "\"items\".\"archived_by_import\" is null or \"items\".\"archived_at\" is not null"
+        },
         "items_hsn_check": {
           "name": "items_hsn_check",
           "value": "\"items\".\"hsn\" ~ '^([0-9]{4}|[0-9]{6}|[0-9]{8})$'"
@@ -35236,6 +35268,22 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "serials_vendor_idx": {
+          "name": "serials_vendor_idx",
+          "columns": [
+            {
+              "expression": "vendor_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"serials\".\"vendor_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -44388,6 +44436,12 @@
           "notNull": true,
           "default": true
         },
+        "archived_by_import": {
+          "name": "archived_by_import",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "notes": {
           "name": "notes",
           "type": "text",
@@ -44545,6 +44599,10 @@
         "vendors_kind_check": {
           "name": "vendors_kind_check",
           "value": "\"vendors\".\"kind\" in ('supplier', 'contractor')"
+        },
+        "vendors_archived_by_import_check": {
+          "name": "vendors_archived_by_import_check",
+          "value": "\"vendors\".\"archived_by_import\" is null or not \"vendors\".\"is_active\""
         },
         "vendors_notes_check": {
           "name": "vendors_notes_check",

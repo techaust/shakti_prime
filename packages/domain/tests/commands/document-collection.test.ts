@@ -846,17 +846,32 @@ describe('documents waiting for a person', () => {
       readApprovalsQueue(ctx, { side: 'todo', group: 'paper', entityId: E, ...input }),
     );
 
+  /** The same list read to its end: earlier runs' papers wait before this one's. */
+  const wholeQueue = async (who: Principal) => {
+    const rows = [];
+    let cursor: string | null = null;
+    do {
+      const page: Awaited<ReturnType<typeof papers>> = await papers(
+        who,
+        cursor === null ? {} : { cursor },
+      );
+      rows.push(...page.rows);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return rows;
+  };
+
   it('are listed oldest first for whoever writes their project, with why each waits', async () => {
     const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
-    const queue = await papers(manager);
-    expect(queue.rows.find((row) => row.id === intakeId)).toMatchObject({
+    const queue = await wholeQueue(manager);
+    expect(queue.find((row) => row.id === intakeId)).toMatchObject({
       kind: 'paper_to_check',
       action: 'file_papers',
       projectId: customer.projectId,
       suggestedKind: 'site_photo',
       reviewReason: 'low_confidence',
     });
-    const times = queue.rows.map((row) => row.since);
+    const times = queue.map((row) => row.since);
     expect([...times].sort()).toEqual(times);
     expect(
       await asPrincipal(manager, (ctx) => readPaperToCheck(ctx, { entityId: E, intakeId })),
@@ -867,8 +882,8 @@ describe('documents waiting for a person', () => {
       mayFile: true,
     });
     // An engineer on none of the projects sees none of them.
-    const theirs = await papers(engineer);
-    expect(theirs.rows.find((row) => row.id === intakeId)).toBeUndefined();
+    const theirs = await wholeQueue(engineer);
+    expect(theirs.find((row) => row.id === intakeId)).toBeUndefined();
     // The project's tab counts it and shows the step's ask.
     const asks = await asPrincipal(manager, (ctx) =>
       readProjectDocumentAsks(ctx, { entityId: E, projectId: customer.projectId }),

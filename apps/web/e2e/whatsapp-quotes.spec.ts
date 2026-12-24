@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   showCompany,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -145,6 +146,7 @@ test.describe('as an Executive, a quote sent on WhatsApp', () => {
     await page.getByRole('button', { name: 'Make the quote' }).click();
     await expect(page.getByText('The quote document is ready.')).toBeVisible({ timeout: 90_000 });
 
+    await savedMessagesGone(page);
     await page.getByRole('button', { name: 'Send the quote' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Send this quote' })).toBeVisible();
