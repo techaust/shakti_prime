@@ -427,7 +427,7 @@ Exactly the shape it needs: facts through the reader's own DTO, so nobody learns
 
 ## Review
 
-### 24-12-2026, review, the helper (seat 15, lane 977)
+### Review, the helper (seat 15, lane 977)
 
 Judged at 3d0ad48d4 (the helper's files are the same on today's branch). `main` has none of this, so every finding is the helper's or its recipe's. *Confirmed* means run by me: the helper on 54331 with the app's own roles and real second connections, or the hook mounted.
 
